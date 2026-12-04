@@ -6,6 +6,7 @@ import { writeWebFetchPage } from '../web/write-web-fetch-page';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { buildChallengeField } from './handover/build-challenge-field';
 import { refuseComputer } from './run-computer-call';
+import { pickText, redactComputerResult } from './with-secret-redaction';
 
 type PageReply = Extract<ComputerReply, { kind: 'page' }>;
 
@@ -18,17 +19,25 @@ export async function writeComputerPage(
   tab: string,
   reply: PageReply,
 ): Promise<DirectResult> {
+  const redacted = await redactComputerResult(options, {
+    text: reply.page.text,
+    url: reply.page.url,
+    links: reply.page.links,
+  });
+
   const stored = await writeWebFetchPage(
     options.log,
     {
-      url: reply.page.url,
+      url: pickText(redacted['url']),
       fetchURL: 'computer tab',
       status: reply.page.status,
       contentType: null,
       isTruncated: false,
       blocked: 'computer_tab',
-      text: reply.page.text,
-      links: reply.page.links,
+      text: pickText(redacted['text']),
+      links: Array.isArray(redacted['links'])
+        ? redacted['links'].filter((link) => typeof link === 'string')
+        : [],
     },
     getPageSession(run),
     {

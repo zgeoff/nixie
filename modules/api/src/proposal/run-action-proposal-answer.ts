@@ -31,11 +31,22 @@ export async function runActionProposalAnswer(
     };
   }
 
-  return settlement.refusal.error === 'NOT_FOUND'
-    ? { status: 'refused', code: 'NOT_FOUND', reason: 'nothing has that ID' }
-    : {
-        status: 'refused',
-        code: 'PROPOSAL_CLOSED',
-        reason: 'the proposal is answered or lapsed',
-      };
+  if (settlement.refusal.error === 'NOT_FOUND') {
+    return { status: 'refused', code: 'NOT_FOUND', reason: 'nothing has that ID' };
+  }
+
+  // An entry that changed since the card opened makes the answer stale, which is not a closed card
+  if (settlement.refusal.error === 'CONFLICT') {
+    return {
+      status: 'refused',
+      code: 'CONFLICT',
+      reason: 'the proposal changed since its card showed it',
+    };
+  }
+
+  return {
+    status: 'refused',
+    code: 'PROPOSAL_CLOSED',
+    reason: 'the proposal is answered or lapsed',
+  };
 }

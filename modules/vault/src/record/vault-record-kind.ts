@@ -5,6 +5,7 @@ export type VaultRecordKind =
   | 'vault.entry_added'
   | 'vault.secret_changed'
   | 'vault.group_changed'
+  | 'vault.origin_added'
   | 'vault.revealed';
 
 declare module '@heynixie/log/records' {

@@ -23,6 +23,7 @@ import type { TasksContext } from '@heynixie/tasks/task';
 import { createTask, writeTaskControl } from '@heynixie/tasks/task';
 import type { HarnessLink } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
+import type { VaultService } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildNixieOperationSchemas } from './build-nixie-operation-schemas';
 import { harnessSpeech } from './harness-speech';
@@ -33,6 +34,7 @@ export interface HarnessParts {
   // the in-memory hosts that a journey puts mail and texts in, each null while its feature is off
   readonly mail: MemoryMailHost | null;
   readonly phone: FakePhoneProvider | null;
+  readonly vault: VaultService | null;
   readonly notebook: NotebookStore;
   readonly apiContext: APIContext;
   readonly runInForceSeed: () => Promise<unknown>;
@@ -129,6 +131,46 @@ export function registerHarnessOperations(
     });
 
     return installs.length;
+  });
+
+  // An entry in the vault, which the vault page adds only after a passkey tap. It returns the
+  // entry's short ID, which the journey's scripted model names.
+  link.registerOperation('addVaultEntry', schemas.addVaultEntry, async (entry) => {
+    if (parts.vault === null) {
+      throw new Error('the config sets no vault section, so the test build has no vault');
+    }
+
+    const added = await parts.vault.addEntry({
+      label: entry.label,
+      origins: [entry.origin],
+      username: entry.username,
+      password: entry.password,
+      group: undefined,
+      isAssistantOwned: false,
+      guard: () => Promise.resolve(true),
+    });
+
+    invariant(added.kind === 'added', 'the harness vault entry was not added');
+
+    return added.account;
+  });
+
+  // The owner's approval of each pending account.sign_in call, which a journey cannot give with a
+  // passkey: the action queue then runs the sign-in as it runs any approved call.
+  link.registerOperation('approveSignIn', schemas.approveSignIn, async () => {
+    const pending = await readPendingActionProposals(context.log, context.clock.now());
+
+    const waiting = pending.filter((proposal) => proposal.tool === 'account.sign_in');
+
+    if (waiting.length === 0) {
+      throw new Error('no call of account.sign_in waits for an answer');
+    }
+
+    for (const proposal of waiting) {
+      await runActionProposalAnswer(context, { answer: 'approve', proposalID: proposal.shortID });
+    }
+
+    return waiting.length;
   });
 
   link.registerOperation('approveMcp', schemas.approveMcp, async () => {

@@ -196,3 +196,14 @@ test('it renders every rule of the starter template as one sentence', async () =
     ],
   ]);
 });
+
+test('it shows each vault group by its name and keeps the short ID of a group whose name is gone', () => {
+  const sentence = renderRule(
+    { id: 'ask-groups', outcome: 'ask', vaultGroups: ['g-1', 'g-2'] },
+    new Map([['g-1', 'household']]),
+  );
+
+  expect(sentence).toBe(
+    '**Ask** before a call when the entry sits in the vault group `household` or `g-2`.',
+  );
+});

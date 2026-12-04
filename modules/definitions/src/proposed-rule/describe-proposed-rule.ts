@@ -1,4 +1,4 @@
-import type { Rule, RuleForm } from '@heynixie/policy/rules';
+import type { Rule, RuleForm, RuleGroupNames } from '@heynixie/policy/rules';
 import { renderRule, toRuleForm } from '@heynixie/policy/rules';
 import { buildRuleHash } from '../utils/build-rule-hash';
 import { buildSHA256 } from '../utils/build-sha256';
@@ -22,7 +22,10 @@ export function toRuleBodyForm(body: Omit<Rule, 'id'>): Omit<RuleForm, 'id'> {
   return form;
 }
 
-export function describeProposedRule(body: Omit<Rule, 'id'>): ProposedRuleFacts {
+export function describeProposedRule(
+  body: Omit<Rule, 'id'>,
+  groupNames?: RuleGroupNames,
+): ProposedRuleFacts {
   const form = toRuleForm({ ...body, id: placeholderID });
   const ruleHash = buildRuleHash(form);
 
@@ -30,6 +33,6 @@ export function describeProposedRule(body: Omit<Rule, 'id'>): ProposedRuleFacts 
     ruleHash,
     actionHash: buildSHA256(toCanonicalJSON({ kind: 'proposed_rule', ruleHash })),
     riskClass: isLiftingRule(body) ? 'lifting' : 'always_ask',
-    sentence: renderRule(form),
+    sentence: renderRule(form, groupNames),
   };
 }

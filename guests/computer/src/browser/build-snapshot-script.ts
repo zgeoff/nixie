@@ -23,8 +23,9 @@ export function buildSnapshotScript(mode: 'text' | 'snapshot'): string {
   const isWebLink = (el) => el.tagName === 'A' && !el.hasAttribute('download') && /^https?:/i.test(el.href || '');
   const labelOf = (el) => {
     const labelled = el.labels && el.labels[0] ? el.labels[0].innerText : '';
+    const isPush = el.tagName === 'INPUT' && ['submit', 'button', 'reset'].includes((el.type || '').toLowerCase());
     const text = el.getAttribute('aria-label') || labelled || el.getAttribute('placeholder') ||
-      el.innerText || el.value || el.getAttribute('name') || el.getAttribute('title') || '';
+      el.innerText || (isPush ? el.value : '') || el.getAttribute('name') || el.getAttribute('title') || '';
     return String(text).trim().replace(/\\s+/g, ' ').slice(0, 80).replace(/"/g, "'");
   };
   const roleOf = (el) => {

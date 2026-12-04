@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 import { removeBrowserSingletons } from './remove-browser-singletons';
 import { viewport } from './shoot-tab';
 import type { BrowserState, ScanGate } from './types';
+import { writeBrowserPreferences } from './write-browser-preferences';
 
 export interface BrowserLaunch {
   readonly home: string;
@@ -22,14 +23,15 @@ export interface BrowserLaunch {
 }
 
 // Starts Chromium on the profile in the home folder. Every connection goes to the checking proxy,
-// QUIC and WebRTC are off, and each request has its headers and body scanned here through the
-// guest's scan channel, because the proxy cannot read them inside an encrypted tunnel.
+// QUIC and WebRTC are off, and each request has its address, headers and body scanned here through
+// the guest's scan channel, because the proxy cannot read them inside an encrypted tunnel.
 export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState> {
   const profile = join(launch.home, 'profile');
   const marker = join(launch.home, '.nixie-disk-used');
 
   await mkdir(profile, { recursive: true });
   await removeBrowserSingletons(profile);
+  await writeBrowserPreferences(profile);
 
   const isUsed = await stat(marker)
     .then(() => true)
@@ -51,7 +53,8 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
     proxy: { server: `http://127.0.0.1:${String(launch.proxyPort)}`, bypass: '<-loopback>' },
     args: [
       '--disable-quic',
-      '--disable-features=WebRtcHideLocalIpsWithMdns',
+      '--password-store=basic',
+      '--disable-features=WebRtcHideLocalIpsWithMdns,PasswordManagerOnboarding,AutofillServerCommunication',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       '--webrtc-ip-handling-policy=disable_non_proxied_udp',
       ...(launch.isHeadless
@@ -78,9 +81,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
     const request = route.request();
 
     try {
-      if (request.isNavigationRequest()) {
-        await launch.gate.scan(request.url());
-      }
+      await launch.gate.scan(request.url());
 
       const text = await readRequestText(request);
 
@@ -110,5 +111,5 @@ async function readRequestText(request: Request): Promise<string> {
 
   const lines = Object.entries(headers).map(([name, value]) => `${name}: ${value}`);
 
-  return `${lines.join('\n')}\n\n${request.postDataBuffer()?.toString('utf8') ?? ''}`;
+  return `${request.method()} ${request.url()}\n${lines.join('\n')}\n\n${request.postDataBuffer()?.toString('utf8') ?? ''}`;
 }

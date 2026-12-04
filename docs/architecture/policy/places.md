@@ -51,13 +51,17 @@ parsePlacePattern('*.github.io'); // null: the key would cover a whole public su
 An entry has an ID from `crypto.randomUUID()`, a short ID the model reads, a key, a level, a name
 and an origin: `you`, `proposal`, `card`, `seed` or `nixie_own`. The levels are:
 
-| Level     | Meaning                                                                         |
-| --------- | ------------------------------------------------------------------------------- |
-| `blocked` | every call that declares the place is denied                                    |
-| `known`   | the place passes [stage 5](decision-point.md#the-stages), and the rules decide  |
-| `read`    | a call with only reading effects is allowed                                     |
-| `act`     | a call with any effect but `spend` is allowed, and each such call is recorded   |
-| `self`    | one of your own addresses, numbers or handles; allows like `act` with no record |
+| Level     | Meaning                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| `blocked` | every call that declares the place is denied                                                      |
+| `known`   | the place passes [stage 5](decision-point.md#the-stages), and the rules decide                    |
+| `read`    | a call with only reading effects is allowed                                                       |
+| `act`     | a call with any effect but `spend` or `account_origin` is allowed, and each such call is recorded |
+| `self`    | one of your own addresses, numbers or handles; allows like `act` with no record                   |
+
+No level allows `account_origin`, the effect of adding an origin to a
+[vault](../connectors/vault.md#signing-in) entry, because a wrong origin would hand the entry's
+password to another site. `act` does allow `sign_in`, which fills only the entry's own origins.
 
 The directory writes `places.added`, `places.changed` and `places.removed`, and `places.acted` and
 `places.narrowed`, which go on the call's thread. Each add, change or removal that the user or a
@@ -149,8 +153,9 @@ or an always-ask call included. A `raw` key is never offered.
   card shows. An answer echoes both hashes, and the host refuses an answer that holds the action
   hash alone, as it does for an Always allow rule's hash. The card derives the offer again from the
   call's destinations, so nothing is stored.
-- The answer refuses a place that is `blocked`. A blocked place is lifted only by an approval of
-  `place.propose`, which takes the passkey check.
+- The answer refuses a place that is `blocked`, because a card never lifts a block. Lift one with an
+  approval of `place.propose` or on [the places page](#the-places-page). Each takes the passkey
+  check.
 - A raise to `act` takes the passkey check, or the browser's open
   [passkey window](./passkeys.md#the-window). A trust to `read` does not.
 

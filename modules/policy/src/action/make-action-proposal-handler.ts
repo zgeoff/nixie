@@ -31,7 +31,9 @@ import { actionProposedCodec } from './action-proposed-codec';
 import { buildActionProposalSentence } from './build-action-proposal-sentence';
 import { buildApprovalEdit } from './build-approval-edit';
 import { findErasable, toJSONObject } from './find-erasable';
+import { probeActionEntryChanged } from './probe-action-entry-changed';
 import { checkApproval, queueAction } from './queue-action';
+import { toExpectations } from './to-expectations';
 import { writeApprovalTrusts } from './write-approval-trusts';
 
 interface AlwaysAllowChange {
@@ -78,6 +80,10 @@ export interface BodyFieldsRequest {
 
   // the sequence of the call's own record, which holds anything the tool stored with the call
   readonly callSequence: number;
+
+  // what the action hash covers beyond the input, which a tool that reads the page or an entry set
+  readonly expectURL?: string;
+  readonly expectWindow?: JSONObject;
 }
 
 // Card fields that a tool's own records supply when the card's body is read, never stored with the
@@ -145,6 +151,13 @@ export interface ActionHandlerDeps {
     db: Parameters<ProposalKindHandler['readBodies']>[0],
     request: BodyFieldsRequest,
   ) => Promise<BodyFields>;
+
+  // Whether the entry a call names changed since its proposal, which a tool that reads a vault entry
+  // answers. Absent, no call is stale.
+  readonly probeEntryChanged?: (
+    db: Parameters<ProposalKindHandler['readBodies']>[0],
+    request: BodyFieldsRequest,
+  ) => Promise<boolean>;
 
   // Applies an approval's mail edit to the call's input. Absent, no tool takes an edit.
   readonly buildEditedInput?: (request: InputEditRequest) => InputEdit;
@@ -299,6 +312,7 @@ async function readBody(
     thread: row.thread,
     input: toJSONObject(erasable.input),
     callSequence: payload.callSequence,
+    ...toExpectations(payload),
   });
 
   const extra = read ?? { status: 'none' };
@@ -410,8 +424,14 @@ async function readHashes(
       ? null
       : buildCardPlaceOffer(erasable.destinations.map((destination) => destination.value));
 
+  const isChanged =
+    record === undefined || erasable === null
+      ? false
+      : await probeActionEntryChanged(deps, db, { row, record, erasable });
+
   return {
-    action: row.actionHash,
+    // a card that shows an entry that changed since is stale, so its answer is a conflict
+    action: isChanged ? `${row.actionHash}:entry_changed` : row.actionHash,
     rule: row.ruleHash,
     place: offer === null ? null : { read: offer.readHash, act: offer.actHash },
   };

@@ -14,6 +14,7 @@ export interface ListedEntry {
   readonly isAssistantOwned: boolean;
   readonly origins: readonly string[];
   readonly username: string | null;
+  readonly placeID: string | null;
   readonly state: VaultState;
 }
 
@@ -48,6 +49,7 @@ export async function readEntries(
         isAssistantOwned: row.is_assistant_owned === 1,
         origins: originsSchema.parse(JSON.parse(row.origins)),
         username: row.username,
+        placeID: row.place_id,
         state,
       };
     }),

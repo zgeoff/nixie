@@ -10,10 +10,13 @@ import { makeOriginLog, toOrigin } from '../takeover/make-origin-log';
 import { actOnTab } from './act-on-tab';
 import { adoptOpenPages } from './adopt-open-pages';
 import { downloadTabFile } from './download-tab-file';
+import { fillTab } from './fill-tab';
+import { inspectTab } from './inspect-tab';
 import { launchBrowser } from './launch-browser';
 import { navigateTab } from './navigate-tab';
 import { openTab } from './open-tab';
 import { pickIPv4OnlyReply } from './pick-ipv4-only-reply';
+import { readFrameOrigin } from './read-frame-origin';
 import { readIPv4OnlyRefusal } from './read-ipv4-only-refusal';
 import { readScanRefusal } from './read-scan-refusal';
 import { readTabElement } from './read-tab-element';
@@ -422,6 +425,33 @@ function handleRequest(
       }
 
       return actOnTab(act.tab, tab, act);
+    })
+    .with({ op: 'origin' }, (read) => {
+      const tab = state.tabs.get(read.tab);
+
+      if (tab === undefined) {
+        return Promise.resolve(tabGone);
+      }
+
+      return Promise.resolve(readFrameOrigin(tab));
+    })
+    .with({ op: 'inspect' }, (look) => {
+      const tab = state.tabs.get(look.tab);
+
+      return tab === undefined ? Promise.resolve(tabGone) : inspectTab(tab);
+    })
+    .with({ op: 'fill' }, (fill) => {
+      const tab = state.tabs.get(fill.tab);
+
+      return tab === undefined
+        ? Promise.resolve({
+            kind: 'fill-refused' as const,
+            ok: false as const,
+            reason: 'tab_gone' as const,
+            origin: null,
+            report: null,
+          })
+        : fillTab(fill.tab, tab, fill);
     })
     .with({ op: 'close' }, async (close) => {
       const tab = state.tabs.get(close.tab);

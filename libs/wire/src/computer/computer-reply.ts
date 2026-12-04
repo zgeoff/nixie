@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { screenBindingSchema } from './computer-request';
+import { fillRoleSchema, screenBindingSchema } from './computer-request';
 
 export const computerFailureReasons = [
   'stale_element',
@@ -157,6 +157,91 @@ const takeoverEndedReplySchema = z.strictObject({
   now: takeoverNowSchema,
 });
 
+const originReplySchema = z.strictObject({
+  kind: z.literal('origin'),
+  ok: isOk,
+  origin: textSchema,
+  url: textSchema,
+});
+
+const fillFieldSchema = z.strictObject({
+  element: textSchema,
+  tag: textSchema,
+  type: textSchema.nullable(),
+  name: textSchema.nullable(),
+  id: textSchema.nullable(),
+  autocomplete: textSchema.nullable(),
+
+  // the label text, its aria-label or its placeholder
+  label: textSchema.nullable(),
+  frameOrigin: textSchema,
+
+  // the origin the field's form posts to
+  formAction: textSchema.nullable(),
+  isVisible: z.boolean(),
+
+  // the role the guest gave it
+  role: fillRoleSchema.nullable(),
+
+  // why it got no role, such as 'form posts to another origin'
+  skipped: textSchema.nullable(),
+});
+
+const fillFrameSchema = z.strictObject({ origin: textSchema, isAllowed: z.boolean() });
+
+// What the guest saw when it looked for fields. It never holds a value, typed or filled.
+const fillReportSchema = z.strictObject({
+  url: textSchema,
+  frames: z.array(fillFrameSchema),
+  fields: z.array(fillFieldSchema),
+
+  // for a guest that threw: what threw, with no value in it
+  error: textSchema.nullable(),
+});
+
+const inspectedReplySchema = z.strictObject({
+  kind: z.literal('inspected'),
+  ok: isOk,
+  report: fillReportSchema,
+});
+
+const filledReplySchema = z.strictObject({
+  kind: z.literal('filled'),
+  ok: isOk,
+  origin: textSchema,
+
+  // the page after the submit, as an act's reply carries it
+  page: pageBodySchema,
+  filled: z.array(fillRoleSchema),
+  isNavigated: z.boolean(),
+
+  // true when the page after the submit holds a password field
+  hasPasswordField: z.boolean(),
+
+  // set when the page stayed
+  report: fillReportSchema.nullable(),
+});
+
+export const fillRefusalReasons = [
+  'origin_mismatch',
+  'no_field',
+  'cross_origin_submit',
+  'tab_gone',
+  'stale_element',
+  'page_changed',
+  'failed',
+] as const;
+
+const fillRefusedReplySchema = z.strictObject({
+  kind: z.literal('fill-refused'),
+  ok: z.literal(false),
+  reason: z.enum(fillRefusalReasons),
+  origin: textSchema.nullable(),
+
+  // set for no_field, cross_origin_submit and failed
+  report: fillReportSchema.nullable(),
+});
+
 const runBodySchema = z.strictObject({
   exitCode: numberSchema.nullable(),
   stdout: outputSchema,
@@ -209,6 +294,10 @@ export const computerReplySchema = z.discriminatedUnion('kind', [
   writtenReplySchema,
   closedReplySchema,
   failedReplySchema,
+  originReplySchema,
+  inspectedReplySchema,
+  filledReplySchema,
+  fillRefusedReplySchema,
 ]);
 
 export type ComputerReply = z.infer<typeof computerReplySchema>;
@@ -222,3 +311,9 @@ export type TakeoverTab = z.infer<typeof takeoverTabSchema>;
 export type ComputerFocus = z.infer<typeof focusSchema>;
 
 export type ClickedElement = z.infer<typeof elementReplySchema>['element'];
+
+export type FillReport = z.infer<typeof fillReportSchema>;
+
+export type FillReply = z.infer<typeof filledReplySchema> | z.infer<typeof fillRefusedReplySchema>;
+
+export type FillRefusalReason = (typeof fillRefusalReasons)[number];

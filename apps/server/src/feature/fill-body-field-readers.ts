@@ -5,6 +5,7 @@ import { readPackageBodyFields } from '@heynixie/devices';
 import { readGoogleBodyFields } from '@heynixie/google';
 import { readMailBodyFields } from '@heynixie/mail';
 import type { BodyFieldsRequest } from '@heynixie/policy/action';
+import { readVaultBodyFields } from '@heynixie/vault';
 import { buildGoogleToolkit } from '../google/build-google-toolkit';
 import { buildMailFileReader } from '../mail/build-mail-file-reader';
 
@@ -12,6 +13,7 @@ interface BodyFieldReadersConfig {
   readonly google?: unknown;
   readonly devices?: unknown;
   readonly mail?: unknown;
+  readonly vault?: unknown;
 
   // the reply rule that a mail send shows when it sets none
   readonly wake_rules?: { readonly reply_expiry: number };
@@ -30,6 +32,7 @@ export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
         ]),
     ...(config.devices === undefined ? [] : [readPackageBodyFields]),
     (_log: unknown, request: BodyFieldsRequest) => Promise.resolve(buildCodeRunBodyFields(request)),
+    ...(config.vault === undefined ? [] : [readVaultBodyFields]),
     ...(config.mail === undefined || config.wake_rules === undefined
       ? []
       : [buildMailBodyFieldReader(config.wake_rules.reply_expiry)]),

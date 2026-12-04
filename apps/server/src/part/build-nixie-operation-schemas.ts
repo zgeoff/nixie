@@ -90,6 +90,15 @@ export function buildNixieOperationSchemas() {
     // the owner's approval of each open mandate proposal, which takes a passkey on the page
     approveMandate: z.null(),
 
+    // an entry that the vault page would add after a passkey tap, and the owner's approval of a sign-in
+    addVaultEntry: z.object({
+      label: z.string(),
+      origin: z.string(),
+      username: z.string(),
+      password: z.string(),
+    }),
+    approveSignIn: z.null(),
+
     // a site that the owner trusts, which the places page will add when it exists
     trustPlace: z.object({ domain: z.string(), trust: z.enum(['read', 'act']) }),
 

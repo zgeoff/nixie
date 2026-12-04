@@ -20,6 +20,7 @@ import { match } from 'ts-pattern';
 import { buildStubSandboxAdapter } from '../test-utils/build-stub-sandbox-adapter';
 import { encodeTestImage } from '../test-utils/encode-test-image';
 import { startTestLog } from '../test-utils/start-test-log';
+import type { SecretGuard } from '../utils/secret-guard';
 import { buildComputerTools } from './build-computer-tools';
 import { startComputer } from './start-computer';
 
@@ -40,6 +41,7 @@ interface Replies {
 interface SetupOptions {
   readonly answer?: (replies: Replies) => ComputerHandler;
   readonly secret?: string;
+  readonly guard?: SecretGuard;
   readonly imageLongEdge?: number;
   readonly turnWaitMs?: number;
 
@@ -50,6 +52,7 @@ interface SetupOptions {
 }
 
 async function setupTest(options: SetupOptions) {
+  const guard = options.guard;
   const requests: ComputerRequest[] = [];
   const clock = createFakeClock({ startMs: 1_000_000 });
 
@@ -216,6 +219,7 @@ async function setupTest(options: SetupOptions) {
   const built = buildComputerTools({
     computer,
     log,
+    ...(guard === undefined ? {} : { readGuard: () => guard }),
     findSecret: (text) =>
       options.secret !== undefined && text.includes(options.secret) ? { rule: 'test-rule' } : null,
     isOwnerTyped: () => Promise.resolve(false),
@@ -1937,4 +1941,71 @@ test('it requires a destination of a click and of typing on the desktop, and of 
     ['computer.screen_type', true],
     ['computer.browser_open', false],
   ]);
+});
+
+test('it dots out a vault secret that a page echoes in the result of an open', async () => {
+  const guard: SecretGuard = {
+    redactResult: (result) =>
+      Promise.resolve(JSON.parse(JSON.stringify(result).replaceAll('[E1', '\u2022\u2022'))),
+    readURLRefusal: () => Promise.resolve(null),
+  };
+
+  const ctx = await setupTest({ guard, answer: (replies) => () => Promise.resolve(replies.page) });
+  const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: { text: 'Name \u2022\u2022 textbox "Name"]' },
+  });
+});
+
+test('it dots out a vault secret that the address of a page carries before it stores the page', async () => {
+  const guard: SecretGuard = {
+    redactResult: (result) =>
+      Promise.resolve(JSON.parse(JSON.stringify(result).replaceAll('hunter22', '\u2022\u2022'))),
+    readURLRefusal: () => Promise.resolve(null),
+  };
+
+  const ctx = await setupTest({
+    guard,
+    answer: (replies) => () =>
+      Promise.resolve({
+        ...replies.page,
+        page: {
+          ...replies.page.page,
+          url: 'https://site.test/form?key=hunter22',
+          links: ['https://site.test/next?key=hunter22'],
+        },
+      }),
+  });
+
+  const outcome = await ctx.call('computer.browser_open', {
+    url: 'https://site.test/form?key=hunter22',
+  });
+
+  expect(JSON.stringify(outcome)).not.toContain('hunter22');
+});
+
+test('it refuses a request whose URL the vault guard refuses', async () => {
+  const guard: SecretGuard = {
+    redactResult: (result) => Promise.resolve(result),
+    readURLRefusal: () => Promise.resolve('the URL carries a secret of the vault'),
+  };
+
+  const ctx = await setupTest({
+    guard,
+    answer: (replies) => async (_request, askScan) => {
+      try {
+        await askScan('https://elsewhere.test/next?key=plain-secret');
+      } catch {
+        return { kind: 'failed', ok: false, reason: 'failed' };
+      }
+
+      return replies.page;
+    },
+  });
+
+  const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+  expect(outcome).toMatchObject({ status: 'ok', refusalCode: 'SECRET_REFUSED' });
 });

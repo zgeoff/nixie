@@ -1,0 +1,89 @@
+import { sortCallResult } from '@heynixie/connectors/computer';
+import type { DirectResult } from '@heynixie/tools/definition';
+import { z } from 'zod';
+import type { AttemptRun } from './attempt-run';
+import { buildFillScans } from './build-fill-scans';
+import { pickFillResult } from './pick-fill-result';
+import { refuseAccount } from './refuse-account';
+
+const signInArguments = z.object({
+  tab: z.string().min(1),
+  account: z.string().min(1),
+  submit: z.string().min(1),
+});
+
+const fillTimeoutMs = 60_000;
+
+// The sign-in broker: checks that the entry is live and is the version the owner approved, reads
+// its secret through the credential store, and sends the fill frame to the guest over its private
+// channel. The secret lives inside this one call, and nothing logs the frame's body.
+export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
+  const input = signInArguments.parse(run.attempt.arguments);
+
+  const entry = await run.options.service.readEntryFacts(input.account);
+
+  if (entry === null) {
+    return refuseAccount('UNKNOWN_ACCOUNT', `no account has the ID ${input.account}`);
+  }
+
+  if (entry.state === 'forgotten' || entry.version !== run.expectation.version) {
+    return refuseAccount(
+      'ENTRY_CHANGED',
+      `${input.account} changed after it was approved, so nothing was filled. Ask again`,
+    );
+  }
+
+  const filled = await run.options.service.fillEntry(
+    { account: input.account, expectedVersion: run.expectation.version },
+    (secret) =>
+      run.options.computer.computer.call({
+        timeoutMs: fillTimeoutMs,
+        ...buildFillScans(run.scans, secret, entry.origins),
+        request: {
+          op: 'fill',
+          tab: run.guestTab,
+          expectOrigin: run.expectation.origin,
+          expectURL: run.expectation.url,
+          fields: [
+            ...(entry.username === null
+              ? []
+              : [{ role: 'username' as const, value: entry.username }]),
+            { role: 'password' as const, value: secret },
+          ],
+          submit: { element: input.submit },
+        },
+      }),
+  );
+
+  if (filled.kind === 'not_found') {
+    return refuseAccount('UNKNOWN_ACCOUNT', `no account has the ID ${input.account}`);
+  }
+
+  if (filled.kind === 'changed') {
+    return refuseAccount(
+      'ENTRY_CHANGED',
+      `${input.account} changed after it was approved, so nothing was filled. Ask again`,
+    );
+  }
+
+  const sorted = sortCallResult(filled.result);
+
+  if (sorted.kind === 'refused') {
+    return sorted.result;
+  }
+
+  if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
+    return refuseAccount(
+      'COMPUTER_FAILED',
+      'the browser did not answer the fill with a fill reply',
+    );
+  }
+
+  return pickFillResult(sorted.reply, {
+    tab: input.tab,
+    account: input.account,
+    isAssistantOwned: entry.isAssistantOwned,
+    isMailOn: run.options.isMailOn,
+    ownerName: run.options.ownerName,
+  });
+}

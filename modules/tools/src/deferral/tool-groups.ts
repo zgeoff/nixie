@@ -23,6 +23,11 @@ const leading: readonly ToolGroup[] = [
   },
   { id: 'phone', names: ['phone.'], buildText: () => 'your own number, to read and send texts.' },
   {
+    id: 'accounts',
+    names: ['account.'],
+    buildText: () => 'your accounts in the vault, to sign in to without seeing a password.',
+  },
+  {
     id: 'google',
     names: ['gmail.', 'calendar.', 'drive.'],
     buildText: (ownerName) => `${ownerName}'s Gmail, Calendar and Drive.`,

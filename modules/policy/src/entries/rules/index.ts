@@ -42,6 +42,8 @@ export { pickRuleChange } from '../../rule/pick-rule-change';
 export type { RuleVerdict } from '../../rule/pick-rule-outcome';
 export { pickRuleOutcome } from '../../rule/pick-rule-outcome';
 export { renderRule } from '../../rule/render-rule';
+export type { RuleGroupNameReader, RuleGroupNames } from '../../rule/rule-group-names';
+export { ruleGroupNames } from '../../rule/rule-group-names';
 export { toRuleForm } from '../../rule/to-rule-form';
 export type { ReplayOptions, ReplayRecord } from '../../rule/replay-decision';
 export { replayDecision } from '../../rule/replay-decision';

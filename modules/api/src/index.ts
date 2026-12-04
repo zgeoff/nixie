@@ -47,6 +47,8 @@ export { runComputerAction } from './computer/run-computer-action';
 export { verifySessionToken } from './session/verify-session-token';
 export type { BodyFieldReader } from './utils/body-field-readers';
 export { bodyFieldReaders } from './utils/body-field-readers';
+export type { EntryChangeReader } from './utils/entry-change-readers';
+export { entryChangeReaders } from './utils/entry-change-readers';
 export type { InputEditor } from './utils/input-editors';
 export { inputEditors } from './utils/input-editors';
 export { runMandateProposalAnswer } from './proposal/run-mandate-proposal-answer';

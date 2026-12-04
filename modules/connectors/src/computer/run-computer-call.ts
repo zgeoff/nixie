@@ -51,7 +51,7 @@ export async function runComputerCall(
   const result = await options.computer.call({
     request: input.request,
     timeoutMs: input.timeoutMs,
-    scan: (url) => scanURL(url, scan),
+    scan: (url) => scanURL(url, scan, options.readGuard),
     scanText: (text) => scanText(text, scan),
   });
 
@@ -67,7 +67,9 @@ export function makeActionScans(options: ComputerToolOptions): {
 }
 
 // The scans of a request that no call made. They exempt nothing, and a refusal writes no record.
-export function makeUnexemptScans(options: Pick<ComputerToolOptions, 'findSecret' | 'logger'>): {
+export function makeUnexemptScans(
+  options: Pick<ComputerToolOptions, 'findSecret' | 'logger' | 'readGuard'>,
+): {
   readonly scan: ComputerScan;
   readonly scanText: ComputerScan;
 } {
@@ -77,7 +79,10 @@ export function makeUnexemptScans(options: Pick<ComputerToolOptions, 'findSecret
     isExempt: () => Promise.resolve(false),
   };
 
-  return { scan: (url) => scanURL(url, scan), scanText: (text) => scanText(text, scan) };
+  return {
+    scan: (url) => scanURL(url, scan, options.readGuard),
+    scanText: (text) => scanText(text, scan),
+  };
 }
 
 // Asks the computer to move the disks of an earlier release, and refuses the tool until it has.
@@ -96,10 +101,22 @@ export async function refuseUntilMoved(options: ComputerToolOptions): Promise<Di
       );
 }
 
-async function scanURL(url: string, scan: SecretScan): Promise<ScanVerdict> {
+async function scanURL(
+  url: string,
+  scan: SecretScan,
+  readGuard: ComputerToolOptions['readGuard'],
+): Promise<ScanVerdict> {
   const reason = await refuseFetchURL(url, scan);
 
-  return reason === null ? { kind: 'pass' } : { kind: 'refuse', reason };
+  if (reason !== null) {
+    return { kind: 'refuse', reason };
+  }
+
+  const guarded = await readGuard?.().readURLRefusal(url);
+
+  const guardReason = guarded ?? null;
+
+  return guardReason === null ? { kind: 'pass' } : { kind: 'refuse', reason: guardReason };
 }
 
 const contentRefusalEvent = 'computer.secret_refused';

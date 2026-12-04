@@ -14,3 +14,8 @@ export { buildVaultErasable } from './erasure/build-vault-erasable';
 export type { VaultErasureRequest } from './erasure/start-vault-erasure';
 export { buildVaultFeatureProcedures } from './api/build-vault-feature-procedures';
 export { readVaultDigest } from './binding/read-vault-digest';
+export type { AccountToolInputs, AccountTools } from './tool/build-account-tools';
+export { accountQueuedToolNames, buildAccountTools } from './tool/build-account-tools';
+export { readVaultBodyFields } from './tool/read-vault-body-fields';
+export { probeVaultEntryChanged } from './tool/probe-vault-entry-changed';
+export { readVaultGroupNames } from './group/read-vault-group-names';

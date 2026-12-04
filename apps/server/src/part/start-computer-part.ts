@@ -21,7 +21,7 @@ import type { ServerPartsOptions } from '../server/start-server';
 export interface ComputerPartInputs {
   readonly options: Pick<
     ServerPartsOptions,
-    'sandbox' | 'images' | 'config' | 'cleanup' | 'log' | 'harness'
+    'sandbox' | 'images' | 'config' | 'cleanup' | 'log' | 'harness' | 'vaultSlot'
   > & {
     readonly secrets: Pick<Secrets, 'ownValues'>;
   };
@@ -74,7 +74,11 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     ...(isTest ? {} : { homeEnv: imageHomeEnv, legacyHomeEnv: legacyImageHomeEnv }),
     deniedRanges,
     timeZone: options.config.time.default_zone,
-    scans: makeUnexemptScans({ findSecret, logger: options.log }),
+    scans: makeUnexemptScans({
+      findSecret,
+      logger: options.log,
+      readGuard: () => options.vaultSlot.readGuard(),
+    }),
     logger: options.log,
     ...(options.harness === undefined ? {} : { clock: options.harness.link.clock }),
     takeover: { idleMs: computerConfig.idle_hand_back_minutes * 60_000, records },
@@ -95,5 +99,6 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     deniedRanges,
     fetch: webFetch,
     makeBlockedPlaceFinder: makeBlockedPlaceFinder(inputs.log),
+    readGuard: () => options.vaultSlot.readGuard(),
   });
 }

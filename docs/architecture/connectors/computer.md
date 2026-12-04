@@ -408,16 +408,16 @@ A device session takes over the desktop through `computer.takeOver` and gives it
 `computer.handBack`. [The API](../channels/api.md#watching-the-computer) holds those two calls. One
 device holds the desktop at a time, and the hold lives in memory only.
 
-- From the moment `takeOver` is called, a queued action of a `computer.` tool stays pending, with no
-  attempt and no wake, until the hold ends. A direct call that would move the view answers
-  `TAKEN_OVER`, as [the tools](#tools) say. The runner reads the hold at its claim. As the
-  transaction that writes an attempt ends, the attempt asks the computer to admit its call, which
-  checks the hold and counts the call as running in one synchronous step. When a hold has begun, the
-  transaction rolls back, so the attempt leaves no record and makes no call. A take-over after the
-  admission waits for that call. The call runs to its end, because the hold refuses nothing that
-  runs inside an admission. An in-step action starts its attempt the same way. A direct call that
-  would move the view takes an admission of its own, so a take-over made after the direct call waits
-  for it.
+- From the moment `takeOver` is called, a queued action of a `computer.` tool or of an `account.`
+  tool, which fills a page in the browser, stays pending, with no attempt and no wake, until the
+  hold ends. A direct call that would move the view answers `TAKEN_OVER`, as [the tools](#tools)
+  say. The runner reads the hold at its claim. As the transaction that writes an attempt ends, the
+  attempt asks the computer to admit its call, which checks the hold and counts the call as running
+  in one synchronous step. When a hold has begun, the transaction rolls back, so the attempt leaves
+  no record and makes no call. A take-over after the admission waits for that call. The call runs to
+  its end, because the hold refuses nothing that runs inside an admission. An in-step action starts
+  its attempt the same way. A direct call that would move the view takes an admission of its own, so
+  a take-over made after the direct call waits for it.
 - The take-over waits for the calls running when it was made, each up to its own limit, and a call
   that arrives later is not waited for. An admitted call's limit is the turn wait until its computer
   call takes the turn, and then that call's limit. The admission runs its call in an async context
@@ -525,6 +525,37 @@ defaults to "your human".
 Every connected [web client](../channels/client.md#the-handover-banner) shows the ask on a banner
 until a take-over starts or the ask closes.
 
+## Filling a sign-in form
+
+The browser guest answers 3 ops that only the `account.*` tools of the [vault](vault.md) send. The
+model never sends them.
+
+- `origin` returns the live origin and URL of a tab's top frame.
+- `inspect` returns a report of each field and frame the guest would consider, with the role it
+  gives each field and why it skips the rest. It holds no value, typed or filled.
+- `fill` takes the origin and URL that the server read, the values for the `username`, `email` and
+  `password` roles, and one submit element. The guest reads the fields and then the submit control,
+  and only then compares the live origin and URL with the server's, so a page that moved while it
+  read fills nothing. It fills nothing either when the submit element no longer holds its number,
+  when no field fits, or when a field that has a value sits in a frame of another origin or in a
+  form that posts to another origin: it refuses the whole fill, so no role is filled while another
+  is left out. It gives a role only to a visible, enabled input in a frame of the top frame's
+  origin, whose form posts to that origin or sits in no form, and in the submit control's form for
+  the top frame. It marks each control and checks that the page still holds the control it read
+  before it fills any. It then fills the fields, presses the submit control and replies with the
+  page after, the roles it filled, whether the page navigated and whether the new page holds a
+  password field in a frame of its own origin. A page that stays also returns the report.
+
+A page after the submit that Chromium failed to load counts as a refusal.
+
+For the `current_password` and `new_password` roles and the page dump, which are still to build,
+read [accounts and sign-in](../../design/queue/accounts.md).
+
+The browser's profile never saves a password or a card: the guest writes the preferences that turn
+off the password manager and autofill before each launch, and starts Chromium with its password
+store set to `basic`. The guest sends each request's method and URL on the first line of the text
+that the server scans.
+
 ## The checking proxy
 
 Every connection from the sandbox leaves through a proxy that its guest starts (`libs/egress`). The
@@ -552,7 +583,10 @@ and `/proc` list only the command's processes. The display server, the remote-sc
 the browser's flags stay out of sight. The command's first process, the bridge, is PID 1.
 
 Nixie scans the URL of a click, a fill and a run the same way, with no typed-URL exemption, because
-a queued action has no message to exempt it.
+a queued action has no message to exempt it. The scan of a URL also refuses one that carries a vault
+secret to a host outside its entry's origins, and each result of a `computer.*` tool has vault
+secrets replaced by dots before the model reads it, as
+[the vault](vault.md#keeping-the-secret-out-of-the-models-reach) says.
 
 ## What the test sandbox shows
 

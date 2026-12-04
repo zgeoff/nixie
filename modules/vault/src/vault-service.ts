@@ -3,12 +3,17 @@ import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
 import { createVaultBackend } from './backend/create-vault-backend';
 import { readVaultDigest } from './binding/read-vault-digest';
+import type { EntryFillRequest } from './entry/fill-entry';
+import { fillEntry } from './entry/fill-entry';
 import { forgetEntry } from './entry/forget-entry';
 import { readEntries } from './entry/read-entries';
+import { readEntryFacts } from './entry/read-entry-facts';
+import { readEntryLabel } from './entry/read-entry-label';
 import type { VaultCredentials } from './entry/reveal-entry';
 import { revealEntry } from './entry/reveal-entry';
 import { writeEntryAdd } from './entry/write-entry-add';
 import { writeEntryUpdate } from './entry/write-entry-update';
+import { writeOriginAdd } from './entry/write-origin-add';
 import type { VaultErasureRequest } from './erasure/start-vault-erasure';
 import { readGroupShortIDs } from './group/read-group-short-ids';
 import { readGroups } from './group/read-groups';
@@ -16,6 +21,8 @@ import { writeDefaultGroup } from './group/write-default-group';
 import { writeGroupAdd } from './group/write-group-add';
 import { writeGroupDefault } from './group/write-group-default';
 import { writeGroupRemove } from './group/write-group-remove';
+import { createVaultGuard } from './guard/create-vault-guard';
+import { makeSecretHolderReader } from './guard/make-secret-holder-reader';
 import { sweepVaultKeys } from './seal/sweep-vault-keys';
 import type { VaultContext } from './types';
 
@@ -56,6 +63,26 @@ export interface VaultService {
     request: Parameters<typeof writeGroupDefault>[1],
   ) => ReturnType<typeof writeGroupDefault>;
 
+  // what a tool call reads about an entry, with no secret; null for an account no entry holds
+  readonly readEntryFacts: (account: string) => ReturnType<typeof readEntryFacts>;
+
+  // the opened label of an entry, null once it is forgotten
+  readonly readEntryLabel: (account: string) => ReturnType<typeof readEntryLabel>;
+
+  // Hands an entry's secret to `hand` under the credential store's checks, and refuses with
+  // CredentialRemovedError once the entry is forgotten. It hands nothing off once the entry's
+  // version is not the expected one. The sign-in broker calls it.
+  readonly fillEntry: <Result>(
+    request: EntryFillRequest,
+    hand: (secret: string) => Promise<Result> | Result,
+  ) => ReturnType<typeof fillEntry<Result>>;
+  readonly addOrigin: (
+    request: Parameters<typeof writeOriginAdd>[1],
+  ) => ReturnType<typeof writeOriginAdd>;
+
+  // keeps each secret of the vault out of a result and out of a URL that leaves for another site
+  readonly guard: ReturnType<typeof createVaultGuard>;
+
   // hands the service the runner's handle for an entry, once the runner exists
   readonly bindForget: (handle: ErasureHandle<VaultErasureRequest>) => void;
 }
@@ -79,6 +106,11 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     addGroup: (request) => writeGroupAdd(context, request),
     removeGroup: (request) => writeGroupRemove(context, request),
     setDefaultGroup: (request) => writeGroupDefault(context, request),
+    readEntryFacts: (account) => readEntryFacts(context.log.writer.db, account),
+    readEntryLabel: (account) => readEntryLabel(context.log, account),
+    fillEntry: (request, hand) => fillEntry(context, store, request, hand),
+    addOrigin: (request) => writeOriginAdd(context, request),
+    guard: createVaultGuard(makeSecretHolderReader(context.log)),
     bindForget: (handle) => {
       bound.handle = handle;
     },

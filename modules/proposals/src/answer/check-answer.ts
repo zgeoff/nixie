@@ -42,7 +42,9 @@ export async function checkAnswer(
 
   const current = await handler.readHashes(tx, row);
 
-  const isActionStale = answer.actionHash !== null && answer.actionHash !== current.action;
+  // an answer that names no hash, as a host route gives, is bound to the hash the proposal was made
+  // under, so a card that its handler reads as changed since is stale for it too
+  const isActionStale = (answer.actionHash ?? row.actionHash) !== current.action;
 
   const isRuleStale =
     answer.choice === 'always_allow' && (answer.ruleHash ?? null) !== current.rule;

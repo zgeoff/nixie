@@ -1,6 +1,6 @@
 import type { JSONObject } from '@heynixie/log/records';
 import { describeCondition, parseRule, renderRule } from '@heynixie/policy/rules';
-import type { RuleCondition } from '@heynixie/policy/rules';
+import type { RuleCondition, RuleGroupNames } from '@heynixie/policy/rules';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 
@@ -45,6 +45,7 @@ const mandateListLimit = 50;
 export function collectMandateList(
   events: readonly MandateEvent[],
   now: number,
+  groupNames?: RuleGroupNames,
 ): readonly ListedMandate[] {
   const mandates = new Map<string, ListedMandate>();
   const mandateIDs = new Map<string, string>();
@@ -52,7 +53,7 @@ export function collectMandateList(
   for (const event of events) {
     if (event.type === 'proposed') {
       mandateIDs.set(event.proposed.proposalID, event.proposed.mandateID);
-      mandates.set(event.proposed.mandateID, buildProposedMandate(event));
+      mandates.set(event.proposed.mandateID, buildProposedMandate(event, groupNames));
       continue;
     }
 
@@ -76,7 +77,10 @@ export function collectMandateList(
 
 const proposedFieldsSchema = z.object({ title: z.string(), rules: z.array(z.unknown()) });
 
-function buildProposedMandate(event: Extract<MandateEvent, { type: 'proposed' }>): ListedMandate {
+function buildProposedMandate(
+  event: Extract<MandateEvent, { type: 'proposed' }>,
+  groupNames?: RuleGroupNames,
+): ListedMandate {
   const parsed = event.fields === null ? null : proposedFieldsSchema.parse(event.fields);
   const noteBy = event.proposed.proposedBy === 'nixie' ? 'nixie' : 'you';
 
@@ -86,7 +90,7 @@ function buildProposedMandate(event: Extract<MandateEvent, { type: 'proposed' }>
     title: parsed?.title ?? null,
     state: 'pending',
     expires: event.proposed.expires,
-    sentences: parsed?.rules.map((rule) => renderRule(parseRule(rule))) ?? [],
+    sentences: parsed?.rules.map((rule) => renderRule(parseRule(rule), groupNames)) ?? [],
     conditions: collectConditions(parsed?.rules ?? [], noteBy),
   };
 }

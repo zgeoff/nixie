@@ -364,6 +364,12 @@ const ownPaths = {
     'apps/web/src/vault/**',
     'apps/web/src/routes/vault.tsx',
   ],
+  'vault-sign-in': [
+    'modules/vault/**',
+    'apps/server/src/vault/**',
+    'guests/computer/**',
+    ...computer,
+  ],
   'phone-text': ['modules/phone/**', 'adapters/phone-twilio/**', 'apps/server/src/phone/**'],
   drawing: images,
   'images-page': images,

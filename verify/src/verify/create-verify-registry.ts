@@ -285,6 +285,16 @@ export function createVerifyRegistry(): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.callStep, input),
     })
     .action({
+      name: 'sign-in-to-account',
+      summary:
+        "Add the vault entry `library card` for the harness page, which the vault page adds only after a passkey tap, send the owner message that asks the assistant to sign in to it, and queue the scripted model turn: open the harness's /login page, call account.sign_in on the entry, then the closing reply --text. Returns the entry's short ID. Needs a start with NIXIE_VERIFY_VAULT=1",
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.signInToAccount.input,
+      data: controlRoutes.signInToAccount.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.signInToAccount, input),
+    })
+    .action({
       name: 'use-computer',
       summary:
         "Send the owner message and queue the scripted model turn that uses the assistant's browser (--kind browser: opens the harness page; --kind browser-two-tabs: opens it and its next page in 2 tabs; --kind browser-navigate: sends the open tab to the harness's next page and reloads it; --kind fetch-and-open: fetches the harness page with web.fetch, then opens it), shell (--kind shell: writes a file and reads it back), shell-processes (--kind shell-processes: runs ps -e in the shell, which waits for approval) or screen (--kind screen: takes a screenshot of the desktop and clicks its middle), with the closing reply --text",

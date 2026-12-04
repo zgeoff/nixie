@@ -13,6 +13,7 @@ import { buildHandoverTools } from './handover/build-handover-tools';
 import { refuseComputer, refuseUntilMoved } from './run-computer-call';
 import type { Computer } from './start-computer';
 import type { ComputerAttempt } from './types';
+import { redactComputerResult, withSecretRedaction } from './with-secret-redaction';
 
 export interface ComputerTools {
   readonly tools: readonly ToolDefinition[];
@@ -32,6 +33,9 @@ export interface ComputerTools {
 
   // the assistant's ask for a take-over, which a restart reopens
   readonly handover: Computer['handover'];
+
+  // what the tools run on, which other features' tools run on too
+  readonly toolOptions: ComputerToolOptions;
 }
 
 const refusedSchema = z.object({ code: z.string(), message: z.string() });
@@ -47,6 +51,7 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
     takeover: options.computer.takeover,
     isActing: options.computer.isActing,
     handover: options.computer.handover,
+    toolOptions: options,
     tools: [
       ...buildBrowserReadTools(options, state),
       ...buildBrowserLoadTools(options),
@@ -54,7 +59,9 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
       ...buildScreenTools(options, state),
       ...buildShellTools(options, state),
       ...buildHandoverTools(options),
-    ].map((tool) => withTakeoverGate(options, withMoveGate(options, tool))),
+    ].map((tool) =>
+      withSecretRedaction(options, withTakeoverGate(options, withMoveGate(options, tool))),
+    ),
     connector: {
       reconcile: { kind: 'none' },
       run: (attempt) =>
@@ -62,8 +69,9 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
           options.computer.takeover,
           async (): Promise<ProviderResponse> => {
             const moving = await refuseUntilMoved(options);
-            const result = await (moving ?? runQueued(options, state, attempt));
+            const ran = await (moving ?? runQueued(options, state, attempt));
 
+            const result = { ...ran, result: await redactComputerResult(options, ran.result) };
             const refused = refusedSchema.safeParse(result.result['refused']);
 
             return refused.success

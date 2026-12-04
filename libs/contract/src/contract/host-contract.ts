@@ -260,6 +260,11 @@ const ruleProposalErrors = {
 
 const rules = oc.errors(ruleProposalErrors);
 
+const actions = oc.errors({
+  ...ruleProposalErrors,
+  CONFLICT: { message: 'the proposal changed since its card showed it', status: 409 },
+});
+
 const definitions = oc.errors({
   NOT_FOUND: { message: 'the definition has no conflict with the repo', status: 404 },
   DEFINITIONS_NOT_STARTED: { message: 'nixie has not started its definitions yet', status: 503 },
@@ -510,9 +515,9 @@ export const hostContract = {
   },
   actions: {
     proposals: {
-      list: rules.output(z.array(actionProposalSchema)),
-      approve: rules.input(ruleProposalAnswerSchema).output(z.object({ proposalID: z.string() })),
-      reject: rules.input(actionRejectionSchema).output(z.object({ proposalID: z.string() })),
+      list: actions.output(z.array(actionProposalSchema)),
+      approve: actions.input(ruleProposalAnswerSchema).output(z.object({ proposalID: z.string() })),
+      reject: actions.input(actionRejectionSchema).output(z.object({ proposalID: z.string() })),
     },
   },
   mandates: hostMandatesContract,

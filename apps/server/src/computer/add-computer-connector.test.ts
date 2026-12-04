@@ -16,6 +16,7 @@ import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { runComputerGuest } from '@heynixie/wire/computer';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { addComputerConnector } from './add-computer-connector';
 
 async function setupTest() {
   const actions = await startTestActions();
@@ -253,3 +254,19 @@ test('it runs an in-step act once when a take-over starts between its admission 
     { kind: 'started', takenOverAt: 0 },
   ]);
 });
+
+test.each(['computer.run', 'account.sign_in'])(
+  'it refuses to admit %s while a person holds the computer',
+  async (tool) => {
+    const ctx = await setupTest();
+
+    const added = addComputerConnector({ connectors: new Map() }, ctx.tools);
+
+    await ctx.computer.takeover.start('laptop');
+
+    expect([added.readHeldToolPrefixes?.(), added.admitTool?.(tool)]).toStrictEqual([
+      ['computer.', 'account.'],
+      null,
+    ]);
+  },
+);

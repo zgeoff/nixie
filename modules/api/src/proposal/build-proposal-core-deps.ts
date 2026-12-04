@@ -24,6 +24,7 @@ import type { APIContext, APISettings, ReadViewMemory } from '../types';
 import { defaultApprovalSettings, defaultPolicySettings } from '../utils/default-api-settings';
 import { buildApprovalsProposalConfig } from './build-approvals-proposal-config';
 import { buildEditedInput } from './build-edited-input';
+import { probeEntryChanged } from './probe-entry-changed';
 import { proposalsProjection } from './proposals-projection';
 import { readActionBodyFields } from './read-action-body-fields';
 
@@ -72,6 +73,7 @@ export function buildProposalCoreDeps(
           request,
           context.settings?.approvals?.defaultZone ?? 'UTC',
         ),
+      probeEntryChanged,
       buildEditedInput,
       writeThreadRecord,
       ...(parts.readPlaces === undefined ? {} : { readPlaces: parts.readPlaces }),

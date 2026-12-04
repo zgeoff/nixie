@@ -10,11 +10,14 @@ interface PlaceAnswer {
   readonly placeHash?: string;
   readonly choice?: 'approve' | 'decline';
   readonly mail?: { readonly subject?: string; readonly text?: string };
-  readonly actionHash?: string;
+  readonly actionHash?: string | null;
 }
 
 async function setupTest() {
   const placeHashes = { read: 'place-read-hash', act: 'place-act-hash' };
+
+  // what the handler says the call is now, as a card that its entry changed under reads
+  const current = { suffix: '' };
 
   const actionHandler: ProposalKindHandler = {
     family: 'action',
@@ -22,7 +25,11 @@ async function setupTest() {
     ownsTransaction: false,
     readBodies: () => Promise.resolve(new Map()),
     readHashes: (_db, row) =>
-      Promise.resolve({ action: row.actionHash, rule: null, place: placeHashes }),
+      Promise.resolve({
+        action: `${row.actionHash}${current.suffix}`,
+        rule: null,
+        place: placeHashes,
+      }),
     approve: (_run, row) =>
       Promise.resolve({
         status: 'done',
@@ -53,12 +60,15 @@ async function setupTest() {
 
   return {
     placeHashes,
+    markChanged: () => {
+      current.suffix = ':entry_changed';
+    },
     answer: (extra: PlaceAnswer) =>
       answerProposal(
         proposals.deps,
         {
           proposalID: proposed.proposalID,
-          actionHash: extra.actionHash ?? 'hash-a',
+          actionHash: extra.actionHash === undefined ? 'hash-a' : extra.actionHash,
           choice: extra.choice ?? 'approve',
           identityID: 'owner',
           ...(extra.mail === undefined ? {} : { mail: extra.mail }),
@@ -157,4 +167,27 @@ test('it refuses a mail edit against a stale action hash before it reads the edi
     status: 'refused',
     refusal: { error: 'CONFLICT', current: { actionHash: 'hash-a', ruleHash: null } },
   });
+});
+
+test('it refuses an answer that names no hash when the handler reads the call as changed', async () => {
+  const ctx = await setupTest();
+
+  ctx.markChanged();
+
+  const outcome = await ctx.answer({ actionHash: null });
+
+  expect(outcome).toStrictEqual({
+    status: 'refused',
+    refusal: {
+      error: 'CONFLICT',
+      current: { actionHash: 'hash-a:entry_changed', ruleHash: null },
+    },
+  });
+});
+
+test('it takes an answer that names no hash when the call is as it was proposed', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.answer({ actionHash: null });
+
+  expect(outcome).toMatchObject({ status: 'answered' });
 });

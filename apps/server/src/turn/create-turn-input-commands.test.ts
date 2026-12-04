@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { defaultAPISettings, defaultApprovalSettings, runProposalStartChecks } from '@heynixie/api';
 import { startTestRules } from '@heynixie/api/test-utils';
 import { writeProposedRule } from '@heynixie/definitions';
@@ -8,6 +8,7 @@ import {
   withWriteTransaction,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
+import { ruleGroupNames } from '@heynixie/policy/rules';
 import {
   answerProposal,
   readOpenProposals,
@@ -754,4 +755,34 @@ test('it shows on the card of a proposed rule what the rule will not cover in me
 
   expect(proposed?.row.id).toBe(written.proposalID);
   expect(proposed?.body?.fields['rule 1 will not cover']).toInclude('a pin');
+});
+
+test('it shows a vault group on the card of a proposed rule by its name', async () => {
+  const ctx = await setupTest();
+
+  ruleGroupNames.set(() => Promise.resolve(new Map([['k3m9q2x7wa', 'household']])));
+
+  onTestFinished(() => {
+    ruleGroupNames.set(null);
+  });
+
+  await withWriteTransaction(ctx.log.writer, (tx) =>
+    writeProposedRule(tx, ctx.context, {
+      groupHash: 'group-household',
+      rule: {
+        outcome: 'allow',
+        tools: ['account.sign_in'],
+        vaultGroups: ['k3m9q2x7wa'],
+        sources: ['owner'],
+      },
+      approvals: [],
+      editOf: null,
+    }),
+  );
+
+  const [proposed] = await ctx.readProposedRules();
+
+  expect(proposed?.body?.sentence).toBe(
+    '**Allow** `account.sign_in` when its content comes only from you and the entry sits in the vault group `household`.',
+  );
 });

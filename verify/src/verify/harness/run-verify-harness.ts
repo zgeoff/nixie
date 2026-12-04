@@ -40,10 +40,12 @@ import { runComputerSession } from './run-computer-session';
 import { runDeviceLayout } from './run-device-layout';
 import { runDeviceShow } from './run-device-show';
 import { runListenToAudio } from './run-listen-to-audio';
+import { runVaultSignIn } from './run-vault-sign-in';
 import { sendSpendProbe } from './send-spend-probe';
 import { serveControl } from './serve-control';
 import { startAPIRelay } from './start-api-relay';
 import { startFakeRateSite } from './start-fake-rate-site';
+import { startHarnessSite } from './start-harness-site';
 import { trustSite } from './trust-site';
 import { writeRecordLines } from './write-record-lines';
 
@@ -314,26 +316,9 @@ export async function runVerifyHarness(): Promise<void> {
 
   stack.defer(() => front.stop(true));
 
-  const loads = { count: 0 };
-
   // the page the assistant's browser opens; its .test host resolves to this loopback server only in
   // the test build's browser, so no journey reaches the internet
-  const site = Bun.serve({
-    port: 0,
-    routes: {
-      '/': () => {
-        loads.count += 1;
-
-        return new Response(
-          `<h1>Hello from the page</h1><p>Plain page for the browser. Load ${String(loads.count)}</p>`,
-          { headers: { 'content-type': 'text/html' } },
-        );
-      },
-      '/next': new Response('<h1>The next page</h1><p>Second page for the browser.</p>', {
-        headers: { 'content-type': 'text/html' },
-      }),
-    },
-  });
+  const site = startHarnessSite();
 
   stack.defer(() => site.stop(true));
 
@@ -353,6 +338,13 @@ export async function runVerifyHarness(): Promise<void> {
         input: use,
         siteURL: `http://pages.test:${String(site.port)}/`,
       }),
+    signInToAccount: (text) =>
+      runVaultSignIn(
+        api.client,
+        nixie.model,
+        (operation, args) => server.request(operation, args),
+        { siteURL: `http://pages.test:${String(site.port)}/`, text },
+      ),
     showOnDevice: (show) => runDeviceShow(api.client, nixie.model, show),
     listenToAudio: (listen) => Promise.resolve(runListenToAudio(nixie.model, listen)),
     layoutOnDevice: (layout) => {

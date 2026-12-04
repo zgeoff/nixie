@@ -257,6 +257,12 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
+  signInToAccount: {
+    method: 'POST',
+    path: '/control/sign-in-to-account',
+    input: z.strictObject({ text: z.string().min(1) }),
+    output: z.strictObject({ account: z.string().min(1), replies: z.int().positive() }),
+  },
   approveHeldMcp: {
     method: 'POST',
     path: '/control/approve-held-mcp',

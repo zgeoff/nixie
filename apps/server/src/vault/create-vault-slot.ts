@@ -1,3 +1,5 @@
+import type { SecretGuard } from '@heynixie/connectors/computer';
+import { noSecretGuard } from '@heynixie/connectors/computer';
 import type { VaultBackend } from '@heynixie/credentials';
 import invariant from 'tiny-invariant';
 
@@ -9,10 +11,18 @@ export interface VaultSlot {
   readonly bind: (create: () => VaultBackend) => VaultBackend;
   readonly read: () => VaultBackend;
   readonly isBound: () => boolean;
+
+  // Binds the guard that keeps a vault secret out of the model's reach, which the computer and the
+  // web fetch tool read at each use, because the vault starts after them
+  readonly bindGuard: (guard: SecretGuard) => void;
+
+  // the bound guard, or one that keeps nothing out while the vault is off
+  readonly readGuard: () => SecretGuard;
 }
 
 export function createVaultSlot(): VaultSlot {
   const slot: { current: VaultBackend | null } = { current: null };
+  const guard: { current: SecretGuard } = { current: noSecretGuard };
 
   return {
     bind: (create) => {
@@ -26,5 +36,9 @@ export function createVaultSlot(): VaultSlot {
       return slot.current;
     },
     isBound: () => slot.current !== null,
+    bindGuard: (bound) => {
+      guard.current = bound;
+    },
+    readGuard: () => guard.current,
   };
 }

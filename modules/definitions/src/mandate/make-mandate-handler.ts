@@ -1,6 +1,7 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
-import { parseRule, renderRule } from '@heynixie/policy/rules';
+import type { RuleGroupNames } from '@heynixie/policy/rules';
+import { parseRule, renderRule, ruleGroupNames } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -28,8 +29,11 @@ export function makeMandateHandler(context: RuleContext): ProposalKindHandler {
     ownsTransaction: false,
     readBodies: async (db, rows) => {
       const records = await readProposalRecords(context.log, db, rows);
+      const groupNames = await ruleGroupNames.read(db);
 
-      return new Map(rows.map((row) => [row.id, toBody(records.get(row.createdSequence))]));
+      return new Map(
+        rows.map((row) => [row.id, toBody(records.get(row.createdSequence), groupNames)]),
+      );
     },
     readHashes: (_db, row) => Promise.resolve({ action: row.actionHash, rule: null }),
     approve: (run, row, answer) => writeApproval(context, run, row, answer),
@@ -39,7 +43,7 @@ export function makeMandateHandler(context: RuleContext): ProposalKindHandler {
 
 const erasableSchema = z.object({ title: z.string(), rules: z.array(z.unknown()) });
 
-function toBody(record: LogRecord | undefined): ProposalBody | null {
+function toBody(record: LogRecord | undefined, groupNames: RuleGroupNames): ProposalBody | null {
   if (record === undefined || record.erasable.status !== 'readable') {
     return null;
   }
@@ -47,7 +51,7 @@ function toBody(record: LogRecord | undefined): ProposalBody | null {
   const proposed = mandateProposedCodec.decode(record.payload);
   const erasable = erasableSchema.parse(record.erasable.fields);
   const rules = erasable.rules.map((rule) => parseRule(rule));
-  const sentences = rules.map((rule) => renderRule(rule));
+  const sentences = rules.map((rule) => renderRule(rule, groupNames));
   const noteBy = proposed.proposedBy === 'nixie' ? 'nixie' : 'you';
 
   return {

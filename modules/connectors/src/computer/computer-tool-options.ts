@@ -2,6 +2,7 @@ import type { Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { SecretFinder } from '@heynixie/secret-scan';
 import type { IsOwnerTyped } from '../page/secret-scan';
+import type { SecretGuard } from '../utils/secret-guard';
 import type { WebFetchConfig } from '../web/web-fetch-defaults';
 import type { Computer } from './start-computer';
 
@@ -22,6 +23,10 @@ export interface ComputerToolOptions {
     WebFetchConfig,
     'limits' | 'linkPathChars' | 'pageStoreBytes' | 'imageLongEdge' | 'secretTypedURLCovers'
   >;
+
+  // keeps a stored secret out of a result and out of a URL; read at each use, because the feature
+  // that binds it starts after the computer. Without it, nothing is kept out.
+  readonly readGuard?: () => SecretGuard;
 
   // starts the finder of one call, which finds the short ID of the place that the call's snapshot
   // blocks and that covers a URL, for a capture that shows another page than its decision saw

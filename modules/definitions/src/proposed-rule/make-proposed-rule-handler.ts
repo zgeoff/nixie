@@ -1,8 +1,8 @@
 import { createShortID } from '@heynixie/db/database';
 import type { LogRecord } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
-import type { Rule } from '@heynixie/policy/rules';
-import { ruleBodySchema } from '@heynixie/policy/rules';
+import type { Rule, RuleGroupNames } from '@heynixie/policy/rules';
+import { ruleBodySchema, ruleGroupNames } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -39,9 +39,13 @@ export function makeProposedRuleHandler(deps: ProposedRuleHandlerDeps): Proposal
     readBodies: async (db, rows) => {
       const records = await readProposalRecords(deps.log, db, rows);
       const answeredAt = await readAnsweredAt(db, records.values());
+      const groupNames = await ruleGroupNames.read(db);
 
       return new Map(
-        rows.map((row) => [row.id, toBody(records.get(row.createdSequence), answeredAt)]),
+        rows.map((row) => [
+          row.id,
+          toBody(records.get(row.createdSequence), answeredAt, groupNames),
+        ]),
       );
     },
     readHashes: (_db, row) => Promise.resolve({ action: row.actionHash, rule: null }),
@@ -79,6 +83,7 @@ const erasableSchema = z.object({ rule: ruleBodySchema });
 function toBody(
   record: LogRecord | undefined,
   answeredAt: ReadonlyMap<string, number>,
+  groupNames: RuleGroupNames,
 ): ProposalBody | null {
   if (record === undefined || record.erasable.status !== 'readable') {
     return null;
@@ -87,7 +92,7 @@ function toBody(
   const proposed = ruleProposedCodec.decode(record.payload);
   const erasable = erasableSchema.parse(record.erasable.fields);
   const rule = erasable.rule;
-  const facts = describeProposedRule(rule);
+  const facts = describeProposedRule(rule, groupNames);
 
   const days = proposed.approvals
     .map((proposalID) => answeredAt.get(proposalID))
