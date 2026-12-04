@@ -93,6 +93,12 @@ test('it signs in to the page, and the password reaches no model request, record
     text: 'Sign in to the library card in your browser.',
   });
 
+  await waitFor(() => {
+    const requests = ctx.nixie.model.requests.map((request) => JSON.stringify(request.body));
+
+    expect(requests.some((text) => text.includes('Library sign-in'))).toBeTrue();
+  });
+
   await waitFor(async () => {
     const items = await api.client.approvals.listItems();
 
@@ -164,10 +170,6 @@ test('it refuses a sign-in to an account no entry holds and writes no card', asy
   const api = await createTestClient(process);
 
   ctx.nixie.model.addReplies(
-    {
-      when: ctx.isTurn,
-      toolUse: { name: 'mcp__nixie__computer_browser_open', input: { url: `${ctx.siteURL}login` } },
-    },
     {
       when: ctx.isTurn,
       toolUse: {
