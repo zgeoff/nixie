@@ -18,7 +18,7 @@ async function setupTest() {
   };
 }
 
-test('it builds the model files, both bundles and the previous release before the e2e lane runs', async () => {
+test('it builds the model files, the headless browser, both bundles and the previous release before the e2e lane runs', async () => {
   const ctx = await setupTest();
 
   createStubBin(ctx.binDir, 'bun');
@@ -42,6 +42,7 @@ test('it builds the model files, both bundles and the previous release before th
 
   expect(calls).toStrictEqual([
     ['run', 'models'],
+    ['run', 'test:chromium'],
     ['run', 'test:bundles'],
     ['run', 'test:previous-release-build'],
   ]);
