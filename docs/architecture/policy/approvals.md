@@ -199,6 +199,14 @@ first that fails:
    [passkey check](./passkeys.md). Otherwise the answer is refused as `NO_PASSKEY`,
    `PASSKEY_REQUIRED` or `PASSKEY_FAILED`, and the refusal is not stored.
 
+A row that a feature lists as needing a fresh tap, such as a call on a locked vault entry, is an
+`always_ask` row for which no passkey window counts. `approvals.answerProposal` then takes the
+assertion bound to that proposal and its hash, and an optional `prf` that core passes to the feature
+unread and leaves out of the idempotency hash. `approvals.answerProposals` refuses such a row with
+`PASSKEY_REQUIRED`, the host's route refuses it, and its card offers no "always allow". The
+[vault](../connectors/vault.md#approving-a-call-on-a-locked-entry) is the feature that lists such
+calls.
+
 Approving an action proposal queues the action once, under the proposal's ID, as
 [actions](../core/actions.md#approved-actions) describes. That holds for a call to a tool that runs
 inside the turn as well: the task's step runs it. A proposal for a call with a deadline lapses at
@@ -273,7 +281,10 @@ client action ID and, for a retry that needs one, a passkey assertion. The host 
 transaction: the caller is a live identity, the action waits on the user, and a retry of an action
 that always asks or lifts passes the [passkey check](./passkeys.md#unknown-outcomes). The answer is
 stored under the client action ID, and it records the identity that gave it. A second answer to the
-same action is refused as not allowed. The host's own route needs no passkey.
+same action is refused as not allowed. The host's own route needs no passkey. A retry of an action
+that needs a fresh tap takes `prf` beside the passkey. `approvals.answerLockedHold` answers an
+approved action that waits in a [hold for a fresh tap](../core/actions.md#a-hold-for-a-fresh-tap)
+with the same two.
 
 ## Defer
 

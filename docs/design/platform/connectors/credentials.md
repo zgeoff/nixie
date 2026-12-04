@@ -294,8 +294,9 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
   the set at each scan, not at start.
 - A scan that cuts a value from a response puts `[secret removed]` in its place, so the model sees
   that something was cut.
-- A locked entry's secret is in the set only while an attempt holds its unwrapped key, as the
-  [locked entries](../../queue/locked-entries.md) design sets out.
+- A locked entry's secret is in the set only while an attempt holds its unwrapped key, as
+  [the vault](../../../architecture/connectors/vault.md#approving-a-call-on-a-locked-entry) sets
+  out.
 
 ### Refresh
 

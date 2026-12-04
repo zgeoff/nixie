@@ -273,7 +273,11 @@ Spending:
 - `purchase.recorded` declares `item` in `ErasableRecordKinds`, the server record-kind map and one
   descriptor list. Forgetting it leaves the amounts, which the budget needs.
 - A repeating purchase and a purchase on a locked card join the approvals core list of fresh-tap
-  checks, which [locked entries](locked-entries.md#contracts) defines.
+  checks, which the
+  [vault](../../architecture/connectors/vault.md#approving-a-call-on-a-locked-entry) already fills
+  for a locked entry. For such a row, no window covers the answer, a batch answer refuses it with
+  `PASSKEY_REQUIRED`, a host command refuses it, and its card offers no "always allow". No lift
+  passes a `wallet.pay` on a locked card.
 - The wallet is the `wallet` feature, in its own `modules/wallet` package. It names
   `requires: ['vault', 'computer']`, and no core module names a card, a purchase or the wallet.
 

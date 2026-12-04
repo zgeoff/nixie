@@ -117,11 +117,12 @@ holds the secret: it is encrypted under a random secret key, and one wrapper for
 passkeys holds that key, opened by the passkey's PRF output. The label, group, username and origins
 stay readable, so lists, `account.list` and approval cards show a locked entry with no unlock.
 
-This build locks an entry, adds a passkey's copy, unlocks it, and reveals and updates a locked entry
-with a PRF output. The path by which an approved call reads a locked secret is not built yet. Until
-it lands, `account.sign_in` and `account.rotate` on a locked entry refuse with `ACCOUNT_LOCKED`
-before a card is written, and `fillEntry` returns `locked` without reading the secret. Its design is
-[locked entries](../../design/queue/locked-entries.md).
+You can lock an entry, add a passkey's copy, unlock it, reveal and update a locked entry with a PRF
+output, and approve an `account.sign_in` or `account.rotate` on it with a fresh tap, as
+[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says. Whether your passkey
+returns a PRF output is an open question, which the
+[locked vault entries issue](https://linear.app/zgeoff/issue/GEO-2814) tracks. On a passkey with no
+PRF output, `vault.lock` refuses with `NO_PRF`, and every other part of the vault works.
 
 ### Keys
 
@@ -143,11 +144,12 @@ binding key makes from its account.
 
 ### The checks
 
-`locked_answer` takes the ops `lock`, `add_passkey`, `unlock`, `reveal` and `update`. The challenge
-binds the op and the account, and never the PRF output, so the request that carries the assertion
-and its output answers the challenge with no loop. An `update` check names its fields, and the
-server binds the tap to the keyed digest of them, as a `vault_write` check does, so no new password
-sits in a challenge or in the record of a used tap.
+`locked_answer` takes the ops `lock`, `add_passkey`, `unlock`, `reveal`, `update`, `answer` and
+`resume`. The challenge binds the op and the account, or for `answer` the proposal and its action
+hash, and for `resume` the action, and never the PRF output, so the request that carries the
+assertion and its output answers the challenge with no loop. An `update` check names its fields, and
+the server binds the tap to the keyed digest of them, as a `vault_write` check does, so no new
+password sits in a challenge or in the record of a used tap.
 
 The web client asks for the PRF extension with the salt on a `locked_answer` check, and sends
 `prf: { credentialID, output }` from the same assertion beside the passkey. It drops the output once
@@ -177,6 +179,37 @@ The unwrapped secret key and the PRF output live in memory for the one call. A r
 open only inside its own call, and the backend reads a locked entry's secret only for a reveal, and
 only through the key of the call it runs in. A reveal of another call that reaches the backend holds
 no key and reads nothing. Nothing writes either to disk or to a log.
+
+### Approving a call on a locked entry
+
+An `account.sign_in` or `account.rotate` on a locked entry writes a card that always asks: it offers
+no "always allow", and an allow decision still asks. The vault lists the call in the fresh-tap list
+that the proposals module keeps, so the module names no feature. For such a row:
+
+- No passkey window covers the answer, so `approvals.answerProposal` takes a passkey every time.
+- `approvals.answerProposals` refuses it with `PASSKEY_REQUIRED`, and a host command refuses it.
+- The answer carries `prf` beside the passkey. The `locked_answer` check with the op `answer` binds
+  the proposal and its action hash, so a tap for one proposal approves no other.
+- The server unwraps the entry's secret key from `prf` only when its credential is the assertion's
+  own and holds a wrapper for the entry, and when the entry's version is the one the card hashed. It
+  refuses `NO_PRF`, `PRF_MISMATCH`, `NO_COPY` or `ENTRY_CHANGED` otherwise, and reads no secret.
+
+The secret key stays in memory for one attempt of that action. It is dropped when the attempt ends
+by success, refusal, timeout, cancel or a throw, when the action ends before its attempt (a decline,
+a lapse, a deadline, a cancel or a forget), and after two minutes. Nothing writes it to disk or to a
+log, and the PRF output is gone once the key is unwrapped. A forget of the entry drops its keys
+before it takes the entry's lock, so it waits only for a fill that already runs.
+
+A retry, a restart and a task that paused before its attempt find no key. The action queue then
+holds the approved action in a `locked_tap` hold, which `approvals.listItems` returns in
+`lockedHolds`. `approvals.answerLockedHold` takes a passkey for the `resume` op and `prf`, and
+releases the action for its next attempt. The approved proposal stays closed. A retry of an unknown
+outcome on such an action takes `prf` through `approvals.answerUnknownOutcome`.
+
+`account.add_origin` and a group change on a locked entry read no secret, so the rules and the
+passkey window cover them as on any entry. A locked secret that an attempt holds open is dotted out
+of that action's results and of any page it stores. After the attempt drops the key, nixie holds no
+copy to look for.
 
 ### Revoking a passkey
 
@@ -425,11 +458,11 @@ reaches the cookies of a parent domain that the browser sends to the origin.
 ### Keeping the secret out of the model's reach
 
 The guard that the vault binds reads each live entry's secret, and skips forgotten and locked
-entries. A locked secret is dotted as the [locked entries](../../design/queue/locked-entries.md)
-design says. The guard dots out a secret of any length, so a short password turns each of its
-occurrences into dots. It matches a secret in the clear, percent-encoded with hex digits in either
-case or a plus for a space, and escaped for JSON or HTML. An echo in any other form, such as base64,
-stays as the page wrote it.
+entries. A locked secret that an attempt holds open is dotted as
+[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says. The guard dots out a
+secret of any length, so a short password turns each of its occurrences into dots. It matches a
+secret in the clear, percent-encoded with hex digits in either case or a plus for a space, and
+escaped for JSON or HTML. An echo in any other form, such as base64, stays as the page wrote it.
 
 - Before a result of an `account.*` or `computer.*` tool reaches the model, the guard replaces each
   secret in its text with dots. A page that `computer.browser_open` stores is dotted before it is
