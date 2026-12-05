@@ -28,7 +28,7 @@ Write this file with `features --markdown --get markdown`. `lint` fails a hand e
 | notices-page       | Turn notices on                                             | [feature-notices-page.md](feature-notices-page.md)             |
 | vault-page         | Read the vault and meet its passkey check                   | [feature-vault-page.md](feature-vault-page.md)                 |
 | wallet-card        | Add a payment card to the vault, and meet its passkey check | [feature-wallet-card.md](feature-wallet-card.md)               |
-| wallet-pay         | Pay with a card from the vault, and meet its approval       | [feature-wallet-pay.md](feature-wallet-pay.md)                 |
+| wallet-pay         | Pay with a card from the vault, up to its approval card     | [feature-wallet-pay.md](feature-wallet-pay.md)                 |
 | vault-sign-in      | Sign in to an account from the vault                        | [feature-vault-sign-in.md](feature-vault-sign-in.md)           |
 | vault-sign-up      | Sign up for an account, with the vault holding its password | [feature-vault-sign-up.md](feature-vault-sign-up.md)           |
 | mcp-servers        | Connect an MCP server, and call its tool                    | [feature-mcp-servers.md](feature-mcp-servers.md)               |

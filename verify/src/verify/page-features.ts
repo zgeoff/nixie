@@ -60,7 +60,7 @@ export const pageFeatures = [
   },
   {
     name: 'wallet-pay',
-    summary: 'Pay with a card from the vault, and meet its approval',
+    summary: 'Pay with a card from the vault, up to its approval card',
     ...buildFeatureFiles('wallet-pay'),
   },
   {
