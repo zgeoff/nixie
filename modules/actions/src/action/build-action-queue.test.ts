@@ -1,10 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log/records';
 import { readRecords, withWriteTransaction } from '@heynixie/log/records';
-import {
-  buildActionHash as buildPolicyActionHash,
-  readActionProposals,
-} from '@heynixie/policy/action';
+import { readActionProposals } from '@heynixie/policy/action';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildStepRunID, writeStepCommit } from '@heynixie/tasks/runner';
 import type { StartedClaim, StepInput } from '@heynixie/tasks/task';
@@ -20,7 +17,7 @@ import { buildMockLiftedCall } from '../test-utils/build-mock-lifted-call';
 import { createTestStep } from '../test-utils/create-test-step';
 import { seedDeclinedProposal } from '../test-utils/seed-declined-proposal';
 import { startTestBudgetedActions } from '../test-utils/start-test-budgeted-actions';
-import type { ActionsTables } from '../types';
+import type { ActionsTables, AllowedCall } from '../types';
 import { buildActionQueue } from './build-action-queue';
 import { claimAction } from './claim-action';
 import { createAllowedAction } from './create-allowed-action';
@@ -90,23 +87,18 @@ async function setupTest() {
         options,
       ),
 
-    // the question that a purchase of 6 dollars asks the queue about a task's run
-    buildBuyQuery: (taskID: string) => ({
+    // the question that a retry of the lifted purchase asks the queue about a task's run
+    buildBuyQuery: (taskID: string, call: AllowedCall) => ({
       run: {
         runID: taskID,
         thread: taskID,
         logThread: taskID,
-        tools: ['test.buy'],
+        tools: [call.tool],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
-      tool: 'test.buy',
-      input: { amount: 6 },
-      actionHash: buildPolicyActionHash({
-        tool: 'test.buy',
-        input: { amount: 6 },
-        destinations: [],
-        deadlineAt: null,
-      }),
+      tool: call.tool,
+      input: call.arguments,
+      actionHash: call.actionHash,
     }),
   };
 }
@@ -675,7 +667,9 @@ test('it reports the decline of the same action earlier in the task run to the t
     definitionHash: 'hash-1',
   });
 
-  const asked = await createAllowedAction(ctx.context, buildMockLiftedCall(step, 6_000_000));
+  const call = buildMockLiftedCall(step, 6_000_000);
+
+  const asked = await createAllowedAction(ctx.context, call);
 
   invariant('shortID' in asked);
 
@@ -684,7 +678,7 @@ test('it reports the decline of the same action earlier in the task run to the t
   const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const open = await withWriteTransaction(ctx.context.log.writer, (tx) =>
-    queue.queue.readOpenAsk(tx, ctx.buildBuyQuery(taskID)),
+    queue.queue.readOpenAsk(tx, ctx.buildBuyQuery(taskID, call)),
   );
 
   expect(open).toStrictEqual({ kind: 'declined', shortID: asked.shortID });
@@ -704,7 +698,10 @@ test('it reports no decline once a new run of the task has opened', async () => 
   const seed = { taskID, definitionID: 'weekly-shop', definitionHash: 'hash-1' };
 
   const first = await seedOpenDefinitionRun(ctx.context, seed);
-  const asked = await createAllowedAction(ctx.context, buildMockLiftedCall(first, 6_000_000));
+
+  const call = buildMockLiftedCall(first, 6_000_000);
+
+  const asked = await createAllowedAction(ctx.context, call);
 
   invariant('shortID' in asked);
 
@@ -713,7 +710,7 @@ test('it reports no decline once a new run of the task has opened', async () => 
   const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const before = await withWriteTransaction(ctx.context.log.writer, (tx) =>
-    queue.queue.readOpenAsk(tx, ctx.buildBuyQuery(taskID)),
+    queue.queue.readOpenAsk(tx, ctx.buildBuyQuery(taskID, call)),
   );
 
   await writeStepCommit(ctx.context, first, {
@@ -726,7 +723,7 @@ test('it reports no decline once a new run of the task has opened', async () => 
   await seedOpenDefinitionRun(ctx.context, seed);
 
   const after = await withWriteTransaction(ctx.context.log.writer, (tx) =>
-    queue.queue.readOpenAsk(tx, ctx.buildBuyQuery(taskID)),
+    queue.queue.readOpenAsk(tx, ctx.buildBuyQuery(taskID, call)),
   );
 
   expect([before, after]).toStrictEqual([{ kind: 'declined', shortID: asked.shortID }, null]);
