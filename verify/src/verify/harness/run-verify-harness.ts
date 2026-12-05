@@ -23,6 +23,7 @@ import { approveHeldInstall } from './approve-held-install';
 import { approveHeldMandate } from './approve-held-mandate';
 import { approveHeldMcp } from './approve-held-mcp';
 import { approveHeldRegion } from './approve-held-region';
+import { buildAccountHandlers } from './build-account-handlers';
 import { buildFrontHeadScript } from './build-front-head-script';
 import { buildPushConfig } from './build-push-config';
 import { buildScriptedReplies } from './build-scripted-replies';
@@ -41,8 +42,6 @@ import { runComputerSession } from './run-computer-session';
 import { runDeviceLayout } from './run-device-layout';
 import { runDeviceShow } from './run-device-show';
 import { runListenToAudio } from './run-listen-to-audio';
-import { runVaultSignIn } from './run-vault-sign-in';
-import { runVaultSignUp } from './run-vault-sign-up';
 import { sendSpendProbe } from './send-spend-probe';
 import { serveControl } from './serve-control';
 import { startAPIRelay } from './start-api-relay';
@@ -337,18 +336,12 @@ export async function runVerifyHarness(): Promise<void> {
         input: use,
         siteURL: `http://pages.test:${String(site.port)}/`,
       }),
-    signInToAccount: (text) =>
-      runVaultSignIn(
-        api.client,
-        nixie.model,
-        (operation, args) => server.request(operation, args),
-        { siteURL: `http://pages.test:${String(site.port)}/`, text },
-      ),
-    signUpForAccount: (text) =>
-      runVaultSignUp(api.client, nixie.model, {
-        siteURL: `http://pages.test:${String(site.port)}/`,
-        text,
-      }),
+    ...buildAccountHandlers({
+      client: api.client,
+      model: nixie.model,
+      request: (operation, args) => server.request(operation, args),
+      siteURL: `http://pages.test:${String(site.port)}/`,
+    }),
     showOnDevice: (show) => runDeviceShow(api.client, nixie.model, show),
     listenToAudio: (listen) => Promise.resolve(runListenToAudio(nixie.model, listen)),
     layoutOnDevice: (layout) => {

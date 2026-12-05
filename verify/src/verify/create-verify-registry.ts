@@ -8,6 +8,7 @@ import { stream } from '@wringer/stream';
 import { terminal } from '@wringer/terminal';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { accountSummaries } from './account-summaries';
 import { buildFeatureFiles, ignoredPaths } from './build-feature-files';
 import { buildHostCLIArgv } from './build-host-cli-argv';
 import { calendarWrittenCommand } from './calendar-written-command';
@@ -286,8 +287,7 @@ export function createVerifyRegistry(): Wringer {
     })
     .action({
       name: 'sign-in-to-account',
-      summary:
-        "Add the vault entry `library card` for the harness page, which the vault page adds only after a passkey tap, send the owner message that asks the assistant to sign in to it, and queue the scripted model turn: open the harness's /login page, call account.sign_in on the entry, then the closing reply --text. Returns the entry's short ID. Needs a start with NIXIE_VERIFY_VAULT=1",
+      summary: accountSummaries.signIn,
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.signInToAccount.input,
@@ -295,9 +295,17 @@ export function createVerifyRegistry(): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.signInToAccount, input),
     })
     .action({
+      name: 'pay-with-card',
+      summary: accountSummaries.payWithCard,
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.payWithCard.input,
+      data: controlRoutes.payWithCard.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.payWithCard, input),
+    })
+    .action({
       name: 'sign-up-for-account',
-      summary:
-        "Send the owner message that asks the assistant to sign up for the garden forum, and queue the scripted model turn: open the harness's /join page, call account.sign_up with the label `garden forum`, then the closing reply --text. Needs a start with NIXIE_VERIFY_VAULT=1",
+      summary: accountSummaries.signUp,
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.signUpForAccount.input,

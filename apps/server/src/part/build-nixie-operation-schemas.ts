@@ -99,6 +99,14 @@ export function buildNixieOperationSchemas() {
     }),
     approveSignIn: z.null(),
 
+    // a card that the vault page would add after a passkey tap, which returns its short ID
+    addVaultCard: z.object({
+      label: z.string(),
+      number: z.string(),
+      expiry: z.string(),
+      code: z.string(),
+    }),
+
     // a site that the owner trusts, which the places page will add when it exists
     trustPlace: z.object({ domain: z.string(), trust: z.enum(['read', 'act']) }),
 
