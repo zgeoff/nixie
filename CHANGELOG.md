@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.145.0](https://github.com/zgeoff/nixie/compare/v0.144.0...v0.145.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **wallet:** pay with a card from the vault ([#1811](https://github.com/zgeoff/nixie/issues/1811))
+* **wallet:** keep cards and their budgets in the vault ([#1799](https://github.com/zgeoff/nixie/issues/1799))
+
+### Features
+
+* **policy:** let a loop body read only its element ([#1815](https://github.com/zgeoff/nixie/issues/1815)) ([5fc2556](https://github.com/zgeoff/nixie/commit/5fc25567be8fac94ee64a0618164bb3b439c34ed))
+* **testing:** print test prep steps and share path-free templates ([#1832](https://github.com/zgeoff/nixie/issues/1832)) ([397fb28](https://github.com/zgeoff/nixie/commit/397fb288bc095e9360cda3a206c9865684323832))
+* **wallet:** keep cards and their budgets in the vault ([#1799](https://github.com/zgeoff/nixie/issues/1799)) ([594cd55](https://github.com/zgeoff/nixie/commit/594cd55bc2aa530b74a1607b2ec41722b138661d))
+* **wallet:** pay with a card from the vault ([#1811](https://github.com/zgeoff/nixie/issues/1811)) ([55f7bf5](https://github.com/zgeoff/nixie/commit/55f7bf54000084fa002b627879eacfaa97cacbb3))
+
+
+### Bug Fixes
+
+* **computer:** end a hold when its end record commits ([#1831](https://github.com/zgeoff/nixie/issues/1831)) ([b253ada](https://github.com/zgeoff/nixie/commit/b253adac60cbd77f900881b56a4371ec903ea6e2))
+* **credentials:** scan for the push key in every scan ([#1821](https://github.com/zgeoff/nixie/issues/1821)) ([c416951](https://github.com/zgeoff/nixie/commit/c4169511734b955755f15532c0f2ea6316b8d9e2))
+* **deps:** update @zgeoff/std to v0.8.2 ([#1797](https://github.com/zgeoff/nixie/issues/1797)) ([9c4af26](https://github.com/zgeoff/nixie/commit/9c4af264c029da149074db002c4d14269e088162))
+* **log:** mark a record's live topics once its row is inserted ([ab3b234](https://github.com/zgeoff/nixie/commit/ab3b234b08cce67adac81e6f85511cc87d91aeaf))
+* **review:** drop the duplicate project-testing rule ([#1818](https://github.com/zgeoff/nixie/issues/1818)) ([45a860b](https://github.com/zgeoff/nixie/commit/45a860b651d1b67474ed06482487c84845350ad9))
+* **test:** stop a shared impd between files of the heavy lane ([#1803](https://github.com/zgeoff/nixie/issues/1803)) ([f0adae6](https://github.com/zgeoff/nixie/commit/f0adae6f14815fa00c87d076c56cca70ac2c124a))
+* **verify:** match a turn's check to the latest owner message ([#1805](https://github.com/zgeoff/nixie/issues/1805)) ([908a588](https://github.com/zgeoff/nixie/commit/908a5889d4b8b638bf6dd9d75298dc3ed86b9341))
+
+
+### Performance Improvements
+
+* cut a refused tool call from 128 database queries to 34 ([415af27](https://github.com/zgeoff/nixie/commit/415af27acbd5c4d0c1672221086eaedfcd3b4cde))
+* **policy:** read a snapshot's policy once per decision and keep it ([#1839](https://github.com/zgeoff/nixie/issues/1839)) ([7c2dcce](https://github.com/zgeoff/nixie/commit/7c2dcce63627cf61599fe9d315bfad144c723672))
+* **test:** look the migrated-data template up once per worker ([234c4c9](https://github.com/zgeoff/nixie/commit/234c4c9ad2c3d7c8fb0c8fb85e8783407080f8f3))
+
 ## [0.144.0](https://github.com/zgeoff/nixie/compare/v0.143.0...v0.144.0) (2026-12-05)
 
 
