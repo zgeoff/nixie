@@ -37,12 +37,12 @@ jobs:
     permissions:
       contents: read
       actions: read # reads past runs to find the base
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@7352bcca3ae0467f535db396bca6212017d7201f # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@b6da9f73071d85e6ce583d1f8cf9517783cdb8e0 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@7352bcca3ae0467f535db396bca6212017d7201f # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@b6da9f73071d85e6ce583d1f8cf9517783cdb8e0 # main
 
   # the unit tests that start a server, spawn a process, run Docker or drive a browser
   test-heavy:
@@ -832,7 +832,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@7352bcca3ae0467f535db396bca6212017d7201f # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@b6da9f73071d85e6ce583d1f8cf9517783cdb8e0 # main
     with:
       app-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
       merge: false
@@ -947,7 +947,7 @@ jobs:
       contents: read
       # npm's trusted publishing takes the job's OIDC token
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@7352bcca3ae0467f535db396bca6212017d7201f # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@b6da9f73071d85e6ce583d1f8cf9517783cdb8e0 # main
     with:
       artifact: npm-tarballs
       packed: ${{ needs.pack.outputs.packed }}
