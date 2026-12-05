@@ -11,9 +11,9 @@ interface Candidate {
   readonly total: string | null;
 }
 
-// Reads the checkout's total from the visible text of a page: the amount after a "total" label, as
-// `8.00 EUR`. It returns null when the text holds no such total, when the amount names no single
-// currency, or when 2 labelled lines disagree.
+// Reads the checkout's total from the visible text of a page: the amount beside a "total" label, as
+// `8.00 EUR`. It returns null when the text holds no such total, when an amount names no single
+// currency, or when 2 amounts on labelled lines disagree.
 export function findPageTotal(text: string): string | null {
   const lines = text
     .split('\n')
@@ -21,23 +21,21 @@ export function findPageTotal(text: string): string | null {
     .filter((line) => line !== '');
 
   const candidates = lines.flatMap((line, index): Candidate[] => {
-    if (notChargedPattern.test(line)) {
+    if (notChargedPattern.test(line) || line.search(labelPattern) === -1) {
       return [];
     }
 
-    // each label owns the text up to the next label, so one line can hold several totals
-    const labels = [...line.matchAll(labelPattern)];
+    const own = collectCandidates(line);
 
-    return labels.flatMap((label, labelIndex): Candidate[] => {
-      const start = label.index + label[0].length;
-      const next = labels[labelIndex + 1];
+    if (own.length > 0) {
+      return own;
+    }
 
-      const amount =
-        toCandidate(line.slice(start, next?.index)) ??
-        (next === undefined ? toCandidate(lines[index + 1] ?? '') : undefined);
+    // a label alone on its line names the amount on the line after it, or a bare amount just before
+    const before = lines[index - 1] ?? '';
+    const bareBefore = isBareAmount(before) ? collectCandidates(before) : [];
 
-      return amount === undefined ? [] : [amount];
-    });
+    return [bareBefore, collectCandidates(lines[index + 1] ?? '')].flat();
   });
 
   if (candidates.length === 0 || candidates.some((candidate) => candidate.total === null)) {
@@ -85,20 +83,26 @@ const amountPattern = new RegExp(
   'gu',
 );
 
-function toCandidate(text: string): Candidate | undefined {
-  amountPattern.lastIndex = 0;
+// Every amount on the line is a candidate, wherever it sits beside its label, so a line such as
+// `Order total 8.00 USD, 80.00 USD due today` names 2 totals. An amount with no currency mark counts
+// only when the line has no marked amount, and then as a total with no single currency.
+function collectCandidates(text: string): Candidate[] {
+  const amounts = [...text.matchAll(amountPattern)].map((found) => ({
+    mark: found.groups?.['before'] ?? found.groups?.['after'],
+    amount: found.groups?.['number'] ?? '',
+  }));
 
-  const found = amountPattern.exec(text);
+  const marked = amounts.filter((found) => found.mark !== undefined);
 
-  if (found?.groups === undefined) {
-    return undefined;
+  if (marked.length === 0) {
+    return amounts.length === 0 ? [] : [{ total: null }];
   }
 
-  const mark = found.groups['before'] ?? found.groups['after'];
-  const amount = found.groups['number'] ?? '';
-  const currency = mark === undefined ? null : toCurrency(mark);
+  return marked.map((found) => {
+    const currency = found.mark === undefined ? null : toCurrency(found.mark);
 
-  return { total: currency === null ? null : buildMoneyTotal(amount, currency) };
+    return { total: currency === null ? null : buildMoneyTotal(found.amount, currency) };
+  });
 }
 
 const isoCodes = new Set(Intl.supportedValuesOf('currency'));
@@ -111,4 +115,8 @@ function toCurrency(mark: string): string | null {
   }
 
   return isoCodes.has(mark) ? mark : null;
+}
+
+function isBareAmount(text: string): boolean {
+  return new RegExp(`^(?:${amountPattern.source})$`, 'u').test(text);
 }
