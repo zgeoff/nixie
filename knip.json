@@ -50,7 +50,7 @@
         "src/run-preview-route-config.ts"
       ]
     },
-    // the release workflows run the migration check and the schema report by their paths, and the
+    // the release jobs run the migration check and the schema report by their paths, and the
     // schema loader reaches each migration file by listing its folder, so no import reaches them
     "libs/db": {
       "entry": [

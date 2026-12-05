@@ -55,7 +55,7 @@
             "files": [
               "modules/turn-inputs/src/turn-input-log-config-schema.ts",
               "modules/turn-inputs/src/turn-input-log-config-schema.test.ts",
-              "modules/turn-inputs/src/capture/open-capture.test.ts",
+              "modules/turn-inputs/src/capture/open-capture.heavy.test.ts",
               "modules/turn-inputs/src/capture/pick-capture-plan.test.ts",
               "modules/turn-inputs/src/test-utils/start-test-turn-inputs.ts"
             ]

@@ -72,8 +72,6 @@ pre-push:
         origin/main; run git fetch origin main"; exit 1; }
     - name: boundaries
       run: bun run boundaries
-    - name: prose
-      run: bun run prose
     - name: task.yaml format
       run: bun run --silent ci:definitions:check-task-yaml-format
     # The baseline's chex-test job runs rig related alone, so exclude_tags

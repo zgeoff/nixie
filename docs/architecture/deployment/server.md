@@ -28,10 +28,10 @@ deployment key becomes a non-extractable AES-KW key at once, and the fingerprint
 as [the credential store](../connectors/credentials.md#fingerprints-and-own-values) describes. A
 restart decrypts again, so the restart policy alone brings nixie back after a reboot.
 
-The sandbox manifest fixes the image of each kind of sandbox by digest. The release workflow writes
-it into the nixie image, so the images a release runs are the images it was tested with. The server
-names each image after its kind and its digest, so a new release adds its images beside the old ones
-and never overwrites a name a running sandbox uses.
+The sandbox manifest fixes the image of each kind of sandbox by digest. The `images` job of
+`main.yml` writes it into the nixie image, so the images a release runs are the images it was tested
+with. The server names each image after its kind and its digest, so a new release adds its images
+beside the old ones and never overwrites a name a running sandbox uses.
 
 ## The start sequence
 

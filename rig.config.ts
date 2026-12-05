@@ -6,7 +6,12 @@ export default defineRig({
   // spikes run by hand, and CI only typechecks them
   ignore: ['docs/design/**', 'research/**'],
   lanes: {
-    browser: { memory: '8G' },
+    // a test waits up to 10 s for its page, so the limit stays above that wait on a slow runner
+    browser: { memory: '8G', limit: '30s' },
+
+    // unit tests that start a server, spawn a process, run Docker or drive a browser; the Main run
+    // runs them, and a pull request runs the other unit tests
+    heavy: { suffix: '.heavy', limit: '5s' },
     imp: { limit: '14s' },
 
     // the shell guest's commands run in their own user namespace, which needs a runner that allows it

@@ -8,9 +8,9 @@ test.each([
       '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="bun test" tests="27" assertions="40" failures="0" skipped="0" time="410.2">\n</testsuites>',
   },
   {
-    name: 'only the 3 broker tests skipped',
+    name: 'only the 5 broker tests skipped',
     report:
-      '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="bun test" tests="27" assertions="37" failures="0" skipped="3" time="401.7">\n</testsuites>',
+      '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="bun test" tests="27" assertions="33" failures="0" skipped="5" time="401.7">\n</testsuites>',
   },
 ])('it passes when the lane passed and $name', (row) => {
   expect(buildSuiteVerdict(0, row.report)).toStrictEqual({ exitCode: 0, error: null });

@@ -117,25 +117,24 @@ A plain value in the config still works.
 
 ## How CI checks it
 
-The Compose workflow runs on each push to main, and on each pull request that changes a file the
-recipe or the test build reads. It checks that each pinned tag resolves to its pinned digest, on
-main and on a pull request that changes the recipe, because an upstream rebuild of a tag moves its
-digest with no change to the recipe.
+The `compose-recipe` job of `main.yml` runs on each push to main that changes a file the recipe or
+the test build reads. It checks that each pinned image resolves to its pinned digest, because an
+upstream rebuild of a tag moves its digest with no change to the recipe. A third-party image is
+checked by its digest, and nixie's own images by the tag they resolve.
 
-The workflow then starts the recipe with the overlay in `deploy/compose/ci/`, which swaps nixie's
-release image for the test build, because the release image leaves the test sandbox out. The test
-sandbox runs each guest as a local process with no isolation, so the overlay is never a deployment.
-The workflow checks the health URL through the recipe's origin, and that the `enrol` service prints
-a sign-in code. The overlay swaps the recipe's `nixie-backup` image for one built from the checkout,
-with local repositories and no network, and the workflow checks that nixie records a set that the
-container shipped, and that the backup passwords stay in that service.
+The job then starts the recipe with the overlay in `deploy/compose/ci/`, which swaps nixie's release
+image for the test build, because the release image leaves the test sandbox out. The test sandbox
+runs each guest as a local process with no isolation, so the overlay is never a deployment. The job
+checks the health URL through the recipe's origin, and that the `enrol` service prints a sign-in
+code. The overlay swaps the recipe's `nixie-backup` image for one built from the checkout, with
+local repositories and no network, and the job checks that nixie records a set that the container
+shipped, and that the backup passwords stay in that service.
 
-The workflow checks the `config.yaml` that the repo ships beside each recipe, Compose and
-Kubernetes, against the config schema of the release that recipe pins, because a deployment that
-copies the recipe runs that release. It fetches the schema from the release's `config.schema.json`
-asset.
+The job checks the `config.yaml` that the repo ships beside each recipe, Compose and Kubernetes,
+against the config schema of the release that recipe pins, because a deployment that copies the
+recipe runs that release. It fetches the schema from the release's `config.schema.json` asset.
 
-The workflow also checks that the proxy hands on the forwarded protocol and host that the HTTPS
-proxy in front of it sends, because nixie builds the image URLs of a device page from them. Last, it
-stops nixie, sends requests with a fixture ticket through the origin, and checks that the proxy's
-error log holds no ticket.
+The job also checks that the proxy hands on the forwarded protocol and host that the HTTPS proxy in
+front of it sends, because nixie builds the image URLs of a device page from them. Last, it stops
+nixie, sends requests with a fixture ticket through the origin, and checks that the proxy's error
+log holds no ticket.

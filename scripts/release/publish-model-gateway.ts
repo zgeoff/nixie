@@ -1,11 +1,10 @@
 import { appendFileSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename } from 'node:path';
 import { $ } from 'bun';
-import { buildGatewayCompileArgs } from '../../apps/model-gateway/src/build-gateway-compile-args.ts';
 import { getStepEnv } from '../lib/get-step-env.ts';
 import { parseStepCommand } from '../lib/parse-step-command.ts';
 
-// A host that runs the model gateway outside a container pins this binary by its sha256.
+// Attaches the binary that the run's build job made, after checking the sha256 that the job gave.
 async function runCLI(): Promise<void> {
   const command = parseStepCommand('publish-model-gateway.ts', [], process.argv.slice(2));
 
@@ -18,14 +17,28 @@ async function runCLI(): Promise<void> {
   }
 
   const tag = getStepEnv(process.env, 'TAG');
-  const binaryPath = join(getStepEnv(process.env, 'RUNNER_TEMP'), 'model-gateway-linux-x64');
-
-  await $`bun ${buildGatewayCompileArgs('apps/model-gateway/src/main.ts', binaryPath)}`;
-
-  // --clobber, because a re-run replaces the binary of an earlier attempt
-  await $`gh release upload ${tag} ${binaryPath} --clobber`;
+  const binaryPath = getStepEnv(process.env, 'BINARY');
+  const expected = getStepEnv(process.env, 'EXPECTED_SHA256');
 
   const digest = new Bun.CryptoHasher('sha256').update(readFileSync(binaryPath)).digest('hex');
+
+  if (digest !== expected) {
+    console.log(
+      `::error::${binaryPath} has the sha256 ${digest}, and its build job gave ${expected}`,
+    );
+
+    process.exitCode = 1;
+
+    return;
+  }
+
+  // a re-run uploads the binary only when the release lacks it, and never replaces an asset that a
+  // person or another run attached
+  const held = await $`gh release view ${tag} --json assets --jq ${'.assets[].name'}`.text();
+
+  if (!held.split('\n').includes(basename(binaryPath))) {
+    await $`gh release upload ${tag} ${binaryPath}`;
+  }
 
   appendFileSync(
     getStepEnv(process.env, 'GITHUB_STEP_SUMMARY'),
