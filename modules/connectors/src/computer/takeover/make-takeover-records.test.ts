@@ -106,10 +106,32 @@ test('it calls back on the commit of an end record before a record subscriber wa
   onTestFinished(unsubscribe);
 
   await ctx.records.writeEnded({ by: 'user', durationSeconds: 1, read: null }, () => {
-    order.push('commit');
+    order.push('settle');
   });
 
-  expect(order).toStrictEqual(['commit', 'subscriber']);
+  expect(order).toStrictEqual(['settle', 'subscriber']);
+});
+
+test('it calls back and wakes a record subscriber when the end record fails to write, then throws', async () => {
+  const ctx = await setupTest();
+
+  const order: string[] = [];
+
+  const unsubscribe = subscribeToRecordCommits(ctx.log.writer, () => {
+    order.push('subscriber');
+  });
+
+  onTestFinished(unsubscribe);
+
+  const records = makeTakeoverRecords({ log: ctx.log, definitions: () => ({ snapshotHash: '' }) });
+
+  const [result] = await Promise.allSettled([
+    records.writeEnded({ by: 'user', durationSeconds: 1, read: null }, () => {
+      order.push('settle');
+    }),
+  ]);
+
+  expect([result.status, order]).toStrictEqual(['rejected', ['settle', 'subscriber']]);
 });
 
 test('it reads no open hold when no hold was ever taken', async () => {

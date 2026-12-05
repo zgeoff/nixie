@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { startActionRunners } from '@heynixie/actions';
 import { createTestStep, queueTestAction } from '@heynixie/actions/test-utils';
 import { buildTestClient, createDeviceSession } from '@heynixie/api/test-utils';
-import type { TakeOverResult } from '@heynixie/connectors/computer';
+import type { TakeOverResult, TakeoverRecords } from '@heynixie/connectors/computer';
 import {
   buildComputerTools,
   makeHandoverRecords,
@@ -35,7 +35,7 @@ function setupTest() {
         definitions: () => api.context.definitions(),
       });
 
-      const startDesktop = () => {
+      const startDesktop = (desktopRecords: TakeoverRecords = records) => {
         const adapter = buildStubSandboxAdapter(async (stdin, stdout) => {
           await runComputerGuest(
             { input: stdin, write: (bytes) => stdout.write(bytes) },
@@ -62,7 +62,7 @@ function setupTest() {
           logger: () => {},
           clock,
           turnWaitMs: 100,
-          takeover: { idleMs: 30 * 60 * 1000, records },
+          takeover: { idleMs: 30 * 60 * 1000, records: desktopRecords },
         });
 
         onTestFinished(async () => {
@@ -307,6 +307,40 @@ test('it keeps a queued act pending through a hold with no attempt, and runs it 
     kindsWhileHeld.filter((kind) => kind.startsWith('action.')),
     kindsAfter.filter((kind) => kind === 'action.attempt_started'),
   ]).toStrictEqual([1, ['action.queued'], ['action.attempt_started']]);
+});
+
+test('it runs a queued act at once after a hand-back whose end record fails to write', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startTakeover();
+
+  const computer = ctx.startDesktop(
+    makeTakeoverRecords({ log: ctx.api.context.log, definitions: () => ({ snapshotHash: '' }) }),
+  );
+
+  await ctx.client.computer.takeOver({ clientActionID: crypto.randomUUID() });
+
+  const step = await createTestStep(ctx.api.context);
+
+  await queueTestAction(ctx.api.context, {
+    step,
+    tool: 'computer.run',
+    actionHash: 'sha256:run-1',
+    arguments: { command: 'ls' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  const runners = ctx.startRunner(() => computer.takeover.isHeld());
+
+  onTestFinished(() => stopWithoutGrace(ctx.api.clock, runners));
+
+  await waitForCondition(() => ctx.claims.reads > 0);
+
+  await ctx.client.computer.handBack({ clientActionID: crypto.randomUUID() });
+
+  await waitForCondition(() => ctx.calls.length === 1);
+
+  expect([ctx.calls.length, computer.takeover.isHeld()]).toStrictEqual([1, false]);
 });
 
 test('it makes a take-over that starts during an admitted act wait for it, and give up past its limit', async () => {

@@ -37,9 +37,9 @@ function setupTest(options: SetupOptions = {}) {
 
         return Promise.resolve();
       },
-      writeEnded: (input, onCommit) => {
+      writeEnded: (input, onSettle) => {
         ended.push(input);
-        onCommit?.();
+        onSettle?.();
         heldAtCommit.push(takeover.isHeld());
 
         return Promise.resolve();
@@ -192,6 +192,34 @@ test('it reads the hold as over once the end record commits, before the write re
   await ctx.takeover.end('user', 'laptop');
 
   expect(ctx.heldAtCommit).toStrictEqual([false]);
+});
+
+test('it ends a hold whose end record writer fails without calling back', async () => {
+  const ctx = setupTest();
+
+  const takeover = makeTakeover({
+    clock: ctx.clock,
+    logger: () => {},
+    idleMs: 30 * 60 * 1000,
+    records: {
+      writeStarted: () => Promise.resolve(),
+      writeEnded: () => Promise.reject(new Error('the log refused the end record')),
+    },
+    waitForCalls: () => Promise.resolve(true),
+    keepAwake: () => () => {},
+    begin: () => Promise.resolve(),
+    finish: () => Promise.resolve(ctx.read),
+  });
+
+  await takeover.start('laptop');
+
+  const result = await takeover.end('user', 'laptop');
+
+  expect([result, takeover.isHeld(), takeover.epoch()]).toStrictEqual([
+    { kind: 'ended', durationSeconds: 0 },
+    false,
+    2,
+  ]);
 });
 
 test('it closes the streams of every tab of the holder device when one tab hands back', async () => {
