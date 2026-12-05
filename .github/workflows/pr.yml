@@ -1,9 +1,8 @@
-# repo-sync delivers this file from zgeoff/tools
-#
 # Runs the shared checks on each pull request: `checks.yml` runs the scripts
 # that `.github/ci.yml` lists, and `pr-gate.yml` reports the one required
-# check, `pr / checks`. A repo with jobs of its own writes its own pr.yml in
-# place of this one.
+# check, `pr / checks`. The `name-leaks` job is the repo's own, so this file is
+# no longer a repo-sync entry: the shared `checks.yml` has no name-leaks step
+# yet. Drop the job and take `workflow-pr` back into `repo-sync.yml` once it has.
 name: PR
 
 on:
@@ -20,10 +19,34 @@ jobs:
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@e644b2ffda4e1f21e6e967935107a15647d46ad0 # main
 
+  # `chex name-leaks` keeps the feature IDs and the outside services' names out of the core code
+  name-leaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # CI never commits; skip hook install and execution.
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Name leaks
+        run: bun run check:name-leaks
+
   # The gate runs after a failed or skipped job, so the required check always
   # reports. It alone can comment on the pull request.
   pr:
-    needs: [checks]
+    needs: [checks, name-leaks]
     if: always()
     permissions:
       contents: read

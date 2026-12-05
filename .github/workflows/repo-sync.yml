@@ -46,7 +46,7 @@ jobs:
     uses: zgeoff/tools/.github/workflows/repo-sync.yml@e644b2ffda4e1f21e6e967935107a15647d46ad0 # main
     with:
       ref: ${{ github.event.client_payload.sha }}
-      include: hook-start, workflow-pr, workflow-audit-fix, knip-runner
+      include: hook-start, workflow-audit-fix, knip-runner
       # pre-push-baseline keeps the scripts this repo still runs when tools retires the entry.
       skip: agents, memory-cap, pre-push-baseline
     secrets:
