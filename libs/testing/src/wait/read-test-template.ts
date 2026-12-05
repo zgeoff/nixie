@@ -4,13 +4,14 @@ import { pointTmpdirAtMemory } from '../memory/point-tmpdir-at-memory';
 import { buildTemplateName } from './build-template-name';
 
 export interface TestTemplateOptions extends ReadTemplateOptions {
-  // the checkout whose absolute paths the build bakes in; the inputs' root when it is left out
+  // The checkout whose absolute paths the build bakes in. Pass it for a build that embeds a path,
+  // and leave it out for a build that embeds none, so every checkout shares one template.
   readonly checkout?: string;
 }
 
-// A script that fills a template before the run reads the temp folder that the run points at memory,
-// so it points there too. The kit shares that folder across checkouts, and a build bakes in the
-// paths of its checkout, so the checkout's path joins the name.
+// The kit shares one template folder across checkouts. A build that bakes in its checkout's paths
+// passes `checkout`, which joins the name so each checkout builds its own; any other build keeps
+// its plain name, so a new checkout reuses the template that another one built.
 export function readTestTemplate(options: TestTemplateOptions): Promise<string> {
   pointTmpdirAtMemory(process.env);
 
@@ -18,6 +19,6 @@ export function readTestTemplate(options: TestTemplateOptions): Promise<string> 
 
   return readTemplate({
     ...kitOptions,
-    name: buildTemplateName(options.name, checkout ?? options.root),
+    name: checkout === undefined ? options.name : buildTemplateName(options.name, checkout),
   });
 }

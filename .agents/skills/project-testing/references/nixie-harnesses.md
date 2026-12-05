@@ -32,7 +32,9 @@ in place of the sandbox adapter. A turn starts no guest process and no Agent SDK
     before the unit tests start.
   - After any change under `libs/db/src/` or `modules/log/src/`, run `bun run test:templates` again.
     The template's name holds a hash of those folders, so the first start after such a change finds
-    no template, builds one itself, and can run past the unit lane's 5 s limit.
+    no template, builds one itself, and can run past the unit lane's 5 s limit. The migrated-data
+    template embeds no path, so a new worktree at the same commit reuses the one another checkout
+    built.
   - Read [`writeMigratedData`](../../../../modules/log/src/test-utils/write-migrated-data.ts) for
     the template's inputs. It also builds the template on a start that finds none.
 - Start a writer that a test needs with

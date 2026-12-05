@@ -9,6 +9,9 @@ const repoRoot = join(import.meta.dir, '..', '..', '..', '..');
 export async function readWebBuild(): Promise<string> {
   const directory = await readTestTemplate({
     name: 'nixie-web-build',
+
+    // the start manifest of the build holds absolute paths, so each checkout builds its own
+    checkout: repoRoot,
     root: repoRoot,
 
     // the web app's own folders and config files, with no node_modules folder and no e2e suite
