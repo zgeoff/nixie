@@ -10,7 +10,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import invariant from 'tiny-invariant';
 import { isDefinitionMoved } from './call-record/is-definition-moved';
 import type { DefinitionVersion } from './call-record/is-definition-moved';
-import type { CallRecorder } from './call-record/make-call-recorder';
+import type { CallRecorder, CalledRecord } from './call-record/make-call-recorder';
 import { makeCallRecorder } from './call-record/make-call-recorder';
 import { renderChangedSentence } from './call-record/render-changed-sentence';
 import type { ToolCallOptions } from './call-record/tool-call-options';
@@ -255,6 +255,13 @@ export async function runToolCall(
 
   const plan = paid.status === 'plan' ? paid.plan : undefined;
 
+  // A tool that settles its attachments does so before the result is written, so a failure there
+  // leaves no result.
+  const settle =
+    prepared?.settleAttachments === undefined
+      ? (called: CalledRecord) => pickDecidedMessage({ ...called, policy, registered, call, run })
+      : undefined;
+
   const written = await recorder
     .writeCall(
       {
@@ -273,11 +280,7 @@ export async function runToolCall(
         ...(prepared?.attachments === undefined ? {} : { attachments: prepared.attachments }),
         ...(plan === undefined ? {} : { paid: plan }),
       },
-      // A tool that settles its attachments does so before the result is written, so a failure
-      // there leaves no result.
-      prepared?.settleAttachments === undefined
-        ? (called) => pickDecidedMessage({ ...called, policy, registered, call, run })
-        : undefined,
+      settle,
     )
     .catch((error: unknown) => {
       plan?.release();

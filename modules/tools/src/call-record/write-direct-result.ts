@@ -12,10 +12,10 @@ export async function writeDirectResult(
   result: DirectResult,
 ): Promise<CallToolResult> {
   const settled = buildTypedResult(registered, result, null);
-
   const isPlain = settled.writeBeside === undefined && settled.writeCharge === undefined;
+  const settle = isPlain ? () => settled : undefined;
 
-  const written = await recorder.writeCall(null, isPlain ? () => settled : undefined);
+  const written = await recorder.writeCall(null, settle);
 
   const recorded =
     written.result === null
