@@ -275,6 +275,11 @@ export function buildFakeCodingAdapter(): FakeCodingAdapter {
       while (!signal.aborted) {
         const bound = await readBound();
 
+        // A stop can land while readBound runs, and an aborted signal never fires its abort again.
+        if (signal.aborted) {
+          return;
+        }
+
         boundReads.push(bound.map((session) => session.id));
 
         const page = trail.slice(after);
