@@ -1,5 +1,5 @@
 import type { Transaction } from 'kysely';
-import type { JSONObject, Log, LogRecord, LogTables, RecordInput } from '../types';
+import type { JSONObject, Log, LogRecord, LogTables, RecordInput, RecordKind } from '../types';
 import { applyProjections } from './apply-projections';
 import { buildEnvelopeRecord } from './build-envelope-record';
 import { createRecordKey } from './create-record-key';
@@ -22,22 +22,11 @@ export async function writeRecordsInTransaction(
   const sealed = await Promise.all(inputs.map((input) => encodeErasableFields(log, input)));
 
   const records: LogRecord[] = [];
-  const pending = pendingRecords.read(tx);
 
   for (const [index, input] of inputs.entries()) {
-    // Counted before the insert, so a caller that catches a later failure and commits the records
-    // before it still wakes the subscribers. A miscount only wakes them once for nothing.
-    if (pending !== undefined) {
-      pending.count += 1;
-    }
-
     const record = await writeRecord(tx, log, { input, sealed: sealed[index] ?? null });
 
     records.push(record);
-
-    for (const topic of getRecordTopics(log.writer, record.kind)) {
-      pendingTopics.read(tx)?.add(topic);
-    }
   }
 
   return records;
@@ -99,6 +88,10 @@ async function writeRecord(
 
   const record = buildEnvelopeRecord(row);
 
+  // Marked before the attachments and projections, so a caller that catches their failure and
+  // commits the row still wakes the record subscribers and the live topics.
+  markRecordWritten(tx, log, record.kind);
+
   await writeAttachments(tx, record.sequence, pending.sealed?.attachments ?? []);
   await applyProjections(tx, log.projections, record);
 
@@ -128,6 +121,18 @@ function buildRecordValues(pending: PendingRecord, recordedAt: number) {
     key_id: sealed?.keyID ?? null,
     sealed: sealed?.sealed ?? null,
   };
+}
+
+function markRecordWritten(tx: Transaction<unknown>, log: Log, kind: RecordKind): void {
+  const pending = pendingRecords.read(tx);
+
+  if (pending !== undefined) {
+    pending.count += 1;
+  }
+
+  for (const topic of getRecordTopics(log.writer, kind)) {
+    pendingTopics.read(tx)?.add(topic);
+  }
 }
 
 async function writeAttachments(

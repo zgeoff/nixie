@@ -1,11 +1,23 @@
 import { expect, test } from 'bun:test';
 import { sql } from 'kysely';
 import { startTestLog } from '../test-utils/start-test-log';
+import { logProjections } from './log-projections';
+import { registerRecordTopics } from './register-record-topics';
+import { subscribeToChanged } from './subscribe-to-changed';
 import { withWriteTransaction } from './with-write-transaction';
+import { writeRecords } from './write-records';
 import { writeRecordsInTransaction } from './write-records-in-transaction';
 
-function setupTest() {
-  return startTestLog();
+async function setupTest() {
+  const testLog = await startTestLog();
+
+  const changes: (readonly string[])[] = [];
+
+  subscribeToChanged(testLog.writer, (topics) => {
+    changes.push(topics);
+  });
+
+  return { ...testLog, changes };
 }
 
 test('it commits the records with the rows the caller writes in the same transaction', async () => {
@@ -50,4 +62,64 @@ test('it rolls the records back when the caller fails after writing them', async
   expect(write).rejects.toThrow('NOT NULL constraint failed');
   expect(notes.rows).toStrictEqual([]);
   expect(stored.rows).toStrictEqual([]);
+});
+
+test('it sends the topics of a record the caller commits after catching its failed fold', async () => {
+  const ctx = await setupTest();
+
+  registerRecordTopics(ctx.writer, { owner_message: ['tasks'] });
+
+  const failing = {
+    table: 'threads',
+    keyColumn: 'thread',
+    fold: () => Promise.reject(new Error('the fold failed')),
+  };
+
+  const log = { ...ctx.log, projections: [...logProjections, failing] };
+
+  const committed = await withWriteTransaction(ctx.writer, async (tx) => {
+    const write = writeRecordsInTransaction(tx, log, [
+      {
+        kind: 'owner_message',
+        definitions: { snapshotHash: 'sha256:aa11' },
+        thread: 'conversation',
+      },
+    ]);
+
+    await write.catch(() => {});
+
+    return { write };
+  });
+
+  const stored = await sql`select kind from records`.execute(ctx.writer.db);
+
+  expect(committed.write).rejects.toThrowWithMessage(Error, 'the fold failed');
+  expect(stored.rows).toStrictEqual([{ kind: 'owner_message' }]);
+  expect(ctx.changes).toStrictEqual([['tasks']]);
+});
+
+test('it sends no topic for a record whose insert the caller catches and commits past', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.log, [
+    { kind: 'owner_message', definitions: { snapshotHash: 'sha256:aa11' }, stepKey: 'step-1' },
+  ]);
+
+  registerRecordTopics(ctx.writer, { 'model.reply': ['memory'] });
+
+  const committed = await withWriteTransaction(ctx.writer, async (tx) => {
+    const write = writeRecordsInTransaction(tx, ctx.log, [
+      { kind: 'model.reply', definitions: { snapshotHash: 'sha256:aa11' }, stepKey: 'step-1' },
+    ]);
+
+    await write.catch(() => {});
+
+    return { write };
+  });
+
+  const stored = await sql`select kind from records`.execute(ctx.writer.db);
+
+  expect(committed.write).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
+  expect(stored.rows).toStrictEqual([{ kind: 'owner_message' }]);
+  expect(ctx.changes).toStrictEqual([]);
 });
