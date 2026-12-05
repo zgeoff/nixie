@@ -19171,7 +19171,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -19508,7 +19509,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -19867,7 +19869,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -20251,7 +20254,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -20721,7 +20725,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -21321,7 +21326,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -21717,7 +21723,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -22241,7 +22248,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -22740,7 +22748,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -23143,7 +23152,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -23496,6 +23506,66 @@
               }
             }
           },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "BAD_BUDGET"
+                        },
+                        "status": {
+                          "const": 400
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "The monthly budget is not an amount above 0, such as 65.00"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
           "401": {
             "description": "401",
             "content": {
@@ -23786,7 +23856,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -23894,6 +23965,11 @@
                         "required": [
                           "password"
                         ]
+                      },
+                      "monthlyBudget": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
                       }
                     },
                     "required": [
@@ -24010,6 +24086,31 @@
               "application/json": {
                 "schema": {
                   "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "BAD_BUDGET"
+                        },
+                        "status": {
+                          "const": 400
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "The monthly budget is not an amount above 0, such as 65.00"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
                     {
                       "type": "object",
                       "properties": {
@@ -24404,7 +24505,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -24437,6 +24539,31 @@
                         "message": {
                           "type": "string",
                           "default": "This entry was forgotten"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "WRONG_KIND"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "An entry of this kind has no such field"
                         },
                         "data": {}
                       },
@@ -24905,7 +25032,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -25023,6 +25151,32 @@
                               "forgotten"
                             ],
                             "type": "string"
+                          },
+                          "currency": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "frameOrigins": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "monthlyBudget": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -25034,7 +25188,10 @@
                           "isAssistantOwned",
                           "origins",
                           "username",
-                          "state"
+                          "state",
+                          "currency",
+                          "frameOrigins",
+                          "monthlyBudget"
                         ]
                       }
                     },
@@ -25217,7 +25374,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -25379,14 +25537,37 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "password": {
-                      "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "password": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "password"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "string"
+                        },
+                        "expiry": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "expiry",
+                        "code"
+                      ]
                     }
-                  },
-                  "required": [
-                    "password"
                   ]
                 }
               }
@@ -25767,7 +25948,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -26402,7 +26584,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -27102,7 +27285,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -27812,7 +27996,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -28084,7 +28269,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -28470,7 +28656,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -28933,7 +29120,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -29421,7 +29609,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -29723,7 +29912,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -30101,7 +30291,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -30631,7 +30822,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -31012,7 +31204,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -31343,7 +31536,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -31651,7 +31845,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -31904,7 +32099,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -32287,7 +32483,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -32515,7 +32712,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -32999,7 +33197,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -33318,7 +33517,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -33794,7 +33994,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -34012,7 +34213,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -34290,7 +34492,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -34631,7 +34834,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -34824,7 +35028,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -35467,7 +35672,8 @@
                           "mail",
                           "spend",
                           "phone",
-                          "vault"
+                          "vault",
+                          "wallet"
                         ],
                         "type": "string"
                       }
@@ -36676,7 +36882,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -37026,7 +37233,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -37365,7 +37573,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -37669,7 +37878,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -39856,7 +40066,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -40081,7 +40292,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -40302,7 +40514,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -40631,7 +40844,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -41020,7 +41234,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -41295,7 +41510,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -41565,7 +41781,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -49764,6 +49981,11 @@
                                         "required": [
                                           "password"
                                         ]
+                                      },
+                                      "monthlyBudget": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32
                                       }
                                     },
                                     "required": [
@@ -49896,6 +50118,11 @@
                                 "required": [
                                   "password"
                                 ]
+                              },
+                              "monthlyBudget": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
                               }
                             },
                             "required": [
@@ -50201,7 +50428,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -50589,6 +50817,11 @@
                                         "required": [
                                           "password"
                                         ]
+                                      },
+                                      "monthlyBudget": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32
                                       }
                                     },
                                     "required": [
@@ -50721,6 +50954,11 @@
                                 "required": [
                                   "password"
                                 ]
+                              },
+                              "monthlyBudget": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
                               }
                             },
                             "required": [
@@ -50904,7 +51142,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -57327,7 +57566,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
@@ -58003,7 +58243,8 @@
                                 "mail",
                                 "spend",
                                 "phone",
-                                "vault"
+                                "vault",
+                                "wallet"
                               ],
                               "type": "string"
                             }
