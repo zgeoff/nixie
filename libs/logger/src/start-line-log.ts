@@ -7,6 +7,9 @@ export interface LineLog {
 
 export async function startLineLog(writeLine: (line: string) => void): Promise<LineLog> {
   await configure({
+    // A test process runs many files, and LogTape refuses a second configure without reset, so a
+    // new line log replaces the one a file before it left in place.
+    reset: true,
     sinks: {
       // A synchronous sink writes each line before the log call returns, so a line lands in order
       // with what the process prints and never waits in a LogTape buffer at exit.

@@ -47,3 +47,24 @@ test('it writes no line once the log stops', async () => {
 
   expect(lines).toStrictEqual([]);
 });
+
+test('it replaces a line log that was never stopped, and writes only to the new one', async () => {
+  const earlier: string[] = [];
+  const later: string[] = [];
+
+  await startLineLog((line) => {
+    earlier.push(line);
+  });
+
+  const lineLog = await startLineLog((line) => {
+    later.push(line);
+  });
+
+  onTestFinished(lineLog.stop);
+  makeLogger()('writer.started', { epoch: 5 });
+
+  expect({ earlier, later: later.map((text): unknown => JSON.parse(text)) }).toMatchObject({
+    earlier: [],
+    later: [{ event: 'writer.started', epoch: 5 }],
+  });
+});
