@@ -44,6 +44,16 @@ export async function readSnapshotPolicy(
   db: Kysely<unknown>,
   snapshotHash: string,
 ): Promise<SnapshotPolicyRead> {
+  const stored = await readStoredSnapshotPolicy(db, snapshotHash);
+
+  return stored ?? buildEmptyPolicy();
+}
+
+// Null when no snapshot has the hash.
+export async function readStoredSnapshotPolicy(
+  db: Kysely<unknown>,
+  snapshotHash: string,
+): Promise<SnapshotPolicyRead | null> {
   const row = await db
     .$extendTables<DefinitionsTables>()
     .selectFrom('definition_snapshots')
@@ -52,7 +62,7 @@ export async function readSnapshotPolicy(
     .executeTakeFirst();
 
   if (row === undefined) {
-    return { rules: [], tools: new Map(), places: [] };
+    return null;
   }
 
   const form = formSchema.parse(JSON.parse(row.form));
@@ -68,6 +78,10 @@ export async function readSnapshotPolicy(
     tools: new Map(form.policy.tools.map((tool) => [tool.name, toDeclaration(tool)])),
     places: [...form.policy.places, ...form.policy.contacts.map(toKnownPlace)],
   };
+}
+
+export function buildEmptyPolicy(): SnapshotPolicyRead {
+  return { rules: [], tools: new Map(), places: [] };
 }
 
 function toDeclaration(tool: z.output<typeof declarationSchema>): EffectDeclaration {
