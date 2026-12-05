@@ -10,7 +10,7 @@ export function findConversationGap(
   records: readonly ConversationRecord[],
   turn: ConversationTurn,
 ): string | null {
-  const message = records.find(
+  const message = records.findLast(
     (record) => record.kind === 'owner_message' && record.text === turn.message,
   );
 
