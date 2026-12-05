@@ -33,7 +33,7 @@ A condition sees 8 names, each declared with its CEL type, and nothing else:
 
 ## The subset
 
-A rule may use only this subset, and the conformance suite covers each row:
+Write a condition with only this subset. The conformance suite covers each row:
 
 | Kind              | Allowed                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
