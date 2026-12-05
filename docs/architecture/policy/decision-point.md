@@ -16,18 +16,18 @@ still to build, read the [decision point design](../../design/platform/policy/de
 The stages run in order, and the first that decides returns. Each call reads the rules in force, the
 places of the directory and the tool declarations from the one snapshot it runs under.
 
-| Stage          | Decides when                                                                                                                                                                | Outcome |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| 1. Registry    | The registry holds no declaration for the tool, or no effect                                                                                                                | Deny    |
-| 2. Scope       | The tool is missing from the caller's tool list                                                                                                                             | Deny    |
-| 3. Deny rules  | A deny rule matches, or a blocked place covers a destination                                                                                                                | Deny    |
-| 4. Always ask  | The tool spends with no lift that covers it, or its call sets `canLift` to false, widens the policy, raises a budget, installs a package or adds an origin to a vault entry | Ask     |
-| 5. Destination | A destination has no permission and no consent covers it                                                                                                                    | Ask     |
-| 6. Ask rules   | An ask rule matches                                                                                                                                                         | Ask     |
-| 7. Allow rules | Every destination's place allows the call, or a rule matches                                                                                                                | Allow   |
-| 8. Consent     | You asked for the call in typed words, and the checker agrees                                                                                                               | Allow   |
-|                | The call is a memory write that no earlier stage decided                                                                                                                    | Gate    |
-| 9. No rule     | Nothing else decided                                                                                                                                                        | Ask     |
+| Stage          | Decides when                                                                                                                                                                                           | Outcome |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| 1. Registry    | The registry holds no declaration for the tool, or no effect                                                                                                                                           | Deny    |
+| 2. Scope       | The tool is missing from the caller's tool list                                                                                                                                                        | Deny    |
+| 3. Deny rules  | A deny rule matches, or a blocked place covers a destination                                                                                                                                           | Deny    |
+| 4. Always ask  | The tool spends with no lift that covers it, widens the policy, raises a budget, installs a package or adds an origin to a vault entry. A call whose prepare step sets `canLift` to false gets no lift | Ask     |
+| 5. Destination | A destination has no permission and no consent covers it                                                                                                                                               | Ask     |
+| 6. Ask rules   | An ask rule matches                                                                                                                                                                                    | Ask     |
+| 7. Allow rules | Every destination's place allows the call, or a rule matches                                                                                                                                           | Allow   |
+| 8. Consent     | The user asked for the call in typed words, and the checker agrees                                                                                                                                     | Allow   |
+|                | The call is a memory write that no earlier stage decided                                                                                                                                               | Gate    |
+| 9. No rule     | Nothing else decided                                                                                                                                                                                   | Ask     |
 
 A call that declares `memory_write` skips the checker of stage 8 and the ask of stage 9: it gets the
 outcome `gate` at stage 8 (see [memory writes](#memory-writes)). `memory.retopic` declares
@@ -58,10 +58,10 @@ of self ignores each allow rule that checks no `subject`, so it waits too.
 Before the decision, the tool sets the call's sources and arguments, because the model's words and
 the step's own sources would misstate them:
 
-- The sources come from the quote that the content gate finds: `owner` for a quote in text you typed
-  in the thread's recent messages, outside any pasted span. A write with no quote, a quote in a
-  pasted span, a photo, a self-note or a quote the gate cannot place takes `outside`. A write from a
-  task run adds `task`. A memory write never takes `own_data`.
+- The sources come from the quote that the content gate finds: `owner` for a quote in text the user
+  typed in the thread's recent messages, outside any pasted span. A write with no quote, a quote in
+  a pasted span, a photo, a self-note or a quote the gate cannot place takes `outside`. A write from
+  a task run adds `task`. A memory write never takes `own_data`.
 - `memory.edit` and `memory.retire` take `subject` from the item when the call leaves it out, and
   `memory.pin` takes it from the item, so a rule reads `subject` on all 4 tools. A pin takes the
   source `task` from a task run and no other source.
@@ -78,11 +78,13 @@ proposal.
 The [directory](places.md) covers each destination with one entry, or with none. The directory holds
 one entry for each site, mail domain, address, phone number or handle, with a level: `blocked`,
 `known`, `read`, `act` or `self`. A blocked entry beats every other. Otherwise the most specific
-entry wins, so an exact key beats a wildcard one. Places you marked as known are entries at `known`,
-and each address that is you (a connected Google account's own) is an entry at `self`.
+entry wins, so an exact key beats a wildcard one. Places the user marked as known are entries at
+`known`, and each address that is the user's (a connected Google account's own) is an entry at
+`self`.
 
-A blocked place denies the call at stage 3, whatever a rule, a lift or your consent says. At stage 5
-each destination gets the first permission that holds, and the decision records it:
+A blocked place denies the call at stage 3, even when a rule, a lift or the user's consent would
+allow it. At stage 5 each destination gets the first permission that holds, and the decision records
+it:
 
 1. `place`: an entry covers the destination at `known`, `read`, `act` or `self`. An entry at `known`
    gives the destination its permission and nothing more. An entry at `read` also allows a call that
@@ -118,25 +120,24 @@ read.
 ## Consent
 
 Consent has two parts. The code check runs first and needs no model: every destination appears word
-for word in text you typed, lies inside a place that your typed text names, or lies inside the one
-place whose name you typed as a word of its own: "Sam" is no part of "Samson". A pasted or dropped
-span never counts. The checker, a model that sees the call and your message, then answers asserted,
-not asserted or unsure. A failure of the checker counts as unreachable.
+for word in text the user typed, lies inside a place that the user's typed text names, or lies
+inside the one place whose name the user typed as a word of its own: "Sam" is no part of "Samson". A
+pasted or dropped span never counts. The checker, a model that sees the call and the user's message,
+then answers asserted, not asserted or unsure. A failure of the checker counts as unreachable.
 
-- The turn's message counts with no age limit. A message the task passed on counts when you typed it
-  within `policy.consent.link_max_age` hours, 24 by default.
-- The same window decides whether you typed a place for the
-  [memory gate's token check](../memory/writes.md#the-token-check). It reads no other message of the
-  thread.
-- Your typed text names a place for each URL, email address, bare domain or phone number in it.
-  `isPlaceCovered` compares the destination with the key that `parsePlacePattern` reads from each. A
-  typed domain, or the host of a typed URL, names its subdomains, so `example.org` names
+- The turn's message counts with no age limit. A message the task passed on counts when the user
+  typed it within `policy.consent.link_max_age` hours, 24 by default.
+- The [memory gate's token check](../memory/writes.md#the-token-check) uses the same window to find
+  the places the user typed. It reads no other message of the thread.
+- The user's typed text names a place for each URL, email address, bare domain or phone number in
+  it. `isPlaceCovered` compares the destination with the key that `parsePlacePattern` reads from
+  each. A typed domain, or the host of a typed URL, names its subdomains, so `example.org` names
   `api.example.org`. A typed public suffix, such as `github.io`, names that exact name only. The
-  secret scan keeps its own rule: a URL it lets through is a whole URL that you typed.
+  secret scan keeps its own rule: a URL it lets through is a whole URL that the user typed.
 - Stage 8 allows when the code check passes and the checker answers asserted.
 - An ask at stage 5 or 9 where the code check passed and the checker did not agree carries the
-  defect `direct_request` beside its cause. It is a defect to count, because you asked and nixie
-  asked again.
+  defect `direct_request` beside its cause. It is a defect to count, because the user asked and
+  nixie asked again.
 - The checker has its own timeout, shorter than the fault deadline below.
 
 ## Asks
@@ -195,8 +196,8 @@ decide on this call. Try again later."
 
 `replayDecision` in `modules/policy` rebuilds a decision from its `tool_called` record and the
 snapshot the record names. The consent code check and the checker's answer come from the record, so
-a replay never calls the model. A record from before the full decision point holds no inputs and has
-no replay.
+a replay never calls the model. A `canLift` of false comes from the record too, so a replay sets
+aside the same lift. A record from before the full decision point holds no inputs and has no replay.
 
 ## Effects and declarations
 
@@ -228,7 +229,7 @@ covers ([the definitions](../core/definitions.md#the-snapshot-hash)).
 
 ## The code rules
 
-Code adds rules after the rules in your definitions. The queue check rule allows the log-only
+Code adds rules after the rules in the user's definitions. The queue check rule allows the log-only
 connector's tool at stage 7, so the [queue check](../core/actions.md#the-queue-check) reaches the
 action queue on every start. A test build adds a rule that allows the crash tests' send tool. The
 bundler drops it from the release bundle.

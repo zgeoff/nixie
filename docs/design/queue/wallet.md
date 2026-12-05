@@ -14,10 +14,11 @@ Every other purchase asks the user. Each card has a monthly budget of its own an
 so the assistant's card can lift small purchases while another card asks every time. A rule can also
 name a card's [group](../../architecture/connectors/vault.md#groups) to ask or deny.
 
-The wallet feature, the card entry, the card budgets, the shared rate source, the generic `canLift`
-check, `wallet.read`, `wallet.cancel` and the `purchase.*` records are built, and
-[the wallet](../../architecture/connectors/wallet.md) describes them. This design holds what is
-left: `wallet.pay` and the fill of a card into a page.
+Read [the wallet](../../architecture/connectors/wallet.md) for what is built: the wallet feature,
+the card entry, the card budgets, the shared rate source, the generic `canLift` check,
+`wallet.read`, `wallet.cancel` and the `purchase.*` records. What is left is `wallet.pay` and the
+fill of a card into a page. The builder builds both from the Contracts and Constraints below, then
+moves what it built into the wallet and vault architecture docs and deletes this design.
 
 ## Shape
 
@@ -51,13 +52,14 @@ wallet.pay({
 //   charged: 8.00 EUR at the day's rate of 1.09 USD, plus the 3% margin. A page in USD gets no
 //   margin, and its charged equals its amount.
 //   The guest fills the card and reads the total again. It clicks submit only while the total
-//   still equals the expectTotal the approval bound, as Spending below says.
-//   A bank check that shows after the submit makes the guest wait up to 5 minutes for the page to
-//   leave the check, which the user approves in the bank's app. When it leaves, the call returns
-//   'paid' only when the page after it holds no card field and no check; any other page returns
-//   { status: 'unknown', purchase } with the reason 'bank_check_unclear'. When the page doesn't
-//   leave the check, the reply is bankCheck: 'timeout', and the call returns the same unknown
-//   outcome with the reason 'bank_check_timeout'. The user settles each.
+//   still equals the expectTotal the approval bound, or with no total check when the approval
+//   bound none, as Spending below says.
+//   When a bank check shows after the submit, the guest waits up to 5 minutes for the page to leave
+//   it, and the user approves the check in the bank's app. When the page leaves, the call returns
+//   'paid' only when the page holds no card field and no check; any other page returns
+//   { status: 'unknown', purchase } with the reason 'bank_check_unclear'. When the page stays on
+//   the check, the reply is bankCheck: 'timeout' and the call returns { status: 'unknown',
+//   purchase } with the reason 'bank_check_timeout'. The user settles each.
 ```
 
 `wallet.pay` refuses as [`account.sign_in`](../../architecture/connectors/vault.md#signing-in) does,

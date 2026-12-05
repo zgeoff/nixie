@@ -11,11 +11,13 @@ server tests and the browser tests cover the add, the budget change and the reve
 
 Run this journey on `local` only, on an `up` of its own:
 
-- On `local`, `NIXIE_VERIFY_WALLET=1 bun verify up` runs a test build of nixie with a `vault` and a
-  `wallet` section in its config. The vault's default group is `household`.
+- On `local`, run `NIXIE_VERIFY_WALLET=1 bun verify up --restart`, then `bun verify doctor`.
+  `NIXIE_VERIFY_WALLET=1` gives the test build a `vault` and a `wallet` section in its config, and
+  the vault's default group is `household`. Other features' builds have no `wallet` section.
 - On `preview`, skip this journey, and list the feature as not verified there in your reply.
 
-Before you start, run `NIXIE_VERIFY_WALLET=1 bun verify up --restart` and `bun verify doctor`.
+When a step fails, act on it as step 5 of the [verify skill](../SKILL.md#check-a-change) says, and
+keep `NIXIE_VERIFY_WALLET=1` on each `up --restart` it asks for.
 
 ## Journey
 
@@ -50,5 +52,5 @@ Before you start, run `NIXIE_VERIFY_WALLET=1 bun verify up --restart` and `bun v
 
 - Step 1: the page showed the form "Add a card" and no alert, and the `vault_entries` table holds no
   row.
-- Step 2: nixie refused the add with the alert, and the `vault_entries` and `wallet_budgets` tables
-  hold no row.
+- Step 2: nixie refused the add with an alert that starts "No passkey is set up yet", and the
+  `vault_entries` and `wallet_budgets` tables hold no row.

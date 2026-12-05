@@ -132,10 +132,15 @@ that writes the entry or changes it, so a card never exists without a budget. A 
 locked card works as any locked entry, because the lock seals the same secret.
 
 The vault holds no card hooks until [the wallet](wallet.md) binds them with `bindCards`. While the
-wallet is off, the vault keeps each card entry it holds and lists it by its kind and label with no
-budget. `vault.add` of a card refuses with `WALLET_OFF`, and every other call on a card refuses with
-`FEATURE_OFF` for the feature `wallet`. The guard dots out a card's number as it dots out a
-password, and the digest of a write replaces the number, the expiry and the code with a keyed hash.
+wallet is off, the vault keeps each card entry it holds, and `vault.list` still lists it by its kind
+and label with no budget. Every other call on a card refuses while the wallet is off:
+
+- `vault.add` of a card refuses with `WALLET_OFF`.
+- `vault.update`, `vault.forget`, `vault.reveal`, `vault.lock`, `vault.addLockPasskey` and
+  `vault.unlock` of a card refuse with `FEATURE_OFF` for the feature `wallet`.
+
+The guard dots out a card's number as it dots out a password, and the digest of a write replaces the
+number, the expiry and the code with a keyed hash.
 
 ## Locked entries
 

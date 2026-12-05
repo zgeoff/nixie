@@ -52,9 +52,10 @@ starts and removes only its own source when the server stops.
 - A mandate and an edited proposed rule are refused when a lift names a budget that has a reserved
   prefix and is not on the list, also while the feature is off.
 - The ledger reads a feature's budgets through the handle of the charge or the read that needs them,
-  so a charge right after a change to a limit takes the new limit. It takes the limit and the period
-  from them as it takes a paid tool's built-in budget from its own list. A budget that has left the
-  list is unknown to the ledger, so a lift that names it never charges.
+  so a charge right after a change to a limit takes the new limit. The ledger takes each budget's
+  limit and period from that read, as it takes a paid tool's built-in budget from its own list. A
+  budget that has left the list is unknown to the ledger. Until the definitions load again, a rule
+  whose lift names it can still pass stage 4, but its charge at the queue fails, so the call asks.
 
 ## Budgets in force
 
@@ -124,10 +125,13 @@ notice.
 
 ## Lifts
 
-A lift lets one allow rule pass purchases that [stage 4](decision-point.md#the-stages) otherwise
+A lift on an allow rule passes the purchases that [stage 4](decision-point.md#the-stages) otherwise
 asks about. The rule's `lift` field holds `perAction`, the most one purchase may cost in dollars,
 and `budget`, the ID of a budget that counts `spend`. The parser refuses a lift on an ask or a deny,
-a budget no file defines and a budget that does not count `spend`.
+a lift of a budget that does not count `spend`, and a lift of a budget that neither a file nor a
+feature's source defines and that has no reserved prefix. A lift of a budget with a reserved prefix
+that no source lists loses its lift, as [budgets that features fill](#budgets-that-features-fill)
+says.
 
 Stage 4 reads the amount from the tool's declared `amount` argument. A purchase passes when it has
 the `spend` effect and no other always-ask effect, its amount is above 0 and at most `perAction`,

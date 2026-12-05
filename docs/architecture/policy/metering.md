@@ -177,7 +177,8 @@ source dates it, and which the wallet shares. `display.rates_url` sets the sourc
 is the Frankfurter API by default. A read that fails or gives no rate keeps the last rate, and logs
 `spend.rate_read_failed`. Until a read gives a rate, `spend.counts` carries no display, and the
 client shows US dollars alone. Counts and limits stay in US dollars, and the model never reads a
-rate or a dollar figure.
+rate or a dollar figure. The one exception is [`wallet.read`](../connectors/wallet.md#the-tools),
+which shows the assistant the budgets and purchases of the wallet's own cards in US dollars.
 
 ## What counts where
 

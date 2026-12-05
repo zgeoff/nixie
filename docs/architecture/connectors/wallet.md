@@ -9,10 +9,10 @@ in [the wallet design](../../design/queue/wallet.md).
 
 The wallet is the `wallet` feature, and it needs the vault and the computer. The config schema
 refuses a `wallet` section without a `vault` section and a `computer` section. With no `wallet`
-section, nixie offers no wallet tool, and the vault keeps each card entry as stored. `vault.add` of
-a card then refuses with `WALLET_OFF`, and every other call on a [card entry](vault.md#card-entries)
-but a list refuses with `FEATURE_OFF`. The feature ID, `listFeaturesOn` and the part declaration
-follow [feature switches](../deployment/server.md#feature-switches).
+section, nixie offers no wallet tool, and the vault keeps each card entry as stored. `vault.list`
+still lists each card, and every other vault call on a card refuses, as
+[card entries](vault.md#card-entries) says. The feature ID, `listFeaturesOn` and the part
+declaration follow [feature switches](../deployment/server.md#feature-switches).
 
 ```yaml
 # deployment config. Absent: the wallet is off. It requires the vault and the computer.
@@ -20,8 +20,8 @@ wallet:
   conversion_margin: 0.03
 ```
 
-`conversion_margin` is the fraction that nixie adds to a purchase converted from another currency,
-for the bank's conversion fee.
+`conversion_margin` is the fraction to add to a purchase converted from another currency, for the
+bank's conversion fee. No built tool reads it: `wallet.pay`, in the wallet design, applies it.
 
 ## What the wallet gives the vault
 
@@ -41,18 +41,19 @@ The wallet fills the core list of
 each card that the vault still holds. The rule parser reads that list without waiting, so the wallet
 keeps the list it last read, and reads it again at its start and after a card is added, changed or
 forgotten. The ledger reads each card's limit from the database at each charge. A new card gets a
-budget of 65 USD a month and no lifting rule, so it lifts nothing until the user adds a rule.
+budget of 65 USD a month and no lifting rule, so every purchase on it asks until the user adds a
+rule whose lift names its budget.
 
 ## The purchase records
 
 Three record kinds belong to the wallet, besides `wallet.budget_set`. Only tests write
 `purchase.recorded`, because no tool pays.
 
-| Kind                  | Holds                                                                                          |
-| --------------------- | ---------------------------------------------------------------------------------------------- |
-| `purchase.submitting` | the action, the attempt and the short ID that the purchase will carry, written before a submit |
-| `purchase.recorded`   | one purchase: its amounts, currency, merchant, approval, the card's fingerprint and its repeat |
-| `purchase.cancelled`  | the short ID of a repeating purchase that the assistant marked as cancelled                    |
+| Kind                  | Holds                                                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `purchase.submitting` | the action, the attempt and the short ID that the purchase will carry, written before a submit                                |
+| `purchase.recorded`   | one purchase: its amounts, currency, merchant, `approval` (`lift` or an approval's ID), the card's fingerprint and its repeat |
+| `purchase.cancelled`  | the short ID of a repeating purchase that the assistant marked as cancelled                                                   |
 
 Every amount of a purchase sits in a plain field, so a forget of the purchase leaves what the budget
 counts. The item the assistant bought is the one erasable field of `purchase.recorded`, which the
@@ -61,15 +62,18 @@ projection keeps one row for each purchase, with the time of its cancel.
 
 ## The tools
 
-Both tools declare `note` and run direct. Neither moves money.
+Both tools declare the [effect](../policy/decision-point.md#effects-and-declarations) `note` and run
+direct. Neither moves money. The [tool folder](../../../modules/wallet/src/tool/) holds their
+inputs, results and refusals.
 
 - `wallet.read` returns the cards with this month's figures, the lifts, the purchases and the
   purchases that repeat until cancelled. `liftBudget` is the card's limit, `liftSpent` is what the
-  [ledger](../policy/budgets.md#the-ledger) counted for its budget in the period, `left` is the
-  difference, and `approvedSpent` sums the purchases of the card that the user approved in the same
-  period, which the ledger never counts. A lift is an allow rule in force whose lift names the
-  budget of a card that the vault still holds. A purchase pages by `before` and `next`. This is the
-  one tool that shows the assistant dollar figures, and only for its own cards.
+  [ledger](../policy/budgets.md#the-ledger) counted for its budget in the period, and `left` is the
+  limit less `liftSpent`, never below 0. `approvedSpent` sums the card's purchases in the same
+  period whose `approval` is the ID of an approval and not `lift`. The ledger never counts those
+  purchases. A lift is an allow rule in force whose lift names the budget of a card that the vault
+  still holds. A purchase pages by `before` and `next`. This is the one tool that shows the
+  assistant dollar figures, and only for its own cards.
 - `wallet.cancel` marks one repeating purchase as cancelled in nixie's record, and cancels nothing
   at the merchant. It refuses `UNKNOWN_PURCHASE` for an ID that no purchase has, and `NOT_REPEATING`
   for a purchase that does not repeat.
