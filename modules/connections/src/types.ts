@@ -232,6 +232,26 @@ export interface ListedConnection {
   readonly forget: ForgetState | null;
 }
 
+// What a run's tool list and each of its calls read from the connections, from one read of the rows.
+export interface ToolScope {
+  // the tools that no live connection has all the scopes of
+  readonly heldBack: readonly string[];
+
+  // each connection that is not forgotten, as a tool's input offers it
+  readonly connections: readonly ToolScopeConnection[];
+}
+
+export interface ToolScopeConnection {
+  // the short ID
+  readonly connection: string;
+
+  // the owner's label, or the connector's ID when the connection has none
+  readonly label: string;
+
+  // the account's email, or empty when none can be read
+  readonly account: string;
+}
+
 export type TurnConnectionResult =
   | { readonly kind: 'changed' }
   | { readonly kind: 'unchanged' }

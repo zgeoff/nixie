@@ -102,7 +102,7 @@ function setupTest() {
           (tool) => registry.findTool(tool)?.definition.declaration ?? null,
         ),
         log: base.log,
-        readLiveConnections: () => Promise.resolve([...accounts]),
+        readConnectionScope: () => Promise.resolve({ heldBack: [], connections: [...accounts] }),
         definitions: () => ({ snapshotHash: 'sha256:test' }),
         queue: {
           enqueue: () => Promise.resolve({ status: 'queued', actionID: 'action-1' }),

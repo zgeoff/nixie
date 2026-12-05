@@ -65,7 +65,7 @@ import {
   buildToolTextValues,
   findToolDeclaration,
 } from '@heynixie/tools/registry';
-import type { ConnectionChoice, WrittenAsk } from '@heynixie/tools/run';
+import type { ConnectionScope, WrittenAsk } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { readActionCallSource } from '../action/read-action-call-source';
 import { makeReadCallSession } from '../call/make-read-call-session';
@@ -163,8 +163,9 @@ export interface ConversationEndpointTools {
   // the tools that a run leaves out of its list; none before the connections start
   readonly readHeldBackTools: () => Promise<readonly string[]>;
 
-  // the connections that are not forgotten; none before the connections start
-  readonly readLiveConnections: () => Promise<readonly ConnectionChoice[]>;
+  // the tools held back and the connections that are not forgotten, from one read; none before the
+  // connections start
+  readonly readConnectionScope: () => Promise<ConnectionScope>;
 
   // the short IDs of the connections that hold every scope of each connector tool, by tool name;
   // none before the connections start
@@ -514,8 +515,7 @@ export async function startConversationEndpoint(
     definitions: options.context.definitions,
     queue: tools.queue,
     readOwnValues: tools.readOwnValues,
-    readHeldBackTools: tools.readHeldBackTools,
-    readLiveConnections: tools.readLiveConnections,
+    readConnectionScope: tools.readConnectionScope,
     proposalConfig: buildProposalConfig(options.config),
     requireStepHeld: (tx, run) => requireStepHeld(tx, run, options.context.clock.now()),
     retry: options.config.tools.retry,

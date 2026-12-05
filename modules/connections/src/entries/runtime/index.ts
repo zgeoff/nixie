@@ -40,4 +40,6 @@ export type {
   SetupReply,
   StartConsentInput,
   StartConsentResult,
+  ToolScope,
+  ToolScopeConnection,
 } from '../../types';

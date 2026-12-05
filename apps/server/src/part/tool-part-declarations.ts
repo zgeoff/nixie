@@ -352,21 +352,9 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           readMcp: () => parts.find('mcp') ?? null,
           readHeldBackTools: () =>
             parts.find('connections')?.readHeldBackTools() ?? Promise.resolve([]),
-          readLiveConnections: async () => {
-            const listed = await parts.find('connections')?.list();
-
-            return (listed ?? []).flatMap((entry) =>
-              entry.status === 'forgotten'
-                ? []
-                : [
-                    {
-                      connection: entry.connection,
-                      label: entry.label ?? entry.connector,
-                      account: entry.account ?? '',
-                    },
-                  ],
-            );
-          },
+          readConnectionScope: () =>
+            parts.find('connections')?.readToolScope() ??
+            Promise.resolve({ heldBack: [], connections: [] }),
           readToolConnections: async () => {
             const found = await parts.find('connections')?.readToolConnections();
 

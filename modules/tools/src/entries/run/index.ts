@@ -8,6 +8,7 @@ export { runApprovedCall } from '../../approved-call/run-approved-call';
 
 export type {
   ConnectionChoice,
+  ConnectionScope,
   ToolCallOptions,
   ToolRetryOptions,
   WrittenAsk,

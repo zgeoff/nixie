@@ -14,6 +14,7 @@ import { readHeldBackTools } from './connection/read-held-back-tools';
 import { readLiveContexts } from './connection/read-live-contexts';
 import { readSetup } from './connection/read-setup';
 import { readToolConnections } from './connection/read-tool-connections';
+import { readToolScope } from './connection/read-tool-scope';
 import { runConnectionCheck, runDailyChecks } from './connection/run-connection-check';
 import { writeConnectionOff } from './connection/write-connection-off';
 import type { Connector } from './connector/types';
@@ -50,6 +51,7 @@ import type {
   SetupReply,
   StartConsentInput,
   StartConsentResult,
+  ToolScope,
   TurnConnectionResult,
 } from './types';
 
@@ -161,6 +163,9 @@ export interface Connections extends ConnectionsPort {
   // scopes they need.
   readonly readHeldBackTools: () => Promise<readonly string[]>;
 
+  // the tools held back and the connections that are not forgotten, from one read of the rows
+  readonly readToolScope: () => Promise<ToolScope>;
+
   // each connection that is needs_consent, failing or expiring, limited to the short IDs in `scope`
   // when it is set
   readonly readAttention: (scope?: ReadonlySet<string>) => Promise<AttentionConnection[]>;
@@ -250,6 +255,7 @@ export function startConnections(options: ConnectionsOptions): Connections {
     runCheck: (connectionID) => runConnectionCheck(context, connectionID),
     runDailyChecks: () => runDailyChecks(context),
     readHeldBackTools: () => readHeldBackTools(context),
+    readToolScope: () => readToolScope(context),
     readStates: () => readConnectionStates(context),
     readToolConnections: () => readToolConnections(context),
     readLiveContexts: (connection) => readLiveContexts(context, connection ?? null),
