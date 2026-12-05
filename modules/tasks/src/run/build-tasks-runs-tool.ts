@@ -33,14 +33,10 @@ const runsArguments = z.object({
   run: z.string().optional(),
 });
 
-// A test passes a smaller page limit, so a few short reports fill a page.
 export function buildTasksRunsTool(
   context: Pick<TasksContext, 'log' | 'readDefinitionVersion'>,
   messaging: Pick<TaskMessaging, 'directory'>,
-  options: { readonly pageLimitBytes?: number } = {},
 ): ToolDefinition {
-  const pageLimitBytes = options.pageLimitBytes ?? recallPageLimitBytes;
-
   return {
     name: 'task.list_runs',
     description:
@@ -181,7 +177,7 @@ export function buildTasksRunsTool(
         ...(before === null || before === undefined ? {} : { beforeSequence: before }),
       };
 
-      const page = await readPage(context, messaging, filter, pageLimitBytes);
+      const page = await readPage(context, messaging, filter);
 
       return {
         status: 'ok',
@@ -518,7 +514,6 @@ async function readPage(
   context: RunsContext,
   messaging: Pick<TaskMessaging, 'directory'>,
   filter: PageFilter,
-  pageLimitBytes: number,
 ): Promise<{
   readonly entries: readonly JSONObject[];
   readonly hasMore: boolean;
@@ -556,7 +551,7 @@ async function readPage(
 
       const size = Buffer.byteLength(JSON.stringify(json)) + 1;
 
-      if (entries.length > 0 && bytes + size > pageLimitBytes) {
+      if (entries.length > 0 && bytes + size > recallPageLimitBytes) {
         return { entries, hasMore: true, lastSequence };
       }
 

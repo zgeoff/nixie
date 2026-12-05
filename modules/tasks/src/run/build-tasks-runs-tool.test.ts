@@ -3,6 +3,7 @@ import type { JSONObject } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -33,7 +34,7 @@ async function setupTest() {
     nextCursor: z.string().nullable(),
   });
 
-  const tool = buildTasksRunsTool(tasks.context, { directory: [] }, { pageLimitBytes: 2000 });
+  const tool = buildTasksRunsTool(tasks.context, { directory: [] });
   let starter: Awaited<ReturnType<typeof seedConversationStep>> | undefined;
 
   onTestFinished(() => {
@@ -357,17 +358,31 @@ test('it lists a run with a cause that no release knows as failed', async () => 
   ]);
 });
 
-test('it pages 12 runs with reports under the output limit, listing each once', async () => {
+test('it pages 50 runs with reports over the clip length under the output limit, listing each once', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.createDefinitionTask('water-the-tomatoes', 'hash-1');
 
-  const longReport = 'Watered the beds. '.repeat(20);
+  const reports = Array.from(
+    { length: 50 },
+    (_, index) => `Bed ${index}: ${'Watered the beds. '.repeat(12)}`,
+  );
 
-  for (let count = 0; count < 12; count += 1) {
-    await ctx.endDefinitionRun(taskID, 'water-the-tomatoes', 'hash-1', longReport);
+  for (const report of reports) {
+    await ctx.endDefinitionRun(taskID, 'water-the-tomatoes', 'hash-1', report);
   }
 
-  const seen: string[] = [];
+  const ended = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    kinds: ['task.run_ended'],
+    order: 'oldest',
+  });
+
+  const seeded = ended.map((entry, index) => ({
+    run: z.string().parse(entry.record.payload['reportID']),
+    report: `${reports[index]?.slice(0, 200)}…`,
+  }));
+
+  const listed: { run: string; report: string }[] = [];
   const sizes: number[] = [];
   let next: string | null = null;
   let pages = 0;
@@ -378,16 +393,15 @@ test('it pages 12 runs with reports under the output limit, listing each once', 
     const page = await ctx.readListed(input);
 
     sizes.push(page.bytes);
-    seen.push(...page.runs.map((run) => run.run));
+    listed.push(...page.runs.map((run) => ({ run: run.run, report: run.report })));
 
     next = page.nextCursor;
     pages += 1;
   } while (next !== null);
 
   expect(pages).toBeGreaterThan(1);
-  expect(sizes).toSatisfyAll((size: number) => size <= 2000);
-  expect(seen).toHaveLength(12);
-  expect(new Set(seen).size).toBe(12);
+  expect(sizes).toSatisfyAll((size: number) => size <= recallPageLimitBytes);
+  expect(listed).toStrictEqual(seeded.toReversed());
 });
 
 test('it returns a tool error for a cursor it did not give', async () => {
