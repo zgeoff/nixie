@@ -12,8 +12,9 @@ export interface BankCheckTimes {
 export const defaultBankCheckTimes: BankCheckTimes = { settleMs: 3000, timeoutMs: 300_000 };
 const pollMs = 1000;
 
-// After a click: waits for a frame of another origin to show over the page, which is how a bank's
-// check shows, and then for the page to leave it. `none` when no such frame showed.
+// After a click: waits for a frame of another origin to show over the page, or for the page itself
+// to move to another origin, which is how a bank's check shows, and then for the page to leave it.
+// `none` when no such check showed.
 export async function awaitBankCheck(
   page: Page,
   allowedOrigins: readonly string[],
@@ -42,6 +43,12 @@ export async function awaitBankCheck(
 const minSideCheckPx = 100;
 
 async function probeCheckShown(page: Page, allowedOrigins: readonly string[]): Promise<boolean> {
+  const mainOrigin = toOrigin(page.url());
+
+  if (mainOrigin !== 'null' && !allowedOrigins.includes(mainOrigin)) {
+    return true;
+  }
+
   const frames = page.frames().filter((frame) => frame !== page.mainFrame());
 
   for (const frame of frames) {

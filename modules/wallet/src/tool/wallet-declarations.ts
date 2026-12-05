@@ -29,7 +29,6 @@ export const walletDeclarations = {
       pageTotal: 'untrusted',
       charged: 'owner_data',
       cardCharge: 'owner_data',
-      reason: 'owner_data',
       tab: 'owner_data',
       url: 'untrusted',
       text: 'untrusted',

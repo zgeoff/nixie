@@ -56,6 +56,8 @@ export function buildActionQueue(
             effects: action.effects,
             destinations: action.destinations ?? [],
             content: action.content ?? [],
+            ...(action.expectURL === undefined ? {} : { expectURL: action.expectURL }),
+            ...(action.expectWindow === undefined ? {} : { expectWindow: action.expectWindow }),
           },
           options?.proposalConfig,
         );

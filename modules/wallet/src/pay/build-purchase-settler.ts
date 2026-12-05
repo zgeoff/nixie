@@ -56,29 +56,45 @@ export function buildPurchaseSettler(context: WalletContext): ActionSettler {
   };
 }
 
+const pageSize = 200;
+
 async function readSubmitting(
   log: Log,
   db: Kysely<unknown>,
   attempt: SettledAttempt,
 ): Promise<SubmittingPurchase | null> {
-  const entries = await readRecords(
-    { ...log, writer: { ...log.writer, db } },
-    {
+  const reader = { ...log, writer: { ...log.writer, db } };
+
+  // the newest records come first, because the attempt that asks is the latest one of its task
+  for (let beforeSequence = Number.MAX_SAFE_INTEGER; ;) {
+    const page = await readRecords(reader, {
       afterSequence: 0,
+      beforeSequence,
       thread: attempt.taskID,
       kinds: [purchaseSubmittingCodec.kind],
-      limit: 1000,
-    },
-  );
+      order: 'newest',
+      limit: pageSize,
+    });
 
-  const found = entries
-    .map((entry) => entry.record.payload)
-    .findLast(
-      (payload) =>
-        payload['actionID'] === attempt.actionID && payload['attempt'] === attempt.attempt,
-    );
+    const found = page
+      .map((entry) => entry.record.payload)
+      .find(
+        (payload) =>
+          payload['actionID'] === attempt.actionID && payload['attempt'] === attempt.attempt,
+      );
 
-  return found === undefined ? null : purchaseSubmittingCodec.parse(found);
+    if (found !== undefined) {
+      return purchaseSubmittingCodec.parse(found);
+    }
+
+    const oldest = page.at(-1);
+
+    if (page.length < pageSize || oldest === undefined) {
+      return null;
+    }
+
+    beforeSequence = oldest.record.sequence;
+  }
 }
 
 async function probeRecorded(db: Kysely<unknown>, purchase: string): Promise<boolean> {

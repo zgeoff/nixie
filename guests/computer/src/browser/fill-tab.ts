@@ -6,7 +6,7 @@ import { toSelector } from './act-on-tab';
 import { awaitBankCheck } from './await-bank-check';
 import type { BankCheckTimes } from './await-bank-check';
 import { clearCardFields } from './clear-card-fields';
-import { isCardComplete, pickCardRoles } from './pick-card-roles';
+import { isCardComplete, pickCardRoles, toCardToken } from './pick-card-roles';
 import type { FrameFields, RoleAssignment, RolePick } from './pick-field-roles';
 import { pickFieldRoles } from './pick-field-roles';
 import { probeCardHeld } from './probe-card-held';
@@ -22,6 +22,9 @@ type FillRequest = Extract<ComputerRequest, { op: 'fill' }>;
 // part of it
 interface FillProgress {
   hasFilled: boolean;
+
+  // Set just before the submit control is pressed, so a throw after it may have submitted
+  hasClicked: boolean;
 }
 
 export interface FillOptions {
@@ -37,7 +40,7 @@ export async function fillTab(
   request: FillRequest,
   options: FillOptions,
 ): Promise<ComputerReply> {
-  const progress: FillProgress = { hasFilled: false };
+  const progress: FillProgress = { hasFilled: false, hasClicked: false };
   const isCard = request.fields.some((field) => isCardRole(field.role));
 
   const reply = await runFillSafely(id, tab, request, { progress, options, isCard });
@@ -70,13 +73,13 @@ async function runFillSafely(
     return await runFill(id, tab, request, run);
   } catch (error) {
     const name = error instanceof Error ? error.name : 'Error';
+    const report = { url: tab.page.url(), frames: [], fields: [], error: `the fill threw ${name}` };
 
-    return refuse(
-      'failed',
-      toOrigin(tab.page.url()),
-      { url: tab.page.url(), frames: [], fields: [], error: `the fill threw ${name}` },
-      run.progress.hasFilled,
-    );
+    // a card fill that threw before the click submitted nothing, so it ends as a refusal that
+    // clears the card and credits the charge, with the report for the failure record
+    const reason = run.isCard && !run.progress.hasClicked ? 'stale_element' : 'failed';
+
+    return refuse(reason, toOrigin(tab.page.url()), report, run.progress.hasFilled);
   }
 }
 
@@ -156,6 +159,12 @@ async function runFill(
     return refuse(staleReason, liveOrigin, picked.report, progress.hasFilled);
   }
 
+  // the click waits for the control to take a click, and the page may recalculate in that wait, so
+  // wait for it first and read the total after
+  if (run.isCard) {
+    await page.locator(selector).click({ trial: true, timeout: actionTimeoutMs });
+  }
+
   const pageTotal = run.isCard ? await readPageTotal(tab) : null;
 
   if (request.submit.expectTotal !== null && pageTotal !== request.submit.expectTotal) {
@@ -163,6 +172,9 @@ async function runFill(
   }
 
   await page.evaluate('window.__nixieFill = 1');
+
+  progress.hasClicked = true;
+
   await page.locator(selector).click({ timeout: actionTimeoutMs });
 
   const bankCheck = run.isCard
@@ -287,7 +299,11 @@ async function fillAssignments(
 
       invariant(frame !== undefined, 'the frame was marked a moment ago');
 
-      const refusal = await readStaleReason(page, checks.guard, { frame, index });
+      const refusal = await readStaleReason(page, checks.guard, {
+        frame,
+        index,
+        cardToken: toCardToken(assignment.role),
+      });
 
       if (refusal !== null) {
         return refusal;
@@ -329,14 +345,26 @@ function buildMarkScript(
   if (el.tagName === 'INPUT' && !same(el.getAttribute('type') || 'text', ${JSON.stringify(assignment.type)})) return false;
   if (!same(el.getAttribute('name'), ${JSON.stringify(assignment.name)})) return false;
   if (!same(el.getAttribute('id'), ${JSON.stringify(assignment.id)})) return false;
+  if (!${buildTokenTest(toCardToken(assignment.role))}) return false;
   el.setAttribute('${fillMark}', '${String(index)}');
   return true;
 })()`;
 }
 
+// A script expression that is true while the control `el` still names the card part, so a page
+// that changes a field's `autocomplete` mid-checkout gets no card value.
+function buildTokenTest(cardToken: string | null): string {
+  return cardToken === null
+    ? 'true'
+    : `(el.getAttribute('autocomplete') || '').toLowerCase().split(/\\s+/).includes(${JSON.stringify(cardToken)})`;
+}
+
 interface MarkedControl {
   readonly frame: Frame;
   readonly index: number;
+
+  // the `autocomplete` token the control must still carry; null for a field that is no card part
+  readonly cardToken: string | null;
 }
 
 async function readStaleReason(
@@ -351,7 +379,7 @@ async function readStaleReason(
     control === null
       ? 'present'
       : await control.frame
-          .evaluate(buildControlStateScript(control.index, guard.allowedOrigins))
+          .evaluate(buildControlStateScript(control.index, guard.allowedOrigins, control.cardToken))
           .catch(() => 'gone');
 
   const liveURL = page.url();
@@ -370,10 +398,16 @@ async function readStaleReason(
   return isSameSubmit && controlState === 'present' ? null : 'stale_element';
 }
 
-function buildControlStateScript(index: number, allowedOrigins: readonly string[]): string {
+function buildControlStateScript(
+  index: number,
+  allowedOrigins: readonly string[],
+  cardToken: string | null,
+): string {
   return `(() => {
   if (!${JSON.stringify(allowedOrigins)}.includes(location.origin)) return 'other_origin';
-  return document.querySelector('[${fillMark}="${String(index)}"]') ? 'present' : 'gone';
+  const el = document.querySelector('[${fillMark}="${String(index)}"]');
+  if (!el) return 'gone';
+  return ${buildTokenTest(cardToken)} ? 'present' : 'gone';
 })()`;
 }
 

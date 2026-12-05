@@ -18,10 +18,10 @@ export function buildWalletPayTool(options: PayToolOptions): ToolDefinition {
       'approved. Use it on a checkout page, after you read the page in snapshot mode for its ' +
       'total and its submit control. Declare the amount you expect to pay as a decimal in the ' +
       'page’s own currency, and what you buy in item. A subscription sets repeats. status paid ' +
-      'means the page holds no card field and no bank check after the submit. status unknown ' +
-      'means the submit went out and nixie cannot tell whether the payment passed, with reason ' +
-      'bank_check_unclear or bank_check_timeout: tell {{ owner.name }} to check the bank’s app, ' +
-      'and never pay again. The card’s number never shows to you, and a field in a frame that ' +
+      'means the page holds no card field and no bank check after the submit. When the submit ' +
+      'went out and nixie cannot tell whether the payment passed, because a bank check stayed ' +
+      'open or the page still asks for a card, the call ends as an unknown outcome instead: ' +
+      'tell {{ owner.name }} to check the bank’s app and answer it, and never pay again. The card’s number never shows to you, and a field in a frame that ' +
       'the card does not allow gets nothing. It waits for {{ owner.name }}’s review unless an ' +
       'allow rule’s lift covers a purchase whose page total equals your amount. A purchase that ' +
       'repeats, or on a locked card, always waits for {{ owner.name }}’s passkey. Refused: ' +
@@ -88,13 +88,12 @@ export function buildWalletPayTool(options: PayToolOptions): ToolDefinition {
     output: {
       type: 'object',
       properties: {
-        status: { type: 'string', enum: ['paid', 'unknown'] },
+        status: { type: 'string', enum: ['paid'] },
         purchase: { type: 'string' },
         merchant: { type: 'string' },
         pageTotal: { type: 'string' },
         charged: { type: 'string' },
         cardCharge: { type: 'string' },
-        reason: { type: 'string', enum: ['bank_check_unclear', 'bank_check_timeout'] },
         tab: { type: 'string' },
         url: { type: 'string' },
         text: { type: 'string' },

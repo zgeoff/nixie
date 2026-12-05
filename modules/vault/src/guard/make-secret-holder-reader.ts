@@ -1,8 +1,8 @@
 import type { Log } from '@heynixie/log/records';
-import { cardSecretSchema } from '../card/card-secret-schema';
 import { parseOrigins } from '../entry/parse-origins';
 import { readSealedValue } from '../seal/read-sealed-value';
 import type { VaultTables } from '../types';
+import { collectGuardedSecrets } from './collect-guarded-secrets';
 
 export interface SecretHolder {
   readonly secret: string;
@@ -53,24 +53,13 @@ export function makeSecretHolderReader(
             return [];
           }
 
-          // a card's number is the secret that a result or a URL must never carry; the JSON that
-          // seals it matches no text
-          return [
-            {
-              secret: row.kind === 'card' ? readCardNumber(secret) : secret,
-              origins: parseOrigins(row.origins),
-            },
-          ];
+          const origins = parseOrigins(row.origins);
+
+          return collectGuardedSecrets(row.kind, secret).map((text) => ({ secret: text, origins }));
         }),
       );
 
       return [...holders.flat(), ...(await readHeld())];
     },
   };
-}
-
-function readCardNumber(sealed: string): string {
-  const parsed = cardSecretSchema.safeParse(JSON.parse(sealed));
-
-  return parsed.success ? parsed.data.number : sealed;
 }

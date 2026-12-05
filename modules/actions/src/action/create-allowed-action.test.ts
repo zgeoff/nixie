@@ -438,6 +438,31 @@ test('it queues nothing and asks the owner, naming the budget and its reset, at 
   });
 });
 
+test('it keeps the hash, the URL and the window of the call in the question that a full budget asks', async () => {
+  const ctx = await setupTest();
+  const first = await createTestStep(ctx.context);
+  const second = await createTestStep(ctx.context);
+
+  await createAllowedAction(ctx.context, buildMockLiftedCall(first, 6_000_000));
+
+  await createAllowedAction(ctx.context, {
+    ...buildMockLiftedCall(second, 6_000_000),
+    actionHash: 'sha256:prepared-purchase',
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: { total: '8.00 EUR', entryVersion: 3 },
+  });
+
+  const records = await readRecords(ctx.context.log, { afterSequence: 0 });
+
+  const proposal = records.find((entry) => entry.record.kind === 'policy.action_proposed');
+
+  expect(proposal?.record.payload).toMatchObject({
+    actionHash: 'sha256:prepared-purchase',
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: JSON.stringify({ total: '8.00 EUR', entryVersion: 3 }),
+  });
+});
+
 test('it answers a retry of a call the budget refused with the question already asked', async () => {
   const ctx = await setupTest();
   const first = await createTestStep(ctx.context);

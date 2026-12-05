@@ -27,6 +27,7 @@ test('it prepares a purchase whose page total matches, with its charge in dollar
     destinations: ['shop.example.org'],
     entryGroup: expect.any(String),
     amount: 8.9816,
+    liftBudget: expect.stringMatching(/^card-/u),
     expectURL: 'https://shop.example.org/checkout',
     expectWindow: {
       account: ctx.account,

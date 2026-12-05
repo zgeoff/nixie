@@ -3,6 +3,7 @@ import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import invariant from 'tiny-invariant';
 import { writeEntryAdd } from '../entry/write-entry-add';
 import { startTestVault } from '../test-utils';
+import { createVaultGuard } from './create-vault-guard';
 
 async function setupTest() {
   const api = await startTestVault();
@@ -148,4 +149,15 @@ test('it no longer looks for the secret of an entry once it is locked', async ()
   const reason = await ctx.guard.readURLRefusal(`https://elsewhere.example.net/?p=${ctx.password}`);
 
   expect({ kind: locked.kind, reason }).toStrictEqual({ kind: 'locked', reason: null });
+});
+
+test('it refuses no URL for the digits of a card code, and dots the code out of a page', async () => {
+  const guard = createVaultGuard({
+    read: () => Promise.resolve([{ secret: '581', origins: [] }]),
+  });
+
+  const reason = await guard.readURLRefusal('https://shop.example.net/item/581');
+  const redacted = await guard.redactResult({ text: 'Security code 581 is not valid' });
+
+  expect([reason, redacted]).toStrictEqual([null, { text: 'Security code •••••••• is not valid' }]);
 });

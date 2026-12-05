@@ -217,6 +217,7 @@ export async function runToolCall(
     ...(prepared?.entryGroup === undefined ? {} : { entryGroup: prepared.entryGroup }),
     ...(prepared?.alwaysAsk === true ? { alwaysAsk: true } : {}),
     ...(prepared?.canLift === false ? { canLift: false } : {}),
+    ...(prepared?.liftBudget === undefined ? {} : { liftBudget: prepared.liftBudget }),
     ...(facts === null ? {} : { sources: facts.sources }),
   });
 
@@ -538,6 +539,10 @@ async function runQueued(allowed: AllowedCall): Promise<Settled> {
     ),
     destinations: allowed.destinations,
     content: allowed.registered.definition.declaration.content,
+    ...(allowed.prepared?.expectURL === undefined ? {} : { expectURL: allowed.prepared.expectURL }),
+    ...(allowed.prepared?.expectWindow === undefined
+      ? {}
+      : { expectWindow: allowed.prepared.expectWindow }),
   });
 
   if (enqueued.status === 'asked') {

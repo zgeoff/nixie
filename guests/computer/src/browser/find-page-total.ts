@@ -1,7 +1,7 @@
 import { buildMoneyTotal } from '@heynixie/wire/computer';
 
 const labelPattern =
-  /(?:^|[^a-z])(?:grand total|order total|total due|total to pay|total amount|total price|amount due|amount to pay|due today|total today|to pay|total)(?![a-z])/iu;
+  /(?:^|[^a-z])(?:grand total|order total|total due|total to pay|total amount|total price|amount due|amount to pay|due today|total today|to pay|total)(?![a-z])/giu;
 
 // Lines that name a total that is not what the checkout charges
 const notChargedPattern =
@@ -21,16 +21,23 @@ export function findPageTotal(text: string): string | null {
     .filter((line) => line !== '');
 
   const candidates = lines.flatMap((line, index): Candidate[] => {
-    const label = labelPattern.exec(line);
-
-    if (label === null || notChargedPattern.test(line)) {
+    if (notChargedPattern.test(line)) {
       return [];
     }
 
-    const rest = line.slice(label.index + label[0].length);
-    const amount = toCandidate(rest) ?? toCandidate(lines[index + 1] ?? '');
+    // each label owns the text up to the next label, so one line can hold several totals
+    const labels = [...line.matchAll(labelPattern)];
 
-    return amount === undefined ? [] : [amount];
+    return labels.flatMap((label, labelIndex): Candidate[] => {
+      const start = label.index + label[0].length;
+      const next = labels[labelIndex + 1];
+
+      const amount =
+        toCandidate(line.slice(start, next?.index)) ??
+        (next === undefined ? toCandidate(lines[index + 1] ?? '') : undefined);
+
+      return amount === undefined ? [] : [amount];
+    });
   });
 
   if (candidates.length === 0 || candidates.some((candidate) => candidate.total === null)) {

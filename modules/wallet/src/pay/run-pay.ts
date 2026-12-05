@@ -8,8 +8,8 @@ import { parseMoneyTotal } from '@heynixie/wire/computer';
 import type { ComputerReply } from '@heynixie/wire/computer';
 import { payArguments } from './pay-arguments';
 import type { PayArguments } from './pay-arguments';
+import { pickPayAmbiguity } from './pick-pay-ambiguity';
 import { pickPayRefusal } from './pick-pay-refusal';
-import { pickPayStatus } from './pick-pay-status';
 import { readPayAction } from './read-pay-action';
 import { refusePay } from './refuse-pay';
 import { toProviderRefusal } from './to-provider-refusal';
@@ -71,7 +71,7 @@ export async function runPay(
         called: await options.computer.computer.call({
           timeoutMs: fillTimeoutMs,
           ...buildFillScans(scans, {
-            secrets: [secret.number],
+            secrets: [secret.number, secret.code],
             origins: [expectation.origin, ...entry.frameOrigins],
             guard: options.service.guard,
           }),
@@ -214,6 +214,13 @@ async function settleReply(
       : toProviderRefusal(pickPayRefusal(reply, facts.args.tab));
   }
 
+  // the click went out, so only the user's answer writes the purchase record
+  const ambiguity = pickPayAmbiguity(reply);
+
+  if (ambiguity !== null) {
+    return { kind: 'ambiguous', reason: ambiguity };
+  }
+
   const pageTotal = readPageTotalMicros(reply.pageTotal);
 
   await writePurchaseRecorded(options.context, {
@@ -222,16 +229,13 @@ async function settleReply(
     pageTotalMicros: pageTotal,
   });
 
-  const status = pickPayStatus(reply);
-
   const result: JSONObject = {
-    status: status.status,
+    status: 'paid',
     purchase: facts.submitting.purchase,
     merchant: facts.expectation.merchant,
     ...(reply.pageTotal === null ? {} : { pageTotal: reply.pageTotal }),
     charged: `${(facts.expectation.chargedMicros / 1_000_000).toFixed(2)} USD`,
     ...(facts.expectation.cardCharge === null ? {} : { cardCharge: facts.expectation.cardCharge }),
-    ...(status.status === 'unknown' ? { reason: status.reason } : {}),
     tab: facts.args.tab,
     url: reply.page.url,
     text: reply.page.text,

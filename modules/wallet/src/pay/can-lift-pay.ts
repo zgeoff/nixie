@@ -6,12 +6,13 @@ export interface LiftFacts {
   readonly declared: { readonly value: string; readonly currency: string };
   readonly isCardLocked: boolean;
   readonly isRepeating: boolean;
+  readonly hasBudget: boolean;
 }
 
 // Whether a lift may pass the purchase. A lift needs the page to show the amount the assistant
-// declared, and passes neither a purchase on a locked card nor one that repeats.
+// declared, and passes neither a purchase on a locked card, one that repeats, nor one on a card with no budget.
 export function canLiftPay(facts: LiftFacts): boolean {
-  if (facts.total === null || facts.isCardLocked || facts.isRepeating) {
+  if (facts.total === null || facts.isCardLocked || facts.isRepeating || !facts.hasBudget) {
     return false;
   }
 

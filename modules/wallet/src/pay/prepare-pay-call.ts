@@ -102,6 +102,7 @@ export async function preparePayCall(
     total: tab.total,
     declared: { value: amount, currency },
     isCardLocked: card.isLocked,
+    hasBudget: card.budget !== null,
     isRepeating: args.repeats !== undefined,
   });
 
@@ -116,5 +117,8 @@ export async function preparePayCall(
     // owner's fresh tap, because only that tap opens the secret
     ...(card.isLocked ? { alwaysAsk: true } : {}),
     ...(canLift ? {} : { canLift: false }),
+
+    // only a lift on the card's own budget may pass the purchase
+    ...(card.budget === null ? {} : { liftBudget: card.budget }),
   };
 }

@@ -249,6 +249,36 @@ test('it asks at stage 4 for a covered purchase whose call cannot lift', async (
   });
 });
 
+test('it asks at stage 4 for a purchase whose lift names another budget than the call allows', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({
+      effects: ['spend'],
+      destinations: ['merchant'],
+      amount: 'order.total',
+    }),
+    rules: [
+      buildRuleEntry('allow-groceries', {
+        outcome: 'allow',
+        tools: ['shop.order'],
+        destinations: ['orders@grocer.example'],
+        lift: { perAction: 20, budget: 'spruce-card' },
+      }),
+    ],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      tool: 'shop.order',
+      toolList: ['shop.order'],
+      args: { order: { total: 8 } },
+      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
+      liftBudget: 'birch-card',
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4, cause: 'always_ask' });
+});
+
 test('it asks at stage 4 for a purchase over the cap of the lift', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({

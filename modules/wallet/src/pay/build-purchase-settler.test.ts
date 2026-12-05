@@ -61,6 +61,15 @@ async function setupTest() {
     settler,
     action,
     writeSubmitting: () => writePurchaseSubmitting(context, { taskID: action.task_id, submitting }),
+    writeEarlierSubmitting: (index: number) =>
+      writePurchaseSubmitting(context, {
+        taskID: action.task_id,
+        submitting: {
+          ...submitting,
+          actionID: `earlier-${String(index)}`,
+          purchase: `e${String(index)}`,
+        },
+      }),
     attempt: {
       actionID: action.action_id,
       taskID: action.task_id,
@@ -116,6 +125,24 @@ test('it says an attempt that wrote its submitting record may have reached the c
 
 test('it refuses a retry of an attempt that wrote its submitting record', async () => {
   const ctx = await setupTest();
+
+  await ctx.writeSubmitting();
+
+  const isRefused = await ctx.settler.probeRetryRefused(
+    ctx.context.log,
+    ctx.context.log.writer.db,
+    ctx.attempt,
+  );
+
+  expect(isRefused).toBe(true);
+});
+
+test('it refuses a retry of an attempt whose submitting record follows 1000 earlier ones of its task', async () => {
+  const ctx = await setupTest();
+
+  for (let index = 0; index < 1000; index += 1) {
+    await ctx.writeEarlierSubmitting(index);
+  }
 
   await ctx.writeSubmitting();
 

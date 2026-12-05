@@ -400,7 +400,7 @@ test('it asks for a passkey and pays on one approval of a purchase the lift does
   }).toStrictEqual({ isFreshTap: false, status: 'paid', approval: true, holders: [] });
 });
 
-test('it asks for a fresh tap every time for a purchase that repeats, and refuses a batch answer', async () => {
+test('it asks for a fresh tap every time for a purchase that repeats, refuses a batch answer, and pays on each tap', async () => {
   const ctx = await setupTest();
   const lifted = await ctx.lift();
 
@@ -411,16 +411,24 @@ test('it asks for a fresh tap every time for a purchase that repeats, and refuse
     text: 'Subscribe to the font licence with the club card.',
   });
 
-  const item = await waitFor(
-    async () => {
-      const items = await lifted.client.approvals.listItems();
+  const waitForItem = (count: number) =>
+    waitFor(
+      async () => {
+        const items = await lifted.client.approvals.listItems();
 
-      expect(items.items).toHaveLength(1);
+        expect(items.items).toHaveLength(count);
 
-      return items.items[0];
-    },
-    { timeoutMs: 10_000 },
-  );
+        return items.items.at(-1);
+      },
+      { timeoutMs: 10_000 },
+    );
+
+  const answerBatch = (proposalID: string, actionHash: string) =>
+    lifted.client.approvals.answerProposals({
+      answers: [{ proposalID, actionHash, choice: 'approve', clientActionID: crypto.randomUUID() }],
+    });
+
+  const item = await waitForItem(1);
 
   const proposal = item?.proposal;
 
@@ -428,16 +436,49 @@ test('it asks for a fresh tap every time for a purchase that repeats, and refuse
     throw new Error('no card waits');
   }
 
-  const batch = await lifted.client.approvals.answerProposals({
-    answers: [
-      {
-        proposalID: proposal.proposalID,
-        actionHash: proposal.actionHash,
-        choice: 'approve',
-        clientActionID: crypto.randomUUID(),
-      },
-    ],
+  const batch = await answerBatch(proposal.proposalID, proposal.actionHash);
+
+  const postedBefore = [...ctx.taken];
+
+  await lifted.client.approvals.answerProposal({
+    proposalID: proposal.proposalID,
+    actionHash: proposal.actionHash,
+    choice: 'approve',
+    clientActionID: crypto.randomUUID(),
+    passkey: await lifted.sign({
+      kind: 'locked_answer',
+      op: 'answer',
+      proposalID: proposal.proposalID,
+      actionHash: proposal.actionHash,
+    }),
+    prf: ctx.prf,
   });
+
+  const result = await ctx.readPayResult();
+
+  const recorded = await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'purchase.recorded' && record.payload['repeats'] === 'monthly',
+  );
+
+  // the passkey window that the first tap opened is still open for this second subscription
+  ctx.pay('checkout', { repeats: 'monthly', item: 'one icon pack', tab: 't2' });
+
+  void lifted.process.request('sendMessage', {
+    thread: 'conversation',
+    text: 'Subscribe to the icon pack with the club card.',
+  });
+
+  const next = await waitForItem(1);
+
+  const nextProposal = next?.proposal;
+
+  if (nextProposal === undefined) {
+    throw new Error('no second card waits');
+  }
+
+  const nextBatch = await answerBatch(nextProposal.proposalID, nextProposal.actionHash);
+
+  const postedAfter = [...ctx.taken];
 
   await lifted.process.kill();
 
@@ -445,12 +486,22 @@ test('it asks for a fresh tap every time for a purchase that repeats, and refuse
     isFreshTap: item?.isFreshTap,
     choices: item?.choices,
     batch: batch.results,
-    posted: ctx.taken,
+    postedBefore,
+    status: result?.['status'],
+    repeats: recorded.payload['repeats'],
+    posted: postedAfter,
+    nextIsFreshTap: next?.isFreshTap,
+    nextBatch: nextBatch.results,
   }).toStrictEqual({
     isFreshTap: true,
     choices: ['approve', 'defer', 'decline'],
     batch: [{ proposalID: proposal.proposalID, error: 'PASSKEY_REQUIRED' }],
-    posted: [],
+    postedBefore: [],
+    status: 'paid',
+    repeats: 'monthly',
+    posted: [`n=${ctx.card.number}&e=${encodeURIComponent(ctx.card.expiry)}&c=${ctx.card.code}`],
+    nextIsFreshTap: true,
+    nextBatch: [{ proposalID: nextProposal.proposalID, error: 'PASSKEY_REQUIRED' }],
   });
 });
 

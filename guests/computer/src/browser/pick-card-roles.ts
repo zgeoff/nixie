@@ -104,6 +104,14 @@ function toCardRole(autocomplete: string | null): FillRole | null {
   return null;
 }
 
+// the `autocomplete` token that a field must still carry for a card part, or null for a role that is
+// no card part
+export function toCardToken(role: FillRole): string | null {
+  const found = Object.entries(cardAutocomplete).find(([, own]) => own === role);
+
+  return found === undefined ? null : found[0];
+}
+
 // whether every card part is assigned, which a card fill needs before it types anything
 export function isCardComplete(assignments: readonly RoleAssignment[]): boolean {
   return cardFillRoles.every((role) => assignments.some((assignment) => assignment.role === role));

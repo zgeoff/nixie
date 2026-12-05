@@ -13,6 +13,12 @@ export function buildSecretPattern(secrets: readonly string[]): RegExp | null {
 // Each escaped form that differs from the secret goes first, the longer one before the other, so a
 // secret whose last character is escaped matches whole
 function buildAlternatives(secret: string): readonly string[] {
+  // a card's code is 3 or 4 digits, so it matches only where no digit sits beside it, and a price
+  // or an ID that holds the same digits is left alone
+  if (isShortCode(secret)) {
+    return [`(?<!\\d)${secret}(?!\\d)`];
+  }
+
   const escaped = [escapeHTML(secret), JSON.stringify(secret).slice(1, -1)]
     .filter((form) => form !== secret)
     .toSorted((left, right) => right.length - left.length)
@@ -54,4 +60,9 @@ function buildHexPattern(byte: number): string {
   return Array.from(byte.toString(16).padStart(2, '0'), (digit) =>
     /[a-f]/u.test(digit) ? `[${digit}${digit.toUpperCase()}]` : digit,
   ).join('');
+}
+
+// Whether a secret is a short run of digits, such as a card's code, that many other numbers contain
+export function isShortCode(secret: string): boolean {
+  return /^\d{3,4}$/u.test(secret);
 }

@@ -596,14 +596,18 @@ look at.
   that posts to one of them or to none. A field in any other frame refuses the whole fill. A fill
   that finds no field for one of the 3 parts refuses with `no_field`, and types nothing.
 - `expectTotal` is the total that the approval bound, or null when it bound none. The guest reads
-  the total before it types, and again after the last field and before the click. It clicks only
-  while the page shows `expectTotal`, and refuses with `total_changed` when it shows another or
-  none. A refusal after the guest typed clears every card field of the tab.
+  the total before it types, and again after the last field, once the submit control takes a click
+  and right before the click. It clicks only while the page shows `expectTotal`, and refuses with
+  `total_changed` when it shows another or none. Right before each value, the guest checks that the
+  field still names its card part, and refuses with `stale_element` when it does not. A fill that
+  throws before the click ends as `stale_element` with a report, never as `failed`, because nothing
+  was submitted. A refusal after the guest typed clears every card field of the tab.
 - After the click the guest waits for a frame of another origin than the card's to show over the
-  page, which is how a bank's check shows. It then waits up to 5 minutes for the page to leave that
-  frame. The reply says `bankCheck`: `none` when no such frame showed, `passed` when the page left
-  it and `timeout` when it stayed. The reply also carries `pageTotal`, the total read before the
-  click, and `hasCardField`, true when the page after the submit still holds a visible card field.
+  page, or for the page itself to move to another origin, which is how a bank's check shows. It then
+  waits up to 5 minutes for the page to leave that frame. The reply says `bankCheck`: `none` when no
+  such frame showed, `passed` when the page left it and `timeout` when it stayed. The reply also
+  carries `pageTotal`, the total read before the click, and `hasCardField`, true when the page after
+  the submit still holds a visible card field.
 - The snapshot of a tab never shows the value of a field that names a card part.
 
 ### Reading the total
@@ -613,7 +617,8 @@ look at.
 digits, a space and the ISO code. It finds the currency from an ISO code on the page, or from a
 symbol that only one currency uses, such as `€`, `£` or `US$`. A total in a symbol that several
 currencies share, such as `$` or `¥` alone, counts as no total, and so does a page whose labelled
-lines show 2 different amounts. The lines "Subtotal", "Total savings" and the like never count.
+lines, or labels on one line, show 2 different amounts. The lines "Subtotal", "Total savings" and
+the like never count.
 
 ### Tabs that hold a card
 

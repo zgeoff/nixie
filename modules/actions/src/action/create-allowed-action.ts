@@ -2,10 +2,7 @@ import { chargeBudgetsInTransaction, formatBudgetReached } from '@heynixie/budge
 import type { BudgetsContext } from '@heynixie/budgets';
 import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import {
-  buildActionHash as buildPolicyActionHash,
-  writeActionProposal,
-} from '@heynixie/policy/action';
+import { writeActionProposal } from '@heynixie/policy/action';
 import type { ProposalConfig } from '@heynixie/proposals';
 import { readOpenProposals } from '@heynixie/proposals';
 import { requireLease, waitAtFaultPoint } from '@heynixie/tasks/runner';
@@ -68,7 +65,7 @@ export async function createAllowedAction(
       // a purchase the budget still refuses is not asked again once the owner declined it
       const declined = await readRunDecline(tx, {
         taskID,
-        actionHash: buildLiftActionHash(call),
+        actionHash: call.actionHash,
       });
 
       if (declined !== null) {
@@ -171,16 +168,6 @@ async function chargeLift(
     : `the budget ${charged.budgetID} is not in force.`;
 }
 
-// The hash that a budget ask for the call carries.
-function buildLiftActionHash(call: AllowedCall): string {
-  return buildPolicyActionHash({
-    tool: call.tool,
-    input: call.arguments,
-    destinations: (call.destinations ?? []).map((destination) => destination.value),
-    deadlineAt: call.deadlineAt ?? null,
-  });
-}
-
 interface BudgetAskWriter {
   readonly context: TasksContext;
   readonly proposalConfig: ProposalConfig | undefined;
@@ -195,7 +182,7 @@ async function writeBudgetAsk(
   invariant(call.callSequence !== undefined, 'a call that a lift allowed has its call record');
 
   const context = writer.context;
-  const actionHash = buildLiftActionHash(call);
+  const actionHash = call.actionHash;
 
   const open = await readOpenProposals(tx, context.clock.now());
 
@@ -230,6 +217,9 @@ async function writeBudgetAsk(
       destinations: call.destinations ?? [],
       content: call.content ?? [],
       deadlineAt: call.deadlineAt ?? null,
+      actionHash,
+      ...(call.expectURL === undefined ? {} : { expectURL: call.expectURL }),
+      ...(call.expectWindow === undefined ? {} : { expectWindow: call.expectWindow }),
       stepKey: call.step.stepKey,
       budgetReached,
     },

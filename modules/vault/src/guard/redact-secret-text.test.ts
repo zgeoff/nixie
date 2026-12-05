@@ -37,3 +37,14 @@ test.each([
 ])('it dots out a password with a multi-byte character $title', (row) => {
   expect(redactSecretText(row.text, ['café au lait', 'café'])).toBe('pw=••••••••');
 });
+
+test.each([
+  { title: 'alone', text: 'code 581 is wrong', expected: 'code •••••••• is wrong' },
+  {
+    title: 'inside a longer number',
+    text: 'total 15817.00 for 5812',
+    expected: 'total 15817.00 for 5812',
+  },
+])('it dots out a card code of 3 digits $title', (row) => {
+  expect(redactSecretText(row.text, ['581'])).toBe(row.expected);
+});

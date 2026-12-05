@@ -67,6 +67,10 @@ export interface AllowedCall {
   readonly effects?: readonly Effect[];
   readonly destinations?: readonly CallDestination[];
   readonly content?: readonly string[];
+
+  // what the call's hash covers beyond its operation, which a budget ask for the call keeps
+  readonly expectURL?: string;
+  readonly expectWindow?: JSONObject;
 }
 
 export type ModelView =

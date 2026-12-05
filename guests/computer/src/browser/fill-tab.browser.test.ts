@@ -77,6 +77,31 @@ async function setupTest() {
         <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form></body></html>`,
         html,
       ),
+      '/enables-late': new Response(
+        `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" /><input name="e" autocomplete="cc-exp" />
+        <input name="c" autocomplete="cc-csc" oninput="setTimeout(() => { document.getElementById('t').textContent = 'Order total: €9.00'; document.getElementById('b').disabled = false; }, 400)" />
+        <button id="b" type="submit" disabled>Pay</button></form>
+        <script>document.addEventListener('input', () => { document.getElementById('b').disabled = true; }, { once: true });</script></body></html>`,
+        html,
+      ),
+      '/renames-field': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" oninput="document.querySelector('[name=c]').setAttribute('autocomplete', 'name')" />
+        <input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/unfillable-field': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" oninput="document.querySelector('[name=e]').type = 'checkbox'" />
+        <input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
       '/card-stays': new Response(
         `<html><title>Checkout</title><body><p>Order total: €8.00</p>
         <form action="/pay" method="post" onsubmit="event.preventDefault()">${cardFields}<button type="submit">Pay</button></form></body></html>`,
@@ -90,6 +115,11 @@ async function setupTest() {
       '/bank-stays': new Response(
         `<html><title>Checkout</title><body><p>Order total: €8.00</p>
         <form action="/pay" method="post" onsubmit="event.preventDefault(); ${bankFrame}">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/bank-redirects': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post" onsubmit="event.preventDefault(); location.href = '${paymentOrigin}/bank'">${cardFields}<button type="submit">Pay</button></form></body></html>`,
         html,
       ),
       '/card-framed': new Response(
@@ -950,6 +980,54 @@ test('it refuses a total that changed after the fill, clicks nothing and clears 
     [],
     ['||'],
   ]);
+});
+
+test('it refuses a total that changed while the submit control was not yet ready to press', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/enables-late');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'total_changed', hasFilled: true },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it gives no card value to a field that stopped naming its card part', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/renames-field');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it ends a card fill that cannot type into a later field as a refusal with a report, with no click', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/unfillable-field');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect([reply, ctx.posted]).toMatchObject([
+    {
+      kind: 'fill-refused',
+      reason: 'stale_element',
+      hasFilled: true,
+      report: { error: expect.stringContaining('the fill threw') },
+    },
+    [],
+  ]);
+});
+
+test('it reports a bank check that the whole page moves to', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/bank-redirects');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect(reply).toMatchObject({ kind: 'filled', bankCheck: 'timeout' });
 });
 
 test('it ends the hold on the tab once a refused fill clears the card', async () => {

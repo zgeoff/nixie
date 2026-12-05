@@ -148,14 +148,14 @@ The payment broker runs the action, and does these in order:
    merchant's origin or of one of the card's payment frames. It reads the total again, and clicks
    only while the total is the bound one. [Filling a card](computer.md#filling-a-card) says how.
 4. After the click, the guest waits up to 5 minutes for a bank's check to end. The call then returns
-   `paid` when the page holds no card field and no check, and `unknown` otherwise.
+   `paid` when the page holds no card field and no check. When the check stayed past the wait, or
+   the page still holds a card field after the check ended, the click went out and nobody knows
+   whether the money moved. The attempt then ends as an [unknown outcome](#an-unknown-outcome) and
+   writes no purchase record until the user answers.
 
-The result carries `status`, the `purchase` ID, the `merchant`, the `pageTotal`, `charged`, the
-card's `cardCharge` when the card bills in another currency, and the page after the submit. A status
-`unknown` carries the reason `bank_check_timeout`, when the check stayed past the wait, or
-`bank_check_unclear`, when the page still holds a card field after the check ended. Each such result
-writes a record of the purchase, because the click went out, and the user settles it in the bank's
-app.
+The result of a `paid` purchase carries `status`, the `purchase` ID, the `merchant`, the
+`pageTotal`, `charged`, the card's `cardCharge` when the card bills in another currency, and the
+page after the submit. The user settles an unknown outcome from the bank's app.
 
 A refusal before the click ends the action as failed, and its charge goes back to the budget:
 
@@ -166,7 +166,7 @@ A refusal before the click ends the action as failed, and its charge goes back t
 | `NO_CARD_FIELD`                                                | the guest finds no card field it may fill; carries `report`      |
 | `TOTAL_CHANGED`                                                | the total changed after the approval, so the guest never clicked |
 | `PAGE_CHANGED`                                                 | the tab shows another page than the call was prepared for        |
-| `STALE_ELEMENT`                                                | the submit control no longer holds its number                    |
+| `STALE_ELEMENT`                                                | the submit control or a card field changed after the read        |
 | `ORIGIN_MISMATCH`, `CROSS_ORIGIN_SUBMIT`, `TAB_GONE`, `FAILED` | the tab or its form is not the one the call named                |
 
 A refusal after the guest typed a card part clears every card field of the tab. A card fill that
