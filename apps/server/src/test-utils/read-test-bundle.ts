@@ -57,8 +57,12 @@ const repoRoot = join(import.meta.dir, '..', '..', '..', '..');
 function writeBundleTemplate(isTestBuild: boolean): Promise<string> {
   const name = isTestBuild ? 'nixie-test-bundle' : 'nixie-release-bundle';
 
+  // The test bundle bakes in the paths of its checkout, as `sourceDirPlugin` rewrites
+  // `import.meta.dir` in it, so it keys by checkout. The release bundle embeds no path, so every
+  // checkout shares it.
   return readTestTemplate({
     name,
+    ...(isTestBuild ? { checkout: repoRoot } : {}),
     root: repoRoot,
     inputs: ['{apps,modules,libs,adapters,guests}/*/src/**/*', '*/*/package.json', 'bun.lock'],
     write: async (building) => {

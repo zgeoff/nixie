@@ -25,6 +25,7 @@ async function setupTest() {
   const write = mock((building: string) => writeFile(join(building, 'out.js'), 'pear'));
 
   return {
+    directory,
     write,
     read: async (checkout: string) => {
       const template = await readTestTemplate({
@@ -38,6 +39,22 @@ async function setupTest() {
       templates.push(template);
 
       return template;
+    },
+    readShared: async (root: string) => {
+      const template = await readTestTemplate({ name, root, inputs: ['*.ts'], write });
+
+      templates.push(template);
+
+      return template;
+    },
+    copyEntry: async () => {
+      const other = await mkdtemp(join(tmpdir(), 'test-template-'));
+
+      onTestFinished(() => rm(other, { recursive: true, force: true }));
+
+      await writeFile(join(other, 'entry.ts'), 'export const pear = 1;\n');
+
+      return other;
     },
   };
 }
@@ -60,4 +77,14 @@ test('it builds another template for another checkout of the same files', async 
 
   expect(vineyard).not.toBe(orchard);
   expect(ctx.write).toHaveBeenCalledTimes(2);
+});
+
+test('it hands one template to two checkouts of the same files when the build embeds no path', async () => {
+  const ctx = await setupTest();
+  const copy = await ctx.copyEntry();
+  const first = await ctx.readShared(ctx.directory);
+  const second = await ctx.readShared(copy);
+
+  expect(second).toBe(first);
+  expect(ctx.write).toHaveBeenCalledOnce();
 });

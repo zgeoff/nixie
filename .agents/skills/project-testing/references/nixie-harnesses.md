@@ -32,7 +32,9 @@ in place of the sandbox adapter. A turn starts no guest process and no Agent SDK
     before the unit tests start.
   - After any change under `libs/db/src/` or `modules/log/src/`, run `bun run test:templates` again.
     The template's name holds a hash of those folders, so the first start after such a change finds
-    no template, builds one itself, and can run past the unit lane's 5 s limit.
+    no template, builds one itself, and can run past the unit lane's 5 s limit. The migrated-data
+    template embeds no path, so a new worktree at the same commit reuses the one another checkout
+    built.
   - Read [`writeMigratedData`](../../../../modules/log/src/test-utils/write-migrated-data.ts) for
     the template's inputs. It also builds the template on a start that finds none.
 - Start a writer that a test needs with
@@ -77,3 +79,14 @@ each call.
 9. Read nixie's records with `nixie.readRecords()` or `nixie.waitForRecord()`, and assert on them.
    Match only the records whose `thread` is your suite's, because the queue check writes records
    too.
+
+## The test prep and templates
+
+[`prepare-tests.ts`](../../../../scripts/test-utils/prepare-tests.ts) builds the templates that
+tests read, one step at a time. A template that embeds no path is shared by every checkout of the
+same files: the release bundle, the migrated data, the `nixie-db-N-migrations` templates, the backup
+job's bundle and the model gateway's binary. A template that bakes in its checkout's absolute paths
+is keyed by the checkout, so a new worktree builds its own: the test bundle, the conversation guest,
+the web build and the previous-release builds. Pass `checkout` to `readTestTemplate` for such a
+template, and leave it out for any other. Without the builds, a unit test skips or runs past its
+limit.

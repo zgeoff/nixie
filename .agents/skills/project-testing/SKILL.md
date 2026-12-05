@@ -20,7 +20,7 @@ metadata:
   before you write, run or debug a suite in an app's `e2e/` folder, including a `*.restic.test.ts`
   suite and a journey, or a `*.bundle.test.ts` suite.
 - [The nixie harnesses](./references/nixie-harnesses.md): read it before you start nixie in a test,
-  in process or as a child process, or write a crash suite that arms fault points.
+  in process or as a child process, write a crash suite that arms fault points, or build a template.
 - [Agent SDK probes](./references/agent-sdk-probes.md): read it before you write a check of an SDK
   behaviour nixie relies on.
 - [The heavy unit tests](./references/heavy-unit-tests.md): read it before you add a unit test that
@@ -75,8 +75,8 @@ a lib.
 ## Test commands
 
 To run the tests for your change, follow [The tests for your change](#the-tests-for-your-change). To
-rerun a test file, pass its path to the command from this table, such as
-`bun run test:agent-sdk <path>`. Use the first row whose files match the test file.
+rerun a test file, pass its path to the command from the first row whose files match it, such as
+`bun run test:agent-sdk <path>`. For a file under `e2e/`, see the next section.
 
 | Files                                                                                                               | Command                                                                                                                              | In CI                                 |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
@@ -105,21 +105,22 @@ Give a unit test file that starts a server, spawns a process, runs Docker or dri
 - The pre-push hook runs the unit tests related to the `.ts`, `.tsx` and `.toml` files you push, so
   don't run `bun run test:related` by hand first. When it says `origin/main` is missing, run
   `git fetch origin main` and push again.
-- To rerun the test files you're working on, name each one: `bun run test <file>` for a unit test,
-  or the lane's command from the table for a lane file. For a file under `e2e/`, use the command
-  that the e2e reference linked below gives for its lane, because outside CI rig refuses
-  `bun run test:e2e`. Name each file, because rig refuses a folder. rig runs only files that git
-  tracks, so `git add` a new test file first.
+- To rerun your test files, name each one: `bun run test <file>` for a unit test, or the lane's
+  command from the table for a lane file. For a file under `e2e/`, follow
+  [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md), because
+  outside CI rig refuses `bun run test:e2e`. Name each file, because rig refuses a folder. rig runs
+  only files that git tracks, so `git add` a new test file first.
 - Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
   preload refuses a bare `bun test` that names no test file. Each refusal says why. CI runs the full
   suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
 - Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
-  it as friction. Don't wait for it.
-- `bun run test:related` and `bun run test <file>` first fetch the memory encoder's model files,
-  install the headless browser, and build the test bundles and the migrated-data template. Without
-  them, a unit test skips or runs past its limit.
-- For one file under `e2e/`, follow
-  [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
+  it as friction.
+- `bun run test:related`, `bun run test <file>` and `bun run test:heavy <file>` first run
+  [`prepare-tests.ts`](../../../scripts/test-utils/prepare-tests.ts). It prints a `prep:` line as
+  each step starts and ends, then `prep done in <s> s, starting tests`. A cold checkout spends
+  minutes in the bundle step, so a run with no test output yet is still preparing. A new worktree
+  reuses some templates and builds the rest, as
+  [the test prep and templates](./references/nixie-harnesses.md#the-test-prep-and-templates) says.
 
 ### The userns lane
 
@@ -172,9 +173,8 @@ Its `*.userns.test.ts` suites need a Linux host that allows unprivileged user na
 - Put each `e2e/` suite in the folder of the app it starts, with a prefix from the testing skill's
   "E2e prefixes" section. Declare each app's program under `programs` in `rig.config.ts`.
 - Start the web client and the backup job from `resolveProgram` in `@zgeoff/rig/e2e`. Outside a
-  journey, start nixie with
-  [`startE2ENixie`](../../../apps/server/src/test-utils/start-e2e-nixie.ts) from
-  `@heynixie/server/test-utils`.
+  journey, pick the harness as the [nixie harnesses](./references/nixie-harnesses.md) reference
+  says.
 - Put a helper that `e2e/` suites share where the Test utils row of the facts table says, with its
   own test beside it, such as
   [`start-web-journey.ts`](../../../apps/server/src/test-utils/start-web-journey.ts).

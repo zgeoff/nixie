@@ -10,6 +10,9 @@ const repoRoot = join(import.meta.dir, '..', '..', '..', '..');
 export function readGuestBundles(): Promise<string> {
   return readTestTemplate({
     name: 'nixie-conversation-guest',
+
+    // the build defines the installed CLI's absolute path, so each checkout builds its own
+    checkout: repoRoot,
     root: repoRoot,
     inputs: ['guests/conversation/src/**/*', 'libs/wire/src/**/*', '*/*/package.json', 'bun.lock'],
     write: (building) =>
