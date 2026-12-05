@@ -18,9 +18,8 @@ version to take a change to that shape.
 
 ## Install
 
-The package ships an ES module with its type declarations, so a Pulumi program on Node or on Bun
-loads it. Install its peer dependencies, `@pulumi/pulumi` 3.268.0 or later and `@pulumi/kubernetes`
-4.34.2 or later, beside it.
+It runs in a Pulumi program on Node or Bun, beside `@pulumi/pulumi` 3.268.0+ and
+`@pulumi/kubernetes` 4.34.2+.
 
 ```bash
 bun add @heynixie/pulumi-k8s
@@ -58,15 +57,13 @@ Point your ingress at its 2 Services: nixie's API on `nixieAPIPort`, and the web
 - Set a backup and you get a CronJob that, by default, runs the release's backup image on nixie's
   staging folder, on the node that holds nixie's volume, and ships each snapshot set to your 2
   restic repositories.
-- You move a stack onto it with no replacement when it declared the same resources at its root,
-  under the same names.
+- You move a stack onto it with no replacement when its root held the same resources.
 
 ## Configuration
 
 Pass the per-deployment values to `createNixie(name, args, opts)` in `args`, and your Kubernetes
-provider in `opts`. See [`src/types.ts`](src/types.ts) for the type of each value. To make every
-resource the component registers wait for something you create first, pass it in `args.dependsOn`,
-which takes the value Pulumi's `dependsOn` takes.
+provider in `opts`, with the types in [`src/types.ts`](src/types.ts). To make every resource wait
+for something you create first, pass it in `args.dependsOn`.
 
 `args.config` is the text of nixie's `config.yaml`, which the component passes through unread.
 [The component's config](../../docs/architecture/deployment/kubernetes.md#the-components-config)
