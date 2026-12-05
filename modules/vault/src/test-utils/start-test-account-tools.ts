@@ -33,6 +33,9 @@ export async function startTestAccountTools() {
     filled: ['username', 'new_password'],
     isNavigated: true,
     hasPasswordField: false,
+    hasCardField: false,
+    pageTotal: null,
+    bankCheck: 'none' as const,
     report: null,
   };
 

@@ -24,6 +24,7 @@ export function makeComputerHandler(handlers: ComputerHandlers): ComputerHandler
         'scroll',
         'act',
         'origin',
+        'total',
         'inspect',
         'fill',
         'clearSite',

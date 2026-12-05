@@ -60,7 +60,13 @@ export function buildAccountInspectTool(options: AccountToolOptions): ToolDefini
         run: context.run,
         namedURL: null,
         timeoutMs: inspectTimeoutMs,
-        request: { op: 'inspect', tab: guestTab, kind: 'password', isDump: input.dump === true },
+        request: {
+          op: 'inspect',
+          tab: guestTab,
+          kind: 'password',
+          frameOrigins: [],
+          isDump: input.dump === true,
+        },
       });
 
       if (outcome.kind === 'refused') {

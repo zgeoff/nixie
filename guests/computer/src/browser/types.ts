@@ -9,6 +9,9 @@ export interface Tab {
   // the last requests and console lines of the page, for a page dump
   readonly requests: string[];
   readonly consoleLines: string[];
+
+  // true from a card fill until the page has no card field that still holds a value
+  holdsCard: boolean;
 }
 
 export interface BrowserState {

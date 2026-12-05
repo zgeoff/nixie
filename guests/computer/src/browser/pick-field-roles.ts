@@ -308,7 +308,7 @@ function skip(reason: string, isBlocked = false): Judged {
   return { role: null, skipped: reason, isBlocked };
 }
 
-function toReported(
+export function toReported(
   frame: FrameFields,
   field: RawField,
   role: FillRole | null,

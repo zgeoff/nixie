@@ -111,6 +111,13 @@ function pickRefusal(
         fields,
       ),
     )
+    .with('total_changed', () =>
+      refuseAccount(
+        'TOTAL_CHANGED',
+        `the total on the page changed, ${stopped}. Read the page again and ask again`,
+        fields,
+      ),
+    )
     .with('failed', () =>
       refuseAccount(
         'FAILED',

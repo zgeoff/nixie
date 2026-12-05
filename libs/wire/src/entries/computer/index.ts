@@ -25,7 +25,7 @@ export type {
   ScreenBinding,
 } from '../../computer/computer-request';
 
-export { computerRequestSchema, fillRoles } from '../../computer/computer-request';
+export { cardFillRoles, computerRequestSchema, fillRoles } from '../../computer/computer-request';
 export type { ComputerGuestFrame } from '../../computer/decode-computer-guest-frame';
 export { decodeComputerGuestFrame } from '../../computer/decode-computer-guest-frame';
 export { decodeComputerRequest } from '../../computer/decode-computer-request';
@@ -48,3 +48,7 @@ export type { VNCFrame } from '../../computer/vnc-frame';
 export { vncChunkLimitBytes } from '../../computer/vnc-frame';
 export { decodeVNCFrame } from '../../computer/decode-vnc-frame';
 export { encodeVNCFrame } from '../../computer/encode-vnc-frame';
+export type { MoneyTotal } from '../../computer/build-money-total';
+export { buildMoneyTotal, isSameMoney, parseMoneyTotal } from '../../computer/build-money-total';
+export { parseMoneyAmount } from '../../computer/parse-money-amount';
+export { findCurrencyDigits } from '../../computer/find-currency-digits';

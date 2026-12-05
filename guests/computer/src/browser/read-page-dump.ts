@@ -4,10 +4,18 @@ import type { Tab } from './types';
 
 const textLimitChars = 2_000_000;
 
+export interface DumpOptions {
+  readonly isShot: boolean;
+}
+
 // The dump of a tab for a developer. It never changes the page: each frame's DOM comes from a
-// detached copy whose inputs read as dots, and the server dots out each secret it knows from every
-// text file.
-export async function readPageDump(tab: Tab, report: FillReport): Promise<PageDump> {
+// detached copy whose inputs read as dots, and the server dots out each secret it knows. A card look
+// or a tab that holds a filled card takes no screenshot, which would show the number.
+export async function readPageDump(
+  tab: Tab,
+  report: FillReport,
+  options: DumpOptions,
+): Promise<PageDump> {
   const frames = tab.page.frames();
   const files: PageDump['files'] = [];
 
@@ -30,7 +38,7 @@ export async function readPageDump(tab: Tab, report: FillReport): Promise<PageDu
     add(`frame-${String(index)}.aria.txt`, tree);
   }
 
-  const picture = await readScreenshot(tab);
+  const picture = options.isShot ? await readScreenshot(tab) : null;
 
   if (picture !== null) {
     files.push({ name: 'screenshot.png', base64: picture });

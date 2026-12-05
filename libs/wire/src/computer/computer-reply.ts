@@ -157,6 +157,14 @@ const takeoverEndedReplySchema = z.strictObject({
   now: takeoverNowSchema,
 });
 
+const totalReplySchema = z.strictObject({
+  kind: z.literal('total'),
+  ok: isOk,
+
+  // the total as `8.00 EUR`, or null when the page shows none
+  pageTotal: textSchema.nullable(),
+});
+
 const originReplySchema = z.strictObject({
   kind: z.literal('origin'),
   ok: isOk,
@@ -227,6 +235,15 @@ const filledReplySchema = z.strictObject({
   // true when the page after the submit holds a password field
   hasPasswordField: z.boolean(),
 
+  // true when the page after the submit holds a card field
+  hasCardField: z.boolean(),
+
+  // the total the guest read just before the click, or null when it found none
+  pageTotal: textSchema.nullable(),
+
+  // whether a bank's check showed after the submit, and whether the page left it
+  bankCheck: z.enum(['none', 'passed', 'timeout']),
+
   // set when the page stayed
   report: fillReportSchema.nullable(),
 });
@@ -238,6 +255,7 @@ export const fillRefusalReasons = [
   'tab_gone',
   'stale_element',
   'page_changed',
+  'total_changed',
   'failed',
 ] as const;
 
@@ -309,6 +327,7 @@ export const computerReplySchema = z.discriminatedUnion('kind', [
   closedReplySchema,
   failedReplySchema,
   originReplySchema,
+  totalReplySchema,
   inspectedReplySchema,
   filledReplySchema,
   fillRefusedReplySchema,
