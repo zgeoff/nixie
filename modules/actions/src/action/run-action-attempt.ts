@@ -5,9 +5,10 @@ import { startLeaseRenewal, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { LeaseLostError } from '@heynixie/tasks/task';
 import { findRenamedToolName } from '@heynixie/tools/names';
-import type { ActionsTables, OutcomeReason } from '../types';
+import type { ActionRow, ActionsTables, OutcomeReason } from '../types';
 import type { ActionAttemptOptions } from './action-attempt-options';
 import { buildAttemptKey } from './build-attempt-key';
+import { buildNotReachedRecords } from './build-not-reached-records';
 import { buildUnknownRecords } from './build-unknown-records';
 import { defaultRetryDelaysMs } from './default-retry-delays-ms';
 import { isKeyExpired } from './is-key-expired';
@@ -15,6 +16,7 @@ import type { Attempt, QueuedCall, Settlement } from './leased-records';
 import { buildOutcomeRecord, readQueuedCall, writeLeasedRecords } from './leased-records';
 import { pickCallVersion } from './pick-call-version';
 import { pickOutcome } from './pick-outcome';
+import { probeNotReached } from './probe-not-reached';
 import { readAttemptStep } from './read-attempt-step';
 import { runReconcileCheck } from './run-reconcile-check';
 import { isPastDeadline, writeAttemptStarted } from './write-attempt-started';
@@ -78,18 +80,22 @@ async function writeUnknown(
 
   const lastAttemptAt = unknown.startedAt ?? claimed.action.last_attempt_at;
 
-  const records = buildUnknownRecords(context, {
-    action: {
-      ...claimed.action,
-      last_attempt_at: lastAttemptAt,
-      first_attempt_at: claimed.action.first_attempt_at ?? lastAttemptAt,
-    },
-    attempt: attempt.attempt,
-    reason: unknown.reason,
-    details: unknown.details,
-    connector: findActionConnector(options.connectors, claimed.action.tool),
-    now: context.clock.now(),
-  });
+  const isNotReached = await probeClaimNotReached(context, claimed.action, unknown);
+
+  const records = isNotReached
+    ? buildNotReachedRecords(context, claimed.action)
+    : buildUnknownRecords(context, {
+        action: {
+          ...claimed.action,
+          last_attempt_at: lastAttemptAt,
+          first_attempt_at: claimed.action.first_attempt_at ?? lastAttemptAt,
+        },
+        attempt: attempt.attempt,
+        reason: unknown.reason,
+        details: unknown.details,
+        connector: findActionConnector(options.connectors, claimed.action.tool),
+        now: context.clock.now(),
+      });
 
   await writeLeasedRecords(context, claimed.lease, { records, reset: true });
 
@@ -101,6 +107,18 @@ async function writeUnknown(
 
     await waitAtFaultPoint('inbox.write.after', { kind: 'task', id: claimed.action.task_id });
   }
+}
+
+// A claim that found an attempt with no result asks the settlers whether the attempt never reached
+// its provider
+function probeClaimNotReached(
+  context: TasksContext,
+  action: ActionRow,
+  unknown: UnknownResult,
+): Promise<boolean> {
+  return unknown.attempt === undefined
+    ? probeNotReached(context, context.log.writer.db, action)
+    : Promise.resolve(false);
 }
 
 // An action queued before a release renamed its tool names the old name until the migration or a

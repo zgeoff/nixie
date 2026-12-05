@@ -23,6 +23,7 @@ import { readTestAction } from '../test-utils/read-test-action';
 import { runStalledAttempt } from '../test-utils/run-stalled-attempt';
 import { startTestActions } from '../test-utils/start-test-actions';
 import type { ActionsTables } from '../types';
+import { actionSettlers } from './action-settlers';
 import type { AttemptVerdict } from './attempt-check';
 import { createApprovedAction } from './create-approved-action';
 
@@ -545,6 +546,48 @@ test('it marks an action whose attempt record has no result unknown, and calls n
 
   expect(action).toMatchObject({ status: 'unknown', reason: 'attempt_without_result' });
   expect(stub.calls).toStrictEqual([]);
+});
+
+test('it fails an action whose attempt a settler says never reached its provider, and calls none', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  await queueTestAction(ctx.context, {
+    step,
+    tool: 'test.send',
+    actionHash: 'sha256:send-1',
+    arguments: { to: 'team' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  await runStalledAttempt(ctx);
+
+  actionSettlers.add('test', {
+    probeNotReached: () => Promise.resolve(true),
+    probeRetryRefused: () => Promise.resolve(false),
+    writeAnswered: () => Promise.resolve(),
+  });
+
+  onTestFinished(() => {
+    actionSettlers.clear();
+  });
+
+  const reclaim = await claimTestAction(ctx.context, { holder: 'runner-b', leaseMs: 60_000 });
+
+  const stub = buildStubConnector(() => ({ kind: 'success', result: {} }));
+
+  await runActionAttempt(ctx.context, reclaim, {
+    connectors: new Map([['test.send', stub.connector]]),
+    leaseMs: 60_000,
+  });
+
+  const action = await ctx.db.selectFrom('actions').selectAll().executeTakeFirstOrThrow();
+
+  expect([action.status, action.reason, stub.calls]).toStrictEqual([
+    'failed',
+    'attempt_without_result',
+    [],
+  ]);
 });
 
 test('it commits no result once its lease is lost during the provider call', async () => {
