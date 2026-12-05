@@ -1795,7 +1795,7 @@
     "@wringer/stream": "0.1.13",
     "@wringer/terminal": "0.1.10",
     "@zgeoff/kysely-bun-sqlite": "0.5.3",
-    "@zgeoff/rig": "0.3.10",
+    "@zgeoff/rig": "0.3.12",
     "@zgeoff/std": "0.8.2",
     "@zgeoff/testing": "0.5.4",
     "ajv": "8.20.0",
@@ -2995,7 +2995,7 @@
 
     "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.15.5", "", { "dependencies": { "@stylistic/eslint-plugin": "5.10.0", "oxc-parser": "0.160.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-7ORS54OPHvVaVmHvTvxTwusKdYwSm3mvgINvBrrjzHfYPx7jBAq9MWZJQWTy+L9mBwwgKM8gyKvz5vmKbySB6Q=="],
 
-    "@zgeoff/rig": ["@zgeoff/rig@0.3.10", "", { "dependencies": { "@zgeoff/diet": "0.3.9", "@zgeoff/std": "0.8.1", "gunshi": "1.0.0-rc.1", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-4yygmCZ90DK1zcfYTgalRda/Jh49wv7JZqwSDz5fQHcjVVedZi274BV3LlkomApFsgBHSZb4SjmTyrlb0Llu0A=="],
+    "@zgeoff/rig": ["@zgeoff/rig@0.3.12", "", { "dependencies": { "@zgeoff/diet": "0.3.10", "@zgeoff/std": "0.8.2", "gunshi": "1.0.0-rc.1", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-1TIKyMpuUaR/QrnUgM1bPZxDp8E5IQFCvETZ3pCmPW35DGJe2+5ks8W7ntlYMXM4zpJ7HgnMslBBq+rBsYA0ZA=="],
 
     "@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
 
@@ -4337,7 +4337,7 @@
 
     "@zgeoff/oxlint-config/@stylistic/eslint-plugin": ["@stylistic/eslint-plugin@5.10.0", "", { "dependencies": { "@eslint-community/eslint-utils": "^4.9.1", "@typescript-eslint/types": "^8.56.0", "eslint-visitor-keys": "^4.2.1", "espree": "^10.4.0", "estraverse": "^5.3.0", "picomatch": "^4.0.3" }, "peerDependencies": { "eslint": "^9.0.0 || ^10.0.0" } }, "sha512-nPK52ZHvot8Ju/0A4ucSX1dcPV2/1clx0kLcH5wDmrE4naKso7TUC/voUyU1O9OTKTrR6MYip6LP0ogEMQ9jPQ=="],
 
-    "@zgeoff/rig/@zgeoff/std": ["@zgeoff/std@0.8.1", "", {}, "sha512-jYoyelGYoiI1CbAwNFRd1mnq3gljYa2vHXlsFXVw60v+hSzEjeeXQUWxQnawKdUgKMVOYwDRuvXHn+stZr3lXQ=="],
+    "@zgeoff/rig/@zgeoff/diet": ["@zgeoff/diet@0.3.10", "", { "bin": { "diet": "diet.sh" } }, "sha512-KAQyvnp7kCtGrk4fRNjAHwzje6W7x9ubtmDujYGHAwxdEZLQI9P+GJTHC/vlKe52n4pH36tA6p2h448AqZANUQ=="],
 
     "@zgeoff/rig/gunshi": ["gunshi@1.0.0-rc.1", "", {}, "sha512-/nSFKVrJHKg9O4ppBl+lOSLDQWmvJ5fG3ldVsdJX8KMtUV2uYwlx/a8OaOWuvniuV28bZDjsB8p6YFtDxSlMcw=="],
 
