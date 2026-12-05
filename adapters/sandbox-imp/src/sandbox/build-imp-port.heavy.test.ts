@@ -9,7 +9,6 @@ import {
   startStubToolEndpoint,
 } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import { CLIENT_VERSION } from '@impz/client';
 import type { TestImpdOptions } from '@impz/testing';
 import { TEST_TOKEN } from '@impz/testing';
 import invariant from 'tiny-invariant';
@@ -35,9 +34,7 @@ test.each(['0.39.0', '1.6.0', '9.0.0'])(
   async (version) => {
     const ctx = await setupTest({ version });
 
-    expect(ctx.port.readFeatures()).rejects.toThrow(
-      `impd ${version} does not speak imp client ${CLIENT_VERSION}`,
-    );
+    expect(ctx.port.readFeatures()).rejects.toThrow(`impd ${version} does not speak imp client 8.`);
   },
 );
 
