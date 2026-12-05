@@ -87,11 +87,16 @@ its cursor, stays consistent at every step. A record whose key is gone reads as 
 expired when an [expiry](#expiry) removed it, and one whose key or ciphertext fails to decrypt reads
 as unreadable, each with the envelope intact, so none stops a reader at its sequence.
 
-A subscription yields the same entries, then waits for the next commit. The writer holds a commit
-bus, an event target in its own process that fires after each write transaction commits, so a reader
-in that process wakes on the commit itself and never polls. The abort signal ends the subscription
-and detaches it from the bus at once. The bus carries a second event, `changed`, that holds the
-topics a commit marked, which only the [live streams](../channels/live-updates.md#topics) hear.
+A subscription yields the same entries, then waits for the next commit that writes a record. The
+writer holds a commit bus, an event target in its own process that fires after each write
+transaction commits, so a reader in that process wakes on the commit itself and never polls. Code
+outside the log can also wake every record subscriber with no record written, when a change it holds
+in memory can make a subscriber's work ready, such as a
+[hold on the computer's desktop](../connectors/computer.md#taking-over) that ends after its end
+record failed to write. A subscriber treats each wake as a sign to read again, never as proof that a
+record arrived. The abort signal ends the subscription and detaches it from the bus at once. The bus
+carries a second event, `changed`, that holds the topics a commit marked, which only the
+[live streams](../channels/live-updates.md#topics) hear.
 
 A reader in another process never sees that bus, so it subscribes through the database's write-ahead
 log (WAL) instead. SQLite writes a commit's frames before it publishes the commit, so that reader
