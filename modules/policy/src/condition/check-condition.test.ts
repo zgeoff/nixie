@@ -238,6 +238,34 @@ test('it refuses two literals of different number types at the type check', () =
   });
 });
 
+test.each([
+  'args.to.all(r, r.endsWith("@example.org"))',
+  'args.items.exists(r, r.name == "a")',
+  'args.names.exists(r, r.lowerAscii().contains("m"))',
+  'args.to.all(r, r in ["a@x.org", "b@x.org"])',
+  'args.to.exists(r, size(r) > 3 && r != "a")',
+])('it accepts a loop body that reads only its element: %s', (cel) => {
+  const ctx = setupTest();
+
+  expect(ctx.check(cel)).toMatchObject({ ok: true });
+});
+
+test('it names the refusal of a loop body that reads more than its element', () => {
+  const ctx = setupTest();
+
+  expect(ctx.check('args.list.exists(x, x == args.count)')).toStrictEqual({
+    ok: false,
+    fault: 'condition_not_allowed',
+    detail: 'a loop body that reads more than its element',
+  });
+});
+
+test('it reads the receiver of a macro once, so it may read any input', () => {
+  const ctx = setupTest();
+
+  expect(ctx.check('args.list.exists(x, x == 1) && args.name == "a"')).toMatchObject({ ok: true });
+});
+
 test.each<readonly [string, string]>([
   ['arithmetic', 'args.count + 1 == 6'],
   ['?:', '(args.count == 5 ? true : false)'],
@@ -261,6 +289,12 @@ test.each<readonly [string, string]>([
   ['a macro in the receiver of a macro', 'args.list.exists(x, x == 1).exists(y, y)'],
   ['a macro over a map', 'args.exists(key, key == "a")'],
   ['a macro over a map with all', 'args.all(key, key == "a")'],
+  ['a loop body that reads args', 'args.list.exists(x, x == args.count)'],
+  ['a loop body that reads args with all', 'args.list.all(x, args.name.contains("a"))'],
+  ['a loop body that reads the definition', 'args.list.exists(x, definition.lowerAscii() == "a")'],
+  ['a loop body that reads the tool', 'args.names.all(x, x == tool)'],
+  ['a loop body that reads args behind has', 'args.list.exists(x, has(args.name))'],
+  ['a loop body that reads another list', 'args.list.exists(x, x in args.other)'],
   ['a timestamp method with no zone', 'now.getHours() == 1'],
   ['a timestamp method with an unknown zone', 'now.getHours("Nowhere/Land") == 1'],
   ['a timestamp method with a zone that is not a literal', 'now.getHours(args.name) == 1'],

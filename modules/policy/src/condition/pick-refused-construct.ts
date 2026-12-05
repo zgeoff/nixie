@@ -2,19 +2,23 @@ import type { ASTNode } from '@marcbachmann/cel-js';
 import { match } from 'ts-pattern';
 import type { TimePart } from './types';
 
+// Where a node sits in a macro. The receiver is read once, so it may read any input but holds no
+// macro. The predicate runs once for each element, so it may read only its element.
+type Scope = { readonly element: string | null } | null;
+
 // The library can't drop a built-in from an environment, so this walk is the only gate on the
 // subset. It returns the first construct outside the subset, or null.
-export function pickRefusedConstruct(node: ASTNode, isInMacro = false): string | null {
+export function pickRefusedConstruct(node: ASTNode, scope: Scope = null): string | null {
   return match(node)
     .with({ op: 'value' }, (literal) => pickRefusedLiteral(literal.args))
-    .with({ op: 'id' }, () => null)
-    .with({ op: '.' }, (select) => pickRefusedConstruct(select.args[0], isInMacro))
-    .with({ op: '[]' }, (index) => pickFirstRefusal(index.args, isInMacro))
+    .with({ op: 'id' }, (id) => pickRefusedName(id.args, scope))
+    .with({ op: '.' }, (select) => pickRefusedConstruct(select.args[0], scope))
+    .with({ op: '[]' }, (index) => pickFirstRefusal(index.args, scope))
     .with({ op: 'list' }, (list) =>
       list.args.every((element) => isLiteralNode(element)) ? null : 'a list of non-literals',
     )
-    .with({ op: '&&' }, { op: '||' }, (logic) => pickFirstRefusal(logic.args, isInMacro))
-    .with({ op: '!_' }, (negation) => pickRefusedConstruct(negation.args, isInMacro))
+    .with({ op: '&&' }, { op: '||' }, (logic) => pickFirstRefusal(logic.args, scope))
+    .with({ op: '!_' }, (negation) => pickRefusedConstruct(negation.args, scope))
     .with({ op: '-_' }, (minus) => (isLiteralNode(minus) ? null : 'arithmetic'))
     .with(
       { op: '==' },
@@ -24,14 +28,14 @@ export function pickRefusedConstruct(node: ASTNode, isInMacro = false): string |
       { op: '>' },
       { op: '>=' },
       { op: 'in' },
-      (comparison) => pickFirstRefusal(comparison.args, isInMacro),
+      (comparison) => pickFirstRefusal(comparison.args, scope),
     )
     .with({ op: 'call' }, (call) =>
       call.args[0] === 'size' || call.args[0] === 'has'
-        ? pickFirstRefusal(call.args[1], isInMacro)
+        ? pickFirstRefusal(call.args[1], scope)
         : `${call.args[0]}()`,
     )
-    .with({ op: 'rcall' }, (call) => pickRefusedMethod(call.args, isInMacro))
+    .with({ op: 'rcall' }, (call) => pickRefusedMethod(call.args, scope))
     .with({ op: '+' }, { op: '-' }, { op: '*' }, { op: '/' }, { op: '%' }, () => 'arithmetic')
     .with({ op: '?:' }, () => '?:')
     .with({ op: 'map' }, () => 'a map literal')
@@ -51,9 +55,15 @@ function pickRefusedLiteral(value: unknown): string | null {
   return null;
 }
 
-function pickFirstRefusal(nodes: readonly ASTNode[], isInMacro: boolean): string | null {
+function pickRefusedName(name: unknown, scope: Scope): string | null {
+  return scope !== null && scope.element !== null && name !== scope.element
+    ? 'a loop body that reads more than its element'
+    : null;
+}
+
+function pickFirstRefusal(nodes: readonly ASTNode[], scope: Scope): string | null {
   for (const node of nodes) {
-    const refused = pickRefusedConstruct(node, isInMacro);
+    const refused = pickRefusedConstruct(node, scope);
 
     if (refused !== null) {
       return refused;
@@ -95,19 +105,19 @@ export const timeMethods: Readonly<Record<string, TimePart>> = {
   getFullYear: 'year',
 };
 
-function pickRefusedMethod(args: MethodArgs, isInMacro: boolean): string | null {
+function pickRefusedMethod(args: MethodArgs, scope: Scope): string | null {
   const [name, target, params] = args;
 
   if (name === 'exists' || name === 'all') {
-    return isInMacro ? 'a macro inside a macro' : pickRefusedMacro(target, params);
+    return scope === null ? pickRefusedMacro(target, params) : 'a macro inside a macro';
   }
 
   if (name === 'size' || textMethods.has(name)) {
-    return pickFirstRefusal([target, ...params], isInMacro);
+    return pickFirstRefusal([target, ...params], scope);
   }
 
   if (name in timeMethods) {
-    return pickRefusedTimeMethod(name, target, params, isInMacro);
+    return pickRefusedTimeMethod(name, target, params, scope);
   }
 
   return `${name}()`;
@@ -122,8 +132,12 @@ function pickRefusedMacro(target: ASTNode, params: readonly ASTNode[]): string |
     return 'a macro over a map';
   }
 
+  const [variable] = params;
+  const element = variable?.op === 'id' && typeof variable.args === 'string' ? variable.args : null;
+
   return (
-    pickRefusedConstruct(target, true) ?? (predicate ? pickRefusedConstruct(predicate, true) : null)
+    pickRefusedConstruct(target, { element: null }) ??
+    (predicate ? pickRefusedConstruct(predicate, { element }) : null)
   );
 }
 
@@ -131,7 +145,7 @@ function pickRefusedTimeMethod(
   name: string,
   target: ASTNode,
   params: readonly ASTNode[],
-  isInMacro: boolean,
+  scope: Scope,
 ): string | null {
   const [zone] = params;
 
@@ -140,7 +154,7 @@ function pickRefusedTimeMethod(
   }
 
   return isZoneKnown(zone.args)
-    ? pickRefusedConstruct(target, isInMacro)
+    ? pickRefusedConstruct(target, scope)
     : `${name}() with an unknown zone`;
 }
 
