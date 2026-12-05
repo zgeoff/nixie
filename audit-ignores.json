@@ -4,6 +4,11 @@
     "reason": "The fix is glob 13.0.7, but @pulumi/kubernetes@4.34.3 accepts only ^12.0.0.",
     "expires": "2026-12-30"
   },
+  "GHSA-c6wh-w8c3-cv3g": {
+    "package": "glob",
+    "reason": "The fix is glob 14.0.6, but @pulumi/kubernetes@4.35.0 accepts only ^12.0.0.",
+    "expires": "2027-01-04"
+  },
   "GHSA-c859-jr93-m5j4": {
     "package": "minimatch",
     "reason": "The fix is minimatch 11.0.8, but glob@12.0.0 accepts only ^10.1.1.",
