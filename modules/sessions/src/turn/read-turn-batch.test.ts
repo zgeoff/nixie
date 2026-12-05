@@ -27,14 +27,14 @@ test('it takes the oldest 64 records of a longer inbox', async () => {
   const batch = await readTurnBatch(ctx.context, records, {
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
     view: buildMockTaskMessageView(),
-    imageBudget: { bytes: 24 * 1024 * 1024, count: 100 },
+    imageBudget: { bytes: 24 * 1024, count: 100 },
   });
 
   expect(batch.records).toStrictEqual(records.slice(0, 64));
   expect(batch.messages).toHaveLength(64);
 });
 
-test('it leaves a record for the next turn when its images would pass 24 MiB with the ones before', async () => {
+test('it leaves a record for the next turn when its images would pass the byte budget with the ones before', async () => {
   const ctx = await setupTest();
 
   const records = await writeRecords(
@@ -45,14 +45,14 @@ test('it leaves a record for the next turn when its images would pass 24 MiB wit
       thread: 'conversation',
       payload: { images: [{ mediaType: 'image/jpeg' }, { mediaType: 'image/jpeg' }] },
       erasable: { text: `Photos ${index + 1}` },
-      attachments: [new Uint8Array(5 * 1024 * 1024), new Uint8Array(5 * 1024 * 1024)],
+      attachments: [new Uint8Array(5 * 1024), new Uint8Array(5 * 1024)],
     })),
   );
 
   const batch = await readTurnBatch(ctx.context, records, {
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
     view: buildMockTaskMessageView(),
-    imageBudget: { bytes: 24 * 1024 * 1024, count: 100 },
+    imageBudget: { bytes: 24 * 1024, count: 100 },
   });
 
   expect(batch.records).toStrictEqual(records.slice(0, 1));
@@ -99,7 +99,7 @@ test('it takes a fire on the thread of a task as a silent record in order, and k
   const batch = await readTurnBatch(ctx.context, [first, fire, second], {
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
     view: buildMockTaskMessageView(),
-    imageBudget: { bytes: 24 * 1024 * 1024, count: 100 },
+    imageBudget: { bytes: 24 * 1024, count: 100 },
   });
 
   expect(batch.records).toStrictEqual([first, fire, second]);
@@ -137,7 +137,7 @@ test('it takes a lone fire on the thread of a task as a batch of one silent reco
   const batch = await readTurnBatch(ctx.context, records, {
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
     view: buildMockTaskMessageView(),
-    imageBudget: { bytes: 24 * 1024 * 1024, count: 100 },
+    imageBudget: { bytes: 24 * 1024, count: 100 },
   });
 
   expect(batch).toStrictEqual({ records, silent: records, messages: [] });
@@ -170,7 +170,7 @@ test('it stops a batch with a silent record before the message whose images pass
       thread: 'water-the-tomatoes',
       payload: { images: [{ mediaType: 'image/jpeg' }, { mediaType: 'image/jpeg' }] },
       erasable: { text: 'Photos 1' },
-      attachments: [new Uint8Array(5 * 1024 * 1024), new Uint8Array(5 * 1024 * 1024)],
+      attachments: [new Uint8Array(5 * 1024), new Uint8Array(5 * 1024)],
     },
     {
       kind: 'owner_message',
@@ -178,7 +178,7 @@ test('it stops a batch with a silent record before the message whose images pass
       thread: 'water-the-tomatoes',
       payload: { images: [{ mediaType: 'image/jpeg' }, { mediaType: 'image/jpeg' }] },
       erasable: { text: 'Photos 2' },
-      attachments: [new Uint8Array(5 * 1024 * 1024), new Uint8Array(5 * 1024 * 1024)],
+      attachments: [new Uint8Array(5 * 1024), new Uint8Array(5 * 1024)],
     },
   ]);
 
@@ -187,7 +187,7 @@ test('it stops a batch with a silent record before the message whose images pass
   const batch = await readTurnBatch(ctx.context, [fireRecord, first, second], {
     times: { defaultZone: 'Australia/Sydney', now: new Date('2026-10-13T05:00:00Z') },
     view: buildMockTaskMessageView(),
-    imageBudget: { bytes: 24 * 1024 * 1024, count: 100 },
+    imageBudget: { bytes: 24 * 1024, count: 100 },
   });
 
   expect(batch.records).toStrictEqual([fireRecord, first]);
