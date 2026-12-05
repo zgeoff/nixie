@@ -2045,6 +2045,45 @@ test.each([
   }).toStrictEqual({ commits: 1, kinds: ['tool_called', 'tool_result'] });
 });
 
+test('it writes the call and its result in one commit for a result its prepare step ends the call with', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'notes_read',
+        prepare: () => Promise.resolve({ result: { text: 'nothing to read' } }),
+      }),
+    ],
+  });
+
+  const commits: string[] = [];
+
+  subscribeToCommits(ctx.log.writer, () => commits.push('commit'));
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  const entries = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect({
+    structured: result.structuredContent,
+    commits: commits.length,
+    kinds: entries.map((entry) => entry.record.kind),
+  }).toStrictEqual({
+    structured: { text: 'nothing to read' },
+    commits: 1,
+    kinds: ['tool_called', 'tool_result'],
+  });
+});
+
 test('it runs a memory write that no rule decides with the gate verdict, and writes no action proposal', async () => {
   const contexts: ToolContext[] = [];
 
