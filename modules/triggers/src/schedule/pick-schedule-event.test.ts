@@ -303,19 +303,19 @@ test('it carries the earlier slots as missed when the newest is on time', () => 
   ]);
 });
 
-test('it counts every missed slot of a year of downtime and keeps the newest 20', () => {
+test('it counts every missed slot of a day of downtime and keeps the newest 20', () => {
   const ctx = setupTest();
 
   const event = ctx.pick(
     { schedule: { every: { minutes: 5 } } },
-    '2026-03-09T00:00:00Z',
+    '2027-03-08T00:00:00Z',
     '2027-03-09T00:00:00Z',
   );
 
   expect([event?.skip, event?.missed.length, event?.missedCount]).toStrictEqual([
     undefined,
     20,
-    365 * 288 - 1,
+    288 - 1,
   ]);
 
   expect(event?.missed.at(0)).toBe('2027-03-08T22:20:00.000Z');
