@@ -1,2 +1,3 @@
-// What writer.commits dispatches beside the plain commit event when the commit wrote a record.
+// Dispatched after a commit that wrote at least one record, so a record subscriber wakes without
+// reading the head of the log.
 export const recordsEvent = 'records';
