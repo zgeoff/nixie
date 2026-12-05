@@ -19,7 +19,8 @@ version to take a change to that shape.
 ## Install
 
 The package ships an ES module with its type declarations, so a Pulumi program on Node or on Bun
-loads it. Install its peer dependencies, `@pulumi/pulumi` 3 and `@pulumi/kubernetes` 4, beside it.
+loads it. Install its peer dependencies, `@pulumi/pulumi` 3.268.0 or later and `@pulumi/kubernetes`
+4.34.2 or later, beside it.
 
 ```bash
 bun add @heynixie/pulumi-k8s
@@ -54,9 +55,11 @@ Point your ingress at its 2 Services: nixie's API on `nixieAPIPort`, and the web
 - You run one nixie replica on a `ReadWriteOnce` claim, with the configuration, the encrypted
   secrets and a git-sync container that follows your definitions repo on GitHub.
 - You get a web client Deployment that rolls out after nixie and reaches its API by short name.
-- Set a backup and you get a CronJob that runs the release's backup image on nixie's staging folder,
-  on the node that holds nixie's volume, and ships each snapshot set to your 2 restic repositories.
-- You move a stack onto it with no replacement, because each resource aliases the one you declared.
+- Set a backup and you get a CronJob that, by default, runs the release's backup image on nixie's
+  staging folder, on the node that holds nixie's volume, and ships each snapshot set to your 2
+  restic repositories.
+- You move a stack onto it with no replacement when it declared the same resources at its root,
+  under the same names.
 
 ## Configuration
 
