@@ -189,8 +189,9 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
     because the model gateway is core.
   - The tests in `apps/server/src/leak/` fail when a module that is not tagged `feature` depends on
     one that is, when a name exception sits outside a core package, and when an owned path, with any
-    `..` resolved, sits outside the `src` folder of one. chex takes each owned path as written, so a
-    path such as `modules/tools/../..` would excuse the name across the whole repo.
+    `..` resolved, sits outside the `src` folder of one. chex resolves `..` itself and honours the
+    result, so a path such as `modules/tools/../..` becomes the repo root and would excuse the name
+    in every file the check reads.
 - A feature's own code in a core package, such as the computer's procedures in `modules/api` and its
   contract in `libs/contract`, or the Google connection procedures in `modules/api`, may hold the
   feature's name. List its path under the feature's ID in `owned` of `leak-exceptions.ts`, and the
