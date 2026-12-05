@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { TestTemplateOptions } from '@heynixie/testing';
 import { readTestTemplate } from '@heynixie/testing';
 import { getDataFilePath } from '../data/get-data-file-path';
+import type { StartWriterOptions } from '../writer/start-writer';
 import { startWriter } from '../writer/start-writer';
 import { createMigratedTemplate, writeMigratedData } from './write-migrated-data';
 
@@ -109,6 +110,75 @@ test('it writes a data directory with no migration run by the start when the tem
   });
 
   const writer = await startWriter({ dataDir: ctx.dataDir });
+
+  onTestFinished(() => writer.stop());
+
+  expect(writer.migration.from).toBe(writer.migration.to);
+});
+
+test('it looks the template up once across the writes that share an io', async () => {
+  const ctx = await setupTest();
+
+  const lookedUp: string[] = [];
+
+  const io = {
+    ...ctx.io,
+    createTemplate: (options: TestTemplateOptions) => {
+      lookedUp.push(options.name);
+
+      return ctx.io.createTemplate(options);
+    },
+  };
+
+  await writeMigratedData(ctx.dataDir, io);
+  await writeMigratedData(ctx.otherDir, io);
+
+  expect(lookedUp).toStrictEqual(['nixie-migrated-data']);
+});
+
+test('it looks the template up again after a lookup that failed', async () => {
+  const ctx = await setupTest();
+
+  let starts = 0;
+
+  const io = {
+    ...ctx.io,
+    startWriter: (options: StartWriterOptions) => {
+      starts += 1;
+
+      return starts === 1
+        ? startWriter({ ...options, dataDir: join(options.dataDir, 'gone') })
+        : startWriter(options);
+    },
+  };
+
+  await Promise.allSettled([writeMigratedData(ctx.dataDir, io)]);
+
+  await writeMigratedData(ctx.otherDir, io);
+
+  const writer = await startWriter({ dataDir: ctx.otherDir });
+
+  onTestFinished(() => writer.stop());
+
+  expect(writer.migration.from).toBe(writer.migration.to);
+});
+
+test('it looks the template up again after a copy from a removed template failed', async () => {
+  const ctx = await setupTest();
+
+  const io = { ...ctx.io };
+
+  await writeMigratedData(ctx.dataDir, io);
+
+  const template = await createMigratedTemplate(io);
+
+  await rm(template, { recursive: true });
+
+  await Promise.allSettled([writeMigratedData(join(ctx.otherDir, 'stale'), io)]);
+
+  await writeMigratedData(ctx.otherDir, io);
+
+  const writer = await startWriter({ dataDir: ctx.otherDir });
 
   onTestFinished(() => writer.stop());
 
