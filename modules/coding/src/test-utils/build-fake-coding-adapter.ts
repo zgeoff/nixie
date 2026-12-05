@@ -286,6 +286,11 @@ export function buildFakeCodingAdapter(): FakeCodingAdapter {
           continue;
         }
 
+        // A stop can land while readBound runs, and an aborted signal never fires its abort again.
+        if (signal.aborted) {
+          return;
+        }
+
         await new Promise<void>((resolve) => {
           const wake = () => {
             waiters.delete(wake);
