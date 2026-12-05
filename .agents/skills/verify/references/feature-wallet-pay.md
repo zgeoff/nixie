@@ -7,7 +7,7 @@ model answers in place of the real one. It opens the harness's `/checkout` page 
 browser, then calls `wallet.pay` for 8.00 US dollars on the card `club card`. The page shows the
 same total, but a purchase passes without asking only under a
 [lift](../../../../docs/architecture/policy/budgets.md#lifts), an allow rule that passes a purchase
-up to a set amount, and the journey sets none. nixie holds the call, and writes no action until the
+up to a set amount. The journey sets none, so nixie holds the call and writes no action until the
 user approves it.
 
 nixie shows a card with the card's short ID, label and group, the merchant, the declared amount, the
@@ -26,11 +26,11 @@ The vault page adds a card only after a passkey tap. The action `pay-with-card` 
 `club card` for the harness checkout as the host does.
 
 Before each run of this journey, run `NIXIE_VERIFY_WALLET=1 bun verify up --restart` and
-`bun verify doctor`. The journey adds the card again on each run, its scripted `wallet.pay` names
-`t1`, the first tab the assistant opens after an `up`, and step 2 expects exactly one held
-`wallet.pay` call. A second run on the same `up` fails. When a step fails, act on it as step 5 of
-the [verify skill](../SKILL.md#check-a-change) says, and keep `NIXIE_VERIFY_WALLET=1` on each
-`up --restart` it asks for.
+`bun verify doctor`. Run the journey once per `up`: it adds the card again on each run, its scripted
+`wallet.pay` names `t1`, the first tab the assistant opens after an `up`, and step 2 expects exactly
+one held `wallet.pay` call, so a second run on the same `up` fails. When a step fails, act on it as
+step 5 of the [verify skill](../SKILL.md#check-a-change) says, and keep `NIXIE_VERIFY_WALLET=1` on
+each `up --restart` it asks for.
 
 ## Journey
 

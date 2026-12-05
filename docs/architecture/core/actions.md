@@ -209,7 +209,7 @@ provider, and [reconciliation](#reconciling-an-unknown-outcome) takes it from th
 have reached the provider before the crash, so a second attempt could repeat it. The restart sweep
 marks every such action unknown the same way before any runner starts. When a feature that moves
 money says that such an attempt never reached its provider, the claim or the sweep fails the action
-in place of marking it unknown, and the action gives its charge back.
+instead of marking it unknown, and the action gives its charge back.
 
 A runner claims no action of a paused or closed [task](./tasks.md#pause-stop-and-close) before its
 first attempt, so a pause holds the task's queued actions, and an action with a started attempt runs
@@ -276,7 +276,7 @@ choices, each recorded with the identity that gave it:
 
 - It happened settles the action as done with no connector result.
 - It did not happen fails the action with `didnt_happen`. The digest offers it for an action that
-  spends, and of the 4 answers it is the only one that gives a lift's charge back.
+  spends, and of the 4 answers, only this one gives a lift's charge back.
 - Drop fails the action with `dropped`, and keeps the charge of a spend, because the money may have
   left.
 - Retry returns the action to pending under the same ID. A retry of an action that always asks or
@@ -286,7 +286,7 @@ A feature that moves money adds a settler to a list that core keeps, once its pa
 core module names the feature. The server empties the list when it starts. A settler can:
 
 - say that an attempt with no result never reached its provider, so a claim or the restart sweep
-  fails the action with `attempt_without_result` and gives its charge back in place of asking the
+  fails the action with `attempt_without_result` and gives its charge back instead of asking the
   user;
 - refuse a retry, so the digest leaves the choice out and the answer is refused as not allowed;
 - write what an answer of "it happened" or "drop" leaves behind, in the answer's own transaction.

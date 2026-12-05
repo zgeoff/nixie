@@ -218,8 +218,8 @@ values.
 - Each call refuses `NO_COPY` for a `prf` whose credential holds no wrapper for the entry.
 
 The unwrapped secret key and the PRF output live in memory for the one call. The backend reads a
-locked entry's secret only through the key that the call it runs in holds open. A reveal holds the
-key open inside its own call. An approved `account.sign_in`, `account.rotate` or `wallet.pay`, as
+locked entry's secret only through a key that the running call holds open. A reveal holds the key
+open inside its own call. An approved `account.sign_in`, `account.rotate` or `wallet.pay`, as
 [approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says, holds it for one
 attempt of its queued action, so the fill in that attempt reads the secret. A reveal or a fill in
 any other call holds no key and reads nothing. Nothing writes either to disk or to a log.

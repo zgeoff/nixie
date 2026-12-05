@@ -177,8 +177,8 @@ A refusal before the click ends the action as failed, and its charge goes back t
 | `TAB_GONE`            | the tab closed after the approval                                |
 | `FAILED`              | the browser failed before it typed a card part                   |
 
-A `FAILED` reply after the guest typed a card part may follow the click, so it ends as an unknown
-outcome.
+A `FAILED` reply after the guest typed a card part may follow the click, so the attempt ends as an
+unknown outcome.
 
 A refusal after the guest typed a card part clears every card field of the tab. A card fill that
 fails writes the `account.fill_failed` record and a page dump with no screenshot, as
@@ -203,9 +203,9 @@ No lift passes a `wallet.pay` on a locked card or one that repeats.
 
 ### An unknown outcome
 
-An attempt that wrote `purchase.submitting` may have clicked. A crash, or a computer that stopped
-answering, therefore leaves an unknown outcome, and one that wrote none never clicked, so a restart
-or a claim fails it and gives its charge back. The user answers an unknown purchase with one of the
+An attempt that wrote `purchase.submitting` may have clicked, so a crash or a computer that stops
+answering leaves an unknown outcome. An attempt that wrote none never clicked: a restart or a claim
+fails it and gives its charge back. The user answers an unknown purchase with one of the
 [choices for an unknown outcome](../core/actions.md#reconciling-an-unknown-outcome):
 
 - It did not happen fails the action and gives the charge back.

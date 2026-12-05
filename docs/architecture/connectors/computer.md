@@ -562,7 +562,7 @@ The browser guest answers 5 ops that only the `account.*` tools of the [vault](v
 
 A page after the submit that Chromium failed to load counts as a refusal. A card fill is the one
 exception: the guest refuses a card fill with `failed` only once it has typed and pressed the submit
-control, so the server treats that refusal as an outcome it cannot tell.
+control, so the server treats that refusal as an unknown outcome.
 
 The roles are `username`, `email`, `password`, `current_password` and `new_password`:
 
