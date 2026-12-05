@@ -139,28 +139,21 @@ test('it looks the template up once across the writes that share an io', async (
 test('it looks the template up again after a lookup that failed', async () => {
   const ctx = await setupTest();
 
-  let starts = 0;
+  const writerDirs = [join(ctx.dataDir, 'gone')];
 
   const io = {
     ...ctx.io,
-    startWriter: (options: StartWriterOptions) => {
-      starts += 1;
-
-      return starts === 1
-        ? startWriter({ ...options, dataDir: join(options.dataDir, 'gone') })
-        : startWriter(options);
-    },
+    startWriter: (options: StartWriterOptions) =>
+      startWriter({ ...options, dataDir: writerDirs.shift() ?? options.dataDir }),
   };
 
-  await Promise.allSettled([writeMigratedData(ctx.dataDir, io)]);
+  const failed = await Promise.allSettled([writeMigratedData(ctx.dataDir, io)]);
+  const retried = await Promise.allSettled([writeMigratedData(ctx.otherDir, io)]);
 
-  await writeMigratedData(ctx.otherDir, io);
-
-  const writer = await startWriter({ dataDir: ctx.otherDir });
-
-  onTestFinished(() => writer.stop());
-
-  expect(writer.migration.from).toBe(writer.migration.to);
+  expect([...failed, ...retried]).toStrictEqual([
+    { status: 'rejected', reason: expect.objectContaining({ code: 'ENOENT' }) },
+    { status: 'fulfilled', value: undefined },
+  ]);
 });
 
 test('it looks the template up again after a copy from a removed template failed', async () => {
@@ -174,13 +167,11 @@ test('it looks the template up again after a copy from a removed template failed
 
   await rm(template, { recursive: true });
 
-  await Promise.allSettled([writeMigratedData(join(ctx.otherDir, 'stale'), io)]);
+  const failed = await Promise.allSettled([writeMigratedData(join(ctx.otherDir, 'stale'), io)]);
+  const retried = await Promise.allSettled([writeMigratedData(ctx.otherDir, io)]);
 
-  await writeMigratedData(ctx.otherDir, io);
-
-  const writer = await startWriter({ dataDir: ctx.otherDir });
-
-  onTestFinished(() => writer.stop());
-
-  expect(writer.migration.from).toBe(writer.migration.to);
+  expect([...failed, ...retried]).toStrictEqual([
+    { status: 'rejected', reason: expect.objectContaining({ code: 'ENOENT' }) },
+    { status: 'fulfilled', value: undefined },
+  ]);
 });

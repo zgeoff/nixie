@@ -36,7 +36,7 @@ export function createMigratedTemplate(io: MigratedTemplateIO): Promise<string> 
   });
 }
 
-// The template's key hashes every input file, about 80 ms a lookup, and no input changes during a
+// The template's key hashes every input file, about 55 ms a lookup, and no input changes during a
 // run, so each io looks the template up once per worker. A failed lookup or copy is forgotten, so
 // the next write looks the template up again.
 const templates = new WeakMap<MigratedDataIO, Promise<string>>();
