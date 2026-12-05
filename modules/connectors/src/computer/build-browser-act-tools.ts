@@ -12,6 +12,7 @@ import { computerInputSchema } from './computer-input-schema';
 import type { ComputerState } from './computer-state';
 import { buildActionKey } from './computer-state';
 import type { ComputerToolOptions } from './computer-tool-options';
+import { filledTabNotes } from './filled-tab-notes';
 import { findURLHost } from './find-url-host';
 import type { ClickReach } from './pick-click-reach';
 import { pickClickReach } from './pick-click-reach';
@@ -69,6 +70,7 @@ export function buildBrowserActTools(
         'Types a value into one control of an open tab, such as a search box or a form field, ',
         'and can press Enter to submit its form. Use it to fill in a page in your browser. A ',
         'form that posts to another site is refused with CROSS_ORIGIN_SUBMIT.',
+        filledTabNotes.tab,
         queuedNote,
         buildIdleNote(options.computer.idleMs),
       ].join(''),
@@ -115,6 +117,7 @@ export function buildBrowserActTools(
         'move through a site in your browser. To save a file that a link downloads, use ',
         'computer.browser_download. A submit button whose form posts to another site is ',
         'refused with CROSS_ORIGIN_SUBMIT.',
+        filledTabNotes.tab,
         queuedNote,
         buildIdleNote(options.computer.idleMs),
       ].join(''),

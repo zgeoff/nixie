@@ -63,3 +63,4 @@ export {
 } from '../../computer/run-computer-call';
 
 export { findURLHost } from '../../computer/find-url-host';
+export { takeoverGuardedTools } from '../../computer/takeover-guarded-tools';

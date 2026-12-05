@@ -1,10 +1,18 @@
 import type { APIContext } from '@heynixie/api';
+import { takeoverGuardedTools } from '@heynixie/connectors/computer';
 import { featureBudgets } from '@heynixie/policy/budget';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { VaultService } from '@heynixie/vault';
-import { buildVaultCardHooks, buildWalletTools, createCardBudgets } from '@heynixie/wallet';
+import {
+  buildVaultCardHooks,
+  buildWalletTools,
+  createCardBudgets,
+  walletToolNames,
+} from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
 import type { Cleanup } from '../types';
+
+const payGuardedPrefixes = [walletToolNames.pay] as const;
 
 export interface WalletPart {
   readonly tools: readonly ToolDefinition[];
@@ -31,11 +39,15 @@ export async function startWalletPart(
   featureBudgets.add('wallet', budgets.source);
   inputs.vault.bindCards(buildVaultCardHooks(context, budgets.refresh));
 
+  // wallet.pay types a card into the desktop's browser, so it waits while a person holds the desktop
+  takeoverGuardedTools.add('wallet', payGuardedPrefixes);
+
   // The lists outlive the server in their process, and the wallet reads through this server's
   // database, which closes at stop. A later server may have added its own, so keep that one.
   await inputs.cleanup.defer(() => {
     featureBudgets.remove('wallet', budgets.source);
     inputs.vault.bindCards(null);
+    takeoverGuardedTools.remove('wallet', payGuardedPrefixes);
   });
 
   return {

@@ -13,6 +13,7 @@ import { z } from 'zod';
 import type { ComputerState, ScreenPrepared } from './computer-state';
 import { buildActionKey } from './computer-state';
 import type { ComputerToolOptions } from './computer-tool-options';
+import { filledTabNotes } from './filled-tab-notes';
 import { isSameList } from './is-same-list';
 import { pickScreenDestinations } from './pick-screen-destinations';
 import { prepareScreenRead } from './prepare-screen-read';
@@ -94,6 +95,7 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
       'picture is narrower than 1280, multiply a point on it by 1280 divided by its width ',
       'before you click.',
       screenNote,
+      filledTabNotes.screen,
     ].join(''),
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: { ...pictureOutput },
@@ -163,6 +165,7 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
       'Use it to scroll a window the page tools cannot reach. For a browser tab, use ',
       'computer.browser_scroll. A point on the terminal is refused with USE_RUN.',
       screenNote,
+      filledTabNotes.screen,
     ].join(''),
     input: {
       type: 'object',
@@ -304,6 +307,7 @@ function buildClickTool(options: ComputerToolOptions, state: ComputerState): Too
       'page tools cannot reach, after a computer.screenshot shows where to click. Scale a ',
       'point from a picture narrower than 1280 as computer.screenshot says.',
       screenNote,
+      filledTabNotes.screen,
       queuedNote,
     ].join(''),
     input: {
@@ -443,6 +447,7 @@ function buildTypeTool(options: ComputerToolOptions, state: ComputerState): Tool
       'focus to the address bar or opens a tab or a window, such as ctrl+l or ctrl+t, is ',
       'refused with USE_BROWSER_OPEN.',
       screenNote,
+      filledTabNotes.screen,
       queuedNote,
     ].join(''),
     input: {
