@@ -17,7 +17,6 @@ export async function readSnapshotPlaces(
   return readPolicyPlaces(log, read.places);
 }
 
-// The stored places that a snapshot's policy lists, for a caller that has read the policy already.
 export async function readPolicyPlaces(
   log: PlaceLog,
   places: readonly PlaceRef[],

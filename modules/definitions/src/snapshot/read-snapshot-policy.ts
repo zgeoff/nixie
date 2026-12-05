@@ -49,7 +49,6 @@ export async function readSnapshotPolicy(
   return stored ?? buildEmptyPolicy();
 }
 
-// Null when no snapshot has the hash.
 export async function readStoredSnapshotPolicy(
   db: Kysely<unknown>,
   snapshotHash: string,

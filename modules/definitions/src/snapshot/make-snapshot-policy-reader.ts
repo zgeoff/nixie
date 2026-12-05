@@ -4,7 +4,7 @@ import { buildEmptyPolicy, readStoredSnapshotPolicy } from './read-snapshot-poli
 
 interface HeldPolicy {
   readonly snapshotHash: string;
-  readonly read: Promise<SnapshotPolicyRead | null>;
+  readonly policy: SnapshotPolicyRead;
 }
 
 interface ReaderState {
@@ -13,37 +13,25 @@ interface ReaderState {
 
 // A snapshot's hash covers its whole form, rules included, so a stored snapshot always reads the
 // same. Parsing the form was most of the garbage of each tool call's decision, so the last snapshot
-// read is kept; one not stored yet is read again next time.
+// found is kept. A miss is never kept, because the snapshot can be stored later.
 export function makeSnapshotPolicyReader(
   db: Kysely<unknown>,
 ): (snapshotHash: string) => Promise<SnapshotPolicyRead> {
   const state: ReaderState = { held: null };
 
   return async (snapshotHash) => {
-    const held =
-      state.held?.snapshotHash === snapshotHash
-        ? state.held
-        : { snapshotHash, read: readStoredSnapshotPolicy(db, snapshotHash) };
+    if (state.held?.snapshotHash === snapshotHash) {
+      return state.held.policy;
+    }
 
-    state.held = held;
+    const policy = await readStoredSnapshotPolicy(db, snapshotHash);
 
-    const read = await held.read.catch((error: unknown) => {
-      dropHeld(state, held);
-      throw error;
-    });
-
-    if (read === null) {
-      dropHeld(state, held);
-
+    if (policy === null) {
       return buildEmptyPolicy();
     }
 
-    return read;
-  };
-}
+    state.held = { snapshotHash, policy };
 
-function dropHeld(state: ReaderState, held: HeldPolicy): void {
-  if (state.held === held) {
-    state.held = null;
-  }
+    return policy;
+  };
 }
