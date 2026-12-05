@@ -26,6 +26,7 @@ import { approveHeldRegion } from './approve-held-region';
 import { buildFrontHeadScript } from './build-front-head-script';
 import { buildPushConfig } from './build-push-config';
 import { buildScriptedReplies } from './build-scripted-replies';
+import { buildVaultConfigLines } from './build-vault-config-lines';
 import { collectActionProposals } from './collect-action-proposals';
 import { collectGuestAddresses } from './collect-guest-addresses';
 import { hasSentHTML } from './has-sent-html';
@@ -91,9 +92,6 @@ export async function runVerifyHarness(): Promise<void> {
 
   // A start with NIXIE_VERIFY_PHONE=1 gives nixie its own phone, on a provider in memory.
   const hasPhone = process.env['NIXIE_VERIFY_PHONE'] === '1';
-
-  // A start with NIXIE_VERIFY_VAULT=1 gives nixie a vault, which needs the computer's section.
-  const hasVault = process.env['NIXIE_VERIFY_VAULT'] === '1';
 
   // A start with NIXIE_VERIFY_MCP=1 adds an MCP server to nixie's config: a stand-in on a loopback
   // port, with its own authorization server, that lists one tool.
@@ -212,7 +210,7 @@ export async function runVerifyHarness(): Promise<void> {
       ...(gateway === null ? [] : buildCodingConfigLines()),
       ...(hasMail ? buildMailConfigLines() : []),
       ...(hasPhone ? buildPhoneConfigLines() : []),
-      ...(hasVault ? ['vault:', '  default_group: household'] : []),
+      ...buildVaultConfigLines(process.env),
       ...(mcp === null ? [] : buildMcpConfigLines(mcp.mcpURL, mcp.clientID)),
       ...push.configLines,
     ],
