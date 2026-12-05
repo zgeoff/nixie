@@ -12,8 +12,11 @@ a runner can claim. `modules/tasks` owns the claim path, the claim pools and the
 ## The claim path
 
 A claim first looks for work with a plain read, and claims nothing when that read finds none, so an
-idle runner never takes the write lock. Each pool wakes after every commit that writes a record, and
-most wakes find no work.
+idle runner never takes the write lock. Each pool wakes after a commit that writes a record and a
+table its claim reads: the work's own table, the leases, the tables of the
+[task gate](pause.md#the-task-gate) and of each hold a feature adds, or a raised task limit. A
+record that changes none of them, such as a tool call's, wakes no pool. A pool also polls once a
+second, which covers work that comes due with time.
 
 When the read finds work, the claim runs in one write transaction behind the writer epoch check.
 Inside it, the claim finds the next piece of work again, then takes its lease with one conditional

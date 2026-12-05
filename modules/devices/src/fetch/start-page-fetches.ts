@@ -1,4 +1,5 @@
-import { startRecordWake, subscribeToCommits } from '@heynixie/log/records';
+import type { CommitSummary } from '@heynixie/log/records';
+import { hasWrittenTable, startRecordWake, subscribeToCommits } from '@heynixie/log/records';
 import { runFetchPass } from './run-fetch-pass';
 import type { FetchSchedule, PageFetchesOptions } from './types';
 
@@ -15,7 +16,8 @@ export function startPageFetches(options: PageFetchesOptions): () => Promise<voi
   });
 
   const wake = startRecordWake({
-    subscribeToChanges: (onChange) => subscribeToCommits(options.log.writer, onChange),
+    subscribeToChanges: (onChange) =>
+      subscribeToCommits(options.log.writer, onChange, isPageCommit),
     signal: stopping.signal,
   });
 
@@ -31,6 +33,17 @@ export function startPageFetches(options: PageFetchesOptions): () => Promise<voi
 
     await running;
   };
+}
+
+// A pass reads the devices and what their regions show, so a commit that writes none of those tables
+// gives it nothing new, except an erasure, which removes keys outside the commit and can forget what
+// a region shows. An empty commit goes ahead of such a removal, and an erasure record follows it.
+function isPageCommit(commit: CommitSummary): boolean {
+  return (
+    commit.tables?.size === 0 ||
+    [...commit.kinds].some((kind) => kind.startsWith('erasure.')) ||
+    hasWrittenTable(commit, ['devices', 'device_layouts', 'device_regions'])
+  );
 }
 
 interface LoopWaits {

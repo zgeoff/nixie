@@ -24,6 +24,20 @@ export interface Writer {
 
 export type SubscribeToChanges = (onChange: () => void) => () => void;
 
+// What one write transaction committed. The commit bus passes it to each subscriber, which wakes
+// only for a commit that can give it work.
+export interface CommitSummary {
+  // the tables the commit wrote, or null when it wrote one that its statement does not name
+  readonly tables: ReadonlySet<string> | null;
+  readonly kinds: ReadonlySet<RecordKind>;
+
+  // the threads of the records it wrote
+  readonly threads: ReadonlySet<string>;
+}
+
+// true for a commit that can give the subscriber work
+export type CommitFilter = (commit: CommitSummary) => boolean;
+
 export interface WriterLock {
   readonly release: () => void;
 }

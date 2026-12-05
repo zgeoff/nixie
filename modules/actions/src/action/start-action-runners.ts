@@ -2,7 +2,7 @@ import type { ConnectorLookup } from '@heynixie/connectors/connector';
 import { subscribeToRecordCommits } from '@heynixie/log/records';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { ClaimPool, TasksContext } from '@heynixie/tasks/task';
-import { startClaimPool } from '@heynixie/tasks/task';
+import { makeClaimFilter, startClaimPool } from '@heynixie/tasks/task';
 import type { AdmitTool } from '../types';
 import type { AttemptCheck } from './attempt-check';
 import { claimAction } from './claim-action';
@@ -71,8 +71,13 @@ export function startActionRunners(
   });
 
   // A record can make an action claimable, such as the queue entry of a step, so an idle runner
-  // claims at once instead of after its poll.
-  const unsubscribe = subscribeToRecordCommits(context.log.writer, pool.wake);
+  // claims at once instead of after its poll. A record that changes no table the claim reads wakes
+  // none.
+  const unsubscribe = subscribeToRecordCommits(
+    context.log.writer,
+    pool.wake,
+    makeClaimFilter(['actions']),
+  );
 
   return {
     wake: pool.wake,

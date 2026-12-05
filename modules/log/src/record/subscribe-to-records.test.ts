@@ -2,6 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { startDatabase } from '@heynixie/db/database';
 import { waitForCondition } from '@heynixie/testing';
+import { SelectQueryNode, TableNode } from 'kysely';
 import { startKeyStore } from '../key/start-key-store';
 import { startTestLog } from '../test-utils/start-test-log';
 import { withReadSnapshot } from '../test-utils/with-read-snapshot';
@@ -110,6 +111,67 @@ test('it yields a new record to a reader in another process on the poll when the
 
   expect(statusWhileHidden).toBe('pending');
   expect(next.value?.record.sequence).toBe(1);
+});
+
+test('it reads again only for a commit to its thread of a kind it acts on', async () => {
+  const ctx = await setupTest();
+
+  const reads = { count: 0 };
+
+  const following = {
+    ...ctx.log,
+    writer: {
+      ...ctx.log.writer,
+      db: ctx.log.writer.db.withPlugin({
+        transformQuery: (args) => {
+          const froms = SelectQueryNode.is(args.node) ? (args.node.from?.froms ?? []) : [];
+
+          reads.count += froms.some(
+            (from) => TableNode.is(from) && from.table.identifier.name === 'records',
+          )
+            ? 1
+            : 0;
+
+          return args.node;
+        },
+        transformResult: (args) => Promise.resolve(args.result),
+      }),
+    },
+  };
+
+  await writeRecords(ctx.log, [
+    { kind: 'owner_message', definitions: { snapshotHash: 'sha256:aa11' }, thread: 'conversation' },
+  ]);
+
+  const stream = subscribeToRecords(following, {
+    afterSequence: 0,
+    thread: 'conversation',
+    actsOn: (kind) => kind === 'owner_message',
+    signal: ctx.signal,
+  });
+
+  await stream.next();
+
+  const waiting = stream.next();
+
+  await writeRecords(ctx.log, [
+    { kind: 'owner_message', definitions: { snapshotHash: 'sha256:aa11' }, thread: 'elsewhere' },
+  ]);
+
+  await writeRecords(ctx.log, [
+    { kind: 'turn_finished', definitions: { snapshotHash: 'sha256:aa11' }, thread: 'conversation' },
+  ]);
+
+  await writeRecords(ctx.log, [
+    { kind: 'owner_message', definitions: { snapshotHash: 'sha256:aa11' }, thread: 'conversation' },
+  ]);
+
+  const next = await waiting;
+
+  expect({ sequence: next.value?.record.sequence, reads: reads.count }).toStrictEqual({
+    sequence: 3,
+    reads: 2,
+  });
 });
 
 test('it finishes the stream once the signal aborts', async () => {

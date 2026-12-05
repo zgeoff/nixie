@@ -1,5 +1,6 @@
-import { subscribeToRecordCommits } from '@heynixie/log/records';
+import { hasWrittenTable, subscribeToRecordCommits } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
+import { makeClaimFilter } from '../gate/make-claim-filter';
 import { DEFAULT_MAX_STEP_ERRORS } from '../step/default-max-step-errors';
 import type { RunStep, StepErrored, TasksContext } from '../types';
 import type { ClaimTaskOptions } from './projection/claim-task';
@@ -107,14 +108,28 @@ export function startTaskClaimPools(
     }
   };
 
+  const wakeSteps = () => {
+    for (const pool of steps) {
+      pool.wake();
+    }
+  };
+
   // A record can make a task claimable, such as a message landing in its inbox, so an idle runner
-  // claims at once instead of after its poll.
-  const unsubscribe = subscribeToRecordCommits(context.log.writer, wake);
+  // claims at once instead of after its poll. A record that changes no table a claim reads, such as
+  // a tool call's, wakes none.
+  const unsubscribers = [
+    subscribeToRecordCommits(context.log.writer, wakeSteps, makeClaimFilter([])),
+    subscribeToRecordCommits(context.log.writer, timers.wake, (commit) =>
+      hasWrittenTable(commit, ['timers']),
+    ),
+  ];
 
   return {
     wake,
     stop: async (graceMs) => {
-      unsubscribe();
+      for (const unsubscribe of unsubscribers) {
+        unsubscribe();
+      }
 
       await Promise.all(pools.map((pool) => pool.stop(graceMs)));
     },

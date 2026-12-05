@@ -90,8 +90,17 @@ as unreadable, each with the envelope intact, so none stops a reader at its sequ
 A subscription yields the same entries, then waits for the next commit. The writer holds a commit
 bus, an event target in its own process that fires after each write transaction commits, so a reader
 in that process wakes on the commit itself and never polls. The abort signal ends the subscription
-and detaches it from the bus at once. The bus carries a second event, `changed`, that holds the
-topics a commit marked, which only the [live streams](../channels/live-updates.md#topics) hear.
+and detaches it from the bus at once.
+
+Each commit tells the bus what it wrote: the tables its statements name, and the kinds and threads
+of its records. A subscriber passes a filter and wakes only for a commit that can give it work. A
+subscription by thread wakes only for a record in its thread, and the claim pools wake only for a
+commit that writes a table their claim reads, so a tool call's records wake neither. A statement
+whose target the log cannot name, such as raw SQL that creates a table, marks the commit's tables as
+unknown, and every filter passes it.
+
+The bus carries one more event, `changed`, that holds the topics a commit marked, which only the
+[live streams](../channels/live-updates.md#topics) hear.
 
 A reader in another process never sees that bus, so it subscribes through the database's write-ahead
 log (WAL) instead. SQLite writes a commit's frames before it publishes the commit, so that reader
