@@ -12,7 +12,7 @@
   </p>
 </div>
 
-The oRPC contract of the nixie API, with the types a client needs.
+**contract** is the typed nixie API: build a client of it and every call is checked.
 
 Each release of nixie publishes the contract at its own version, so a client takes a change to the
 API with a version bump. To start, install the package beside `@orpc/client`, build a client of the
@@ -26,6 +26,21 @@ browser bundle loads it. It depends on oRPC and Zod at the versions nixie pins.
 
 ```bash
 bun add @heynixie/contract @orpc/client
+```
+
+## Usage
+
+Build a client on an oRPC link to your nixie's `/rpc` path, and send the client header on every
+call:
+
+```ts
+import { type ContractClient, clientHeaderName } from '@heynixie/contract';
+import { createORPCClient } from '@orpc/client';
+import { RPCLink } from '@orpc/client/fetch';
+
+const nixie = createORPCClient<ContractClient>(
+  new RPCLink({ headers: { [clientHeaderName]: 'web' }, url: 'https://nixie.example.test/rpc' }),
+);
 ```
 
 ## Features
