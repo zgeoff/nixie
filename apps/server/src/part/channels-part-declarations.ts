@@ -31,7 +31,7 @@ export const channelsPartDeclarations: readonly AnyPartDeclaration<ServerPartVal
         return;
       }
 
-      const privateKey = inputs.options.secrets.readSetting(
+      const privateKey = inputs.options.secrets.readSecretSetting(
         push.vapid_private_key,
         'channels.push.vapid_private_key',
       );

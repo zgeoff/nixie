@@ -29,6 +29,10 @@ export interface Secrets {
   // a missing entry
   readonly readSetting: (reference: string, configKey?: string) => string;
 
+  // A setting that is a secret, such as the push notices' VAPID private key. It reads the entry as
+  // `readSetting` does, and keeps its value in every scan, as the gateway token is kept.
+  readonly readSecretSetting: (reference: string, configKey: string) => string;
+
   // the file backend's read, for the credential store alone
   readonly readFileValue: (ref: FileCredentialRef) => string;
 
@@ -63,6 +67,7 @@ export async function loadSecrets(options: SecretsOptions): Promise<Secrets> {
 
   const file = result.data;
   const keyBytes = Buffer.from(file.deployment_key, 'base64');
+  const ownValues = createFileOwnValues(file);
 
   return {
     deploymentKey: await crypto.subtle.importKey('raw', keyBytes, 'AES-KW', false, [
@@ -75,6 +80,18 @@ export async function loadSecrets(options: SecretsOptions): Promise<Secrets> {
     definitionsExportAppKey: file.definitions_export_app_key ?? null,
     resolveCredential: createResolver(file),
     readSetting: (reference, configKey) => readSetting(file, reference, configKey),
+    readSecretSetting: (reference, configKey) => {
+      const value = readSetting(file, reference, configKey);
+
+      ownValues.add({
+        group: 'settings',
+        name: reference.slice('deployment:'.length),
+        value,
+        isAlways: true,
+      });
+
+      return value;
+    },
     readFileValue: (ref) => {
       const value = file[ref.group][ref.name];
 
@@ -82,7 +99,7 @@ export async function loadSecrets(options: SecretsOptions): Promise<Secrets> {
 
       return value;
     },
-    ownValues: createFileOwnValues(file),
+    ownValues,
     modelCredentialCount: Object.keys(file.model_credentials).length,
   };
 }

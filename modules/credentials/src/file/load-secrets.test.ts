@@ -186,3 +186,32 @@ test('it names the file and the exit code, never the decryptor output, when sops
     `sops could not decrypt ${ctx.path} and exited with code 1`,
   );
 });
+
+test('it keeps a push key setting in a scan that takes the default entries', async () => {
+  const ctx = await setupTest();
+
+  const pushKey = Buffer.alloc(32, 9).toString('base64url');
+
+  await writeFile(
+    ctx.path,
+    `deployment_key: ${ctx.deploymentKey}\nsettings:\n  vapid_private_key: ${pushKey}\n  owner_name: Wren Halloway\n`,
+  );
+
+  const secrets = await loadSecrets({ path: ctx.path, sopsArgv: ctx.sopsArgv });
+
+  secrets.readSecretSetting('deployment:vapid_private_key', 'channels.push.vapid_private_key');
+
+  expect(
+    secrets.ownValues.read({
+      entries: [
+        'deployment_key',
+        'impd_token',
+        'definitions_export_token',
+        'definitions_export_app_key',
+        'model_credentials',
+        'connector_credentials',
+      ],
+      minChars: 8,
+    }),
+  ).toStrictEqual([ctx.deploymentKey, pushKey]);
+});
