@@ -81,9 +81,11 @@ from the 6 credential entries of the secrets file by default: `deployment_key`, 
 `connector_credentials`. The `settings` entry holds the user's name and pronouns, and a scan for
 them would refuse an ordinary URL that holds the user's name. A map entry contributes its values and
 never its keys. [Web fetch](./web-fetch.md#the-config-keys) covers the keys that change the entries
-and the minimum length of a value. The spend gateway's token is a `settings` entry that every scan
-keeps. Every tool result also passes a scan of the whole set, with only the minimum length as a
-filter, and the user's name and pronouns left out.
+and the minimum length of a value. The spend gateway's token and the push notices' VAPID private key
+are `settings` entries that every scan keeps, whatever its entries and its minimum length. The
+server adds the push key when it loads its inputs, before any part starts. Every tool result also
+passes a scan of the whole set, with only the minimum length as a filter, and the user's name and
+pronouns left out.
 
 ## Tests
 

@@ -130,11 +130,11 @@ channels:
     batch_seconds: 30
 ```
 
-The private key lives in the `settings` group of the secrets file, and the server reads it at start
-like any other setting, so the scan for own values covers it. The server refuses to start when the
-entry is not a 43-character base64url key. A deployment makes the key pair once and keeps it:
-changing it ends every subscription, because a browser's subscription is bound to the public key it
-subscribed with.
+The private key lives in the `settings` group of the secrets file. The server reads it at start and
+keeps it in every [scan for own values](../connectors/secret-scan.md#the-own-values), as it keeps
+the spend gateway's token. The server refuses to start when the entry is not a 43-character
+base64url key. A deployment makes the key pair once and keeps it: changing it ends every
+subscription, because a browser's subscription is bound to the public key it subscribed with.
 
 ## Where the code lives
 

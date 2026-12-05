@@ -37,6 +37,16 @@ test('it leaves out a value shorter than the minimum', () => {
   ]);
 });
 
+test('it keeps an always-kept value shorter than the minimum and outside the named entries', () => {
+  const ownValues = createOwnValueSet();
+
+  ownValues.add({ group: 'settings', name: 'push', value: 'fake-push-value', isAlways: true });
+
+  expect(ownValues.read({ entries: ['model_credentials'], minChars: 44 })).toStrictEqual([
+    'fake-push-value',
+  ]);
+});
+
 test('it reads a value added after an earlier read, at the next read', () => {
   const ctx = setupTest();
 

@@ -423,10 +423,12 @@ The `web_fetch` section of the deployment config takes 3 keys for the scan:
 - `redirects` lets a typed URL's exemption cover every hop, because a site that redirects a typed
   URL with its token to its `www` host would fail under `named_url`. The exemption that
   `runPageFetch` builds is the one place to change when approval rules replace it.
-- An empty `secret_own_values` list matches the public rules alone.
+- An empty `secret_own_values` list matches the public rules and the values that every scan keeps,
+  which are the spend gateway's token and the push notices' VAPID private key.
 - A value shorter than `secret_own_value_min_chars` is left out, because a short value matches an
   ordinary URL by chance, and a site that redirects to a URL with its guess of an own value learns
-  one yes or no per fetch.
+  one yes or no per fetch. The values that every scan keeps are the exception: no minimum leaves
+  them out.
 - `modules/credentials` defines the entry names once, in `secrets-entry-names.ts`, and a
   compile-time check beside it fails the build when they differ from the keys of the secrets file.
 

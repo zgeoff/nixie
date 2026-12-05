@@ -58,6 +58,14 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
     sopsArgv: options.sopsArgv,
   });
 
+  // The scans read the own values from the first fetch and the first captured input, so the push
+  // key joins them here, before any part starts.
+  const push = loaded.channels?.push;
+
+  if (push !== undefined) {
+    secrets.readSecretSetting(push.vapid_private_key, 'channels.push.vapid_private_key');
+  }
+
   const config = { ...loaded, owner: readOwnerConfig(loaded.owner, secrets.readSetting) };
   const sandbox = resolveSandboxSettings(loaded, secrets.impdToken);
   const publicEgress = sandbox.adapter === 'imp' ? sandbox.imp.publicEgress : null;
