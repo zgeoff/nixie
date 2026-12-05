@@ -15,6 +15,7 @@ import { queueTestAction } from '../test-utils/queue-test-action';
 import { seedDeclinedProposal } from '../test-utils/seed-declined-proposal';
 import { startTestBudgetedActions } from '../test-utils/start-test-budgeted-actions';
 import type { ActionsTables } from '../types';
+import { actionSettlers } from './action-settlers';
 import { buildActionHash } from './build-action-hash';
 import { createAllowedAction } from './create-allowed-action';
 import { runActionAttempt } from './run-action-attempt';
@@ -653,4 +654,47 @@ test('it keeps the charge of an action whose outcome is unknown', async () => {
   const ledger = await ctx.readLedger();
 
   expect(ledger?.spentMicros).toBe(4_000_000);
+});
+
+test('it gives back the charge of an action whose attempt a settler says never reached its provider', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  await createAllowedAction(ctx.context, buildMockLiftedCall(step, 4_000_000));
+
+  const lease = await claimTestAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  const stalled = buildStubConnector(() => {
+    ctx.clock.advance(60_000);
+
+    return { kind: 'success', result: {} };
+  });
+
+  await runActionAttempt(ctx.context, lease, {
+    connectors: new Map([['test.buy', stalled.connector]]),
+    leaseMs: 60_000,
+  });
+
+  actionSettlers.add('test', {
+    probeNotReached: () => Promise.resolve(true),
+    probeRetryRefused: () => Promise.resolve(false),
+    writeAnswered: () => Promise.resolve(),
+  });
+
+  onTestFinished(() => {
+    actionSettlers.clear();
+  });
+
+  const reclaim = await claimTestAction(ctx.context, { holder: 'runner-b', leaseMs: 60_000 });
+
+  const unused = buildStubConnector(() => ({ kind: 'success', result: {} }));
+
+  await runActionAttempt(ctx.context, reclaim, {
+    connectors: new Map([['test.buy', unused.connector]]),
+    leaseMs: 60_000,
+  });
+
+  const ledger = await ctx.readLedger();
+
+  expect(ledger?.spentMicros).toBe(0);
 });
