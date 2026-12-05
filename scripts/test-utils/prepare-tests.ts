@@ -51,5 +51,12 @@ export function prepareTests(io: PrepIO, steps: readonly string[] = prepSteps): 
 }
 
 if (import.meta.main) {
-  process.exit(prepareTests({ env: process.env, log: (line) => console.log(line) }));
+  process.exit(
+    prepareTests({
+      env: process.env,
+      log: (line) => {
+        console.log(line);
+      },
+    }),
+  );
 }
