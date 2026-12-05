@@ -236,7 +236,7 @@ interface CoincidenceNameException extends NameExceptionBase {
   readonly reason: string;
 }
 
-export type NameException = RetrofitNameException | CoincidenceNameException;
+type NameException = RetrofitNameException | CoincidenceNameException;
 
 export interface ImportException {
   // a package folder, such as modules/api
@@ -252,7 +252,7 @@ export interface ImportException {
 
 // The paths that belong to one feature, keyed by its ID. A feature's own name is no leak inside them,
 // and no retrofit removes them: they are the feature's own code that a core package hosts.
-export type OwnedPaths = Readonly<Partial<Record<FeatureID, readonly string[]>>>;
+type OwnedPaths = Readonly<Partial<Record<FeatureID, readonly string[]>>>;
 
 export interface LeakExceptions {
   readonly owned: OwnedPaths;

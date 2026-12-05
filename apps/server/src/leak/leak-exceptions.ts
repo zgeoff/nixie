@@ -1,8 +1,8 @@
 import type { LeakExceptions } from '../types';
 
 // The places where the code breaks the feature rules today. Each entry names the work item whose
-// retrofit removes it, or says why an ordinary word that matches a feature stays. A test fails on an
-// entry that matches nothing.
+// retrofit removes it, or says why an ordinary word that matches a feature stays. `chex name-leaks`
+// and the imports test fail on an entry that matches nothing.
 export const leakExceptions: LeakExceptions = {
   owned: {
     google: ['modules/tools/src/deferral/tool-groups.ts', 'modules/api/src/connection'],
