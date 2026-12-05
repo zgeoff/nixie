@@ -151,8 +151,8 @@ variable set, it runs Haiku 5.5 on the default endpoint.
    ```
 
    `<model>` is the model ID the aggregator takes, and `<base_url>` is the aggregator's Anthropic
-   Messages base URL. Leave `NIXIE_SDK_CONTRACT_BROKER` unset, so the 5 broker tests skip. For why
-   they fail on an aggregator, read [the sdk-contract job](#the-sdk-contract-job).
+   Messages base URL. Leave `NIXIE_SDK_CONTRACT_BROKER` unset, so the 5 broker tests skip.
+   [The sdk-contract job](#the-sdk-contract-job) gives what each needs that OpenRouter lacks.
 
 3. Read the output. Each failing probe names a behaviour that can break on that model, which the
    [list of probes](../architecture/core/sdk-contract-suite.md#the-probes) describes.
