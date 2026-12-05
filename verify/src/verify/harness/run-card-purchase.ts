@@ -19,7 +19,7 @@ interface CardPurchaseSession {
 }
 
 // the stand-in card that the harness checkout takes, and the controls of its page
-export const cardPurchase = {
+const cardPurchase = {
   label: 'club card',
   number: '4929111122223333',
   expiry: '12/31',

@@ -1480,7 +1480,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/api": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
