@@ -13,7 +13,7 @@ import { readWrappers } from '../lock/read-wrappers';
 import { readSealedValue } from '../seal/read-sealed-value';
 import { writeKeyMark } from '../seal/write-key-mark';
 import { readEntryByAccount } from '../store/read-entry-by-account';
-import { startTestVault } from '../test-utils';
+import { seedCardEntry, startTestVault } from '../test-utils';
 
 type Client = ReturnType<typeof buildTestClient>;
 
@@ -144,7 +144,7 @@ async function setupTest() {
       revealPassword: async (account: string, who = first) => {
         const revealed = await act.reveal(account, who);
 
-        return revealed.password;
+        return 'password' in revealed ? revealed.password : revealed.number;
       },
       readMarkIDs: async () => {
         const rows = await sql`select key_id from vault_key_marks`.execute(api.writer.db);
@@ -369,6 +369,9 @@ test('it lists an added entry with its label and no password', async () => {
         origins: ['https://forum.example.org'],
         username: 'sam@example.net',
         state: 'ready',
+        currency: null,
+        frameOrigins: [],
+        monthlyBudget: null,
       },
     ],
     backup: null,
@@ -453,6 +456,50 @@ test('it refuses a card entry in its documented shape while the wallet is off', 
 
   expect(outcome).toMatchObject({ code: 'WALLET_OFF' });
 });
+
+test('it lists a card entry by its kind and label while the wallet is off', async () => {
+  const ctx = await setupTest();
+  const account = await seedCardEntry(ctx.api.vault.context);
+  const listed = await ctx.client.vault.list({});
+
+  expect(listed.entries).toStrictEqual([
+    {
+      account,
+      kind: 'card',
+      label: 'travel card',
+      group: 'household',
+      isLocked: false,
+      isAssistantOwned: false,
+      origins: [],
+      username: null,
+      state: 'ready',
+      currency: null,
+      frameOrigins: [],
+      monthlyBudget: null,
+    },
+  ]);
+});
+
+test.each([
+  ['reveal', (client: Client, account: string) => client.vault.reveal({ account })],
+  [
+    'update',
+    (client: Client, account: string) => client.vault.update({ account, monthlyBudget: '10.00' }),
+  ],
+  ['forget', (client: Client, account: string) => client.vault.forget({ account })],
+  ['lock', (client: Client, account: string) => client.vault.lock({ account })],
+  ['unlock', (client: Client, account: string) => client.vault.unlock({ account })],
+  ['addLockPasskey', (client: Client, account: string) => client.vault.addLockPasskey({ account })],
+])(
+  'it refuses %s on a card entry with FEATURE_OFF while the wallet is off',
+  async (_name, call) => {
+    const ctx = await setupTest();
+    const account = await seedCardEntry(ctx.api.vault.context);
+    const outcome = await ctx.refusalOf(call(ctx.client, account));
+
+    expect(outcome).toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'wallet' } });
+  },
+);
 
 test('it reveals [secret removed] after a forget, and keeps the entry forgotten after a rebuild', async () => {
   const ctx = await setupTest();
@@ -964,7 +1011,7 @@ test('#unlock reveals with no prf and leaves no wrapper', async () => {
     isLocked: row?.is_locked,
     wrappers: await ctx.locked.readWrapperRows(account),
     wrapperKeysHeld: wrapperKeyIDs.some((keyID) => keyIDs.includes(keyID)),
-    revealed: revealed.password,
+    revealed: 'password' in revealed ? revealed.password : revealed.number,
   }).toStrictEqual({ isLocked: 0, wrappers: [], wrapperKeysHeld: false, revealed: ctx.password });
 });
 
@@ -987,6 +1034,9 @@ test('#list shows the label, group, username and origins of a locked entry', asy
       origins: ['https://forum.example.org'],
       username: 'sam@example.net',
       state: 'ready',
+      currency: null,
+      frameOrigins: [],
+      monthlyBudget: null,
     },
   ]);
 });

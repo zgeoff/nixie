@@ -43,6 +43,10 @@ export const vaultEntriesProjection: Projection = {
           state: added.state ?? 'ready',
           created_at: record.recordedAt.getTime(),
           is_noticed: 0,
+          fingerprint: added.fingerprint ?? null,
+          frame_origins: JSON.stringify(added.frameOrigins ?? []),
+          currency: added.currency ?? null,
+          budget: added.budget ?? null,
           removal_counter: 0,
           updated_sequence: record.sequence,
         })

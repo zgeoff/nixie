@@ -50,6 +50,7 @@ async function readCanonicalRequest(key: CryptoKey, request: VaultWriteRequest) 
       account: fields.account,
       group: fields.group ?? null,
       password: fields.secret === undefined ? null : await keyText(key, fields.secret.password),
+      monthlyBudget: fields.monthlyBudget ?? null,
     };
   }
 

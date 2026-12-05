@@ -12,6 +12,9 @@ export interface BudgetStatus {
   readonly period: BudgetPeriod;
   readonly spentMicros: number;
   readonly periodStart: string;
+
+  // the instant the period began
+  readonly periodStartsAtMs: number;
   readonly resetsAt: number;
   readonly source: 'definitions' | 'built_in';
 }
@@ -67,6 +70,7 @@ async function readStatus(
     period: budget.period,
     spentMicros: row?.amount ?? 0,
     periodStart: bounds.period.start,
+    periodStartsAtMs: bounds.period.startsAtMs,
     resetsAt: bounds.resetsAtMs,
     source,
   };

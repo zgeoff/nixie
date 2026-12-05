@@ -9,7 +9,13 @@ import { parseOrigins } from './parse-origins';
 export type VaultCredentials = Pick<CredentialStore, 'registerVault' | 'reveal' | 'fill'>;
 
 export type EntryRevealResult =
-  | { readonly kind: 'revealed'; readonly password: string }
+  | {
+      readonly kind: 'revealed';
+
+      // the sealed text: a password, or for a card the JSON of its number, expiry and code
+      readonly password: string;
+      readonly entryKind: 'password' | 'card';
+    }
   | { readonly kind: 'not_found' }
   | { readonly kind: 'no_prf' }
   | { readonly kind: 'no_copy' }
@@ -38,6 +44,8 @@ export async function revealEntry(
     return { kind: 'not_found' };
   }
 
+  const entryKind = row.kind === 'card' ? 'card' : 'password';
+
   const binding: BindingRef<'vault'> = await store.registerVault(
     { backend: 'vault', entryID: row.entry_id },
     {
@@ -48,7 +56,11 @@ export async function revealEntry(
   );
 
   if (row.is_locked === 0) {
-    return { kind: 'revealed', password: await store.reveal(binding, request.device) };
+    return {
+      kind: 'revealed',
+      password: await store.reveal(binding, request.device),
+      entryKind,
+    };
   }
 
   if (request.prf === undefined) {
@@ -65,5 +77,5 @@ export async function revealEntry(
     store.reveal(binding, request.device),
   );
 
-  return { kind: 'revealed', password };
+  return { kind: 'revealed', password, entryKind };
 }

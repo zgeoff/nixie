@@ -113,3 +113,41 @@ test('it rejects a task role whose profile sets no prices when the config has no
     'models.roles.task',
   ]);
 });
+
+test('it refuses a wallet section with no vault section and no computer section', () => {
+  const ctx = setupTest();
+  const result = deploymentConfigSchema.safeParse({ ...ctx.buildGatewayConfig(), wallet: {} });
+
+  expect(result.error?.issues.map((issue) => [issue.path.join('.'), issue.message])).toStrictEqual([
+    ['vault', 'the vault section is unset, and the wallet needs it'],
+    ['computer', 'the computer section is unset, and the wallet needs it'],
+  ]);
+});
+
+test('it refuses a wallet section with a vault section and no computer section', () => {
+  const ctx = setupTest();
+
+  const result = deploymentConfigSchema.safeParse({
+    ...ctx.buildGatewayConfig(),
+    vault: {},
+    wallet: {},
+  });
+
+  expect(result.error?.issues.map((issue) => issue.path.join('.'))).toStrictEqual([
+    'computer',
+    'computer',
+  ]);
+});
+
+test('it reads a wallet section beside a vault and a computer section, with a 3% margin', () => {
+  const ctx = setupTest();
+
+  const result = deploymentConfigSchema.safeParse({
+    ...ctx.buildGatewayConfig(),
+    computer: {},
+    vault: {},
+    wallet: {},
+  });
+
+  expect(result.data?.wallet).toStrictEqual({ conversion_margin: 0.03 });
+});

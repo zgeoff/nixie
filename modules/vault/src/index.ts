@@ -1,9 +1,11 @@
 export type { VaultConfig } from './config/vault-config-schema';
 export { vaultConfigSchema } from './config/vault-config-schema';
 export { makeVaultOffRevokeGuard } from './lock/make-vault-off-revoke-guard';
+export type { ListedEntry } from './entry/read-entries';
 export { createVaultService } from './vault-service';
 export type { VaultService } from './vault-service';
 export type { VaultCredentials } from './entry/reveal-entry';
+export type { CardBudgetChange, VaultCardHooks } from './card/types';
 export type { VaultContext, VaultSettings, VaultTables } from './types';
 export { toVaultSettings } from './types';
 export { vaultEntriesProjection } from './store/vault-entries-projection';

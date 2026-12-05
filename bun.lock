@@ -356,6 +356,7 @@
         "@heynixie/triggers": "workspace:*",
         "@heynixie/turn-inputs": "workspace:*",
         "@heynixie/vault": "workspace:*",
+        "@heynixie/wallet": "workspace:*",
         "@heynixie/wire": "workspace:*",
         "@orpc/client": "catalog:",
         "@zgeoff/std": "catalog:",
@@ -1453,6 +1454,27 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/wallet": {
+      "name": "@heynixie/wallet",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/budgets": "workspace:*",
+        "@heynixie/clock": "workspace:*",
+        "@heynixie/db": "workspace:*",
+        "@heynixie/definitions": "workspace:*",
+        "@heynixie/log": "workspace:*",
+        "@heynixie/policy": "workspace:*",
+        "@heynixie/tools": "workspace:*",
+        "@heynixie/vault": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/testing": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "research/cache-lifetime": {
       "name": "@heynixie/spike-cache-lifetime",
       "version": "0.0.0",
@@ -2160,6 +2182,8 @@
     "@heynixie/vault": ["@heynixie/vault@workspace:modules/vault"],
 
     "@heynixie/verify": ["@heynixie/verify@workspace:verify"],
+
+    "@heynixie/wallet": ["@heynixie/wallet@workspace:modules/wallet"],
 
     "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
 

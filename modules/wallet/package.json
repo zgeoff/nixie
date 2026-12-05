@@ -1,0 +1,30 @@
+{
+  "name": "@heynixie/wallet",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/budgets": "workspace:*",
+    "@heynixie/clock": "workspace:*",
+    "@heynixie/db": "workspace:*",
+    "@heynixie/definitions": "workspace:*",
+    "@heynixie/log": "workspace:*",
+    "@heynixie/policy": "workspace:*",
+    "@heynixie/tools": "workspace:*",
+    "@heynixie/vault": "workspace:*",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/testing": "workspace:*",
+    "@zgeoff/testing": "catalog:"
+  }
+}

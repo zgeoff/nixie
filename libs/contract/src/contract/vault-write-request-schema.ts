@@ -58,10 +58,17 @@ export const vaultUpdateFieldsSchema = z
     account: accountSchema,
     group: vaultGroupNameSchema.optional(),
     secret: z.object({ password: passwordSchema }).optional(),
+
+    // a card's new monthly limit in dollars, such as 65.00
+    monthlyBudget: z.string().min(1).max(32).optional(),
   })
-  .refine((fields) => fields.group !== undefined || fields.secret !== undefined, {
-    message: 'an update changes the group, the secret or both',
-  });
+  .refine(
+    (fields) =>
+      fields.group !== undefined ||
+      fields.secret !== undefined ||
+      fields.monthlyBudget !== undefined,
+    { message: 'an update changes the group, the secret, the monthly budget or several' },
+  );
 
 // What a passkey tap binds to. The client sends the request it is about to make, and the server
 // binds the tap to a digest of it in which each secret field is replaced by a keyed hash.

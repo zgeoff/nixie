@@ -1,5 +1,7 @@
 import type { WriteGuard } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { toCardBudgetID } from '../card/to-card-budget-id';
+import type { VaultCardHooks } from '../card/types';
 import { buildSecretContext } from '../lock/build-secret-context';
 import { encryptText } from '../lock/encrypt-text';
 import type { PRFAnswer, SecretKeyOpening } from '../lock/open-secret-key';
@@ -20,6 +22,9 @@ export interface EntryUpdateRequest {
   readonly group: string | undefined;
   readonly password: string | undefined;
 
+  // a card's new monthly limit in USD micros, with the hooks that record it; only a card takes one
+  readonly monthlyBudget?: { readonly micros: number; readonly hooks: VaultCardHooks };
+
   // the PRF answer that unwraps a locked entry's secret key; read only for a new secret on an entry
   // that is locked
   readonly prf?: PRFAnswer;
@@ -35,6 +40,9 @@ export type EntryUpdateResult =
   | { readonly kind: 'not_found' }
   | { readonly kind: 'forgotten' }
   | { readonly kind: 'unknown_group' }
+
+  // a password on a card, or a monthly budget on a password entry
+  | { readonly kind: 'wrong_kind' }
   | { readonly kind: 'no_prf' }
   | { readonly kind: 'no_copy' }
   | { readonly kind: 'bad_prf' }
@@ -99,7 +107,7 @@ interface SealedSecret {
 
 type SealRefusal = Extract<
   EntryUpdateResult,
-  { readonly kind: 'not_found' | 'forgotten' | 'no_prf' | 'no_copy' | 'bad_prf' }
+  { readonly kind: 'not_found' | 'forgotten' | 'wrong_kind' | 'no_prf' | 'no_copy' | 'bad_prf' }
 >;
 
 async function sealNewSecret(
@@ -115,6 +123,10 @@ async function sealNewSecret(
 
   if (entry.state === 'forgotten') {
     return { kind: 'forgotten' };
+  }
+
+  if (entry.kind === 'card') {
+    return { kind: 'wrong_kind' };
   }
 
   if (entry.is_locked === 0) {
@@ -183,6 +195,10 @@ function commitUpdate(
       return { kind: 'forgotten' };
     }
 
+    if (request.monthlyBudget !== undefined && entry.kind !== 'card') {
+      return { kind: 'wrong_kind' };
+    }
+
     if (secretKeyID !== null && isSealedStale(entry, newSecret.expectedKeyID)) {
       return { kind: 'changed' };
     }
@@ -231,6 +247,14 @@ function commitUpdate(
 
     if (inputs.length > 0) {
       await writeRecordsInTransaction(tx, context.log, inputs);
+    }
+
+    if (request.monthlyBudget !== undefined) {
+      await request.monthlyBudget.hooks.writeBudgetSet(tx, {
+        account: entry.account,
+        budgetID: toCardBudgetID(entry.account),
+        limitMicros: request.monthlyBudget.micros,
+      });
     }
 
     return { kind: 'done', oldKeyID: entry.secret_key_id };

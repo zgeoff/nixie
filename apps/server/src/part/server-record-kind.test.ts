@@ -41,6 +41,7 @@ function setupTest() {
     'policy.action_proposed': ['rule', 'ruleID', 'ruleSentence', 'input', 'destinations'],
     'policy.contact_marked_known': ['name', 'destination'],
     'prompts.override_rejected': ['reason'],
+    'purchase.recorded': ['item'],
     'proposals.deferred': ['note'],
     'proposals.settled': ['reason', 'sentence'],
     'rules.mandate_proposed': ['title', 'rules'],

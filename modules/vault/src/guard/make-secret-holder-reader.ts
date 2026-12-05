@@ -1,4 +1,5 @@
 import type { Log } from '@heynixie/log/records';
+import { cardSecretSchema } from '../card/card-secret-schema';
 import { parseOrigins } from '../entry/parse-origins';
 import { readSealedValue } from '../seal/read-sealed-value';
 import type { VaultTables } from '../types';
@@ -25,7 +26,7 @@ export function makeSecretHolderReader(
       const rows = await log.writer.db
         .$extendTables<VaultTables>()
         .selectFrom('vault_entries')
-        .select(['secret_key_id', 'origins'])
+        .select(['secret_key_id', 'origins', 'kind'])
         .where('state', '!=', 'forgotten')
         .where('is_locked', '=', 0)
         .execute();
@@ -48,11 +49,28 @@ export function makeSecretHolderReader(
 
           const secret = opened.get(row.secret_key_id) ?? null;
 
-          return secret === null ? [] : [{ secret, origins: parseOrigins(row.origins) }];
+          if (secret === null) {
+            return [];
+          }
+
+          // a card's number is the secret that a result or a URL must never carry; the JSON that
+          // seals it matches no text
+          return [
+            {
+              secret: row.kind === 'card' ? readCardNumber(secret) : secret,
+              origins: parseOrigins(row.origins),
+            },
+          ];
         }),
       );
 
       return [...holders.flat(), ...(await readHeld())];
     },
   };
+}
+
+function readCardNumber(sealed: string): string {
+  const parsed = cardSecretSchema.safeParse(JSON.parse(sealed));
+
+  return parsed.success ? parsed.data.number : sealed;
 }

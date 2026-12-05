@@ -34,6 +34,7 @@ export const forgettableKinds = [
   'prompts.override_rejected',
   'proposals.deferred',
   'proposals.settled',
+  'purchase.recorded',
   'rules.mandate_proposed',
   'rules.rule_proposed',
   'session.enrolled',
