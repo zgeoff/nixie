@@ -34,8 +34,17 @@ export function buildScriptedReplies(
 
   const reminder = reply.reminder === undefined ? [] : buildReminderReplies(reply.reminder);
 
-  const memoryExport =
-    reply.export === true ? [{ toolUse: { name: 'mcp__nixie__memory_export', input: {} } }] : [];
+  const forgetMessage =
+    reply.forgetMessage === undefined
+      ? []
+      : [
+          {
+            toolUse: {
+              name: 'mcp__nixie__forget_message',
+              input: { record: reply.forgetMessage },
+            },
+          },
+        ];
 
   const ruleCondition =
     reply.ruleCondition === undefined
@@ -184,7 +193,7 @@ export function buildScriptedReplies(
     return [
       ...memory,
       ...reminder,
-      ...memoryExport,
+      ...forgetMessage,
       ...ruleCondition,
       ...drawing,
       ...notebook,
@@ -230,7 +239,7 @@ export function buildScriptedReplies(
   return [
     ...memory,
     ...reminder,
-    ...memoryExport,
+    ...forgetMessage,
     ...ruleCondition,
     ...notebook,
     ...mailWatch,

@@ -21,10 +21,12 @@ test('it queues the memory tool call before the reply', () => {
   ]);
 });
 
-test('it queues the export call before the reply', () => {
-  expect(buildScriptedReplies({ text: 'The export waits for you.', export: true })).toStrictEqual([
-    { toolUse: { name: 'mcp__nixie__memory_export', input: {} } },
-    { text: 'The export waits for you.' },
+test('it queues the erase call for the record with the given event ID before the reply', () => {
+  expect(
+    buildScriptedReplies({ text: 'The erase waits for you.', forgetMessage: '4182' }),
+  ).toStrictEqual([
+    { toolUse: { name: 'mcp__nixie__forget_message', input: { record: '4182' } } },
+    { text: 'The erase waits for you.' },
   ]);
 });
 

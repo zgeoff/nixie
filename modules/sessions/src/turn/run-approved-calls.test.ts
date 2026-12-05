@@ -85,7 +85,7 @@ async function setupTest() {
       for (const call of state.pending.splice(0)) {
         await request.runCall({
           actionID: 'action-1',
-          tool: 'memory.export',
+          tool: 'time.now',
           input: {},
           callSequence: 1,
           actionHash: 'sha256:any',
@@ -163,7 +163,7 @@ async function setupTest() {
       store: credentials.store,
       sandboxes: sandboxes.adapter,
       tools: tools.endpoint,
-      toolNames: ['memory.export'],
+      toolNames: ['time.now'],
       image: 'conversation',
       limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
       command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
