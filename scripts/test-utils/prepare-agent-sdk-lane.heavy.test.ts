@@ -18,7 +18,7 @@ async function setupTest() {
   };
 }
 
-test('it builds the conversation guest bundles before the Agent SDK lane runs', async () => {
+test('it builds the conversation guest bundles and the migrated-data template before the Agent SDK lane runs', async () => {
   const ctx = await setupTest();
 
   createStubBin(ctx.binDir, 'bun');
@@ -40,5 +40,8 @@ test('it builds the conversation guest bundles before the Agent SDK lane runs', 
 
   const calls = readStubCalls(ctx.binDir).map((call) => call.argv);
 
-  expect(calls).toStrictEqual([['run', 'test:guest-bundles']]);
+  expect(calls).toStrictEqual([
+    ['run', 'test:guest-bundles'],
+    ['run', 'test:templates'],
+  ]);
 });
