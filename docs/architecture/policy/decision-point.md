@@ -46,7 +46,7 @@ The caller's tool list is the run's own: the task definition's list for a task r
 and the subset its caller passed for a worker. A tool that the registry knows but the run was not
 given is therefore denied, even though the model can name it.
 
-A connector tool on the list comes with the connections it may use, and stage 2 denies a call whose
+The tool list gives each connector tool the connections it may use, and stage 2 denies a call whose
 connection is missing from them. The tool endpoint resolves each connector call to one connection
 before stage 1, so a rule can check `connection` on any call. Stage 2 also denies a call that
 defines a job whose tool list pins a connection that the caller may not use for that tool, so a job
@@ -76,8 +76,8 @@ stores any outcome, so the record shows that no rule decided the write. The one 
 9 with the cause `no_rule`, so the call waits as an action proposal. A call that moves into or out
 of self ignores each allow rule that checks no `subject`, so it waits too.
 
-**Why:** the gate's checks are the default for a memory write, so consent never lets a direct
-"remember that" skip them.
+Consent never lets a direct "remember that" skip the gate's checks, because they are the default for
+a memory write.
 
 Before the decision, the tool sets the call's sources and arguments, because the model's words and
 the step's own sources would misstate them:
@@ -187,7 +187,7 @@ cause.
 Answer an ask with `nixie proposals approve <shortID>` or `nixie proposals reject <shortID>`, or on
 the page for actions. A task that asked hears the answer as `action.outcome`. Approving queues the
 call once, and the call runs as [actions](../core/actions.md#approved-actions) describes. A proposal
-lapses when its lapse time passes with no answer. For the row and the answer path, read
+lapses when nobody answers before its lapse time. For the row and the answer path, read
 [Approvals](approvals.md). `contact.mark_known` is a tool that declares `policy_widen`, so it always
 asks, and approving it marks the place as known.
 
