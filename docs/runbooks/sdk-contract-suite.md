@@ -78,10 +78,11 @@ Each probe starts the Claude Code CLI that the SDK runs, with an empty config di
 it the credential from `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`. Inside an imp, any non-empty
 value works, because the broker replaces it.
 
-Set `NIXIE_SDK_CONTRACT_BROKER=1` only inside an imp. It turns on the `model-grant` probe and the
-pinned-memory test, which fail without a broker. The `model-grant` probe drops the credential you
-set, and sends only a placeholder, which only a broker replaces. A local Claude Code login never
-reaches the probes either, because each probe starts the CLI with an empty config directory.
+Set `NIXIE_SDK_CONTRACT_BROKER=1` only inside an imp. It turns on the 5 tests that the
+[sdk-contract job](#the-sdk-contract-job) skips, which fail without a broker. The `model-grant`
+probe drops the credential you set, and sends only a placeholder, which only a broker replaces. A
+local Claude Code login never reaches the probes either, because each probe starts the CLI with an
+empty config directory.
 
 ## Run the suite by hand
 
