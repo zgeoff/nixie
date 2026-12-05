@@ -19,7 +19,14 @@ const entries = new Collection({
     origins: originsSchema,
     username: z.string().nullable().default(null),
     state: z.enum(['pending', 'ready', 'forgotten']).default('ready'),
+
+    // a card's secret is the JSON of its number, expiry and code
     password: z.string(),
+    currency: z.string().nullable().default(null),
+    frameOrigins: originsSchema.default([]),
+
+    // a card's monthly budget in dollars, such as 65.00
+    monthlyBudget: z.string().nullable().default(null),
   }),
 });
 

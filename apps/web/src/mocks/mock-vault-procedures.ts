@@ -1,4 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
+import { z } from 'zod';
 import { checkMockVaultPasskey } from './check-mock-vault-passkey';
 import { mockImplementer } from './mock-implementer';
 import { requireMockSession } from './require-mock-session';
@@ -6,16 +7,13 @@ import { vaultStore } from './vault-store';
 
 const vault = mockImplementer.vault;
 const removedText = '[secret removed]';
+const cardSecretSchema = z.object({ number: z.string(), expiry: z.string(), code: z.string() });
 
 export const mockVaultProcedures = {
   add: vault.add.handler(async (options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
     const input = options.input;
-
-    if (input.kind === 'card') {
-      throw options.errors.WALLET_OFF();
-    }
 
     await checkMockVaultPasskey(
       { kind: 'vault_write', target: 'add' },
@@ -33,6 +31,22 @@ export const mockVaultProcedures = {
     }
 
     const account = buildAccount();
+
+    if (input.kind === 'card') {
+      await vaultStore.entries.create({
+        account,
+        kind: 'card',
+        label: input.label,
+        group: group.name,
+        origins: [],
+        password: JSON.stringify(input.secret),
+        currency: input.currency ?? null,
+        frameOrigins: input.frameOrigins ?? [],
+        monthlyBudget: input.monthlyBudget ?? '65.00',
+      });
+
+      return { account };
+    }
 
     await vaultStore.entries.create({
       account,
@@ -72,10 +86,19 @@ export const mockVaultProcedures = {
       throw options.errors.UNKNOWN_GROUP();
     }
 
+    if (entry.kind === 'card' && input.secret !== undefined) {
+      throw options.errors.WRONG_KIND();
+    }
+
+    if (input.monthlyBudget !== undefined && entry.kind !== 'card') {
+      throw options.errors.WRONG_KIND();
+    }
+
     await vaultStore.entries.update(entry, {
       data: (draft) => {
         draft.group = input.group ?? draft.group;
         draft.password = input.secret?.password ?? draft.password;
+        draft.monthlyBudget = input.monthlyBudget ?? draft.monthlyBudget;
       },
     });
 
@@ -127,6 +150,9 @@ export const mockVaultProcedures = {
         origins: entry.origins,
         username: entry.username,
         state: entry.state,
+        currency: entry.currency,
+        frameOrigins: entry.frameOrigins,
+        monthlyBudget: entry.monthlyBudget,
       })),
     };
   }),
@@ -150,6 +176,10 @@ export const mockVaultProcedures = {
 
     if (entry.isLocked && input.prf === undefined) {
       throw options.errors.NO_PRF();
+    }
+
+    if (entry.kind === 'card' && entry.state !== 'forgotten') {
+      return cardSecretSchema.parse(JSON.parse(entry.password));
     }
 
     return { password: entry.state === 'forgotten' ? removedText : entry.password };
