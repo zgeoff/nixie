@@ -1,4 +1,10 @@
-import type { Log, RecordWithChanges, SubscribeToChanges } from '../types';
+import type {
+  CommitFilter,
+  Log,
+  RecordKind,
+  RecordWithChanges,
+  SubscribeToChanges,
+} from '../types';
 import { readRecords } from './read-records';
 import type { RecordWake } from './start-record-wake';
 import { startRecordWake } from './start-record-wake';
@@ -8,6 +14,10 @@ export interface SubscribeToRecordsOptions {
   readonly afterSequence: number;
   readonly thread?: string;
   readonly signal?: AbortSignal;
+
+  // The kinds the reader acts on. A commit that wrote none of them wakes no read, and the reader
+  // gets its other records with the next read that one of them wakes.
+  readonly actsOn?: (kind: RecordKind) => boolean;
 
   readonly subscribeToChanges?: SubscribeToChanges;
 }
@@ -20,7 +30,8 @@ export async function* subscribeToRecords(
 ): AsyncGenerator<RecordWithChanges, void, undefined> {
   const wake = startRecordWake({
     subscribeToChanges:
-      options.subscribeToChanges ?? ((onChange) => subscribeToRecordCommits(log.writer, onChange)),
+      options.subscribeToChanges ??
+      ((onChange) => subscribeToRecordCommits(log.writer, onChange, buildReadFilter(options))),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
 
@@ -40,6 +51,16 @@ export async function* subscribeToRecords(
   } finally {
     wake.stop();
   }
+}
+
+// A read by thread finds records only in that thread, so a commit to other threads wakes none.
+function buildReadFilter(options: SubscribeToRecordsOptions): CommitFilter {
+  const thread = options.thread;
+  const actsOn = options.actsOn;
+
+  return (commit) =>
+    (thread === undefined || commit.threads.has(thread)) &&
+    (actsOn === undefined || [...commit.kinds].some((kind) => actsOn(kind)));
 }
 
 function readNextBatch(

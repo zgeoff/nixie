@@ -1,5 +1,5 @@
 import type { Transaction } from 'kysely';
-import type { JSONObject, Log, LogRecord, LogTables, RecordInput, RecordKind } from '../types';
+import type { JSONObject, Log, LogRecord, LogTables, RecordInput } from '../types';
 import { applyProjections } from './apply-projections';
 import { buildEnvelopeRecord } from './build-envelope-record';
 import { createRecordKey } from './create-record-key';
@@ -98,7 +98,7 @@ async function writeRecord(
 
   // Marked once the row is in, so a caller that catches a later failure, such as a projection's,
   // and commits the row still wakes the record subscribers and the live topics.
-  markRecordWritten(tx, log, pending.input.kind);
+  markRecordWritten(tx, log, pending.input);
 
   const record = buildEnvelopeRecord(row);
 
@@ -133,14 +133,16 @@ function buildRecordValues(pending: PendingRecord, recordedAt: number) {
   };
 }
 
-function markRecordWritten(tx: Transaction<unknown>, log: Log, kind: RecordKind): void {
+function markRecordWritten(tx: Transaction<unknown>, log: Log, input: RecordInput): void {
   const pending = pendingRecords.read(tx);
 
-  if (pending !== undefined) {
-    pending.count += 1;
+  pending?.kinds.add(input.kind);
+
+  if (input.thread !== undefined) {
+    pending?.threads.add(input.thread);
   }
 
-  for (const topic of getRecordTopics(log.writer, kind)) {
+  for (const topic of getRecordTopics(log.writer, input.kind)) {
     pendingTopics.read(tx)?.add(topic);
   }
 }

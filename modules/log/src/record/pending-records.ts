@@ -1,16 +1,18 @@
 import type { Transaction } from 'kysely';
+import type { RecordKind } from '../types';
 
 interface PendingRecords {
-  count: number;
+  readonly kinds: Set<RecordKind>;
+  readonly threads: Set<string>;
 }
 
-// How many records each open write transaction has written. A transaction that rolls back never
-// reads its count, and the count goes with the transaction.
+// The kinds and threads of the records each open write transaction has written. A transaction that
+// rolls back never reads them, and they go with the transaction.
 const pendingByTransaction = new WeakMap<Transaction<unknown>, PendingRecords>();
 
 export const pendingRecords = {
   open: (tx: Transaction<unknown>): PendingRecords => {
-    const pending = { count: 0 };
+    const pending = { kinds: new Set<RecordKind>(), threads: new Set<string>() };
 
     pendingByTransaction.set(tx, pending);
 

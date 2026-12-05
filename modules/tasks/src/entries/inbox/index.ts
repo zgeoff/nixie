@@ -1,6 +1,7 @@
 export { readOwnerMessageTakers } from '../../owner/read-owner-message-takers';
 export { taskMessageCodec } from '../../utils/task-message-codec';
 export { inboxKinds } from '../../utils/inbox-kinds';
+export { isInboxKind } from '../../utils/is-inbox-kind';
 export { isInboxRecord } from '../../utils/is-inbox-record';
 export { isWakingRecord } from '../../utils/is-waking-record';
 export { isQueuedApproval } from '../../utils/is-queued-approval';

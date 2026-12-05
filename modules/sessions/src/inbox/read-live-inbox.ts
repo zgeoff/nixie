@@ -2,7 +2,7 @@ import type { LogRecord } from '@heynixie/log/records';
 import { subscribeToRecords } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { RuleSource } from '@heynixie/policy/rules';
-import { isInboxRecord } from '@heynixie/tasks/inbox';
+import { isInboxKind, isInboxRecord } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { InboxMessage } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
@@ -59,6 +59,7 @@ export async function* readLiveInbox(
     afterSequence: Math.max(0, ...live.sent),
     thread: live.taskID,
     signal: live.signal,
+    actsOn: isInboxKind,
   });
 
   for await (const entry of entries) {

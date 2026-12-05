@@ -1,22 +1,7 @@
 import type { EnvelopeRecord } from '@heynixie/log/records';
 import { conversationTaskID } from './conversation-task-id';
+import { coreInboxKinds } from './core-inbox-kinds';
 import { inboxKinds } from './inbox-kinds';
-
-const coreInboxKinds: ReadonlySet<string> = new Set([
-  'owner_message',
-  'timer.fired',
-  'action.outcome',
-  'task.wake',
-  'task_message',
-  'trigger.fired',
-  'trigger.mail_woke',
-  'task.limit_notice',
-  'recovery.notice',
-  'policy.action_answered',
-  'proposals.settled',
-  'proposals.deferred',
-  'proposals.returned',
-]);
 
 export function isInboxRecord(
   record: Pick<EnvelopeRecord, 'kind' | 'thread'> & Partial<Pick<EnvelopeRecord, 'payload'>>,

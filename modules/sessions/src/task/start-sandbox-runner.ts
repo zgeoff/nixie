@@ -1,6 +1,6 @@
 import { removeSummaryKeys } from '@heynixie/compaction';
 import { removeWebFetchThread } from '@heynixie/connectors/web';
-import { subscribeToRecordCommits, writeRecords } from '@heynixie/log/records';
+import { hasWrittenTable, subscribeToRecordCommits, writeRecords } from '@heynixie/log/records';
 import { toErrorFields } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
 import {
@@ -169,7 +169,9 @@ function startEndedTaskWatch(runner: TaskRunner): EndedTaskWatch {
     },
   });
 
-  const unsubscribe = subscribeToRecordCommits(context.log.writer, sweep.wake);
+  const unsubscribe = subscribeToRecordCommits(context.log.writer, sweep.wake, (commit) =>
+    hasWrittenTable(commit, ['tasks', 'sandboxes']),
+  );
 
   return {
     stop: async () => {

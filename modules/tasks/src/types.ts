@@ -146,6 +146,9 @@ export interface HoldSource {
   // column that holds the task's ID
   readonly check: (taskID: Expression<unknown>) => RawBuilder<unknown>;
 
+  // the tables the check reads, so a commit that writes one of them wakes the claims it held
+  readonly tables: readonly string[];
+
   // the recorded time of the record that put the task in the hold, or null when none stands
   readonly readSince: (db: Kysely<unknown>, taskID: string) => Promise<number | null>;
 }

@@ -1,5 +1,5 @@
 import type { KeyStoreTables, Log, LogTables, RecordKind } from '@heynixie/log/records';
-import { readRecords, startRecordWake, subscribeToCommits } from '@heynixie/log/records';
+import { readRecords, startRecordWake, subscribeToRecordCommits } from '@heynixie/log/records';
 import { modelReplyVoidedCodec } from '@heynixie/models';
 import type { SemanticSearch } from '../types';
 import { defaultMinSimilarity } from '../utils/default-min-similarity';
@@ -228,7 +228,10 @@ async function runFeed(state: IndexState): Promise<void> {
   const startedAt = performance.now();
 
   const wake = startRecordWake({
-    subscribeToChanges: (onChange) => subscribeToCommits(log.writer, onChange),
+    subscribeToChanges: (onChange) =>
+      subscribeToRecordCommits(log.writer, onChange, (commit) =>
+        feedKinds.some((kind) => commit.kinds.has(kind)),
+      ),
     signal: state.abort.signal,
   });
 

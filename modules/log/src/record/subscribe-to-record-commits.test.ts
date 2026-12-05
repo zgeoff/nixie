@@ -42,6 +42,20 @@ test('it calls back nothing for a commit that wrote no record', async () => {
   expect(onRecords).toHaveBeenCalledOnce();
 });
 
+test('it calls back nothing for a commit of records that the filter refuses', async () => {
+  const started = await startTestLog();
+
+  const onRecords = mock<() => void>();
+
+  subscribeToRecordCommits(started.writer, onRecords, (commit) => commit.threads.has('task-1'));
+
+  await writeRecords(started.log, [
+    { kind: 'owner_message', definitions: { snapshotHash: 'sha256:bb22' }, thread: 'conversation' },
+  ]);
+
+  expect(onRecords).not.toHaveBeenCalled();
+});
+
 test('it calls back for a record that commits while it reads its first head', async () => {
   const started = await startTestLog();
 

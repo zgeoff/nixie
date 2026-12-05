@@ -18,6 +18,7 @@ export function useStubHold(reason: string): StubHold {
     {
       reason,
       check: () => sql`${heldSinceMs === null ? 0 : 1}`,
+      tables: [],
       readSince: () => Promise.resolve(heldSinceMs),
     },
   ]);
