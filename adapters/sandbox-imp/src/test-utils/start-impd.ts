@@ -32,7 +32,7 @@ export interface SharedImpdTest {
 const sharedImpds = new Map<string, Promise<TestImpd>>();
 
 // One impd per distinct set of options serves every test of a file, which the test preload stops
-// when the file ends. Each test takes a clean impd: no fault, no imp and no secret from an earlier
+// when the file ends or, in a run of one worker, before the next file's first test. Each test takes a clean impd: no fault, no imp and no secret from an earlier
 // test. An image stays, so `seedImageOnce` adds each name once.
 export async function startSharedImpd(options: TestImpdOptions = {}): Promise<SharedImpdTest> {
   const key = JSON.stringify(options);
