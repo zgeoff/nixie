@@ -26,9 +26,9 @@ interface ToolDefinition<Input, Output> {
 
 For the declaration, read the
 [policy decision point](../../../architecture/policy/decision-point.md#effects-and-declarations). A
-tool whose effects reach outside nixie or remove a record for good runs `queued`, as an
-[action](../../../architecture/core/actions.md#queuing-a-call) with an ID and an outcome. Every
-other tool runs `direct` in the turn, because a read retried after a crash repeats nothing.
+tool runs `queued`, as an [action](../../../architecture/core/actions.md#queuing-a-call) with an ID
+and an outcome, or `direct` in the turn, as its registered declaration sets and the decision point
+describes. A read runs direct, because a read retried after a crash repeats nothing.
 
 Every call runs the same steps on the host:
 

@@ -69,20 +69,22 @@ catch-up ([tasks](architecture/core/tasks.md),
 ## Policy
 
 Every action runs through one of nixie's tools. An action that needs your approval becomes a
-proposal while the model keeps working, and an approval is a checked action in the client, never a
-chat message ([0002](decisions/0002-approvals.md)). Proposals never block the conversation.
+proposal while the model keeps working, and an approval is a checked action in the client or a host
+command, never a chat message ([0002](decisions/0002-approvals.md)). Proposals never block the
+conversation.
 
-Rules in nixie's own format allow, ask or deny each tool call, in a fixed pipeline where no matching
-rule means ask ([0004](decisions/0004-rule-engine.md),
+Rules in nixie's own format allow, ask or deny each tool call, in a fixed pipeline where a call that
+no rule, place or consent settles asks ([0004](decisions/0004-rule-engine.md),
 [the policy decision point](architecture/policy/decision-point.md#the-stages)). Every tool declares
 its effects, and 5 effects always ask: spending money, widening rules or approvals, raising a
 budget, installing a package, and adding an origin to a vault entry. A bounded rule can lift a
 spend, and creating one always asks ([budgets](architecture/policy/budgets.md)). The target is 0
-prompts, and every prompt records its cause.
+prompts, and every policy prompt records its cause.
 
 The conversation counts as untrusted, because it reads outside content within minutes. A send to a
-destination that neither you nor a rule named asks first. Task runs and workers count as untrusted
-too, and a taint label per task run waits in GEO-2708
+destination that no place, reply, task definition, rule or consent of yours covers asks first. Task
+runs and workers count as untrusted too, so this check holds in every context, and
+[a taint label per task run](https://linear.app/zgeoff/issue/GEO-2708) waits in Linear
 ([0005](decisions/0005-untrusted-conversation.md)).
 
 An approval binds to one exact action and is used once. "Always allow" is one tap that also creates
@@ -91,9 +93,10 @@ consent checker confirms that your own message asked for an action, so a direct 
 covers runs without a prompt. Consent never overrides a deny rule, an ask rule or the always-ask
 set. A model gateway on the host enforces a hard spending stop
 ([0012](decisions/0012-spending-stop.md)), and rules are YAML in your definitions
-([rules](architecture/policy/rules.md)). The consent checker is the one model that can allow a call,
-and auto-mode, which would answer other asks that no rule settles, waits in GEO-251. Approvals for
-the always-ask set take a passkey check ([passkeys](architecture/policy/passkeys.md)).
+([rules](architecture/policy/rules.md)). At the decision point, the consent checker is the one model
+that can allow a call, and [auto-mode](https://linear.app/zgeoff/issue/GEO-251), which would answer
+other asks that no rule settles, waits in Linear. An approval in the client for the always-ask set
+takes a passkey check ([passkeys](architecture/policy/passkeys.md)).
 
 ## Memory
 

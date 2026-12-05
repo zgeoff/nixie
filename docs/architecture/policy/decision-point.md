@@ -12,18 +12,20 @@ declarations. For how a call reaches it, read [Tool calls](../connectors/tool-ca
 
 These parts wait in Linear:
 
-- auto-mode, which would answer some stage 5 and stage 9 asks: GEO-251, and GEO-2709 for free-text
-  replies.
-- a taint label per task run: GEO-2708.
-- a job-creating call decided on the effects of its job's tools: GEO-2957.
-- the `repeat` defect, a list of prompt defects, and an undo for a narrowing: GEO-2958.
+- auto-mode, which would answer some stage 5 and stage 9 asks:
+  [the auto-mode spike](https://linear.app/zgeoff/issue/GEO-251), and
+  [auto-mode on free-text replies](https://linear.app/zgeoff/issue/GEO-2709).
+- [a taint label per task run](https://linear.app/zgeoff/issue/GEO-2708).
+- [a job-creating call decided on the effects of its job's tools](https://linear.app/zgeoff/issue/GEO-2957).
+- [the `repeat` defect, a list of prompt defects, and an undo for a narrowing](https://linear.app/zgeoff/issue/GEO-2958).
 
 ## The stages
 
 The stages run in order, and the first that decides returns. Each stage that denies or asks on a
 match, stages 1 to 6, runs before any stage that can allow, so an allow never skips a check. Stage 9
 asks only for a call that no earlier stage decided. Each call reads the rules in force, the places
-of the directory and the tool declarations from the one snapshot it runs under.
+of the directory and the tool declarations from the one snapshot it runs under. For a tool that the
+snapshot holds no declaration for, the decision point reads the declaration in code.
 
 | Stage          | Decides when                                                                                                                                                                                                                          | Outcome |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -32,10 +34,10 @@ of the directory and the tool declarations from the one snapshot it runs under.
 | 3. Deny rules  | A deny rule matches, or a blocked place covers a destination                                                                                                                                                                          | Deny    |
 | 4. Always ask  | The tool spends with no lift that covers it, widens the policy, raises a budget, installs a package or adds an origin to a vault entry, or the call needs a fresh tap. A call whose prepare step sets `canLift` to false gets no lift | Ask     |
 | 5. Destination | A destination has no permission and no consent covers it                                                                                                                                                                              | Ask     |
-| 6. Ask rules   | An ask rule matches                                                                                                                                                                                                                   | Ask     |
-| 7. Allow rules | Every destination's place allows the call, or a rule matches                                                                                                                                                                          | Allow   |
-| 8. Consent     | The user asked for the call in typed words, and the checker agrees                                                                                                                                                                    | Allow   |
-|                | The call is a memory write that no earlier stage decided                                                                                                                                                                              | Gate    |
+| 6. Ask rules   | An ask rule matches, or a deny rule's condition errors                                                                                                                                                                                | Ask     |
+| 7. Allow rules | Every destination's place allows the call, or a rule matches, and a call to a tool that requires a destination has one                                                                                                                | Allow   |
+| 8. Consent     | The user asked for the call in typed words, the checker agrees, and a call to a tool that requires a destination has one                                                                                                              | Allow   |
+|                | The call is a memory write, other than `memory.retopic`, that no earlier stage decided                                                                                                                                                | Gate    |
 | 9. No rule     | Nothing else decided                                                                                                                                                                                                                  | Ask     |
 
 A call that declares `memory_write` skips the checker of stage 8 and the ask of stage 9: it gets the
@@ -47,24 +49,24 @@ and the subset its caller passed for a worker. A tool that the registry knows bu
 given is therefore denied, even though the model can name it.
 
 The tool list gives each connector tool the connections it may use, and stage 2 denies a call whose
-connection is missing from them. The tool endpoint resolves each connector call to one connection
-before stage 1, so a rule can check `connection` on any call. Stage 2 also denies a call that
-defines a job whose tool list pins a connection that the caller may not use for that tool, so a job
-never holds more than the task run that made it.
+connection is missing from them. For a connector tool that resolves its connection, the tool
+endpoint resolves the call to one connection before stage 1, so a rule can check `connection`. Stage
+2 also denies a call that defines a job whose tool list pins a connection outside the caller's own
+pins for that tool.
 
 A denied call returns a sentence to the model as the tool result, and no prompt reaches the user. A
 deny rule's sentence names the rule's ID and revision and renders the rule, so the model can take
 another path. Stages 1 and 2 and a blocked place return their own sentence. Before each attempt of a
-queued action, the action runs through the decision point again, as
-[policy before each attempt](../core/actions.md#policy-before-each-attempt) describes.
+queued action whose stored call nixie can still read, the action runs through the decision point
+again, as [policy before each attempt](../core/actions.md#policy-before-each-attempt) describes.
 
 A rule matches on the call's effects: the tool's declared effects, joined with any that its prepare
 step adds for that call, as [effects and declarations](#effects-and-declarations) describes. A rule
-can also check arguments, a context, a source of content or a `cel` condition. At stages 3, 6 and 7,
-a rule's condition evaluates only after its other fields match. A condition that errors makes a deny
-rule ask with the cause `condition_error`, makes an ask rule catch the call, and makes an allow rule
-cover nothing, as [rule conditions](rule-conditions.md#evaluating-a-condition) describes. When
-several rules of one outcome match, the first by rule ID decides, and the decision names the others.
+can also check arguments, a context, a source of content or a `cel` condition, which
+[rule conditions](rule-conditions.md#evaluating-a-condition) covers. When several rules of one
+outcome match, the first by rule ID decides, and the decision names the others. At stage 6 a deny
+rule whose condition errored outranks every ask rule, and the decision names the other rules of both
+kinds.
 
 ## Memory writes
 
@@ -114,9 +116,11 @@ it:
    gives the destination its permission and nothing more. An entry at `read` also allows a call that
    only reads or fetches, at stage 7.
 2. `reading`: the call only reads or fetches, and no entry covers the destination.
-3. `reply_target`: the destination is the sender of a message, or the organizer of a calendar event,
-   that nixie read through a connector, and the call replies or responds to it. The tool resolves
-   the target from the message or event ID, never from text the model wrote.
+3. `reply_target`: the tool's prepare step marked the destination as the reply target of a message
+   or event that nixie read, resolved from its ID, never from text the model wrote. Each connector
+   sets which sender or organizer counts, as [mailbox](../core/mailbox.md),
+   [Gmail tools](../connectors/gmail-tools.md) and
+   [Calendar and Drive tools](../connectors/calendar-drive-tools.md) describe.
 4. `task`: the task definition whose task run makes the call names the destination.
 5. `rule`: an allow rule that matches the call names the destination.
 
@@ -148,13 +152,15 @@ read.
 Consent has two parts. The code check runs first and needs no model: every destination appears word
 for word in text the user typed, lies inside a place that the user's typed text names, or lies
 inside the one place whose name the user typed as a word of its own: "Sam" is no part of "Samson". A
-pasted or dropped span never counts. The checker, a model, then answers asserted, not asserted or
-unsure. It sees the user's message with each span the user did not type marked by its source, and
-the call as its tool, effects, destinations and arguments. It never sees a tool result. A failure of
-the checker counts as unreachable.
+pasted or dropped span never counts. When the code check passes on a message that counts, the
+checker, a model, answers asserted, not asserted or unsure. It sees the user's message with each
+span the user did not type marked by its source, and the call as its tool, effects, destinations and
+arguments. It never sees a tool result. A failure of the checker counts as unreachable. With no
+message that counts, or a failed code check, the checker never runs.
 
-A call with no destination, such as turning on a light, rests on the checker alone. A call to a tool
-that declares `requiresDestination` gets no consent when it has no destination.
+A call with no destination, such as turning on a light, passes the code check and rests on the
+checker. A call to a tool that declares `requiresDestination` gets no consent when it has no
+destination.
 
 - The turn's message counts with no age limit. A message the task passed on counts when the user
   typed it within `policy.consent.link_max_age` hours, 24 by default.
@@ -225,19 +231,22 @@ decide on this call. Try again later."
 
 ## The decision record
 
-The `tool_called` record of each call holds its decision, from `decisionSchema` in `modules/log`:
+The `tool_called` record of a call that reached the decision point holds its decision, in the shape
+of `decisionSchema` in `modules/log`. A call that the tool endpoint refused earlier, such as at
+input resolution or in its prepare step, has a record with no decision. The decision holds:
 
 - the outcome and the stage, and the deciding rule's ID and revision, or none;
 - for an ask, its cause, and a defect when it has one;
-- the other rules of the same outcome that matched, and each condition that errored;
-- for stage 5, each destination and the permission that covered it, or none;
+- the other rules that matched, and each condition that errored;
+- the permission that covered each destination, or none, in the order of the call's destinations;
 - the places that allowed the call at stage 7, and the lift that covered a spend;
 - the consent code check, the checker's answer and the messages it read;
 - for a fault, whether the decision threw or timed out;
 - the inputs a replay needs, such as the tool list, the context, the connection scope, the sources
-  and the effects after the prepare step.
+  and the effects that the prepare step added.
 
-The decision carries the snapshot hash of the definitions in force, as
+The destinations themselves sit in the record's erasable fields, so a forget can remove them. The
+record's envelope carries the snapshot hash of the definitions in force, as
 [the snapshot hash](../core/definitions.md#the-snapshot-hash) defines.
 
 ## Replay
@@ -256,40 +265,45 @@ amount or free text, and the source of content of each field of the tool's resul
 
 `effectNames` in `modules/policy` lists the effects, and rules match on them:
 
-| Effect               | The tool                                                                     |
-| -------------------- | ---------------------------------------------------------------------------- |
-| `read`               | Reads the user's data or nixie's own state                                   |
-| `fetch`              | Reads outside content, such as a web page or search results                  |
-| `note`               | Writes inside nixie, such as a note or a message to the user                 |
-| `memory_write`       | Creates, edits or retires a memory item                                      |
-| `write`              | Changes data in the user's outside service that the service can restore      |
-| `delete`             | Removes data for good, in an outside service or in nixie's own records       |
-| `send`               | Reaches a person or service other than the user                              |
-| `spend`              | Spends money                                                                 |
-| `sign_in`            | Fills a vault entry's password into a sign-in page                           |
-| `account_origin`     | Adds an origin to a vault entry                                              |
-| `account_create`     | Signs the assistant up for an account                                        |
-| `schedule`           | Creates or changes a job                                                     |
-| `code_run`           | Runs code in a fresh sandbox with no network and no grant                    |
-| `computer_run`       | Runs a command in the assistant's computer                                   |
-| `computer_take_back` | Takes the computer back while the user holds it                              |
-| `coding_start`       | Starts a coding session outside nixie, which nixie does not see call by call |
-| `device`             | Acts on a physical device, such as a light or a lock                         |
-| `install_package`    | Downloads an npm package that a page in a device region can load             |
-| `policy_widen`       | Adds or loosens an allow rule, removes a deny or ask rule, or adds a lift    |
-| `policy_narrow`      | Removes or tightens an allow rule, or adds a deny or ask rule                |
-| `budget_raise`       | Raises a budget                                                              |
-| `budget_lower`       | Lowers a budget                                                              |
-| `export`             | Writes decrypted personal data out of nixie to a place the user picks        |
+| Effect               | The tool                                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------- |
+| `read`               | Reads the user's data or nixie's own state                                                                |
+| `fetch`              | Reads outside content or calls an outside service, such as a web page, search results or a drawn image    |
+| `note`               | Writes inside nixie, such as a note or a message to the user, or reads a file on the assistant's computer |
+| `memory_write`       | Creates, edits, retires or pins a memory item                                                             |
+| `write`              | Changes data that can be restored, in the user's outside service or in nixie, such as a mail wake rule    |
+| `delete`             | Removes data for good, in an outside service or in nixie's own records                                    |
+| `send`               | Reaches a person or service other than the user, such as a mail or a click that submits a page            |
+| `spend`              | Spends the user's money with a merchant                                                                   |
+| `sign_in`            | Fills a vault entry's password into a site, or changes it there                                           |
+| `account_origin`     | Adds an origin to a vault entry                                                                           |
+| `account_create`     | Signs the assistant up for an account                                                                     |
+| `schedule`           | Creates, changes or removes a job or a wake rule                                                          |
+| `code_run`           | Runs code in a fresh sandbox with no network and no grant                                                 |
+| `computer_run`       | Runs a command in the assistant's computer                                                                |
+| `computer_take_back` | Takes the computer back while the user holds it                                                           |
+| `coding_start`       | Starts, joins or stops a coding session outside nixie, which nixie does not see call by call              |
+| `device`             | Acts on a physical device. Rules can name it, and no tool declares it                                     |
+| `install_package`    | Downloads an npm package that a page in a device region can load                                          |
+| `policy_widen`       | Adds or loosens an allow rule, removes a deny or ask rule, adds a lift, or raises a place's trust         |
+| `policy_narrow`      | Removes or tightens an allow rule, adds a deny or ask rule, or lowers a place's trust                     |
+| `budget_raise`       | Raises a budget. Rules can name it, and no tool declares it                                               |
+| `budget_lower`       | Lowers a budget. Rules can name it, and no tool declares it                                               |
+| `export`             | Writes decrypted personal data out of nixie to a place the user picks                                     |
 
-A tool's declaration fixes its effects. A tool whose effects differ by an input field registers a
-variant per value, each with its own declaration and a rule name of its own, such as
-`task.start/sandbox`. A tool's prepare step can add effects to one call, as the browser's act tool
-adds `send` to anything but a plain link.
+A tool's declaration fixes its effects. A tool can register variants, each with its own declaration
+and a rule name of its own: `task.start` starts the deployment's default runner and matches rules as
+`task.start/<runner>`. A tool's prepare step can add effects to one call, as the browser's click
+adds `send` unless it follows a plain link.
+
+The registered declaration also sets whether the tool runs queued, as an action, or direct in the
+turn: a tool whose declared effects include a queued effect, such as `delete`, runs queued. A tool
+whose prepare step adds the queued effect, such as the browser's click, registers as queued and
+declares only its reading effects. An effect that a prepare step or an `effects/` override adds
+changes the decision and never the execution mode.
 
 The `delete` effect covers a removal for good: a file or an account at an outside service, or a
-record of nixie's own that [`forget.message`](../channels/api.md#the-forgetmessage-tool) erases. A
-tool that declares it runs queued, as an action.
+record of nixie's own that [`forget.message`](../channels/api.md#the-forgetmessage-tool) erases.
 
 A definitions repository can change a tool's effects with a file in `effects/`, from format 4 on:
 
@@ -329,11 +343,12 @@ lane runs it on every pull request, beside the day-grant and proposed-rule scena
 
 ## Change the decision point
 
-- **Add a tool.** Declare its effects, its destinations, its amount argument, its free-text
-  arguments and the source of each result field. Stage 1 denies a tool with no effect declaration.
+- **Add a tool.** Write its effect declaration as
+  [a tool definition](../connectors/tool-calls.md#a-tool-definition) describes. Stage 1 denies a
+  tool with no effect declaration.
 - **Add an effect.** Add it to `effectNames` and to the effects table above. Decide whether it joins
-  `alwaysAskEffects`, and whether a place at `act` may allow it. Write each starter rule that must
-  match it.
+  `alwaysAskEffects`, whether it runs queued, and whether a place at `act` may allow it. Write each
+  starter rule that must match it.
 - **Add or change a starter rule.** Follow [rules](rules.md) for its format, its evaluation and the
   widening check. Then run the scripted scenarios.
 - **Change the stages.** Keep each stage that denies or asks on a match before any stage that can
