@@ -118,8 +118,8 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the pa
   by-hand run of the whole lane at the PR's head commit in an [imp](docs/glossary.md), whose output
   an agent posts as a comment, following the
   [SDK contract suite runbook](docs/runbooks/sdk-contract-suite.md). The job in
-  `.github/workflows/sdk-contract.yml` runs the lane through OpenRouter on such a PR, and the 3
-  tests in the 2 files that need an imp broker skip there. On a fork's PR, which gets no secret, the
+  `.github/workflows/sdk-contract.yml` runs the lane through OpenRouter on such a PR, and the 5
+  tests in the 3 files that need an imp broker skip there. On a fork's PR, which gets no secret, the
   job passes with a warning and runs nothing, so only the by-hand run counts. The check is optional:
   never add it to the required checks. Renovate labels such a PR `agent-sdk` and never merges it.
 - **Plans.** Put a plan for work about to be built in its Linear issue or its PR, never in `docs/`.

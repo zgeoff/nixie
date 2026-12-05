@@ -6,7 +6,7 @@ one behaviour that nixie relies on.
 
 On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, nixie's own
 [`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the `test:model-api` lane and
-posts the result as the `sdk-contract` check. The 3 tests in the 2 files that need an imp broker
+posts the result as the `sdk-contract` check. The 5 tests in the 3 files that need an imp broker
 skip there, so run the whole lane by hand in an imp on the same pull request, as
 [Run the suite by hand](#run-the-suite-by-hand) says. Merge the pull request only after both runs
 pass, as the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires. Read the check of the
@@ -29,13 +29,16 @@ pass as no result: only the by-hand run counts. Run the whole lane by hand, as
 [Run the suite by hand](#run-the-suite-by-hand) says, and read the fork's diff first, as that
 section asks.
 
-The job leaves `NIXIE_SDK_CONTRACT_BROKER` unset, so the 3 tests in these 2 files skip:
+The job leaves `NIXIE_SDK_CONTRACT_BROKER` unset, so the 5 tests in these 3 files skip:
 
 - The 2 tests of the `model-grant` probe, one per header, drop every `ANTHROPIC_*` variable and send
   only the grant's placeholder credential. OpenRouter refuses that placeholder, which only an imp
   broker replaces.
 - The pinned-memory test in `guests/conversation/src/memory-index/` names its model by an Anthropic
   ID, which OpenRouter does not take.
+- 2 tests of the `tool-output` probe send a result that only the API's `count_tokens` endpoint puts
+  past the CLI's token limit. OpenRouter lacks that endpoint, and without it the CLI guesses 4
+  characters a token, so neither result reaches the limit.
 
 The job runs Claude Haiku through OpenRouter, on its Anthropic Messages endpoint
 `https://openrouter.ai/api`, with the model `anthropic/claude-haiku-5.5@preset/sdk-contract`.
@@ -75,10 +78,11 @@ Each probe starts the Claude Code CLI that the SDK runs, with an empty config di
 it the credential from `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`. Inside an imp, any non-empty
 value works, because the broker replaces it.
 
-Set `NIXIE_SDK_CONTRACT_BROKER=1` only inside an imp. It turns on the `model-grant` probe and the
-pinned-memory test, which fail without a broker. The `model-grant` probe drops the credential you
-set, and sends only a placeholder, which only a broker replaces. A local Claude Code login never
-reaches the probes either, because each probe starts the CLI with an empty config directory.
+Set `NIXIE_SDK_CONTRACT_BROKER=1` only inside an imp. It turns on the 5 tests that the
+[sdk-contract job](#the-sdk-contract-job) skips, which fail without a broker. The `model-grant`
+probe drops the credential you set, and sends only a placeholder, which only a broker replaces. A
+local Claude Code login never reaches the probes either, because each probe starts the CLI with an
+empty config directory.
 
 ## Run the suite by hand
 
@@ -108,7 +112,7 @@ credential:
    bun install
    ```
 
-3. Run the whole `test:model-api` lane, the 3 broker tests included, with a placeholder credential:
+3. Run the whole `test:model-api` lane, the 5 broker tests included, with a placeholder credential:
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
@@ -138,7 +142,7 @@ variable set, it runs Haiku 5.5 on the default endpoint.
 
 1. In an imp, read the model's credential from the `nixie` vault item `openrouter-test`, field
    `credential`, into the sandbox's secret for the model host. Never print it.
-2. Run the `test:model-api` lane on the model, except the 3 broker tests:
+2. Run the `test:model-api` lane on the model, except the 5 broker tests:
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
@@ -147,8 +151,8 @@ variable set, it runs Haiku 5.5 on the default endpoint.
    ```
 
    `<model>` is the model ID the aggregator takes, and `<base_url>` is the aggregator's Anthropic
-   Messages base URL. Leave `NIXIE_SDK_CONTRACT_BROKER` unset, so the 3 broker tests skip: each
-   names a Claude model by its Anthropic ID, which an aggregator refuses.
+   Messages base URL. Leave `NIXIE_SDK_CONTRACT_BROKER` unset, so the 5 broker tests skip.
+   [The sdk-contract job](#the-sdk-contract-job) gives what each needs that OpenRouter lacks.
 
 3. Read the output. Each failing probe names a behaviour that can break on that model, which the
    [list of probes](../architecture/core/sdk-contract-suite.md#the-probes) describes.
