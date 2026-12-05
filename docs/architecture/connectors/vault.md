@@ -131,6 +131,11 @@ that writes the entry or changes it, so a card never exists without a budget. A 
 `vault.reveal` of a card returns `{ number, expiry, code }` after a fresh tap from a full session. A
 locked card works as any locked entry, because the lock seals the same secret.
 
+`wallet.pay` fills a card into a checkout through the same broker and the same credential store as a
+sign-in, as [paying](wallet.md#paying) says. The scan of the fill's requests leaves the card's
+number out when the request goes to the checkout's origin or to one of the card's payment frames,
+and refuses a request that holds the number anywhere else.
+
 The vault holds no card hooks until [the wallet](wallet.md) binds them with `bindCards`. While the
 wallet is off, the vault keeps each card entry it holds, and `vault.list` still lists it by its kind
 and label with no budget. Every other call on a card refuses while the wallet is off:
@@ -221,10 +226,10 @@ in any other call holds no key and reads nothing. Nothing writes either to disk 
 
 ### Approving a call on a locked entry
 
-An `account.sign_in` or `account.rotate` on a locked entry writes a card that always asks: it offers
-no "always allow", and an allow decision still asks. The vault adds its check to the list of
-fresh-tap checks that the proposals module keeps, so no core module names the vault. For a row that
-the check matches:
+An `account.sign_in`, an `account.rotate` or a [`wallet.pay`](wallet.md#paying) on a locked entry
+writes a card that always asks: it offers no "always allow", and an allow decision still asks. The
+vault adds its check to the list of fresh-tap checks that the proposals module keeps, so no core
+module names the vault. For a row that the check matches:
 
 - No passkey window covers the answer, so `approvals.answerProposal` takes a passkey every time.
 - `approvals.answerProposals` refuses the row with `PASSKEY_REQUIRED`, and the host's route refuses
@@ -361,6 +366,10 @@ section needs a `computer` section.
 | `account.add_origin` | `account_origin` | queued | adds the origin of the tab to an entry                                  |
 | `account.sign_up`    | `account_create` | queued | makes a password and a new entry, and fills the page's sign-up form     |
 | `account.rotate`     | `sign_in`        | queued | fills a change-password or reset page with a new password               |
+
+`account.inspect` takes a `tab`, and `kind` set to `password`, the default, or `card`. A card look
+reports the card fields that [`wallet.pay`](wallet.md#paying) would fill on a checkout, and takes
+the `card` it names to count that card's payment frames as allowed.
 
 `account.sign_in` takes a `tab`, an `account` and a `submit` element of the tab's latest snapshot.
 It returns the page after the submit and a `status`:
