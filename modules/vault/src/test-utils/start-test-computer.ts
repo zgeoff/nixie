@@ -11,6 +11,9 @@ export interface TestGuestState {
   url: string;
   fillReply: ComputerReply;
 
+  // the total that the page shows, as `8.00 EUR`, or null for a page that shows none
+  pageTotal: string | null;
+
   // the reply to an inspect request, which asks for a page dump; null answers with the fill reply
   inspectReply: ComputerReply | null;
 
@@ -33,9 +36,10 @@ export interface TestGuestState {
 export async function startTestComputer(
   log: ComputerToolOptions['log'],
   initial: Pick<TestGuestState, 'origin' | 'url' | 'fillReply'> &
-    Partial<Pick<TestGuestState, 'inspectReply' | 'answerFill'>>,
+    Partial<Pick<TestGuestState, 'inspectReply' | 'answerFill' | 'pageTotal'>>,
 ) {
   const state: TestGuestState = {
+    pageTotal: null,
     inspectReply: null,
     answerFill: null,
     ...initial,
@@ -107,6 +111,10 @@ export async function startTestComputer(
 async function answer(state: TestGuestState, request: ComputerRequest): Promise<ComputerReply> {
   if (request.op === 'origin') {
     return { kind: 'origin', ok: true, origin: state.origin, url: state.url };
+  }
+
+  if (request.op === 'total') {
+    return { kind: 'total', ok: true, pageTotal: state.pageTotal };
   }
 
   if (request.op === 'clearSite') {

@@ -207,13 +207,16 @@ An attempt runs in three stages, each committed under the action's lease:
 A claim that finds an attempt started with no result recorded marks the action unknown and calls no
 provider, and [reconciliation](#reconciling-an-unknown-outcome) takes it from there. The call may
 have reached the provider before the crash, so a second attempt could repeat it. The restart sweep
-does the same for every such action before any runner starts. A runner claims no action of a paused
-or closed [task](./tasks.md#pause-stop-and-close) before its first attempt, so a pause holds the
-task's queued actions, and an action with a started attempt runs on to its outcome. An action that a
-runner's end hook queued is never held, because it is the task's last act, such as the stop of a
-coding session after the task stopped and then closed. A claimed action whose tool has no connector
-(a tool that runs inside the turn has none, and its action is not claimed), or whose arguments are
-gone because their key was forgotten, fails without an attempt.
+marks every such action unknown the same way before any runner starts. When a feature that moves
+money says that such an attempt never reached its provider, the claim or the sweep fails the action
+instead of marking it unknown, and the action gives its charge back.
+
+A runner claims no action of a paused or closed [task](./tasks.md#pause-stop-and-close) before its
+first attempt, so a pause holds the task's queued actions, and an action with a started attempt runs
+on to its outcome. An action that a runner's end hook queued is never held, because it is the task's
+last act, such as the stop of a coding session after the task stopped and then closed. A claimed
+action whose tool has no connector (a tool that runs inside the turn has none, and its action is not
+claimed), or whose arguments are gone because their key was forgotten, fails without an attempt.
 
 Pausing nixie as a whole bars attempts too. The attempt start checks, in the transaction that would
 record it, whether nixie is paused and the action's task is not on the exemption list. If so, it
@@ -229,6 +232,9 @@ The connector's reply picks the outcome:
 | A refusal that cannot clear          | failed  | Yes                           |
 | A refusal that can clear             | pending | No                            |
 | An ambiguous reply, or a thrown call | unknown | Only when it goes to the user |
+
+[Reconciling an unknown outcome](#reconciling-an-unknown-outcome) says when an unknown outcome goes
+to the user.
 
 A thrown call counts as ambiguous, because a timeout or a dropped connection may have come after the
 provider acted.
@@ -258,20 +264,32 @@ A connector declares how an unknown outcome can be settled, and each declaration
 | `none`            | Bring the outcome to the user.                                           |
 
 A check answers found, not found or inconclusive. Found settles the action as done with the check's
-result. Not found schedules a retry, unless the connector declares `onNotFound: 'ask'`. Inconclusive
-goes to the user. The third unknown outcome in a row goes to the user whatever the connector
-declares, because three in a row point at a fault at the provider that another attempt will not
-clear. A key the provider no longer keeps goes to the user too. Each check writes a record of its
-answer.
+result. Not found schedules a retry, unless the connector declares `onNotFound: 'ask'`, which sends
+it to the user. Inconclusive goes to the user. The third unknown outcome in a row goes to the user
+whatever the connector declares, because three in a row point at a fault at the provider that
+another attempt will not clear. A key the provider no longer keeps goes to the user too. Each check
+writes its answer in an `action.reconcile_checked` record.
 
 An outcome that goes to the user is an `unknown` outcome record that names the reason, and the
-approvals digest lists it before every other group, oldest first. The user answers with one of 3
+approvals digest lists it before every other group, oldest first. The user answers with one of 4
 choices, each recorded with the identity that gave it:
 
 - It happened settles the action as done with no connector result.
-- Drop fails the action with `dropped`.
+- It did not happen fails the action with `didnt_happen`. The digest offers it for an action that
+  spends, and of the 4 answers, only this one gives a lift's charge back.
+- Drop fails the action with `dropped`, and keeps the charge of a spend, because the money may have
+  left.
 - Retry returns the action to pending under the same ID. A retry of an action that always asks or
   lifts needs a [passkey](../policy/passkeys.md), because it may send again.
+
+A feature that moves money adds a settler to a list that core keeps, once its part starts, so no
+core module names the feature. The server empties the list when it starts. A settler can:
+
+- say that an attempt with no result never reached its provider, so a claim or the restart sweep
+  fails the action with `attempt_without_result` and gives its charge back instead of asking the
+  user;
+- refuse a retry, so the digest leaves the choice out and the answer is refused as not allowed;
+- write what an answer of "it happened" or "drop" leaves behind, in the answer's own transaction.
 
 A forgotten argument key leaves the item listed with no fields.
 

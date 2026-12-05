@@ -7,6 +7,7 @@ import { queueTestAction } from '../test-utils/queue-test-action';
 import { runStalledAttempt } from '../test-utils/run-stalled-attempt';
 import { startTestActions } from '../test-utils/start-test-actions';
 import type { ActionsTables } from '../types';
+import { actionSettlers } from './action-settlers';
 import { writeUnknownOutcomes } from './write-unknown-outcomes';
 
 async function setupTest() {
@@ -216,4 +217,41 @@ test('it leaves an action with no open attempt as it was', async () => {
   });
 
   expect(outcomes).toHaveLength(1);
+});
+
+test('it fails an action whose attempt a settler says never reached its provider', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  await queueTestAction(ctx.context, {
+    step,
+    tool: 'test.send',
+    actionHash: 'sha256:send-1',
+    arguments: { to: 'team' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  await runStalledAttempt(ctx);
+
+  actionSettlers.add('test', {
+    probeNotReached: () => Promise.resolve(true),
+    probeRetryRefused: () => Promise.resolve(false),
+    writeAnswered: () => Promise.resolve(),
+  });
+
+  onTestFinished(() => {
+    actionSettlers.clear();
+  });
+
+  const next = await startNextTestWriter(ctx);
+
+  await writeUnknownOutcomes(next.context);
+
+  const after = await next.writer.db
+    .$extendTables<ActionsTables>()
+    .selectFrom('actions')
+    .select(['status', 'reason'])
+    .executeTakeFirstOrThrow();
+
+  expect(after).toStrictEqual({ status: 'failed', reason: 'attempt_without_result' });
 });

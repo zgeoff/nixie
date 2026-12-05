@@ -24,7 +24,6 @@ what is still to build.
 | Forgetting      | [one way to forget](erasure.md)                          |
 | Model harnesses | [the turn-input log](turn-input-log.md)                  |
 | Devices         | [the camera, the speaker and the microphone](devices.md) |
-| Accounts        | [the wallet](wallet.md)                                  |
 
 Work that no design covers, such as the port rules and the voice and typing design sessions, lives
 in its Linear issue alone and has no row here. The decision records these designs follow are in

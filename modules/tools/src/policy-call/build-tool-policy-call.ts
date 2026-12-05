@@ -41,6 +41,9 @@ export interface ToolPolicyFacts {
 
   // false for a call that no lift may pass
   readonly canLift?: boolean;
+
+  // the only budget a lift may name for the call
+  readonly liftBudget?: string;
 }
 
 export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): PolicyCall {
@@ -64,5 +67,6 @@ export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): Polic
     ...(facts.entryGroup === undefined ? {} : { entryGroup: facts.entryGroup }),
     ...(facts.alwaysAsk === true ? { alwaysAsk: true } : {}),
     ...(facts.canLift === false ? { canLift: false } : {}),
+    ...(facts.liftBudget === undefined ? {} : { liftBudget: facts.liftBudget }),
   };
 }

@@ -31,7 +31,12 @@ const reasons = {
   not_found_ask: 'The check found nothing, and the provider may be slow to show it.',
 } as const;
 
-const labels = { happened: 'It happened', retry: 'Retry', drop: 'Drop' } as const;
+const labels = {
+  happened: 'It happened',
+  didnt_happen: 'It did not happen',
+  retry: 'Retry',
+  drop: 'Drop',
+} as const;
 
 // The question about an action that may or may not have happened. Retry warns that it may send
 // twice, and asks for the passkey first when the action always asks or lifts.
@@ -86,7 +91,13 @@ export function UnknownOutcomeCard(props: UnknownOutcomeCardProps): ReactNode {
           ))}
         </ul>
       )}
-      <p>Retry may send it twice.</p>
+      {props.item.choices.includes('retry') ? <p>Retry may send it twice.</p> : null}
+      {props.item.choices.includes('didnt_happen') ? (
+        <p>
+          It did not happen gives the charge back to the budget. It happened and Drop keep the
+          charge, because the money may have left.
+        </p>
+      ) : null}
       <div className={buttons}>
         {props.item.choices.map((choice) => (
           <button

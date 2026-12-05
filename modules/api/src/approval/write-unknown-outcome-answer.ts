@@ -1,4 +1,4 @@
-import { readUnknownWaiting, writeUnknownAnswer } from '@heynixie/actions';
+import { probeRetryRefused, readUnknownWaiting, writeUnknownAnswer } from '@heynixie/actions';
 import type { UnknownChoice } from '@heynixie/actions';
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { AnswerRefusal } from '@heynixie/proposals';
@@ -54,7 +54,7 @@ const procedure = 'approvals.answerUnknownOutcome';
 
 const storedSchema = z.object({
   actionID: z.string(),
-  choice: z.enum(['happened', 'retry', 'drop']),
+  choice: z.enum(['happened', 'retry', 'drop', 'didnt_happen']),
 });
 
 function runUnknownOutcomeAnswer(
@@ -91,6 +91,13 @@ function runUnknownOutcomeAnswer(
 
       if (riskClass === null) {
         return { status: 'not_allowed', reason: 'not_waiting' };
+      }
+
+      // a retry of an attempt that may have reached its provider would send again, so it is refused
+      const isRefused = await probeRetryRefused(context.log, tx, answer.actionID);
+
+      if (answer.choice === 'retry' && isRefused) {
+        return { status: 'not_allowed', reason: 'retry_refused' };
       }
 
       // a retry that reads a secret that only a fresh tap opens takes that tap, and not the retry's own

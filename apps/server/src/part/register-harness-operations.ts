@@ -161,6 +161,28 @@ export function registerHarnessOperations(
     return added.account;
   });
 
+  // A card in the vault, which the vault page adds only after a passkey tap. It returns the card's
+  // short ID, which the journey's scripted model names.
+  link.registerOperation('addVaultCard', schemas.addVaultCard, async (card) => {
+    if (parts.vault === null) {
+      throw new Error('the config sets no vault section, so the test build has no vault');
+    }
+
+    const added = await parts.vault.addCard({
+      label: card.label,
+      currency: null,
+      secret: { number: card.number, expiry: card.expiry, code: card.code },
+      frameOrigins: [],
+      group: undefined,
+      monthlyBudget: undefined,
+      guard: () => Promise.resolve(true),
+    });
+
+    invariant(added.kind === 'added', 'the harness card was not added');
+
+    return added.account;
+  });
+
   // The owner's approval of each pending account.sign_in, account.sign_up and account.rotate call,
   // which a journey cannot give with a passkey: the action queue then runs the call as it runs any
   // approved call.

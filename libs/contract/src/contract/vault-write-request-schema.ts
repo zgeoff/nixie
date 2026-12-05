@@ -40,7 +40,7 @@ const currencySchema = z
     'a currency is an ISO 4217 code, such as AUD',
   );
 
-// A card has no origins, no username and no password, as the wallet design sets out. The vault
+// A card has no origins, no username and no password, as the card entries of the vault say. The vault
 // refuses it while nixie has no wallet.
 const vaultCardAddSchema = z.object({
   kind: z.literal('card'),

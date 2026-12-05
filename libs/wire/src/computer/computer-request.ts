@@ -86,11 +86,16 @@ const originSchema = z.strictObject({ op: z.literal('origin'), tab: z.string() }
 const inspectSchema = z.strictObject({
   op: z.literal('inspect'),
   tab: z.string(),
-  kind: z.enum(['password']),
+  kind: z.enum(['password', 'card']),
+
+  // for a card look: the origins of the payment frames the card allows; empty for a password look
+  frameOrigins: stringListSchema,
 
   // true asks for the page dump of the tab beside the report
   isDump: z.boolean(),
 });
+
+export const cardFillRoles = ['card_number', 'card_expiry', 'card_code'] as const;
 
 export const fillRoles = [
   'username',
@@ -98,6 +103,7 @@ export const fillRoles = [
   'password',
   'current_password',
   'new_password',
+  ...cardFillRoles,
 ] as const;
 
 export const fillRoleSchema = z.enum(fillRoles);
@@ -113,8 +119,19 @@ const fillRequestSchema = z.strictObject({
   expectOrigin: z.string(),
   expectURL: z.string(),
   fields: z.array(fillValueSchema),
-  submit: z.strictObject({ element: z.string() }),
+
+  // the origins of the payment frames that a card fill may type into, besides the page's own; empty
+  // for a fill that holds no card part
+  frameOrigins: stringListSchema,
+
+  // expectTotal is the total the approval bound, which the guest compares with the page's total
+  // just before the click; null clicks with no total check
+  submit: z.strictObject({ element: z.string(), expectTotal: z.string().nullable() }),
 });
+
+// Reads the checkout's total and currency from the page, as `8.00 EUR`, or null when the page
+// shows none or shows one that names no single currency
+const totalSchema = z.strictObject({ op: z.literal('total'), tab: z.string() });
 
 // The window a screen act binds to. tab is the guest's own tab ID, and url the page that tab holds.
 export const screenBindingSchema = z.strictObject({
@@ -208,6 +225,7 @@ export const computerRequestSchema = z.discriminatedUnion('op', [
   takeoverEndSchema,
   actRequestSchema,
   originSchema,
+  totalSchema,
   inspectSchema,
   fillRequestSchema,
   clearSiteSchema,

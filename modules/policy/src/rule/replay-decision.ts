@@ -53,6 +53,7 @@ export function replayDecision(
     ...(inputs.entryGroup === undefined ? {} : { entryGroup: inputs.entryGroup }),
     ...(inputs.alwaysAsk === true ? { alwaysAsk: true } : {}),
     ...(inputs.canLift === false ? { canLift: false } : {}),
+    ...(inputs.liftBudget === undefined ? {} : { liftBudget: inputs.liftBudget }),
     at: record.at,
     ...(inputs.effects === undefined ? {} : { effects: inputs.effects.filter(isEffect) }),
     turnMessageSequence: inputs.turnMessageSequence,

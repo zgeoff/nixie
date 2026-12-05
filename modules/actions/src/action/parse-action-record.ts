@@ -166,7 +166,7 @@ const actionRecordParsers: ReadonlyMap<string, Parser> = new Map<string, Parser>
     (getField) => ({
       kind: 'action.unknown_answered',
       actionID: toString(getField('actionID')),
-      choice: toEnum(getField('choice'), ['happened', 'retry', 'drop']),
+      choice: toEnum(getField('choice'), ['happened', 'retry', 'drop', 'didnt_happen']),
       nextAttemptAt: toOptionalNumber(getField('nextAttemptAt')),
     }),
   ],
@@ -294,4 +294,5 @@ const outcomeReasons: readonly OutcomeReason[] = [
   'lapsed',
   'destinations_changed',
   'dropped',
+  'didnt_happen',
 ];

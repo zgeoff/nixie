@@ -1,14 +1,16 @@
 import type { Admission } from '@heynixie/actions';
 import type { ComputerTools } from '@heynixie/connectors/computer';
-import { computerToolNames, legacyComputerToolNames } from '@heynixie/connectors/computer';
+import {
+  computerToolNames,
+  legacyComputerToolNames,
+  takeoverGuardedTools,
+} from '@heynixie/connectors/computer';
 import type { ActionsWithForget } from '../forget/add-log-forget';
 
 type ComputerActionsTarget = Pick<ActionsWithForget, 'connectors'>;
 
 type ComputerHold = Pick<ActionsWithForget, 'readHeldToolPrefixes' | 'admitTool'>;
 
-// the tools that drive the computer: its own, and the account tools that fill a page in its browser
-const takeoverHeldPrefixes = ['computer.', 'account.'];
 const noAdmission: Admission = { run: (work) => work(), release: () => {} };
 
 // The queued computer tools need the browser and the shell, which the other actions' tests have no
@@ -28,9 +30,9 @@ export function addComputerConnector<Actions extends ComputerActionsTarget>(
 
   return {
     ...actions,
-    readHeldToolPrefixes: () => (computer.takeover.isHeld() ? takeoverHeldPrefixes : []),
+    readHeldToolPrefixes: () => (computer.takeover.isHeld() ? collectGuardedPrefixes() : []),
     admitTool: (tool) =>
-      takeoverHeldPrefixes.some((prefix) => tool.startsWith(prefix))
+      collectGuardedPrefixes().some((prefix) => tool.startsWith(prefix))
         ? computer.takeover.admit()
         : noAdmission,
     connectors: new Map([
@@ -38,4 +40,11 @@ export function addComputerConnector<Actions extends ComputerActionsTarget>(
       ...[...queued, ...legacyComputerToolNames].map((name) => [name, computer.connector] as const),
     ]),
   };
+}
+
+const computerPrefix = 'computer.';
+
+// the computer's own tools, and the tools that features list because they act on its desktop
+function collectGuardedPrefixes(): readonly string[] {
+  return [computerPrefix, ...takeoverGuardedTools.list()];
 }

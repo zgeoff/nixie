@@ -67,7 +67,7 @@ export function buildSnapshotScript(mode: 'text' | 'snapshot'): string {
       count += 1;
       const id = 'E' + count;
       node.setAttribute('data-nixie-e', id);
-      const isSecret = node.type === 'password';
+      const isSecret = node.type === 'password' || /(^|\\s)cc-/i.test(node.getAttribute('autocomplete') || '');
       const shown = role === 'textbox' && node.value && !isSecret ? ' value="' + String(node.value).slice(0, 40).replace(/"/g, "'") + '"' : '';
       out.push(' [' + id + ' ' + role + ' "' + labelOf(node) + '"' + shown + '] ');
       return;

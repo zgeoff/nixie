@@ -402,6 +402,33 @@ test.each([
   );
 });
 
+test('it offers a purchase that may have gone through it did not happen, and no retry', async () => {
+  const ctx = await setupTest();
+  const row = await store.unknownOutcomeRows.create({ tool: 'wallet.pay', riskClass: 'lifting' });
+
+  await ctx.openDigest();
+
+  await ctx.waitForPage(
+    `document.querySelector('button[name="unknown-didnt_happen"]:not([disabled])') !== null`,
+  );
+
+  const retryButtons: unknown = await ctx.view.evaluate(
+    `document.querySelectorAll('button[name="unknown-retry"]').length`,
+  );
+
+  await ctx.view.click('button[name="unknown-didnt_happen"]');
+
+  await waitFor(
+    () => {
+      expect([retryButtons, ctx.findUnknown(row.actionID)?.state]).toStrictEqual([
+        0,
+        'not_happened',
+      ]);
+    },
+    { timeout: 8000 },
+  );
+});
+
 test('it asks for the passkey before it retries an always-ask action, and changes nothing without one', async () => {
   const ctx = await setupTest();
   const row = await store.unknownOutcomeRows.create({ riskClass: 'always_ask' });

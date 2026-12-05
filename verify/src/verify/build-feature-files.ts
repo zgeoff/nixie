@@ -372,6 +372,14 @@ const ownPaths = {
     'apps/web/src/vault/**',
     'apps/web/src/routes/vault.tsx',
   ],
+  'wallet-pay': [
+    'modules/vault/**',
+    'modules/wallet/**',
+    'apps/server/src/vault/**',
+    'apps/server/src/wallet/**',
+    'guests/computer/**',
+    ...computer,
+  ],
   'vault-sign-in': [
     'modules/vault/**',
     'apps/server/src/vault/**',

@@ -1,3 +1,4 @@
+import { takeoverGuardedTools } from '@heynixie/connectors/computer';
 import type { ToolShape } from '@heynixie/policy/rules';
 import { toolShapes } from '@heynixie/policy/rules';
 
@@ -17,9 +18,11 @@ interface ComputerListsConfig {
 }
 
 // Fills the core lists that the computer adds to, and empties them when it is off. It runs before
-// any part starts, because the log's projections read the lists from the first record.
+// any part starts, because the log's projections read the lists from the first record. Each
+// feature adds the tools it guards while it starts.
 export function fillComputerLists(config: ComputerListsConfig): void {
   const shapes = config.computer === undefined ? [] : computerToolShapes;
 
   toolShapes.set(shapes);
+  takeoverGuardedTools.clear();
 }

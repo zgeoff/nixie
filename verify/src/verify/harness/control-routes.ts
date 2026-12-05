@@ -263,6 +263,12 @@ export const controlRoutes = {
     input: z.strictObject({ text: z.string().min(1) }),
     output: z.strictObject({ account: z.string().min(1), replies: z.int().positive() }),
   },
+  payWithCard: {
+    method: 'POST',
+    path: '/control/pay-with-card',
+    input: z.strictObject({ text: z.string().min(1) }),
+    output: z.strictObject({ card: z.string().min(1), replies: z.int().positive() }),
+  },
   signUpForAccount: {
     method: 'POST',
     path: '/control/sign-up-for-account',

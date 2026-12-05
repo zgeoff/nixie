@@ -19,7 +19,8 @@ export type OutcomeReason =
   | 'declined'
   | 'lapsed'
   | 'destinations_changed'
-  | 'dropped';
+  | 'dropped'
+  | 'didnt_happen';
 
 // Why an action whose outcome is unknown came to the owner.
 export type OwnerReason =
@@ -45,7 +46,7 @@ export interface Admission {
 
 export type CheckAnswer = 'found' | 'not_found' | 'inconclusive';
 
-export type UnknownChoice = 'happened' | 'retry' | 'drop';
+export type UnknownChoice = 'happened' | 'retry' | 'drop' | 'didnt_happen';
 
 export type Outcome =
   | { readonly status: 'done' }
@@ -66,6 +67,10 @@ export interface AllowedCall {
   readonly effects?: readonly Effect[];
   readonly destinations?: readonly CallDestination[];
   readonly content?: readonly string[];
+
+  // what the call's hash covers beyond its operation, which a budget ask for the call keeps
+  readonly expectURL?: string;
+  readonly expectWindow?: JSONObject;
 }
 
 export type ModelView =

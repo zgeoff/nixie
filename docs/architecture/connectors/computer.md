@@ -408,13 +408,14 @@ A device session takes over the desktop through `computer.takeOver` and gives it
 `computer.handBack`. [The API](../channels/api.md#watching-the-computer) holds those two calls. One
 device holds the desktop at a time, and the hold lives in memory only.
 
-- From the moment `takeOver` is called, a queued action of a `computer.` tool or of an `account.`
-  tool, which fills a page in the browser, stays pending, with no attempt and no wake, until the
-  hold ends. A direct call that would move the view answers `TAKEN_OVER`, as [the tools](#tools)
-  say. The runner reads the hold at its claim. As the transaction that writes an attempt ends, the
-  attempt asks the computer to admit its call, which checks the hold and counts the call as running
-  in one synchronous step. When a hold has begun, the transaction rolls back, so the attempt leaves
-  no record and makes no call. A take-over after the admission waits for that call. The call runs to
+- From the moment `takeOver` is called, a queued action of a `computer.` tool or of a tool that a
+  feature lists as acting on the desktop, such as an `account.` tool or `wallet.pay`, which fill a
+  page in the browser, stays pending, with no attempt and no wake, until the hold ends. A direct
+  call that would move the view answers `TAKEN_OVER`, as [the tools](#tools) say. The runner reads
+  the hold at its claim. As the transaction that writes an attempt ends, the attempt asks the
+  computer to admit its call, which checks the hold and counts the call as running in one
+  synchronous step. When a hold has begun, the transaction rolls back, so the attempt leaves no
+  record and makes no call. A take-over after the admission waits for that call. The call runs to
   its end, because the hold refuses nothing that runs inside an admission. An in-step action starts
   its attempt the same way. A direct call that would move the view takes an admission of its own, so
   a take-over made after the direct call waits for it.
@@ -428,11 +429,11 @@ device holds the desktop at a time, and the hold lives in memory only.
   by default. When a hold ends, the relay drops the holder's queued key and pointer messages, and
   the guest releases every key and button the VNC server still holds pressed. A flush keeps the
   protocol messages that wait in the guest.
-- A hold ends when the holder hands back, when it idles out, or when the guest restarts or nixie
-  restarts. A restart writes the end record at the next start. The sandbox does not sleep during a
-  hold, and a guest that stops on its own ends the hold with `restart`. When a hold ends, whoever
-  ends it, the relay releases what the viewer pressed and closes every socket of the holder's
-  device.
+- A hold ends when the holder hands back, when it idles out, when the assistant takes the desktop
+  back, or when the guest restarts or nixie restarts. A restart writes the end record at the next
+  start. The sandbox does not sleep during a hold, and a guest that stops on its own ends the hold
+  with `restart`. When a hold ends, whoever ends it, the relay releases what the viewer pressed and
+  closes every socket of the holder's device.
 - At the start of a hold the guest starts to list the sites its browser shows: the tab in view at
   the start, each page that navigates and each tab that the person opens. The guest reads each
   address from the browser, never from a page. Playwright turns on focus emulation for each page, so
@@ -525,10 +526,15 @@ defaults to "your human".
 Every connected [web client](../channels/client.md#the-handover-banner) shows the ask on a banner
 until a take-over starts or the ask closes.
 
+Each feature adds the name prefixes of its desktop tools to a list that this guard reads, once its
+part starts, and the server empties the list when it starts. The vault adds `account.`, and the
+[wallet](wallet.md) adds `wallet.pay`. The list names no feature in core code, so a deployment
+without the wallet holds no `wallet.pay` and a deployment without the vault holds no `account.`.
+
 ## Filling a sign-in form
 
-The browser guest answers 4 ops that only the `account.*` tools of the [vault](vault.md) send. The
-model never sends them.
+The browser guest answers 5 ops that only the `account.*` tools of the [vault](vault.md) and
+`wallet.pay` send. The model never sends them.
 
 - `origin` returns the live origin and URL of a tab's top frame.
 - `inspect` returns a report of each field and frame the guest would consider, with the role it
@@ -549,10 +555,14 @@ model never sends them.
   origin. A page that stays also returns the report. A page that changes between 2 fields stops the
   fill, and the guest presses nothing. Each refusal carries `hasFilled`, which is true once the
   guest began to type into any field.
+- `total` returns the checkout's total and currency, as [reading the total](#reading-the-total)
+  says.
 - `clearSite` clears the cookies and storage of the origins it names. The vault sends it when it
   forgets an entry.
 
-A page after the submit that Chromium failed to load counts as a refusal.
+A page after the submit that Chromium failed to load counts as a refusal. A card fill is the one
+exception: the guest refuses a card fill with `failed` only once it has typed and pressed the submit
+control, so the server treats that refusal as an unknown outcome.
 
 The roles are `username`, `email`, `password`, `current_password` and `new_password`:
 
@@ -574,13 +584,78 @@ off the password manager and autofill before each launch, and starts Chromium wi
 store set to `basic`. The guest sends each request's method and URL on the first line of the text
 that the server scans.
 
+### Filling a card
+
+`wallet.pay` sends `fill` with the roles `card_number`, `card_expiry` and `card_code`, which name a
+field by its `autocomplete` token (`cc-number`, `cc-exp`, `cc-csc`) and by nothing else, because a
+page can call any field a card number. `inspect` with `kind: 'card'` reports what such a fill would
+look at.
+
+- The request lists `frameOrigins`, the origins of the card's payment frames. A card part goes only
+  into a visible, enabled input in a frame whose origin is the page's or one of those, in a form
+  that posts to one of them or to none. A field in any other frame refuses the whole fill. A fill
+  that finds no field for one of the 3 parts refuses with `no_field`, and types nothing.
+- `expectTotal` is the total that the approval bound, or null when it bound none. The guest reads
+  the total before it types, and again after the last field, once the submit control takes a click.
+  With that read it arms a listener that runs before the page's own and cancels the click when the
+  page's text changed or the control is disabled. A click that can't happen at once goes nowhere.
+  When the listener cancels the click, or the click doesn't happen, the guest reads the total again.
+  It refuses with `total_changed` when the total differs, and with `stale_element` when the total
+  still matches. When the read before the click shows another total or none, the guest refuses with
+  `total_changed` and doesn't click.
+- The guest waits for a card field to take a value, then checks and writes it in one script, so a
+  field that stopped naming its card part in the wait gets nothing and refuses with `stale_element`.
+  A fill that throws before the click ends as `stale_element` with a report, never as `failed`,
+  because nothing was submitted. A refusal after the guest typed clears every card field of the tab.
+- After the click the guest waits for a frame of another origin than the card's to show over the
+  page, which is how a bank's check shows. It then waits for the page to leave that frame, up to the
+  limit that `defaultBankCheckTimes` in
+  [`await-bank-check.ts`](../../../guests/computer/src/browser/await-bank-check.ts) sets. The reply
+  says `bankCheck`: `none` when no such frame showed, `passed` when the page left it and `timeout`
+  when it stayed. The guest doesn't wait on a whole page that moves to another origin, because it
+  can't tell a bank's check from a receipt, and the [wallet](wallet.md#after-the-approval) reads
+  where the page landed. The reply also carries `pageTotal`, the total read before the click, and
+  `hasCardField`, true when the page after the submit still holds a visible card field.
+- The snapshot of a tab never shows the value of a field that names a card part.
+
+### Reading the total
+
+`total` reads the visible text of the top frame and takes the amount that follows a label such as
+"Total", "Order total", "Total due" or "Amount due", as `8.00 EUR`: the amount in the currency's own
+digits, a space and the ISO code. It finds the currency from an ISO code on the page, or from a
+symbol that only one currency uses, such as `€`, `£` or `US$`. A total in a symbol that several
+currencies share, such as `$` or `¥` alone, counts as no total. So does a page whose labelled lines
+show 2 different amounts, wherever each amount sits beside its label, and a labelled line that holds
+an amount with cents and no currency. The lines "Subtotal", "Total savings" and the like never
+count.
+
+### Tabs that hold a card
+
+The guest keeps which tabs hold a filled card field, from the first typed part until the page holds
+no card field with a value: after a navigation that follows the submit, after a refusal that clears
+the fields, and when the tab closes. It checks the fields again at each request, so a page that
+cleared them ends the hold. While a tab holds a filled card:
+
+- `browser_screenshot`, `browser_scroll`, `browser_click`, `browser_fill` and `browser_download` on
+  the tab answer `FILLED_TAB`, so only `wallet.pay` submits a payment. `browser_read` still reads
+  the page.
+- `screenshot`, `screen_scroll`, `screen_click` and `screen_type` answer `FILLED_TAB` while a window
+  shows the tab, whichever window the act aims at, because the desktop's picture shows the number.
+  The guest answers from its own tabs, so the screen tool needs no extra call. A request that only
+  reads the focus returns no picture and still answers.
+
+The message of `FILLED_TAB` tells the model that the tab holds a filled card, that pictures and acts
+are off until the payment ends and that `computer.browser_read` still reads the page. The
+description of each of these tools says the same.
+
 ### The page dump
 
 The dump holds the tab's MHTML snapshot with every frame, each frame's DOM, the accessibility tree,
-the requested URLs, the console log, the report and a screenshot. The guest never edits the live
-page for the dump, so no script of the page sees it taken. It reads each frame's DOM from a detached
-copy in which every input's value reads as dots, and dots the accessibility tree's text values. The
-[vault](vault.md#debugging-a-fill) writes and redacts the dump.
+the requested URLs, the console log, the report and a screenshot. A dump of an `inspect` with
+`kind: 'card'`, or of a tab that holds a filled card, holds no screenshot. The guest never edits the
+live page for the dump, so no script of the page sees it taken. It reads each frame's DOM from a
+detached copy in which every input's value reads as dots, and dots the accessibility tree's text
+values. The [vault](vault.md#debugging-a-fill) writes and redacts the dump.
 
 ## The checking proxy
 

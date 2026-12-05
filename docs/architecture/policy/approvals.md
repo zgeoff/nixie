@@ -278,13 +278,14 @@ the digest reads a row that has left the list again while its call waits.
 
 ## Answering an unknown outcome
 
-`approvals.answerUnknownOutcome` takes the action ID, one choice of `happened`, `retry` or `drop`, a
-client action ID and, for a retry that needs one, a passkey assertion. The host answers in one write
-transaction: the caller is a live identity, the action waits on the user, and a retry of an action
-that always asks or lifts passes the [passkey check](./passkeys.md#unknown-outcomes). The answer is
-stored under the client action ID, and it records the identity that gave it. A second answer to the
-same action is refused as not allowed. The host's own route needs no passkey. A retry of an action
-that needs a fresh tap takes `prf` beside the passkey.
+`approvals.answerUnknownOutcome` takes the action ID, one choice of `happened`, `didnt_happen`,
+`retry` or `drop`, a client action ID and, for a retry that needs one, a passkey assertion. The host
+answers in one write transaction: the caller is a live identity, the action waits on the user, and a
+retry of an action that always asks or lifts passes the
+[passkey check](./passkeys.md#unknown-outcomes). The answer is stored under the client action ID,
+and it records the identity that gave it. A second answer to the same action is refused as not
+allowed, and so is a retry that a feature's settler refuses. The host's own route needs no passkey.
+A retry of an action that needs a fresh tap takes `prf` beside the passkey.
 
 `approvals.answerLockedHold` answers an approved action that waits in a
 [hold for a fresh tap](../core/actions.md#a-hold-for-a-fresh-tap). It takes the action ID, a client

@@ -121,6 +121,10 @@ export interface PolicyCall {
   // covers asks instead. Absent leaves the lift as it is.
   readonly canLift?: boolean;
 
+  // The only budget a lift may name for the call, such as the budget of the card a purchase pays
+  // with. Absent lets a lift name any budget.
+  readonly liftBudget?: string;
+
   // Joins the effects in force for the tool, for a call whose effects depend on what its input
   // names. A call without it takes the effects in force alone.
   readonly effects?: readonly Effect[];

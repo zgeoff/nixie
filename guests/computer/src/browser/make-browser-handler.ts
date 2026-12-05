@@ -9,18 +9,25 @@ import type { DesktopDriver, ScreenTabs } from '../screen/types';
 import { makeOriginLog, toOrigin } from '../takeover/make-origin-log';
 import { actOnTab } from './act-on-tab';
 import { adoptOpenPages } from './adopt-open-pages';
+import type { BankCheckTimes } from './await-bank-check';
+import { defaultBankCheckTimes } from './await-bank-check';
 import { downloadTabFile } from './download-tab-file';
+import type { FillOptions } from './fill-tab';
 import { fillTab } from './fill-tab';
 import { inspectTab } from './inspect-tab';
 import { launchBrowser } from './launch-browser';
 import { navigateTab } from './navigate-tab';
 import { openTab } from './open-tab';
 import { pickIPv4OnlyReply } from './pick-ipv4-only-reply';
+import { probeCardHeld } from './probe-card-held';
+import { probeCardShown } from './probe-card-shown';
 import { readFrameOrigin } from './read-frame-origin';
 import { readIPv4OnlyRefusal } from './read-ipv4-only-refusal';
+import { readPageTotal } from './read-page-total';
 import { readScanRefusal } from './read-scan-refusal';
 import { readTabElement } from './read-tab-element';
 import { readTabPage } from './read-tab-page';
+import { refuseFilledTab } from './refuse-filled-tab';
 import { reloadTab } from './reload-tab';
 import { removeSiteData } from './remove-site-data';
 import { scrollTab } from './scroll-tab';
@@ -59,6 +66,10 @@ export interface BrowserHandlerOptions {
   // the terminal's visible lines, for the window a hand-back finds in focus; without it the terminal
   // shows no text
   readonly readTerminalText?: () => Promise<string>;
+
+  // how long a card fill waits for a bank's check to show and to end; the defaults are 3 seconds
+  // and 5 minutes
+  readonly bankCheck?: BankCheckTimes;
 }
 
 const noDisplay: ComputerReply = {
@@ -228,10 +239,20 @@ export function makeBrowserHandler(
         return noDisplay;
       }
 
+      const isCardShown = await probeScreenCard(browser, request);
+
+      if (isCardShown) {
+        return refuseFilledTab();
+      }
+
       return handleScreenRequest({ ...desktop, settleMs: screen.settleMs }, request);
     }
 
-    const reply = await answerTabRequest(browser, request);
+    const reply = await answerTabRequest(
+      browser,
+      request,
+      options.bankCheck ?? defaultBankCheckTimes,
+    );
 
     return request.op === 'open' || request.op === 'navigate'
       ? pickIPv4OnlyReply(reply, ipv4OnlyHosts)
@@ -327,14 +348,21 @@ function isScreenRequest(request: Parameters<ComputerHandler>[0]): request is Sc
   );
 }
 
+// Whether a screen request returns a picture or acts while a window shows a filled card. Reading
+// the focus returns no picture.
+function probeScreenCard(state: BrowserState, request: ScreenOp): Promise<boolean> {
+  return request.op === 'screenFocus' ? Promise.resolve(false) : probeCardShown(state);
+}
+
 // A page that closes or moves under a call fails the call. A throw would end the guest, and the
 // server would see its output close with no reply.
 async function answerTabRequest(
   state: BrowserState,
   request: Parameters<ComputerHandler>[0],
+  bankCheck: BankCheckTimes,
 ): Promise<ComputerReply> {
   try {
-    return await handleRequest(state, request);
+    return await handleRequest(state, request, { bankCheck });
   } catch (error) {
     return {
       kind: 'failed',
@@ -354,10 +382,17 @@ const fileOnlyReply: ComputerReply = {
   message: 'the browser holds no files',
 };
 
-function handleRequest(
+async function handleRequest(
   state: BrowserState,
   request: Parameters<ComputerHandler>[0],
+  fillOptions: FillOptions,
 ): Promise<ComputerReply> {
+  const refusal = await refuseIfFilledTab(state, request);
+
+  if (refusal !== null) {
+    return refusal;
+  }
+
   return match(request)
     .with({ op: 'open' }, (open) => openTab(state, open))
     .with({ op: 'read' }, (read) => {
@@ -436,10 +471,17 @@ function handleRequest(
 
       return Promise.resolve(readFrameOrigin(tab));
     })
+    .with({ op: 'total' }, async (read) => {
+      const tab = state.tabs.get(read.tab);
+
+      return tab === undefined
+        ? tabGone
+        : ({ kind: 'total', ok: true, pageTotal: await readPageTotal(tab) } as const);
+    })
     .with({ op: 'inspect' }, (look) => {
       const tab = state.tabs.get(look.tab);
 
-      return tab === undefined ? Promise.resolve(tabGone) : inspectTab(tab, look.isDump);
+      return tab === undefined ? Promise.resolve(tabGone) : inspectTab(tab, look);
     })
     .with({ op: 'fill' }, (fill) => {
       const tab = state.tabs.get(fill.tab);
@@ -453,7 +495,7 @@ function handleRequest(
             hasFilled: false,
             report: null,
           })
-        : fillTab(fill.tab, tab, fill);
+        : fillTab(fill.tab, tab, fill, fillOptions);
     })
     .with({ op: 'clearSite' }, (clear) => removeSiteData(state, clear.origins))
     .with({ op: 'close' }, async (close) => {
@@ -492,4 +534,29 @@ function handleRequest(
       () => Promise.resolve(fileOnlyReply),
     )
     .exhaustive();
+}
+
+// The ops that return a picture of a tab, or act on it, refuse while the tab holds a filled card
+async function refuseIfFilledTab(
+  state: BrowserState,
+  request: Parameters<ComputerHandler>[0],
+): Promise<ComputerReply | null> {
+  if (
+    request.op !== 'screenshot' &&
+    request.op !== 'scroll' &&
+    request.op !== 'act' &&
+    request.op !== 'download'
+  ) {
+    return null;
+  }
+
+  const tab = state.tabs.get(request.tab);
+
+  if (tab === undefined) {
+    return null;
+  }
+
+  const isHeld = await probeCardHeld(tab);
+
+  return isHeld ? refuseFilledTab() : null;
 }

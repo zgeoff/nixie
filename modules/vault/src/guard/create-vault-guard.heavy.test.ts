@@ -3,6 +3,7 @@ import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import invariant from 'tiny-invariant';
 import { writeEntryAdd } from '../entry/write-entry-add';
 import { startTestVault } from '../test-utils';
+import { createVaultGuard } from './create-vault-guard';
 
 async function setupTest() {
   const api = await startTestVault();
@@ -148,4 +149,33 @@ test('it no longer looks for the secret of an entry once it is locked', async ()
   const reason = await ctx.guard.readURLRefusal(`https://elsewhere.example.net/?p=${ctx.password}`);
 
   expect({ kind: locked.kind, reason }).toStrictEqual({ kind: 'locked', reason: null });
+});
+
+test('it refuses a URL that carries a password of 4 digits to a host outside its origins', async () => {
+  const ctx = await setupTest();
+
+  await writeEntryAdd(ctx.api.vault.context, {
+    label: 'bike lock',
+    origins: ['https://lock.example.org'],
+    username: null,
+    password: '4821',
+    group: undefined,
+    isAssistantOwned: false,
+    guard: () => Promise.resolve(true),
+  });
+
+  const reason = await ctx.guard.readURLRefusal('https://elsewhere.example.net/?p=4821');
+
+  expect(reason).toStartWith('the URL carries a secret of the vault');
+});
+
+test('it refuses no URL for the digits of a card code, and dots the code out of a page', async () => {
+  const guard = createVaultGuard({
+    read: () => Promise.resolve([{ secret: '581', origins: [], isCardCode: true }]),
+  });
+
+  const reason = await guard.readURLRefusal('https://shop.example.net/item/581');
+  const redacted = await guard.redactResult({ text: 'Security code 581 is not valid' });
+
+  expect([reason, redacted]).toStrictEqual([null, { text: 'Security code •••••••• is not valid' }]);
 });

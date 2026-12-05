@@ -51,6 +51,9 @@ async function setupTest() {
     filled: ['username', 'password'],
     isNavigated: true,
     hasPasswordField: false,
+    hasCardField: false,
+    pageTotal: null,
+    bankCheck: 'none' as const,
     report: null,
   };
 
@@ -257,7 +260,8 @@ test('it fills the username and the password and returns signed_in with the page
           { role: 'username', value: 'nix@example.net' },
           { role: 'password', value: ctx.password },
         ],
-        submit: { element: 'E3' },
+        frameOrigins: [],
+        submit: { element: 'E3', expectTotal: null },
       },
     ],
   ]);
@@ -511,7 +515,8 @@ test('it keeps what the call expects of the page when the computer is busy, so t
       expectOrigin: 'https://library.example.org',
       expectURL: 'https://library.example.org/login',
       fields: [{ role: 'password', value: 'unrelated' }],
-      submit: { element: 'E1' },
+      frameOrigins: [],
+      submit: { element: 'E1', expectTotal: null },
     },
     timeoutMs: 10_000,
     scan: () => Promise.resolve({ kind: 'pass' }),
@@ -796,6 +801,46 @@ test('it hands the guest an inspect request and returns its report', async () =>
     result: {
       report: { url: 'https://library.example.org/login', frames: [], fields: [], error: null },
     },
+  });
+});
+
+test('it asks the guest for a card look when the inspect names the kind card', async () => {
+  const ctx = await setupTest();
+
+  ctx.guest.state.inspectReply = {
+    kind: 'inspected',
+    dump: null,
+    ok: true,
+    report: { url: 'https://library.example.org/pay', frames: [], fields: [], error: null },
+  };
+
+  await ctx.findTool('account.inspect').run(
+    {
+      callID: 'c',
+      tool: 'account.inspect',
+      input: { tab: ctx.guest.tab, kind: 'card' },
+      toolUseID: null,
+    },
+    {
+      run: {
+        runID: 'run-1',
+        thread: 'conversation',
+        logThread: 'conversation',
+        tools: [],
+        model: { model: 'm', profile: 'p' },
+      },
+      callSequence: 1,
+    },
+  );
+
+  const sent = ctx.guest.state.requests.findLast((request) => request.op === 'inspect');
+
+  expect(sent).toStrictEqual({
+    op: 'inspect',
+    tab: 'g1',
+    kind: 'card',
+    frameOrigins: [],
+    isDump: false,
   });
 });
 

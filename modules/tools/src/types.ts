@@ -10,8 +10,10 @@ import type {
 } from '@heynixie/policy/rules';
 import type { SandboxRef, ToolTarget } from '@heynixie/sandbox';
 import type { ApprovedCallRequest, ApprovedRun } from './approved-call/run-approved-call';
+import type { PaidCallCap } from './cap/types';
 import type { ConnectorFailure } from './failure/types';
 
+export type { CallCapCheck, PaidCallCap, PaidCallCapCall } from './cap/types';
 export type { ConnectorErrorCode, ConnectorFailure } from './failure/types';
 
 export type JsonSchema = JSONObject;
@@ -246,6 +248,9 @@ export interface Prepared {
   // it for any spend
   readonly canLift?: boolean;
 
+  // the only budget a lift may name for the call
+  readonly liftBudget?: string;
+
   // the URL the call expects its page to hold when its action runs; the action hash covers it
   readonly expectURL?: string;
 
@@ -292,24 +297,6 @@ export interface PaidCallContext extends ToolResolveContext {
   // the call's own ID, which a hold that check takes is keyed by
   readonly callID: string;
 }
-
-export interface PaidCallCap {
-  // Starts one call's check of the cap and its count, so both use the same moment, such as one
-  // local day.
-  readonly openCall: () => PaidCallCapCall;
-}
-
-// The 2 steps run in the write transaction that charges the budgets, so a call passes the cap and
-// the budgets or neither. The count of a call is never credited.
-export interface PaidCallCapCall {
-  // reads whether the cap has room, and writes nothing
-  readonly checkInTransaction: (tx: WriteTransaction) => Promise<CallCapCheck>;
-  readonly countInTransaction: (tx: WriteTransaction) => Promise<void>;
-}
-
-export type CallCapCheck =
-  | { readonly status: 'room' }
-  | { readonly status: 'capped'; readonly message: string };
 
 export interface ToolVariants {
   // the variant that a call whose input passed the tool's schema takes
@@ -541,6 +528,9 @@ export interface QueuedAction {
   // queue
   readonly destinations?: readonly CallDestination[];
   readonly content?: readonly string[];
+
+  readonly expectURL?: string;
+  readonly expectWindow?: JSONObject;
 }
 
 // What the queue did with an allowed call: it queued an action, or it asked the owner instead.

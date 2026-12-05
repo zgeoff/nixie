@@ -14,6 +14,7 @@ const reasonSentences: Readonly<Record<OutcomeReason, string>> = {
   lapsed: 'the approval lapsed before it was answered',
   destinations_changed: 'the places it would reach changed after the approval',
   dropped: 'the user dropped it',
+  didnt_happen: 'the user said it did not happen',
 };
 
 export function describeOutcomeReason(reason: OutcomeReason): string {

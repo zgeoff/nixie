@@ -9,7 +9,7 @@ import { makeBrowserHandler } from './make-browser-handler';
 import type { BrowserState } from './types';
 
 async function setupTest() {
-  const html = { headers: { 'Content-Type': 'text/html' } };
+  const html = { headers: { 'Content-Type': 'text/html; charset=utf-8' } };
   const secret = 'Zq7-sample-password-41';
 
   const home = await mkdtemp(join(tmpdir(), 'fill-'));
@@ -37,10 +37,153 @@ async function setupTest() {
     },
   });
 
+  const cardFields = `<input name="n" autocomplete="cc-number" />
+    <input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />`;
+
+  const paymentSite = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    routes: {
+      '/card-frame': new Response(`<html><body>${cardFields}</body></html>`, html),
+      '/bank': new Response('<html><body>Approve in your bank app</body></html>', html),
+    },
+  });
+
+  const paymentOrigin = `http://pay.test:${String(paymentSite.port)}`;
+  const bankFrame = `const f = document.createElement('iframe'); f.src = '${paymentOrigin}/bank'; f.width = 300; f.height = 300; document.body.append(f);`;
+
   const site = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
     routes: {
+      '/checkout': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/no-total': new Response(
+        `<html><title>Checkout</title><body><p>Thanks for shopping</p>
+        <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/dollar-total': new Response(
+        `<html><title>Checkout</title><body><p>Order total: $8.00</p>
+        <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/changing': new Response(
+        `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
+        <script>document.addEventListener("input", () => { document.getElementById("t").textContent = "Order total: €9.00"; });</script>
+        <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/enables-late': new Response(
+        `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" /><input name="e" autocomplete="cc-exp" />
+        <input name="c" autocomplete="cc-csc" oninput="setTimeout(() => { document.getElementById('t').textContent = 'Order total: €9.00'; document.getElementById('b').disabled = false; }, 400)" />
+        <button id="b" type="submit" disabled>Pay</button></form>
+        <script>document.addEventListener('input', () => { document.getElementById('b').disabled = true; }, { once: true });</script></body></html>`,
+        html,
+      ),
+      '/recalculates-at-click': new Response(
+        `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
+        <form action="/pay" method="post">${cardFields}<button id="b" type="submit">Pay</button></form>
+        <script>let isArmed = false;
+        Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => (isArmed ? 1 : undefined), set: () => {
+          isArmed = true; const b = document.getElementById('b'); b.disabled = true;
+          document.getElementById('t').textContent = 'Order total: €80.00';
+          setTimeout(() => { b.disabled = false; }, 300);
+        } });</script></body></html>`,
+        html,
+      ),
+      '/reprices-each-arm': new Response(
+        `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
+        <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button><button type="submit">Pay now</button></form>
+        <script>let totals = ['€80.00', '€800.00'];
+        Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => 1, set: () => {
+          document.getElementById('t').textContent = 'Order total: ' + (totals.shift() ?? '€1.00');
+        } });</script></body></html>`,
+        html,
+      ),
+      '/disables-at-click': new Response(
+        `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
+        <form action="/pay" method="post">${cardFields}<button id="b" type="submit">Pay</button></form>
+        <script>let isArmed = false;
+        Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => (isArmed ? 1 : undefined), set: () => {
+          isArmed = true; document.getElementById('b').disabled = true;
+        } });</script></body></html>`,
+        html,
+      ),
+      '/renames-while-disabled': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" oninput="const c = document.querySelector('[name=c]'); c.disabled = true; setTimeout(() => { c.setAttribute('autocomplete', 'name'); c.disabled = false; }, 300)" />
+        <input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/enables-field-late': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" oninput="const c = document.querySelector('[name=c]'); c.disabled = true; setTimeout(() => { c.disabled = false; }, 300)" />
+        <input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/renames-field': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" oninput="document.querySelector('[name=c]').setAttribute('autocomplete', 'name')" />
+        <input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/unfillable-field': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" oninput="document.querySelector('[name=e]').type = 'checkbox'" />
+        <input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/card-stays': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post" onsubmit="event.preventDefault()">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/bank-passes': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post" onsubmit="event.preventDefault(); ${bankFrame} setTimeout(() => f.remove(), 1000)">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/bank-stays': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post" onsubmit="event.preventDefault(); ${bankFrame}">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/bank-redirects': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post" onsubmit="event.preventDefault(); location.href = '${paymentOrigin}/bank'">${cardFields}<button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/card-framed': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <iframe src="${paymentOrigin}/card-frame"></iframe>
+        <form action="/pay" method="post" onsubmit="event.preventDefault()">
+        <button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/pay': {
+        POST: async (request: Request) => {
+          const body = await request.text();
+
+          posted.push(body);
+
+          return new Response(null, { status: 303, headers: { Location: '/paid' } });
+        },
+      },
+      '/paid': new Response('<html><title>Paid</title><body>Thank you</body></html>', html),
       '/login': new Response(
         `<html><title>Sign in</title><body>
         <form action="/session" method="post">
@@ -223,6 +366,7 @@ async function setupTest() {
     deniedRanges: [],
     timeZone: 'UTC',
     isHeadless: true,
+    bankCheck: { settleMs: 300, timeoutMs: 2500 },
     gate: { scan: () => Promise.resolve(), scanText: () => Promise.resolve() },
     checkAddress: () => true,
     resolveHost: () => Promise.resolve(['127.0.0.1']),
@@ -240,6 +384,7 @@ async function setupTest() {
     await handle.stop();
     await site.stop(true);
     await otherSite.stop(true);
+    await paymentSite.stop(true);
 
     await rm(home, { recursive: true, force: true });
   });
@@ -285,7 +430,27 @@ async function setupTest() {
       { role: 'username' as const, value: 'nix@example.net' },
       { role: 'password' as const, value: secret },
     ],
-    submit: { element: page.submit },
+    frameOrigins: [],
+    submit: { element: page.submit, expectTotal: null },
+  });
+
+  const card = { number: '4242424242424242', expiry: '12/30', code: '737' };
+
+  const cardFillRequest = (
+    page: Awaited<ReturnType<typeof open>>,
+    overrides: { expectTotal?: string | null; frameOrigins?: string[] } = {},
+  ): ComputerRequest => ({
+    op: 'fill',
+    tab: page.tab,
+    expectOrigin: page.origin,
+    expectURL: page.url,
+    fields: [
+      { role: 'card_number', value: card.number },
+      { role: 'card_expiry', value: card.expiry },
+      { role: 'card_code', value: card.code },
+    ],
+    frameOrigins: overrides.frameOrigins ?? [],
+    submit: { element: page.submit, expectTotal: overrides.expectTotal ?? null },
   });
 
   // each control's value, read in the tab's own frames
@@ -303,7 +468,19 @@ async function setupTest() {
     return values.map(String);
   };
 
-  return { send, open, fillRequest, posted, readValues, site, secret, driven };
+  return {
+    send,
+    open,
+    fillRequest,
+    cardFillRequest,
+    card,
+    paymentOrigin,
+    posted,
+    readValues,
+    site,
+    secret,
+    driven,
+  };
 }
 
 test('it fills the username and the password, presses submit and reads the page after', async () => {
@@ -429,7 +606,13 @@ test('it fills nothing when the live address is not the expected one', async () 
 test('it fills nothing when the submit control lost its number', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/login');
-  const reply = await ctx.send({ ...ctx.fillRequest(page), submit: { element: 'E99' } });
+
+  const reply = await ctx.send({
+    ...ctx.fillRequest(page),
+    frameOrigins: [],
+    submit: { element: 'E99', expectTotal: null },
+  });
+
   const values = await ctx.readValues();
 
   expect([reply.kind === 'fill-refused' ? reply.reason : reply.kind, values]).toStrictEqual([
@@ -531,7 +714,14 @@ test('it fills nothing when the password field sits in a frame of another origin
 test('it reports the frame of another origin as skipped', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/framed');
-  const reply = await ctx.send({ op: 'inspect', tab: page.tab, kind: 'password', isDump: false });
+
+  const reply = await ctx.send({
+    op: 'inspect',
+    tab: page.tab,
+    kind: 'password',
+    frameOrigins: [],
+    isDump: false,
+  });
 
   expect(reply).toMatchObject({
     kind: 'inspected',
@@ -567,7 +757,8 @@ test('it refuses a fill for a tab that is gone', async () => {
     expectOrigin: 'https://pages.test',
     expectURL: 'https://pages.test/',
     fields: [{ role: 'password', value: 'Zq7-sample-password-41' }],
-    submit: { element: 'E1' },
+    frameOrigins: [],
+    submit: { element: 'E1', expectTotal: null },
   });
 
   expect(reply).toStrictEqual({
@@ -669,7 +860,13 @@ test('it returns a dump whose inputs read as dots and leaves the page unchanged'
     window.__watcher.observe(document, { subtree: true, attributes: true, childList: true, characterData: true });
   })()`);
 
-  const reply = await ctx.send({ op: 'inspect', tab: page.tab, kind: 'password', isDump: true });
+  const reply = await ctx.send({
+    op: 'inspect',
+    tab: page.tab,
+    kind: 'password',
+    frameOrigins: [],
+    isDump: true,
+  });
 
   invariant(reply.kind === 'inspected' && reply.dump !== null, 'the guest took a dump');
 
@@ -712,7 +909,14 @@ test('it returns a dump whose inputs read as dots and leaves the page unchanged'
 test('it returns no dump when the request asks for none', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/login');
-  const reply = await ctx.send({ op: 'inspect', tab: page.tab, kind: 'password', isDump: false });
+
+  const reply = await ctx.send({
+    op: 'inspect',
+    tab: page.tab,
+    kind: 'password',
+    frameOrigins: [],
+    isDump: false,
+  });
 
   expect(reply).toMatchObject({ kind: 'inspected', dump: null });
 });
@@ -767,4 +971,302 @@ test('it clears a cookie that a parent domain holds for the origin', async () =>
     { kind: 'cleared', ok: true },
     [],
   ]);
+});
+
+test('it reads the checkout total from the page', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+  const reply = await ctx.send({ op: 'total', tab: page.tab });
+
+  expect(reply).toStrictEqual({ kind: 'total', ok: true, pageTotal: '8.00 EUR' });
+});
+
+test('it reads no total from a price in a symbol that several currencies share', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/dollar-total');
+  const reply = await ctx.send({ op: 'total', tab: page.tab });
+
+  expect(reply).toStrictEqual({ kind: 'total', ok: true, pageTotal: null });
+});
+
+test('it fills the card, clicks while the total matches and reports the total it read', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  expect(reply).toMatchObject({
+    kind: 'filled',
+    filled: ['card_number', 'card_expiry', 'card_code'],
+    isNavigated: true,
+    hasCardField: false,
+    pageTotal: '8.00 EUR',
+    bankCheck: 'none',
+    page: { text: expect.stringContaining('Thank you') },
+  });
+
+  expect(ctx.posted).toStrictEqual(['n=4242424242424242&e=12%2F30&c=737']);
+});
+
+test('it clicks with no total check when the call binds none', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/no-total');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect(reply).toMatchObject({ kind: 'filled', pageTotal: null, isNavigated: true });
+});
+
+test('it refuses a total that changed after the fill, clicks nothing and clears the card', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/changing');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'total_changed', hasFilled: true },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it refuses a total that changed while the submit control was not yet ready to press', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/enables-late');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'total_changed', hasFilled: true },
+    [],
+    ['||'],
+  ]);
+});
+
+test.each([
+  { path: '/recalculates-at-click', reason: 'total_changed' },
+  { path: '/disables-at-click', reason: 'stale_element' },
+])('it submits nothing when the control goes disabled at the click on $path', async (row) => {
+  const ctx = await setupTest();
+  const page = await ctx.open(row.path);
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: row.reason, hasFilled: true },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it lets a person press the control by hand after it refused a changed total', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/recalculates-at-click');
+
+  await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+  await ctx.send({ op: 'takeoverBegin' });
+  await ctx.driven.state?.tabs.get(page.tab)?.page.locator('button').click();
+
+  expect(ctx.posted).toStrictEqual(['n=&e=&c=']);
+});
+
+test('it guards a second payment on the same page that presses another control', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/reprices-each-arm');
+
+  await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  const reply = await ctx.send(
+    ctx.cardFillRequest({ ...page, submit: 'E5' }, { expectTotal: '80.00 EUR' }),
+  );
+
+  expect([reply, ctx.posted]).toMatchObject([
+    { kind: 'fill-refused', reason: 'total_changed', hasFilled: true },
+    [],
+  ]);
+});
+
+test('it gives no card value to a field that stopped naming its card part while disabled', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/renames-while-disabled');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it fills a card field that takes a value only after the one before it', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/enables-field-late');
+
+  await ctx.send(ctx.cardFillRequest(page));
+
+  expect(ctx.posted).toStrictEqual(['n=4242424242424242&e=12%2F30&c=737']);
+});
+
+test('it gives no card value to a field that stopped naming its card part', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/renames-field');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it ends a card fill that cannot type into a later field as a refusal with a report, with no click', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/unfillable-field');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect([reply, ctx.posted]).toMatchObject([
+    {
+      kind: 'fill-refused',
+      reason: 'stale_element',
+      hasFilled: true,
+      report: { error: expect.stringContaining('the fill threw') },
+    },
+    [],
+  ]);
+});
+
+test('it reports the other origin a whole page moves to, with no wait for a check', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/bank-redirects');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect(reply).toMatchObject({
+    kind: 'filled',
+    bankCheck: 'none',
+    origin: page.origin,
+    page: { url: `${ctx.paymentOrigin}/bank` },
+  });
+});
+
+test('it ends the hold on the tab once a refused fill clears the card', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/changing');
+
+  await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  const reply = await ctx.send({ op: 'screenshot', tab: page.tab });
+
+  expect(reply).toMatchObject({ kind: 'screenshot' });
+});
+
+test('it refuses a total that differs before it fills anything', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '9.00 EUR' }));
+
+  expect([reply, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'total_changed', hasFilled: false },
+    ['||'],
+  ]);
+});
+
+test('it gives no card part to a frame the card does not allow', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/card-framed');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect([reply, await ctx.readValues()]).toMatchObject([
+    {
+      kind: 'fill-refused',
+      reason: 'no_field',
+      hasFilled: false,
+      report: { frames: [{ isAllowed: true }, { isAllowed: false }] },
+    },
+    ['', '||'],
+  ]);
+});
+
+test('it fills the card into a frame the card allows', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/card-framed');
+  const reply = await ctx.send(ctx.cardFillRequest(page, { frameOrigins: [ctx.paymentOrigin] }));
+
+  expect([reply.kind, await ctx.readValues()]).toStrictEqual([
+    'filled',
+    ['', `${ctx.card.number}|${ctx.card.expiry}|${ctx.card.code}`],
+  ]);
+});
+
+test('it refuses the picture of a tab, and any act on it, while the tab holds a filled card', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/card-stays');
+
+  await ctx.send(ctx.cardFillRequest(page));
+
+  const replies = await Promise.all([
+    ctx.send({ op: 'screenshot', tab: page.tab }),
+    ctx.send({ op: 'scroll', tab: page.tab, to: 'down' }),
+    ctx.send({
+      op: 'act',
+      tab: page.tab,
+      expectURL: page.url,
+      acts: [{ kind: 'click', element: page.submit }],
+      submit: false,
+    }),
+    ctx.send({ op: 'download', tab: page.tab, element: page.submit }),
+    ctx.send({ op: 'desktopShot' }),
+    ctx.send({ op: 'screenScroll', x: 10, y: 10, by: 1 }),
+  ]);
+
+  expect(
+    replies.map((reply) => (reply.kind === 'failed' ? reply.reason : reply.kind)),
+  ).toStrictEqual(Array.from({ length: 6 }, () => 'filled_tab'));
+});
+
+test('it still reads the page of a tab that holds a filled card, with no card value in it', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/card-stays');
+
+  await ctx.send(ctx.cardFillRequest(page));
+
+  const reply = await ctx.send({ op: 'read', tab: page.tab, mode: 'snapshot' });
+
+  expect(reply).toMatchObject({ kind: 'page' });
+  expect(JSON.stringify(reply)).not.toInclude(ctx.card.number);
+});
+
+test('it takes the dump of a card look with no screenshot and no card value', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/card-stays');
+
+  await ctx.send(ctx.cardFillRequest(page));
+
+  const reply = await ctx.send({
+    op: 'inspect',
+    tab: page.tab,
+    kind: 'card',
+    frameOrigins: [],
+    isDump: true,
+  });
+
+  const names =
+    reply.kind === 'inspected' ? (reply.dump?.files.map((file) => file.name) ?? []) : [];
+
+  const text = reply.kind === 'inspected' ? JSON.stringify(reply.dump) : '';
+
+  expect([names.includes('screenshot.png'), text.includes(ctx.card.number)]).toStrictEqual([
+    false,
+    false,
+  ]);
+});
+
+test('it waits for a bank check to end and reports that it passed', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/bank-passes');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect(reply).toMatchObject({ kind: 'filled', bankCheck: 'passed' });
+});
+
+test('it reports a bank check that stayed past the wait', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/bank-stays');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect(reply).toMatchObject({ kind: 'filled', bankCheck: 'timeout' });
 });

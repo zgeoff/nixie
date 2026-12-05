@@ -1,6 +1,10 @@
 import type { APIContext } from '@heynixie/api';
 import type { ComputerTools } from '@heynixie/connectors/computer';
-import { makeActionScans, sortCallResult } from '@heynixie/connectors/computer';
+import {
+  makeActionScans,
+  sortCallResult,
+  takeoverGuardedTools,
+} from '@heynixie/connectors/computer';
 import { createShortID } from '@heynixie/db/database';
 import type { ModelCredentials } from '@heynixie/models';
 import { freshTapChecks } from '@heynixie/proposals';
@@ -12,6 +16,7 @@ import type { Cleanup } from '../types';
 import type { VaultSlot } from './create-vault-slot';
 
 const clearSiteTimeoutMs = 30_000;
+const accountGuardedPrefixes = ['account.'] as const;
 
 export interface VaultPart {
   readonly service: VaultService;
@@ -76,10 +81,14 @@ export async function startVaultPart(
   // a call that reads a locked secret waits for a fresh tap, which this check opens
   freshTapChecks.add('vault', service.freshTap);
 
+  // the account tools act on the desktop, so they wait while a person holds it
+  takeoverGuardedTools.add('vault', accountGuardedPrefixes);
+
   // The list outlives the server in its process, and the check reads through this server's
   // database, which closes at stop. A later server may have added its own check, so keep that one.
   await inputs.cleanup.defer(() => {
     freshTapChecks.remove('vault', service.freshTap);
+    takeoverGuardedTools.remove('vault', accountGuardedPrefixes);
   });
 
   return {

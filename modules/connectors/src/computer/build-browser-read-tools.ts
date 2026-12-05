@@ -5,6 +5,7 @@ import { buildIdleNote } from './build-idle-note';
 import { computerInputSchema } from './computer-input-schema';
 import type { ComputerState } from './computer-state';
 import type { ComputerToolOptions } from './computer-tool-options';
+import { filledTabNotes } from './filled-tab-notes';
 import { buildChallengeField } from './handover/build-challenge-field';
 import { hostOf } from './host-of';
 import { prepareTabRead } from './prepare-tab-read';
@@ -220,6 +221,7 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
       'computer.browser_read costs far fewer tokens. isShown false means this session had no ',
       'room for the picture. A control that moved or lies outside the view is refused with ',
       'STALE_ELEMENT, so scroll to it or read the page again.',
+      filledTabNotes.tab,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
     input: {
@@ -315,6 +317,7 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
       'part of the page into view before a screenshot or a screen click. It returns no page ',
       'text, so read the page with computer.browser_read. isAtEnd is true when the page ',
       'cannot scroll further that way: the top for up, and the bottom otherwise.',
+      filledTabNotes.tab,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
     input: {
@@ -458,6 +461,7 @@ function buildDownloadTool(options: ComputerToolOptions, state: ComputerState): 
       'command on it, or hand it to {{ owner.name }} with computer.export_file. A file of ',
       'the same name is replaced, a file past 25 MiB is refused, and the download stops a ',
       'computer.run that waits for review.',
+      filledTabNotes.tab,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
     input: {

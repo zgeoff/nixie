@@ -172,7 +172,10 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   const lift =
     asking.length === 0 || call.canLift === false
       ? null
-      : pickLift(entries, ruleCall, declaration, asking);
+      : pickLift(entries, ruleCall, declaration, {
+          askingEffects: asking,
+          budget: call.liftBudget,
+        });
 
   if (call.alwaysAsk === true || (asking.length > 0 && lift === null)) {
     return buildDecision(run, 4, { outcome: 'ask', cause: 'always_ask' }, null);

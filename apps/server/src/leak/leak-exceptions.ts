@@ -293,6 +293,13 @@ export const leakExceptions: LeakExceptions = {
         'the stored name of the ledger table, which a released migration created and the oldest reader still reads',
     },
     {
+      where: 'modules/api/src/approval/read-approval-items.ts',
+      names: ['spend'],
+      removedBy: 'never',
+      reason:
+        'the spend effect of an action whose outcome is unknown, which offers the answer that gives its charge back, and not the spending stop',
+    },
+    {
       where: 'modules/credentials',
       names: ['code'],
       removedBy: 'never',

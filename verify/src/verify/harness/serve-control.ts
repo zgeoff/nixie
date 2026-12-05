@@ -21,6 +21,7 @@ export interface ControlHandlers {
 
   readonly approveHeldMcp: () => Promise<number>;
   readonly signInToAccount: (text: string) => Promise<{ account: string; replies: number }>;
+  readonly payWithCard: (text: string) => Promise<{ card: string; replies: number }>;
   readonly signUpForAccount: (text: string) => Promise<{ replies: number }>;
   readonly approveHeldMandate: () => Promise<number>;
 
@@ -113,6 +114,11 @@ export function serveControl(handlers: ControlHandlers): Bun.Server<undefined> {
       [controlRoutes.signInToAccount.path]: {
         POST: makeRouteHandler(controlRoutes.signInToAccount, (input) =>
           handlers.signInToAccount(input.text),
+        ),
+      },
+      [controlRoutes.payWithCard.path]: {
+        POST: makeRouteHandler(controlRoutes.payWithCard, (input) =>
+          handlers.payWithCard(input.text),
         ),
       },
       [controlRoutes.signUpForAccount.path]: {

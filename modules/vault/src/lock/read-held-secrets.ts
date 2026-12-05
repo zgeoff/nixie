@@ -1,4 +1,5 @@
 import { parseOrigins } from '../entry/parse-origins';
+import { collectGuardedSecrets } from '../guard/collect-guarded-secrets';
 import type { SecretHolder } from '../guard/make-secret-holder-reader';
 import { readEntryByID } from '../store/read-entry-by-id';
 import type { VaultContext } from '../types';
@@ -28,7 +29,15 @@ export async function readHeldSecrets(
     );
 
     if (secret !== null) {
-      holders.push({ secret, origins: parseOrigins(row.origins) });
+      const origins = parseOrigins(row.origins);
+
+      holders.push(
+        ...collectGuardedSecrets(row.kind, secret).map((guarded) => ({
+          secret: guarded.secret,
+          isCardCode: guarded.isCardCode,
+          origins,
+        })),
+      );
     }
   }
 

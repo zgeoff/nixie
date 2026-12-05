@@ -9,6 +9,9 @@ export interface Tab {
   // the last requests and console lines of the page, for a page dump
   readonly requests: string[];
   readonly consoleLines: string[];
+
+  // true from a card fill until the page has no card field that still holds a value
+  holdsCard: boolean;
 }
 
 export interface BrowserState {
@@ -21,6 +24,15 @@ export interface BrowserState {
 
   // true until the first reply tells the server that the disk started empty
   isDiskNew: boolean;
+}
+
+// How far a fill got, so a fill that throws or times out says whether it may have typed or submitted
+export interface FillProgress {
+  // set just before the first value is typed
+  hasFilled: boolean;
+
+  // set just before the submit control is pressed
+  hasClicked: boolean;
 }
 
 // The scans of the guest's scan channel, which every request of Chromium passes

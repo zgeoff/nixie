@@ -41,7 +41,7 @@ export async function startTestWallet(): Promise<TestWallet> {
         builtIn: () => [],
       },
       readEntries: () => Promise.resolve([]),
-    }).map((tool) => [tool.name, tool]),
+    }).tools.map((tool) => [tool.name, tool]),
   );
 
   return {

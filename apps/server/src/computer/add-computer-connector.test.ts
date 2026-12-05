@@ -8,7 +8,11 @@ import {
   startTestActions,
 } from '@heynixie/actions/test-utils';
 import type { TakeOverResult } from '@heynixie/connectors/computer';
-import { buildComputerTools, startComputer } from '@heynixie/connectors/computer';
+import {
+  buildComputerTools,
+  startComputer,
+  takeoverGuardedTools,
+} from '@heynixie/connectors/computer';
 import { buildStubSandboxAdapter } from '@heynixie/connectors/test-utils';
 import { readRecords } from '@heynixie/log/records';
 import { stopWithoutGrace, waitForCondition } from '@heynixie/testing';
@@ -255,18 +259,34 @@ test('it runs an in-step act once when a take-over starts between its admission 
   ]);
 });
 
-test.each(['computer.run', 'account.sign_in'])(
+test.each(['computer.run', 'account.sign_in', 'wallet.pay'])(
   'it refuses to admit %s while a person holds the computer',
   async (tool) => {
     const ctx = await setupTest();
+
+    takeoverGuardedTools.add('features', ['account.', 'wallet.pay']);
+
+    onTestFinished(() => {
+      takeoverGuardedTools.clear();
+    });
 
     const added = addComputerConnector({ connectors: new Map() }, ctx.tools);
 
     await ctx.computer.takeover.start('laptop');
 
     expect([added.readHeldToolPrefixes?.(), added.admitTool?.(tool)]).toStrictEqual([
-      ['computer.', 'account.'],
+      ['computer.', 'account.', 'wallet.pay'],
       null,
     ]);
   },
 );
+
+test('it admits a tool no feature lists while a person holds the computer', async () => {
+  const ctx = await setupTest();
+
+  const added = addComputerConnector({ connectors: new Map() }, ctx.tools);
+
+  await ctx.computer.takeover.start('laptop');
+
+  expect(added.admitTool?.('wallet.pay')?.run).toBeFunction();
+});

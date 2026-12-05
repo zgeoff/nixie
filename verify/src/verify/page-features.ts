@@ -59,6 +59,11 @@ export const pageFeatures = [
     ...buildFeatureFiles('wallet-card'),
   },
   {
+    name: 'wallet-pay',
+    summary: 'Pay with a card from the vault, up to its approval card',
+    ...buildFeatureFiles('wallet-pay'),
+  },
+  {
     name: 'vault-sign-in',
     summary: 'Sign in to an account from the vault',
     ...buildFeatureFiles('vault-sign-in'),

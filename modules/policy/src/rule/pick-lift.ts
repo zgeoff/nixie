@@ -4,18 +4,25 @@ import type { EffectDeclaration, RuleCall, RuleEntry } from '../types';
 import { findArgument } from './find-argument';
 import { isRuleMatch } from './is-rule-match';
 
+export interface LiftAllowance {
+  readonly askingEffects: readonly string[];
+
+  // the only budget a lift may name; absent lets a lift name any budget
+  readonly budget?: string | undefined;
+}
+
 // A call whose only always-ask effect is spend passes stage 4 when an allow rule that matches it
-// holds a lift, and the call's amount is at most the lift's cap per action. Of several such rules,
-// the first by ID names the lift.
+// holds a lift, and the call's amount is at most the lift's cap per action. When the call names its
+// budget, only a lift on that budget counts. Of several such rules, the first by ID names the lift.
 export function pickLift(
   entries: readonly RuleEntry[],
   call: RuleCall,
   declaration: EffectDeclaration,
-  askingEffects: readonly string[],
+  allowed: LiftAllowance,
 ): DecisionLift | null {
   const amount = findAmountMicros(call, declaration);
 
-  if (amount === null || askingEffects.some((effect) => effect !== 'spend')) {
+  if (amount === null || allowed.askingEffects.some((effect) => effect !== 'spend')) {
     return null;
   }
 
@@ -24,6 +31,7 @@ export function pickLift(
       (entry) =>
         entry.rule.outcome === 'allow' &&
         entry.rule.lift !== undefined &&
+        (allowed.budget === undefined || entry.rule.lift.budget === allowed.budget) &&
         amount <= toMicros(entry.rule.lift.perAction) &&
         isRuleMatch(entry.rule, call),
     )

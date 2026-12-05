@@ -15,6 +15,7 @@ import { queueTestAction } from '../test-utils/queue-test-action';
 import { seedDeclinedProposal } from '../test-utils/seed-declined-proposal';
 import { startTestBudgetedActions } from '../test-utils/start-test-budgeted-actions';
 import type { ActionsTables } from '../types';
+import { actionSettlers } from './action-settlers';
 import { buildActionHash } from './build-action-hash';
 import { createAllowedAction } from './create-allowed-action';
 import { runActionAttempt } from './run-action-attempt';
@@ -437,6 +438,31 @@ test('it queues nothing and asks the owner, naming the budget and its reset, at 
   });
 });
 
+test('it keeps the hash, the URL and the window of the call in the question that a full budget asks', async () => {
+  const ctx = await setupTest();
+  const first = await createTestStep(ctx.context);
+  const second = await createTestStep(ctx.context);
+
+  await createAllowedAction(ctx.context, buildMockLiftedCall(first, 6_000_000));
+
+  await createAllowedAction(ctx.context, {
+    ...buildMockLiftedCall(second, 6_000_000),
+    actionHash: 'sha256:prepared-purchase',
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: { total: '8.00 EUR', entryVersion: 3 },
+  });
+
+  const records = await readRecords(ctx.context.log, { afterSequence: 0 });
+
+  const proposal = records.find((entry) => entry.record.kind === 'policy.action_proposed');
+
+  expect(proposal?.record.payload).toMatchObject({
+    actionHash: 'sha256:prepared-purchase',
+    expectURL: 'https://shop.example.org/checkout',
+    expectWindow: JSON.stringify({ total: '8.00 EUR', entryVersion: 3 }),
+  });
+});
+
 test('it answers a retry of a call the budget refused with the question already asked', async () => {
   const ctx = await setupTest();
   const first = await createTestStep(ctx.context);
@@ -653,4 +679,47 @@ test('it keeps the charge of an action whose outcome is unknown', async () => {
   const ledger = await ctx.readLedger();
 
   expect(ledger?.spentMicros).toBe(4_000_000);
+});
+
+test('it gives back the charge of an action whose attempt a settler says never reached its provider', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  await createAllowedAction(ctx.context, buildMockLiftedCall(step, 4_000_000));
+
+  const lease = await claimTestAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  const stalled = buildStubConnector(() => {
+    ctx.clock.advance(60_000);
+
+    return { kind: 'success', result: {} };
+  });
+
+  await runActionAttempt(ctx.context, lease, {
+    connectors: new Map([['test.buy', stalled.connector]]),
+    leaseMs: 60_000,
+  });
+
+  actionSettlers.add('test', {
+    probeNotReached: () => Promise.resolve(true),
+    probeRetryRefused: () => Promise.resolve(false),
+    writeAnswered: () => Promise.resolve(),
+  });
+
+  onTestFinished(() => {
+    actionSettlers.clear();
+  });
+
+  const reclaim = await claimTestAction(ctx.context, { holder: 'runner-b', leaseMs: 60_000 });
+
+  const unused = buildStubConnector(() => ({ kind: 'success', result: {} }));
+
+  await runActionAttempt(ctx.context, reclaim, {
+    connectors: new Map([['test.buy', unused.connector]]),
+    leaseMs: 60_000,
+  });
+
+  const ledger = await ctx.readLedger();
+
+  expect(ledger?.spentMicros).toBe(0);
 });

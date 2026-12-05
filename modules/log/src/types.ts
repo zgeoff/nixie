@@ -129,6 +129,9 @@ export interface DecisionInputs {
   // false when the tool's prepare step refused every lift for the call
   readonly canLift?: boolean;
 
+  // the only budget a lift may name for the call, when the tool's prepare step names one
+  readonly liftBudget?: string;
+
   // the effects a tool's prepare step set for the call, when it added to the declared ones
   readonly effects?: readonly string[];
 }

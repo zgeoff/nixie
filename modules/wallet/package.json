@@ -11,16 +11,26 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@heynixie/actions": "workspace:*",
     "@heynixie/budgets": "workspace:*",
     "@heynixie/clock": "workspace:*",
+    "@heynixie/connectors": "workspace:*",
+    "@heynixie/contract": "workspace:*",
+    "@heynixie/credentials": "workspace:*",
     "@heynixie/db": "workspace:*",
     "@heynixie/definitions": "workspace:*",
     "@heynixie/log": "workspace:*",
     "@heynixie/policy": "workspace:*",
+    "@heynixie/proposals": "workspace:*",
     "@heynixie/tools": "workspace:*",
     "@heynixie/vault": "workspace:*",
+    "@heynixie/wire": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
   }
 }

@@ -840,6 +840,40 @@ test('it asks for the picture of one control when the screenshot names it', asyn
   expect(ctx.requests.at(-1)).toStrictEqual({ op: 'screenshot', tab: 'g1', control: 'E1' });
 });
 
+test.each([
+  { tool: 'computer.browser_screenshot', input: { tab: 't1' }, op: 'screenshot' },
+  { tool: 'computer.browser_scroll', input: { tab: 't1', to: 'down' }, op: 'scroll' },
+  { tool: 'computer.browser_download', input: { tab: 't1', element: 'E1' }, op: 'download' },
+  { tool: 'computer.screenshot', input: {}, op: 'desktopShot' },
+] as const)(
+  'it returns FILLED_TAB from $tool when the browser holds a filled card',
+  async (row) => {
+    const ctx = await setupTest({
+      answer: (replies) => (request) => {
+        const refusal = {
+          kind: 'failed' as const,
+          ok: false as const,
+          reason: 'filled_tab' as const,
+          message: 'a tab holds a filled card',
+        };
+
+        const reply = request.op === row.op ? refusal : replies.page;
+
+        return Promise.resolve(reply);
+      },
+    });
+
+    await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+
+    const outcome = await ctx.call(row.tool, row.input);
+
+    expect(outcome).toMatchObject({
+      result: { refused: { code: 'FILLED_TAB', message: 'a tab holds a filled card' } },
+      refusalCode: 'FILLED_TAB',
+    });
+  },
+);
+
 test('it refuses a screenshot of a control that moved', async () => {
   const ctx = await setupTest({
     answer: (replies) => (request) => {

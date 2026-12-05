@@ -135,11 +135,13 @@ says.
 
 Stage 4 reads the amount from the tool's declared `amount` argument. A purchase passes when it has
 the `spend` effect and no other always-ask effect, its amount is above 0 and at most `perAction`,
-and its prepared call's `canLift` is not false. A tool's prepare step sets `canLift` to false for a
-call that no lift may pass, and the call then asks as any spend with no lift does. A call that sets
-nothing leaves the lift as it is, and core never names the tool that sets it. When several lifts
-cover the call, the lowest rule ID wins. The decision records the rule, the budget and the amount in
-micros. A lift passes only stage 4, so the later stages still apply to the call.
+and its prepared call's `canLift` is not false. The amount of a tool that prices its call in its
+prepare step is the one that step set, and the decision before each attempt reads it again from the
+amount that the lift charged. A tool's prepare step sets `canLift` to false for a call that no lift
+may pass, and the call then asks as any spend with no lift does. A call that sets nothing leaves the
+lift as it is, and core never names the tool that sets it. When several lifts cover the call, the
+lowest rule ID wins. The decision records the rule, the budget and the amount in micros. A lift
+passes only stage 4, so the later stages still apply to the call.
 
 The charge happens at the queue, not at the decision. `createAllowedAction` charges the lift's
 budget in the transaction that writes `action.queued`, for that action. When the charge does not
@@ -151,9 +153,14 @@ A charge goes back in the transaction that settles the action without a purchase
 
 - A failed action gets its charge back, whatever wrote the failure: a refusal, a rule deny, a held
   action the user declined, let lapse or approved after its deadline, or an unknown outcome the user
-  dropped. A held action that the user approves in time is released and keeps its charge.
+  says did not happen. A held action that the user approves in time is released and keeps its
+  charge.
+- A claim or a restart fails an action whose attempt a feature says never reached its provider, and
+  gives its charge back, as [unknown outcomes](../core/actions.md#reconciling-an-unknown-outcome)
+  says.
 - A Stop that cancels the action before an attempt credits the charge in the Stop's transaction.
-- An unknown outcome stays charged until the user settles it.
+- An unknown outcome stays charged until the user says it did not happen. Dropping it keeps the
+  charge, because the money may have left.
 
 A purchase that the user approves from an ask is not charged, because no lift allowed it and only a
 lift charges at the queue.

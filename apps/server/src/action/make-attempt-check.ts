@@ -20,6 +20,7 @@ import type { ToolRegistry } from '@heynixie/tools/definition';
 import { findToolDeclaration, pickPolicyToolName } from '@heynixie/tools/registry';
 import invariant from 'tiny-invariant';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
+import { buildReplayArguments } from './build-replay-arguments';
 import { isCallVersionMoved } from './is-call-version-moved';
 import type { StoredCall } from './read-stored-call';
 import { readStoredCall } from './read-stored-call';
@@ -71,12 +72,13 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
       ...(stored.inputs.connections === undefined
         ? {}
         : { connections: stored.inputs.connections }),
-      args: input.arguments,
+      args: buildReplayArguments(input.arguments, declaration, stored.liftAmountMicros),
       destinations: stored.destinations,
       sources: stored.inputs.sources,
       ...(stored.inputs.entryGroup === undefined ? {} : { entryGroup: stored.inputs.entryGroup }),
       ...(stored.inputs.alwaysAsk === true ? { alwaysAsk: true } : {}),
       ...(stored.inputs.canLift === false ? { canLift: false } : {}),
+      ...(stored.inputs.liftBudget === undefined ? {} : { liftBudget: stored.inputs.liftBudget }),
       at: options.clock.now(),
       turnMessageSequence: stored.inputs.turnMessageSequence,
       onBehalfOf: stored.inputs.onBehalfOf,

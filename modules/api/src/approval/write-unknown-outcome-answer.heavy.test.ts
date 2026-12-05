@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { actionSettlers } from '@heynixie/actions';
 import {
   buildActionSeeder,
   createTestStep,
@@ -28,6 +29,27 @@ async function setupTest() {
       const step = await createTestStep(api.context);
 
       return seeder.unknownAction({ step, arguments: { to: 'team', text: 'Boat is ready' } });
+    },
+    createUnknownSpend: async () => {
+      const step = await createTestStep(api.context);
+
+      return seeder.unknownAction({
+        step,
+        tool: 'test.buy',
+        arguments: { amount: 4 },
+        effects: ['spend'],
+      });
+    },
+    refuseRetries: () => {
+      actionSettlers.add('test', {
+        probeNotReached: () => Promise.resolve(false),
+        probeRetryRefused: (_log, _db, attempt) => Promise.resolve(attempt.tool === 'test.buy'),
+        writeAnswered: () => Promise.resolve(),
+      });
+
+      onTestFinished(() => {
+        actionSettlers.clear();
+      });
     },
     markAlwaysAsk: (actionID: string) => seedActionRiskClass(api.writer, actionID, 'always_ask'),
     readStatus: async (actionID: string) => {
@@ -208,4 +230,51 @@ test('#approvals.answerUnknownOutcome lets it happened through without a passkey
   const status = await ctx.readStatus(action.action_id);
 
   expect(status).toBe('done');
+});
+
+test('#approvals.answerUnknownOutcome fails the action as not happened on didnt_happen', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createUnknownSpend();
+
+  await ctx.client.approvals.answerUnknownOutcome({
+    actionID: action.action_id,
+    choice: 'didnt_happen',
+    clientActionID: crypto.randomUUID(),
+  });
+
+  const status = await ctx.readStatus(action.action_id);
+
+  expect(status).toBe('failed');
+});
+
+test('#approvals.listItems offers didnt_happen for a purchase and no retry that a settler refuses', async () => {
+  const ctx = await setupTest();
+
+  await ctx.createUnknownSpend();
+
+  ctx.refuseRetries();
+
+  const [item] = await ctx.listUnknown();
+
+  expect([item?.choices, item?.passkeyChoices]).toStrictEqual([
+    ['happened', 'didnt_happen', 'drop'],
+    [],
+  ]);
+});
+
+test('#approvals.answerUnknownOutcome refuses a retry that a settler refuses with NOT_ALLOWED', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createUnknownSpend();
+
+  ctx.refuseRetries();
+
+  const answered = ctx.client.approvals.answerUnknownOutcome({
+    actionID: action.action_id,
+    choice: 'retry',
+    clientActionID: crypto.randomUUID(),
+  });
+
+  const caught = await answered.catch((error: unknown) => error);
+
+  expect(caught).toMatchObject({ code: 'NOT_ALLOWED', data: { reason: 'retry_refused' } });
 });
