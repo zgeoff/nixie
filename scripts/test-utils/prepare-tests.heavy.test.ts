@@ -69,7 +69,7 @@ test('it stops at a failing step with its exit code, and runs no step after it',
 test('it fails the run when a step is killed by a signal', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.binDir, 'bun', { script: '#!/bin/sh\nkill -KILL $PPID\nsleep 5\n' });
+  createStubBin(ctx.binDir, 'bun', { script: '#!/bin/sh\nkill -KILL $PPID\n' });
 
   const code = prepareTests(ctx.io, ['models', 'test:chromium']);
 
