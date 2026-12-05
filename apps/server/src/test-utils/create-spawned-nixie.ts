@@ -11,7 +11,11 @@ import type { LogRecord } from '@heynixie/log/records';
 import { parseJSONObject } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import { getDataFilePath } from '@heynixie/log/storage';
-import { readTestRecordRows, readTestWriterEpoch } from '@heynixie/log/test-utils';
+import {
+  readTestRecordRows,
+  readTestWriterEpoch,
+  writeTestMigratedData,
+} from '@heynixie/log/test-utils';
 import type { LogLevel } from '@heynixie/logger';
 import type { TestMemoryItem } from '@heynixie/memory/test-utils';
 import { readTestMemoryItems } from '@heynixie/memory/test-utils';
@@ -38,6 +42,7 @@ import { z } from 'zod';
 import type { NixieOperationArgs } from '../part/build-nixie-operation-schemas';
 import { getSandboxRootDir } from '../part/get-sandbox-root-dir';
 import { buildAdvanceHelpers } from './build-advance-helpers';
+import { buildServeArgs } from './build-serve-args';
 import { readDataFiles } from './read-data-files';
 import { readTestBundle } from './read-test-bundle';
 import { readTestRecords } from './read-test-records';
@@ -47,7 +52,6 @@ import { waitForMatch } from './wait-for-match';
 import { waitForQueueCheck } from './wait-for-queue-check';
 import type { BootFileExtras, BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
-import { writeTestMigratedData } from './write-test-migrated-data';
 
 export type { SweptState } from './types';
 
@@ -474,21 +478,6 @@ async function readEntry(options: SpawnedNixieOptions): Promise<string> {
   const bundle = await readTestBundle(true);
 
   return bundle.entry;
-}
-
-function buildServeArgs(files: BootFiles): readonly string[] {
-  return [
-    'serve',
-    '--config',
-    files.configPath,
-    '--manifest',
-    files.manifestPath,
-    '--sops',
-    files.sopsPath,
-
-    '--encoder',
-    '',
-  ];
 }
 
 type SweepReader = Pick<SpawnedNixie, 'readLeases' | 'readTasks'>;

@@ -36,8 +36,25 @@ export function createMigratedTemplate(io: MigratedTemplateIO): Promise<string> 
   });
 }
 
-export async function writeMigratedData(dataDir: string, io: MigratedDataIO): Promise<void> {
-  const template = await createMigratedTemplate(io);
+// The template's key hashes every input file, about 55 ms a lookup, and no input changes during a
+// run, so each io looks the template up once per worker. A failed lookup or copy is forgotten, so
+// the next write looks the template up again.
+const templates = new WeakMap<MigratedDataIO, Promise<string>>();
 
-  await io.copyDirectory(template, dataDir);
+export async function writeMigratedData(dataDir: string, io: MigratedDataIO): Promise<void> {
+  const lookup = templates.get(io) ?? createMigratedTemplate(io);
+
+  templates.set(io, lookup);
+
+  try {
+    const template = await lookup;
+
+    await io.copyDirectory(template, dataDir);
+  } catch (error) {
+    if (templates.get(io) === lookup) {
+      templates.delete(io);
+    }
+
+    throw error;
+  }
 }

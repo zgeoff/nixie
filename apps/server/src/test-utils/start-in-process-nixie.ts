@@ -6,6 +6,7 @@ import type { SpeechLayer } from '@heynixie/calls';
 import type { Clock } from '@heynixie/clock';
 import { countTextTokens } from '@heynixie/compaction';
 import type { LogRecord } from '@heynixie/log/records';
+import { writeTestMigratedData } from '@heynixie/log/test-utils';
 import type { LogFields, LogLevel, Logger } from '@heynixie/logger';
 import type { SandboxRecorder, ToolTargetResolver } from '@heynixie/sandbox';
 import type { ReceivedFrame, StubGuestSandboxes } from '@heynixie/sandbox/test-utils';
@@ -25,11 +26,11 @@ import type { FetchPage } from './build-fetch-page-sandboxes';
 import { buildFetchPageSandboxes } from './build-fetch-page-sandboxes';
 import type { BootSeeder } from './build-seeder';
 import { buildBootSeeder } from './build-seeder';
+import { buildServeArgs } from './build-serve-args';
 import { readDataFiles } from './read-data-files';
 import { readTestRecords } from './read-test-records';
 import type { BootFileExtras, BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
-import { writeTestMigratedData } from './write-test-migrated-data';
 
 export interface InProcessNixieOptions {
   readonly extraConfig?: readonly string[];
@@ -408,19 +409,4 @@ function startNixieRun(start: InProcessNixieFiles): InProcessNixie {
   });
 
   return run;
-}
-
-function buildServeArgs(files: BootFiles): readonly string[] {
-  return [
-    'serve',
-    '--config',
-    files.configPath,
-    '--manifest',
-    files.manifestPath,
-    '--sops',
-    files.sopsPath,
-
-    '--encoder',
-    '',
-  ];
 }
