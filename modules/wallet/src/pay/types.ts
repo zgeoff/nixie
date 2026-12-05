@@ -1,0 +1,47 @@
+import type { RateSource } from '@heynixie/budgets';
+import type { ComputerToolOptions } from '@heynixie/connectors/computer';
+import type { VaultService } from '@heynixie/vault';
+import type { WalletContext } from '../types';
+
+// What wallet.pay checked when it prepared a call, and its action finds again when it runs
+export interface PayExpectation {
+  readonly account: string;
+
+  // the card entry's version, which the approval covers
+  readonly version: number;
+  readonly origin: string;
+  readonly url: string;
+
+  // the merchant's site place: the host of the tab
+  readonly merchant: string;
+
+  // the total the guest read when it prepared the call, which the approval binds; null for none
+  readonly total: string | null;
+  readonly chargedMicros: number;
+
+  // the exchange rate and its date, null when the page is in USD
+  readonly rate: string | null;
+
+  // the amount on the card's own currency, as `about 13.85 AUD`, or null when none is known
+  readonly cardCharge: string | null;
+  readonly amountMicros: number;
+  readonly currency: string;
+}
+
+export interface PayToolOptions {
+  readonly service: Pick<
+    VaultService,
+    'readEntryFacts' | 'readEntries' | 'fillEntry' | 'guard' | 'holdTap' | 'writeFillFailure'
+  >;
+
+  // what the computer's own tools run on
+  readonly computer: ComputerToolOptions;
+  readonly context: WalletContext;
+  readonly rates: RateSource;
+
+  // the fraction added to a purchase that the page prices in another currency than dollars
+  readonly conversionMargin: number;
+
+  // the expectation of each prepared call, by the hash its action is queued under
+  readonly expectations: Map<string, PayExpectation>;
+}

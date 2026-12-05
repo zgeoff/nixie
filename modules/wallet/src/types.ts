@@ -37,6 +37,7 @@ interface VaultEntryView {
   readonly group_id: string;
   readonly is_locked: number;
   readonly state: string;
+  readonly version: number;
   readonly fingerprint: string | null;
   readonly currency: string | null;
   readonly budget: string | null;

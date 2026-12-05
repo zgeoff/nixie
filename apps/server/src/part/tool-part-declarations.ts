@@ -26,6 +26,7 @@ import type { AnyPartDeclaration } from '../types';
 import { buildTestSendTool, testSendKinds } from '../utils/build-test-send-tool';
 import { addVaultConnector } from '../vault/add-vault-connector';
 import { startVaultPart } from '../vault/start-vault-part';
+import { addWalletConnector } from '../wallet/add-wallet-connector';
 import { startWalletPart } from '../wallet/start-wallet-part';
 import { buildDeviceFetch } from './build-device-fetch';
 import { collectHostHeldNames } from './collect-host-held-names';
@@ -142,12 +143,21 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     name: 'wallet',
     feature: 'wallet',
     requires: ['vault', 'computer'],
-    needs: ['inputs', 'context', 'vault'],
-    start: (parts) =>
-      startWalletPart(
-        { vault: parts.get('vault').service, cleanup: parts.get('inputs').options.cleanup },
+    needs: ['inputs', 'context', 'vault', 'computer'],
+    start: (parts) => {
+      const options = parts.get('inputs').options;
+
+      return startWalletPart(
+        {
+          vault: parts.get('vault').service,
+          computer: parts.get('computer'),
+          cleanup: options.cleanup,
+          conversionMargin: options.config.wallet?.conversion_margin ?? 0,
+          ratesURL: options.config.display?.rates_url ?? null,
+        },
         parts.get('context').apiContext,
-      ),
+      );
+    },
   },
   {
     // The sandbox that draws the preview of a device page.
@@ -221,7 +231,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'actions',
     needs: ['inputs', 'context'],
-    uses: ['computer', 'google_tools', 'phone', 'vault'],
+    uses: ['computer', 'google_tools', 'phone', 'vault', 'wallet'],
     start: (parts) => {
       const options = parts.get('inputs').options;
       const apiContext = parts.get('context').apiContext;
@@ -241,9 +251,10 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       const withMail = addMailConnectors(withCoding, mail, mailContext);
       const withPhone = addPhoneConnectors(withMail, parts.find('phone'));
       const withVault = addVaultConnector(withPhone, parts.find('vault'));
+      const withWallet = addWalletConnector(withVault, parts.find('wallet'));
 
       return Promise.resolve(
-        addGoogleConnectors(withVault, parts.find('google_tools')?.actions ?? null),
+        addGoogleConnectors(withWallet, parts.find('google_tools')?.actions ?? null),
       );
     },
   },

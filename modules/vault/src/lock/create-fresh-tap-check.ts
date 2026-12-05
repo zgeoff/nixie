@@ -26,8 +26,8 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
         return null;
       }
 
-      const account = readSecretAccount(call.tool, call.input);
       const window = readExpectedWindow(call.expectWindow);
+      const account = readSecretAccount(call.tool, call.input, window);
 
       return account === null
         ? null
@@ -40,26 +40,23 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
     probeAction: async (db, actionID) => {
       const stored = await readActionArguments(context.log, db, actionID);
 
-      const account =
-        stored === null || stored.arguments === null
-          ? null
-          : readSecretAccount(stored.tool, stored.arguments);
-
-      if (account === null) {
-        return null;
-      }
-
       // an action takes the ID of the proposal that was approved, which holds the window it was
       // approved under
       const row = await readProposal(db, actionID);
 
       const call = row === null ? null : await readActionProposalCall(context.log, db, row);
+      const window = readExpectedWindow(call?.expectWindow);
 
-      return readLockedTarget(db, {
-        account,
-        actionID,
-        revision: readExpectedWindow(call?.expectWindow)?.entryVersion,
-      });
+      const account =
+        stored === null || stored.arguments === null
+          ? null
+          : readSecretAccount(stored.tool, stored.arguments, window);
+
+      if (account === null) {
+        return null;
+      }
+
+      return readLockedTarget(db, { account, actionID, revision: window?.entryVersion });
     },
     open: async (tx, request) => {
       const prf = prfUnlockSchema.safeParse(request.prf);
