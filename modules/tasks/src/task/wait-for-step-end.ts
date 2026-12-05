@@ -1,4 +1,5 @@
 import { subscribeToCommits } from '@heynixie/log/records';
+import { waitUntil } from '@zgeoff/std';
 import type { TasksContext } from '../types';
 import type { RunningStep, StepIdentity } from './read-running-step';
 
@@ -19,56 +20,17 @@ export interface StepEndWait {
 // when the lease's expiry passes on the clock. Rejects when the signal aborts.
 export async function waitForStepEnd(wait: StepEndWait): Promise<void> {
   const step = wait.step;
-  const stopping = wait.stopping;
-  const round = { wake: new AbortController(), hasCommit: false };
 
-  const onCommit = (): void => {
-    round.hasCommit = true;
-
-    round.wake.abort();
-  };
-
-  const onStop = (): void => {
-    round.wake.abort();
-  };
-
-  const unsubscribe = subscribeToCommits(wait.context.log.writer, onCommit);
-
-  stopping.addEventListener('abort', onStop, { once: true });
-
-  try {
-    while (true) {
-      stopping.throwIfAborted();
-
-      round.wake = new AbortController();
-
-      round.hasCommit = false;
-
-      const current = await wait.readStep();
-
-      stopping.throwIfAborted();
-
-      if (!isSameStep(current, step)) {
-        return;
-      }
-
-      if (current.expiresAtMs <= wait.context.clock.now()) {
-        continue;
-      }
-
-      if (!round.hasCommit) {
-        const clock = wait.context.clock;
-
-        await clock.sleep(current.expiresAtMs - clock.now(), round.wake.signal);
-      }
-    }
-  } finally {
-    unsubscribe();
-
-    stopping.removeEventListener('abort', onStop);
-  }
+  await waitUntil({
+    read: wait.readStep,
+    isDone: (current) => !isSameStep(current, step),
+    onChange: (wake) => subscribeToCommits(wait.context.log.writer, wake),
+    wakeAtMs: (current) => current?.expiresAtMs ?? null,
+    clock: wait.context.clock,
+    signal: wait.stopping,
+  });
 }
 
-function isSameStep(current: RunningStep | null, step: StepIdentity): current is RunningStep {
+function isSameStep(current: RunningStep | null, step: StepIdentity): boolean {
   return current?.stepKey === step.stepKey && current.generation === step.generation;
 }

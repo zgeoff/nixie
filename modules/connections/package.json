@@ -19,6 +19,7 @@
     "@heynixie/egress": "workspace:*",
     "@heynixie/log": "workspace:*",
     "@heynixie/tools": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

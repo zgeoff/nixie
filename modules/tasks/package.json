@@ -24,6 +24,7 @@
     "@heynixie/task-control": "workspace:*",
     "@heynixie/tools": "workspace:*",
     "@heynixie/wire": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
