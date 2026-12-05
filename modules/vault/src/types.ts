@@ -126,7 +126,7 @@ export function toVaultSettings(config: VaultConfig): VaultSettings {
 // The queries of the vault read through the writer's handle, or through a transaction when one is given
 export type VaultRowReader = Log['writer']['db'] | WriteTransaction;
 
-export interface HeldSecretScan {
+interface HeldSecretScan {
   // the whole request
   readonly text: string;
 
