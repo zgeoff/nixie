@@ -127,7 +127,7 @@ test('it attempts an action queued while every runner sleeps without waiting for
   expect(ctx.clock.now()).toBe(queuedAt);
 });
 
-test('it removes its commit listener once stopped', async () => {
+test('it removes its records listener once stopped', async () => {
   const ctx = await setupTest();
 
   const recorded = buildRecordedCommits();
@@ -142,7 +142,7 @@ test('it removes its commit listener once stopped', async () => {
 
   await stopWithoutGrace(ctx.clock, runners);
 
-  expect(recorded.calls).toStrictEqual(['add commit', 'remove commit']);
+  expect(recorded.calls).toStrictEqual(['add records', 'remove records']);
 });
 
 test('it runs 4 actions at once by default', async () => {

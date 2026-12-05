@@ -25,13 +25,11 @@ export function createRunServer(guestRun: GuestToolRun, options: ToolCallOptions
   // it stands, minus the ones held back. The list and the scope check of a call read the same
   // names, so a tool a server exposes after the run starts is in both.
   const readLiveTools = async () => {
-    const heldBackNames = await options.readHeldBackTools?.();
+    const scope = await options.readConnectionScope?.();
 
-    const heldBack = new Set(heldBackNames);
+    const heldBack = new Set(scope?.heldBack);
 
-    const liveConnections = await options.readLiveConnections?.();
-
-    const connections = liveConnections ?? null;
+    const connections = scope?.connections ?? null;
 
     const liveIDs =
       connections === null ? null : new Set(connections.map((choice) => choice.connection));

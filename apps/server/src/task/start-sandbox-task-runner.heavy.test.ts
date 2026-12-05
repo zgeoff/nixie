@@ -18,7 +18,6 @@ import { seedDefinitionTask, writeTestTriggerFire } from '@heynixie/tasks/test-u
 import { waitForCondition } from '@heynixie/testing';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
-import type { ConnectionChoice } from '@heynixie/tools/run';
 import {
   buildMockToolDefinition,
   testToolTextValues,
@@ -143,23 +142,6 @@ function setupTest() {
         testToolTextValues,
       );
 
-      // the live connections as the server reads them, from the connections module
-      const readLiveConnections = async (): Promise<ConnectionChoice[]> => {
-        const listed = await connected.connections.list();
-
-        return listed.flatMap((entry) =>
-          entry.status === 'forgotten'
-            ? []
-            : [
-                {
-                  connection: entry.connection,
-                  label: entry.label ?? entry.connector,
-                  account: entry.account ?? '',
-                },
-              ],
-        );
-      };
-
       const endpoint = await startToolEndpoint({
         logger: () => {},
         socketDir: join(host.dataDir, 'run-tools'),
@@ -168,7 +150,7 @@ function setupTest() {
           (tool) => registry.findTool(tool)?.definition.declaration ?? null,
         ),
         log: host.context.log,
-        readLiveConnections,
+        readConnectionScope: () => connected.connections.readToolScope(),
         definitions: host.context.definitions,
         queue: {
           enqueue: () => Promise.resolve({ status: 'queued', actionID: 'action-1' }),

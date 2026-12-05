@@ -48,15 +48,15 @@ async function setupTest(config: SetupConfig) {
       logLines.push({ event, fields, level });
     },
     socketDir: join(testLog.dataDir, 'tools'),
-    readHeldBackTools: () => Promise.resolve(heldBack.names),
-    readLiveConnections: () =>
-      Promise.resolve(
-        (config.liveConnections ?? []).map((connection, index) => ({
+    readConnectionScope: () =>
+      Promise.resolve({
+        heldBack: heldBack.names,
+        connections: (config.liveConnections ?? []).map((connection, index) => ({
           connection,
           label: `Label ${index + 1}`,
           account: `account${index + 1}@example.org`,
         })),
-      ),
+      }),
     registry,
     ...(config.toolGroups === undefined ? {} : { toolGroups: config.toolGroups }),
     decide: readStarterDecisionPoint(

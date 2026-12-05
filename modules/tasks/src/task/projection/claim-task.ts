@@ -1,6 +1,6 @@
 import type { RecordInput } from '@heynixie/log/records';
 import { parseJSONObject, writeRecordsInTransaction } from '@heynixie/log/records';
-import type { Transaction } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -88,7 +88,7 @@ async function claimOnce(
 }
 
 async function readClaimableTask(
-  tx: Transaction<unknown>,
+  db: Kysely<unknown>,
   now: number,
   options: ClaimTaskOptions,
 ): Promise<ClaimCandidate | null> {
@@ -96,7 +96,7 @@ async function readClaimableTask(
   const taskID = options.taskID;
   const unclaimedRunners = options.unclaimedRunners ?? [];
 
-  const row = await tx
+  const row = await db
     .$extendTables<TasksTables>()
     .selectFrom('tasks')
     .leftJoin('leases', (join) =>

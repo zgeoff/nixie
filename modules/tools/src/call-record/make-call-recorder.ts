@@ -1,4 +1,10 @@
-import type { ContentSource, Decision, Definitions, JSONObject } from '@heynixie/log/records';
+import type {
+  ContentSource,
+  Decision,
+  Definitions,
+  JSONObject,
+  WriteTransaction,
+} from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { writeActionProposal } from '@heynixie/policy/action';
 import type {
@@ -61,7 +67,8 @@ interface CallPolicy {
   readonly paid?: PaidPlan;
 }
 
-interface WrittenCall {
+// the call record as its transaction wrote it, before any result
+export interface CalledRecord {
   readonly sequence: number;
 
   // the short ID of the action proposal that an ask wrote, and null for any other call
@@ -89,8 +96,18 @@ interface WrittenResult {
   readonly settled: Settled;
 }
 
+interface WrittenCall extends CalledRecord {
+  // the result written in the call's own transaction, and null when the call settles later
+  readonly result: WrittenResult | null;
+}
+
 export interface CallRecorder {
-  readonly writeCall: (decided: CallPolicy | null) => Promise<WrittenCall>;
+  // Writes the call record. When `settle` returns a result for the record, the same transaction
+  // writes it, so a call whose result needs nothing more than the record commits once.
+  readonly writeCall: (
+    decided: CallPolicy | null,
+    settle?: (called: CalledRecord) => Settled | null,
+  ) => Promise<WrittenCall>;
   readonly writeSettled: (callSequence: number, settled: Settled) => Promise<WrittenResult>;
 }
 
@@ -123,11 +140,41 @@ export function makeCallRecorder(
 
   const recordInput = options.registry.findTool(call.tool)?.definition.recordInput;
 
+  const writeResultInTransaction = async (
+    tx: WriteTransaction,
+    callSequence: number,
+    toWrite: Settled,
+  ): Promise<number> => {
+    const contentSource = pickLeastTrusted(Object.values(toWrite.sources));
+
+    const [written] = await writeRecordsInTransaction(tx, options.log, [
+      {
+        kind: 'tool_result',
+        definitions,
+        thread: run.thread,
+        parent: callSequence,
+        payload: toolResultCodec.encode({
+          ...ids,
+          outcome: toWrite.outcome,
+          actionID: toWrite.actionID,
+          sources: toWrite.sources,
+        }),
+        erasable: toWrite.content,
+        ...(toWrite.attachments === undefined ? {} : { attachments: toWrite.attachments }),
+        ...(contentSource === null ? {} : { contentSource }),
+      },
+    ]);
+
+    invariant(written, 'the log wrote no record for the tool result');
+
+    return written.sequence;
+  };
+
   return {
-    writeCall: async (decided) => {
+    writeCall: async (decided, settle) => {
       const proposed: { shortID: string | null } = { shortID: null };
 
-      const result = await withWriteTransaction(options.log.writer, async (tx) => {
+      const writeCallRecord = async (tx: WriteTransaction): Promise<CalledRecord> => {
         const recorded = decided?.args ?? call.input;
         const input = recordInput?.(recorded) ?? recorded;
         const destinations = decided?.destinations ?? [];
@@ -302,6 +349,29 @@ export function makeCallRecorder(
           repeatOf: null,
           gate: null,
         };
+      };
+
+      const result = await withWriteTransaction(options.log.writer, async (tx) => {
+        const called = await writeCallRecord(tx);
+
+        // A call that writes a new ask commits before its result, so a crash between the two
+        // leaves the ask that a rerun of the step finds and asks no second time.
+        const settled = proposed.shortID === null ? (settle?.(called) ?? null) : null;
+
+        if (settled === null) {
+          return { ...called, result: null };
+        }
+
+        invariant(
+          settled.writeBeside === undefined && settled.writeCharge === undefined,
+          'a result written with its call writes nothing beside it',
+        );
+
+        const clean = removeOwnValues(settled, options.readOwnValues?.() ?? []);
+
+        const sequence = await writeResultInTransaction(tx, called.sequence, clean);
+
+        return { ...called, result: { sequence, settled: clean } };
       });
 
       if (NIXIE_TEST_BUILD && proposed.shortID !== null) {
@@ -313,38 +383,15 @@ export function makeCallRecorder(
     writeSettled: async (callSequence, raw) => {
       const settled = removeOwnValues(raw, options.readOwnValues?.() ?? []);
 
-      const writeSettled = (toWrite: Settled): Promise<number> => {
-        const contentSource = pickLeastTrusted(Object.values(toWrite.sources));
-        const writeBeside = toWrite.writeBeside;
-        const writeCharge = toWrite.writeCharge;
+      const writeSettled = (toWrite: Settled): Promise<number> =>
+        withWriteTransaction(options.log.writer, async (tx) => {
+          const sequence = await writeResultInTransaction(tx, callSequence, toWrite);
 
-        return withWriteTransaction(options.log.writer, async (tx) => {
-          const [written] = await writeRecordsInTransaction(tx, options.log, [
-            {
-              kind: 'tool_result',
-              definitions,
-              thread: run.thread,
-              parent: callSequence,
-              payload: toolResultCodec.encode({
-                ...ids,
-                outcome: toWrite.outcome,
-                actionID: toWrite.actionID,
-                sources: toWrite.sources,
-              }),
-              erasable: toWrite.content,
-              ...(toWrite.attachments === undefined ? {} : { attachments: toWrite.attachments }),
-              ...(contentSource === null ? {} : { contentSource }),
-            },
-          ]);
+          await toWrite.writeBeside?.(tx, sequence);
+          await toWrite.writeCharge?.(tx);
 
-          invariant(written, 'the log wrote no record for the tool result');
-
-          await writeBeside?.(tx, written.sequence);
-          await writeCharge?.(tx);
-
-          return written.sequence;
+          return sequence;
         });
-      };
 
       try {
         return { sequence: await writeSettled(settled), settled };

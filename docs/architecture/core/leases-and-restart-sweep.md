@@ -11,26 +11,30 @@ a runner can claim. `modules/tasks` owns the claim path, the claim pools and the
 
 ## The claim path
 
-A claim runs in one write transaction behind the writer epoch check. Inside it, the claim finds the
-next piece of work, then takes its lease with one conditional upsert that succeeds only when the
-lease is free or expired. A successful claim records the holder, the expiry, the writer epoch and a
-generation one higher than the lease's last. SQLite's write lock serializes every claim against
-every other write, so two runners never take the same lease. The claim of a task step records the
-step's start in the same transaction, so a lease never exists without the step it covers. A claim
-that takes back an expired lease on a task with a pause request pauses the task instead, and runs no
-step.
+A claim first looks for work with a plain read, and claims nothing when that read finds none, so an
+idle runner never takes the write lock. Each pool wakes after every commit that writes a record, and
+most wakes find no work.
 
-A claim refuses the work of a task that the [task gate](pause.md#the-task-gate) holds: while nixie
-is paused, every task except one on the exemption list, and every task while the spending stop
-stands. A task joins the list when the user resumes it, and Resume nixie empties the list. Each
-candidate query applies the gate's predicate in its where clause, so a held task at the head of the
-order never hides another task's work. The candidate also names its task, and the claim checks that
-task before it takes the lease, with the rule of its caller: an action with a started attempt of a
-paused task passes, and a task at a limit is claimed once. So a candidate query that skips the
-filter still takes nothing. Under the test build, such a candidate makes the claim throw. A refused
-claim writes nothing. Inbox records, fired timers and action outcomes still land on a paused task's
-thread, and the claim that follows them is refused until the resume. [Pausing nixie](pause.md) holds
-the rest.
+When the read finds work, the claim runs in one write transaction behind the writer epoch check.
+Inside it, the claim finds the next piece of work again, then takes its lease with one conditional
+upsert that succeeds only when the lease is free or expired. A successful claim records the holder,
+the expiry, the writer epoch and a generation one higher than the lease's last. SQLite's write lock
+serializes every claim against every other write, so two runners never take the same lease. The
+claim of a task step records the step's start in the same transaction, so a lease never exists
+without the step it covers. A claim that takes back an expired lease on a task with a pause request
+pauses the task instead, and runs no step.
+
+A claim refuses the work that the [task gate](pause.md#the-task-gate) bars. The gate closes on every
+task while nixie is paused, except a task on the exemption list, and on every task while the
+spending stop stands. A task joins the list when the user resumes it, and Resume nixie empties the
+list. Each caller bars a closed task's work by its own rule. An action with a started attempt of a
+paused task still runs, and a task at a limit is claimed once. Each candidate query applies that
+rule in its where clause, so a barred task at the head of the order never hides another task's work.
+The candidate also names its task, and the claim checks that task with the same rule before it takes
+the lease, so a candidate query that skips the filter still takes nothing. Under the test build,
+such a candidate makes the claim throw. A refused claim writes nothing. Inbox records, fired timers
+and action outcomes still land on a paused task's thread, and the claim that follows them is refused
+until the resume. [Pausing nixie](pause.md) holds the rest.
 
 The generation is what makes a lease safe to lose. Every write a step or an attempt makes checks,
 first and inside its own transaction, that its lease still stands with the same holder and

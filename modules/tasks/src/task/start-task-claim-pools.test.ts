@@ -178,7 +178,7 @@ test('it stops waking on commits once stopped', async () => {
   expect(ran).not.toHaveBeenCalled();
 });
 
-test('it removes its commit listener once stopped', async () => {
+test('it removes its records listener once stopped', async () => {
   const ctx = await setupTest();
 
   const recorded = buildRecordedCommits();
@@ -198,7 +198,7 @@ test('it removes its commit listener once stopped', async () => {
 
   await stopWithoutGrace(ctx.clock, runners);
 
-  expect(recorded.calls).toStrictEqual(['add commit', 'remove commit']);
+  expect(recorded.calls).toStrictEqual(['add records', 'remove records']);
 });
 
 test('it reports a step that throws once its error record commits', async () => {

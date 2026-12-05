@@ -44,17 +44,22 @@ export interface ToolCallOptions {
   // model or the log with one of them in it
   readonly readOwnValues?: () => readonly string[];
 
-  // The names of the tools that no step lists for now, such as a connector's tools whose scope the
-  // owner left out. Each list and each call reads it again, so a conversation follows a consent
-  // that changes it.
-  readonly readHeldBackTools?: () => Promise<readonly string[]>;
+  // What the connections allow, read once for each list and each call, so a conversation follows a
+  // consent that changes it. Without it, no tool is held back and a pin never hides a tool.
+  readonly readConnectionScope?: () => Promise<ConnectionScope>;
 
-  // The connections that are not forgotten. A run lists no tool whose pins all name other
-  // connections. Without it, a pin never hides a tool.
   // What the search hint of a deferred tool says. Without it, a tool has no hint.
   readonly toolGroups?: ToolGroupContext;
+}
 
-  readonly readLiveConnections?: () => Promise<readonly ConnectionChoice[]>;
+export interface ConnectionScope {
+  // The names of the tools that no step lists for now, such as a connector's tools whose scope the
+  // owner left out.
+  readonly heldBack: readonly string[];
+
+  // The connections that are not forgotten. A run lists no tool whose pins all name other
+  // connections.
+  readonly connections: readonly ConnectionChoice[];
 }
 
 // How a direct call of a tool that reaches a provider tries again. A call that fails in a way that

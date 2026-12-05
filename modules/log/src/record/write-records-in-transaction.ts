@@ -6,6 +6,7 @@ import { createRecordKey } from './create-record-key';
 import { encodeAttachment } from './encode-attachment';
 import { encodeErasable } from './encode-erasable';
 import { MissingDefinitionsError } from './missing-definitions-error';
+import { pendingRecords } from './pending-records';
 import { pendingTopics } from './pending-topics';
 import { getRecordTopics } from './register-record-topics';
 
@@ -21,8 +22,15 @@ export async function writeRecordsInTransaction(
   const sealed = await Promise.all(inputs.map((input) => encodeErasableFields(log, input)));
 
   const records: LogRecord[] = [];
+  const pending = pendingRecords.read(tx);
 
   for (const [index, input] of inputs.entries()) {
+    // Counted before the insert, so a caller that catches a later failure and commits the records
+    // before it still wakes the subscribers. A miscount only wakes them once for nothing.
+    if (pending !== undefined) {
+      pending.count += 1;
+    }
+
     const record = await writeRecord(tx, log, { input, sealed: sealed[index] ?? null });
 
     records.push(record);

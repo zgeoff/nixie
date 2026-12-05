@@ -10,6 +10,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import invariant from 'tiny-invariant';
 import { isDefinitionMoved } from './call-record/is-definition-moved';
 import type { DefinitionVersion } from './call-record/is-definition-moved';
+import type { CallRecorder, CalledRecord } from './call-record/make-call-recorder';
 import { makeCallRecorder } from './call-record/make-call-recorder';
 import { renderChangedSentence } from './call-record/render-changed-sentence';
 import type { ToolCallOptions } from './call-record/tool-call-options';
@@ -17,7 +18,6 @@ import { writeDirectActs } from './call-record/write-direct-acts';
 import { writeDirectResult } from './call-record/write-direct-result';
 import { writeInvalidCall } from './call-record/write-invalid-call';
 import { writeRefusedCall } from './call-record/write-refused-call';
-import { renderCallCapRefusal } from './cap/render-call-cap-refusal';
 import { findToolPins } from './connection/find-tool-pins';
 import { catchFetchRefusal } from './failure/catch-fetch-refusal';
 import { isPrepareRefusal } from './failure/is-prepare-refusal';
@@ -39,9 +39,11 @@ import { resolveCallDeadline } from './policy-call/resolve-call-deadline';
 import { resolveCallDestinations } from './policy-call/resolve-call-destinations';
 import { resolveCallPolicyFacts } from './policy-call/resolve-call-policy-facts';
 import { withPreparedAmount } from './policy-call/with-prepared-amount';
+import { buildAskMessage } from './settle/build-ask-message';
 import { buildDeclinedMessage } from './settle/build-declined-message';
 import { buildMessage } from './settle/build-message';
 import { buildTypedResult } from './settle/build-typed-result';
+import { pickDecidedMessage } from './settle/pick-decided-message';
 import { readQueuedResult } from './settle/read-queued-result';
 import { toCallToolResult } from './settle/to-call-tool-result';
 import type { Settled } from './settle/types';
@@ -253,23 +255,33 @@ export async function runToolCall(
 
   const plan = paid.status === 'plan' ? paid.plan : undefined;
 
+  // A tool that settles its attachments does so before the result is written, so a failure there
+  // leaves no result.
+  const settle =
+    prepared?.settleAttachments === undefined
+      ? (called: CalledRecord) => pickDecidedMessage({ ...called, policy, registered, call, run })
+      : undefined;
+
   const written = await recorder
-    .writeCall({
-      policy,
-      stored,
-      destinations,
-      args: policyArgs,
-      frame: policyCall,
-      deadlineAt,
-      repeatOf,
-      actionHash,
-      expectURL: prepared?.expectURL,
-      expectWindow: prepared?.expectWindow,
-      policyTool,
-      declaration: pickCallDeclaration(registered, effects),
-      ...(prepared?.attachments === undefined ? {} : { attachments: prepared.attachments }),
-      ...(plan === undefined ? {} : { paid: plan }),
-    })
+    .writeCall(
+      {
+        policy,
+        stored,
+        destinations,
+        args: policyArgs,
+        frame: policyCall,
+        deadlineAt,
+        repeatOf,
+        actionHash,
+        expectURL: prepared?.expectURL,
+        expectWindow: prepared?.expectWindow,
+        policyTool,
+        declaration: pickCallDeclaration(registered, effects),
+        ...(prepared?.attachments === undefined ? {} : { attachments: prepared.attachments }),
+        ...(plan === undefined ? {} : { paid: plan }),
+      },
+      settle,
+    )
     .catch((error: unknown) => {
       plan?.release();
       throw error;
@@ -290,28 +302,25 @@ export async function runToolCall(
     });
   }
 
-  const settled = written.isCapped
-    ? buildMessage('denied', renderCallCapRefusal(run, call.tool), { source: 'owner_data' })
-    : await runDecidedCall({
-        paid,
-        gate: written.gate,
-        policy,
-        stored,
-        registered,
-        call,
-        run,
-        callSequence: written.sequence,
-        shortID: written.shortID,
-        declinedBy: written.declinedBy,
-        repeatOf: written.repeatOf,
-        destinations,
-        deadlineAt,
-        prepared,
-        loaded,
-        options,
-      });
-
-  const recorded = await recorder.writeSettled(written.sequence, settled);
+  const recorded = await settleDecidedCall(recorder, written.result, {
+    paid,
+    gate: written.gate,
+    policy,
+    stored,
+    registered,
+    call,
+    run,
+    callSequence: written.sequence,
+    isCapped: written.isCapped,
+    shortID: written.shortID,
+    declinedBy: written.declinedBy,
+    repeatOf: written.repeatOf,
+    destinations,
+    deadlineAt,
+    prepared,
+    loaded,
+    options,
+  });
 
   const result = toCallToolResult(recorded.settled);
 
@@ -356,6 +365,7 @@ interface DecidedCall {
   readonly call: ToolCall;
   readonly run: ToolRun;
   readonly callSequence: number;
+  readonly isCapped: boolean;
   readonly shortID: string | null;
   readonly declinedBy: string | null;
   readonly repeatOf: OpenRepeat | null;
@@ -366,39 +376,42 @@ interface DecidedCall {
   readonly options: ToolCallOptions;
 }
 
+// The result that the call record's transaction wrote, or else the call settled and its result
+// written now.
+async function settleDecidedCall(
+  recorder: CallRecorder,
+  written: Awaited<ReturnType<CallRecorder['writeSettled']>> | null,
+  decided: DecidedCall,
+): ReturnType<CallRecorder['writeSettled']> {
+  if (written !== null) {
+    return written;
+  }
+
+  const settled = await runDecidedCall(decided);
+
+  return recorder.writeSettled(decided.callSequence, settled);
+}
+
 function runDecidedCall(decided: DecidedCall): Promise<Settled> {
-  const { policy, stored, registered, shortID, declinedBy, repeatOf, ...rest } = decided;
+  const { policy, stored, registered, isCapped, shortID, declinedBy, repeatOf, ...rest } = decided;
+  const message = pickDecidedMessage(decided);
+
+  if (message !== null) {
+    return Promise.resolve(message);
+  }
 
   if (policy.decision.outcome === 'ask' && !isMemoryRuleAsk(policy)) {
-    if (repeatOf !== null && registered !== null) {
-      // an action that the task's step runs settles in no turn that repeats the call
-      return readQueuedResult(registered, rest.options.queue, {
-        actionID: repeatOf.actionID,
-        timeoutMs: repeatOf.runsInStep ? 0 : rest.options.queuedWaitMs,
-        reserveImages: rest.run.session?.reserveImages,
-      });
-    }
+    invariant(repeatOf !== null && registered !== null, 'an ask with no message repeats an action');
 
-    if (declinedBy !== null) {
-      return Promise.resolve(buildDeclinedMessage(declinedBy));
-    }
-
-    return Promise.resolve(buildAskMessage(shortID, buildHoldCause(policy)));
+    // an action that the task's step runs settles in no turn that repeats the call
+    return readQueuedResult(registered, rest.options.queue, {
+      actionID: repeatOf.actionID,
+      timeoutMs: repeatOf.runsInStep ? 0 : rest.options.queuedWaitMs,
+      reserveImages: rest.run.session?.reserveImages,
+    });
   }
 
-  if (policy.decision.outcome === 'deny' || registered === null) {
-    const sentence = policy.sentence ?? 'no rule allowed this call';
-
-    // a deny of a rule or a fault prints its own sentence, and the others get a prefix
-    const message = sentence.startsWith('Not allowed') ? sentence : `denied: ${sentence}`;
-
-    // a registry or scope sentence repeats the tool name, which the model chose
-    const isModelText = policy.decision.stage <= 2 && policy.decision.fault === undefined;
-
-    return Promise.resolve(
-      buildMessage('denied', message, { source: isModelText ? 'untrusted' : 'owner_data' }),
-    );
-  }
+  invariant(registered !== null, 'a call with no message is registered');
 
   const verdict = buildMemoryVerdict(policy);
 
@@ -409,15 +422,6 @@ function runDecidedCall(decided: DecidedCall): Promise<Settled> {
     ...(verdict === undefined ? {} : { verdict }),
     ...(policy.namingRules === undefined ? {} : { namingRules: policy.namingRules }),
   });
-}
-
-function buildAskMessage(shortID: string | null, cause: string | null = null): Settled {
-  invariant(shortID !== null && shortID !== '', 'an ask wrote an action proposal');
-
-  const waiting = `Waiting for approval as \`${shortID}\`. You can keep working; you will hear the answer in your inbox.`;
-  const text = cause === null ? waiting : `${waiting} ${cause}`;
-
-  return buildMessage('queued', text, { isError: false });
 }
 
 interface AllowedCall {
