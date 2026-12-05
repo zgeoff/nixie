@@ -66,7 +66,7 @@ allow-reads:
 ## Features
 
 - **Memory:** tell nixie something once, and it remembers. Tell it to forget, and it's gone for
-  good, from every backup too.
+  good.
 - **A computer of its own:** nixie drives a desktop, a browser and a shell in its own sandbox.
 - **A phone number and a mailbox:** nixie texts and emails from its own number and address.
 - **A vault:** nixie signs in to your accounts without ever seeing the passwords.
