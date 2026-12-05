@@ -33,6 +33,7 @@ test('it builds the web app, the backup job and the gateway binary before the bu
       limitMs: 15_000,
       parallel: 'workers',
       memory: null,
+      testMemoryBytes: 104_857_600,
       start: 'scripts/test-utils/prepare-bundle-lane.ts',
       stop: null,
     },

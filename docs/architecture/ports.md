@@ -101,8 +101,9 @@ allows: a test in the models module fails when the two lists differ.
 Each row of this table is a place where a core module names a feature ID or an outside service, or
 depends on a feature module. In the middle column, a name in code font is a feature ID or an outside
 service that the place names, and a module's name in plain words is a feature module that the place
-imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`. Remove a row
-and its entries together when the row's work item lands.
+imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`, which
+`chex.config.ts` passes to `chex name-leaks`. Remove a row and its entries together when the row's
+work item lands.
 
 | Place           | Names or depends on | Work item                                            |
 | --------------- | ------------------- | ---------------------------------------------------- |
@@ -136,8 +137,8 @@ answers of the MCP procedures while the feature is off in `modules/api`. The MCP
 override files of the definitions, the `tool_changed` inbox note and the `mcp` family of proposals
 live in `modules/mcp`, and the root fills the core lists with them.
 
-These ordinary words match a feature ID, but none of them means the code, web search, images or mail
-feature. Each one stays, with its reason in the exceptions file:
+These ordinary words match a feature ID, but none of them means the code, web search, images, mail
+or spend feature. Each one stays, with its reason in the exceptions file:
 
 - `code` for the sign-in and enrolment codes in `libs/contract` and `modules/api`, the OAuth code
   verifier in `modules/credentials`, the OAuth authorization code in `modules/connections`, the code

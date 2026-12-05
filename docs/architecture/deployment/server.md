@@ -175,20 +175,28 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   - a core part lists a feature part in `needs`.
 - A procedure of a feature that is off answers `FEATURE_OFF`, a typed error. `requireFeature` in
   `modules/api` is the one guard that throws it.
-- The leak test in `apps/server/src/leak/` runs these checks to keep each feature out of the core:
-  - The names check fails when a core module or the contract holds a feature ID or the name of an
-    adapter's outside service, as an identifier or a string literal. The TypeScript compiler parses
-    each file, so comments, regex literals and JSX text never count. A string that is the operand of
-    `in` or the key of an indexed access is not a hit. An adapter's service is the last word of its
-    folder name, such as `github` from `definitions-repo-github`. The check takes 2 services from an
-    override instead: `gpt-live` for `speech-gpt-live`, and `model-gateway` for
-    `spend-model-gateway`, because the model gateway is core.
-  - The imports check fails when a module that is not tagged `feature` depends on one that is.
+- Two checks keep each feature out of the core:
+  - `chex name-leaks`, which `bun run check:name-leaks` runs and each pull request's CI runs, fails
+    when a core module or the contract holds a feature ID or the name of an adapter's outside
+    service, as an identifier or a string literal. `chex.config.ts` at the repo root names the
+    folders it reads, the names it bans and the exceptions it allows. chex parses each file with
+    oxc-parser, so comments, regex literals and JSX text never count. A private field such as
+    `#twilio` counts as an identifier. A string that is the left operand of `in` or the key of an
+    indexed access is not a hit. chex reads only the files git tracks, so `git add` a new file
+    before you run the check locally. An adapter's service is the last word of its folder name, such
+    as `github` from `definitions-repo-github`. The config takes 2 services from an override
+    instead: `gpt-live` for `speech-gpt-live`, and `model-gateway` for `spend-model-gateway`,
+    because the model gateway is core.
+  - The tests in `apps/server/src/leak/` fail when a module that is not tagged `feature` depends on
+    one that is, when a name exception sits outside a core package, and when an owned path, with any
+    `..` resolved, sits outside the `src` folder of one. chex resolves `..` itself and honours the
+    result, so a path such as `modules/tools/../..` becomes the repo root and would excuse the name
+    in every file the check reads.
 - A feature's own code in a core package, such as the computer's procedures in `modules/api` and its
   contract in `libs/contract`, or the Google connection procedures in `modules/api`, may hold the
   feature's name. List its path under the feature's ID in `owned` of `leak-exceptions.ts`, and the
-  name is no leak inside that path. A path covers only the name of its feature, and the test fails
-  on an owned path that holds none.
+  name is no leak inside that path. A path covers only the name of its feature, and
+  `chex name-leaks` fails on an owned path that holds none.
 - Keep each list that a feature adds to in a core module, and fill it from the composition root. The
   server fills each list in a function of its own, and most functions leave their list empty when
   its feature is off. `startServer` calls each function before the writer opens, except
@@ -248,8 +256,9 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   pool takes a task that names the coding runner, so such a task stays as it was left until coding
   is on again.
 - List each leak that the code still holds in `apps/server/src/leak/leak-exceptions.ts`, with the
-  work item whose retrofit removes it. Read the file for the retrofits still open. Only the leak
-  test reads the file, and the test fails when an exception matches nothing.
+  work item whose retrofit removes it. Read the file for the retrofits still open. `chex.config.ts`
+  passes its name entries to `chex name-leaks`, and the imports test reads its import entries. Each
+  one fails when an exception matches nothing.
 - `turbo boundaries` reads no exceptions. It checks each module's tags in its `turbo.json` against
   the root `turbo.json`:
   - A `core` module depends only on `core` modules and libs.

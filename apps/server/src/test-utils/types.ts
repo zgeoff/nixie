@@ -30,11 +30,6 @@ export interface RepoPackage {
   readonly dependsOn: readonly string[];
 }
 
-export interface NameLeak {
-  readonly file: string;
-  readonly name: string;
-}
-
 export interface ImportLeak {
   readonly directory: string;
   readonly importName: string;

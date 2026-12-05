@@ -33,6 +33,7 @@ test('it builds the conversation guest bundles and the migrated-data template be
       limitMs: 15_000,
       parallel: 'workers',
       memory: null,
+      testMemoryBytes: 104_857_600,
       start: 'scripts/test-utils/prepare-agent-sdk-lane.ts',
       stop: null,
     },

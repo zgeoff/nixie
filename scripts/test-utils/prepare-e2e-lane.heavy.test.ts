@@ -33,6 +33,7 @@ test('it builds the model files, the headless browser, both bundles and the prev
       limitMs: 15_000,
       parallel: 1,
       memory: null,
+      testMemoryBytes: 104_857_600,
       start: 'scripts/test-utils/prepare-e2e-lane.ts',
       stop: null,
     },

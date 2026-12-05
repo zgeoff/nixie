@@ -33,6 +33,7 @@ test('it builds the backup job before the restic lane runs, and names its build 
       limitMs: 40_000,
       parallel: 'workers',
       memory: null,
+      testMemoryBytes: 104_857_600,
       start: 'scripts/test-utils/prepare-restic-lane.ts',
       stop: null,
     },
