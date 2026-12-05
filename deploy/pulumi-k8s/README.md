@@ -10,45 +10,21 @@
   </p>
 </div>
 
-A Pulumi component that runs nixie on Kubernetes. It registers nixie's StatefulSet and the web
-client in the namespace you pass, and a backup job when you set a backup, in the shape each nixie
-release ships. Each release of nixie publishes the component at its own version, so bump the version
-to take a change to that shape. To start, install the package, call `createNixie` with your
-namespace and images, and point your ingress at its 2 Services: one for nixie's API, on
-`nixieAPIPort`, and one for the web client, on `nixieWebPort`.
+**pulumi-k8s** runs nixie on Kubernetes from your Pulumi program.
+
+It registers nixie's StatefulSet and the web client in the namespace you pass, and a backup job when
+you set a backup. Each release of nixie publishes the component at its own version, so bump the
+version to take a change to that shape.
 
 ## Install
 
-The package ships an ES module with its type declarations, so a Pulumi program on Node or on Bun
-loads it. Add it with `bun add @heynixie/pulumi-k8s`, and install its peer dependencies,
-`@pulumi/pulumi` 3 and `@pulumi/kubernetes` 4.
+Run it on Node or Bun with `@pulumi/pulumi` `>=3.268.0 <4` and `@pulumi/kubernetes` `>=4.34.2 <5`.
 
-## Features
+```bash
+bun add @heynixie/pulumi-k8s
+```
 
-- You run one nixie replica on a `ReadWriteOnce` claim, with the configuration, the encrypted
-  secrets and a git-sync container that follows your definitions repo on GitHub.
-- You get a web client Deployment that rolls out after nixie and reaches its API by short name.
-- Set a backup and you get a CronJob that runs the release's backup image on nixie's staging folder,
-  on the node that holds nixie's volume, and ships each snapshot set to your 2 restic repositories.
-- You move a stack onto it with no replacement, because each resource aliases the one you declared.
-
-## Configuration
-
-Pass the per-deployment values to `createNixie(name, args, opts)` in `args`, and your Kubernetes
-provider in `opts`. See [`src/types.ts`](src/types.ts) for the type of each value. To make every
-resource the component registers wait for something you create first, pass it in `args.dependsOn`,
-which takes the value Pulumi's `dependsOn` takes.
-
-`args.config` is the text of nixie's `config.yaml`, which the component passes through unread.
-[Deployment configuration](../../docs/architecture/deployment/configuration.md) describes the file,
-and the [Kubernetes guide](../../docs/guides/kubernetes.md) walks through the secrets and keys. A
-feature is on only when its section is in that text. To turn on the computer, the code tool, Google,
-devices and the MCP proxy, add the sections `computer`, `code`, `google`, `devices` and `mcp`, each
-empty as `{}`. A deployment with no `mcp` section turns MCP off. A deployment with no `coding`
-section turns coding off, so keep the `coding` section of a deployment that runs coding sessions,
-and keep its gateway token in the secrets file's `connector_credentials`. Keep your `voice` section
-as it is, because calls stay on through it and it needs a `provider` and a `credential`. Bump to a
-release that reads a section first, because an older release ignores it.
+## Usage
 
 ```ts
 import { createNixie, nixieAPIPort, nixieWebPort } from '@heynixie/pulumi-k8s';
@@ -68,3 +44,27 @@ const nixie = createNixie(
   { provider: cluster },
 );
 ```
+
+Point your ingress at its 2 Services: nixie's API on `nixieAPIPort`, and the web client on
+`nixieWebPort`.
+
+## Features
+
+- You run one nixie replica on a `ReadWriteOnce` claim, with the configuration, the encrypted
+  secrets and a git-sync container that follows your definitions repo on GitHub.
+- You get a web client Deployment that rolls out after nixie and reaches its API by short name.
+- Set a backup and you get a CronJob that, by default, runs the release's backup image on nixie's
+  staging folder, on the node that holds nixie's volume, and ships each snapshot set to your 2
+  restic repositories.
+- You move a stack onto it with no replacement when its root held the same resources, with the same
+  names and types.
+
+## Configuration
+
+Pass the per-deployment values to `createNixie(name, args, opts)` in `args`, and your Kubernetes
+provider in `opts`, with the types in [`src/types.ts`](src/types.ts). To make every resource wait
+for something you create first, pass it in `args.dependsOn`.
+
+`args.config` is the text of nixie's `config.yaml`, which the component passes through unread.
+[The component's config](../../docs/architecture/deployment/kubernetes.md#the-components-config)
+says which sections turn each feature on.
