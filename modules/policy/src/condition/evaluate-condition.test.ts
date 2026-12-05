@@ -723,6 +723,17 @@ test('it stops a chain of lowerAscii over text of İ once the text outgrows an i
   });
 });
 
+test('it stops a single lowerAscii call whose result outgrows an input', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.evaluate('size(definition.lowerAscii()) > 0', { task: 'İ'.repeat(200_000) }),
+  ).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
 test('it stops a condition that lowercases more text in total than the limit', () => {
   const ctx = setupTest();
 
