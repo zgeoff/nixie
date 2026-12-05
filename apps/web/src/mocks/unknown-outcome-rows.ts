@@ -35,7 +35,7 @@ export const unknownOutcomeRows = new Collection({
 
       return mockSequence.lastSequence;
     }),
-    state: z.enum(['waiting', 'happened', 'retried', 'dropped']).default('waiting'),
+    state: z.enum(['waiting', 'happened', 'retried', 'dropped', 'not_happened']).default('waiting'),
     taskID: z.string().nullable().default(null),
     tool: z.string().default('mail.send'),
   }),

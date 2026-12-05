@@ -11,6 +11,7 @@ export { createCardBudgets } from './budget/create-card-budgets';
 export { buildVaultCardHooks } from './card/build-vault-card-hooks';
 export type { WalletTools, WalletToolInputs } from './tool/build-wallet-tools';
 export { buildWalletTools } from './tool/build-wallet-tools';
+export { buildPurchaseSettler } from './pay/build-purchase-settler';
 export { createPayFreshTapCheck } from './pay/create-pay-fresh-tap-check';
 export { readWalletBodyFields } from './pay/read-wallet-body-fields';
 export { walletToolNames } from './tool/wallet-tool-names';

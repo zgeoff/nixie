@@ -23,8 +23,17 @@ export function readMockUnknownOutcomes() {
         checks: row.checks.map((check) => ({ ...check })),
       },
       task: row.taskID === null ? null : { id: row.taskID, name: row.taskID },
-      choices: ['happened' as const, 'retry' as const, 'drop' as const],
-      passkeyChoices: row.riskClass === 'routine' ? [] : ['retry' as const],
+      choices: pickMockChoices(row.tool),
+      passkeyChoices:
+        row.riskClass === 'routine' || row.tool === 'wallet.pay' ? [] : ['retry' as const],
       isFreshTap: false,
     }));
+}
+
+// A purchase that may have gone through offers "it did not happen", which gives its charge back, and
+// no retry, which would pay twice
+function pickMockChoices(tool: string) {
+  return tool === 'wallet.pay'
+    ? ['happened' as const, 'didnt_happen' as const, 'drop' as const]
+    : ['happened' as const, 'retry' as const, 'drop' as const];
 }

@@ -2,7 +2,8 @@ import type { RecordInput } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
 import { writeInboxRecordsInTransaction } from '@heynixie/tasks/inbox';
 import type { Transaction } from 'kysely';
-import type { ActionsTables, UnknownChoice } from '../types';
+import type { ActionsTables, OutcomeReason, UnknownChoice } from '../types';
+import { actionSettlers } from './action-settlers';
 import type { ApprovedActionContext } from './create-approved-action';
 import { creditFailedActions } from './credit-failed-actions';
 
@@ -12,9 +13,9 @@ export interface UnknownAnswer {
   readonly identityID: string;
 }
 
-// Writes the owner's answer about an unknown outcome in the caller's transaction. It happened and
-// drop settle the action, and retry returns it to pending under the same ID. Returns false for an
-// action that waits for no answer.
+// Writes the owner's answer about an unknown outcome in the caller's transaction. It happened,
+// didn't happen and drop settle the action, and retry returns it to pending under the same ID. Only
+// didn't happen gives a charge back. Returns false for an action that waits for no answer.
 export async function writeUnknownAnswer(
   tx: Transaction<unknown>,
   context: ApprovedActionContext,
@@ -57,7 +58,7 @@ export async function writeUnknownAnswer(
               tool: action.tool,
               status: answer.choice === 'happened' ? 'done' : 'failed',
               attempt: action.attempt_count,
-              reason: answer.choice === 'happened' ? null : 'dropped',
+              reason: pickReason(answer.choice),
             },
             erasable: {},
           },
@@ -65,7 +66,23 @@ export async function writeUnknownAnswer(
   ];
 
   await writeRecordsInTransaction(tx, context.log, records);
-  await creditFailedActions(tx, context.budgets, records);
+
+  // a drop fails the action but keeps what its lift charged, because the purchase may have gone through
+  if (answer.choice !== 'drop') {
+    await creditFailedActions(tx, context.budgets, records);
+  }
+
+  if (answer.choice === 'happened' || answer.choice === 'drop') {
+    for (const settler of actionSettlers.list()) {
+      await settler.writeAnswered(tx, context.log, {
+        actionID: answer.actionID,
+        taskID: action.task_id,
+        tool: action.tool,
+        attempt: action.attempt_count,
+        choice: answer.choice,
+      });
+    }
+  }
 
   // No runner claims an action that the task's step runs, so a retry wakes the task for its step.
   if (answer.choice === 'retry' && action.runs_in_step === 1) {
@@ -80,4 +97,12 @@ export async function writeUnknownAnswer(
   }
 
   return true;
+}
+
+function pickReason(choice: UnknownChoice): OutcomeReason | null {
+  if (choice === 'happened') {
+    return null;
+  }
+
+  return choice === 'didnt_happen' ? 'didnt_happen' : 'dropped';
 }

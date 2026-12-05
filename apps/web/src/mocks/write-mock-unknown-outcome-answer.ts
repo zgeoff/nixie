@@ -9,7 +9,12 @@ export type MockUnknownResult =
   | { readonly status: 'not_allowed' }
   | { readonly status: 'passkey_refused'; readonly refusal: 'NO_PASSKEY' | 'PASSKEY_REQUIRED' };
 
-const states = { happened: 'happened', retry: 'retried', drop: 'dropped' } as const;
+const states = {
+  happened: 'happened',
+  retry: 'retried',
+  drop: 'dropped',
+  didnt_happen: 'not_happened',
+} as const;
 
 // An answer about an unknown outcome, as the host takes it: only an action that waits can be
 // answered, and a retry of an always-ask or lifting action takes a passkey first.

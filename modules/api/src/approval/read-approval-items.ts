@@ -1,5 +1,5 @@
 import type { TapHeldAction, UnknownOutcome } from '@heynixie/actions';
-import { readTapHeldActions, readUnknownOutcomes } from '@heynixie/actions';
+import { probeRetryRefused, readTapHeldActions, readUnknownOutcomes } from '@heynixie/actions';
 import { readMessageTimeZone } from '@heynixie/connectors/time';
 import { buildActionProposalSentence } from '@heynixie/policy/action';
 import type { ProposalCoreDeps } from '@heynixie/proposals';
@@ -96,8 +96,12 @@ export async function readApprovalItems(
   const unknownTaps = new Map<string, boolean>();
 
   for (const outcome of unknown) {
-    unknownTaps.set(outcome.actionID, (await readActionFreshTap(db, outcome.actionID)) !== null);
+    const tap = await readActionFreshTap(db, outcome.actionID);
+
+    unknownTaps.set(outcome.actionID, tap !== null);
   }
+
+  const refusedRetries = await readRefusedRetries(context, unknown);
 
   return {
     defer: {
@@ -119,10 +123,38 @@ export async function readApprovalItems(
       isFreshTap: freshTaps.get(item.proposal.id) === true,
     })),
     unknownOutcomes: unknown.map((outcome) =>
-      buildUnknownItem(outcome, directory, unknownTaps.get(outcome.actionID) === true),
+      buildUnknownItem(outcome, directory, {
+        isFreshTap: unknownTaps.get(outcome.actionID) === true,
+        isRetryRefused: refusedRetries.has(outcome.actionID),
+      }),
     ),
     lockedHolds: lockedHolds.map((held) => buildLockedHoldItem(held, directory)),
   };
+}
+
+// The unknown outcomes whose retry a feature's settler refuses
+async function readRefusedRetries(
+  context: APIContext,
+  unknown: readonly UnknownOutcome[],
+): Promise<ReadonlySet<string>> {
+  const refused = new Set<string>();
+
+  for (const outcome of unknown) {
+    const isRefused = await probeRetryRefused(context.log, context.log.writer.db, outcome.actionID);
+
+    if (isRefused) {
+      refused.add(outcome.actionID);
+    }
+  }
+
+  return refused;
+}
+
+interface UnknownItemFacts {
+  readonly isFreshTap: boolean;
+
+  // true when a settler of a feature refuses a retry, because the action may already have gone through
+  readonly isRetryRefused: boolean;
 }
 
 // The unknown outcomes list first, because an action that may have happened is the one thing the
@@ -130,8 +162,10 @@ export async function readApprovalItems(
 function buildUnknownItem(
   outcome: UnknownOutcome,
   directory: ReadonlyMap<string, string>,
-  isFreshTap: boolean,
+  facts: UnknownItemFacts,
 ) {
+  const choices = pickUnknownChoices(outcome, facts.isRetryRefused);
+
   return {
     group: 'unknown_outcome' as const,
     action: {
@@ -149,10 +183,22 @@ function buildUnknownItem(
       checks: outcome.checks.map((check) => ({ answer: check.answer, at: new Date(check.at) })),
     },
     task: { id: outcome.taskID, name: directory.get(outcome.taskID) ?? outcome.taskID },
-    choices: ['happened' as const, 'retry' as const, 'drop' as const],
-    passkeyChoices: outcome.riskClass === 'routine' ? [] : ['retry' as const],
-    isFreshTap,
+    choices,
+    passkeyChoices:
+      outcome.riskClass === 'routine' || !choices.includes('retry') ? [] : ['retry' as const],
+    isFreshTap: facts.isFreshTap,
   };
+}
+
+// An action that spends offers "didn't happen", which gives its charge back. A retry that a settler
+// refuses is not offered.
+function pickUnknownChoices(outcome: UnknownOutcome, isRetryRefused: boolean) {
+  return [
+    'happened' as const,
+    ...(outcome.effects.includes('spend') ? ['didnt_happen' as const] : []),
+    ...(isRetryRefused ? [] : ['retry' as const]),
+    'drop' as const,
+  ];
 }
 
 // An approved action that waits for its owner's fresh tap, which the digest lists beside the

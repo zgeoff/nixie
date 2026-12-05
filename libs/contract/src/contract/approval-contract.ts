@@ -167,7 +167,7 @@ const unknownOutcomeSchema = z.object({
   checks: z.array(checkSchema),
 });
 
-const unknownChoiceSchema = z.enum(['happened', 'retry', 'drop']);
+const unknownChoiceSchema = z.enum(['happened', 'retry', 'drop', 'didnt_happen']);
 
 const unknownItemSchema = z.object({
   group: z.literal('unknown_outcome'),

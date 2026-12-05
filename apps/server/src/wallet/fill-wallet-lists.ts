@@ -1,3 +1,4 @@
+import { actionSettlers } from '@heynixie/actions';
 import { featureBudgets } from '@heynixie/policy/budget';
 import type { ToolGroup } from '@heynixie/tools/groups';
 import { featureToolGroups } from '@heynixie/tools/groups';
@@ -18,6 +19,7 @@ const walletToolGroup: ToolGroup = {
 // definitions seed reads the lists.
 export function fillWalletLists(config: WalletListsConfig): void {
   featureBudgets.clear();
+  actionSettlers.clear();
   featureBudgets.reservePrefix(cardBudgetPrefix);
 
   const groups = config.wallet === undefined ? [] : [walletToolGroup];

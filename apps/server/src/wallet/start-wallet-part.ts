@@ -1,3 +1,4 @@
+import { actionSettlers } from '@heynixie/actions';
 import type { APIContext } from '@heynixie/api';
 import type { ComputerTools } from '@heynixie/connectors/computer';
 import { takeoverGuardedTools } from '@heynixie/connectors/computer';
@@ -8,6 +9,7 @@ import { buildFrankfurterRates } from '@heynixie/rates-frankfurter';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { VaultService } from '@heynixie/vault';
 import {
+  buildPurchaseSettler,
   buildVaultCardHooks,
   buildWalletTools,
   createCardBudgets,
@@ -70,6 +72,11 @@ export async function startWalletPart(
 
   freshTapChecks.add('wallet', freshTap);
 
+  // an attempt of wallet.pay that a crash cut short is settled by what it wrote before the click
+  const settler = buildPurchaseSettler(context);
+
+  actionSettlers.add('wallet', settler);
+
   // wallet.pay types a card into the desktop's browser, so it waits while a person holds the desktop
   takeoverGuardedTools.add('wallet', payGuardedPrefixes);
 
@@ -80,6 +87,7 @@ export async function startWalletPart(
     inputs.vault.bindCards(null);
     takeoverGuardedTools.remove('wallet', payGuardedPrefixes);
     freshTapChecks.remove('wallet', freshTap);
+    actionSettlers.remove('wallet', settler);
   });
 
   return buildWalletTools({

@@ -45903,7 +45903,8 @@
                               "enum": [
                                 "happened",
                                 "retry",
-                                "drop"
+                                "drop",
+                                "didnt_happen"
                               ],
                               "type": "string"
                             }
@@ -45914,7 +45915,8 @@
                               "enum": [
                                 "happened",
                                 "retry",
-                                "drop"
+                                "drop",
+                                "didnt_happen"
                               ],
                               "type": "string"
                             }
@@ -48160,7 +48162,8 @@
                     "enum": [
                       "happened",
                       "retry",
-                      "drop"
+                      "drop",
+                      "didnt_happen"
                     ],
                     "type": "string"
                   },
@@ -48276,7 +48279,8 @@
                       "enum": [
                         "happened",
                         "retry",
-                        "drop"
+                        "drop",
+                        "didnt_happen"
                       ],
                       "type": "string"
                     }
