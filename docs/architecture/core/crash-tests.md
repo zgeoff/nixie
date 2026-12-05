@@ -44,13 +44,13 @@ to a crash or have tests of their own:
 
 The child process runs a test build of nixie: the same modules a release composes, with the test
 pieces behind the test-build flag switched on ([code layout](../code-layout.md#test-builds)). It
-runs from the test bundle that `bun run test:bundles` builds once for each set of sources, so a
-start pays for no transpile. The bundle keeps each module's source folder, so its guests start from
-their source as they do in an unbundled run. It writes the real event log, runs the real restart
-sweep, task runners, action runners and tool endpoint, and runs each conversation turn through the
-real Agent SDK. The SDK runs in a guest that the process sandbox adapter starts as a local child, so
-CI needs no `/dev/kvm` and no imp. Beside the fault points that later sections list, the test build
-adds these test-only parts:
+runs from the test bundle that `bun run test:bundles` builds once for each checkout and set of
+sources, so a start pays for no transpile. The bundle keeps each module's source folder, so its
+guests start from their source as they do in an unbundled run. It writes the real event log, runs
+the real restart sweep, task runners, action runners and tool endpoint, and runs each conversation
+turn through the real Agent SDK. The SDK runs in a guest that the process sandbox adapter starts as
+a local child, so CI needs no `/dev/kvm` and no imp. Beside the fault points that later sections
+list, the test build adds these test-only parts:
 
 - The test connector declares one queued action, `test.send`, which the test rule allows. The
   release build's rules in code hold no such rule, so no release build can queue it.

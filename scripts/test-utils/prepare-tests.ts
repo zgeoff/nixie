@@ -2,7 +2,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 // The package scripts that fill what a test run reads, in the order they run. The bundle builds
 // run one at a time, because a host with little memory runs them too.
-export const prepSteps = ['models', 'test:chromium', 'test:bundles', 'test:templates'] as const;
+const prepSteps = ['models', 'test:chromium', 'test:bundles', 'test:templates'] as const;
 
 interface PrepIO {
   readonly env: Env;
