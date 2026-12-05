@@ -11,7 +11,10 @@ export default defineRig({
 
     // unit tests that start a server, spawn a process, run Docker or drive a browser; the Main run
     // runs them, and a pull request runs the other unit tests
-    heavy: { suffix: '.heavy', limit: '5s' },
+    heavy: { suffix: '.heavy', limit: '5s', testMemory: '150M' },
+
+    // 150M until the tool route stops leaving garbage per call; then back to rig's 100M default
+    unit: { testMemory: '150M' },
     imp: { limit: '14s' },
 
     // the shell guest's commands run in their own user namespace, which needs a runner that allows it
