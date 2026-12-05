@@ -45,8 +45,8 @@ in place of the sandbox adapter. A turn starts no guest process and no Agent SDK
 
 [`startE2ENixie`](../../../../apps/server/src/test-utils/start-e2e-nixie.ts) runs the server's test
 bundle as a child process: the server built with its test-only code, such as its fault points,
-switched on. Run the suites with `bun run test:e2e`, which builds the test bundle before the first
-start.
+switched on. CI runs the suites with `bun run test:e2e`, which builds the test bundle before the
+first start. To run one file, run `bun x rig e2e <path>`.
 
 - The test process holds a scripted model, and a provider double that answers in place of the
   outside service that a connector's tool reaches.

@@ -7,6 +7,7 @@ import { buildSandboxManifest } from '../lib/build-sandbox-manifest.ts';
 import { collectKeyOutputs } from '../lib/collect-key-outputs.ts';
 import { getStepEnv } from '../lib/get-step-env.ts';
 import { parseStepCommand } from '../lib/parse-step-command.ts';
+import { writeStepValues } from '../lib/write-step-values.ts';
 
 // The nixie image build copies the manifest from the checkout, so it carries the sandbox digests.
 // The step's context holds one entry per step, and each build step whose id is an image key gives
@@ -35,9 +36,11 @@ function runCLI(): void {
     }),
   );
 
-  const manifest = `${buildSandboxManifest(refs)}\n`;
+  const json = buildSandboxManifest(refs);
+  const manifest = `${json}\n`;
 
   writeFileSync('apps/server/sandbox-manifest.json', manifest);
+  writeStepValues(getStepEnv(process.env, 'GITHUB_OUTPUT'), { json });
 
   process.stdout.write(manifest);
 }

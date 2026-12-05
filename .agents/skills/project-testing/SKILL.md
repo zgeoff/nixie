@@ -23,6 +23,8 @@ metadata:
   in process or as a child process, or write a crash suite that arms fault points.
 - [Agent SDK probes](./references/agent-sdk-probes.md): read it before you write a check of an SDK
   behaviour nixie relies on.
+- [The heavy unit tests](./references/heavy-unit-tests.md): read it before you add a unit test that
+  starts a server, spawns a process, runs Docker or drives a browser, or rename one.
 - [Lanes that need a real system](./references/real-system-lanes.md): read it before you run or
   write an imp, model API or GPT-Live test.
 
@@ -78,17 +80,25 @@ rerun a test file, pass its path to the command from this table, such as
 
 | Files                                                                                                               | Command                                                                                                                              | In CI                                 |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                               | in `pr.yml`                           |
-| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                             | in `pr.yml`                           |
-| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                                   | in `pr.yml`                           |
-| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                                                           | in `e2e-browser.yml`                  |
-| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                                | in `pr.yml`                           |
-| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                                | in `images.yml`                       |
+| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                               | in `main.yml`, as `test-browser`      |
+| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                             | in `main.yml`, as `test-agent-sdk`    |
+| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                                   | in `main.yml`, as `test-e2e`          |
+| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                                                           | in `main.yml`, as `e2e-browser`       |
+| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                                | in `main.yml`, as `test-e2e`          |
+| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                                | in `main.yml`, as `images`            |
 | `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                                   | no                                    |
-| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                | in `shell-namespaces.yml`             |
+| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                | in `main.yml`, as `shell-namespaces`  |
 | `*.model-api.test.ts`                                                                                               | `bun run test:model-api` in an imp, with the flags in the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) | in `sdk-contract.yml`, on an SDK bump |
 | `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live <file>`                                                                                      | no                                    |
+| `*.heavy.test.ts`                                                                                                   | `bun run test:heavy <file>`                                                                                                          | in `main.yml`, as `test-heavy`        |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`                                                                                                                | in `pr.yml`                           |
+
+### Where a unit test goes
+
+Give a unit test file that starts a server, spawns a process, runs Docker or drives a browser the
+`.heavy` suffix, and it runs in `test-heavy` in `main.yml`. Every other unit test keeps the plain
+`.test.ts` name and runs in `pr.yml`. To tell the two apart, read
+[the heavy unit tests](./references/heavy-unit-tests.md).
 
 ### The tests for your change
 
@@ -96,10 +106,10 @@ rerun a test file, pass its path to the command from this table, such as
   don't run `bun run test:related` by hand first. When it says `origin/main` is missing, run
   `git fetch origin main` and push again.
 - To rerun the test files you're working on, name each one: `bun run test <file>` for a unit test,
-  or the lane's command from the table for a lane file. For a file under `e2e/`, use the command in
-  the e2e reference linked below, because rig refuses the lane's own command outside CI. Name each
-  file, because rig refuses a folder. rig runs only files that git tracks, so `git add` a new test
-  file first.
+  or the lane's command from the table for a lane file. For a file under `e2e/`, use the command
+  that the e2e reference linked below gives for its lane, because outside CI rig refuses
+  `bun run test:e2e`. Name each file, because rig refuses a folder. rig runs only files that git
+  tracks, so `git add` a new test file first.
 - Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
   preload refuses a bare `bun test` that names no test file. Each refusal says why. CI runs the full
   suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.

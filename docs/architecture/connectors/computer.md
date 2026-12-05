@@ -110,7 +110,7 @@ its own, so one part cannot read, signal or trace another:
 
 The terminal has ffmpeg and ImageMagick (`ffmpeg`, `ffprobe` and `magick`) beside bash, git, curl,
 jq and unzip. A command that transcodes a clip or resizes an image runs in the terminal's memory
-limit. The [images workflow](../../../.github/workflows/images.yml) runs both tools as the
+limit. The [`images` job](../../../.github/workflows/main.yml) of `main.yml` runs both tools as the
 terminal's account, inside the terminal's memory limit and the sandbox's vCPUs, on every build of
 the image.
 

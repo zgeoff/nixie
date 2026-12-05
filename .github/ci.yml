@@ -1,0 +1,121 @@
+# The repo's CI settings: the package scripts every pull request and every main run must pass, and
+# when each slow test of main.yml runs. The scripts step gets twice the 3 minute test budget plus
+# about 90 seconds for the checks around the tests, which the old static job took at the median.
+timeout-minutes: 8
+scripts:
+  - deadcode
+  - format:check
+  - lint:full
+  - typecheck
+  - boundaries
+  - test
+  - ci:definitions:check-task-yaml-format
+slow-tests:
+  test-heavy:
+    run-when-changed:
+      - .dockerignore
+      - bunfig.toml
+      - package.json
+      - rig.config.ts
+      - tsconfig*.json
+      - adapters/**
+      - apps/**
+      - guests/**
+      - libs/**
+      - modules/**
+      - scripts/**
+  test-e2e:
+    run-when-changed:
+      - .dockerignore
+      - bunfig.toml
+      - package.json
+      - rig.config.ts
+      - tsconfig*.json
+      - adapters/**
+      - apps/**
+      - guests/**
+      - libs/**
+      - modules/**
+      - scripts/**
+  test-browser:
+    run-when-changed:
+      - .dockerignore
+      - bunfig.toml
+      - package.json
+      - rig.config.ts
+      - tsconfig*.json
+      - adapters/**
+      - apps/**
+      - guests/**
+      - libs/**
+      - modules/**
+      - scripts/**
+  test-agent-sdk:
+    run-when-changed:
+      - .dockerignore
+      - bunfig.toml
+      - package.json
+      - rig.config.ts
+      - tsconfig*.json
+      - adapters/**
+      - apps/**
+      - guests/**
+      - libs/**
+      - modules/**
+      - scripts/**
+  e2e-browser:
+    run-when-changed:
+      - .dockerignore
+      - bunfig.toml
+      - package.json
+      - rig.config.ts
+      - tsconfig*.json
+      - adapters/**
+      - apps/**
+      - guests/**
+      - libs/**
+      - modules/**
+      - scripts/**
+  shell-namespaces:
+    run-when-changed:
+      - guests/computer/**
+      - libs/**
+      - scripts/test-utils/**
+      - bunfig.toml
+      - package.json
+      - rig.config.ts
+  compose-recipe:
+    run-when-changed:
+      - .dockerignore
+      - bunfig.toml
+      - package.json
+      - tsconfig*.json
+      - adapters/**
+      - apps/**
+      - deploy/compose/**
+      - deploy/kubernetes/**
+      - deploy/pulumi-k8s/package.json
+      - guests/**
+      - libs/**
+      - modules/**
+      - preview/**
+      - scripts/compose/**
+      - scripts/lib/**
+  preview:
+    run-when-changed:
+      - .dockerignore
+      - bunfig.toml
+      - package.json
+      - tsconfig*.json
+      - adapters/**
+      - apps/**
+      - deploy/pulumi-k8s/package.json
+      - guests/**
+      - libs/**
+      - modules/**
+      - preview/**
+      - scripts/compose/**
+      - scripts/lib/**
+  pack: always
+  images: always
+  model-gateway: always

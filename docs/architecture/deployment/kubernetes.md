@@ -3,8 +3,8 @@
 nixie ships reference manifests for Kubernetes in `deploy/kubernetes/`, and a
 [Pulumi component](#the-pulumi-component) for a deployment that runs Pulumi. A deployment repo keeps
 its own copy of the manifests with its host name, impd's URL, its address ranges and its model
-profiles in place of the placeholders. One SQLite writer sets their shape: nixie runs as one pod
-that owns one volume, the web server runs beside it with no state, and one ingress puts both behind
+profiles in place of the placeholders. SQLite allows one writer, so nixie runs as one pod, the one
+writer of its volume. The web server runs beside it with no state, and one ingress puts both behind
 one host name. The manifests hold no host, cloud or tailnet detail, because the repo is public.
 
 [The server](./server.md) covers the process the pod runs, its configuration and secrets, and how it
@@ -70,16 +70,16 @@ certificate in a TLS Secret that the deployment provides.
 A deployment that runs Pulumi takes nixie's pod from the Pulumi component in `deploy/pulumi-k8s/`
 instead of a copy of the manifests. Each nixie release publishes the component to npm as
 `@heynixie/pulumi-k8s` at the release's version, so a deployment takes a change to the shape with a
-version bump, as [the release pipeline](release-pipeline.md#the-release-workflow) describes. The
-component registers nixie's StatefulSet, its Service, the configuration ConfigMap, the Secret of the
-secrets file and its age key, and the Secret of the definitions deploy key. It registers the web
-server's Deployment and Service beside them, and the web Deployment rolls out after the StatefulSet,
-so a first deploy starts the API before the client that calls it. Its pod differs from the
-manifests' pod in one way: a git-sync container beside nixie keeps the definitions checked out from
-a repo on GitHub, which the deployment names with its ref and its read-only deploy key. The git-sync
-container retries a failed fetch in place instead of crash-looping, serves its metrics on the
-`git-sync` port, 8081, and turns ready once its first sync succeeds, when `/` on that port stops
-answering 503.
+version bump, as [the release pipeline](release-pipeline.md#the-main-run-and-the-release-jobs)
+describes. The component registers nixie's StatefulSet, its Service, the configuration ConfigMap,
+the Secret of the secrets file and its age key, and the Secret of the definitions deploy key. It
+registers the web server's Deployment and Service beside them, and the web Deployment rolls out
+after the StatefulSet, so a first deploy starts the API before the client that calls it. Its pod
+differs from the manifests' pod in one way: a git-sync container beside nixie keeps the definitions
+checked out from a repo on GitHub, which the deployment names with its ref and its read-only deploy
+key. The git-sync container retries a failed fetch in place instead of crash-looping, serves its
+metrics on the `git-sync` port, 8081, and turns ready once its first sync succeeds, when `/` on that
+port stops answering 503.
 
 A deployment that sets a backup gets a CronJob that runs the backup job in the release's
 `nixie-backup` image, pinned by its tag and digest, with the backup repositories and their passwords
@@ -108,9 +108,9 @@ its ConfigMap. With no `dependsOn`, each resource waits only for the component's
 Each resource the component registers keeps a fixed Pulumi resource name, the name in its URN, and
 an alias to the stack as its parent. A stack that registered the same resources at its top level
 therefore moves onto the component with no replacement, and the StatefulSet keeps its volume. The
-ConfigMap and the Secrets other than the backup Secret take a Kubernetes name that Pulumi generates,
-so a change to one replaces it and rolls the StatefulSet, and nixie reads the change at its next
-start.
+configuration ConfigMap and the Secrets other than the backup Secret take a Kubernetes name that
+Pulumi generates, so a change to one replaces it and rolls the StatefulSet, and nixie reads the
+change at its next start.
 
 ## Images
 

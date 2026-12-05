@@ -25,7 +25,6 @@ async function runCLI(): Promise<void> {
   }
 
   const tag = getStepEnv(process.env, 'TAG');
-  const sha = getStepEnv(process.env, 'SHA');
   const runnerTemp = getStepEnv(process.env, 'RUNNER_TEMP');
 
   const images = [
@@ -41,7 +40,7 @@ async function runCLI(): Promise<void> {
 
   writeFileSync(bodyPath, body);
 
-  const described = await $`git describe --tags --abbrev=0 --match ${'v*'} ${`${sha}^`}`
+  const described = await $`git describe --tags --abbrev=0 --match ${'v*'} ${`${tag}^`}`
     .nothrow()
     .quiet();
 

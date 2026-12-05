@@ -5,6 +5,9 @@ import { parseStepCommand } from '../lib/parse-step-command.ts';
 
 const recipePath = 'deploy/compose/compose.yaml';
 
+// A release tag of nixie's own images never moves, so its tag must resolve to the pinned digest.
+const ownImagePrefix = 'ghcr.io/zgeoff/';
+
 async function runCLI(): Promise<void> {
   const command = parseStepCommand('check-pinned-digests.ts', [], process.argv.slice(2));
 
@@ -20,6 +23,25 @@ async function runCLI(): Promise<void> {
   const recipe = parseRecipeImages(readFileSync(recipePath, 'utf8'));
 
   for (const image of recipe.pinned) {
+    if (!image.name.startsWith(ownImagePrefix)) {
+      // an upstream may push its tag again, so only the pinned digest has to exist
+      const found =
+        await $`docker buildx imagetools inspect ${`${image.name}@${image.digest}`} --format ${'{{json .Manifest.Digest}}'}`
+          .nothrow()
+          .quiet();
+
+      if (found.exitCode !== 0) {
+        console.log(`::error::${image.name} no longer holds the pinned digest ${image.digest}`);
+
+        process.exitCode = 1;
+
+        return;
+      }
+
+      appendFileSync(summaryPath, `${image.name}@${image.digest}\n`);
+      continue;
+    }
+
     const inspected =
       await $`docker buildx imagetools inspect ${image.name} --format ${'{{json .Manifest.Digest}}'}`.text();
 

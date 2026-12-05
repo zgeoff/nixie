@@ -1,0 +1,61 @@
+# Fails a pull request that changes the API contract, a migration or the config schema, unless its
+# title marks a breaking change with "!" before the colon, which also makes release-please list the
+# change under the changelog's breaking changes. The shared workflow runs the compare command at the
+# pull request's head and at its base, so each pull request answers only for its own change. An
+# edit of the title reruns both jobs, because a skipped run would replace a failed one, and the
+# config schema check reads the edited title.
+#
+# The command runs in a checkout of the base too, so it uses only files the base holds. It prints
+# the contract with no descriptions, summaries or examples, so a reworded tool text is no change,
+# and the checksum of each migration, so an edit of an existing migration counts too.
+name: Breaking change
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  breaking-change:
+    permissions:
+      contents: read
+    uses: zgeoff/tools/.github/workflows/breaking-change.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
+    with:
+      compare: >-
+        jq 'del(..|.description?,.summary?,.example?,.examples?)' libs/contract/openapi.json &&
+        sha256sum libs/db/src/migrations/[0-9]*-migration.ts
+      against: base
+
+  # Compares the pull request's config schema with its base's. It sits here because it reads the
+  # title, and `pr.yml` does not run on a title edit.
+  config-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+          no-cache: true
+
+      # the check imports nothing outside the repo, so it needs no install
+      - name: Check the config schema against the base
+        env:
+          BASE: ${{ github.base_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: bun run --silent ci:config-schema:run-config-schema-check
