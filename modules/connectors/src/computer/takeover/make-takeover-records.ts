@@ -1,6 +1,11 @@
 import { createShortID } from '@heynixie/db/database';
 import type { Definitions, Log } from '@heynixie/log/records';
-import { writeRecords } from '@heynixie/log/records';
+import {
+  queueCommitHook,
+  withWriteTransaction,
+  writeRecords,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import { takeoverEndedCodec } from './takeover-ended-codec';
 import { takeoverStartedCodec } from './takeover-started-codec';
@@ -25,25 +30,34 @@ export function makeTakeoverRecords(options: TakeoverRecordsOptions): TakeoverRe
         },
       ]);
     },
-    writeEnded: async (input) => {
-      await writeRecords(options.log, [
-        {
-          kind: takeoverEndedCodec.kind,
-          definitions: options.definitions(),
-          thread: conversationTaskID,
-          payload: takeoverEndedCodec.encode({
-            shortID: createShortID(),
-            by: input.by,
-            durationSeconds: input.durationSeconds,
-          }),
-          erasable: {
-            origins: [...(input.read?.origins ?? [])],
-            tabs: (input.read?.tabs ?? []).map((open) => ({ tab: open.tab, origin: open.origin })),
-            isRestarted: input.read?.isRestarted ?? false,
-            now: input.read?.now ?? null,
+    writeEnded: async (input, onCommit) => {
+      await withWriteTransaction(options.log.writer, async (tx) => {
+        await writeRecordsInTransaction(tx, options.log, [
+          {
+            kind: takeoverEndedCodec.kind,
+            definitions: options.definitions(),
+            thread: conversationTaskID,
+            payload: takeoverEndedCodec.encode({
+              shortID: createShortID(),
+              by: input.by,
+              durationSeconds: input.durationSeconds,
+            }),
+            erasable: {
+              origins: [...(input.read?.origins ?? [])],
+              tabs: (input.read?.tabs ?? []).map((open) => ({
+                tab: open.tab,
+                origin: open.origin,
+              })),
+              isRestarted: input.read?.isRestarted ?? false,
+              now: input.read?.now ?? null,
+            },
           },
-        },
-      ]);
+        ]);
+
+        if (onCommit !== undefined) {
+          queueCommitHook(tx, onCommit);
+        }
+      });
     },
   };
 }

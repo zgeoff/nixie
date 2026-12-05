@@ -34,7 +34,10 @@ interface TakeoverStartedRecord {
 
 export interface TakeoverRecords {
   readonly writeStarted: (input: TakeoverStartedRecord) => Promise<void>;
-  readonly writeEnded: (input: TakeoverEndedRecord) => Promise<void>;
+
+  // Calls `onCommit` once the end record commits, before any record subscriber wakes, so a runner
+  // that the record wakes reads the hold as over.
+  readonly writeEnded: (input: TakeoverEndedRecord, onCommit?: () => void) => Promise<void>;
 }
 
 export type TakeOverResult =

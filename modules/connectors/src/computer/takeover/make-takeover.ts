@@ -227,17 +227,24 @@ async function endHold(
     watch.closeAfterRelease();
   }
 
+  const ending = state.phase;
   const read = by === 'restart' ? null : await readGuest(dependencies);
   const durationSeconds = Math.round((dependencies.clock.now() - held.startedAtMs) / 1000);
 
+  const release = () => {
+    if (state.phase === ending) {
+      state.epoch += 1;
+      state.phase = { kind: 'idle' };
+    }
+  };
+
   try {
-    await dependencies.records.writeEnded({ by, durationSeconds, read });
+    await dependencies.records.writeEnded({ by, durationSeconds, read }, release);
   } catch (error) {
     dependencies.logger('computer.takeover_record_failed', { reason: String(error) }, 'error');
   }
 
-  state.epoch += 1;
-  state.phase = { kind: 'idle' };
+  release();
 
   held.releaseAwake();
 

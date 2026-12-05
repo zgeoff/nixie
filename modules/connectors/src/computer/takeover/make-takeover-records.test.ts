@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log/records';
+import { expect, onTestFinished, test } from 'bun:test';
+import { readRecords, subscribeToRecordCommits } from '@heynixie/log/records';
 import { startTestLog } from '../../test-utils/start-test-log';
 import { makeTakeoverRecords } from './make-takeover-records';
 import { readOpenTakeover } from './read-open-takeover';
@@ -92,6 +92,24 @@ test('it reads no open hold once a record ended it', async () => {
   const open = await ctx.readOpen();
 
   expect(open).toBeNull();
+});
+
+test('it calls back on the commit of an end record before a record subscriber wakes', async () => {
+  const ctx = await setupTest();
+
+  const order: string[] = [];
+
+  const unsubscribe = subscribeToRecordCommits(ctx.log.writer, () => {
+    order.push('subscriber');
+  });
+
+  onTestFinished(unsubscribe);
+
+  await ctx.records.writeEnded({ by: 'user', durationSeconds: 1, read: null }, () => {
+    order.push('commit');
+  });
+
+  expect(order).toStrictEqual(['commit', 'subscriber']);
 });
 
 test('it reads no open hold when no hold was ever taken', async () => {

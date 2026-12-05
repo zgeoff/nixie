@@ -15,6 +15,7 @@ function setupTest(options: SetupOptions = {}) {
   const clock = createFakeClock({ startMs: 1_000_000 });
   const started: string[] = [];
   const ended: TakeoverEndedRecord[] = [];
+  const heldAtCommit: boolean[] = [];
   const calls = Promise.withResolvers<boolean>();
   const releases = { count: 0, closes: 0 };
   const awake = { holds: 0, releases: 0 };
@@ -36,8 +37,10 @@ function setupTest(options: SetupOptions = {}) {
 
         return Promise.resolve();
       },
-      writeEnded: (input) => {
+      writeEnded: (input, onCommit) => {
         ended.push(input);
+        onCommit?.();
+        heldAtCommit.push(takeover.isHeld());
 
         return Promise.resolve();
       },
@@ -73,6 +76,7 @@ function setupTest(options: SetupOptions = {}) {
     takeover,
     started,
     ended,
+    heldAtCommit,
     read,
     releases,
     awake,
@@ -179,6 +183,15 @@ test('it ends a hold for its device, writes what the guest saw and drops the inp
     1,
     false,
   ]);
+});
+
+test('it reads the hold as over once the end record commits, before the write returns', async () => {
+  const ctx = setupTest();
+
+  await ctx.takeover.start('laptop');
+  await ctx.takeover.end('user', 'laptop');
+
+  expect(ctx.heldAtCommit).toStrictEqual([false]);
 });
 
 test('it closes the streams of every tab of the holder device when one tab hands back', async () => {
