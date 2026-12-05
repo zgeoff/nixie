@@ -206,6 +206,48 @@ test('it takes a mandate whose lift names the budget of a card, and refuses one 
   expect(known.mandateID).toStrictEqual(expect.any(String));
 });
 
+test('it shows wallet.read the lift of an approved mandate that names the budget of a card', async () => {
+  const ctx = await setupTest(['vault: {}', 'wallet: {}']);
+
+  await ctx.registerPasskey();
+
+  const added = await ctx.addCard(ctx.card);
+
+  const proposed = await ctx.client.rules.proposeMandate({
+    title: 'Pay small amounts with the travel card',
+    rules: [
+      {
+        outcome: 'allow',
+        tools: ['shop.order'],
+        destinations: ['fonts.example.com'],
+        lift: { perAction: 10, budget: `card-${added.account}` },
+      },
+    ],
+    clientActionID: crypto.randomUUID(),
+  });
+
+  const listed = await ctx.client.approvals.readProposals({
+    proposalIDs: [proposed.proposalID],
+  });
+
+  const [item] = listed.proposals;
+
+  invariant(item, 'the proposal is listed');
+
+  await ctx.client.approvals.answerProposal({
+    proposalID: proposed.proposalID,
+    actionHash: item.proposal.actionHash,
+    choice: 'approve',
+    clientActionID: crypto.randomUUID(),
+  });
+
+  const read = await ctx.callTool('wallet.read', {});
+
+  expect(read?.['lifts']).toStrictEqual([
+    { card: added.account, merchants: ['fonts.example.com'], perAction: '10.00 USD' },
+  ]);
+});
+
 test('it drops the budget of a forgotten card, so no lift names it', async () => {
   const ctx = await setupTest(['vault: {}', 'wallet: {}']);
 

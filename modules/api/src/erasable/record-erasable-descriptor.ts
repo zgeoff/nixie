@@ -38,7 +38,6 @@ export const recordErasableDescriptor = {
       'policy.action_proposed',
       'policy.contact_marked_known',
       'prompts.override_rejected',
-      'purchase.recorded',
       'proposals.deferred',
       'proposals.settled',
       'rules.mandate_proposed',

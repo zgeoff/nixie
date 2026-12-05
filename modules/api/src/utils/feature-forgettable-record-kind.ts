@@ -11,8 +11,7 @@ export type FeatureForgettableRecordKind =
   | 'device.shown'
   | 'mail.received'
   | 'mail.sent'
-  | 'mcp.tool_listed'
-  | 'purchase.recorded';
+  | 'mcp.tool_listed';
 
 declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry

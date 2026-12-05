@@ -4,7 +4,7 @@ export type WalletRecordKind =
   | 'purchase.recorded'
   | 'purchase.cancelled';
 
-type WalletErasableRecordKind = 'purchase.recorded';
+export type WalletErasableRecordKind = 'purchase.recorded';
 
 declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry

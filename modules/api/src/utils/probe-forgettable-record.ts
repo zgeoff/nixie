@@ -1,13 +1,12 @@
 import { forgettableKinds } from '@heynixie/contract';
-import type { RecordKind } from '@heynixie/log/records';
 import { probeOpenPlaceRecord } from '@heynixie/policy/place';
 import type { Kysely } from 'kysely';
 import type { APITables } from '../types';
-import type { FeatureForgettableRecordKind } from './feature-forgettable-record-kind';
 import { unthreadedPlaceKinds } from './unthreaded-place-kinds';
 
-// The contract lib cannot see the log's kinds, so this check keeps the list inside them.
-const kinds = forgettableKinds satisfies readonly (RecordKind | FeatureForgettableRecordKind)[];
+// The list holds the kinds that a module's own descriptor adds, which the API cannot see, so it
+// stays plain text here. The server's descriptors generate it.
+const kinds: ReadonlySet<string> = new Set(forgettableKinds);
 
 interface ForgettableRecordTarget {
   readonly thread: string;
@@ -21,7 +20,7 @@ export async function probeForgettableRecord(
   const row = await db
     .$extendTables<APITables>()
     .selectFrom('records')
-    .select('sequence')
+    .select('kind')
     .where('sequence', '=', target.sequence)
     .where((eb) =>
       eb.or([
@@ -29,8 +28,9 @@ export async function probeForgettableRecord(
         eb.and([eb('thread', 'is', null), eb('kind', 'in', unthreadedPlaceKinds)]),
       ]),
     )
-    .where('kind', 'in', kinds)
     .executeTakeFirst();
 
-  return row !== undefined && !(await probeOpenPlaceRecord(db, target.sequence));
+  return (
+    row !== undefined && kinds.has(row.kind) && !(await probeOpenPlaceRecord(db, target.sequence))
+  );
 }

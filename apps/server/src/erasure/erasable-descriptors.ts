@@ -13,6 +13,7 @@ import {
 import { noteErasableDescriptor } from '@heynixie/notebook';
 import { phoneTextErasableDescriptor } from '@heynixie/phone';
 import { vaultEntryErasableDescriptor } from '@heynixie/vault';
+import { walletRecordErasableDescriptor } from '@heynixie/wallet';
 
 // The static descriptor of every kind nixie can forget, which the list generator and the partition
 // test read without starting anything. The locked kinds join when they exist.
@@ -21,6 +22,7 @@ export const erasableDescriptors: readonly ErasableDescriptor[] = [
   momentErasableDescriptor,
   noteErasableDescriptor,
   recordErasableDescriptor,
+  walletRecordErasableDescriptor,
   imageErasableDescriptor,
   conversationErasableDescriptor,
   connectionErasableDescriptor,
