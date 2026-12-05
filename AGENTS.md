@@ -175,3 +175,7 @@ a secret value, and never write one to a file in the repo.
   its type check. Both call oxlint. oxlint finds `tsrs-lint`, a binary the `tsrs` package ships, and
   runs it in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB. The script
   sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it locally.
+- A bare `bun run lint` and `bun run typecheck` refuse outside CI. CI runs them on the whole repo,
+  and the pre-push hook lints the files you push and typechecks the packages they change. To check
+  your work earlier, lint named files with `bun run lint <file>...`, or typecheck one package by
+  running `bun run typecheck` in its folder.
