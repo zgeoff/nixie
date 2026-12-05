@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { createHostPasskeyProcedures } from '@heynixie/api';
 import { buildTestClient, createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import { readRecords, runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
@@ -42,10 +42,9 @@ async function setupTest() {
     lines.push(line);
   });
 
+  onTestFinished(lineLog.stop);
+
   const api = await startTestVault();
-
-  api.defer(lineLog.stop);
-
   const laptop = await createDeviceSession(api.context, 'laptop');
 
   const client = buildTestClient(api.url, laptop.token, origin);
