@@ -58,12 +58,6 @@ export interface SpendContext {
   readonly display?: DisplayRates;
 }
 
-// The rate of one US dollar in another currency, from the outside
-export interface RateSource {
-  // null when the source gives no rate for the currency
-  readonly readRate: (currency: string) => Promise<number | null>;
-}
-
 // The last rate that the source gave, which the client shows beside each US dollar figure
 export interface DisplayRates {
   readonly currency: string;

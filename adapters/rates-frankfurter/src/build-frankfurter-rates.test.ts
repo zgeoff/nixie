@@ -12,7 +12,7 @@ function setupTest() {
   };
 }
 
-test('it reads the rate of one US dollar in the currency from the latest day', async () => {
+test('it reads the rate of one currency in another from the latest day, with its date', async () => {
   const ctx = setupTest();
   const seen: string[] = [];
 
@@ -29,9 +29,12 @@ test('it reads the rate of one US dollar in the currency from the latest day', a
     }),
   );
 
-  const rate = await ctx.rates.readRate('AUD');
+  const rate = await ctx.rates.readRate('USD', 'AUD');
 
-  expect({ rate, seen }).toStrictEqual({ rate: 1.5221, seen: ['?base=USD&symbols=AUD'] });
+  expect({ rate, seen }).toStrictEqual({
+    rate: { rate: 1.5221, date: '2026-11-25' },
+    seen: ['?base=USD&symbols=AUD'],
+  });
 });
 
 test('it gives no rate for a currency the reply lacks', async () => {
@@ -43,7 +46,7 @@ test('it gives no rate for a currency the reply lacks', async () => {
     ),
   );
 
-  const rate = await ctx.rates.readRate('AUD');
+  const rate = await ctx.rates.readRate('USD', 'AUD');
 
   expect(rate).toBeNull();
 });
@@ -55,7 +58,7 @@ test('it gives no rate for a reply that is not the source own', async () => {
     http.get('https://rates.example.test/v1/latest', () => HttpResponse.text('<html></html>')),
   );
 
-  const rate = await ctx.rates.readRate('AUD');
+  const rate = await ctx.rates.readRate('USD', 'AUD');
 
   expect(rate).toBeNull();
 });
@@ -69,7 +72,32 @@ test('it gives no rate for an error status', async () => {
     ),
   );
 
-  const rate = await ctx.rates.readRate('AUD');
+  const rate = await ctx.rates.readRate('USD', 'AUD');
 
   expect(rate).toBeNull();
+});
+
+test('it reads a rate between two currencies that are not US dollars', async () => {
+  const ctx = setupTest();
+  const seen: string[] = [];
+
+  network.use(
+    http.get('https://rates.example.test/v1/latest', (options) => {
+      seen.push(new URL(options.request.url).search);
+
+      return HttpResponse.json({
+        amount: 1,
+        base: 'EUR',
+        date: '2026-11-24',
+        rates: { AUD: 1.6612 },
+      });
+    }),
+  );
+
+  const rate = await ctx.rates.readRate('EUR', 'AUD');
+
+  expect({ rate, seen }).toStrictEqual({
+    rate: { rate: 1.6612, date: '2026-11-24' },
+    seen: ['?base=EUR&symbols=AUD'],
+  });
 });

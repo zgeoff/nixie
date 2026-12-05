@@ -29,6 +29,7 @@ export { pickTaskRunMicros } from './ledger/pick-task-run-micros';
 export { toMicrosUp } from './ledger/to-micros-up';
 export type { UncountedCharge } from './read/read-uncounted-charges';
 export { readUncountedCharges } from './read/read-uncounted-charges';
+export type { DatedRate, RateSource } from './rate/types';
 
 export type {
   BudgetLimit,

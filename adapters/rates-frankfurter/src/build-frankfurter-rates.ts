@@ -1,4 +1,4 @@
-import type { RateSource } from '@heynixie/spend';
+import type { RateSource } from '@heynixie/budgets';
 import { z } from 'zod';
 
 export interface FrankfurterRatesOptions {
@@ -7,15 +7,19 @@ export interface FrankfurterRatesOptions {
   readonly fetch: (input: string, init?: RequestInit) => Promise<Response>;
 }
 
-const latestSchema = z.object({ rates: z.record(z.string(), z.number().positive()) });
+const latestSchema = z.object({
+  date: z.string().min(1),
+  rates: z.record(z.string(), z.number().positive()),
+});
+
 const requestTimeoutMs = 10_000;
 
-// The rate of one US dollar in a currency, from the latest day that the source holds. A reply that
-// is not the source's own, or that lacks the currency, gives no rate.
+// The rate between two currencies, from the latest day that the source holds, with that day's date.
+// A reply that is not the source's own, or that lacks the currency, gives no rate.
 export function buildFrankfurterRates(options: FrankfurterRatesOptions): RateSource {
   return {
-    readRate: async (currency) => {
-      const url = `${options.apiURL.replace(/\/+$/u, '')}/latest?base=USD&symbols=${encodeURIComponent(currency)}`;
+    readRate: async (from, to) => {
+      const url = `${options.apiURL.replace(/\/+$/u, '')}/latest?base=${encodeURIComponent(from)}&symbols=${encodeURIComponent(to)}`;
 
       const response = await options.fetch(url, { signal: AbortSignal.timeout(requestTimeoutMs) });
 
@@ -27,7 +31,13 @@ export function buildFrankfurterRates(options: FrankfurterRatesOptions): RateSou
 
       const parsed = latestSchema.safeParse(body);
 
-      return parsed.success ? (parsed.data.rates[currency] ?? null) : null;
+      if (!parsed.success) {
+        return null;
+      }
+
+      const rate = parsed.data.rates[to];
+
+      return rate === undefined ? null : { rate, date: parsed.data.date };
     },
   };
 }
