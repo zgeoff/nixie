@@ -1,10 +1,11 @@
 import { cp } from 'node:fs/promises';
-import { startWriter } from '@heynixie/log/storage';
-import type { MigratedDataIO } from '@heynixie/log/test-utils';
-import { writeMigratedData } from '@heynixie/log/test-utils';
 import { readTestTemplate } from '@heynixie/testing';
+import { startWriter } from '../writer/start-writer';
+import type { MigratedDataIO } from './write-migrated-data';
+import { writeMigratedData } from './write-migrated-data';
 
-// One io for every start, because the template lookup is cached per io.
+// The template lookup is cached per io, so every harness shares this one and a worker looks the
+// template up once.
 const migratedDataIO: MigratedDataIO = {
   createTemplate: readTestTemplate,
   startWriter,
