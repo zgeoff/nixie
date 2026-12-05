@@ -273,7 +273,11 @@ export async function runToolCall(
         ...(prepared?.attachments === undefined ? {} : { attachments: prepared.attachments }),
         ...(plan === undefined ? {} : { paid: plan }),
       },
-      (called) => pickDecidedMessage({ ...called, policy, registered, call, run }),
+      // A tool that settles its attachments does so before the result is written, so a failure
+      // there leaves no result.
+      prepared?.settleAttachments === undefined
+        ? (called) => pickDecidedMessage({ ...called, policy, registered, call, run })
+        : undefined,
     )
     .catch((error: unknown) => {
       plan?.release();
