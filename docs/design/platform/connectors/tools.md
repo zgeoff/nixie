@@ -25,16 +25,17 @@ interface ToolDefinition<Input, Output> {
 ```
 
 The [policy decision point](../../../architecture/policy/decision-point.md#effects-and-declarations)
-owns the declaration. A tool whose effects include `write`, `delete`, `send`, `spend` or `device`
-runs `queued`, as an [action](../../../architecture/core/actions.md) with an ID and an outcome.
-Every other tool runs `direct` in the turn, because a read retried after a crash repeats nothing.
+owns the declaration. A tool whose effects reach outside nixie or remove a record for good runs
+`queued`, as an [action](../../../architecture/core/actions.md#queuing-a-call) with an ID and an
+outcome. Every other tool runs `direct` in the turn, because a read retried after a crash repeats
+nothing.
 
 Every call runs the same steps on the host:
 
 1. The endpoint checks the input against the input schema, and a failure returns an error without
    reaching policy.
 2. The tool asks the policy decision point.
-3. A denied call returns the rule and its sentence as an error, and an ask returns "Waiting for
+3. A denied call returns the decision point's sentence as an error, and an ask returns "Waiting for
    approval as `<shortID>`".
 4. An allowed `direct` call runs, and an allowed `queued` call joins the action queue.
 5. nixie writes the call, the decision and the result as records, with the source of content on
@@ -54,7 +55,7 @@ declaration lives in nixie's registry.
 | Allowed, direct        | The tool's typed result                              | No    | No                        | Each field's source |
 | Allowed, queued        | The action's outcome, or "queued as <id>" after 10 s | No    | No; the action queue does | Each field's source |
 | Ask                    | "Waiting for approval as `<shortID>`"                | No    | No                        | nixie               |
-| Deny                   | The rule's ID and sentence                           | Yes   | No                        | nixie               |
+| Deny                   | The decision point's sentence                        | Yes   | No                        | nixie               |
 | Invalid input          | The schema errors                                    | Yes   | No                        | The model's input   |
 | Connection unavailable | `connection_unavailable`, with the status            | Yes   | No                        | nixie               |
 

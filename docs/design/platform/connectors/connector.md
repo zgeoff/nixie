@@ -45,10 +45,10 @@ type ActionResponse<Output> =
 ```
 
 Each action becomes one of nixie's [tools](tools.md), with a connection argument when the caller can
-reach more than one connection of the connector. A tool's effects never depend on its arguments, so
-a capability with different effects splits into actions, such as trashing an email and sending one.
-The [decision point](../../../architecture/policy/decision-point.md#effects-and-declarations) owns
-each tool's declaration.
+reach more than one connection of the connector. A capability with different effects splits into
+actions, such as trashing an email and sending one. The
+[decision point](../../../architecture/policy/decision-point.md#effects-and-declarations) owns each
+tool's declaration.
 
 ### The connection argument
 

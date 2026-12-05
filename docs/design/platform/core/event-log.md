@@ -25,7 +25,7 @@ Every record carries one envelope, and its payload depends on its kind.
 | Parent            | The record that caused it, such as the tool call behind a worker's records  |
 | Source of content | Your words, your own data, or untrusted content                             |
 | Decision          | Rule ID, outcome, deciding stage, and auto-mode's reason and inputs         |
-| Prompt cause      | One of the 6 prompt causes, on every record that prompts you                |
+| Prompt cause      | The prompt cause, on every record that prompts you                          |
 | Definitions       | The snapshot hash in force, and the persona and job versions the task pins  |
 | Approval          | Proposal ID, approval ID and action hash                                    |
 | Payload           | The kind's own data, with erasable fields encrypted                         |

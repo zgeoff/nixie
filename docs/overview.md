@@ -69,8 +69,8 @@ catch-up ([tasks](architecture/core/tasks.md),
 ## Policy
 
 Every action runs through one of nixie's tools. An action that needs your approval becomes a
-proposal and ends the turn, and an approval is a checked action in the client, never a chat message
-([0002](decisions/0002-approvals.md)). Proposals never block the conversation.
+proposal while the model keeps working, and an approval is a checked action in the client, never a
+chat message ([0002](decisions/0002-approvals.md)). Proposals never block the conversation.
 
 Rules in nixie's own format allow, ask or deny each tool call, in a fixed pipeline where no matching
 rule means ask ([0004](decisions/0004-rule-engine.md),
@@ -81,8 +81,9 @@ spend, and creating one always asks ([budgets](architecture/policy/budgets.md)).
 prompts, and every prompt records its cause.
 
 The conversation counts as untrusted, because it reads outside content within minutes. A send to a
-destination that neither you nor a rule named asks first. Taint applies to task runs of a definition
-and to workers in stages ([0005](decisions/0005-untrusted-conversation.md)).
+destination that neither you nor a rule named asks first. Task runs and workers count as untrusted
+too, and a taint label per task run waits in GEO-2708
+([0005](decisions/0005-untrusted-conversation.md)).
 
 An approval binds to one exact action and is used once. "Always allow" is one tap that also creates
 the rule shown on the card ([proposals and approvals](design/platform/policy/approvals.md)). A
@@ -90,9 +91,9 @@ consent checker confirms that your own message asked for an action, so a direct 
 covers runs without a prompt. Consent never overrides a deny rule, an ask rule or the always-ask
 set. A model gateway on the host enforces a hard spending stop
 ([0012](decisions/0012-spending-stop.md)), and rules are YAML in your definitions
-([rules](architecture/policy/rules.md)). nixie runs with no model deciding policy, and the auto-mode
-that would decide only what the deterministic layers leave open waits in GEO-251. Approvals for the
-always-ask set take a passkey check ([passkeys](architecture/policy/passkeys.md)).
+([rules](architecture/policy/rules.md)). The consent checker is the one model that can allow a call,
+and auto-mode, which would answer other asks that no rule settles, waits in GEO-251. Approvals for
+the always-ask set take a passkey check ([passkeys](architecture/policy/passkeys.md)).
 
 ## Memory
 

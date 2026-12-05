@@ -20,10 +20,10 @@ These parts wait in Linear:
 
 ## The stages
 
-The stages run in order, and the first that decides returns. Every stage that can deny or hold back
-a call runs before any stage that can allow one, so an allow never skips a check. Each call reads
-the rules in force, the places of the directory and the tool declarations from the one snapshot it
-runs under.
+The stages run in order, and the first that decides returns. Each stage that denies or asks on a
+match, stages 1 to 6, runs before any stage that can allow, so an allow never skips a check. Stage 9
+asks only for a call that no earlier stage decided. Each call reads the rules in force, the places
+of the directory and the tool declarations from the one snapshot it runs under.
 
 | Stage          | Decides when                                                                                                                                                                                                                          | Outcome |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -58,13 +58,13 @@ another path. Stages 1 and 2 and a blocked place return their own sentence. Befo
 queued action, the action runs through the decision point again, as
 [policy before each attempt](../core/actions.md#policy-before-each-attempt) describes.
 
-A rule's effects are the tool's declared effects, so the same tool gets the same answer under the
-same rules unless a rule also names argument checks, a context, a source of content or a `cel`
-condition. At stages 3, 6 and 7, a rule's condition evaluates only after its other fields match. A
-condition that errors makes a deny rule ask with the cause `condition_error`, makes an ask rule
-catch the call, and makes an allow rule cover nothing, as
-[rule conditions](rule-conditions.md#evaluating-a-condition) describes. When several rules of one
-outcome match, the first by rule ID decides, and the decision names the others.
+A rule matches on the call's effects: the tool's declared effects, joined with any that its prepare
+step adds for that call, as [effects and declarations](#effects-and-declarations) describes. A rule
+can also check arguments, a context, a source of content or a `cel` condition. At stages 3, 6 and 7,
+a rule's condition evaluates only after its other fields match. A condition that errors makes a deny
+rule ask with the cause `condition_error`, makes an ask rule catch the call, and makes an allow rule
+cover nothing, as [rule conditions](rule-conditions.md#evaluating-a-condition) describes. When
+several rules of one outcome match, the first by rule ID decides, and the decision names the others.
 
 ## Memory writes
 
@@ -187,7 +187,7 @@ cause.
 Answer an ask with `nixie proposals approve <shortID>` or `nixie proposals reject <shortID>`, or on
 the page for actions. A task that asked hears the answer as `action.outcome`. Approving queues the
 call once, and the call runs as [actions](../core/actions.md#approved-actions) describes. A proposal
-lapses after a fixed time without an answer. For the row and the answer path, read
+lapses when its lapse time passes with no answer. For the row and the answer path, read
 [Approvals](approvals.md). `contact.mark_known` is a tool that declares `policy_widen`, so it always
 asks, and approving it marks the place as known.
 
@@ -336,6 +336,5 @@ lane runs it on every pull request, beside the day-grant and proposed-rule scena
   match it.
 - **Add or change a starter rule.** Follow [rules](rules.md) for its format, its evaluation and the
   widening check. Then run the scripted scenarios.
-- **Change the stages.** Keep every stage that can deny or hold back a call before any stage that
-  can allow one, and keep one decision per call. Update the stage table and run the scripted
-  scenarios.
+- **Change the stages.** Keep each stage that denies or asks on a match before any stage that can
+  allow, and keep one decision per call. Update the stage table and run the scripted scenarios.

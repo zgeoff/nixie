@@ -90,8 +90,8 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
 
 ### Policy
 
-- [The decision point](architecture/policy/decision-point.md) — the stages, the fixed read-only
-  rule, effect declarations and the test rule
+- [The decision point](architecture/policy/decision-point.md) — the stages, destinations, consent,
+  effect declarations, the decision record and the code rules
 - [Rules](architecture/policy/rules.md) — the rule format, matching, evaluation, rendering and the
   widening check
 - [Rule conditions](architecture/policy/rule-conditions.md) — the CEL subset, its check, evaluation
