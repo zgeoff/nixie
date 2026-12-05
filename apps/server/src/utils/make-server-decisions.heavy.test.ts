@@ -330,6 +330,23 @@ test('it asks for a mail to an account whose connection was forgotten, under the
   expect(policy.decision.outcome).toBe('ask');
 });
 
+test('it asks for a mail to an account forgotten after a decision under the same snapshot allowed one', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startMailDecisions();
+
+  ctx.accounts.set('account-1', 'me@example.org');
+
+  const snapshot = await ctx.runSnapshot();
+  const allowed = await ctx.decideMail(snapshot, 'me@example.org');
+
+  ctx.accounts.delete('account-1');
+
+  const policy = await ctx.decideMail(snapshot, 'me@example.org');
+
+  expect([allowed.decision.outcome, policy.decision.outcome]).toStrictEqual(['allow', 'ask']);
+});
+
 test('it allows the next matching send with no prompt once you answer an ask with always allow', async () => {
   const base = setupTest();
 

@@ -1,4 +1,4 @@
-import { readDefinitionDestinations, readSnapshotPolicy } from '@heynixie/definitions';
+import { makeSnapshotPolicyReader, readDefinitionDestinations } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log/records';
 import {
   collectTypedWordSegments,
@@ -15,7 +15,7 @@ import type {
   EffectDeclaration,
 } from '@heynixie/policy/rules';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
-import { readSnapshotPlaces } from './read-snapshot-places';
+import { readPolicyPlaces } from './read-snapshot-places';
 
 // A decision point that rereads a stored call passes the consent answer the call recorded, because
 // the consent checker is a model.
@@ -44,12 +44,14 @@ export interface ServerDecisionsOptions {
 const unavailable: ConsentAnswer = { verdict: 'unsure', failure: 'error' };
 
 export function makeServerDecisions(options: ServerDecisionsOptions): DecisionPointFactory {
+  const readPolicy = makeSnapshotPolicyReader(options.log.writer.db);
+
   return (findDeclaration, overrides) =>
     makeDecisionPoint({
       findDeclaration,
       readInputs: async (snapshot) => {
-        const read = await readSnapshotPolicy(options.log.writer.db, snapshot);
-        const stored = await readSnapshotPlaces(options.log, snapshot);
+        const read = await readPolicy(snapshot);
+        const stored = await readPolicyPlaces(options.log, read.places);
 
         const held = new Set(stored.map((place) => place.placeID));
 
