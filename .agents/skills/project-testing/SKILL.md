@@ -115,9 +115,19 @@ Give a unit test file that starts a server, spawns a process, runs Docker or dri
   suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
 - Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
   it as friction. Don't wait for it.
-- `bun run test:related` and `bun run test <file>` first fetch the memory encoder's model files,
-  install the headless browser, and build the test bundles and the migrated-data template. Without
-  them, a unit test skips or runs past its limit.
+- `bun run test:related`, `bun run test <file>` and `bun run test:heavy <file>` first run
+  `scripts/test-utils/prepare-tests.ts`. It fetches the memory encoder's model files, installs the
+  headless browser, and builds the test bundles and the migrated-data template, one step at a time.
+  It prints `prep: <step>` as each step starts and `prep: <step> done in <ms> ms` as it ends, then
+  `prep done in <s> s, starting tests`. A cold checkout spends minutes in the bundle step, so a run
+  that prints no test output yet is still preparing, not hung. A failing step stops the run before
+  any test starts. Without these builds, a unit test skips or runs past its limit.
+- A built template that embeds no path is shared by every checkout of the same files: the release
+  bundle, the migrated data, the `nixie-db-N-migrations` templates, the backup job's bundle and the
+  model gateway's binary. A build that bakes in its checkout's absolute paths is keyed by the
+  checkout, so a new worktree builds its own: the test bundle, the conversation guest, the web build
+  and the previous-release builds. Pass `checkout` to `readTestTemplate` for such a build, and leave
+  it out for any other.
 - For one file under `e2e/`, follow
   [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
