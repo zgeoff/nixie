@@ -6,6 +6,7 @@ import { createRecordKey } from './create-record-key';
 import { encodeAttachment } from './encode-attachment';
 import { encodeErasable } from './encode-erasable';
 import { MissingDefinitionsError } from './missing-definitions-error';
+import { pendingRecords } from './pending-records';
 import { pendingTopics } from './pending-topics';
 import { getRecordTopics } from './register-record-topics';
 
@@ -30,6 +31,12 @@ export async function writeRecordsInTransaction(
     for (const topic of getRecordTopics(log.writer, record.kind)) {
       pendingTopics.read(tx)?.add(topic);
     }
+  }
+
+  const pending = pendingRecords.read(tx);
+
+  if (pending !== undefined) {
+    pending.count += records.length;
   }
 
   return records;

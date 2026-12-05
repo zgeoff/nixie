@@ -2,7 +2,7 @@ import type { Log, RecordWithChanges, SubscribeToChanges } from '../types';
 import { readRecords } from './read-records';
 import type { RecordWake } from './start-record-wake';
 import { startRecordWake } from './start-record-wake';
-import { subscribeToCommits } from './subscribe-to-commits';
+import { subscribeToRecordCommits } from './subscribe-to-record-commits';
 
 export interface SubscribeToRecordsOptions {
   readonly afterSequence: number;
@@ -20,7 +20,7 @@ export async function* subscribeToRecords(
 ): AsyncGenerator<RecordWithChanges, void, undefined> {
   const wake = startRecordWake({
     subscribeToChanges:
-      options.subscribeToChanges ?? ((onChange) => subscribeToCommits(log.writer, onChange)),
+      options.subscribeToChanges ?? ((onChange) => subscribeToRecordCommits(log.writer, onChange)),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
 

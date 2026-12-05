@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { setWorkTracker } from '@heynixie/clock';
-import { buildWorkTracker, waitForCondition } from '@heynixie/testing';
+import { waitForCondition } from '@heynixie/testing';
 import { startTestLog } from '../test-utils/start-test-log';
 import { subscribeToRecordCommits } from './subscribe-to-record-commits';
 import { withWriteTransaction } from './with-write-transaction';
@@ -71,29 +70,38 @@ test('it calls back for a record that commits while it reads its first head', as
   expect(onRecords).toHaveBeenCalledOnce();
 });
 
-test('it reports the head read after a commit as unsettled work until the read ends', async () => {
+test('it calls back by the time the write that committed the record returns', async () => {
   const started = await startTestLog();
 
-  const tracker = buildWorkTracker();
   const onRecords = mock<() => void>();
 
-  setWorkTracker(tracker);
   subscribeToRecordCommits(started.writer, onRecords);
-
-  await waitForCondition(() => tracker.isSettled());
 
   await writeRecords(started.log, [
     { kind: 'owner_message', definitions: { snapshotHash: 'sha256:bb22' } },
   ]);
 
-  const settledAfterCommit = tracker.isSettled();
+  expect(onRecords).toHaveBeenCalledOnce();
+});
 
-  await waitForCondition(() => tracker.isSettled());
+test('it calls back nothing for a commit that rolled back its record', async () => {
+  const started = await startTestLog();
 
-  expect({ settledAfterCommit, calls: onRecords.mock.calls.length }).toStrictEqual({
-    settledAfterCommit: false,
-    calls: 1,
+  const onRecords = mock<() => void>();
+
+  subscribeToRecordCommits(started.writer, onRecords);
+
+  const writing = withWriteTransaction(started.writer, async (tx) => {
+    await writeRecordsInTransaction(tx, started.log, [
+      { kind: 'owner_message', definitions: { snapshotHash: 'sha256:bb22' } },
+    ]);
+
+    throw new Error('the write fails after its record');
   });
+
+  await expect(writing).rejects.toThrow('the write fails after its record');
+
+  expect(onRecords).not.toHaveBeenCalled();
 });
 
 test('it stops calling back once unsubscribed', async () => {

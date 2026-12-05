@@ -5,7 +5,9 @@ import { requireWriterEpoch } from '../writer/require-writer-epoch';
 import { createChangedEvent } from './changed-event';
 import { commitEvent } from './commit-event';
 import { pendingCommitHooks } from './pending-commit-hooks';
+import { pendingRecords } from './pending-records';
 import { pendingTopics } from './pending-topics';
+import { recordsEvent } from './records-event';
 
 // the transaction that withWriteTransaction passes to its callback
 export type WriteTransaction = Transaction<unknown>;
@@ -21,10 +23,12 @@ export async function withWriteTransaction<T>(
   let topics = new Set<LiveTopic>();
 
   let hooks: (() => void)[] = [];
+  let records = { count: 0 };
 
   const result = await writer.db.transaction().execute(async (tx) => {
     topics = pendingTopics.open(tx);
     hooks = pendingCommitHooks.open(tx);
+    records = pendingRecords.open(tx);
 
     await requireWriterEpoch(tx, writer.epoch);
 
@@ -36,6 +40,10 @@ export async function withWriteTransaction<T>(
   }
 
   writer.commits.dispatchEvent(new Event(commitEvent));
+
+  if (records.count > 0) {
+    writer.commits.dispatchEvent(new Event(recordsEvent));
+  }
 
   if (topics.size > 0) {
     writer.commits.dispatchEvent(createChangedEvent([...topics]));
