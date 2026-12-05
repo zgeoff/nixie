@@ -90,7 +90,7 @@ case waits for the CLI's watchdog to fire.
 nixie's `sdk-contract` job runs the `test:model-api` lane on each pull request that changes the SDK
 version, on Claude Haiku through OpenRouter, and posts the result as the `sdk-contract` check. The
 `model-grant` probe, the pinned-memory test and the 2 `tool-output` tests that need an exact token
-count reach only Anthropic's own API through an imp broker, so they skip unless
+count need an imp broker to reach Anthropic's own API, so they skip unless
 `NIXIE_SDK_CONTRACT_BROKER=1` is set. Run them by hand in an imp. The check is optional. For the
 job's secret and model, a by-hand run in an imp, and what to do when a probe fails, read the
 [SDK contract suite runbook](../../runbooks/sdk-contract-suite.md).
