@@ -8,9 +8,14 @@ export function subscribeToRecordCommits(
   writer: Pick<Writer, 'commits'>,
   onRecords: () => void,
 ): () => void {
-  writer.commits.addEventListener(recordsEvent, onRecords);
+  // EventTarget keeps one listener per function, so each subscription adds its own
+  const listener = () => {
+    onRecords();
+  };
+
+  writer.commits.addEventListener(recordsEvent, listener);
 
   return () => {
-    writer.commits.removeEventListener(recordsEvent, onRecords);
+    writer.commits.removeEventListener(recordsEvent, listener);
   };
 }

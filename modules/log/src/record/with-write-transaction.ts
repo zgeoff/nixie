@@ -35,18 +35,21 @@ export async function withWriteTransaction<T>(
     return fn(tx);
   });
 
-  for (const hook of hooks) {
-    hook();
-  }
+  // the transaction has committed, so its readers wake even when a hook throws
+  try {
+    for (const hook of hooks) {
+      hook();
+    }
+  } finally {
+    writer.commits.dispatchEvent(new Event(commitEvent));
 
-  writer.commits.dispatchEvent(new Event(commitEvent));
+    if (records.count > 0) {
+      writer.commits.dispatchEvent(new Event(recordsEvent));
+    }
 
-  if (records.count > 0) {
-    writer.commits.dispatchEvent(new Event(recordsEvent));
-  }
-
-  if (topics.size > 0) {
-    writer.commits.dispatchEvent(createChangedEvent([...topics]));
+    if (topics.size > 0) {
+      writer.commits.dispatchEvent(createChangedEvent([...topics]));
+    }
   }
 
   return result;

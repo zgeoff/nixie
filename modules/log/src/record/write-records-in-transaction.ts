@@ -22,8 +22,15 @@ export async function writeRecordsInTransaction(
   const sealed = await Promise.all(inputs.map((input) => encodeErasableFields(log, input)));
 
   const records: LogRecord[] = [];
+  const pending = pendingRecords.read(tx);
 
   for (const [index, input] of inputs.entries()) {
+    // Counted before the insert, so a caller that catches a later failure and commits the records
+    // before it still wakes the subscribers. A miscount only wakes them once for nothing.
+    if (pending !== undefined) {
+      pending.count += 1;
+    }
+
     const record = await writeRecord(tx, log, { input, sealed: sealed[index] ?? null });
 
     records.push(record);
@@ -31,12 +38,6 @@ export async function writeRecordsInTransaction(
     for (const topic of getRecordTopics(log.writer, record.kind)) {
       pendingTopics.read(tx)?.add(topic);
     }
-  }
-
-  const pending = pendingRecords.read(tx);
-
-  if (pending !== undefined) {
-    pending.count += records.length;
   }
 
   return records;

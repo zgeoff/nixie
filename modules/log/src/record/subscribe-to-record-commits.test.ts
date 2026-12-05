@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
 import { startTestLog } from '../test-utils/start-test-log';
+import { queueCommitHook } from './queue-commit-hook';
 import { subscribeToRecordCommits } from './subscribe-to-record-commits';
 import { withWriteTransaction } from './with-write-transaction';
 import { writeRecords } from './write-records';
@@ -116,4 +117,43 @@ test('it stops calling back once unsubscribed', async () => {
   ]);
 
   expect(onRecords).not.toHaveBeenCalled();
+});
+
+test('it keeps calling back one subscription when another with the same callback ends', async () => {
+  const started = await startTestLog();
+
+  const onRecords = mock<() => void>();
+
+  const unsubscribeFirst = subscribeToRecordCommits(started.writer, onRecords);
+
+  subscribeToRecordCommits(started.writer, onRecords);
+  unsubscribeFirst();
+
+  await writeRecords(started.log, [
+    { kind: 'owner_message', definitions: { snapshotHash: 'sha256:bb22' } },
+  ]);
+
+  expect(onRecords).toHaveBeenCalledOnce();
+});
+
+test('it calls back for a committed record when a commit hook throws', async () => {
+  const started = await startTestLog();
+
+  const onRecords = mock<() => void>();
+
+  subscribeToRecordCommits(started.writer, onRecords);
+
+  const writing = withWriteTransaction(started.writer, async (tx) => {
+    await writeRecordsInTransaction(tx, started.log, [
+      { kind: 'owner_message', definitions: { snapshotHash: 'sha256:bb22' } },
+    ]);
+
+    queueCommitHook(tx, () => {
+      throw new Error('the hook fails');
+    });
+  });
+
+  await expect(writing).rejects.toThrow('the hook fails');
+
+  expect(onRecords).toHaveBeenCalledOnce();
 });
