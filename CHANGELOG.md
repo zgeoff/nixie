@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.144.0](https://github.com/zgeoff/nixie/compare/v0.143.0...v0.144.0) (2026-12-05)
+
+
+### Features
+
+* **memory:** delete the memory.export model tool ([#1768](https://github.com/zgeoff/nixie/issues/1768)) ([d8124a0](https://github.com/zgeoff/nixie/commit/d8124a0339cc211256f5c14dc5e5799ebf9001c8))
+* **vault:** lock an entry behind a passkey prf output ([#1783](https://github.com/zgeoff/nixie/issues/1783)) ([ac3da4c](https://github.com/zgeoff/nixie/commit/ac3da4c4c80f618db4d2b7d190dfb513abfa8cbc))
+* **vault:** open a locked entry with a fresh tap ([#1784](https://github.com/zgeoff/nixie/issues/1784)) ([c011188](https://github.com/zgeoff/nixie/commit/c0111888e6b05c477538ca15dcdde1b67ba97fef))
+* **vault:** sign up, rotate and debug a fill ([#1781](https://github.com/zgeoff/nixie/issues/1781)) ([6cce7f5](https://github.com/zgeoff/nixie/commit/6cce7f5d3778bf485f585f9b9569496f690d3026))
+
+
+### Bug Fixes
+
+* **deps:** update cross-spawn to fix advisories ([#1787](https://github.com/zgeoff/nixie/issues/1787)) ([33e7f04](https://github.com/zgeoff/nixie/commit/33e7f04236694956bbba0cd84bf6a193c464d4c3))
+* **deps:** update minimatch, ignore 1 unfixed advisory ([#1788](https://github.com/zgeoff/nixie/issues/1788)) ([80f5013](https://github.com/zgeoff/nixie/commit/80f501369e4654dd748f69e615c194f567349987))
+
 ## [0.143.0](https://github.com/zgeoff/nixie/compare/v0.142.0...v0.143.0) (2026-12-04)
 
 
