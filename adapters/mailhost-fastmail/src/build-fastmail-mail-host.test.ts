@@ -21,6 +21,7 @@ function setupTest() {
     fetch: makeKeyedFetch('authorization', `Bearer ${token}`),
     sessionURL: jmapSessionURL,
     address: testMailAddress,
+    readLimits: { batchBytes: 32 * 1024, readableBytes: 30 * 1024 },
   });
 
   return {
@@ -299,7 +300,7 @@ test('it hands over a stand-in for a message over the size it reads, and the mai
   const cursor = await ctx.host.begin();
 
   jmapStore.deliver(
-    ctx.buildMessage('Huge', 'x'.repeat(30 * 1024 * 1024 + 1024), 'huge@x'),
+    ctx.buildMessage('Huge', 'x'.repeat(30 * 1024 + 1024), 'huge@x'),
     '2027-03-09T00:00:01Z',
   );
 
@@ -317,7 +318,7 @@ test('it hands over a stand-in for a message over the size it reads, and the mai
       'Subject: Huge',
       'Content-Type: text/plain; charset=utf-8',
       '',
-      'This message is 31 MiB, which is too large for nixie to read, so only its sender and subject are shown.',
+      'This message is 1 MiB, which is too large for nixie to read, so only its sender and subject are shown.',
       '',
     ].join('\r\n'),
     ctx.buildMessage('Small', 'Small.', 'small@x'),
@@ -428,12 +429,12 @@ test('it hands over at most 25 mails in a read, and the rest in the reads after 
   expect(new Set([...first.ids, ...second.ids]).size).toBe(30);
 });
 
-test('it holds no more than 32 MiB of raw mail in a read', async () => {
+test('it holds no more raw mail in a read than its batch limit', async () => {
   const ctx = setupTest();
 
   const cursor = await ctx.host.begin();
 
-  const body = 'x'.repeat(17 * 1024 * 1024);
+  const body = 'x'.repeat(17 * 1024);
 
   jmapStore.deliver(ctx.buildMessage('Big one', body, 'big1@x'), '2027-03-09T00:00:01Z');
   jmapStore.deliver(ctx.buildMessage('Big two', body, 'big2@x'), '2027-03-09T00:00:02Z');

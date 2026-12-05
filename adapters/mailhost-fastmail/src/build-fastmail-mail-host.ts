@@ -4,6 +4,7 @@ import { buildJMAPClient } from './jmap/build-jmap-client';
 import { JMAPError } from './jmap/jmap-error';
 import { buildMailReader } from './read/build-mail-reader';
 import { buildMailSender } from './send/build-mail-sender';
+import type { MailReadLimits } from './types';
 
 export interface FastmailMailHostOptions {
   // adds the token on the host, so the adapter holds none
@@ -14,6 +15,9 @@ export interface FastmailMailHostOptions {
 
   // the assistant's own address, which names the identity that sends
   readonly address: string;
+
+  // the real limits unless a test passes smaller ones
+  readonly readLimits?: MailReadLimits;
 }
 
 // The mail host on Fastmail's JMAP API, for the one address that the account serves. It reads the
@@ -21,7 +25,7 @@ export interface FastmailMailHostOptions {
 export function buildFastmailMailHost(options: FastmailMailHostOptions): MailHost {
   const client = buildJMAPClient(options);
   const account = buildAccount(client);
-  const reader = buildMailReader(client, account, options.address);
+  const reader = buildMailReader(client, account, options.address, options.readLimits);
   const sender = buildMailSender(client, account, options.address);
 
   return {
