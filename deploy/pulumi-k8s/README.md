@@ -18,8 +18,7 @@ version to take a change to that shape.
 
 ## Install
 
-It runs in a Pulumi program on Node or Bun, beside `@pulumi/pulumi` 3.268.0+ and
-`@pulumi/kubernetes` 4.34.2+.
+Run it on Node or Bun with `@pulumi/pulumi` `>=3.268.0 <4` and `@pulumi/kubernetes` `>=4.34.2 <5`.
 
 ```bash
 bun add @heynixie/pulumi-k8s
@@ -57,7 +56,8 @@ Point your ingress at its 2 Services: nixie's API on `nixieAPIPort`, and the web
 - Set a backup and you get a CronJob that, by default, runs the release's backup image on nixie's
   staging folder, on the node that holds nixie's volume, and ships each snapshot set to your 2
   restic repositories.
-- You move a stack onto it with no replacement when its root held the same resources.
+- You move a stack onto it with no replacement when its root held the same resources, with the same
+  names and types.
 
 ## Configuration
 
