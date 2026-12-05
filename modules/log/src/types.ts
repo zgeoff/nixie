@@ -126,6 +126,9 @@ export interface DecisionInputs {
   // true when the call asked whatever a rule said
   readonly alwaysAsk?: boolean;
 
+  // false when the tool's prepare step refused every lift for the call
+  readonly canLift?: boolean;
+
   // the effects a tool's prepare step set for the call, when it added to the declared ones
   readonly effects?: readonly string[];
 }

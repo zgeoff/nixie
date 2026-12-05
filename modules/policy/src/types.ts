@@ -117,6 +117,10 @@ export interface PolicyCall {
   // owner's fresh tap. A deny still refuses it.
   readonly alwaysAsk?: boolean;
 
+  // False when the tool's prepare step refuses every lift for the call, so a spend that a lift
+  // covers asks instead. Absent leaves the lift as it is.
+  readonly canLift?: boolean;
+
   // Joins the effects in force for the tool, for a call whose effects depend on what its input
   // names. A call without it takes the effects in force alone.
   readonly effects?: readonly Effect[];

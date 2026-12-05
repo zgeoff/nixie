@@ -168,7 +168,11 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   progress.stage = 4;
 
   const asking = declaration.effects.filter((effect) => alwaysAskEffects.has(effect));
-  const lift = asking.length === 0 ? null : pickLift(entries, ruleCall, declaration, asking);
+
+  const lift =
+    asking.length === 0 || call.canLift === false
+      ? null
+      : pickLift(entries, ruleCall, declaration, asking);
 
   if (call.alwaysAsk === true || (asking.length > 0 && lift === null)) {
     return buildDecision(run, 4, { outcome: 'ask', cause: 'always_ask' }, null);

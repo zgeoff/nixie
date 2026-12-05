@@ -38,6 +38,9 @@ export interface ToolPolicyFacts {
 
   // the call asks whatever a rule says
   readonly alwaysAsk?: boolean;
+
+  // false for a call that no lift may pass
+  readonly canLift?: boolean;
 }
 
 export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): PolicyCall {
@@ -60,5 +63,6 @@ export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): Polic
     ...(facts.effects === undefined ? {} : { effects: facts.effects }),
     ...(facts.entryGroup === undefined ? {} : { entryGroup: facts.entryGroup }),
     ...(facts.alwaysAsk === true ? { alwaysAsk: true } : {}),
+    ...(facts.canLift === false ? { canLift: false } : {}),
   };
 }
