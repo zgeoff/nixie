@@ -127,7 +127,7 @@ async function readItems(
   return items;
 }
 
-export const forgottenItem = '[forgotten]';
+const forgottenItem = '[forgotten]';
 
 function toListedPurchase(
   row: WalletTables['wallet_purchases'],

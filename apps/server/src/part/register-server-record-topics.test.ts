@@ -15,6 +15,7 @@ import { phoneRecordTopics } from '@heynixie/phone';
 import { sandboxRecordTopics } from '@heynixie/sandbox';
 import { spendRecordTopics } from '@heynixie/spend';
 import { vaultRecordTopics } from '@heynixie/vault';
+import { walletRecordTopics } from '@heynixie/wallet';
 import { readDeclaredRecordKinds } from '../test-utils/read-declared-record-kinds';
 import { registerServerRecordTopics } from './register-server-record-topics';
 import { serverRecordTopics } from './server-record-topics';
@@ -33,6 +34,7 @@ async function setupTest() {
       mcpRecordTopics,
       phoneRecordTopics,
       vaultRecordTopics,
+      walletRecordTopics,
       spendRecordTopics,
       connectionRecordTopics,
       credentialRecordTopics,
