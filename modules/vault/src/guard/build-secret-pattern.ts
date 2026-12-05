@@ -10,13 +10,16 @@ export function buildSecretPattern(secrets: readonly string[]): RegExp | null {
   return alternatives.length === 0 ? null : new RegExp(alternatives.join('|'), 'gu');
 }
 
+const plainDigit = String.raw`(?<!%)(?<!%[0-9A-Fa-f])\d`;
+
 // Each escaped form that differs from the secret goes first, the longer one before the other, so a
 // secret whose last character is escaped matches whole
 function buildAlternatives(secret: string): readonly string[] {
   // a card's code is 3 or 4 digits, so it matches only where no digit, plain or encoded, sits beside
-  // it, and a price or an ID that holds the same digits is left alone. An encoded digit ends in one.
+  // it, and a price or an ID that holds the same digits is left alone. A hex digit of another escape,
+  // such as the 2s of `%22`, is no digit here.
   if (isShortCode(secret)) {
-    return [String.raw`(?<!\d)${buildEncodedPattern(secret)}(?!\d|%3\d)`];
+    return [String.raw`(?<!${plainDigit}|%3\d)${buildEncodedPattern(secret)}(?!\d|%3\d)`];
   }
 
   const escaped = [escapeHTML(secret), JSON.stringify(secret).slice(1, -1)]
