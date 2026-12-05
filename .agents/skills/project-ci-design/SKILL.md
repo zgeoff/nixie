@@ -24,6 +24,8 @@ metadata:
   for its own change (principle 4).
 - The `config-schema` job sits in `breaking-change.yml`, not in `pr.yml`, because it reads the pull
   request title and `pr.yml` does not run on a title edit.
+- The `release` job of `main.yml` is the one job that `chex-allow release-shape` excuses. `publish`
+  needs `release` to tag the version first, and `release` cannot need `publish` in return.
 
 ## The Compose recipe
 
