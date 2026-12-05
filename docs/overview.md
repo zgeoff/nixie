@@ -74,7 +74,8 @@ command, never a chat message ([0002](decisions/0002-approvals.md)). Proposals n
 conversation.
 
 Rules in nixie's own format allow, ask or deny each tool call, in a fixed pipeline where a call that
-no rule, place or consent settles asks ([0004](decisions/0004-rule-engine.md),
+no rule, place or consent settles asks, and a memory write goes to the memory gate
+([0004](decisions/0004-rule-engine.md),
 [the policy decision point](architecture/policy/decision-point.md#the-stages)). Every tool declares
 its effects, and 5 effects always ask: spending money, widening rules or approvals, raising a
 budget, installing a package, and adding an origin to a vault entry. A bounded rule can lift a
@@ -94,9 +95,10 @@ covers runs without a prompt. Consent never overrides a deny rule, an ask rule o
 set. A model gateway on the host enforces a hard spending stop
 ([0012](decisions/0012-spending-stop.md)), and rules are YAML in your definitions
 ([rules](architecture/policy/rules.md)). At the decision point, the consent checker is the one model
-that can allow a call, and [auto-mode](https://linear.app/zgeoff/issue/GEO-251), which would answer
-other asks that no rule settles, waits in Linear. An approval in the client for the always-ask set
-takes a passkey check ([passkeys](architecture/policy/passkeys.md)).
+that can allow a call, and auto-mode, which would answer other asks that no rule settles, stays off
+until [a spike](https://linear.app/zgeoff/issue/GEO-251) shows it meets nixie's bar. An approval in
+the client for the always-ask set takes a passkey check
+([passkeys](architecture/policy/passkeys.md)).
 
 ## Memory
 
