@@ -3,7 +3,8 @@
 # change under the changelog's breaking changes. The shared workflow runs the compare command at the
 # pull request's head and at its base, so each pull request answers only for its own change. An
 # edit of the title reruns both jobs, because a skipped run would replace a failed one, and the
-# config schema check reads the edited title.
+# config schema check reads the edited title. An edit cancels only an older edit's run, and a push
+# only an older push's run, so an edit of the description never cancels the run of a push.
 #
 # The command runs in a checkout of the base too, so it uses only files the base holds. It prints
 # the contract with no descriptions, summaries or examples, so a reworded tool text is no change,
@@ -15,7 +16,9 @@ on:
     types: [opened, synchronize, reopened, edited]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group:
+    ${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'edited' && 'edit' || 'push'
+    }}
   cancel-in-progress: true
 
 permissions:
