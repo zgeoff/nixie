@@ -12,7 +12,7 @@ import { startTestListen } from '../test-utils/start-test-listen';
 async function setupTest() {
   const listener = buildStubAudioListener();
 
-  const ctx = await startTestListen({ listener });
+  const ctx = await startTestListen({ listener, maxAudioBytes: 4 * 1024 * 1024 });
   const sequence = await ctx.seedAudio({ bytes: buildMP3Bytes(214), durationSeconds: 214 });
 
   return {
@@ -270,8 +270,8 @@ test.each([
   ],
   [
     'a file larger than the limit',
-    { bytes: new Uint8Array(audioLimits.maxBytes + 1), durationSeconds: 60 },
-    'larger than 50 MB',
+    { bytes: new Uint8Array(4 * 1024 * 1024 + 1), durationSeconds: 60 },
+    'larger than 4 MB',
   ],
 ])(
   'it refuses %s before any call to the listener, and charges nothing',
