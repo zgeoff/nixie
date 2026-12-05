@@ -101,26 +101,26 @@ test('it returns an image whose header claims more than 25 million pixels as unr
   ).resolves.toStrictEqual({ kind: 'unreadable', reason: 'ERR_IMAGE_TOO_MANY_PIXELS' });
 });
 
-test('it returns a PNG still past the 5 MiB the model takes as a JPEG of the same size', async () => {
-  const fitted = await fitFetchedImage(buildNoisePNG({ width: 1400, height: 1400 }), 1568);
+test('it returns a PNG still past the bytes the model takes as a JPEG of the same size', async () => {
+  const fitted = await fitFetchedImage(buildNoisePNG({ width: 200, height: 200 }), 1568, 100_000);
 
   invariant(fitted.kind === 'image');
 
   expect(fitted).toStrictEqual({
     kind: 'image',
     image: { mediaType: 'image/jpeg', bytes: expect.any(Uint8Array) },
-    width: 1400,
-    height: 1400,
+    width: 200,
+    height: 200,
   });
 
-  expect(fitted.image.bytes.byteLength).toBeLessThanOrEqual(5_242_880);
+  expect(fitted.image.bytes.byteLength).toBeLessThanOrEqual(100_000);
 });
 
-test('it returns an image still past the 5 MiB the model takes as a JPEG as unreadable', () => {
+test('it returns an image still past the bytes the model takes as a JPEG as unreadable', () => {
   expect(
-    fitFetchedImage(buildNoisePNG({ width: 3000, height: 3000 }), 3000),
+    fitFetchedImage(buildNoisePNG({ width: 200, height: 200 }), 1568, 20_000),
   ).resolves.toStrictEqual({
     kind: 'unreadable',
-    reason: 'past the 5242880 bytes the model takes',
+    reason: 'past the 20000 bytes the model takes',
   });
 });

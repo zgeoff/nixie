@@ -18,7 +18,13 @@ const jpegQuality = 85;
 // Every image is decoded and encoded again: a clean header can come before pixels that never
 // decode, and the SDK resends each image in every later request of the session. Bun runs the
 // decode and the encode on its own worker threads, off the event loop.
-export async function fitFetchedImage(bytes: Uint8Array, longEdge: number): Promise<FittedImage> {
+export async function fitFetchedImage(
+  bytes: Uint8Array,
+  longEdge: number,
+
+  // a test passes a smaller limit, so it can reach it without a multi-megabyte image
+  maxBytes: number = imageLimits.bytes,
+): Promise<FittedImage> {
   try {
     const image = new Bun.Image(bytes, { maxPixels }).resize(longEdge, longEdge, {
       fit: 'inside',
@@ -37,12 +43,12 @@ export async function fitFetchedImage(bytes: Uint8Array, longEdge: number): Prom
     // A PNG of a photo can stay past the model's limit at the long edge, where a JPEG fits, at the
     // cost of any transparency.
     const fitted =
-      encoded.byteLength > imageLimits.bytes && format === 'png'
+      encoded.byteLength > maxBytes && format === 'png'
         ? { bytes: await image.jpeg({ quality: jpegQuality }).bytes(), format: 'jpeg' as const }
         : { bytes: encoded, format };
 
-    if (fitted.bytes.byteLength > imageLimits.bytes) {
-      return { kind: 'unreadable', reason: `past the ${imageLimits.bytes} bytes the model takes` };
+    if (fitted.bytes.byteLength > maxBytes) {
+      return { kind: 'unreadable', reason: `past the ${maxBytes} bytes the model takes` };
     }
 
     return {
