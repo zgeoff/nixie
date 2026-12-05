@@ -24,6 +24,9 @@ metadata:
   for its own change (principle 4).
 - The `config-schema` job sits in `breaking-change.yml`, not in `pr.yml`, because it reads the pull
   request title and `pr.yml` does not run on a title edit.
+- Never add `publish` to the `needs` of `release` in
+  [`main.yml`](../../../.github/workflows/main.yml): `publish` needs `release`, so the two would
+  wait on each other. The `chex-allow release-shape` line above `release` marks this.
 
 ## The Compose recipe
 
