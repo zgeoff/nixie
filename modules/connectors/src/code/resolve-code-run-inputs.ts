@@ -31,6 +31,10 @@ export interface CodeRunInputDeps {
   readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
   readonly notes: NoteBodies;
   readonly readSkills: (run: ToolRun, names: readonly string[]) => Promise<SkillLookup>;
+
+  // the cap on the program and every input and skill file together; 64 MiB unless a test sets a
+  // smaller one, so it can reach the cap without building 64 MiB
+  readonly inputBytesLimit?: number;
 }
 
 export interface ResolvedInputs {
@@ -147,10 +151,12 @@ export async function resolveCodeRunInputs(
     Buffer.byteLength(input.program) +
     [...files, ...skillFiles].reduce((sum, file) => sum + file.content.byteLength, 0);
 
-  if (bytes > codeRunLimits.inputBytes) {
+  const limit = deps.inputBytesLimit ?? codeRunLimits.inputBytes;
+
+  if (bytes > limit) {
     return {
       kind: 'refused',
-      message: `The inputs come to ${formatCodeRunSize(bytes)}, past the limit of 64 MiB.`,
+      message: `The inputs come to ${formatCodeRunSize(bytes)}, past the limit of ${formatCodeRunSize(limit)}.`,
     };
   }
 
