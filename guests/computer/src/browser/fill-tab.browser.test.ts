@@ -97,6 +97,15 @@ async function setupTest() {
         } });</script></body></html>`,
         html,
       ),
+      '/reprices-each-arm': new Response(
+        `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
+        <form action="/pay" method="post">${cardFields}<button type="submit">Pay</button><button type="submit">Pay now</button></form>
+        <script>let totals = ['€80.00', '€800.00'];
+        Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => 1, set: () => {
+          document.getElementById('t').textContent = 'Order total: ' + (totals.shift() ?? '€1.00');
+        } });</script></body></html>`,
+        html,
+      ),
       '/disables-at-click': new Response(
         `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
         <form action="/pay" method="post">${cardFields}<button id="b" type="submit">Pay</button></form>
@@ -1042,6 +1051,33 @@ test.each([
     { kind: 'fill-refused', reason: row.reason, hasFilled: true },
     [],
     ['||'],
+  ]);
+});
+
+test('it lets a person press the control by hand after it refused a changed total', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/recalculates-at-click');
+
+  await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+  await ctx.send({ op: 'takeoverBegin' });
+  await ctx.driven.state?.tabs.get(page.tab)?.page.locator('button').click();
+
+  expect(ctx.posted).toStrictEqual(['n=&e=&c=']);
+});
+
+test('it guards a second payment on the same page that presses another control', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/reprices-each-arm');
+
+  await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  const reply = await ctx.send(
+    ctx.cardFillRequest({ ...page, submit: 'E5' }, { expectTotal: '80.00 EUR' }),
+  );
+
+  expect([reply, ctx.posted]).toMatchObject([
+    { kind: 'fill-refused', reason: 'total_changed', hasFilled: true },
+    [],
   ]);
 });
 

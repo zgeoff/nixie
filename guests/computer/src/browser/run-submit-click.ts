@@ -45,11 +45,16 @@ async function runGuardedClick(
 ): Promise<SubmitClick> {
   const page = tab.page;
 
-  const text: unknown = await page.evaluate(buildArmScript(request.selector));
+  // a key the page can't guess, so it can neither read nor set the guard's outcome
+  const key = `__nixieClick${crypto.randomUUID().replaceAll('-', '')}`;
+
+  const text: unknown = await page.evaluate(buildArmScript(request.selector, key));
 
   const pageTotal = typeof text === 'string' ? findPageTotal(text) : null;
 
   if (pageTotal !== request.expectTotal) {
+    await page.evaluate(buildDisarmScript(key)).catch(() => null);
+
     return { kind: 'refused', reason: 'total_changed' };
   }
 
@@ -62,14 +67,12 @@ async function runGuardedClick(
     .catch(() => false);
 
   // `left` once the page navigated, which only a click that went out does here
-  const state: unknown = await page
-    .evaluate(`window.__nixieFill === 1 ? (window.__nixieClick ?? 'none') : 'left'`)
-    .catch(() => 'left');
+  const outcome: unknown = await page.evaluate(buildDisarmScript(key)).catch(() => 'left');
 
-  if (state === 'blocked' || (!isDone && state === 'none')) {
+  if (outcome === 'blocked' || (!isDone && outcome === 'none')) {
     request.progress.hasClicked = false;
 
-    const isSameTotal = state === 'none' && (await readPageTotal(tab)) === request.expectTotal;
+    const isSameTotal = (await readPageTotal(tab)) === request.expectTotal;
 
     return { kind: 'refused', reason: isSameTotal ? 'stale_element' : 'total_changed' };
   }
@@ -78,31 +81,40 @@ async function runGuardedClick(
 }
 
 // A script that returns the page's text, and arms a click listener on the window's capture phase for
-// the submit control, once. The listener lets the next click through only while the text is the
-// same and the control is enabled, and cancels it otherwise.
-function buildArmScript(selector: string): string {
+// the submit control. The listener takes the next click on the control and removes itself. It lets
+// the click through only while the text is the same and the control is enabled.
+function buildArmScript(selector: string, key: string): string {
   return `(() => {
   const read = () => (document.body ? document.body.innerText : '');
   const text = read();
-  window.__nixieArmed = text;
-  window.__nixieClick = null;
-  if (!window.__nixieGuard) {
-    window.__nixieGuard = true;
-    window.addEventListener('click', (event) => {
-      const control = document.querySelector(${JSON.stringify(selector)});
-      if (!control || !(event.target instanceof Node) || !control.contains(event.target)) return;
-      const armed = window.__nixieArmed;
-      window.__nixieArmed = null;
-      if (typeof armed === 'string' && read() === armed && !control.disabled) {
-        window.__nixieClick = 'passed';
-        return;
-      }
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      window.__nixieClick = 'blocked';
-    }, true);
-  }
+  const state = { outcome: 'none' };
+  const listener = (event) => {
+    const control = document.querySelector(${JSON.stringify(selector)});
+    if (!control || !(event.target instanceof Node) || !control.contains(event.target)) return;
+    window.removeEventListener('click', listener, true);
+    if (read() === text && !control.disabled) {
+      state.outcome = 'passed';
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    state.outcome = 'blocked';
+  };
+  state.remove = () => window.removeEventListener('click', listener, true);
+  Object.defineProperty(window, ${JSON.stringify(key)}, { value: state, configurable: true });
+  window.addEventListener('click', listener, true);
   window.__nixieFill = 1;
   return text;
+})()`;
+}
+
+// A script that removes the listener and returns its outcome, or `left` on a page that never armed it
+function buildDisarmScript(key: string): string {
+  return `(() => {
+  const state = window[${JSON.stringify(key)}];
+  if (!state) return 'left';
+  state.remove();
+  delete window[${JSON.stringify(key)}];
+  return state.outcome;
 })()`;
 }
