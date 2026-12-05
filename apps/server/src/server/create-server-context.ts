@@ -19,6 +19,7 @@ import {
 import type { Writer } from '@heynixie/log/storage';
 import { withdrawTaskProposalsInTransaction } from '@heynixie/memory';
 import type { ModelMeter, PlanLoginsHolder } from '@heynixie/models';
+import { featureBudgets } from '@heynixie/policy/budget';
 import { withdrawOpenProposalsInTransaction } from '@heynixie/proposals';
 import type { DisplayRates, SpendContext, SpendTurnLimits } from '@heynixie/spend';
 import type { TaskRunnerRegistry } from '@heynixie/tasks/runner';
@@ -83,11 +84,13 @@ export async function createServerContext(
     clock: writer.clock,
     zone: options.defaultZone,
     definitions,
-    builtIn: () =>
-      buildBuiltInBudgets(
+    builtIn: () => [
+      ...buildBuiltInBudgets(
         [...paidToolNames, ...(options.features.includes('voice') ? [callBudgetName] : [])],
         paidToolLimits,
       ),
+      ...featureBudgets.list(),
+    ],
   };
 
   const spendContext: SpendContext | null =

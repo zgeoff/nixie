@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { featureBudgets } from './feature-budgets';
 import { parseBudgetFiles } from './parse-budget-files';
 
 test('it parses each budget with its file, in dollars as millionths, sorted by ID', () => {
@@ -111,6 +112,29 @@ test('it parses a budget whose ID holds the dot of a paid tool name', () => {
           limitMicros: 3_000_000,
           period: 'day',
         },
+      },
+    ],
+  });
+});
+
+test('it refuses a budget ID that starts with the prefix a feature reserves', () => {
+  featureBudgets.add('shelf', { reservedPrefix: 'card-', list: () => [] });
+
+  onTestFinished(() => {
+    featureBudgets.clear();
+  });
+
+  const parsed = parseBudgetFiles(
+    new Map([['budgets/cards.yaml', 'card-x1:\n  counts: spend\n  limit: 10\n  period: month\n']]),
+  );
+
+  expect(parsed).toStrictEqual({
+    status: 'refused',
+    problems: [
+      {
+        path: 'budgets/cards.yaml',
+        reason:
+          'the budget ID card-x1 starts with card-, which a feature keeps for its own budgets',
       },
     ],
   });

@@ -151,7 +151,7 @@ function formatRefusal(refusal: MandateRefusal): string {
     .with(
       { reason: 'invalid_condition' },
       (invalid) =>
-        `The mandate was refused: ${invalid.faults.join('; ')}. Propose again with a condition inside the subset, and a note that says what it means.`,
+        `The mandate was refused: ${invalid.faults.join('; ')}. Fix each fault and propose again. A condition stays inside the subset, and a note says what it means.`,
     )
     .with(
       { reason: 'unknown_vault_group' },
