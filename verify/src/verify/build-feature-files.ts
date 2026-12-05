@@ -28,6 +28,7 @@ export const ignoredPaths = [
   'bunfig.toml',
   'bunfig.imp.toml',
   'rig.config.ts',
+  'chex.config.ts',
   'knip.json',
   '.oxlintrc.json',
   '.oxfmtrc.json',
