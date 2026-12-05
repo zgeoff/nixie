@@ -804,6 +804,46 @@ test('it hands the guest an inspect request and returns its report', async () =>
   });
 });
 
+test('it asks the guest for a card look when the inspect names the kind card', async () => {
+  const ctx = await setupTest();
+
+  ctx.guest.state.inspectReply = {
+    kind: 'inspected',
+    dump: null,
+    ok: true,
+    report: { url: 'https://library.example.org/pay', frames: [], fields: [], error: null },
+  };
+
+  await ctx.findTool('account.inspect').run(
+    {
+      callID: 'c',
+      tool: 'account.inspect',
+      input: { tab: ctx.guest.tab, kind: 'card' },
+      toolUseID: null,
+    },
+    {
+      run: {
+        runID: 'run-1',
+        thread: 'conversation',
+        logThread: 'conversation',
+        tools: [],
+        model: { model: 'm', profile: 'p' },
+      },
+      callSequence: 1,
+    },
+  );
+
+  const sent = ctx.guest.state.requests.findLast((request) => request.op === 'inspect');
+
+  expect(sent).toStrictEqual({
+    op: 'inspect',
+    tab: 'g1',
+    kind: 'card',
+    frameOrigins: [],
+    isDump: false,
+  });
+});
+
 test('it asks for a card on a locked entry and fills nothing before the tap', async () => {
   const ctx = await setupTest();
 
