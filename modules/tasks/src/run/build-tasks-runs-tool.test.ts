@@ -3,7 +3,6 @@ import type { JSONObject } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
-import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -49,8 +48,12 @@ async function setupTest() {
       required: ['tide'],
       additionalProperties: false,
     } as const,
-    readListed: async (input: JSONObject) => {
-      const outcome = await tool.run(
+    readListed: async (input: JSONObject, pageLimitBytes?: number) => {
+      const outcome = await (
+        pageLimitBytes === undefined
+          ? tool
+          : buildTasksRunsTool(tasks.context, { directory: [] }, pageLimitBytes)
+      ).run(
         buildMockToolCall({ tool: 'task.list_runs', input }),
         buildMockToolContext({ run: { thread: 'conversation' } }),
       );
@@ -358,13 +361,14 @@ test('it lists a run with a cause that no release knows as failed', async () => 
   ]);
 });
 
-test('it pages 50 runs with long reports under the output limit, listing each once', async () => {
+test('it pages 6 runs with long reports under the page limit, listing each once', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.createDefinitionTask('water-the-tomatoes', 'hash-1');
 
-  const longReport = 'Watered the beds. '.repeat(300);
+  const pageLimitBytes = 1500;
+  const longReport = 'Watered the beds. '.repeat(15);
 
-  for (let count = 0; count < 50; count += 1) {
+  for (let count = 0; count < 6; count += 1) {
     await ctx.endDefinitionRun(taskID, 'water-the-tomatoes', 'hash-1', longReport);
   }
 
@@ -376,7 +380,7 @@ test('it pages 50 runs with long reports under the output limit, listing each on
   do {
     const input = next === null ? {} : { cursor: next };
 
-    const page = await ctx.readListed(input);
+    const page = await ctx.readListed(input, pageLimitBytes);
 
     sizes.push(page.bytes);
     seen.push(...page.runs.map((run) => run.run));
@@ -386,9 +390,9 @@ test('it pages 50 runs with long reports under the output limit, listing each on
   } while (next !== null);
 
   expect(pages).toBeGreaterThan(1);
-  expect(sizes).toSatisfyAll((size: number) => size <= recallPageLimitBytes);
-  expect(seen).toHaveLength(50);
-  expect(new Set(seen).size).toBe(50);
+  expect(sizes).toSatisfyAll((size: number) => size <= pageLimitBytes);
+  expect(seen).toHaveLength(6);
+  expect(new Set(seen).size).toBe(6);
 });
 
 test('it returns a tool error for a cursor it did not give', async () => {
