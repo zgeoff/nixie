@@ -75,6 +75,9 @@ An entry of [the vault](../connectors/vault.md#forgetting-an-entry) forgets as t
 kind. Its descriptor lists no erasable field, because the label and the password sit sealed under
 the entry's two keys, which the forget removes.
 
+The `purchase.recorded` record of the [wallet](../connectors/wallet.md#the-purchase-records) lists
+the item that the assistant bought as its one erasable field, and its forget leaves each amount.
+
 The `account.fill_failed` record of a [failed fill](../connectors/vault.md#debugging-a-fill) lists
 the report's URL and the field labels as erasable fields. Its forget also deletes the page dump that
 the record names, whether or not the vault is on.

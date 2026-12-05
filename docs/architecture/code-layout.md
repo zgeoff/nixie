@@ -212,6 +212,7 @@ package.
 | `mcp`         | [The MCP proxy](connectors/mcp-proxy.md): the servers, their tool listings, the pins, the sign-in and the calls                                                                        |
 | `phone`       | [The assistant's phone](connectors/phone.md): the stored texts, the phone tools, the arrival source and the provider interface                                                         |
 | `vault`       | [The vault](connectors/vault.md): the sealed entries, the groups, the vault calls and the vault's credential backend                                                                   |
+| `wallet`      | [The wallet](connectors/wallet.md): the card budgets, the purchase records and the wallet tools                                                                                        |
 | `reminders`   | [Reminders](core/reminders.md): the reminder records, their tools and their moves                                                                                                      |
 
 The other packages each hold one piece the modules and apps share:
@@ -243,7 +244,7 @@ The other packages each hold one piece the modules and apps share:
 - `adapters/spend-model-gateway` gives the models module its spend reads and limits through the
   model gateway's [control listener](policy/model-gateway.md#the-control-listener). The gateway runs
   as its own process, outside the server, so the server reaches it as an outside system.
-- `adapters/rates-frankfurter` is the spend module's source of the
+- `adapters/rates-frankfurter` is the budgets module's `RateSource`, which gives the
   [display currency's](policy/metering.md#the-display-currency) rate, on the Frankfurter API.
 - `adapters/encoder-onnx` is the memory module's text encoder, which runs a pinned embedding model
   on ONNX Runtime.

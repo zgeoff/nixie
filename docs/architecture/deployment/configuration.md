@@ -23,6 +23,8 @@ Read each part's doc for the meaning of its settings. The sections cover:
   deployment turns the phone on
 - the `vault` section: the [vault's](../connectors/vault.md) default group and its two sign-in
   settings, when the deployment turns the vault on
+- the `wallet` section: the [wallet's](../connectors/wallet.md) conversion margin, when the
+  deployment turns the wallet on beside the vault and the computer
 - the hashes of the API's [read-only tokens](../channels/api.md#read-only-tokens)
 - the `channels.push` section: the origin that each [notice](../channels/notices.md) links, the
   VAPID keys, how long a client holds a notice back, and the batch window. Its private key is a
