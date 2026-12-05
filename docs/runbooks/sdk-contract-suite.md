@@ -36,9 +36,9 @@ The job leaves `NIXIE_SDK_CONTRACT_BROKER` unset, so the 5 tests in these 3 file
   broker replaces.
 - The pinned-memory test in `guests/conversation/src/memory-index/` names its model by an Anthropic
   ID, which OpenRouter does not take.
-- 2 tests of the `tool-output` probe send a result that only an exact count puts past the CLI's
-  token limit. The CLI counts with the API's `count_tokens` endpoint, which OpenRouter lacks, and
-  without it guesses 4 characters a token, so neither result reaches the limit.
+- 2 tests of the `tool-output` probe send a result that only the API's `count_tokens` endpoint puts
+  past the CLI's token limit. OpenRouter lacks that endpoint, and without it the CLI guesses 4
+  characters a token, so neither result reaches the limit.
 
 The job runs Claude Haiku through OpenRouter, on its Anthropic Messages endpoint
 `https://openrouter.ai/api`, with the model `anthropic/claude-haiku-5.5@preset/sdk-contract`.
