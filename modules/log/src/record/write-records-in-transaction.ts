@@ -3,6 +3,7 @@ import type { JSONObject, Log, LogRecord, LogTables, RecordInput, RecordKind } f
 import { applyProjections } from './apply-projections';
 import { buildEnvelopeRecord } from './build-envelope-record';
 import { createRecordKey } from './create-record-key';
+import { decisionSchema } from './decision-schema';
 import { encodeAttachment } from './encode-attachment';
 import { encodeErasable } from './encode-erasable';
 import { MissingDefinitionsError } from './missing-definitions-error';
@@ -17,6 +18,7 @@ export async function writeRecordsInTransaction(
 ): Promise<readonly LogRecord[]> {
   for (const input of inputs) {
     requireDefinitions(input);
+    requireReadableDecision(input);
   }
 
   const sealed = await Promise.all(inputs.map((input) => encodeErasableFields(log, input)));
@@ -38,6 +40,14 @@ function requireDefinitions(input: RecordInput): void {
 
   if (typeof hash !== 'string' || hash.length === 0) {
     throw new MissingDefinitionsError(input.kind);
+  }
+}
+
+// Every read of a record parses its decision, so a decision that fails the parse, such as one
+// naming an unregistered context, is refused before its append-only row can land.
+function requireReadableDecision(input: RecordInput): void {
+  if (input.decision !== undefined) {
+    decisionSchema.parse(input.decision);
   }
 }
 
@@ -86,11 +96,11 @@ async function writeRecord(
     .returningAll()
     .executeTakeFirstOrThrow();
 
-  const record = buildEnvelopeRecord(row);
+  // Marked once the row is in, so a caller that catches a later failure, such as a projection's,
+  // and commits the row still wakes the record subscribers and the live topics.
+  markRecordWritten(tx, log, pending.input.kind);
 
-  // Marked before the attachments and projections, so a caller that catches their failure and
-  // commits the row still wakes the record subscribers and the live topics.
-  markRecordWritten(tx, log, record.kind);
+  const record = buildEnvelopeRecord(row);
 
   await writeAttachments(tx, record.sequence, pending.sealed?.attachments ?? []);
   await applyProjections(tx, log.projections, record);

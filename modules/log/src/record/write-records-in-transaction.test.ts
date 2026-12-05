@@ -98,6 +98,44 @@ test('it sends the topics of a record the caller commits after catching its fail
   expect(ctx.changes).toStrictEqual([['tasks']]);
 });
 
+test('it refuses a decision with an unknown context before writing its record', async () => {
+  const ctx = await setupTest();
+
+  registerRecordTopics(ctx.writer, { owner_message: ['tasks'] });
+
+  const committed = await withWriteTransaction(ctx.writer, async (tx) => {
+    const write = writeRecordsInTransaction(tx, ctx.log, [
+      {
+        kind: 'owner_message',
+        definitions: { snapshotHash: 'sha256:aa11' },
+        decision: {
+          outcome: 'allow',
+          stage: 1,
+          rule: null,
+          inputs: {
+            toolList: [],
+            context: 'no-such-context',
+            definitionID: null,
+            sources: [],
+            turnMessageSequence: null,
+            onBehalfOf: [],
+          },
+        },
+      },
+    ]);
+
+    await write.catch(() => {});
+
+    return { write };
+  });
+
+  const stored = await sql`select kind from records`.execute(ctx.writer.db);
+
+  expect(committed.write).rejects.toThrow('no such decision context');
+  expect(stored.rows).toStrictEqual([]);
+  expect(ctx.changes).toStrictEqual([]);
+});
+
 test('it sends no topic for a record whose insert the caller catches and commits past', async () => {
   const ctx = await setupTest();
 
