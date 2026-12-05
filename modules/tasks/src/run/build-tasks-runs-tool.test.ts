@@ -3,7 +3,6 @@ import type { JSONObject } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
-import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -34,7 +33,7 @@ async function setupTest() {
     nextCursor: z.string().nullable(),
   });
 
-  const tool = buildTasksRunsTool(tasks.context, { directory: [] });
+  const tool = buildTasksRunsTool(tasks.context, { directory: [] }, { pageLimitBytes: 2000 });
   let starter: Awaited<ReturnType<typeof seedConversationStep>> | undefined;
 
   onTestFinished(() => {
@@ -358,13 +357,13 @@ test('it lists a run with a cause that no release knows as failed', async () => 
   ]);
 });
 
-test('it pages 50 runs with long reports under the output limit, listing each once', async () => {
+test('it pages 12 runs with reports under the output limit, listing each once', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.createDefinitionTask('water-the-tomatoes', 'hash-1');
 
-  const longReport = 'Watered the beds. '.repeat(300);
+  const longReport = 'Watered the beds. '.repeat(20);
 
-  for (let count = 0; count < 50; count += 1) {
+  for (let count = 0; count < 12; count += 1) {
     await ctx.endDefinitionRun(taskID, 'water-the-tomatoes', 'hash-1', longReport);
   }
 
@@ -386,9 +385,9 @@ test('it pages 50 runs with long reports under the output limit, listing each on
   } while (next !== null);
 
   expect(pages).toBeGreaterThan(1);
-  expect(sizes).toSatisfyAll((size: number) => size <= recallPageLimitBytes);
-  expect(seen).toHaveLength(50);
-  expect(new Set(seen).size).toBe(50);
+  expect(sizes).toSatisfyAll((size: number) => size <= 2000);
+  expect(seen).toHaveLength(12);
+  expect(new Set(seen).size).toBe(12);
 });
 
 test('it returns a tool error for a cursor it did not give', async () => {
