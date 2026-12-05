@@ -154,6 +154,12 @@ test('it looks the template up again after a lookup that failed', async () => {
     { status: 'rejected', reason: expect.objectContaining({ code: 'ENOENT' }) },
     { status: 'fulfilled', value: undefined },
   ]);
+
+  const writer = await startWriter({ dataDir: ctx.otherDir });
+
+  onTestFinished(() => writer.stop());
+
+  expect(writer.migration.from).toBe(writer.migration.to);
 });
 
 test('it looks the template up again after a copy from a removed template failed', async () => {
@@ -174,4 +180,10 @@ test('it looks the template up again after a copy from a removed template failed
     { status: 'rejected', reason: expect.objectContaining({ code: 'ENOENT' }) },
     { status: 'fulfilled', value: undefined },
   ]);
+
+  const writer = await startWriter({ dataDir: ctx.otherDir });
+
+  onTestFinished(() => writer.stop());
+
+  expect(writer.migration.from).toBe(writer.migration.to);
 });
