@@ -25,36 +25,19 @@ async function setupTest() {
     ...tasks,
     stopping,
     reads,
-    startWait: (claim: StartedClaim, firstRead?: Promise<RunningStep | null>) => {
-      const outcome: { state: 'pending' | 'resolved' | 'rejected' } = { state: 'pending' };
+    startWait: (claim: StartedClaim, firstRead?: Promise<RunningStep | null>) =>
+      waitForStepEnd({
+        context: tasks.context,
+        readStep: () => {
+          reads.count += 1;
 
-      const track = async (): Promise<void> => {
-        try {
-          await waitForStepEnd({
-            context: tasks.context,
-            readStep: () => {
-              reads.count += 1;
-
-              if (firstRead !== undefined && reads.count === 1) {
-                return firstRead;
-              }
-
-              return readRunningStep(tasks.context, conversationTaskID);
-            },
-            step: { stepKey: claim.stepKey, generation: claim.lease.generation },
-            stopping: stopping.signal,
-          });
-
-          outcome.state = 'resolved';
-        } catch {
-          outcome.state = 'rejected';
-        }
-      };
-
-      void track();
-
-      return outcome;
-    },
+          return firstRead !== undefined && reads.count === 1
+            ? firstRead
+            : readRunningStep(tasks.context, conversationTaskID);
+        },
+        step: { stepKey: claim.stepKey, generation: claim.lease.generation },
+        stopping: stopping.signal,
+      }),
   };
 }
 
@@ -74,9 +57,9 @@ test('it resolves once a commit ends the step', async () => {
     acknowledged: [seeded.messageSequence],
   });
 
-  await waitFor(() => {
-    expect(wait.state).toBe('resolved');
-  });
+  const outcomes = await Promise.allSettled([wait]);
+
+  expect(outcomes).toStrictEqual([{ status: 'fulfilled', value: undefined }]);
 });
 
 test('it resolves once the lease expires on the clock, with no commit', async () => {
@@ -91,9 +74,9 @@ test('it resolves once the lease expires on the clock, with no commit', async ()
 
   ctx.clock.advance(60_001);
 
-  await waitFor(() => {
-    expect(wait.state).toBe('resolved');
-  });
+  const outcomes = await Promise.allSettled([wait]);
+
+  expect(outcomes).toStrictEqual([{ status: 'fulfilled', value: undefined }]);
 });
 
 test('it stays pending while commits leave the same step running', async () => {
@@ -119,7 +102,11 @@ test('it stays pending while commits leave the same step running', async () => {
     expect(ctx.reads.count).toBe(2);
   });
 
-  expect(wait.state).toBe('pending');
+  expect(Bun.peek.status(wait)).toBe('pending');
+
+  ctx.stopping.abort();
+
+  await Promise.allSettled([wait]);
 });
 
 test('it rejects at once when the stop signal aborts', async () => {
@@ -134,9 +121,9 @@ test('it rejects at once when the stop signal aborts', async () => {
 
   ctx.stopping.abort();
 
-  await waitFor(() => {
-    expect(wait.state).toBe('rejected');
-  });
+  const outcomes = await Promise.allSettled([wait]);
+
+  expect(outcomes).toStrictEqual([{ status: 'rejected', reason: expect.anything() }]);
 });
 
 test('it resolves when the lease expires while the step read is in flight', async () => {
@@ -154,7 +141,7 @@ test('it resolves when the lease expires while the step read is in flight', asyn
   ctx.clock.advance(60_001);
   firstRead.resolve(running);
 
-  await waitFor(() => {
-    expect(wait.state).toBe('resolved');
-  });
+  const outcomes = await Promise.allSettled([wait]);
+
+  expect(outcomes).toStrictEqual([{ status: 'fulfilled', value: undefined }]);
 });
