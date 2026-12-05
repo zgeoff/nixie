@@ -31,8 +31,7 @@ Every record carries one envelope, and its payload depends on its kind.
 | Payload           | The kind's own data, with erasable fields encrypted                         |
 
 The source of content sits on every tool result. The first build stores it without acting on it, so
-taint per job run is a later policy change, as
-[the decision point](../policy/decision-point.md#taint-in-the-first-build) describes.
+taint per job run is a later policy change, which GEO-2708 holds.
 
 The log keeps the delegation chain. A worker's records point at the tool call that started it
 through the parent field. A started task's creation record names the task that started it and the

@@ -47,7 +47,8 @@ type ActionResponse<Output> =
 Each action becomes one of nixie's [tools](tools.md), with a connection argument when the caller can
 reach more than one connection of the connector. A tool's effects never depend on its arguments, so
 a capability with different effects splits into actions, such as trashing an email and sending one.
-The [policy design](../policy/decision-point.md) owns each tool's declaration.
+The [decision point](../../../architecture/policy/decision-point.md#effects-and-declarations) owns
+each tool's declaration.
 
 ### The connection argument
 
@@ -95,11 +96,11 @@ The argument appears only when the caller can reach 2 or more connections of the
 is then required. With one connection the schema leaves it out, and the call binds to that
 connection. With none, the connector's tools are not listed. Whenever the tools are listed, the
 endpoint resolves the call to one connection before the
-[decision point](../policy/decision-point.md), and adds that connection's short ID as `connection`,
-so a rule check on `connection` reads the same whether the model passed it or not. The endpoint
-checks each call against the caller's connections at the time of the call. A call without the
-argument after you connect a second account fails the input check, and its error lists the choices,
-so the model asks you or picks again.
+[decision point](../../../architecture/policy/decision-point.md), and adds that connection's short
+ID as `connection`, so a rule check on `connection` reads the same whether the model passed it or
+not. The endpoint checks each call against the caller's connections at the time of the call. A call
+without the argument after you connect a second account fails the input check, and its error lists
+the choices, so the model asks you or picks again.
 
 While a connection is `failing`, `needs_consent` or `disconnected`, the argument leaves out its
 value, and the [status line](tools.md#what-the-model-learns-about-a-connection) names it. The value

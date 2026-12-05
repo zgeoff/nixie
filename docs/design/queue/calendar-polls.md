@@ -36,7 +36,7 @@ This design uses the terms below. The linked docs define each one in full.
 | the core         | `deliverTriggerBatch`, which each source reaches through `deliver` ([the port](../../architecture/core/triggers.md#what-a-source-hands-over))                        |
 | met record       | `task.event_wait_met`: the inbox record that tells a task its event wait matched                                                                                     |
 | the conversation | the task that holds your chat with nixie ([tasks](../../architecture/core/tasks.md))                                                                                 |
-| effect           | what a tool may do, which policy rules match on ([effects](../platform/policy/decision-point.md#effects))                                                            |
+| effect           | what a tool may do, which policy rules match on ([effects](../../architecture/policy/decision-point.md#effects-and-declarations))                                    |
 
 ## Shape
 
@@ -297,8 +297,8 @@ task_event_waits   tasks module. key wait_id. short_id, task_id, source_id, conn
   `reportHealth`, and `startTriggerSources` logs the change. When the last poll of every connection
   is good, it reports `running`.
 - The polls make read calls only, through the connection's fetcher. A poll is not a tool call, so it
-  never reaches the [decision point](../platform/policy/decision-point.md), and a model reads its
-  result only inside a task.
+  never reaches the [decision point](../../architecture/policy/decision-point.md), and a model reads
+  its result only inside a task.
 
 ### The first poll and a resync
 

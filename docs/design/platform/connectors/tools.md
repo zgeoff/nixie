@@ -24,10 +24,10 @@ interface ToolDefinition<Input, Output> {
 }
 ```
 
-The [policy decision point](../policy/decision-point.md) owns the declaration. A tool whose effects
-include `write`, `delete`, `send`, `spend` or `device` runs `queued`, as an
-[action](../../../architecture/core/actions.md) with an ID and an outcome. Every other tool runs
-`direct` in the turn, because a read retried after a crash repeats nothing.
+The [policy decision point](../../../architecture/policy/decision-point.md#effects-and-declarations)
+owns the declaration. A tool whose effects include `write`, `delete`, `send`, `spend` or `device`
+runs `queued`, as an [action](../../../architecture/core/actions.md) with an ID and an outcome.
+Every other tool runs `direct` in the turn, because a read retried after a crash repeats nothing.
 
 Every call runs the same steps on the host:
 
@@ -60,7 +60,7 @@ declaration lives in nixie's registry.
 
 [A failed direct call](#a-failed-direct-call) covers the last row. Text from nixie counts as your
 own data, and the model's input and the provider's text count as untrusted, as the
-[source of content](../policy/decision-point.md#taint-in-the-first-build) sets.
+[source of content](../../../architecture/connectors/tool-calls.md#records) sets.
 
 ### A failed direct call
 

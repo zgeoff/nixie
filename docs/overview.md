@@ -74,11 +74,11 @@ proposal and ends the turn, and an approval is a checked action in the client, n
 
 Rules in nixie's own format allow, ask or deny each tool call, in a fixed pipeline where no matching
 rule means ask ([0004](decisions/0004-rule-engine.md),
-[the policy decision point](design/platform/policy/decision-point.md)). Every tool declares its
-effects, and 3 effects always ask: spending money, widening rules or approvals, and raising a
-budget. A bounded rule can lift them, and creating one always asks
-([the policy decision point](design/platform/policy/decision-point.md)). The target is 0 prompts,
-and every prompt records its cause.
+[the policy decision point](architecture/policy/decision-point.md#the-stages)). Every tool declares
+its effects, and 5 effects always ask: spending money, widening rules or approvals, raising a
+budget, installing a package, and adding an origin to a vault entry. A bounded rule can lift a
+spend, and creating one always asks ([budgets](architecture/policy/budgets.md)). The target is 0
+prompts, and every prompt records its cause.
 
 The conversation counts as untrusted, because it reads outside content within minutes. A send to a
 destination that neither you nor a rule named asks first. Taint applies to task runs of a definition
@@ -90,9 +90,8 @@ consent checker confirms that your own message asked for an action, so a direct 
 covers runs without a prompt. Consent never overrides a deny rule, an ask rule or the always-ask
 set. A model gateway on the host enforces a hard spending stop
 ([0012](decisions/0012-spending-stop.md)), and rules are YAML in your definitions
-([rules](architecture/policy/rules.md)). auto-mode decides only what the deterministic layers leave
-open, and nixie runs fully without it
-([the policy decision point](design/platform/policy/decision-point.md)). Approvals for the
+([rules](architecture/policy/rules.md)). nixie runs with no model deciding policy, and the auto-mode
+that would decide only what the deterministic layers leave open waits in GEO-251. Approvals for the
 always-ask set take a passkey check ([passkeys](architecture/policy/passkeys.md)).
 
 ## Memory
