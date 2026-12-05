@@ -809,7 +809,7 @@ test('it stops a condition that compares more values in total than the limit', (
   const comparison = 'args.items == args.other';
 
   expect(
-    ctx.evaluate(Array.from({ length: 6 }, () => comparison).join(' || '), {
+    ctx.evaluate(Array.from({ length: 9 }, () => comparison).join(' || '), {
       args: { items, other },
     }),
   ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
@@ -822,7 +822,7 @@ test('it stops a condition that looks up lists in a list of lists more than the 
   const lookup = 'args.items in args.rows';
 
   expect(
-    ctx.evaluate(Array.from({ length: 5 }, () => lookup).join(' || '), {
+    ctx.evaluate(Array.from({ length: 9 }, () => lookup).join(' || '), {
       args: { items, rows },
     }),
   ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
@@ -839,7 +839,7 @@ test('it stops with condition_too_costly even when a false term settles an and a
   const comparison = 'args.items == args.other';
 
   expect(
-    ctx.evaluate(`(${Array.from({ length: 6 }, () => comparison).join(' || ')}) && false`, {
+    ctx.evaluate(`(${Array.from({ length: 9 }, () => comparison).join(' || ')}) && false`, {
       args: { items, other },
     }),
   ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
@@ -863,6 +863,29 @@ test.each([
     kind: 'error',
     code: 'input_too_large',
   });
+});
+
+test('it allows a loop that looks each of the most elements up in the largest literal list', () => {
+  const ctx = setupTest();
+  const tags = Array.from({ length: 50 }, (_, index) => `"t${String(index)}"`).join(', ');
+
+  expect(
+    ctx.evaluate(`args.tags.all(tag, tag in [${tags}])`, {
+      args: { tags: Array.from({ length: 1000 }, () => 't49') },
+    }),
+  ).toStrictEqual({ kind: 'true' });
+});
+
+test('it lowercases the receiver of a loop once, not once per element', () => {
+  const ctx = setupTest();
+  const key = 'k'.repeat(2000);
+
+  expect(
+    ctx.evaluate('args[definition.lowerAscii()].all(tag, tag == "ready")', {
+      task: key,
+      args: { [key]: Array.from({ length: 1000 }, () => 'ready') },
+    }),
+  ).toStrictEqual({ kind: 'true' });
 });
 
 test('it reads each condition text of a call once', () => {

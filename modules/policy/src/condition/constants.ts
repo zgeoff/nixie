@@ -17,9 +17,9 @@ export const maxInputDepth = 32;
 export const maxInputValues = 8192;
 export const maxConditionLoweredUnits = 2 ** 20;
 
-// Each operand of `==`, `!=` and `in` costs the values it holds, because comparing 2 lists, or
-// looking a value up in one, visits each of them. The evaluation counts them in total.
-export const maxConditionComparedValues = 2 ** 15;
+// Each operand of `==`, `!=` and `in` costs the values it holds. This covers a loop over the largest
+// list that looks each element up in the largest literal list: 1,000 times 51 values.
+export const maxConditionComparedValues = 2 ** 16;
 export const timeParts: readonly TimePart[] = ['hour', 'minute', 'weekday', 'day', 'month', 'year'];
 
 // The names of the functions that read each part of a timestamp in a zone, apart from the host.

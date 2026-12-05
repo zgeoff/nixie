@@ -120,10 +120,10 @@ settles is no error, as CEL defines.
   nixie's own function, as it does for the timestamp methods.
 - A comparison with `==`, `!=` or `in` costs the values in its 2 operands, because it visits each
   one. The evaluation adds up those values and ends with the error `condition_too_costly` at the
-  first comparison that takes the total past 32,768 (`2 ** 15`), about 4 passes over the 8,192
-  values of the largest input. A loop body cannot compare a whole input, so this bound is a backstop
-  too. It is the same error as for `lowerAscii`, and gives the same result in every rule. To count
-  them, the check passes each operand of these 3 operators through nixie's own function.
+  first comparison that takes the total past 65,536 (`2 ** 16`). That covers the costliest loop a
+  real condition writes: each of 1,000 elements looked up in a literal list of 50, about 51,000
+  values. It is the same error as for `lowerAscii`, and gives the same result in every rule. To
+  count them, the check passes each operand of these 3 operators through nixie's own function.
 - A deny that errors never refuses a call unseen. The deny stage sets it aside, and the ask-rule
   stage counts it as an ask rule. A deny that errors therefore asks where it meant to refuse,
   whatever the order of the rule IDs. A deny that matches wins over one that errored. To refuse a
