@@ -20,17 +20,20 @@ export interface StepEndWait {
 // when the lease's expiry passes on the clock. Rejects when the signal aborts.
 export async function waitForStepEnd(wait: StepEndWait): Promise<void> {
   const step = wait.step;
+  const clock = wait.context.clock;
 
+  // waitUntil takes a wake time that is not in the future as none, so a read that returns the step
+  // after its lease expired must end the wait here.
   await waitUntil({
     read: wait.readStep,
-    isDone: (current) => !isSameStep(current, step),
+    isDone: (current) => !isSameStep(current, step) || current.expiresAtMs <= clock.now(),
     onChange: (wake) => subscribeToCommits(wait.context.log.writer, wake),
     wakeAtMs: (current) => current?.expiresAtMs ?? null,
-    clock: wait.context.clock,
+    clock,
     signal: wait.stopping,
   });
 }
 
-function isSameStep(current: RunningStep | null, step: StepIdentity): boolean {
+function isSameStep(current: RunningStep | null, step: StepIdentity): current is RunningStep {
   return current?.stepKey === step.stepKey && current.generation === step.generation;
 }
