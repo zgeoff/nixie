@@ -62,6 +62,18 @@ test('it stops at a failing step with its exit code, and runs no step after it',
     ['run', 'test:chromium'],
   ]);
 
-  expect(ctx.lines.at(-1)).toBe('prep: test:chromium failed with exit code 3');
+  expect(ctx.lines.at(-1)).toMatch(/^prep: test:chromium failed with exit code 3 after \d+ ms$/u);
+  expect(ctx.lines.join('\n')).not.toContain('starting tests');
+});
+
+test('it fails the run when a step is killed by a signal', async () => {
+  const ctx = await setupTest();
+
+  createStubBin(ctx.binDir, 'bun', { script: '#!/bin/sh\nkill -KILL $PPID\nsleep 5\n' });
+
+  const code = prepareTests(ctx.io, ['models', 'test:chromium']);
+
+  expect(code).not.toBe(0);
+  expect(ctx.lines.at(-1)).toMatch(/^prep: models failed with signal SIGKILL after \d+ ms$/u);
   expect(ctx.lines.join('\n')).not.toContain('starting tests');
 });

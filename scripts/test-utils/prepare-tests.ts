@@ -26,13 +26,21 @@ export function prepareTests(io: PrepIO, steps: readonly string[] = prepSteps): 
       stderr: 'inherit',
     });
 
-    if (result.exitCode !== 0) {
-      io.log(`prep: ${step} failed with exit code ${String(result.exitCode)}`);
+    const elapsedMs = Math.round(performance.now() - stepStart);
 
-      return result.exitCode;
+    // A step that a signal killed has no exit code, and it must still fail the run.
+    if (result.exitCode !== 0) {
+      const code = result.exitCode ?? 1;
+
+      const cause =
+        result.exitCode === null ? `signal ${String(result.signalCode)}` : `exit code ${code}`;
+
+      io.log(`prep: ${step} failed with ${cause} after ${elapsedMs} ms`);
+
+      return code;
     }
 
-    io.log(`prep: ${step} done in ${Math.round(performance.now() - stepStart)} ms`);
+    io.log(`prep: ${step} done in ${elapsedMs} ms`);
   }
 
   const seconds = ((performance.now() - prepStart) / 1000).toFixed(1);
