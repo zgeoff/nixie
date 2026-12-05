@@ -1226,10 +1226,8 @@ test('it still reads the page of a tab that holds a filled card, with no card va
 
   const reply = await ctx.send({ op: 'read', tab: page.tab, mode: 'snapshot' });
 
-  expect(reply).toMatchObject({
-    kind: 'page',
-    page: { text: expect.not.stringContaining(ctx.card.number) },
-  });
+  expect(reply).toMatchObject({ kind: 'page' });
+  expect(JSON.stringify(reply)).not.toInclude(ctx.card.number);
 });
 
 test('it takes the dump of a card look with no screenshot and no card value', async () => {

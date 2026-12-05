@@ -101,7 +101,7 @@ async function setupTest() {
     passkey: await sign({ kind: 'vault_write', request: { op: 'add', fields } }),
   });
 
-  const account = String(added.account);
+  const account = added.account;
 
   // the PRF output that the stand-in passkey returns
   const prfOutput = crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' });

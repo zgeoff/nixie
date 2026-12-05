@@ -1,6 +1,6 @@
 import type { ComputerReply, ComputerRequest, FillReport, FillRole } from '@heynixie/wire/computer';
 import { cardFillRoles, fillRoles } from '@heynixie/wire/computer';
-import type { Frame, Page } from 'playwright-core';
+import type { Frame, JSHandle, Page } from 'playwright-core';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { toSelector } from './act-on-tab';
@@ -453,9 +453,7 @@ async function writeCardPart(
     undefined,
   );
 
-  const written = await write
-    .evaluate((writeValue, value) => writeValue(value), part.value)
-    .finally(() => write.dispose());
+  const written = await runWrite(write, part.value);
 
   return match(written)
     .with('written', () => null)
@@ -491,6 +489,17 @@ function buildWriteScript(part: CardPart, allowedOrigins: readonly string[]): st
   el.dispatchEvent(new Event('change', { bubbles: true }));
   return 'written';
 }`;
+}
+
+async function runWrite(
+  write: JSHandle<(value: string) => unknown>,
+  value: string,
+): Promise<unknown> {
+  try {
+    return await write.evaluate((writeValue, argument) => writeValue(argument), value);
+  } finally {
+    await write.dispose();
+  }
 }
 
 interface AfterFill {
