@@ -94,9 +94,8 @@ test('it refuses an image that takes the inputs past the size limit', async () =
 
   const resolution = await ctx.resolve([{ path: 'in.png', image: 'im4k9q2x7a' }], 2048);
 
-  expect(resolution.kind).toBe('refused');
-
-  expect(resolution).toMatchObject({
-    message: expect.stringContaining('past the limit'),
+  expect(resolution).toStrictEqual({
+    kind: 'refused',
+    message: 'The inputs come to 2.0 KiB, past the limit of 2.0 KiB.',
   });
 });

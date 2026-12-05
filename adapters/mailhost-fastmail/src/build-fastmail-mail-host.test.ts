@@ -440,10 +440,16 @@ test('it holds no more raw mail in a read than its batch limit', async () => {
   jmapStore.deliver(ctx.buildMessage('Big two', body, 'big2@x'), '2027-03-09T00:00:02Z');
 
   const first = await ctx.readBatch(cursor);
+
+  const firstDownloads = jmapStore.hooks.requests
+    .map((request) => request.path)
+    .filter((path) => path.startsWith('/jmap/download/'));
+
   const second = await ctx.readBatch(first.cursor);
   const third = await ctx.readBatch(second.cursor);
 
   expect([first.ids, second.ids, third.ids]).toStrictEqual([['email-1'], ['email-2'], []]);
+  expect(firstDownloads).toStrictEqual(['/jmap/download/acct-1/blob-1/message.eml']);
 });
 
 test('it delivers only the mail for its own address when another address shares the inbox', async () => {

@@ -223,7 +223,13 @@ test('it reads every text of the newest time on a first read, however many pages
 
   const texts = await ctx.provider.readRecent();
 
-  expect(texts).toHaveLength(5);
+  expect(texts.map((text) => text.messageID)).toIncludeSameMembers([
+    'SM000',
+    'SM001',
+    'SM002',
+    'SM003',
+    'SM004',
+  ]);
 });
 
 test('it reads a backlog of many pages without leaving the oldest texts behind', async () => {
@@ -240,8 +246,15 @@ test('it reads a backlog of many pages without leaving the oldest texts behind',
 
   const texts = await ctx.provider.readInbound(startMs);
 
-  expect(texts).toHaveLength(7);
-  expect(texts[0]?.messageID).toBe('SM0000');
+  expect(texts.map((text) => text.messageID)).toStrictEqual([
+    'SM0000',
+    'SM0001',
+    'SM0002',
+    'SM0003',
+    'SM0004',
+    'SM0005',
+    'SM0006',
+  ]);
 });
 
 test('it stamps a text with the time Twilio created it', async () => {
