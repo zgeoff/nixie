@@ -2023,7 +2023,9 @@ test.each([
 
   const commits: string[] = [];
 
-  subscribeToCommits(ctx.log.writer, () => commits.push('commit'));
+  subscribeToCommits(ctx.log.writer, () => {
+    commits.push('commit');
+  });
 
   await runToolCall(
     { tool: 'notes_read', input: row.input, toolUseID: null },
@@ -2057,7 +2059,9 @@ test('it writes the call and its result in one commit for a result its prepare s
 
   const commits: string[] = [];
 
-  subscribeToCommits(ctx.log.writer, () => commits.push('commit'));
+  subscribeToCommits(ctx.log.writer, () => {
+    commits.push('commit');
+  });
 
   const result = await runToolCall(
     { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },

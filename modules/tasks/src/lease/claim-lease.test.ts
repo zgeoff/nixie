@@ -149,7 +149,11 @@ test('it commits no write transaction when no work is claimable', async () => {
 
   const commits: string[] = [];
 
-  onTestFinished(subscribeToCommits(ctx.writer, () => commits.push('commit')));
+  onTestFinished(
+    subscribeToCommits(ctx.writer, () => {
+      commits.push('commit');
+    }),
+  );
 
   await claimLease(ctx.context, {
     kind: 'task',

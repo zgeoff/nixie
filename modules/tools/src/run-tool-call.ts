@@ -302,28 +302,25 @@ export async function runToolCall(
     });
   }
 
-  const recorded =
-    written.result === null
-      ? await settleDecidedCall(recorder, {
-          paid,
-          gate: written.gate,
-          policy,
-          stored,
-          registered,
-          call,
-          run,
-          callSequence: written.sequence,
-          isCapped: written.isCapped,
-          shortID: written.shortID,
-          declinedBy: written.declinedBy,
-          repeatOf: written.repeatOf,
-          destinations,
-          deadlineAt,
-          prepared,
-          loaded,
-          options,
-        })
-      : written.result;
+  const recorded = await settleDecidedCall(recorder, written.result, {
+    paid,
+    gate: written.gate,
+    policy,
+    stored,
+    registered,
+    call,
+    run,
+    callSequence: written.sequence,
+    isCapped: written.isCapped,
+    shortID: written.shortID,
+    declinedBy: written.declinedBy,
+    repeatOf: written.repeatOf,
+    destinations,
+    deadlineAt,
+    prepared,
+    loaded,
+    options,
+  });
 
   const result = toCallToolResult(recorded.settled);
 
@@ -379,11 +376,17 @@ interface DecidedCall {
   readonly options: ToolCallOptions;
 }
 
-// Settles a call whose result its record's transaction did not write, and writes the result.
+// The result that the call record's transaction wrote, or else the call settled and its result
+// written now.
 async function settleDecidedCall(
   recorder: CallRecorder,
+  written: Awaited<ReturnType<CallRecorder['writeSettled']>> | null,
   decided: DecidedCall,
 ): ReturnType<CallRecorder['writeSettled']> {
+  if (written !== null) {
+    return written;
+  }
+
   const settled = await runDecidedCall(decided);
 
   return recorder.writeSettled(decided.callSequence, settled);

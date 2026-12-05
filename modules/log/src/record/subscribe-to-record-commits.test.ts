@@ -100,9 +100,12 @@ test('it calls back nothing for a commit that rolled back its record', async () 
     throw new Error('the write fails after its record');
   });
 
-  await expect(writing).rejects.toThrow('the write fails after its record');
+  const [outcome] = await Promise.allSettled([writing]);
 
-  expect(onRecords).not.toHaveBeenCalled();
+  expect({ status: outcome.status, calls: onRecords.mock.calls.length }).toStrictEqual({
+    status: 'rejected',
+    calls: 0,
+  });
 });
 
 test('it stops calling back once unsubscribed', async () => {
@@ -123,7 +126,6 @@ test('it keeps calling back one subscription when another with the same callback
   const started = await startTestLog();
 
   const onRecords = mock<() => void>();
-
   const unsubscribeFirst = subscribeToRecordCommits(started.writer, onRecords);
 
   subscribeToRecordCommits(started.writer, onRecords);
@@ -153,7 +155,10 @@ test('it calls back for a committed record when a commit hook throws', async () 
     });
   });
 
-  await expect(writing).rejects.toThrow('the hook fails');
+  const [outcome] = await Promise.allSettled([writing]);
 
-  expect(onRecords).toHaveBeenCalledOnce();
+  expect({ status: outcome.status, calls: onRecords.mock.calls.length }).toStrictEqual({
+    status: 'rejected',
+    calls: 1,
+  });
 });

@@ -17,10 +17,11 @@ export async function writeDirectResult(
 
   const written = await recorder.writeCall(null, settle);
 
-  const recorded =
-    written.result === null
-      ? await recorder.writeSettled(written.sequence, settled)
-      : written.result;
+  if (written.result !== null) {
+    return toCallToolResult(written.result.settled);
+  }
+
+  const recorded = await recorder.writeSettled(written.sequence, settled);
 
   return toCallToolResult(recorded.settled);
 }
