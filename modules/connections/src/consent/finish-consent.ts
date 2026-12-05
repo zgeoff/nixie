@@ -1,3 +1,5 @@
+import { subscribeToCommits } from '@heynixie/log/records';
+import { waitUntil } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { readClientByID } from '../client/read-client-by-id';
@@ -15,7 +17,6 @@ import { pickExchangeFailure } from './pick-exchange-failure';
 import { pickGrantedShortScopes } from './pick-granted-short-scopes';
 import { probeLiveAccount } from './probe-live-account';
 import { readKnownAccounts, readLiveLabels } from './read-known-accounts';
-import { waitForForget } from './wait-for-forget';
 import type { FinishedConsent } from './write-new-connection';
 import { writeNewConnection } from './write-new-connection';
 import { writeRenewedConnection } from './write-renewed-connection';
@@ -205,12 +206,16 @@ async function settleConsent(
     return settled.result;
   }
 
-  const isFinished = await waitForForget({
-    context,
-    readRow: () => readConnectionRowByID(context.log, settled.connectionID),
+  // A commit that lands during a read gets one more read before the wait gives up.
+  const forgotten = await waitUntil({
+    read: () => readConnectionRowByID(context.log, settled.connectionID),
+    isDone: (row) => row === null || row.binding === 'removed',
+    onChange: (wake) => subscribeToCommits(context.log.writer, wake),
+    deadlineMs: context.clock.now() + context.forgetWaitMs,
+    clock: context.clock,
   });
 
-  return isFinished
+  return forgotten.done
     ? settleConsent(context, finished, again)
     : conclude(context, finished, { kind: 'forget_in_progress' });
 }

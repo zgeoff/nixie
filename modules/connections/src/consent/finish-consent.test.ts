@@ -378,7 +378,7 @@ test('it answers FORGET_IN_PROGRESS for an account whose Forget does not finish 
   const finishing = ctx.finish('session-a', started.state);
 
   await waitFor(() => {
-    expect(ctx.clock.countPending()).toBe(2);
+    expect(ctx.clock.countPending()).toBe(1);
   });
 
   ctx.clock.advance(201);
