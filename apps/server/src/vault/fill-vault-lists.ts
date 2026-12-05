@@ -12,7 +12,7 @@ interface VaultListsConfig {
 export function fillVaultLists(config: VaultListsConfig): void {
   if (config.vault === undefined) {
     entryChangeReaders.set([]);
-    freshTapChecks.set([]);
+    freshTapChecks.clear();
     ruleGroupNames.set(null);
 
     return;
@@ -21,6 +21,6 @@ export function fillVaultLists(config: VaultListsConfig): void {
   entryChangeReaders.set([probeVaultEntryChanged]);
 
   // the vault part fills this list once it starts, because the check needs the vault's service
-  freshTapChecks.set([]);
+  freshTapChecks.clear();
   ruleGroupNames.set(readVaultGroupNames);
 }

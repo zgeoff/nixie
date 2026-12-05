@@ -74,14 +74,12 @@ export async function startVaultPart(
   inputs.vaultSlot.bindGuard(service.guard);
 
   // a call that reads a locked secret waits for a fresh tap, which this check opens
-  freshTapChecks.set([service.freshTap]);
+  freshTapChecks.add('vault', service.freshTap);
 
   // The list outlives the server in its process, and the check reads through this server's
-  // database, which closes at stop. A later server may have set its own check, so keep that one.
+  // database, which closes at stop. A later server may have added its own check, so keep that one.
   await inputs.cleanup.defer(() => {
-    if (freshTapChecks.list().includes(service.freshTap)) {
-      freshTapChecks.set([]);
-    }
+    freshTapChecks.remove('vault', service.freshTap);
   });
 
   return {
