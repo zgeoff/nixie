@@ -5,7 +5,7 @@ export interface OwnValueEntry {
   readonly name: string;
   readonly value: string;
 
-  // joins every scan, whatever the scan's entry filter leaves out
+  // joins every scan, whatever the scan's entry filter and minimum length leave out
   readonly isAlways?: boolean;
 }
 
@@ -42,12 +42,12 @@ export function createOwnValueSet(): OwnValueSet {
 }
 
 function isKept(entry: OwnValueEntry, filter: OwnValueFilter): boolean {
-  if (entry.value.length < filter.minChars) {
-    return false;
-  }
-
   if (entry.isAlways === true) {
     return true;
+  }
+
+  if (entry.value.length < filter.minChars) {
+    return false;
   }
 
   return filter.entries === undefined

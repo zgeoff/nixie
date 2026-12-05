@@ -2,8 +2,11 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { webFetchDefaults } from '@heynixie/connectors/web';
 import type { Logger } from '@heynixie/logger';
+import { makeSecretFinder } from '@heynixie/secret-scan';
 import { writeBootFiles } from '../test-utils/write-boot-files';
+import { makeOwnValueSearch } from '../turn/make-own-value-search';
 import { loadServerInputs } from './load-server-inputs';
 
 async function setupTest() {
@@ -41,6 +44,42 @@ test('it resolves the export text from the templates, the first agent name and t
     agentName: 'Wren',
     ownerName: 'Morgan',
   });
+});
+
+test('it makes the default web fetch and turn-input scans refuse the push key from the first scan', async () => {
+  const ctx = await setupTest();
+
+  const pushKey = Buffer.alloc(32, 9).toString('base64url');
+  const publicKey = Buffer.alloc(65, 3).toString('base64url');
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [
+      'channels:',
+      '  push:',
+      '    client_url: https://nixie.example.org',
+      `    vapid_public_key: ${publicKey}`,
+      '    vapid_private_key: deployment:vapid_private_key',
+    ],
+    secrets: ['settings:', `  vapid_private_key: ${pushKey}`],
+  });
+
+  const inputs = await loadServerInputs({
+    configPath: files.configPath,
+    manifestPath: files.manifestPath,
+    sopsArgv: [files.sopsPath],
+    log: mock<Logger>(),
+  });
+
+  const readOwnValues = () =>
+    inputs.secrets.ownValues.read({
+      entries: webFetchDefaults.secretOwnValues,
+      minChars: webFetchDefaults.secretOwnValueMinChars,
+    });
+
+  expect({
+    fetch: makeSecretFinder(readOwnValues)(`https://site.example/?k=${pushKey}`),
+    turnInput: makeOwnValueSearch(readOwnValues)(new TextEncoder().encode(`note ${pushKey}`)),
+  }).toStrictEqual({ fetch: { rule: 'nixie-secret' }, turnInput: true });
 });
 
 test('it refuses a manifest that lacks the image a part needs, before any image is used', async () => {
