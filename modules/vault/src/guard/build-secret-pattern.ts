@@ -13,10 +13,10 @@ export function buildSecretPattern(secrets: readonly string[]): RegExp | null {
 // Each escaped form that differs from the secret goes first, the longer one before the other, so a
 // secret whose last character is escaped matches whole
 function buildAlternatives(secret: string): readonly string[] {
-  // a card's code is 3 or 4 digits, so it matches only where no digit sits beside it, and a price
-  // or an ID that holds the same digits is left alone
+  // a card's code is 3 or 4 digits, so it matches only where no digit, plain or encoded, sits beside
+  // it, and a price or an ID that holds the same digits is left alone. An encoded digit ends in one.
   if (isShortCode(secret)) {
-    return [`(?<!\\d)${secret}(?!\\d)`];
+    return [String.raw`(?<!\d)${buildEncodedPattern(secret)}(?!\d|%3\d)`];
   }
 
   const escaped = [escapeHTML(secret), JSON.stringify(secret).slice(1, -1)]
@@ -25,19 +25,6 @@ function buildAlternatives(secret: string): readonly string[] {
     .map((form) => escapeRegex(form));
 
   return [...escaped, buildEncodedPattern(secret)];
-}
-
-function escapeHTML(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
-
-function escapeRegex(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 }
 
 // Each character as it is or as its UTF-8 bytes percent-encoded, so a URL that escapes only some
@@ -60,6 +47,19 @@ function buildHexPattern(byte: number): string {
   return Array.from(byte.toString(16).padStart(2, '0'), (digit) =>
     /[a-f]/u.test(digit) ? `[${digit}${digit.toUpperCase()}]` : digit,
   ).join('');
+}
+
+function escapeRegex(text: string): string {
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+}
+
+function escapeHTML(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 // Whether a secret is a short run of digits, such as a card's code, that many other numbers contain
