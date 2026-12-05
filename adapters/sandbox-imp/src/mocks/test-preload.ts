@@ -1,6 +1,7 @@
-import { afterAll } from 'bun:test';
-import { stopSharedImpd } from './stop-shared-impd';
+import { afterAll, beforeEach } from 'bun:test';
+import { stopSharedImpd, stopSharedImpdOfEarlierFile } from './stop-shared-impd';
 
-// The test preload stops the impd that a file's tests share. It imports nothing that loads
-// @impz/testing, because every test file of the repo loads this preload.
+// It imports nothing that loads @impz/testing, because every test file of the repo loads it. A run
+// of one worker, as the heavy lane's, runs this afterAll only after its last file.
+beforeEach(stopSharedImpdOfEarlierFile);
 afterAll(stopSharedImpd);
