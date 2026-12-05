@@ -27,6 +27,11 @@ function buildAlternatives(secret: string): readonly string[] {
   return [...escaped, buildEncodedPattern(secret)];
 }
 
+// Whether a secret is a short run of digits, such as a card's code, that many other numbers contain
+function isShortCode(secret: string): boolean {
+  return /^\d{3,4}$/u.test(secret);
+}
+
 // Each character as it is or as its UTF-8 bytes percent-encoded, so a URL that escapes only some
 // characters, or writes some escapes in lower case, still matches
 function buildEncodedPattern(secret: string): string {
@@ -60,9 +65,4 @@ function escapeHTML(text: string): string {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
-}
-
-// Whether a secret is a short run of digits, such as a card's code, that many other numbers contain
-export function isShortCode(secret: string): boolean {
-  return /^\d{3,4}$/u.test(secret);
 }

@@ -1,5 +1,4 @@
 import type { SecretGuard } from '@heynixie/connectors/computer';
-import { isShortCode } from './build-secret-pattern';
 import type { SecretHolder, SecretHolderReader } from './make-secret-holder-reader';
 import { redactSecretsInObject } from './redact-secrets-in-object';
 
@@ -31,7 +30,7 @@ function pickURLRefusal(url: string, holders: readonly SecretHolder[]): string |
 
   const leaking = holders.find(
     (holder) =>
-      !isShortCode(holder.secret) &&
+      !holder.isCardCode &&
       !holder.origins.some((allowed) => allowed === origin) &&
       isCarried(url, holder.secret),
   );

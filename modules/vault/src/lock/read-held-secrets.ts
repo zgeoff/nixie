@@ -32,7 +32,11 @@ export async function readHeldSecrets(
       const origins = parseOrigins(row.origins);
 
       holders.push(
-        ...collectGuardedSecrets(row.kind, secret).map((text) => ({ secret: text, origins })),
+        ...collectGuardedSecrets(row.kind, secret).map((guarded) => ({
+          secret: guarded.secret,
+          isCardCode: guarded.isCardCode,
+          origins,
+        })),
       );
     }
   }

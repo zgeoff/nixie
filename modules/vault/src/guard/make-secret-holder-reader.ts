@@ -3,9 +3,9 @@ import { parseOrigins } from '../entry/parse-origins';
 import { readSealedValue } from '../seal/read-sealed-value';
 import type { VaultTables } from '../types';
 import { collectGuardedSecrets } from './collect-guarded-secrets';
+import type { GuardedSecret } from './collect-guarded-secrets';
 
-export interface SecretHolder {
-  readonly secret: string;
+export interface SecretHolder extends GuardedSecret {
   readonly origins: readonly string[];
 }
 
@@ -55,7 +55,11 @@ export function makeSecretHolderReader(
 
           const origins = parseOrigins(row.origins);
 
-          return collectGuardedSecrets(row.kind, secret).map((text) => ({ secret: text, origins }));
+          return collectGuardedSecrets(row.kind, secret).map((guarded) => ({
+            secret: guarded.secret,
+            isCardCode: guarded.isCardCode,
+            origins,
+          }));
         }),
       );
 
