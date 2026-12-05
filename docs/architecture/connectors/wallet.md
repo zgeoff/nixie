@@ -9,9 +9,10 @@ in [the wallet design](../../design/queue/wallet.md).
 
 The wallet is the `wallet` feature, and it needs the vault and the computer. The config schema
 refuses a `wallet` section without a `vault` section and a `computer` section. With no `wallet`
-section, nixie offers no wallet tool, the vault keeps each card entry as stored, and every card call
-but a list answers `FEATURE_OFF`. The feature ID, `listFeaturesOn` and the part declaration follow
-[feature switches](../deployment/server.md#feature-switches).
+section, nixie offers no wallet tool, and the vault keeps each card entry as stored. `vault.add` of
+a card then refuses with `WALLET_OFF`, and every other call on a [card entry](vault.md#card-entries)
+but a list refuses with `FEATURE_OFF`. The feature ID, `listFeaturesOn` and the part declaration
+follow [feature switches](../deployment/server.md#feature-switches).
 
 ```yaml
 # deployment config. Absent: the wallet is off. It requires the vault and the computer.
