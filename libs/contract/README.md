@@ -34,7 +34,8 @@ Build a client on an oRPC link to your nixie's `/rpc` path, and send the client 
 call:
 
 ```ts
-import { type ContractClient, clientHeaderName } from '@heynixie/contract';
+import type { ContractClient } from '@heynixie/contract';
+import { clientHeaderName } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 
