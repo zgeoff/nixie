@@ -36,6 +36,10 @@ test.each([
   },
   { name: 'a total and another amount on one line', text: 'Total €8.00 of €800' },
   {
+    name: 'a higher amount with no currency before its label',
+    text: 'Order total 8.00 USD, 80.00 due today',
+  },
+  {
     name: 'a higher amount on its own line before a bare label',
     text: 'Order total 8.00 USD\n80.00 USD\ndue today',
   },

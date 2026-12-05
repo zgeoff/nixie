@@ -83,26 +83,26 @@ const amountPattern = new RegExp(
   'gu',
 );
 
-// Every amount on the line is a candidate, wherever it sits beside its label, so a line such as
-// `Order total 8.00 USD, 80.00 USD due today` names 2 totals. An amount with no currency mark counts
-// only when the line has no marked amount, and then as a total with no single currency.
+// Every amount on the line is a candidate, wherever it sits beside its label. An unmarked amount
+// counts, as no single currency, when it has cents or the line has no marked amount, so a count such
+// as `(2 items)` beside a marked total is left alone.
+const centsPattern = /[.,]\d{2}$/u;
+
 function collectCandidates(text: string): Candidate[] {
   const amounts = [...text.matchAll(amountPattern)].map((found) => ({
     mark: found.groups?.['before'] ?? found.groups?.['after'],
     amount: found.groups?.['number'] ?? '',
   }));
 
-  const marked = amounts.filter((found) => found.mark !== undefined);
+  const hasMarked = amounts.some((found) => found.mark !== undefined);
 
-  if (marked.length === 0) {
-    return amounts.length === 0 ? [] : [{ total: null }];
-  }
+  return amounts
+    .filter((found) => !hasMarked || found.mark !== undefined || centsPattern.test(found.amount))
+    .map((found) => {
+      const currency = found.mark === undefined ? null : toCurrency(found.mark);
 
-  return marked.map((found) => {
-    const currency = found.mark === undefined ? null : toCurrency(found.mark);
-
-    return { total: currency === null ? null : buildMoneyTotal(found.amount, currency) };
-  });
+      return { total: currency === null ? null : buildMoneyTotal(found.amount, currency) };
+    });
 }
 
 const isoCodes = new Set(Intl.supportedValuesOf('currency'));
