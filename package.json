@@ -79,7 +79,7 @@
       "@zgeoff/kysely-bun-sqlite": "0.5.3",
       "@zgeoff/rig": "0.3.10",
       "@zgeoff/std": "0.8.2",
-      "@zgeoff/testing": "0.5.4",
+      "@zgeoff/testing": "0.5.5",
       "ajv": "8.20.0",
       "ajv-formats": "3.0.1",
       "babel-plugin-react-compiler": "1.0.0",
