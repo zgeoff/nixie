@@ -117,19 +117,23 @@ async function setupTest() {
     text: 'Sign in to the library card in your browser.',
   });
 
-  const item = await waitFor(async () => {
-    const items = await client.approvals.listItems();
+  // The turn opens the browser before it asks to sign in, which took over 5 s on a busy CI runner.
+  const item = await waitFor(
+    async () => {
+      const items = await client.approvals.listItems();
 
-    expect(items.items).toHaveLength(1);
+      expect(items.items).toHaveLength(1);
 
-    const [first] = items.items;
+      const [first] = items.items;
 
-    if (first === undefined) {
-      throw new Error('no card waits');
-    }
+      if (first === undefined) {
+        throw new Error('no card waits');
+      }
 
-    return first;
-  });
+      return first;
+    },
+    { timeoutMs: 10_000 },
+  );
 
   return {
     nixie,
