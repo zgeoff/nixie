@@ -369,6 +369,10 @@ test('it pages 50 runs with reports over the clip length under the output limit,
 
   for (const report of reports) {
     await ctx.endDefinitionRun(taskID, 'water-the-tomatoes', 'hash-1', report);
+
+    // Seeding a run leaves garbage that Bun keeps as process memory, so 50 seeded runs grow the
+    // process past the unit lane's test memory limit.
+    Bun.gc(true);
   }
 
   const ended = await readRecords(ctx.context.log, {
