@@ -528,7 +528,14 @@ entries. A locked secret that a running attempt holds open is dotted as
 [Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says. The guard dots out a
 secret of any length, so a short password turns each of its occurrences into dots. It matches a
 secret in the clear, percent-encoded with hex digits in either case or a plus for a space, and
-escaped for JSON or HTML. An echo in any other form, such as base64, stays as the page wrote it.
+escaped for JSON or HTML. An echo in any other form, such as base64, stays as the page wrote it. A
+secret of 3 or 4 digits, such as a card's code, matches only where no digit, plain or encoded, sits
+beside it.
+
+A card's code is the one secret that the URL scan skips, and that the scan of a fill's request looks
+for only in the URL's query and the body. A path or a header, such as an asset's name or
+`Content-Length`, can hold the same few digits by chance. A password of 3 or 4 digits gets no such
+exemption.
 
 - Before a result of an `account.*` or `computer.*` tool reaches the model, the guard replaces each
   secret in its text with dots. A page that `computer.browser_open` stores is dotted before it is

@@ -147,11 +147,14 @@ The payment broker runs the action, and does these in order:
 3. The guest types each card part into a field whose `autocomplete` names it, in a frame of the
    merchant's origin or of one of the card's payment frames. It reads the total again, and clicks
    only while the total is the bound one. [Filling a card](computer.md#filling-a-card) says how.
-4. After the click, the guest waits up to 5 minutes for a bank's check to end. The call then returns
-   `paid` when the page holds no card field and no check. When the check stayed past the wait, or
-   the page still holds a card field after the check ended, the click went out and nobody knows
-   whether the money moved. The attempt then ends as an [unknown outcome](#an-unknown-outcome) and
-   writes no purchase record until the user answers.
+4. After the click, the guest waits for a bank's check to end, up to its bank-check limit. A check
+   is a large frame whose origin is neither the merchant's nor one of the card's payment frames. The
+   call returns `paid` only when the page ends on the origin the card was typed on, with no card
+   field and no check. A whole page on another origin may be a bank's check or a receipt, and the
+   guest can't tell which, so it doesn't wait for that page. When the page ends on another origin,
+   the check stayed past the wait, or the page still holds a card field, the click went out and
+   nobody knows whether the money moved. The attempt then ends as an
+   [unknown outcome](#an-unknown-outcome) and writes no purchase record until the user answers.
 
 The result of a `paid` purchase carries `status`, the `purchase` ID, the `merchant`, the
 `pageTotal`, `charged`, the card's `cardCharge` when the card bills in another currency, and the
