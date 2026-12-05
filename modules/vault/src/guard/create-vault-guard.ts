@@ -1,10 +1,19 @@
-import type { SecretGuard } from '@heynixie/connectors/computer';
+import type { VaultGuard } from '../types';
+import { buildSecretPattern } from './build-secret-pattern';
 import type { SecretHolder, SecretHolderReader } from './make-secret-holder-reader';
 import { redactSecretsInObject } from './redact-secrets-in-object';
 
 // Keeps each vault secret out of what the model reads and out of a URL that leaves for another site
-export function createVaultGuard(holders: SecretHolderReader): SecretGuard {
+export function createVaultGuard(holders: SecretHolderReader): VaultGuard {
   return {
+    probeSecretHeld: async (scan) => {
+      const found = await holders.read();
+
+      const secrets = found.filter((holder) => !holder.isCardCode).map((holder) => holder.secret);
+      const codes = found.filter((holder) => holder.isCardCode).map((holder) => holder.secret);
+
+      return isSecretIn(scan.text, secrets) || isSecretIn(scan.codeText, codes);
+    },
     redactResult: async (result) => {
       const found = await holders.read();
 
@@ -21,6 +30,12 @@ export function createVaultGuard(holders: SecretHolderReader): SecretGuard {
       return pickURLRefusal(url, found);
     },
   };
+}
+
+function isSecretIn(text: string, secrets: readonly string[]): boolean {
+  const pattern = buildSecretPattern(secrets);
+
+  return pattern !== null && text.search(pattern) !== -1;
 }
 
 // The reason to refuse a request to this URL: it carries a secret, in the clear or encoded, and its

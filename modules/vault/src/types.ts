@@ -1,4 +1,5 @@
 import type { Clock } from '@heynixie/clock';
+import type { SecretGuard } from '@heynixie/connectors/computer';
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { VaultConfig } from './config/vault-config-schema';
@@ -124,3 +125,17 @@ export function toVaultSettings(config: VaultConfig): VaultSettings {
 
 // The queries of the vault read through the writer's handle, or through a transaction when one is given
 export type VaultRowReader = Log['writer']['db'] | WriteTransaction;
+
+export interface HeldSecretScan {
+  // the whole request
+  readonly text: string;
+
+  // the parts of the request that a form sends a card's code in
+  readonly codeText: string;
+}
+
+export interface VaultGuard extends SecretGuard {
+  // Whether a request holds a vault secret: any secret but a card's code in its text, or a card's
+  // code in its code text, because a path or a header may hold a code's few digits by chance
+  readonly probeSecretHeld: (scan: HeldSecretScan) => Promise<boolean>;
+}

@@ -1,15 +1,19 @@
-import type { SecretGuard, makeActionScans } from '@heynixie/connectors/computer';
+import type { makeActionScans } from '@heynixie/connectors/computer';
 import { buildSecretPattern } from '../guard/build-secret-pattern';
+import type { VaultGuard } from '../types';
 
 type Scans = ReturnType<typeof makeActionScans>;
 
 export interface FillScanFacts {
   // the secrets that the fill types, which the form posts to the entry's own origins
   readonly secrets: readonly string[];
+
+  // a card's code that the fill types, which counts only in a request's query or body
+  readonly codes?: readonly string[];
   readonly origins: readonly string[];
 
   // every secret of the vault, the entries other than this one included
-  readonly guard: SecretGuard;
+  readonly guard: Pick<VaultGuard, 'probeSecretHeld'>;
 }
 
 const heldReason =
@@ -19,7 +23,10 @@ const heldReason =
 // they are left out before the generic scan. Any other request is refused when it holds a secret
 // of the fill or of the vault. The proxy's Host header names an http origin.
 export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
-  const pattern = buildSecretPattern(facts.secrets);
+  const codes = facts.codes ?? [];
+  const pattern = buildSecretPattern([...facts.secrets, ...codes]);
+  const secretPattern = buildSecretPattern(facts.secrets);
+  const codePattern = buildSecretPattern(codes);
 
   const origins = new Set(facts.origins.map((origin) => URL.parse(origin)?.origin ?? ''));
 
@@ -35,10 +42,13 @@ export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
         return verdict;
       }
 
-      const redacted = await facts.guard.redactResult({ text: checked });
+      const isVaultSecretHeld = await facts.guard.probeSecretHeld({
+        text: checked,
+        codeText: pickCodeText(checked),
+      });
 
-      const isVaultSecretHeld = redacted['text'] !== checked;
-      const isFillSecretHeld = !isOwn && pattern !== null && text.search(pattern) !== -1;
+      const isFillSecretHeld =
+        !isOwn && (isMatched(text, secretPattern) || isMatched(pickCodeText(text), codePattern));
 
       return isVaultSecretHeld || isFillSecretHeld
         ? { kind: 'refuse', reason: heldReason }
@@ -71,4 +81,18 @@ function removeSecrets(text: string, pattern: RegExp | null): string {
   return bodyStart === -1
     ? bare
     : `${bare.slice(0, bodyStart)}${bare.slice(bodyStart).replaceAll('&', '\n')}`;
+}
+
+// The query of the request's URL and its body, where a form sends a card's code. A path or a header,
+// such as an asset's name or a length, may hold the same few digits by chance.
+function pickCodeText(text: string): string {
+  const bodyStart = text.indexOf('\n\n');
+  const requestLine = text.split('\n')[0] ?? '';
+  const query = URL.parse(requestLine.slice(requestLine.indexOf(' ') + 1).trim())?.search ?? '';
+
+  return bodyStart === -1 ? query : `${query}\n${text.slice(bodyStart + 2)}`;
+}
+
+function isMatched(text: string, pattern: RegExp | null): boolean {
+  return pattern !== null && text.search(pattern) !== -1;
 }

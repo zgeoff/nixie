@@ -71,7 +71,8 @@ export async function runPay(
         called: await options.computer.computer.call({
           timeoutMs: fillTimeoutMs,
           ...buildFillScans(scans, {
-            secrets: [secret.number, secret.code],
+            secrets: [secret.number],
+            codes: [secret.code],
             origins: [expectation.origin, ...entry.frameOrigins],
             guard: options.service.guard,
           }),

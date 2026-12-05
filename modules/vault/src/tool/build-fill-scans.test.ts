@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
-import type { SecretGuard } from '@heynixie/connectors/computer';
-import { redactSecretsInObject } from '../guard/redact-secrets-in-object';
+import { createVaultGuard } from '../guard/create-vault-guard';
 import { buildFillScans } from './build-fill-scans';
 
 function setupTest(
   facts: {
     secrets?: readonly string[];
+    codes?: readonly string[];
     origins?: readonly string[];
     held?: readonly string[];
+    heldCodes?: readonly string[];
   } = {},
 ) {
   const seen: string[] = [];
@@ -21,21 +22,92 @@ function setupTest(
     },
   };
 
-  const guard: SecretGuard = {
-    redactResult: (result) =>
-      Promise.resolve(redactSecretsInObject(result, facts.held ?? ['fern-and-moss-12'])),
-    readURLRefusal: () => Promise.resolve(null),
-  };
+  const holders = [
+    ...(facts.held ?? ['fern-and-moss-12']).map((secret) => ({
+      secret,
+      origins: ['https://library.example.org'],
+      isCardCode: false,
+    })),
+    ...(facts.heldCodes ?? []).map((secret) => ({ secret, origins: [], isCardCode: true })),
+  ];
+
+  const guard = createVaultGuard({ read: () => Promise.resolve(holders) });
 
   return {
     seen,
     scans: buildFillScans(scans, {
       secrets: facts.secrets ?? ['fern-and-moss-12'],
+      ...(facts.codes === undefined ? {} : { codes: facts.codes }),
       origins: facts.origins ?? ['https://library.example.org'],
       guard,
     }),
   };
 }
+
+test.each([
+  {
+    title: 'asset path',
+    text: 'GET https://cdn.example.net/img/icon-581.png\nhost: cdn.example.net',
+  },
+  {
+    title: 'length header',
+    text: 'POST https://cdn.example.net/beacon\nhost: cdn.example.net\ncontent-length: 581\n\nok=1',
+  },
+])('it passes a request to another host whose $title holds the card code digits', async (row) => {
+  const ctx = setupTest({
+    secrets: ['4929111122223333'],
+    codes: ['581'],
+    held: ['4929111122223333'],
+    heldCodes: ['581'],
+  });
+
+  const verdict = await ctx.scans.scanText(row.text);
+
+  expect(verdict).toStrictEqual({ kind: 'pass' });
+});
+
+test.each([
+  { title: 'query', text: 'GET https://track.example.net/c?v=581\nhost: track.example.net' },
+  {
+    title: 'percent-encoded query',
+    text: 'GET https://track.example.net/c?v=%35%38%31\nhost: track.example.net',
+  },
+  {
+    title: 'form body',
+    text: 'POST https://track.example.net/c\nhost: track.example.net\n\ncvc=581',
+  },
+])('it refuses a request to another host whose $title holds the card code', async (row) => {
+  const ctx = setupTest({
+    secrets: ['4929111122223333'],
+    codes: ['581'],
+    held: ['4929111122223333'],
+    heldCodes: ['581'],
+  });
+
+  const verdict = await ctx.scans.scanText(row.text);
+
+  expect(verdict).toMatchObject({ kind: 'refuse' });
+});
+
+test('it refuses a request whose body holds the code of another card of the vault', async () => {
+  const ctx = setupTest({ held: [], heldCodes: ['907'] });
+
+  const verdict = await ctx.scans.scanText(
+    'POST https://library.example.org/c\nhost: library.example.org\n\ncvc=907',
+  );
+
+  expect(verdict).toMatchObject({ kind: 'refuse' });
+});
+
+test('it refuses a request whose path holds a password of digits', async () => {
+  const ctx = setupTest({ held: ['4821'] });
+
+  const verdict = await ctx.scans.scanText(
+    'GET https://cdn.example.net/img/4821.png\nhost: cdn.example.net',
+  );
+
+  expect(verdict).toMatchObject({ kind: 'refuse' });
+});
 
 test('it hides the entry secret from the scan of a request to the entry origin', async () => {
   const ctx = setupTest();
