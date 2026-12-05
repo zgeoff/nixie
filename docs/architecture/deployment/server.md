@@ -180,13 +180,15 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
     when a core module or the contract holds a feature ID or the name of an adapter's outside
     service, as an identifier or a string literal. `chex.config.ts` at the repo root names the
     folders it reads, the names it bans and the exceptions it allows. chex parses each file with
-    oxc-parser, so comments, regex literals and JSX text never count. A string that is the operand
-    of `in` or the key of an indexed access is not a hit. An adapter's service is the last word of
-    its folder name, such as `github` from `definitions-repo-github`. The config takes 2 services
-    from an override instead: `gpt-live` for `speech-gpt-live`, and `model-gateway` for
-    `spend-model-gateway`, because the model gateway is core.
-  - The imports test in `apps/server/src/leak/` fails when a module that is not tagged `feature`
-    depends on one that is.
+    oxc-parser, so comments, regex literals and JSX text never count. A private field such as
+    `#twilio` counts as an identifier. A string that is the operand of `in` or the key of an indexed
+    access is not a hit. An adapter's service is the last word of its folder name, such as `github`
+    from `definitions-repo-github`. The config takes 2 services from an override instead: `gpt-live`
+    for `speech-gpt-live`, and `model-gateway` for `spend-model-gateway`, because the model gateway
+    is core.
+  - The tests in `apps/server/src/leak/` fail when a module that is not tagged `feature` depends on
+    one that is, and when a name exception sits outside a core package or an owned path sits outside
+    the `src` folder of one, where `chex name-leaks` would not read it.
 - A feature's own code in a core package, such as the computer's procedures in `modules/api` and its
   contract in `libs/contract`, or the Google connection procedures in `modules/api`, may hold the
   feature's name. List its path under the feature's ID in `owned` of `leak-exceptions.ts`, and the

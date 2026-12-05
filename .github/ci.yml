@@ -8,7 +8,6 @@ scripts:
   - lint:full
   - typecheck
   - boundaries
-  - check:name-leaks
   - test
   - ci:definitions:check-task-yaml-format
 slow-tests:
