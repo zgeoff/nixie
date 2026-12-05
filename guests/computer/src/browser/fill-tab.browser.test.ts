@@ -86,6 +86,42 @@ async function setupTest() {
         <script>document.addEventListener('input', () => { document.getElementById('b').disabled = true; }, { once: true });</script></body></html>`,
         html,
       ),
+      '/recalculates-at-click': new Response(
+        `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
+        <form action="/pay" method="post">${cardFields}<button id="b" type="submit">Pay</button></form>
+        <script>let isArmed = false;
+        Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => (isArmed ? 1 : undefined), set: () => {
+          isArmed = true; const b = document.getElementById('b'); b.disabled = true;
+          document.getElementById('t').textContent = 'Order total: €80.00';
+          setTimeout(() => { b.disabled = false; }, 300);
+        } });</script></body></html>`,
+        html,
+      ),
+      '/disables-at-click': new Response(
+        `<html><title>Checkout</title><body><p id="t">Order total: €8.00</p>
+        <form action="/pay" method="post">${cardFields}<button id="b" type="submit">Pay</button></form>
+        <script>let isArmed = false;
+        Object.defineProperty(window, '__nixieFill', { configurable: true, get: () => (isArmed ? 1 : undefined), set: () => {
+          isArmed = true; document.getElementById('b').disabled = true;
+        } });</script></body></html>`,
+        html,
+      ),
+      '/renames-while-disabled': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" oninput="const c = document.querySelector('[name=c]'); c.disabled = true; setTimeout(() => { c.setAttribute('autocomplete', 'name'); c.disabled = false; }, 300)" />
+        <input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
+      '/enables-field-late': new Response(
+        `<html><title>Checkout</title><body><p>Order total: €8.00</p>
+        <form action="/pay" method="post">
+        <input name="n" autocomplete="cc-number" oninput="const c = document.querySelector('[name=c]'); c.disabled = true; setTimeout(() => { c.disabled = false; }, 300)" />
+        <input name="e" autocomplete="cc-exp" /><input name="c" autocomplete="cc-csc" />
+        <button type="submit">Pay</button></form></body></html>`,
+        html,
+      ),
       '/renames-field': new Response(
         `<html><title>Checkout</title><body><p>Order total: €8.00</p>
         <form action="/pay" method="post">
@@ -994,6 +1030,42 @@ test('it refuses a total that changed while the submit control was not yet ready
   ]);
 });
 
+test.each([
+  { path: '/recalculates-at-click', reason: 'total_changed' },
+  { path: '/disables-at-click', reason: 'stale_element' },
+])('it submits nothing when the control goes disabled at the click on $path', async (row) => {
+  const ctx = await setupTest();
+  const page = await ctx.open(row.path);
+  const reply = await ctx.send(ctx.cardFillRequest(page, { expectTotal: '8.00 EUR' }));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: row.reason, hasFilled: true },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it gives no card value to a field that stopped naming its card part while disabled', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/renames-while-disabled');
+  const reply = await ctx.send(ctx.cardFillRequest(page));
+
+  expect([reply, ctx.posted, await ctx.readValues()]).toMatchObject([
+    { kind: 'fill-refused', reason: 'stale_element', hasFilled: true },
+    [],
+    ['||'],
+  ]);
+});
+
+test('it fills a card field that takes a value only after the one before it', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/enables-field-late');
+
+  await ctx.send(ctx.cardFillRequest(page));
+
+  expect(ctx.posted).toStrictEqual(['n=4242424242424242&e=12%2F30&c=737']);
+});
+
 test('it gives no card value to a field that stopped naming its card part', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/renames-field');
@@ -1022,12 +1094,17 @@ test('it ends a card fill that cannot type into a later field as a refusal with 
   ]);
 });
 
-test('it reports a bank check that the whole page moves to', async () => {
+test('it reports the other origin a whole page moves to, with no wait for a check', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/bank-redirects');
   const reply = await ctx.send(ctx.cardFillRequest(page));
 
-  expect(reply).toMatchObject({ kind: 'filled', bankCheck: 'timeout' });
+  expect(reply).toMatchObject({
+    kind: 'filled',
+    bankCheck: 'none',
+    origin: page.origin,
+    page: { url: `${ctx.paymentOrigin}/bank` },
+  });
 });
 
 test('it ends the hold on the tab once a refused fill clears the card', async () => {

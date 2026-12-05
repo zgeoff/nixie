@@ -7,7 +7,23 @@ test.each([
   { bankCheck: 'timeout', hasCardField: false, expected: expect.stringContaining('bank’s check') },
   { bankCheck: 'passed', hasCardField: true, expected: expect.stringContaining('asks for a card') },
 ] as const)('#pickPayAmbiguity reads $bankCheck with a card field $hasCardField', (row) => {
-  expect(
-    pickPayAmbiguity({ bankCheck: row.bankCheck, hasCardField: row.hasCardField }),
-  ).toStrictEqual(row.expected);
+  const ambiguity = pickPayAmbiguity({
+    bankCheck: row.bankCheck,
+    hasCardField: row.hasCardField,
+    origin: 'https://shop.example',
+    page: { url: 'https://shop.example/thanks' },
+  });
+
+  expect(ambiguity).toStrictEqual(row.expected);
+});
+
+test('#pickPayAmbiguity says a page that left the shop may still hold a bank check', () => {
+  const ambiguity = pickPayAmbiguity({
+    bankCheck: 'none',
+    hasCardField: false,
+    origin: 'https://shop.example',
+    page: { url: 'https://payments.example/authenticate' },
+  });
+
+  expect(ambiguity).toStrictEqual(expect.stringContaining('left the shop'));
 });

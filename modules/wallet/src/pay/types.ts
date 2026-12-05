@@ -1,7 +1,15 @@
 import type { RateSource } from '@heynixie/budgets';
 import type { ComputerToolOptions } from '@heynixie/connectors/computer';
 import type { VaultService } from '@heynixie/vault';
+import type { ComputerReply } from '@heynixie/wire/computer';
 import type { WalletContext } from '../types';
+
+type FilledReply = Extract<ComputerReply, { kind: 'filled' }>;
+
+// What the guest saw after the submit: the origin the card was typed on, and the page it landed on
+export type PayLanding = Pick<FilledReply, 'bankCheck' | 'hasCardField' | 'origin'> & {
+  readonly page: Pick<FilledReply['page'], 'url'>;
+};
 
 // What wallet.pay checked when it prepared a call, and its action finds again when it runs
 export interface PayExpectation {

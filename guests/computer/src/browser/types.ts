@@ -26,6 +26,15 @@ export interface BrowserState {
   isDiskNew: boolean;
 }
 
+// How far a fill got, so a fill that throws or times out says whether it may have typed or submitted
+export interface FillProgress {
+  // set just before the first value is typed
+  hasFilled: boolean;
+
+  // set just before the submit control is pressed
+  hasClicked: boolean;
+}
+
 // The scans of the guest's scan channel, which every request of Chromium passes
 export interface ScanGate {
   readonly scan: (url: string) => Promise<void>;

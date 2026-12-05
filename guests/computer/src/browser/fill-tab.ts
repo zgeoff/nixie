@@ -2,6 +2,7 @@ import type { ComputerReply, ComputerRequest, FillReport, FillRole } from '@heyn
 import { cardFillRoles, fillRoles } from '@heynixie/wire/computer';
 import type { Frame, Page } from 'playwright-core';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { toSelector } from './act-on-tab';
 import { awaitBankCheck } from './await-bank-check';
 import type { BankCheckTimes } from './await-bank-check';
@@ -14,18 +15,10 @@ import type { SubmitFacts } from './read-frame-fields';
 import { readFrameFields, readSubmitFacts, toOrigin } from './read-frame-fields';
 import { readPageTotal } from './read-page-total';
 import { readTabPage } from './read-tab-page';
-import type { Tab } from './types';
+import { runSubmitClick } from './run-submit-click';
+import type { FillProgress, Tab } from './types';
 
 type FillRequest = Extract<ComputerRequest, { op: 'fill' }>;
-
-// Set just before the first value is typed, because a fill that throws or times out may have typed
-// part of it
-interface FillProgress {
-  hasFilled: boolean;
-
-  // Set just before the submit control is pressed, so a throw after it may have submitted
-  hasClicked: boolean;
-}
 
 export interface FillOptions {
   readonly bankCheck: BankCheckTimes;
@@ -165,17 +158,19 @@ async function runFill(
     await page.locator(selector).click({ trial: true, timeout: actionTimeoutMs });
   }
 
-  const pageTotal = run.isCard ? await readPageTotal(tab) : null;
+  const clicked = await runSubmitClick(tab, {
+    selector,
+    expectTotal: request.submit.expectTotal,
+    isCard: run.isCard,
+    progress,
+    timeoutMs: actionTimeoutMs,
+  });
 
-  if (request.submit.expectTotal !== null && pageTotal !== request.submit.expectTotal) {
-    return refuse('total_changed', liveOrigin, picked.report, progress.hasFilled);
+  if (clicked.kind === 'refused') {
+    return refuse(clicked.reason, liveOrigin, picked.report, progress.hasFilled);
   }
 
-  await page.evaluate('window.__nixieFill = 1');
-
-  progress.hasClicked = true;
-
-  await page.locator(selector).click({ timeout: actionTimeoutMs });
+  const pageTotal = clicked.pageTotal;
 
   const bankCheck = run.isCard
     ? await awaitBankCheck(page, allowedOrigins, run.options.bankCheck)
@@ -299,11 +294,9 @@ async function fillAssignments(
 
       invariant(frame !== undefined, 'the frame was marked a moment ago');
 
-      const refusal = await readStaleReason(page, checks.guard, {
-        frame,
-        index,
-        cardToken: toCardToken(assignment.role),
-      });
+      const cardToken = toCardToken(assignment.role);
+
+      const refusal = await readStaleReason(page, checks.guard, { frame, index, cardToken });
 
       if (refusal !== null) {
         return refusal;
@@ -313,9 +306,21 @@ async function fillAssignments(
 
       checks.onFilling();
 
-      await frame
-        .locator(`[${fillMark}="${String(index)}"]`)
-        .fill(pickValue(values, assignment.role), { timeout: actionTimeoutMs });
+      const value = pickValue(values, assignment.role);
+
+      if (cardToken === null) {
+        await frame
+          .locator(`[${fillMark}="${String(index)}"]`)
+          .fill(value, { timeout: actionTimeoutMs });
+
+        continue;
+      }
+
+      const written = await writeCardPart(frame, { assignment, index, cardToken, value }, checks);
+
+      if (written !== null) {
+        return written;
+      }
     }
 
     return await readStaleReason(page, checks.guard, null);
@@ -421,6 +426,71 @@ function pickValue(fields: FillRequest['fields'], role: FillRole): string {
   const other = fields.find((field) => field.role === (role === 'email' ? 'username' : 'email'));
 
   return other?.value ?? '';
+}
+
+interface CardPart {
+  readonly assignment: RoleAssignment;
+  readonly index: number;
+  readonly cardToken: string;
+  readonly value: string;
+}
+
+// Waits for the field to take a value, then checks and writes it in one script, so a field that
+// stopped naming its card part, or moved to another origin, in the wait gets nothing
+async function writeCardPart(
+  frame: Frame,
+  part: CardPart,
+  checks: FillChecks,
+): Promise<StaleReason | null> {
+  await frame.waitForFunction(buildEditableScript(part.index), undefined, {
+    timeout: actionTimeoutMs,
+  });
+
+  // a string script runs as an expression and takes no argument, so the script makes a function, and
+  // the value goes to it as an argument, never inside the script's text
+  const write = await frame.evaluateHandle<(value: string) => unknown, undefined>(
+    buildWriteScript(part, checks.guard.allowedOrigins),
+    undefined,
+  );
+
+  const written = await write
+    .evaluate((writeValue, value) => writeValue(value), part.value)
+    .finally(() => write.dispose());
+
+  return match(written)
+    .with('written', () => null)
+    .with('other_origin', () => 'origin_mismatch' as const)
+    .otherwise(() => 'stale_element' as const);
+}
+
+// true once the marked field takes a value, or is gone, which the write then reports
+function buildEditableScript(index: number): string {
+  return `(() => {
+  const el = document.querySelector('[${fillMark}="${String(index)}"]');
+  return !el || (!el.disabled && !el.readOnly);
+})()`;
+}
+
+// A function the frame calls with the value. It writes the value through the field's own setter and
+// sends the events typing sends, only while the field is marked, editable and names its card part.
+// A field whose type changed throws, as a fill into it does.
+function buildWriteScript(part: CardPart, allowedOrigins: readonly string[]): string {
+  return `(value) => {
+  if (!${JSON.stringify(allowedOrigins)}.includes(location.origin)) return 'other_origin';
+  const el = document.querySelector('[${fillMark}="${String(part.index)}"]');
+  if (!el || el.disabled || el.readOnly || !${buildTokenTest(part.cardToken)}) return 'gone';
+  const type = String(el.getAttribute('type') || 'text').trim().replace(/\\s+/g, ' ').slice(0, 80);
+  if (el.tagName === 'INPUT' && type !== ${JSON.stringify(part.assignment.type)}) {
+    throw new Error('the field changed its type');
+  }
+  const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype
+    : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  el.focus();
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+  el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  return 'written';
+}`;
 }
 
 interface AfterFill {

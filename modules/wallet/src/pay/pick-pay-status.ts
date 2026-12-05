@@ -1,4 +1,4 @@
-import type { ComputerReply } from '@heynixie/wire/computer';
+import type { PayLanding } from './types';
 
 export type PayStatus =
   | { readonly status: 'paid' }
@@ -7,17 +7,19 @@ export type PayStatus =
       readonly reason: 'bank_check_timeout' | 'bank_check_unclear';
     };
 
-type FilledReply = Extract<ComputerReply, { kind: 'filled' }>;
-
-// What the page says of a payment after the submit. The payment is paid only when the page holds no
-// card field and no bank check. A check that stayed past the wait, or a page that still asks for a
-// card, leaves the user to tell from the bank whether the money moved.
-export function pickPayStatus(reply: Pick<FilledReply, 'bankCheck' | 'hasCardField'>): PayStatus {
-  if (reply.bankCheck === 'timeout') {
+// Paid only when the page ends on the origin the card was typed on, with no card field and no bank
+// check. A check can fill a whole page on another origin, and so can a receipt, so any other page
+// leaves the user to tell from the bank whether the money moved.
+export function pickPayStatus(landing: PayLanding): PayStatus {
+  if (landing.bankCheck === 'timeout') {
     return { status: 'unknown', reason: 'bank_check_timeout' };
   }
 
-  return reply.hasCardField
+  return landing.hasCardField || !isOnOrigin(landing)
     ? { status: 'unknown', reason: 'bank_check_unclear' }
     : { status: 'paid' };
+}
+
+function isOnOrigin(landing: PayLanding): boolean {
+  return URL.parse(landing.page.url)?.origin === landing.origin;
 }
