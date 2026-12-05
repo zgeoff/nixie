@@ -228,3 +228,25 @@ test('it drops the budget of a forgotten card, so no lift names it', async () =>
     cards: [],
   });
 });
+
+test('it refuses a mandate whose lift names a card budget while the wallet is off', async () => {
+  const ctx = await setupTest(['vault: {}']);
+
+  await ctx.registerPasskey();
+
+  const proposed = ctx.client.rules.proposeMandate({
+    title: 'Pay small amounts with the travel card',
+    rules: [
+      {
+        outcome: 'allow',
+        tools: ['shop.order'],
+        lift: { perAction: 10, budget: 'card-nosuchcard' },
+      },
+    ],
+    clientActionID: crypto.randomUUID(),
+  });
+
+  await Promise.allSettled([proposed]);
+
+  expect(proposed).rejects.toMatchObject({ code: 'INVALID' });
+});

@@ -114,10 +114,41 @@ async function setupTest() {
     },
   };
 
+  const cardSecret = { number: '4929111122223333', expiry: '12/31', code: '58173' };
+
+  const cardFields = {
+    kind: 'card' as const,
+    label: 'travel card of the garden club',
+    currency: 'AUD',
+    secret: cardSecret,
+    frameOrigins: [],
+  };
+
   return {
     api,
     client,
     sign,
+    card: {
+      secret: cardSecret,
+
+      // gives the vault the wallet's side of a card, which no vault test reads a budget from
+      bind: () => {
+        api.vault.bindCards({
+          defaultMonthlyBudgetMicros: 65_000_000,
+          refreshBudgets: () => Promise.resolve(),
+          writeBudgetSet: () => Promise.resolve(),
+          readMonthlyBudgets: () => Promise.resolve(new Map()),
+        });
+      },
+      add: async () =>
+        client.vault.add({
+          ...cardFields,
+          passkey: await sign({
+            kind: 'vault_write',
+            request: { op: 'add', fields: cardFields },
+          }),
+        }),
+    },
     password,
     label,
     addFields,
@@ -1267,6 +1298,49 @@ test('#reveal answers a forgotten locked entry with the removed secret', async (
     account,
     passkey: await ctx.sign({ kind: 'locked_answer', account, op: 'reveal' }),
   });
+
+  expect(revealed).toStrictEqual({ password: '[secret removed]' });
+});
+
+test('it reveals a card as its number, expiry and code after a fresh tap, and refuses with no tap', async () => {
+  const ctx = await setupTest();
+
+  ctx.card.bind();
+
+  const added = await ctx.card.add();
+  const withoutTap = await ctx.refusalOf(ctx.client.vault.reveal({ account: added.account }));
+  const revealed = await ctx.reveal(added.account);
+
+  expect({ withoutTap, revealed }).toMatchObject({
+    withoutTap: { code: 'PASSKEY_REQUIRED' },
+    revealed: ctx.card.secret,
+  });
+});
+
+test('it reveals a locked card as its number, expiry and code with the PRF output of a passkey that holds it', async () => {
+  const ctx = await setupTest();
+
+  ctx.card.bind();
+
+  const added = await ctx.card.add();
+
+  await ctx.locked.act.lock(added.account);
+
+  const revealed = await ctx.locked.act.reveal(added.account);
+
+  expect(revealed).toStrictEqual(ctx.card.secret);
+});
+
+test('it reveals [secret removed] for a forgotten card, as for a forgotten password', async () => {
+  const ctx = await setupTest();
+
+  ctx.card.bind();
+
+  const added = await ctx.card.add();
+
+  await ctx.api.vault.forgetEntry(added.account, () => Promise.resolve(true));
+
+  const revealed = await ctx.reveal(added.account);
 
   expect(revealed).toStrictEqual({ password: '[secret removed]' });
 });

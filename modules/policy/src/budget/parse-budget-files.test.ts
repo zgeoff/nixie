@@ -117,8 +117,8 @@ test('it parses a budget whose ID holds the dot of a paid tool name', () => {
   });
 });
 
-test('it refuses a budget ID that starts with the prefix a feature reserves', () => {
-  featureBudgets.add('shelf', { reservedPrefix: 'card-', list: () => [] });
+test('it refuses a budget ID that starts with a prefix a feature reserves, though the feature lists no budget', () => {
+  featureBudgets.reservePrefix('card-');
 
   onTestFinished(() => {
     featureBudgets.clear();

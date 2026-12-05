@@ -2,6 +2,7 @@ import type { BudgetCounts, BudgetPeriod } from '@heynixie/policy/budget';
 import type { Kysely } from 'kysely';
 import { buildBudgetLedgerKey } from '../ledger/build-budget-ledger-key';
 import { readBudgetsInForce } from '../limit/read-budgets-in-force';
+import { readBuiltInBudgets } from '../limit/read-built-in-budgets';
 import { buildBudgetBounds } from '../period/build-budget-bounds';
 import type { BudgetLimit, BudgetsContext, BudgetsTables } from '../types';
 
@@ -26,13 +27,13 @@ export async function readBudgetStatuses(
   context: BudgetsContext,
 ): Promise<readonly BudgetStatus[]> {
   const inForce = await readBudgetsInForce(db);
+  const builtIn = await readBuiltInBudgets(db, context);
 
   const replaced = new Set(inForce.map((budget) => budget.id));
 
   const budgets = [
     ...inForce.map((budget) => ({ budget, source: 'definitions' as const })),
-    ...context
-      .builtIn()
+    ...builtIn
       .filter((budget) => !replaced.has(budget.id))
       .map((budget) => ({ budget, source: 'built_in' as const })),
   ].toSorted((left, right) => (left.budget.id < right.budget.id ? -1 : 1));

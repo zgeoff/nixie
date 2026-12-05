@@ -114,7 +114,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   fillPhoneLists(inputs.config);
   fillMailLists(inputs.config);
   fillVaultLists(inputs.config);
-  fillWalletLists();
+  fillWalletLists(inputs.config);
   fillCodingVocabulary();
 
   const cleanup = buildCleanup();

@@ -1,4 +1,3 @@
-// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { APIContext, ChallengeFor } from '@heynixie/api';
 import {
   apiImplementer,
@@ -8,6 +7,8 @@ import {
   requireCaller,
   throwAdminRefusal,
 } from '@heynixie/api';
+// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
+import { removedSecretText } from '@heynixie/credentials';
 import { cardSecretSchema } from '../card/card-secret-schema';
 import type { VaultService } from '../vault-service';
 import { formatMonthlyBudget } from './format-monthly-budget';
@@ -300,7 +301,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         throw options.errors.NO_COPY();
       }
 
-      return result.entryKind === 'card'
+      // a forgotten card reveals the removed text, which holds no card to parse
+      return result.entryKind === 'card' && result.password !== removedSecretText
         ? cardSecretSchema.parse(JSON.parse(result.password))
         : { password: result.password };
     }),

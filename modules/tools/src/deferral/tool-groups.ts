@@ -28,11 +28,6 @@ const leading: readonly ToolGroup[] = [
     buildText: () => 'your accounts in the vault, to sign in to without seeing a password.',
   },
   {
-    id: 'wallet',
-    names: ['wallet.'],
-    buildText: () => 'your payment cards in the vault, to see their budgets and purchases.',
-  },
-  {
     id: 'google',
     names: ['gmail.', 'calendar.', 'drive.'],
     buildText: (ownerName) => `${ownerName}'s Gmail, Calendar and Drive.`,

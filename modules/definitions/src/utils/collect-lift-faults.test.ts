@@ -3,9 +3,14 @@ import { featureBudgets } from '@heynixie/policy/budget';
 import { collectLiftFaults } from './collect-lift-faults';
 
 function setupTest() {
+  featureBudgets.reservePrefix('card-');
+
   featureBudgets.add('shelf', {
-    reservedPrefix: 'card-',
     list: () => [{ id: 'card-x1', counts: 'spend', limitMicros: 65_000_000, period: 'month' }],
+    read: () =>
+      Promise.resolve([
+        { id: 'card-x1', counts: 'spend', limitMicros: 65_000_000, period: 'month' },
+      ]),
   });
 
   onTestFinished(() => {
@@ -30,4 +35,16 @@ test('it leaves a lift of any other budget to the seed', () => {
   const faults = collectLiftFaults([{ lift: { perAction: 10, budget: 'shopping-month' } }, {}]);
 
   expect(faults).toStrictEqual([]);
+});
+
+test('it names a lift of a reserved budget while no feature lists any', () => {
+  featureBudgets.reservePrefix('card-');
+
+  onTestFinished(() => {
+    featureBudgets.clear();
+  });
+
+  const faults = collectLiftFaults([{ lift: { perAction: 10, budget: 'card-missing' } }]);
+
+  expect(faults).toStrictEqual(['rules.1.lift.budget: no budget card-missing exists']);
 });

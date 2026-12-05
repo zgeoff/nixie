@@ -1,3 +1,4 @@
+import { featureToolGroups } from './feature-tool-groups';
 import { findServerOfTool } from './find-server-of-tool';
 import { findToolGroup } from './find-tool-group';
 import { pickServerDescription } from './pick-server-description';
@@ -47,5 +48,10 @@ export function collectToolGroupLines(
         ];
   });
 
-  return [...collectFixed(toolGroups.leading), ...servers, ...collectFixed(toolGroups.trailing)];
+  return [
+    ...collectFixed(toolGroups.leading),
+    ...collectFixed(featureToolGroups.list()),
+    ...servers,
+    ...collectFixed(toolGroups.trailing),
+  ];
 }

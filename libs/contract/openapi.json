@@ -23352,8 +23352,7 @@
                             "anyOf": [
                               {
                                 "type": "string",
-                                "minLength": 1,
-                                "maxLength": 10
+                                "pattern": "^[A-Z]{3}$"
                               },
                               {
                                 "type": "null"
@@ -49885,8 +49884,7 @@
                                             "anyOf": [
                                               {
                                                 "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 10
+                                                "pattern": "^[A-Z]{3}$"
                                               },
                                               {
                                                 "type": "null"
@@ -50721,8 +50719,7 @@
                                             "anyOf": [
                                               {
                                                 "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 10
+                                                "pattern": "^[A-Z]{3}$"
                                               },
                                               {
                                                 "type": "null"

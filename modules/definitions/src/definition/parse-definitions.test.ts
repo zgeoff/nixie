@@ -680,9 +680,14 @@ test.each([
 });
 
 test('it parses a lift that names a budget a feature keeps, once the feature lists it', () => {
+  featureBudgets.reservePrefix('card-');
+
   featureBudgets.add('shelf', {
-    reservedPrefix: 'card-',
     list: () => [{ id: 'card-x1', counts: 'spend', limitMicros: 65_000_000, period: 'month' }],
+    read: () =>
+      Promise.resolve([
+        { id: 'card-x1', counts: 'spend', limitMicros: 65_000_000, period: 'month' },
+      ]),
   });
 
   onTestFinished(() => {
@@ -708,8 +713,8 @@ test('it parses a lift that names a budget a feature keeps, once the feature lis
   expect(parsed.rules).toMatchObject([{ rule: { lift: { perAction: 20, budget: 'card-x1' } } }]);
 });
 
-test('it refuses a lift that names a budget a feature does not list', () => {
-  featureBudgets.add('shelf', { reservedPrefix: 'card-', list: () => [] });
+test('it parses a rule whose lift names a budget a feature no longer lists, with no lift', () => {
+  featureBudgets.reservePrefix('card-');
 
   onTestFinished(() => {
     featureBudgets.clear();
@@ -721,20 +726,17 @@ test('it refuses a lift that names a budget a feature does not list', () => {
     [
       'rules/shop.yaml',
       new TextEncoder().encode(
-        'allow-x:\n  outcome: allow\n  lift: { perAction: 20, budget: card-x1 }\n',
+        'allow-x:\n  outcome: allow\n  tools: [shop.order]\n  lift: { perAction: 20, budget: card-x1 }\n',
       ),
     ],
   ]);
 
-  expect(() =>
-    parseDefinitions(
-      { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-      buildTestTaskSeed(),
-    ),
-  ).toThrowWithMessage(
-    Error,
-    'rules/shop.yaml: allow-x.lift.budget: the definitions have no budget card-x1',
+  const parsed = parseDefinitions(
+    { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+    buildTestTaskSeed(),
   );
+
+  expect(parsed.rules.map((entry) => entry.rule.lift)).toStrictEqual([undefined]);
 });
 
 test('it reads the section that a feature adds from its format', () => {

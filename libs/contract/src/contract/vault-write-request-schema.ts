@@ -31,12 +31,21 @@ const vaultPasswordAddSchema = z.object({
   isAssistantOwned: z.boolean(),
 });
 
+// An ISO 4217 code in capitals, such as AUD, which the runtime knows
+const currencySchema = z
+  .string()
+  .regex(/^[A-Z]{3}$/u)
+  .refine(
+    (code) => Intl.supportedValuesOf('currency').includes(code),
+    'a currency is an ISO 4217 code, such as AUD',
+  );
+
 // A card has no origins, no username and no password, as the wallet design sets out. The vault
 // refuses it while nixie has no wallet.
 const vaultCardAddSchema = z.object({
   kind: z.literal('card'),
   label: labelSchema,
-  currency: z.string().min(1).max(10).nullable().optional(),
+  currency: currencySchema.nullable().optional(),
   secret: z.object({
     number: z.string().min(1).max(64),
     expiry: z.string().min(1).max(16),

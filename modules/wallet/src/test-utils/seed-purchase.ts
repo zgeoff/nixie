@@ -9,6 +9,9 @@ export interface SeededPurchase {
   readonly repeats: 'monthly' | 'yearly' | null;
   readonly approval: string;
 
+  // the fingerprint of the card that paid
+  readonly card: string;
+
   // USD micros
   readonly chargedMicros: number;
 }
@@ -18,6 +21,7 @@ const defaults = {
   item: 'one font licence',
   repeats: null,
   approval: 'lift',
+  card: 'fingerprint-of-a-card',
   chargedMicros: 8_980_000,
 } as const satisfies SeededPurchase;
 
@@ -44,7 +48,7 @@ export async function seedPurchase(
         rate: '1.09 on 2026-12-04',
         merchant: 'fonts.example.com',
         approval: fields.approval,
-        card: 'fingerprint-of-a-card',
+        card: fields.card,
         repeats: fields.repeats,
       }),
       erasable: { item: fields.item },

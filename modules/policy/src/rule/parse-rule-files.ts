@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { featureBudgets } from '../budget/feature-budgets';
 import type { BudgetDefinition } from '../budget/parse-budget-files';
 import { checkCondition } from '../condition/check-condition';
 import type { ConditionSource } from '../condition/types';
@@ -120,7 +121,14 @@ function parseRuleFile(
     status: 'parsed',
     rules: Object.entries(result.data)
       .filter(([id]) => !stripped.skippedIDs.has(id))
-      .map(([id, body]) => ({ path, rule: toRuleForm({ id, ...body }) })),
+      .map(([id, body]) => {
+        const { lift, ...rest } = body;
+
+        return {
+          path,
+          rule: toRuleForm({ id, ...(isFeatureBudgetGone(lift, budgets) ? rest : body) }),
+        };
+      }),
     warnings: stripped.warnings,
   };
 }
@@ -201,6 +209,10 @@ function collectLiftProblems(
 
   const budget = budgets.get(lift.budget);
 
+  if (isFeatureBudgetGone(lift, budgets)) {
+    return [];
+  }
+
   if (budget === undefined) {
     return [
       { path, reason: `${ruleID}.lift.budget: the definitions have no budget ${lift.budget}` },
@@ -215,6 +227,20 @@ function collectLiftProblems(
           reason: `${ruleID}.lift.budget: the budget ${lift.budget} counts ${budget.counts}, and a lift needs a budget that counts spend`,
         },
       ];
+}
+
+// A lift of a budget that a feature keeps for its items, when the feature lists none of that name
+// now, such as the budget of an item the user forgot. The rule keeps no lift, so a spend that it
+// covers asks.
+function isFeatureBudgetGone(
+  lift: { readonly budget: string } | undefined,
+  budgets: ReadonlyMap<string, BudgetDefinition>,
+): boolean {
+  return (
+    lift !== undefined &&
+    !budgets.has(lift.budget) &&
+    featureBudgets.listReservedPrefixes().some((prefix) => lift.budget.startsWith(prefix))
+  );
 }
 
 // A fault of a condition is a problem of the rule's file, with the fault code and its detail.

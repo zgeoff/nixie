@@ -37,10 +37,10 @@ projection keeps the newest limit of each budget.
 
 The wallet fills the core list of
 [budgets that features fill](../policy/budgets.md#budgets-that-features-fill) with one budget for
-each card that the vault still holds. Core reads that list without waiting, so the wallet keeps the
-list it last read, and reads it again at its start and after a card is added, changed or forgotten.
-A new card gets a budget of 65 USD a month and no lifting rule, so it lifts nothing until the user
-adds a rule.
+each card that the vault still holds. The rule parser reads that list without waiting, so the wallet
+keeps the list it last read, and reads it again at its start and after a card is added, changed or
+forgotten. The ledger reads each card's limit from the database at each charge. A new card gets a
+budget of 65 USD a month and no lifting rule, so it lifts nothing until the user adds a rule.
 
 ## The purchase records
 

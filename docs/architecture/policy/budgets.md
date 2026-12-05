@@ -38,18 +38,23 @@ Monday and a month on the first. The refusal text and the client show the next s
 ## Budgets that features fill
 
 A feature that keeps a budget for each of its items, such as the wallet for each card, fills a core
-list of budgets. The list holds a source for each feature that is on, which gives the budgets that
-exist now and the prefix that only the feature's budgets start with. The server empties the list
-when it starts, and each feature adds its source when its part starts and removes only its own
-source when the server stops.
+list of budgets. The list holds a source for each feature that is on. A source gives the budgets
+that exist now, both as the list it last read and as a read through the caller's own database
+handle. The server empties the list when it starts and reserves the start of the feature's budget
+IDs, such as `card-`, whether the feature is on or not. Each feature adds its source when its part
+starts and removes only its own source when the server stops.
 
 - The rule parser reads the list beside the budgets that the definition files define, so a lift that
-  names a feature's budget parses once the budget exists, and is refused before.
+  names a feature's budget parses once the budget exists.
+- A lift that names a budget with a reserved prefix that no source lists, such as the budget of a
+  forgotten card, loses its lift when the definitions load, so the rule stays and a spend that it
+  covers asks.
 - A mandate and an edited proposed rule are refused when a lift names a budget that has a reserved
-  prefix and is not on the list.
-- The ledger takes the limit and the period of such a budget from the list, as it takes a paid
-  tool's built-in budget from its own list. A budget that leaves the list, such as the budget of a
-  forgotten card, is unknown to the ledger, so a lift that names it never charges and the call asks.
+  prefix and is not on the list, also while the feature is off.
+- The ledger reads a feature's budgets through the handle of the charge or the read that needs them,
+  so a charge right after a change to a limit takes the new limit. It takes the limit and the period
+  from them as it takes a paid tool's built-in budget from its own list. A budget that has left the
+  list is unknown to the ledger, so a lift that names it never charges.
 
 ## Budgets in force
 
