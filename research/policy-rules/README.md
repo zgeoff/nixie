@@ -1,9 +1,10 @@
 # Spike: the rule engine, the snapshot hash and the prompt scenarios
 
 This spike prototypes the policy decision point from the
-[policy design](../../docs/design/platform/policy/decision-point.md) in TypeScript, with no
-dependency. It runs the prototype over sample tool calls, reordered definitions, rule edits and
-scripted scenarios, against decisions [0004](../../docs/decisions/0004-rule-engine.md) and
+[policy design](https://github.com/zgeoff/nixie/blob/3b573d76f7d4dac0a71fe966b4e6e18674d2320c/docs/design/platform/policy/decision-point.md)
+in TypeScript, with no dependency. It runs the prototype over sample tool calls, reordered
+definitions, rule edits and scripted scenarios, against decisions
+[0004](../../docs/decisions/0004-rule-engine.md) and
 [0005](../../docs/decisions/0005-untrusted-conversation.md).
 
 ## Question

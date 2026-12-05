@@ -4,11 +4,11 @@
   [0008](../../../decisions/0008-memory-write-review.md)
 
 nixie has one approval system for every kind of proposal: one record, one answer path, and one place
-for rules. When the [decision point](decision-point.md) asks, or the memory gate sends a write to
-review, the tool creates a proposal and returns without running the action or applying the write.
-You answer a proposal with a checked action in the client, never with a chat message or a spoken
-"yes". An approval holds the hash of one exact action and is used once. Proposals that wait for you
-gather on the approval digest. Policy owns the data and the rules here;
+for rules. When the [decision point](../../../architecture/policy/decision-point.md) asks, or the
+memory gate sends a write to review, the tool creates a proposal and returns without running the
+action or applying the write. You answer a proposal with a checked action in the client, never with
+a chat message or a spoken "yes". An approval holds the hash of one exact action and is used once.
+Proposals that wait for you gather on the approval digest. Policy owns the data and the rules here;
 [the client](../../../architecture/channels/client.md#approvals) shows cards and the approval
 digest, and [notices](../../../architecture/channels/notices.md) owns push.
 
@@ -45,8 +45,8 @@ decides a write that no rule matches, as the
 [memory writes on rules](../../../architecture/memory/writes.md#rules-on-memory-writes) covers. A
 memory proposal carries its operation (a remember or edit, a retirement or a pin), its quote, and
 the exact item and version it targets. Its review reason is not one of the
-[prompt causes](decision-point.md#prompt-causes), so memory review counts stay apart from policy
-prompts.
+[prompt causes](../../../architecture/policy/decision-point.md#asks), so memory review counts stay
+apart from policy prompts.
 
 nixie hashes the operation with SHA-256 as canonical text, with sorted keys and no whitespace. The
 hash covers the tool, its input, every destination, and the deadline, the expected URL and the
@@ -143,7 +143,8 @@ client cannot add one:
   `memory_write` that loosens the write gate.
 
 A direct request that your own message consents to runs with no proposal, through the consent check
-in the [decision point](decision-point.md#consent), and gets an ordinary decision record.
+in the [decision point](../../../architecture/policy/decision-point.md#consent), and gets an
+ordinary decision record.
 
 ## The approval digest
 

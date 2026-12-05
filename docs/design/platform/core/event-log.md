@@ -25,14 +25,14 @@ Every record carries one envelope, and its payload depends on its kind.
 | Parent            | The record that caused it, such as the tool call behind a worker's records  |
 | Source of content | Your words, your own data, or untrusted content                             |
 | Decision          | Rule ID, outcome, deciding stage, and auto-mode's reason and inputs         |
-| Prompt cause      | One of the 6 prompt causes, on every record that prompts you                |
+| Prompt cause      | The prompt cause, on every record that prompts you                          |
 | Definitions       | The snapshot hash in force, and the persona and job versions the task pins  |
 | Approval          | Proposal ID, approval ID and action hash                                    |
 | Payload           | The kind's own data, with erasable fields encrypted                         |
 
 The source of content sits on every tool result. The first build stores it without acting on it, so
-taint per job run is a later policy change, as
-[the decision point](../policy/decision-point.md#taint-in-the-first-build) describes.
+taint per job run is a later policy change, which
+[taint per task run](https://linear.app/zgeoff/issue/GEO-2708) holds.
 
 The log keeps the delegation chain. A worker's records point at the tool call that started it
 through the parent field. A started task's creation record names the task that started it and the

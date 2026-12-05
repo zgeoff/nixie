@@ -1,13 +1,13 @@
 # Spike results: the rule engine, the snapshot hash and the prompt scenarios
 
 This spike prototypes the policy decision point from the
-[policy design](../../docs/design/platform/policy/decision-point.md) in TypeScript, with no
-dependency, and runs it over sample tool calls, reordered definitions, rule edits and scripted
-scenarios. Every sample call got exactly one decision, and none changed under 200 rule orders. The
-snapshot hash stayed the same across 1,000 equivalent reorderings and moved on each of 18 real
-changes. The widening check classified 26 of 27 rule edits correctly and erred only towards
-"widens". The scripted scenarios raised 15 prompts against the starter rule set, none of them from a
-direct request or a repeat.
+[policy design](https://github.com/zgeoff/nixie/blob/3b573d76f7d4dac0a71fe966b4e6e18674d2320c/docs/design/platform/policy/decision-point.md)
+in TypeScript, with no dependency, and runs it over sample tool calls, reordered definitions, rule
+edits and scripted scenarios. Every sample call got exactly one decision, and none changed under 200
+rule orders. The snapshot hash stayed the same across 1,000 equivalent reorderings and moved on each
+of 18 real changes. The widening check classified 26 of 27 rule edits correctly and erred only
+towards "widens". The scripted scenarios raised 15 prompts against the starter rule set, none of
+them from a direct request or a repeat.
 
 ## Questions
 
@@ -20,7 +20,7 @@ direct request or a repeat.
    narrowing?
 4. How many prompts do scripted scenarios raise against the starter rule set with auto-mode off, and
    from which of the
-   [prompt causes](../../docs/design/platform/policy/decision-point.md#prompt-causes)?
+   [prompt causes](https://github.com/zgeoff/nixie/blob/3b573d76f7d4dac0a71fe966b4e6e18674d2320c/docs/design/platform/policy/decision-point.md#prompt-causes)?
 
 ## Setup
 
@@ -200,8 +200,8 @@ the design intends:
   accepted proposal added a rule; the proposal appeared after the third approval. One more came from
   a job that a task created with no request from the owner.
 - **An owner's ask rule, 1.** A permanent delete. It fits none of the other 5
-  [prompt causes](../../docs/design/platform/policy/decision-point.md#prompt-causes); the script
-  records it under the sixth, your own ask rule.
+  [prompt causes](https://github.com/zgeoff/nixie/blob/3b573d76f7d4dac0a71fe966b4e6e18674d2320c/docs/design/platform/policy/decision-point.md#prompt-causes);
+  the script records it under the sixth, your own ask rule.
 
 A job the owner asked for in the conversation ran with no prompt through consent, both a morning
 summary and a job that replies to email.

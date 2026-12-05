@@ -90,8 +90,8 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
 
 ### Policy
 
-- [The decision point](architecture/policy/decision-point.md) — the stages, the fixed read-only
-  rule, effect declarations and the test rule
+- [The decision point](architecture/policy/decision-point.md) — the stages, destinations, consent,
+  effect declarations, the decision record and the code rules
 - [Rules](architecture/policy/rules.md) — the rule format, matching, evaluation, rendering and the
   widening check
 - [Rule conditions](architecture/policy/rule-conditions.md) — the CEL subset, its check, evaluation
@@ -246,11 +246,8 @@ rests on.
 
 ### Policy
 
-- [Policy design index](design/platform/policy/README.md) — the 4 policy docs and the spike behind
+- [Policy design index](design/platform/policy/README.md) — the 2 policy docs and the spike behind
   them
-- [The policy decision point](design/platform/policy/decision-point.md) — the pipeline, effects, the
-  always-ask set, destination limits and consent, taint in the first build, auto-mode and prompt
-  causes
 - [Proposals and approvals](design/platform/policy/approvals.md) — the proposal and its action hash,
   risk classes, the approval record, one-tap "always allow" and the approval digest
 - [Budgets, lifts and the spending stop](design/platform/policy/budgets.md) — budgets, lifting

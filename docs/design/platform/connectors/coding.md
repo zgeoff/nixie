@@ -15,8 +15,8 @@ The code tool takes a program, its language and the files it reads, and returns 
 output and the files the program wrote. It declares the `code_run` effect, and its result is outside
 content. Every code run, from the conversation, a task or a worker, gets a fresh imp from the code
 image, with egress `none`, no grants and no tool route, destroyed when the call returns. The tool
-runs on the host, so [the decision point](../policy/decision-point.md) decides every code run, and
-the [event log](../core/event-log.md) holds the decision.
+runs on the host, so [the decision point](../../../architecture/policy/decision-point.md) decides
+every code run, and the [event log](../core/event-log.md) holds the decision.
 
 A code run has fixed limits: 60 s of wall time, 512 MiB of memory, 1 MiB of output per stream, 20
 MiB of files out and 1 vCPU. They bound each code run, and the output limits bound how far the

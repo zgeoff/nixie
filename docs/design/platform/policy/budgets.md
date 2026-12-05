@@ -34,9 +34,9 @@ per month at these merchants". It lifts the always-ask set for the calls it matc
 bounds:
 
 - **The bounds are a budget.** A lift holds a per-action cap and a budget ID, and stage 4 of the
-  [decision point](decision-point.md#the-pipeline) passes a call only when its amount is at most the
-  cap and the budget has room. A lift with no budget is invalid, so "spend freely" cannot be
-  written.
+  [decision point](../../../architecture/policy/decision-point.md#the-stages) passes a call only
+  when its amount is at most the cap and the budget has room. A lift with no budget is invalid, so
+  "spend freely" cannot be written.
 - **The first build ships lifts for `spend`.** A lift on `policy_widen` or `budget_raise` counts
   occurrences per period, such as "nixie may add 2 allow rules a week for read-only tools", and gets
   its form when you first ask for one. A lift can never create another lift.

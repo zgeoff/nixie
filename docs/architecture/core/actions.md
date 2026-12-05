@@ -156,7 +156,9 @@ never runs.
 ## Policy before each attempt
 
 An attempt decides the call again before it starts, from the stored call, against the rules in force
-now and at the attempt's time. This is the same decision point the call went through, and the
+now and at the attempt's time. A stored call that nixie can no longer read, such as one from before
+the record kept its inputs or one whose erasable fields a forget removed, goes ahead with no second
+decision. This is the same decision point the call went through, and the
 [policy docs](../policy/decision-point.md) cover it.
 
 - A deny fails the action with `rule_denied` and names the rule.
