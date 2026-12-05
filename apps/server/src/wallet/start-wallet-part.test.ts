@@ -1,19 +1,29 @@
 import { expect, test } from 'bun:test';
 import { buildTestClient, createTestAuthenticator } from '@heynixie/api/test-utils';
+import { chargeBudgetsInTransaction } from '@heynixie/budgets';
+import { systemClock } from '@heynixie/clock';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { featureBudgets } from '@heynixie/policy/budget';
+import { readEntryFacts } from '@heynixie/vault/test-utils';
+import { createCardBudgets } from '@heynixie/wallet';
+import { seedPurchase } from '@heynixie/wallet/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { readDeploymentConfig } from '../deployment/read-deployment-config';
 import { createTestClient } from '../test-utils/create-test-client';
 import { runHostCommand } from '../test-utils/run-host-command';
 import { sendClientMessage } from '../test-utils/send-client-message';
+import { startDataLog } from '../test-utils/start-data-log';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 async function setupTest(extraConfig: readonly string[]) {
   const origin = 'https://nixie.example.org';
 
-  const nixie = await startInProcessNixie({ extraConfig });
-  const api = await createTestClient(nixie);
+  const first = await startInProcessNixie({ extraConfig });
+  const api = await createTestClient(first);
 
+  // the nixie that serves the tool calls, which a restart replaces
+  const running = { nixie: first, api };
   const client = buildTestClient(api.url, api.token, origin);
 
   const authenticator = await createTestAuthenticator();
@@ -37,7 +47,7 @@ async function setupTest(extraConfig: readonly string[]) {
     sign,
     card,
     registerPasskey: async () => {
-      const issued = await runHostCommand(nixie.configPath, ['passkey-code']);
+      const issued = await runHostCommand(first.configPath, ['passkey-code']);
 
       const code = issued.stdout.split('\n')[0] ?? '';
 
@@ -55,11 +65,11 @@ async function setupTest(extraConfig: readonly string[]) {
       });
     },
     callTool: async (name: string, input: Record<string, unknown>) => {
-      nixie.guest.addReplies({ toolUse: { name, input } }, { text: 'Done.' });
+      running.nixie.guest.addReplies({ toolUse: { name, input } }, { text: 'Done.' });
 
-      await sendClientMessage(api.client, { text: `Please run ${name}.` }, 'Done.');
+      await sendClientMessage(running.api.client, { text: `Please run ${name}.` }, 'Done.');
 
-      const result = nixie.toolResults.at(-1);
+      const result = running.nixie.toolResults.at(-1);
 
       invariant(result);
 
@@ -71,14 +81,88 @@ async function setupTest(extraConfig: readonly string[]) {
     // each file of the data folder whose raw bytes hold the text, and the server's log when a line
     // of it does
     readClearPlaces: async (text: string) => {
-      const files = await nixie.readDataFiles();
+      const files = await running.nixie.readDataFiles();
 
-      const events = nixie.readLogEvents().map((event) => JSON.stringify(event));
+      const events = running.nixie.readLogEvents().map((event) => JSON.stringify(event));
 
       return [
         ...files.filter((file) => file.text.includes(text)).map((file) => file.name),
         ...(events.some((line) => line.includes(text)) ? ['server log'] : []),
       ];
+    },
+
+    // Stops nixie, then writes a lift's charge of 12 US dollars to the card's budget, the purchase
+    // that the lift paid and a purchase of 20.50 US dollars that the user approved, and starts
+    // nixie again. No tool writes a purchase until the wallet pays.
+    seed: {
+      cardSpend: async (account: string) => {
+        running.nixie.signalStop();
+
+        await running.nixie.waitForExit();
+
+        const deployment = await readDeploymentConfig(running.nixie.configPath);
+
+        const data = await startDataLog({
+          dataDir: running.nixie.dataDir,
+          deploymentKey: running.nixie.deploymentKey,
+          clock: systemClock,
+        });
+
+        const cardBudgets = createCardBudgets(data.writer.db);
+
+        await cardBudgets.refresh();
+
+        featureBudgets.add('wallet', cardBudgets.source);
+
+        try {
+          const budgets = {
+            log: data.context.log,
+            clock: systemClock,
+            zone: deployment.config.time.default_zone,
+            definitions: data.context.definitions,
+            builtIn: () => [],
+          };
+
+          const charged = await withWriteTransaction(data.writer, (tx) =>
+            chargeBudgetsInTransaction(tx, budgets, {
+              budgetIDs: [`card-${account}`],
+              amountMicros: 12_000_000,
+              for: { kind: 'action', id: 'action-lk7m2x9c4b' },
+            }),
+          );
+
+          invariant('chargeIDs' in charged, 'the card budget has room for the seeded charge');
+
+          const facts = await readEntryFacts(data.writer.db, account);
+
+          invariant(facts?.fingerprint, 'the card entry keeps its fingerprint');
+
+          await seedPurchase(data.context, {
+            purchase: 'lk7m2x9c4b',
+            approval: 'lift',
+            card: facts.fingerprint,
+            chargedMicros: 12_000_000,
+          });
+
+          await seedPurchase(data.context, {
+            purchase: 'ap5r8t1w6q',
+            item: 'one year of a seed catalogue',
+            approval: 'approval-ap5r8t1w6q',
+            card: facts.fingerprint,
+            chargedMicros: 20_500_000,
+          });
+        } finally {
+          featureBudgets.remove('wallet', cardBudgets.source);
+
+          await data.writer.stop();
+        }
+
+        const again = running.nixie.startAgain();
+
+        running.api = await createTestClient(again, { token: api.token });
+
+        running.nixie = again;
+      },
     },
   };
 }
@@ -206,7 +290,7 @@ test('it takes a mandate whose lift names the budget of a card, and refuses one 
   expect(known.mandateID).toStrictEqual(expect.any(String));
 });
 
-test('it shows wallet.read the lift of an approved mandate that names the budget of a card', async () => {
+test('it shows wallet.read what lifts and approvals spent on a card, and the lift of an approved mandate that names its budget', async () => {
   const ctx = await setupTest(['vault: {}', 'wallet: {}']);
 
   await ctx.registerPasskey();
@@ -241,11 +325,51 @@ test('it shows wallet.read the lift of an approved mandate that names the budget
     clientActionID: crypto.randomUUID(),
   });
 
+  await ctx.seed.cardSpend(added.account);
+
   const read = await ctx.callTool('wallet.read', {});
 
-  expect(read?.['lifts']).toStrictEqual([
-    { card: added.account, merchants: ['fonts.example.com'], perAction: '10.00 USD' },
-  ]);
+  expect(read).toStrictEqual({
+    cards: [
+      {
+        card: added.account,
+        label: ctx.card.label,
+        group: 'default',
+        isLocked: false,
+        month: {
+          liftBudget: '65.00 USD',
+          liftSpent: '12.00 USD',
+          left: '53.00 USD',
+          approvedSpent: '20.50 USD',
+        },
+      },
+    ],
+    lifts: [{ card: added.account, merchants: ['fonts.example.com'], perAction: '10.00 USD' }],
+    purchases: [
+      {
+        purchase: 'ap5r8t1w6q',
+        at: expect.any(String),
+        merchant: 'fonts.example.com',
+        amount: '8.00 EUR',
+        charged: '20.50 USD',
+        item: 'one year of a seed catalogue',
+        approval: 'owner',
+        repeats: null,
+      },
+      {
+        purchase: 'lk7m2x9c4b',
+        at: expect.any(String),
+        merchant: 'fonts.example.com',
+        amount: '8.00 EUR',
+        charged: '12.00 USD',
+        item: 'one font licence',
+        approval: 'lift',
+        repeats: null,
+      },
+    ],
+    subscriptions: [],
+    next: null,
+  });
 });
 
 test('it drops the budget of a forgotten card, so no lift names it', async () => {
