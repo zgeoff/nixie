@@ -1,8 +1,9 @@
 import type { Transaction } from 'kysely';
-import type { JSONObject, Log, LogRecord, LogTables, RecordInput } from '../types';
+import type { JSONObject, Log, LogRecord, LogTables, RecordInput, RecordKind } from '../types';
 import { applyProjections } from './apply-projections';
 import { buildEnvelopeRecord } from './build-envelope-record';
 import { createRecordKey } from './create-record-key';
+import { decisionSchema } from './decision-schema';
 import { encodeAttachment } from './encode-attachment';
 import { encodeErasable } from './encode-erasable';
 import { MissingDefinitionsError } from './missing-definitions-error';
@@ -17,27 +18,17 @@ export async function writeRecordsInTransaction(
 ): Promise<readonly LogRecord[]> {
   for (const input of inputs) {
     requireDefinitions(input);
+    requireReadableDecision(input);
   }
 
   const sealed = await Promise.all(inputs.map((input) => encodeErasableFields(log, input)));
 
   const records: LogRecord[] = [];
-  const pending = pendingRecords.read(tx);
 
   for (const [index, input] of inputs.entries()) {
-    // Counted before the insert, so a caller that catches a later failure and commits the records
-    // before it still wakes the subscribers. A miscount only wakes them once for nothing.
-    if (pending !== undefined) {
-      pending.count += 1;
-    }
-
     const record = await writeRecord(tx, log, { input, sealed: sealed[index] ?? null });
 
     records.push(record);
-
-    for (const topic of getRecordTopics(log.writer, record.kind)) {
-      pendingTopics.read(tx)?.add(topic);
-    }
   }
 
   return records;
@@ -49,6 +40,14 @@ function requireDefinitions(input: RecordInput): void {
 
   if (typeof hash !== 'string' || hash.length === 0) {
     throw new MissingDefinitionsError(input.kind);
+  }
+}
+
+// Every read of a record parses its decision, so a decision that fails the parse, such as one
+// naming an unregistered context, is refused before its append-only row can land.
+function requireReadableDecision(input: RecordInput): void {
+  if (input.decision !== undefined) {
+    decisionSchema.parse(input.decision);
   }
 }
 
@@ -97,6 +96,10 @@ async function writeRecord(
     .returningAll()
     .executeTakeFirstOrThrow();
 
+  // Marked once the row is in, so a caller that catches a later failure, such as a projection's,
+  // and commits the row still wakes the record subscribers and the live topics.
+  markRecordWritten(tx, log, pending.input.kind);
+
   const record = buildEnvelopeRecord(row);
 
   await writeAttachments(tx, record.sequence, pending.sealed?.attachments ?? []);
@@ -128,6 +131,18 @@ function buildRecordValues(pending: PendingRecord, recordedAt: number) {
     key_id: sealed?.keyID ?? null,
     sealed: sealed?.sealed ?? null,
   };
+}
+
+function markRecordWritten(tx: Transaction<unknown>, log: Log, kind: RecordKind): void {
+  const pending = pendingRecords.read(tx);
+
+  if (pending !== undefined) {
+    pending.count += 1;
+  }
+
+  for (const topic of getRecordTopics(log.writer, kind)) {
+    pendingTopics.read(tx)?.add(topic);
+  }
 }
 
 async function writeAttachments(
