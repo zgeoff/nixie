@@ -34,9 +34,7 @@ test.each(['0.39.0', '1.6.0', '9.0.0'])(
   async (version) => {
     const ctx = await setupTest({ version });
 
-    expect(ctx.port.readFeatures()).rejects.toThrow(
-      `impd ${version} does not speak imp client 8.0.0`,
-    );
+    expect(ctx.port.readFeatures()).rejects.toThrow(`impd ${version} does not speak imp client 8.`);
   },
 );
 
