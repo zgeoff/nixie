@@ -162,7 +162,7 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
 - [The memory view](architecture/memory/view.md) — lists by state, search, the pinned core against
   its budget, each version's provenance and evidence, and changes bound to a version
 - [Memory export](architecture/memory/export.md) — every item with its history in one versioned JSON
-  file, streamed as a checked action and saved where the user picks, and the denied export tool
+  file, streamed as a checked action and saved where the user picks, with no model tool for it
 - [Moments](architecture/memory/moments.md) — kept spans of a thread with a title, a note and
   reflections, the tools that keep and read them a page at a time, the weekly count, and a destroy
   that shreds only the moment's own text

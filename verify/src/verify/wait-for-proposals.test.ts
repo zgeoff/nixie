@@ -93,7 +93,7 @@ test('#waitForProposals keeps waiting while only another tool holds a call', asy
     [{ proposalID: 'p1', tool: 'computer.run' }],
     [
       { proposalID: 'p1', tool: 'computer.run' },
-      { proposalID: 'p2', tool: 'memory.export' },
+      { proposalID: 'p2', tool: 'forget.message' },
     ],
   ];
 
@@ -103,12 +103,12 @@ test('#waitForProposals keeps waiting while only another tool holds a call', asy
 
       return Promise.resolve({ proposals: lists.shift() ?? [] });
     },
-    { tool: 'memory.export', waiting: 'pending', waitMs: 5000 },
+    { tool: 'forget.message', waiting: 'pending', waitMs: 5000 },
     ctx.clock,
   );
 
   expect(ctx.state.reads).toBe(2);
-  expect(listed.proposals).toStrictEqual([{ proposalID: 'p2', tool: 'memory.export' }]);
+  expect(listed.proposals).toStrictEqual([{ proposalID: 'p2', tool: 'forget.message' }]);
 });
 
 test('#waitForProposals returns only the named tool when another tool shares its prefix', async () => {
@@ -118,23 +118,23 @@ test('#waitForProposals returns only the named tool when another tool shares its
     () =>
       Promise.resolve({
         proposals: [
-          { proposalID: 'p1', tool: 'memory.export' },
-          { proposalID: 'p2', tool: 'memory.export_all' },
+          { proposalID: 'p1', tool: 'task.list' },
+          { proposalID: 'p2', tool: 'task.list_runs' },
         ],
       }),
-    { tool: 'memory.export', waiting: 'pending' },
+    { tool: 'task.list', waiting: 'pending' },
     ctx.clock,
   );
 
-  expect(listed.proposals).toStrictEqual([{ proposalID: 'p1', tool: 'memory.export' }]);
+  expect(listed.proposals).toStrictEqual([{ proposalID: 'p1', tool: 'task.list' }]);
 });
 
 test('#waitForProposals returns no call of the named tool when it waits for none', async () => {
   const ctx = setupTest();
 
   const listed = await waitForProposals(
-    () => Promise.resolve({ proposals: [{ proposalID: 'p2', tool: 'memory.export_all' }] }),
-    { tool: 'memory.export', waiting: 'none' },
+    () => Promise.resolve({ proposals: [{ proposalID: 'p2', tool: 'task.list_runs' }] }),
+    { tool: 'task.list', waiting: 'none' },
     ctx.clock,
   );
 

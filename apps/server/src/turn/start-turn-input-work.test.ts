@@ -17,7 +17,7 @@ async function setupTest() {
 
       await writeFile(
         join(definitions, 'rules', 'start.yaml'),
-        'ask-export:\n  outcome: ask\n  tools: [memory.export, worker.run]\n',
+        'ask-time:\n  outcome: ask\n  tools: [time.now, worker.run]\n',
       );
     },
   });
@@ -61,12 +61,12 @@ test('it starts one turn for an approved call, which reads its outcome with the 
   const ctx = await setupTest();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'memory.export', input: {} } },
+    { toolUse: { name: 'time.now', input: {} } },
     { text: 'I asked you first.' },
-    { text: 'It could not export.' },
+    { text: 'It is noon.' },
   );
 
-  await sendClientMessage(ctx.api.client, { text: 'Export my memory.' }, 'I asked you first.');
+  await sendClientMessage(ctx.api.client, { text: 'What time is it?' }, 'I asked you first.');
 
   const listed = await ctx.api.client.approvals.listItems();
 
@@ -80,7 +80,7 @@ test('it starts one turn for an approved call, which reads its outcome with the 
   await waitForCondition(() => ctx.readTurnTexts().length >= 2);
 
   expect(ctx.readTurnTexts()).toStrictEqual([
-    expect.toInclude('Export my memory.'),
+    expect.toInclude('What time is it?'),
     expect.toSatisfy(
       (turn: string) =>
         !turn.includes(`Approved \`${item.proposal.shortID}\``) &&
@@ -89,16 +89,16 @@ test('it starts one turn for an approved call, which reads its outcome with the 
   ]);
 });
 
-test('it runs an approved memory export once, under the approval, and the next turn reads its message', async () => {
+test('it runs an approved time lookup once, under the approval, and the next turn reads its message', async () => {
   const ctx = await setupTest();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'memory.export', input: {} } },
+    { toolUse: { name: 'time.now', input: {} } },
     { text: 'I asked you first.' },
-    { text: 'It could not export.' },
+    { text: 'It is noon.' },
   );
 
-  await sendClientMessage(ctx.api.client, { text: 'Export my memory.' }, 'I asked you first.');
+  await sendClientMessage(ctx.api.client, { text: 'What time is it?' }, 'I asked you first.');
 
   const listed = await ctx.api.client.approvals.listItems();
 
@@ -118,19 +118,19 @@ test('it runs an approved memory export once, under the approval, and the next t
   expect(records.filter((record) => record.kind === 'action.attempt_started')).toHaveLength(1);
   expect(records.filter((record) => record.kind === 'tool_result')).toHaveLength(2);
   expect(turn).toContain('Approved');
-  expect(turn).toContain('Memory exports only from the memory view, which saves the file.');
+  expect(turn).toContain('timeZoneFrom');
 });
 
 test('it refuses a second answer to the approval, and runs nothing more', async () => {
   const ctx = await setupTest();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'memory.export', input: {} } },
+    { toolUse: { name: 'time.now', input: {} } },
     { text: 'I asked you first.' },
-    { text: 'It could not export.' },
+    { text: 'It is noon.' },
   );
 
-  await sendClientMessage(ctx.api.client, { text: 'Export my memory.' }, 'I asked you first.');
+  await sendClientMessage(ctx.api.client, { text: 'What time is it?' }, 'I asked you first.');
 
   const listed = await ctx.api.client.approvals.listItems();
 
@@ -157,14 +157,14 @@ test('it writes no second proposal for the same call while the first still waits
   const ctx = await setupTest();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'memory.export', input: {} } },
+    { toolUse: { name: 'time.now', input: {} } },
     { text: 'I asked you first.' },
-    { toolUse: { name: 'memory.export', input: {} } },
+    { toolUse: { name: 'time.now', input: {} } },
     { text: 'Still waiting.' },
   );
 
-  await sendClientMessage(ctx.api.client, { text: 'Export my memory.' }, 'I asked you first.');
-  await sendClientMessage(ctx.api.client, { text: 'Export it again.' }, 'Still waiting.');
+  await sendClientMessage(ctx.api.client, { text: 'What time is it?' }, 'I asked you first.');
+  await sendClientMessage(ctx.api.client, { text: 'Ask again.' }, 'Still waiting.');
 
   const listed = await ctx.api.client.approvals.listItems();
   const records = await ctx.readThread();

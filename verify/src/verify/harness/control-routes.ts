@@ -120,9 +120,9 @@ export const controlRoutes = {
         })
         .optional(),
 
-      // an export of the memory the model asks for before its reply, which the starter rules hold
-      // for your approval
-      export: z.boolean().optional(),
+      // the event ID of a record of the conversation that the model asks to erase with the forget
+      // tool before its reply, which the starter rules hold for your approval
+      forgetMessage: z.string().min(1).optional(),
 
       // a task the model starts with the task start tool before its reply, and the task's first reply
       task: startedTaskSchema.optional(),
