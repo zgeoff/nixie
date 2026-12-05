@@ -1,6 +1,6 @@
 # Runs the test:model-api lane on a pull request that changes the @anthropic-ai/claude-agent-sdk
 # version, and reports it as the sdk-contract check. The lane runs Claude Haiku through OpenRouter,
-# pinned to the Anthropic provider. The 3 tests in the 2 files that need an imp broker skip, because
+# pinned to the Anthropic provider. The 5 tests in the 3 files that need an imp broker skip, because
 # the job leaves NIXIE_SDK_CONTRACT_BROKER unset, and a person runs them by hand. The job fails when
 # the lane passes with no test run. On any other pull request the job passes without running the
 # lane. On a fork's bump it passes with a warning, because a fork gets no secrets. On a bump with no

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   buildContractEnv,
   collectToolCalls,
+  isBrokerRunEnabled,
   isContractRunEnabled,
   runToolOutputProbe,
 } from '@heynixie/conversation/sdk-contract';
@@ -15,6 +16,11 @@ import invariant from 'tiny-invariant';
 // skipIf takes a boolean and has no in-body skip.
 const isContractRun = isContractRunEnabled(process.env);
 
+// The CLI counts a result near its token limit with the API's count_tokens endpoint, and falls back
+// to a guess of 4 characters a token when the endpoint is missing, as OpenRouter's is. Only
+// Anthropic's own API, which a broker run reaches, counts these 2 results past the limit.
+const isBrokerRun = isBrokerRunEnabled(process.env);
+
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-contract-tool-output-'));
 
@@ -23,7 +29,7 @@ async function setupTest() {
   return { target: { directory, env: buildContractEnv(process.env, directory) } };
 }
 
-test.skipIf(!isContractRun)(
+test.skipIf(!isBrokerRun)(
   'it saves a page result past 50,000 characters to a file under the CLI defaults',
   async () => {
     const ctx = await setupTest();
@@ -120,7 +126,7 @@ test.skipIf(!isContractRun)(
   27_000,
 );
 
-test.skipIf(!isContractRun)(
+test.skipIf(!isBrokerRun)(
   'it passes a filler past the limit in tokens whole with the cut notice after it',
   async () => {
     const ctx = await setupTest();
