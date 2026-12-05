@@ -85,11 +85,15 @@ test('it signs up on the page, and the made password reaches no model request, r
     text: 'Sign up for the garden forum in your browser.',
   });
 
-  await waitFor(async () => {
-    const items = await api.client.approvals.listItems();
+  // The turn opens the browser before it asks to sign up, which took over 5 s on a busy CI runner.
+  await waitFor(
+    async () => {
+      const items = await api.client.approvals.listItems();
 
-    expect(items.items).toHaveLength(1);
-  });
+      expect(items.items).toHaveLength(1);
+    },
+    { timeoutMs: 10_000 },
+  );
 
   await process.request('approveSignIn', null);
 
