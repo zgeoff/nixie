@@ -1,10 +1,16 @@
 import { createShortID } from '@heynixie/db/database';
 import type { Definitions, Log } from '@heynixie/log/records';
-import { writeRecords } from '@heynixie/log/records';
+import {
+  publishRecordWake,
+  queueCommitHook,
+  withWriteTransaction,
+  writeRecords,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import { takeoverEndedCodec } from './takeover-ended-codec';
 import { takeoverStartedCodec } from './takeover-started-codec';
-import type { TakeoverRecords } from './types';
+import type { TakeoverEndedRecord, TakeoverRecords } from './types';
 
 export interface TakeoverRecordsOptions {
   readonly log: Log;
@@ -25,25 +31,48 @@ export function makeTakeoverRecords(options: TakeoverRecordsOptions): TakeoverRe
         },
       ]);
     },
-    writeEnded: async (input) => {
-      await writeRecords(options.log, [
-        {
-          kind: takeoverEndedCodec.kind,
-          definitions: options.definitions(),
-          thread: conversationTaskID,
-          payload: takeoverEndedCodec.encode({
-            shortID: createShortID(),
-            by: input.by,
-            durationSeconds: input.durationSeconds,
-          }),
-          erasable: {
-            origins: [...(input.read?.origins ?? [])],
-            tabs: (input.read?.tabs ?? []).map((open) => ({ tab: open.tab, origin: open.origin })),
-            isRestarted: input.read?.isRestarted ?? false,
-            now: input.read?.now ?? null,
-          },
-        },
-      ]);
+    writeEnded: async (input, onSettle) => {
+      try {
+        await writeEndRecord(options, input, onSettle);
+      } catch (error) {
+        if (onSettle !== undefined) {
+          onSettle();
+          publishRecordWake(options.log.writer);
+        }
+
+        throw error;
+      }
     },
   };
+}
+
+function writeEndRecord(
+  options: TakeoverRecordsOptions,
+  input: TakeoverEndedRecord,
+  onSettle: (() => void) | undefined,
+): Promise<void> {
+  return withWriteTransaction(options.log.writer, async (tx) => {
+    await writeRecordsInTransaction(tx, options.log, [
+      {
+        kind: takeoverEndedCodec.kind,
+        definitions: options.definitions(),
+        thread: conversationTaskID,
+        payload: takeoverEndedCodec.encode({
+          shortID: createShortID(),
+          by: input.by,
+          durationSeconds: input.durationSeconds,
+        }),
+        erasable: {
+          origins: [...(input.read?.origins ?? [])],
+          tabs: (input.read?.tabs ?? []).map((open) => ({ tab: open.tab, origin: open.origin })),
+          isRestarted: input.read?.isRestarted ?? false,
+          now: input.read?.now ?? null,
+        },
+      },
+    ]);
+
+    if (onSettle !== undefined) {
+      queueCommitHook(tx, onSettle);
+    }
+  });
 }

@@ -20,6 +20,7 @@ export type { RecordWake, RecordWakeOptions } from '../../record/start-record-wa
 export { startRecordWake } from '../../record/start-record-wake';
 export { markChanged } from '../../record/mark-changed';
 export { publishChanged } from '../../record/publish-changed';
+export { publishRecordWake } from '../../record/publish-record-wake';
 export type { RecordTopics } from '../../record/register-record-topics';
 export { getRecordTopics, registerRecordTopics } from '../../record/register-record-topics';
 export { subscribeToChanged } from '../../record/subscribe-to-changed';

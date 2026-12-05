@@ -15,6 +15,7 @@ function setupTest(options: SetupOptions = {}) {
   const clock = createFakeClock({ startMs: 1_000_000 });
   const started: string[] = [];
   const ended: TakeoverEndedRecord[] = [];
+  const heldAtCommit: boolean[] = [];
   const calls = Promise.withResolvers<boolean>();
   const releases = { count: 0, closes: 0 };
   const awake = { holds: 0, releases: 0 };
@@ -36,8 +37,10 @@ function setupTest(options: SetupOptions = {}) {
 
         return Promise.resolve();
       },
-      writeEnded: (input) => {
+      writeEnded: (input, onSettle) => {
         ended.push(input);
+        onSettle?.();
+        heldAtCommit.push(takeover.isHeld());
 
         return Promise.resolve();
       },
@@ -73,6 +76,7 @@ function setupTest(options: SetupOptions = {}) {
     takeover,
     started,
     ended,
+    heldAtCommit,
     read,
     releases,
     awake,
@@ -178,6 +182,43 @@ test('it ends a hold for its device, writes what the guest saw and drops the inp
     [{ by: 'user', durationSeconds: 63, read: ctx.read }],
     1,
     false,
+  ]);
+});
+
+test('it reads the hold as over once the end record commits, before the write returns', async () => {
+  const ctx = setupTest();
+
+  await ctx.takeover.start('laptop');
+  await ctx.takeover.end('user', 'laptop');
+
+  expect(ctx.heldAtCommit).toStrictEqual([false]);
+});
+
+test('it ends a hold whose end record writer fails without calling back', async () => {
+  const ctx = setupTest();
+
+  const takeover = makeTakeover({
+    clock: ctx.clock,
+    logger: () => {},
+    idleMs: 30 * 60 * 1000,
+    records: {
+      writeStarted: () => Promise.resolve(),
+      writeEnded: () => Promise.reject(new Error('the log refused the end record')),
+    },
+    waitForCalls: () => Promise.resolve(true),
+    keepAwake: () => () => {},
+    begin: () => Promise.resolve(),
+    finish: () => Promise.resolve(ctx.read),
+  });
+
+  await takeover.start('laptop');
+
+  const result = await takeover.end('user', 'laptop');
+
+  expect([result, takeover.isHeld(), takeover.epoch()]).toStrictEqual([
+    { kind: 'ended', durationSeconds: 0 },
+    false,
+    2,
   ]);
 });
 
