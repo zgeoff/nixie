@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { pauseNixieInTransaction } from '@heynixie/log/pause';
-import { withWriteTransaction } from '@heynixie/log/records';
+import { subscribeToCommits, withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeTaskControl } from '../task/write-task-control';
 import { createTestTaskInState } from '../test-utils/create-test-task-in-state';
@@ -139,6 +139,44 @@ test('it claims nothing when no work is claimable', async () => {
     holder: 'runner-a',
     durationMs: 60_000,
     readCandidate: () => Promise.resolve(null),
+  });
+
+  expect(lease).toBeNull();
+});
+
+test('it commits no write transaction when no work is claimable', async () => {
+  const ctx = await setupTest();
+
+  const commits: string[] = [];
+
+  onTestFinished(subscribeToCommits(ctx.writer, () => commits.push('commit')));
+
+  await claimLease(ctx.context, {
+    kind: 'task',
+    holder: 'runner-a',
+    durationMs: 60_000,
+    readCandidate: () => Promise.resolve(null),
+  });
+
+  expect(commits).toStrictEqual([]);
+});
+
+test('it claims nothing when the work it read is gone once its transaction opens', async () => {
+  const ctx = await setupTest();
+
+  const reads: string[] = [];
+
+  const lease = await claimLease(ctx.context, {
+    kind: 'action',
+    holder: 'runner-a',
+    durationMs: 60_000,
+    readCandidate: () => {
+      reads.push('read');
+
+      const candidate = reads.length === 1 ? { workID: 'work-1', taskID: 'work-1' } : null;
+
+      return Promise.resolve(candidate);
+    },
   });
 
   expect(lease).toBeNull();

@@ -11,14 +11,15 @@ a runner can claim. `modules/tasks` owns the claim path, the claim pools and the
 
 ## The claim path
 
-A claim runs in one write transaction behind the writer epoch check. Inside it, the claim finds the
-next piece of work, then takes its lease with one conditional upsert that succeeds only when the
-lease is free or expired. A successful claim records the holder, the expiry, the writer epoch and a
-generation one higher than the lease's last. SQLite's write lock serializes every claim against
-every other write, so two runners never take the same lease. The claim of a task step records the
-step's start in the same transaction, so a lease never exists without the step it covers. A claim
-that takes back an expired lease on a task with a pause request pauses the task instead, and runs no
-step.
+A claim first looks for work with a plain read, and claims nothing when that read finds none, so an
+idle runner never takes the write lock. When the read finds work, the claim runs in one write
+transaction behind the writer epoch check. Inside it, the claim finds the next piece of work again,
+then takes its lease with one conditional upsert that succeeds only when the lease is free or
+expired. A successful claim records the holder, the expiry, the writer epoch and a generation one
+higher than the lease's last. SQLite's write lock serializes every claim against every other write,
+so two runners never take the same lease. The claim of a task step records the step's start in the
+same transaction, so a lease never exists without the step it covers. A claim that takes back an
+expired lease on a task with a pause request pauses the task instead, and runs no step.
 
 A claim refuses the work of a task that the [task gate](pause.md#the-task-gate) holds: while nixie
 is paused, every task except one on the exemption list, and every task while the spending stop

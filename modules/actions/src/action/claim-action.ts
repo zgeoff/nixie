@@ -26,10 +26,10 @@ export function claimAction(
     kind: 'action',
     holder: options.holder,
     durationMs: options.leaseMs,
-    readCandidate: async (tx, now) => {
+    readCandidate: async (db, now) => {
       const held = options.readHeldToolPrefixes?.() ?? [];
 
-      const row = await tx
+      const row = await db
         .$extendTables<ActionsTables>()
         .selectFrom('actions')
         .leftJoin('leases', (join) =>

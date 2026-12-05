@@ -1,5 +1,5 @@
 import { withWriteTransaction } from '@heynixie/log/records';
-import type { Transaction } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { isGateBarring } from '../gate/is-gate-barring';
 import { readTaskGate } from '../gate/read-task-gate';
 import type { ClaimCandidate, Lease, LeaseKind, TasksContext, TasksTables } from '../types';
@@ -10,7 +10,8 @@ export interface ClaimRequest {
   readonly holder: string;
   readonly durationMs: number;
 
-  readonly readCandidate: (tx: Transaction<unknown>, now: number) => Promise<ClaimCandidate | null>;
+  // reads outside the claim's transaction first, then again inside it
+  readonly readCandidate: (db: Kysely<unknown>, now: number) => Promise<ClaimCandidate | null>;
 
   readonly onClaim?: (tx: Transaction<unknown>, lease: Lease) => Promise<void>;
 }
@@ -21,6 +22,14 @@ export async function claimLease(
 ): Promise<Lease | null> {
   if (NIXIE_TEST_BUILD) {
     await waitAtFaultPoint('claim.before', { kind: request.kind, id: null });
+  }
+
+  // Most claims find no work, and a write transaction takes the write lock, so a read that finds
+  // nothing claims nothing. Work that turns up after the read waits for the next claim.
+  const seen = await request.readCandidate(context.log.writer.db, context.clock.now());
+
+  if (seen === null) {
+    return null;
   }
 
   const lease = await withWriteTransaction(context.log.writer, async (tx) => {

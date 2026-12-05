@@ -372,7 +372,7 @@ test('it claims an action of another tool while a prefix is held', async () => {
   expect(lease?.holder).toBe('runner-a');
 });
 
-test('it reads the held prefixes at the moment of the claim, after the transaction opens', async () => {
+test('it reads the held prefixes again at the moment of the claim, after the transaction opens', async () => {
   const ctx = await setupTest();
   const step = await createTestStep(ctx.context);
 
@@ -396,7 +396,7 @@ test('it reads the held prefixes at the moment of the claim, after the transacti
     },
   });
 
-  expect([lease?.holder, reads.count]).toStrictEqual(['runner-a', 1]);
+  expect([lease?.holder, reads.count]).toStrictEqual(['runner-a', 2]);
 });
 
 test('it claims no action of an exempt task while the spending stop stands', async () => {
