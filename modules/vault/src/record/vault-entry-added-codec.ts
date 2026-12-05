@@ -21,5 +21,12 @@ export const vaultEntryAddedCodec = defineRecordCodec(
     state: z.enum(['pending', 'ready']).exactOptional(),
     labelKeyID: z.string(),
     secretKeyID: z.string(),
+
+    // a card entry's fields: the HMAC of its number, its payment frames, its billing currency and
+    // the name of its spend budget
+    fingerprint: z.string().exactOptional(),
+    frameOrigins: originsSchema.exactOptional(),
+    currency: z.string().nullable().exactOptional(),
+    budget: z.string().exactOptional(),
   }),
 );

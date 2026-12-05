@@ -171,11 +171,14 @@ the only backstop, as [the spending stop](spending-stop.md) sets out.
 ## The display currency
 
 With `display.currency` in the server config, such as `AUD`, the server reads the rate of one US
-dollar in that currency once a day and keeps the last rate it read. `display.rates_url` sets the
-rate source's base URL, which is the Frankfurter API by default. A read that fails or gives no rate
-keeps the last rate, and logs `spend.rate_read_failed`. Until a read gives a rate, `spend.counts`
-carries no display, and the client shows US dollars alone. Counts and limits stay in US dollars, and
-the model never reads a rate or a dollar figure.
+dollar in that currency once a day and keeps the last rate it read. The rate source is the core
+`RateSource` of the budgets module, which reads the rate between any two currencies with the day the
+source dates it, and which the wallet shares. `display.rates_url` sets the source's base URL, which
+is the Frankfurter API by default. A read that fails or gives no rate keeps the last rate, and logs
+`spend.rate_read_failed`. Until a read gives a rate, `spend.counts` carries no display, and the
+client shows US dollars alone. Counts and limits stay in US dollars, and the model never reads a
+rate or a dollar figure. The one exception is [`wallet.read`](../connectors/wallet.md#the-tools),
+which shows the assistant the budgets and purchases of the wallet's own cards in US dollars.
 
 ## What counts where
 

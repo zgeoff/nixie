@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { budgetPeriods } from './budget-file-schema';
 import { budgetFileSchema } from './budget-file-schema';
+import { featureBudgets } from './feature-budgets';
 import { toMicros } from './to-micros';
 
 export type BudgetPeriod = (typeof budgetPeriods)[number];
@@ -45,8 +46,14 @@ export function parseBudgetFiles(files: ReadonlyMap<string, string>): ParsedBudg
 
     for (const entry of parsed.budgets) {
       const seen = byID.get(entry.budget.id);
+      const reserved = findReservedPrefix(entry.budget.id);
 
-      if (seen === undefined) {
+      if (reserved !== undefined) {
+        problems.push({
+          path,
+          reason: `the budget ID ${entry.budget.id} starts with ${reserved}, which a feature keeps for its own budgets`,
+        });
+      } else if (seen === undefined) {
         byID.set(entry.budget.id, entry);
       } else {
         problems.push({
@@ -113,4 +120,8 @@ function formatIssue(issue: z.core.$ZodIssue): string {
   const at = issue.path.map(String).join('.');
 
   return at.length === 0 ? issue.message : `${at}: ${issue.message}`;
+}
+
+function findReservedPrefix(budgetID: string): string | undefined {
+  return featureBudgets.listReservedPrefixes().find((prefix) => budgetID.startsWith(prefix));
 }

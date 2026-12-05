@@ -13,7 +13,7 @@ import { readWrappers } from '../lock/read-wrappers';
 import { readSealedValue } from '../seal/read-sealed-value';
 import { writeKeyMark } from '../seal/write-key-mark';
 import { readEntryByAccount } from '../store/read-entry-by-account';
-import { startTestVault } from '../test-utils';
+import { seedCardEntry, startTestVault } from '../test-utils';
 
 type Client = ReturnType<typeof buildTestClient>;
 
@@ -114,10 +114,41 @@ async function setupTest() {
     },
   };
 
+  const cardSecret = { number: '4929111122223333', expiry: '12/31', code: '58173' };
+
+  const cardFields = {
+    kind: 'card' as const,
+    label: 'travel card of the garden club',
+    currency: 'AUD',
+    secret: cardSecret,
+    frameOrigins: [],
+  };
+
   return {
     api,
     client,
     sign,
+    card: {
+      secret: cardSecret,
+
+      // gives the vault the wallet's side of a card, which no vault test reads a budget from
+      bind: () => {
+        api.vault.bindCards({
+          defaultMonthlyBudgetMicros: 65_000_000,
+          refreshBudgets: () => Promise.resolve(),
+          writeBudgetSet: () => Promise.resolve(),
+          readMonthlyBudgets: () => Promise.resolve(new Map()),
+        });
+      },
+      add: async () =>
+        client.vault.add({
+          ...cardFields,
+          passkey: await sign({
+            kind: 'vault_write',
+            request: { op: 'add', fields: cardFields },
+          }),
+        }),
+    },
     password,
     label,
     addFields,
@@ -144,7 +175,7 @@ async function setupTest() {
       revealPassword: async (account: string, who = first) => {
         const revealed = await act.reveal(account, who);
 
-        return revealed.password;
+        return 'password' in revealed ? revealed.password : revealed.number;
       },
       readMarkIDs: async () => {
         const rows = await sql`select key_id from vault_key_marks`.execute(api.writer.db);
@@ -369,6 +400,9 @@ test('it lists an added entry with its label and no password', async () => {
         origins: ['https://forum.example.org'],
         username: 'sam@example.net',
         state: 'ready',
+        currency: null,
+        frameOrigins: [],
+        monthlyBudget: null,
       },
     ],
     backup: null,
@@ -453,6 +487,50 @@ test('it refuses a card entry in its documented shape while the wallet is off', 
 
   expect(outcome).toMatchObject({ code: 'WALLET_OFF' });
 });
+
+test('it lists a card entry by its kind and label while the wallet is off', async () => {
+  const ctx = await setupTest();
+  const account = await seedCardEntry(ctx.api.vault.context);
+  const listed = await ctx.client.vault.list({});
+
+  expect(listed.entries).toStrictEqual([
+    {
+      account,
+      kind: 'card',
+      label: 'travel card',
+      group: 'household',
+      isLocked: false,
+      isAssistantOwned: false,
+      origins: [],
+      username: null,
+      state: 'ready',
+      currency: null,
+      frameOrigins: [],
+      monthlyBudget: null,
+    },
+  ]);
+});
+
+test.each([
+  ['reveal', (client: Client, account: string) => client.vault.reveal({ account })],
+  [
+    'update',
+    (client: Client, account: string) => client.vault.update({ account, monthlyBudget: '10.00' }),
+  ],
+  ['forget', (client: Client, account: string) => client.vault.forget({ account })],
+  ['lock', (client: Client, account: string) => client.vault.lock({ account })],
+  ['unlock', (client: Client, account: string) => client.vault.unlock({ account })],
+  ['addLockPasskey', (client: Client, account: string) => client.vault.addLockPasskey({ account })],
+])(
+  'it refuses %s on a card entry with FEATURE_OFF while the wallet is off',
+  async (_name, call) => {
+    const ctx = await setupTest();
+    const account = await seedCardEntry(ctx.api.vault.context);
+    const outcome = await ctx.refusalOf(call(ctx.client, account));
+
+    expect(outcome).toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'wallet' } });
+  },
+);
 
 test('it reveals [secret removed] after a forget, and keeps the entry forgotten after a rebuild', async () => {
   const ctx = await setupTest();
@@ -964,7 +1042,7 @@ test('#unlock reveals with no prf and leaves no wrapper', async () => {
     isLocked: row?.is_locked,
     wrappers: await ctx.locked.readWrapperRows(account),
     wrapperKeysHeld: wrapperKeyIDs.some((keyID) => keyIDs.includes(keyID)),
-    revealed: revealed.password,
+    revealed: 'password' in revealed ? revealed.password : revealed.number,
   }).toStrictEqual({ isLocked: 0, wrappers: [], wrapperKeysHeld: false, revealed: ctx.password });
 });
 
@@ -987,6 +1065,9 @@ test('#list shows the label, group, username and origins of a locked entry', asy
       origins: ['https://forum.example.org'],
       username: 'sam@example.net',
       state: 'ready',
+      currency: null,
+      frameOrigins: [],
+      monthlyBudget: null,
     },
   ]);
 });
@@ -1217,6 +1298,49 @@ test('#reveal answers a forgotten locked entry with the removed secret', async (
     account,
     passkey: await ctx.sign({ kind: 'locked_answer', account, op: 'reveal' }),
   });
+
+  expect(revealed).toStrictEqual({ password: '[secret removed]' });
+});
+
+test('it reveals a card as its number, expiry and code after a fresh tap, and refuses with no tap', async () => {
+  const ctx = await setupTest();
+
+  ctx.card.bind();
+
+  const added = await ctx.card.add();
+  const withoutTap = await ctx.refusalOf(ctx.client.vault.reveal({ account: added.account }));
+  const revealed = await ctx.reveal(added.account);
+
+  expect({ withoutTap, revealed }).toMatchObject({
+    withoutTap: { code: 'PASSKEY_REQUIRED' },
+    revealed: ctx.card.secret,
+  });
+});
+
+test('it reveals a locked card as its number, expiry and code with the PRF output of a passkey that holds it', async () => {
+  const ctx = await setupTest();
+
+  ctx.card.bind();
+
+  const added = await ctx.card.add();
+
+  await ctx.locked.act.lock(added.account);
+
+  const revealed = await ctx.locked.act.reveal(added.account);
+
+  expect(revealed).toStrictEqual(ctx.card.secret);
+});
+
+test('it reveals [secret removed] for a forgotten card, as for a forgotten password', async () => {
+  const ctx = await setupTest();
+
+  ctx.card.bind();
+
+  const added = await ctx.card.add();
+
+  await ctx.api.vault.forgetEntry(added.account, () => Promise.resolve(true));
+
+  const revealed = await ctx.reveal(added.account);
 
   expect(revealed).toStrictEqual({ password: '[secret removed]' });
 });

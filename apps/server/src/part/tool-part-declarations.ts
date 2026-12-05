@@ -26,6 +26,7 @@ import type { AnyPartDeclaration } from '../types';
 import { buildTestSendTool, testSendKinds } from '../utils/build-test-send-tool';
 import { addVaultConnector } from '../vault/add-vault-connector';
 import { startVaultPart } from '../vault/start-vault-part';
+import { startWalletPart } from '../wallet/start-wallet-part';
 import { buildDeviceFetch } from './build-device-fetch';
 import { collectHostHeldNames } from './collect-host-held-names';
 import { makeLazyToolSource } from './make-lazy-tool-source';
@@ -136,6 +137,17 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         parts.get('context').apiContext,
       );
     },
+  },
+  {
+    name: 'wallet',
+    feature: 'wallet',
+    requires: ['vault', 'computer'],
+    needs: ['inputs', 'context', 'vault'],
+    start: (parts) =>
+      startWalletPart(
+        { vault: parts.get('vault').service, cleanup: parts.get('inputs').options.cleanup },
+        parts.get('context').apiContext,
+      ),
   },
   {
     // The sandbox that draws the preview of a device page.
@@ -258,6 +270,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'image_tools',
       'listen_tool',
       'vault',
+      'wallet',
     ],
     start: (parts) => {
       const options = parts.get('inputs').options;
@@ -282,10 +295,12 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         {
           webFetch: parts.get('web_fetch').tool,
 
-          // the account tools drive the computer, so they come with its tools
+          // the account tools drive the computer, so they come with its tools, and the wallet's
+          // tools pay in its browser
           computer: [
             ...(parts.find('computer')?.tools ?? []),
             ...(parts.find('vault')?.accounts.tools ?? []),
+            ...(parts.find('wallet')?.tools ?? []),
           ],
           render: parts.find('render') ?? null,
           coding: buildServerCodingTools(parts.get('context')),

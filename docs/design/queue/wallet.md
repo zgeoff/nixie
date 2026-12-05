@@ -1,19 +1,24 @@
-# The wallet
+# Paying with a card
 
 - **Status:** agreed
 - **Decision records:** [0057](../../decisions/0057-every-optional-feature-has-a-switch.md)
 - **Work items:** [the wallet](https://linear.app/zgeoff/issue/GEO-2757). It builds on
+  [the wallet](../../architecture/connectors/wallet.md) and
   [the vault](../../architecture/connectors/vault.md).
 
-The assistant pays with cards that sit in the same vault as its passwords. It fills a card into a
-checkout the way it fills a password, so the card's number never reaches the model. A purchase is a
-`spend` action under the [budgets](../../architecture/policy/budgets.md) rules. A small purchase
-goes through without asking only under a lift, and only when the total on the page matches the
-amount the assistant declared. Every other purchase asks the user. Each card has a monthly budget of
-its own and lifts of its own, so the assistant's card can lift small purchases while another card
-asks every time. A rule can also name a card's
-[group](../../architecture/connectors/vault.md#groups) to ask or deny. The wallet is an optional
-feature: with no `wallet` section in the deployment config, nixie offers none of its tools.
+The assistant pays with a card from the vault. It fills the card into a checkout the way it fills a
+password, so the card's number never reaches the model. A purchase is a `spend` action under the
+[budgets](../../architecture/policy/budgets.md) rules. A small purchase goes through without asking
+only under a lift, and only when the total on the page matches the amount the assistant declared.
+Every other purchase asks the user. Each card has a monthly budget of its own and lifts of its own,
+so the assistant's card can lift small purchases while another card asks every time. A rule can also
+name a card's [group](../../architecture/connectors/vault.md#groups) to ask or deny.
+
+Read [the wallet](../../architecture/connectors/wallet.md) for what is built: the wallet feature,
+the card entry, the card budgets, the shared rate source, the generic `canLift` check,
+`wallet.read`, `wallet.cancel` and the `purchase.*` records. What is left is `wallet.pay` and the
+fill of a card into a page. The builder builds both from the Contracts and Constraints below, then
+moves what it built into the wallet and vault architecture docs and deletes this design.
 
 ## Shape
 
@@ -31,7 +36,7 @@ flowchart LR
 
 ## Contracts
 
-### The tools
+### The tool
 
 ```ts
 wallet.pay({
@@ -47,55 +52,35 @@ wallet.pay({
 //   charged: 8.00 EUR at the day's rate of 1.09 USD, plus the 3% margin. A page in USD gets no
 //   margin, and its charged equals its amount.
 //   The guest fills the card and reads the total again. It clicks submit only while the total
-//   still equals the expectTotal the approval bound, as Spending below says.
-//   A bank check that shows after the submit makes the guest wait up to 5 minutes for the page to
-//   leave the check, which the user approves in the bank's app. When it leaves, the call returns
-//   'paid' only when the page after it holds no card field and no check; any other page returns
-//   { status: 'unknown', purchase } with the reason 'bank_check_unclear'. When the page doesn't
-//   leave the check, the reply is bankCheck: 'timeout', and the call returns the same unknown
-//   outcome with the reason 'bank_check_timeout'. The user settles each.
-
-wallet.read({});
-// → { cards: [{ card: 'c3w8p1z6mt', label: 'wallet', group: 'nix', isLocked: false,
-//              month: { liftBudget: '65.00 USD', liftSpent: '24.40 USD', left: '40.60 USD',
-//                       approvedSpent: '26.00 USD' } }],
-//     lifts: [{ card: 'c3w8p1z6mt', merchants: ['fonts.example.com'], perAction: '16.00 USD' }],
-//     purchases: [{ purchase: 'pq3z8w1n5v', at, merchant: 'fonts.example.com', amount: '8.00 EUR',
-//                   charged: '8.98 USD', item: 'one font licence', approval: 'owner', repeats: 'monthly' }],
-//     subscriptions: [{ purchase: 'pq3z8w1n5v', merchant, item, repeats: 'monthly', charged: '8.98 USD' }],
-//     next: null }
-//   liftSpent counts lifted purchases, which the budget caps; approvedSpent counts the ones the
-//   user approved. subscriptions lists each repeating purchase until wallet.cancel marks it.
-//   An item the user forgot reads '[forgotten]'. The tool call's own record keeps the result
-//   without the items, in the record form the tool calls doc sets for copied erasable text, so a
-//   forget of the purchase leaves no copy of its item.
-
-wallet.cancel({ purchase: 'pq3z8w1n5v' }); // after the assistant cancels it on the merchant's site
-// → { purchase: 'pq3z8w1n5v', cancelledAt }
+//   still equals the expectTotal the approval bound, or with no total check when the approval
+//   bound none, as Spending below says.
+//   When a bank check shows after the submit, the guest waits up to 5 minutes for the page to leave
+//   it, and the user approves the check in the bank's app. When the page leaves, the call returns
+//   'paid' only when the page holds no card field and no check; any other page returns
+//   { status: 'unknown', purchase } with the reason 'bank_check_unclear'. When the page stays on
+//   the check, the reply is bankCheck: 'timeout' and the call returns { status: 'unknown',
+//   purchase } with the reason 'bank_check_timeout'. The user settles each.
 ```
 
 `wallet.pay` refuses as [`account.sign_in`](../../architecture/connectors/vault.md#signing-in) does,
 with these as well:
 
-| Refusal            | When                                                         |
-| ------------------ | ------------------------------------------------------------ |
-| `WHICH_CARD`       | the vault holds several cards and the call names none        |
-| `NO_RATE`          | no exchange rate exists for the page's currency              |
-| `NO_CARD_FIELD`    | the guest finds no card field it may fill; carries `report`  |
-| `TOTAL_CHANGED`    | the total changed after the fill, so the guest never clicked |
-| `UNKNOWN_PURCHASE` | `wallet.cancel`: no purchase has that ID                     |
-| `NOT_REPEATING`    | `wallet.cancel`: the purchase doesn't repeat                 |
+| Refusal         | When                                                         |
+| --------------- | ------------------------------------------------------------ |
+| `WHICH_CARD`    | the vault holds several cards and the call names none        |
+| `NO_RATE`       | no exchange rate exists for the page's currency              |
+| `NO_CARD_FIELD` | the guest finds no card field it may fill; carries `report`  |
+| `TOTAL_CHANGED` | the total changed after the fill, so the guest never clicked |
 
 `WHICH_CARD` and `NO_RATE` return from the prepare hook before the decision, so no approval card
 shows.
 
 ```ts
-// wallet module: the effects each tool declares
-// wallet.read, wallet.cancel: ['note'], direct. wallet.cancel marks nixie's record only.
+// wallet module: the effects of wallet.pay
 // wallet.pay: ['spend'], queued; destination: the tab's site place; amount: charged, below.
 // The prepare hook reads the tab's origin, its URL and the checkout's total from the guest, and
 // puts the card entry's version and the observed total inside the hashed call. It also sets the
-// prepared call's canLift, a field core reads for any spend: false when the page total is missing
+// prepared call's canLift, which core reads for any spend: false when the page total is missing
 // or differs from the declared amount, the card is locked, or the call repeats.
 ```
 
@@ -104,43 +89,6 @@ declared amount, the total the guest read from the page or "no total found", `ch
 the card's currency beside it, and whether it repeats. A total that differs from the declared amount
 shows both, marked as differing. An entry that changed since the proposal fails the answer as
 `CONFLICT`, and the attempt as `ENTRY_CHANGED`.
-
-```yaml
-# deployment config. Absent: the wallet is off. It requires the vault and the computer.
-wallet:
-  conversion_margin: 0.03
-```
-
-### The card in the vault
-
-```ts
-// wallet module; fields a card entry adds to VaultEntry
-interface VaultEntry {
-  // …the fields that the vault's entries hold
-  fingerprint: string | null; // an HMAC of the number under a server key; the only form in records
-  frameOrigins: string[]; // the payment frames the user allows, such as https://js.pay.example; else []
-  currency: string | null; // the ISO code the card bills in, shown beside USD figures
-  budget: string; // the name of the card's own spend budget in the ledger: `card-<account>`
-}
-vault.add({
-  kind: 'card',
-  label: 'wallet',
-  currency: 'AUD',
-  secret: { number, expiry, code },
-  frameOrigins: [],
-  group: 'nix',
-  monthlyBudget: '65.00', // USD; sets the card's spend budget
-}); // → { account: 'c3w8p1z6mt' }
-// vault.update of a card takes monthlyBudget too. Both write wallet.budget_set with the card's
-// budget ID and its limit, a vault_write check the passkey window covers. No definitions file sets
-// a card budget: the budget parser refuses a file whose ID starts with card-, so the wallet is the
-// one source of each card-<account> budget.
-// The wallet part adds the card kind and these fields to the vault's list of entry kinds. While
-// the wallet is off, the vault keeps card entries as stored, as the switch rule keeps a feature's
-// records, lists each by its kind and label, and refuses every other card call with FEATURE_OFF.
-// vault.reveal of a card → { number, expiry, code }; it always asks for a passkey tap, from a
-// signed-in client's full session only
-```
 
 ### The fill frame for a card
 
@@ -158,30 +106,15 @@ type TotalRequest = { op: 'total'; tab: string }; // → { ok: true; pageTotal: 
 //   its reasons gain 'total_changed'
 ```
 
-### The purchase record
+### The purchase records
 
-```text
-purchase.submitting            -- wallet module, written before the guest is asked to submit
-  action_id      text
-  attempt        integer
-  purchase       text          -- the short ID purchase.recorded will carry
-purchase.recorded              -- wallet module, one per wallet.pay that clicks submit
-  purchase       text          -- short ID
-  action_id      text          -- with attempt, ties the record to its submitting record
-  attempt        integer
-  amount         integer       -- micros of the page's currency, the amount the assistant declared
-  currency       text          -- the page's currency
-  page_total     integer null  -- micros of the page's currency, the total the guest read; null when none
-  charged        integer       -- USD micros, the amount the budget counts
-  rate           text null     -- the exchange rate and its date; null when the page is in USD
-  merchant       text          -- the site place the card was filled on
-  item           text          -- erasable
-  approval       text          -- 'lift' or the approval's ID; wallet.read shows an ID as 'owner'
-  card           text          -- the card entry's fingerprint
-  repeats        text null     -- 'monthly' | 'yearly'
-purchase.cancelled             -- wallet module, one per wallet.cancel
-  purchase       text
-```
+`wallet.pay` writes two of the
+[purchase records](../../architecture/connectors/wallet.md#the-purchase-records):
+
+- `purchase.submitting` before it asks the guest to submit.
+- `purchase.recorded` for each call that clicks submit. Its `approval` is `lift`, or the ID of the
+  approval. Its `rate` holds the exchange rate and its date, and is null when the page is in USD.
+  `wallet.read` shows an approval's ID as `owner`.
 
 ## Constraints
 
@@ -215,25 +148,16 @@ Spending:
 - Before the decision, the guest reads the checkout's total from the page. The guest reads the
   currency from an ISO code on the page or a symbol only one currency uses. A total in a symbol
   several currencies share, such as `$` alone, counts as no total found.
-- The total matches when it equals the declared amount to the currency's minor unit. Stage 4 of
-  [budgets](../../architecture/policy/budgets.md) gains one generic check: a lift passes only a
-  prepared call whose `canLift` is true. A spend from another feature sets `canLift` by its own
-  rule, and core never names the wallet.
+- The total matches when it equals the declared amount to the currency's minor unit. A lift passes
+  only a prepared call whose `canLift` is true, and the prepare hook sets it as the effects sketch
+  says.
 - An approval binds the total the guest observed. The guest then clicks only while the page still
   shows that total, whether it matched the declared amount or the user approved a difference. With
   no total found, the approval binds none, and the guest clicks with no total check.
-- Every budget figure is in USD micros, as the budgets ledger counts. When the page's currency is
-  not USD, the server converts the amount to USD at the day's reference rate and adds
-  `conversion_margin` for the bank's conversion fee. That `charged` amount is what a lift and the
-  budget check. The card's own currency shows only as an approximate figure beside it.
-- The rate source is the core `RateSource`, which the wallet and the spend feature share. It reads a
-  rate between any two currencies and keeps the rate's date, and its one adapter is
-  `rates-frankfurter`, which needs no key.
-- Each card has its own spend budget, `card-<account>`, in the budgets ledger. The core keeps a list
-  of budgets that features fill, and the wallet fills it with one budget per card, so the rule
-  parser accepts a lift that names a card's budget, as it accepts a budget a file defines. A rule
-  that names a card's budget before the card exists is refused when it is proposed. A rule whose
-  card the user forgot lifts nothing.
+- When the page's currency is not USD, the server converts the amount to USD at the day's reference
+  rate of the shared `RateSource` and adds `conversion_margin` for the bank's conversion fee. That
+  `charged` amount is what a lift and the budget check, and the purchase record keeps the rate and
+  its date. The card's own currency shows only as an approximate figure beside it.
 - A lifting rule for `wallet.pay` names one card's budget, and its destinations are site places.
 - The prepare hook resolves the card before the decision, from the call's `card` or the vault's one
   card, so the rule match and the ledger charge use the same card.
@@ -246,8 +170,6 @@ Spending:
   window covers. A purchase on a locked card takes a fresh tap, as every locked call does. A
   `wallet.pay` with `repeats` always asks for a fresh passkey tap, and its approval card says it
   repeats.
-- Adding a card makes its budget and no lift, so a new card never widens what another card's rule
-  allows.
 - A repeating purchase counts once, when it's made. nixie never sees a later charge.
 - A lift charges the budget when the action queues, as
   [budgets](../../architecture/policy/budgets.md#lifts) says. A purchase the user approved never
@@ -258,8 +180,6 @@ Spending:
 - Every `wallet.pay` that clicks submit writes a `purchase.recorded` record. After a crash, the
   answers `happened` and `drop` both write it from the `purchase.submitting` record, with the page
   total unknown, because the click may have happened. Only `didnt_happen` writes none.
-- A new card starts with a monthly budget of 65 USD and no lifting rule, so it lifts nothing until
-  the user adds one.
 - This build changes `answerUnknownOutcome` and budgets.md for `spend` actions:
   - a new choice, `didnt_happen`, credits the charge;
   - `happened` and `drop` keep the charge, because money may have left, where the built `drop`
@@ -267,19 +187,13 @@ Spending:
   - `retry` is refused for a `wallet.pay` whose attempt wrote `purchase.submitting`, because the
     checkout may already have taken the money.
 - The card's own limit in the bank's app is the hard cap.
-- `wallet.read` shows the assistant its own cards' budget figures. That is an exception to the
-  metering rule that the assistant never sees dollar figures, and it covers the wallet's own cards
-  only.
-- `purchase.recorded` declares `item` in `ErasableRecordKinds`, the server record-kind map and one
-  descriptor list. Forgetting it leaves the amounts, which the budget needs.
 - The wallet adds a check for a repeating purchase and a purchase on a locked card to the list of
   fresh-tap checks that the proposals module keeps, as the
   [vault](../../architecture/connectors/vault.md#approving-a-call-on-a-locked-entry) does for a
-  locked entry. No passkey window covers the answer to a row that the check matches, and its card
-  offers no "always allow". A batch answer refuses such a row with `PASSKEY_REQUIRED`, and the
-  host's route refuses it too. No lift passes a `wallet.pay` on a locked card.
-- The wallet is the `wallet` feature, in its own `modules/wallet` package. It names
-  `requires: ['vault', 'computer']`, and no core module names a card, a purchase or the wallet.
+  locked entry. The list holds one check for each feature, so the wallet's check sits beside the
+  vault's. No passkey window covers the answer to a row that the check matches, and its card offers
+  no "always allow". A batch answer refuses such a row with `PASSKEY_REQUIRED`, and the host's route
+  refuses it too. No lift passes a `wallet.pay` on a locked card.
 
 ## Decisions
 

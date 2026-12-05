@@ -1,7 +1,8 @@
+import type { RateSource } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import { toErrorFields } from '@heynixie/logger';
-import type { DisplayRates, RateSource } from '../types';
+import type { DisplayRates } from '../types';
 
 export interface DisplayRatesOptions {
   readonly currency: string;
@@ -34,10 +35,10 @@ export function createDisplayRates(options: DisplayRatesOptions): DisplayRates {
     state.triedAtMs = options.clock.now();
 
     try {
-      const rate = await options.source.readRate(options.currency);
+      const read = await options.source.readRate('USD', options.currency);
 
-      if (rate !== null) {
-        state.rate = rate;
+      if (read !== null) {
+        state.rate = read.rate;
       }
     } catch (error) {
       options.log(

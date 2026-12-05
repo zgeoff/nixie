@@ -29,6 +29,19 @@ interface VaultEntryTable {
 
   // 1 once the notice for a pending entry went out
   readonly is_noticed: number;
+
+  // a card entry's HMAC of its number, which is the only form of the number that a record holds;
+  // null for any other entry
+  readonly fingerprint: string | null;
+
+  // a JSON array of the payment frames a card's page may fill
+  readonly frame_origins: string;
+
+  // the ISO code the card bills in, or null
+  readonly currency: string | null;
+
+  // the name of the card's own spend budget in the ledger; null for any other entry
+  readonly budget: string | null;
 }
 
 interface VaultGroupTable {

@@ -1,12 +1,16 @@
 import { expect, mock, test } from 'bun:test';
+import type { RateSource } from '@heynixie/budgets';
 import type { Logger } from '@heynixie/logger';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import type { RateSource } from '../types';
 import { createDisplayRates } from './create-display-rates';
 
 function setupTest() {
   const clock = createFakeClock({ startMs: 0 });
-  const readRate = mock<RateSource['readRate']>(() => Promise.resolve(1.52));
+
+  const readRate = mock<RateSource['readRate']>(() =>
+    Promise.resolve({ rate: 1.52, date: '2026-11-25' }),
+  );
+
   const log = mock<Logger>(() => {});
 
   return {
@@ -23,7 +27,7 @@ test('it waits for the first read and answers with its rate', async () => {
   const rate = await ctx.rates.readRate();
 
   expect(rate).toBe(1.52);
-  expect(ctx.readRate).toHaveBeenCalledWith('AUD');
+  expect(ctx.readRate).toHaveBeenCalledWith('USD', 'AUD');
 });
 
 test('it reads the source once for the reads of one day', async () => {
@@ -43,7 +47,7 @@ test('it reads again a day later, and answers with the stale rate while it reads
 
   await ctx.rates.readRate();
 
-  ctx.readRate.mockResolvedValue(1.6);
+  ctx.readRate.mockResolvedValue({ rate: 1.6, date: '2026-11-26' });
   ctx.clock.advance(24 * 60 * 60 * 1000);
 
   const stale = await ctx.rates.readRate();

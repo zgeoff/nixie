@@ -27,6 +27,7 @@ import type { ServerParts } from '../types';
 import type { APIGate } from '../utils/build-api-gate';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import type { VaultPart } from '../vault/start-vault-part';
+import type { WalletPart } from '../wallet/start-wallet-part';
 import type { ServerInputs } from './server-inputs';
 import type { CallsPart } from './start-calls-part';
 import type { CodeRunPart } from './start-code-run-part';
@@ -46,6 +47,7 @@ export interface ServerPartValues {
   readonly computer: ComputerTools;
   readonly phone: PhonePart;
   readonly vault: VaultPart;
+  readonly wallet: WalletPart;
   readonly vault_default_group: void;
   readonly vault_pending_sweep: void;
   readonly vault_tap_sweep: void;

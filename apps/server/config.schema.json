@@ -2513,6 +2513,18 @@
       },
       "additionalProperties": false
     },
+    "wallet": {
+      "type": "object",
+      "properties": {
+        "conversion_margin": {
+          "default": 0.03,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
     "google": {
       "type": "object",
       "properties": {

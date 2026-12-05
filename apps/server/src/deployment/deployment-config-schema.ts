@@ -26,6 +26,7 @@ import { toolsConfigSchema } from '@heynixie/tools/registry';
 import { wakeRulesConfigSchema } from '@heynixie/triggers/wake';
 import { turnInputLogConfigSchema } from '@heynixie/turn-inputs';
 import { vaultConfigSchema } from '@heynixie/vault';
+import { walletConfigSchema } from '@heynixie/wallet';
 import { z } from 'zod';
 import { channelsSectionSchema } from '../channels/channels-section-schema';
 import { erasureConfigSchema } from '../config/erasure-config-schema';
@@ -82,6 +83,7 @@ export const deploymentConfigSchema = z
     mail: mailConfigSchema.optional(),
     phone: phoneSectionSchema.optional(),
     vault: vaultConfigSchema.optional(),
+    wallet: walletConfigSchema.optional(),
     google: googleConfigSchema.optional(),
     gmail: z
       .never({ error: 'The gmail section moved under google: write google: { gmail: { … } }' })
@@ -102,6 +104,22 @@ export const deploymentConfigSchema = z
         code: 'custom',
         path: ['computer'],
         message: 'the computer section is unset, and the vault needs it',
+      });
+    }
+
+    if (config.wallet !== undefined && config.vault === undefined) {
+      issues.addIssue({
+        code: 'custom',
+        path: ['vault'],
+        message: 'the vault section is unset, and the wallet needs it',
+      });
+    }
+
+    if (config.wallet !== undefined && config.computer === undefined) {
+      issues.addIssue({
+        code: 'custom',
+        path: ['computer'],
+        message: 'the computer section is unset, and the wallet needs it',
       });
     }
 

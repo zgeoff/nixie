@@ -85,6 +85,116 @@ test('it adds an entry in the default group when the passkey window is open', as
   ]);
 });
 
+test('it adds a card with its monthly budget, and lists it without its number', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  const rendered = renderRoute('/vault');
+
+  const label = await rendered.findByLabelText('Card label');
+
+  const submit = rendered.getByRole('button', { name: 'Add card' });
+
+  await waitFor(() => {
+    expect(submit).toBeEnabled();
+  });
+
+  await ctx.user.type(label, 'Travel card');
+  await ctx.user.type(rendered.getByLabelText('Billing currency, such as AUD'), 'aud');
+  await ctx.user.type(rendered.getByLabelText('Card number'), '4929111122223333');
+  await ctx.user.type(rendered.getByLabelText('Expiry, such as 12/30'), '12/31');
+  await ctx.user.type(rendered.getByLabelText('Security code'), '58173');
+  await ctx.user.type(rendered.getByLabelText(/^Monthly budget in US dollars, 65/u), '40.00');
+  await ctx.user.click(submit);
+  await rendered.findByText('The card is added.');
+
+  const row = await rendered.findByRole('listitem', { name: 'Travel card' });
+
+  expect({
+    row: row.textContent,
+    leaks: document.body.innerHTML.includes('4929111122223333'),
+  }).toStrictEqual({
+    row: expect.toInclude('Group default · Card · AUD · Monthly budget 40.00 USD'),
+    leaks: false,
+  });
+});
+
+test('it changes the monthly budget of a card', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'card-1',
+    kind: 'card',
+    label: 'Travel card',
+    group: 'default',
+    origins: [],
+    password: JSON.stringify({ number: '4929111122223333', expiry: '12/31', code: '58173' }),
+    currency: 'AUD',
+    monthlyBudget: '65.00',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const form = await rendered.findByRole('form', {
+    name: 'Change the monthly budget of Travel card',
+  });
+
+  const input = within(form).getByLabelText('Monthly budget in US dollars');
+  const save = within(form).getByRole('button', { name: 'Save budget' });
+
+  await waitFor(() => {
+    expect(save).toBeEnabled();
+  });
+
+  await ctx.user.clear(input);
+  await ctx.user.type(input, '30.50');
+  await ctx.user.click(save);
+
+  await waitFor(() => {
+    expect(vaultStore.entries.all().map((entry) => entry.monthlyBudget)).toStrictEqual(['30.50']);
+  });
+});
+
+test('it reveals a card with a tap and hides it again', async () => {
+  const ctx = await setupTest();
+
+  registerStubPasskeyPrompt();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'card-1',
+    kind: 'card',
+    label: 'Travel card',
+    group: 'default',
+    origins: [],
+    password: JSON.stringify({ number: '4929111122223333', expiry: '12/31', code: '58173' }),
+    monthlyBudget: '65.00',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const reveal = await rendered.findByRole('button', { name: 'Reveal card' });
+
+  await waitFor(() => {
+    expect(reveal).toBeEnabled();
+  });
+
+  await ctx.user.click(reveal);
+
+  const output = await rendered.findByLabelText('Card', { selector: 'output' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hide card' }));
+
+  expect({
+    shown: output.textContent,
+    hiddenAfter: rendered.queryByLabelText('Card', { selector: 'output' }),
+  }).toStrictEqual({ shown: '4929111122223333 · 12/31 · 58173', hiddenAfter: null });
+});
+
 test('it forgets an entry after a confirm and then shows it forgotten without a label', async () => {
   const ctx = await setupTest();
 

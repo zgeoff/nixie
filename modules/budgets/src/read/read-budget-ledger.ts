@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import { buildBudgetLedgerKey } from '../ledger/build-budget-ledger-key';
 import { pickBudgetLimit } from '../limit/pick-budget-limit';
 import { readBudgetsInForce } from '../limit/read-budgets-in-force';
+import { readBuiltInBudgets } from '../limit/read-built-in-budgets';
 import { buildBudgetBounds } from '../period/build-budget-bounds';
 import type { BudgetsContext, BudgetsTables } from '../types';
 
@@ -29,8 +30,9 @@ export async function readBudgetLedger(
   budgetID: string,
 ): Promise<BudgetLedger | null> {
   const inForce = await readBudgetsInForce(db);
+  const builtIn = await readBuiltInBudgets(db, context);
 
-  const limit = pickBudgetLimit(budgetID, inForce, context.builtIn());
+  const limit = pickBudgetLimit(budgetID, inForce, builtIn);
 
   if (limit === null) {
     return null;

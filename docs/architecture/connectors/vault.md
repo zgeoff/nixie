@@ -55,10 +55,9 @@ middle leaves a mark, and the vault removes each mark and its key at the next st
 write.
 
 An entry's `account` is a short ID from `createShortID`, the only ID that a call or the model reads.
-The contract has a `card` kind in the shape of [the wallet design](../../design/queue/wallet.md),
-with a number, an expiry and a code and no origin or username. `vault.add` refuses it with
-`WALLET_OFF` while nixie has no wallet. Two entries never share an `account`: the add draws a new
-short ID until the entry table holds none like it.
+Two entries never share an `account`: the add draws a new short ID until the entry table holds none
+like it. An entry of the kind `card` holds a number, an expiry and a code in place of a password,
+and no origin and no username, as [Card entries](#card-entries) says.
 
 ## Groups
 
@@ -78,20 +77,20 @@ letters, digits and hyphens, unique among live groups. Each group has a short ID
 The calls are on the `vault` router of the API contract, and a signed-in client's full session makes
 them.
 
-| Call                      | Does                                                    | Passkey check   |
-| ------------------------- | ------------------------------------------------------- | --------------- |
-| `vault.add`               | adds a password entry and returns its `account`         | `vault_write`   |
-| `vault.update`            | changes an entry's group, its password or both          | `vault_write`   |
-| `vault.forget`            | forgets an entry through the erasure runner             | `vault_write`   |
-| `vault.list`              | lists each entry with its label, group and state        | none            |
-| `vault.reveal`            | returns an entry's password and writes `vault.revealed` | `locked_answer` |
-| `vault.lock`              | locks an entry behind the answering passkey             | `locked_answer` |
-| `vault.addLockPasskey`    | gives a second passkey a copy of a locked entry's key   | `locked_answer` |
-| `vault.unlock`            | takes the lock off an entry                             | `locked_answer` |
-| `vault.groups.list`       | lists the groups with their entry counts                | none            |
-| `vault.groups.add`        | adds a group                                            | `vault_write`   |
-| `vault.groups.remove`     | removes an empty group that is not the default          | `vault_write`   |
-| `vault.groups.setDefault` | makes a group the default                               | `vault_write`   |
+| Call                      | Does                                                           | Passkey check   |
+| ------------------------- | -------------------------------------------------------------- | --------------- |
+| `vault.add`               | adds a password or card entry and returns its `account`        | `vault_write`   |
+| `vault.update`            | changes an entry's group, its password or a card's budget      | `vault_write`   |
+| `vault.forget`            | forgets an entry through the erasure runner                    | `vault_write`   |
+| `vault.list`              | lists each entry with its label, group and state               | none            |
+| `vault.reveal`            | returns a password or a card's secret, writes `vault.revealed` | `locked_answer` |
+| `vault.lock`              | locks an entry behind the answering passkey                    | `locked_answer` |
+| `vault.addLockPasskey`    | gives a second passkey a copy of a locked entry's key          | `locked_answer` |
+| `vault.unlock`            | takes the lock off an entry                                    | `locked_answer` |
+| `vault.groups.list`       | lists the groups with their entry counts                       | none            |
+| `vault.groups.add`        | adds a group                                                   | `vault_write`   |
+| `vault.groups.remove`     | removes an empty group that is not the default                 | `vault_write`   |
+| `vault.groups.setDefault` | makes a group the default                                      | `vault_write`   |
 
 A forgotten entry lists with no label, and `vault.reveal` returns `[secret removed]` for it.
 
@@ -109,6 +108,39 @@ that covers it, refuses with `PASSKEY_REQUIRED`.
 `vault.reveal` takes the `locked_answer` check, which is in `alwaysAskKinds`. An open window never
 covers it, so each reveal needs a fresh tap. The server writes `vault.revealed` with the device and
 never the password.
+
+## Card entries
+
+A card entry seals its number, its expiry and its code together, as one JSON secret under a key ID
+of its own, as the vault seals a password. The label seals as for any entry. The entry's row and its
+`vault.entry_added` record hold the card's other fields, which are not secret:
+
+| Field           | Holds                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `fingerprint`   | the HMAC of the number under the vault's binding key, the only form that a record holds |
+| `frame_origins` | the payment frames that the card may fill, as origins                                   |
+| `currency`      | the ISO code that the card bills in, or null                                            |
+| `budget`        | `card-<account>`, the name of the card's own spend budget                               |
+
+`vault.add` with the kind `card` takes `currency`, `secret`, `frameOrigins`, `group` and
+`monthlyBudget`, and `vault.update` of a card takes `monthlyBudget`. Each writes a
+`wallet.budget_set` record with the card's budget and its limit in USD micros, in the transaction
+that writes the entry or changes it, so a card never exists without a budget. A card with no
+`monthlyBudget` gets the wallet's default of 65 USD. A text that is no amount above 0 refuses with
+`BAD_BUDGET`, and a password on a card or a budget on a password entry refuses with `WRONG_KIND`.
+`vault.reveal` of a card returns `{ number, expiry, code }` after a fresh tap from a full session. A
+locked card works as any locked entry, because the lock seals the same secret.
+
+The vault holds no card hooks until [the wallet](wallet.md) binds them with `bindCards`. While the
+wallet is off, the vault keeps each card entry it holds, and `vault.list` still lists it by its kind
+and label with no budget. Every other call on a card refuses while the wallet is off:
+
+- `vault.add` of a card refuses with `WALLET_OFF`.
+- `vault.update`, `vault.forget`, `vault.reveal`, `vault.lock`, `vault.addLockPasskey` and
+  `vault.unlock` of a card refuse with `FEATURE_OFF` for the feature `wallet`.
+
+The guard dots out a card's number as it dots out a password, and the digest of a write replaces the
+number, the expiry and the code with a keyed hash.
 
 ## Locked entries
 
@@ -502,7 +534,9 @@ added, and stays empty for an origin that has no place or that a block covers.
 ## The vault screen
 
 The web client's vault page lists the entries, adds one, changes an entry's group or password,
-reveals a password after a fresh tap, forgets an entry after a confirm, and manages the groups. The
-page keeps a revealed password in component state, never in the query cache, and drops it on Hide. A
-form that takes a password reads its fields when it sends, so the mutation cache never holds one.
-The nav entry shows only while the `vault` feature is on.
+reveals a password after a fresh tap, forgets an entry after a confirm, and manages the groups. It
+also adds a card, lists each card with its currency and monthly budget and never its number, changes
+a card's monthly budget, and reveals a card after a fresh tap. The page keeps a revealed password or
+card in component state, never in the query cache, and drops it on Hide. A form that takes a secret
+reads its fields when it sends, so the mutation cache never holds one. The nav entry shows only
+while the `vault` feature is on.

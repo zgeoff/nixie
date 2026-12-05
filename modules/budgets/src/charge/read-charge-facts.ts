@@ -2,6 +2,7 @@ import type { Kysely } from 'kysely';
 import { buildBudgetLedgerKey } from '../ledger/build-budget-ledger-key';
 import { pickBudgetLimit } from '../limit/pick-budget-limit';
 import { readBudgetsInForce } from '../limit/read-budgets-in-force';
+import { readBuiltInBudgets } from '../limit/read-built-in-budgets';
 import { buildBudgetBounds } from '../period/build-budget-bounds';
 import type { BudgetUnknown, BudgetsContext, BudgetsTables } from '../types';
 import type { ChargeFact } from './pick-charge-refusal';
@@ -13,12 +14,13 @@ export async function readChargeFacts(
   budgetIDs: readonly string[],
 ): Promise<readonly ChargeFact[] | BudgetUnknown> {
   const inForce = await readBudgetsInForce(db);
+  const builtIn = await readBuiltInBudgets(db, context);
 
   const now = context.clock.now();
   const facts: ChargeFact[] = [];
 
   for (const budgetID of budgetIDs) {
-    const limit = pickBudgetLimit(budgetID, inForce, context.builtIn());
+    const limit = pickBudgetLimit(budgetID, inForce, builtIn);
 
     if (limit === null) {
       return { error: 'budget_unknown', budgetID };

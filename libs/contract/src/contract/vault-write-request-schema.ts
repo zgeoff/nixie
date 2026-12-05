@@ -31,12 +31,21 @@ const vaultPasswordAddSchema = z.object({
   isAssistantOwned: z.boolean(),
 });
 
+// An ISO 4217 code in capitals, such as AUD, which the runtime knows
+const currencySchema = z
+  .string()
+  .regex(/^[A-Z]{3}$/u)
+  .refine(
+    (code) => Intl.supportedValuesOf('currency').includes(code),
+    'a currency is an ISO 4217 code, such as AUD',
+  );
+
 // A card has no origins, no username and no password, as the wallet design sets out. The vault
 // refuses it while nixie has no wallet.
 const vaultCardAddSchema = z.object({
   kind: z.literal('card'),
   label: labelSchema,
-  currency: z.string().min(1).max(10).nullable().optional(),
+  currency: currencySchema.nullable().optional(),
   secret: z.object({
     number: z.string().min(1).max(64),
     expiry: z.string().min(1).max(16),
@@ -58,10 +67,17 @@ export const vaultUpdateFieldsSchema = z
     account: accountSchema,
     group: vaultGroupNameSchema.optional(),
     secret: z.object({ password: passwordSchema }).optional(),
+
+    // a card's new monthly limit in dollars, such as 65.00
+    monthlyBudget: z.string().min(1).max(32).optional(),
   })
-  .refine((fields) => fields.group !== undefined || fields.secret !== undefined, {
-    message: 'an update changes the group, the secret or both',
-  });
+  .refine(
+    (fields) =>
+      fields.group !== undefined ||
+      fields.secret !== undefined ||
+      fields.monthlyBudget !== undefined,
+    { message: 'an update changes the group, the secret, the monthly budget or several' },
+  );
 
 // What a passkey tap binds to. The client sends the request it is about to make, and the server
 // binds the tap to a digest of it in which each secret field is replaced by a keyed hash.

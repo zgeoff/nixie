@@ -1,4 +1,3 @@
-// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { APIContext, ChallengeFor } from '@heynixie/api';
 import {
   apiImplementer,
@@ -8,7 +7,12 @@ import {
   requireCaller,
   throwAdminRefusal,
 } from '@heynixie/api';
+// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
+import { removedSecretText } from '@heynixie/credentials';
+import { cardSecretSchema } from '../card/card-secret-schema';
 import type { VaultService } from '../vault-service';
+import { formatMonthlyBudget } from './format-monthly-budget';
+import { makeCardOffRefusal } from './make-card-off-refusal';
 import { readPRFAnswer } from './read-prf-answer';
 
 // The vault procedures of a nixie that has the vault section. Each change asks for a passkey tap
@@ -24,6 +28,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
     digest: await service.bind(request),
   });
 
+  const refuseCardWhileOff = makeCardOffRefusal(service);
+
   return {
     add: vault.add.handler(async (options) => {
       const caller = await requireCaller(
@@ -34,7 +40,7 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       const { passkey, ...fields } = options.input;
 
-      if (fields.kind === 'card') {
+      if (fields.kind === 'card' && !service.isCardsOn()) {
         throw options.errors.WALLET_OFF();
       }
 
@@ -48,18 +54,39 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         throwAdminRefusal(refusal, options.errors);
       }
 
-      const result = await service.addEntry({
-        label: fields.label,
-        origins: fields.origins,
-        username: fields.username,
-        password: fields.secret.password,
-        group: fields.group,
-        isAssistantOwned: fields.isAssistantOwned,
-        guard: makeAdminGuard(context, caller),
-      });
+      const guard = makeAdminGuard(context, caller);
+
+      const result =
+        fields.kind === 'card'
+          ? await service.addCard({
+              label: fields.label,
+              currency: fields.currency ?? null,
+              secret: fields.secret,
+              frameOrigins: fields.frameOrigins ?? [],
+              group: fields.group,
+              monthlyBudget: fields.monthlyBudget,
+              guard,
+            })
+          : await service.addEntry({
+              label: fields.label,
+              origins: fields.origins,
+              username: fields.username,
+              password: fields.secret.password,
+              group: fields.group,
+              isAssistantOwned: fields.isAssistantOwned,
+              guard,
+            });
 
       if (result.kind === 'refused') {
         throw options.errors.UNAUTHORIZED();
+      }
+
+      if (result.kind === 'wallet_off') {
+        throw options.errors.WALLET_OFF();
+      }
+
+      if (result.kind === 'bad_budget') {
+        throw options.errors.BAD_BUDGET();
       }
 
       if (result.kind === 'unknown_group') {
@@ -80,6 +107,10 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       // a new secret on a locked entry needs the PRF output of a passkey that holds a copy
       const entry = await service.readEntryFacts(fields.account);
+
+      if (entry?.kind === 'card' && !service.isCardsOn()) {
+        throw options.errors.FEATURE_OFF({ data: { feature: 'wallet' } });
+      }
 
       const isLockedSecret = entry?.isLocked === true && fields.secret !== undefined;
 
@@ -114,6 +145,7 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         account: fields.account,
         group: fields.group,
         password: fields.secret?.password,
+        ...(fields.monthlyBudget === undefined ? {} : { monthlyBudget: fields.monthlyBudget }),
         ...(read?.kind === 'answer' ? { prf: read.answer } : {}),
         guard: makeAdminGuard(context, caller),
       });
@@ -134,6 +166,18 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         throw options.errors.UNKNOWN_GROUP();
       }
 
+      if (result.kind === 'wrong_kind') {
+        throw options.errors.WRONG_KIND();
+      }
+
+      if (result.kind === 'bad_budget') {
+        throw options.errors.BAD_BUDGET();
+      }
+
+      if (result.kind === 'wallet_off') {
+        throw options.errors.FEATURE_OFF({ data: { feature: 'wallet' } });
+      }
+
       if (result.kind === 'no_prf') {
         throw options.errors.NO_PRF();
       }
@@ -151,6 +195,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         options.context.sessionToken,
         options.errors.UNAUTHORIZED,
       );
+
+      await refuseCardWhileOff(options.input.account, options.errors.FEATURE_OFF);
 
       const refusal = await checkAdminPasskey(context, {
         caller,
@@ -182,6 +228,7 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const entries = await service.readEntries();
+      const budgets = await service.readMonthlyBudgets();
       const destroyed = await service.readLastDestroyedSequence();
 
       return {
@@ -196,6 +243,9 @@ export function createVaultProcedures(context: APIContext, service: VaultService
           origins: [...entry.origins],
           username: entry.username,
           state: entry.state,
+          currency: entry.currency,
+          frameOrigins: [...entry.frameOrigins],
+          monthlyBudget: formatMonthlyBudget(entry, budgets),
         })),
       };
     }),
@@ -208,6 +258,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       );
 
       const passkey = options.input.passkey;
+
+      await refuseCardWhileOff(options.input.account, options.errors.FEATURE_OFF);
 
       const refusal = await checkAdminPasskey(context, {
         caller,
@@ -249,7 +301,10 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         throw options.errors.NO_COPY();
       }
 
-      return { password: result.password };
+      // a forgotten card reveals the removed text, which holds no card to parse
+      return result.entryKind === 'card' && result.password !== removedSecretText
+        ? cardSecretSchema.parse(JSON.parse(result.password))
+        : { password: result.password };
     }),
 
     lock: vault.lock.handler(async (options) => {
@@ -260,6 +315,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       );
 
       const input = options.input;
+
+      await refuseCardWhileOff(input.account, options.errors.FEATURE_OFF);
 
       const refusal = await checkAdminPasskey(context, {
         caller,
@@ -319,6 +376,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       const input = options.input;
 
+      await refuseCardWhileOff(input.account, options.errors.FEATURE_OFF);
+
       const refusal = await checkAdminPasskey(context, {
         caller,
         assertion: input.passkey,
@@ -377,6 +436,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       const input = options.input;
       const binding = { kind: 'locked_answer', account: input.account, op: 'add_passkey' } as const;
+
+      await refuseCardWhileOff(input.account, options.errors.FEATURE_OFF);
 
       const holderRefusal = await checkAdminPasskey(context, {
         caller,

@@ -54,6 +54,22 @@ const accountNotFound = { message: 'No entry has this ID', status: 404 } as cons
 const accountForgotten = { message: 'This entry was forgotten', status: 409 } as const;
 const unknownGroup = { message: 'No group has this name', status: 404 } as const;
 
+// a password entry reveals its password, and a card entry its number, expiry and code
+const revealedSchema = z.union([
+  z.object({ password: z.string() }),
+  z.object({ number: z.string(), expiry: z.string(), code: z.string() }),
+]);
+
+const wrongKind = {
+  message: 'An entry of this kind has no such field',
+  status: 409,
+} as const;
+
+const badBudget = {
+  message: 'The monthly budget is not an amount above 0, such as 65.00',
+  status: 400,
+} as const;
+
 const listedEntrySchema = z.object({
   account: z.string(),
   kind: z.enum(['password', 'card']),
@@ -66,6 +82,13 @@ const listedEntrySchema = z.object({
   origins: z.array(z.string()),
   username: z.string().nullable(),
   state: z.enum(['pending', 'ready', 'forgotten']),
+
+  // a card's billing currency, null for any other entry or a card with none
+  currency: z.string().nullable(),
+  frameOrigins: z.array(z.string()),
+
+  // a card's monthly budget in US dollars, such as 65.00; null for any other entry
+  monthlyBudget: z.string().nullable(),
 });
 
 const listedGroupSchema = z.object({
@@ -84,6 +107,7 @@ export const vaultContract = {
         message: 'A card entry needs the wallet, which is off in this nixie',
         status: 409,
       },
+      BAD_BUDGET: badBudget,
     })
     .input(vaultAddFieldsSchema.and(z.object({ passkey: passkeySchema })))
     .output(z.object({ account: z.string() })),
@@ -93,6 +117,8 @@ export const vaultContract = {
       ACCOUNT_NOT_FOUND: accountNotFound,
       ACCOUNT_FORGOTTEN: accountForgotten,
       UNKNOWN_GROUP: unknownGroup,
+      WRONG_KIND: wrongKind,
+      BAD_BUDGET: badBudget,
     })
     .errors({ NO_PRF: lockedErrors.NO_PRF, PRF_MISMATCH: lockedErrors.PRF_MISMATCH })
     .errors({ NO_COPY: lockedErrors.NO_COPY })
@@ -129,7 +155,7 @@ export const vaultContract = {
         prf: prfSchema,
       }),
     )
-    .output(z.object({ password: z.string() })),
+    .output(revealedSchema),
 
   // Locks an entry so that only the answering passkey's PRF output opens its secret. The backup
   // state is the state of the destroyed old key.

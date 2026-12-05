@@ -9,6 +9,8 @@ import { css } from '../styled-system/css';
 import type { VaultEntry } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { describeVaultError } from './describe-vault-error';
+import { formatCardSecret } from './format-card-secret';
+import { VaultCardBudgetForm } from './vault-card-budget-form';
 
 const backupPollMs = 2000;
 
@@ -69,6 +71,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
   const isHydrated = useIsHydrated();
   const entry = props.entry;
   const isForgotten = entry.state === 'forgotten';
+  const isCard = entry.kind === 'card';
   const [revealed, setRevealed] = useState<string | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
@@ -87,7 +90,9 @@ function EntryRow(props: EntryRowProps): ReactNode {
 
       const result = await nixie.client.vault.reveal({ account: entry.account, ...tap });
 
-      setRevealed(result.password);
+      const shown = 'password' in result ? result.password : formatCardSecret(result);
+
+      setRevealed(shown);
     },
   });
 
@@ -207,7 +212,8 @@ function EntryRow(props: EntryRowProps): ReactNode {
       <span className={meta}>
         {isForgotten ? 'Forgotten' : `Group ${entry.group}`}
         {entry.isLocked ? ' · Locked' : ''}
-        {entry.state === 'pending' ? ' · Pending, no sign-in yet' : ''} · {entry.origins.join(', ')}
+        {entry.state === 'pending' ? ' · Pending, no sign-in yet' : ''}
+        {isCard ? describeCard(entry) : ` · ${entry.origins.join(', ')}`}
         {entry.username === null ? '' : ` · ${entry.username}`}
       </span>
       {isForgotten ? null : (
@@ -220,18 +226,18 @@ function EntryRow(props: EntryRowProps): ReactNode {
               }}
               type="button"
             >
-              Reveal password
+              {isCard ? 'Reveal card' : 'Reveal password'}
             </button>
           ) : (
             <>
-              <output aria-label="Password">{revealed}</output>
+              <output aria-label={isCard ? 'Card' : 'Password'}>{revealed}</output>
               <button
                 onClick={() => {
                   setRevealed(null);
                 }}
                 type="button"
               >
-                Hide password
+                {isCard ? 'Hide card' : 'Hide password'}
               </button>
             </>
           )}
@@ -312,18 +318,29 @@ function EntryRow(props: EntryRowProps): ReactNode {
               </option>
             ))}
           </select>
-          <input
-            aria-label="New password"
-            autoComplete="new-password"
-            ref={passwordInput}
-            type="password"
-          />
+          {isCard ? null : (
+            <input
+              aria-label="New password"
+              autoComplete="new-password"
+              ref={passwordInput}
+              type="password"
+            />
+          )}
           <button disabled={!isHydrated || save.isPending} type="submit">
             Save changes
           </button>
         </form>
       )}
+      {isCard && !isForgotten ? <VaultCardBudgetForm entry={entry} /> : null}
       {error === null ? null : <p role="alert">{describeVaultError(error)}</p>}
     </li>
   );
+}
+
+// A card shows its billing currency and its monthly budget, and never its number
+function describeCard(entry: VaultEntry): string {
+  const currency = entry.currency === null ? '' : ` · ${entry.currency}`;
+  const budget = entry.monthlyBudget === null ? '' : ` · Monthly budget ${entry.monthlyBudget} USD`;
+
+  return ` · Card${currency}${budget}`;
 }

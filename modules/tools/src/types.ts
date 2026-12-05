@@ -242,6 +242,10 @@ export interface Prepared {
   // owner's fresh tap
   readonly alwaysAsk?: boolean;
 
+  // false for a call that no lift may pass, so a spend that a lift covers asks instead; core reads
+  // it for any spend
+  readonly canLift?: boolean;
+
   // the URL the call expects its page to hold when its action runs; the action hash covers it
   readonly expectURL?: string;
 

@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { featureBudgets } from '@heynixie/policy/budget';
 import { definitionSections } from '../section/definition-sections';
 import { buildStubSection } from '../test-utils/build-stub-section';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
@@ -676,6 +677,66 @@ test.each([
       buildTestTaskSeed(),
     ),
   ).toThrowWithMessage(Error, message);
+});
+
+test('it parses a lift that names a budget a feature keeps, once the feature lists it', () => {
+  featureBudgets.reservePrefix('card-');
+
+  featureBudgets.add('shelf', {
+    list: () => [{ id: 'card-x1', counts: 'spend', limitMicros: 65_000_000, period: 'month' }],
+    read: () =>
+      Promise.resolve([
+        { id: 'card-x1', counts: 'spend', limitMicros: 65_000_000, period: 'month' },
+      ]),
+  });
+
+  onTestFinished(() => {
+    featureBudgets.clear();
+  });
+
+  const files = new Map([
+    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
+    ['persona.md', new TextEncoder().encode('# Persona\n')],
+    [
+      'rules/shop.yaml',
+      new TextEncoder().encode(
+        'allow-x:\n  outcome: allow\n  tools: [shop.order]\n  lift: { perAction: 20, budget: card-x1 }\n',
+      ),
+    ],
+  ]);
+
+  const parsed = parseDefinitions(
+    { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+    buildTestTaskSeed(),
+  );
+
+  expect(parsed.rules).toMatchObject([{ rule: { lift: { perAction: 20, budget: 'card-x1' } } }]);
+});
+
+test('it parses a rule whose lift names a budget a feature no longer lists, with no lift', () => {
+  featureBudgets.reservePrefix('card-');
+
+  onTestFinished(() => {
+    featureBudgets.clear();
+  });
+
+  const files = new Map([
+    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
+    ['persona.md', new TextEncoder().encode('# Persona\n')],
+    [
+      'rules/shop.yaml',
+      new TextEncoder().encode(
+        'allow-x:\n  outcome: allow\n  tools: [shop.order]\n  lift: { perAction: 20, budget: card-x1 }\n',
+      ),
+    ],
+  ]);
+
+  const parsed = parseDefinitions(
+    { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+    buildTestTaskSeed(),
+  );
+
+  expect(parsed.rules.map((entry) => entry.rule.lift)).toStrictEqual([undefined]);
 });
 
 test('it reads the section that a feature adds from its format', () => {

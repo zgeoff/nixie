@@ -50,13 +50,24 @@ export interface FreshTapCheck {
   readonly drop: (actionID: string) => void;
 }
 
-let added: readonly FreshTapCheck[] = [];
+const added = new Map<string, FreshTapCheck>();
 
-// The server sets the list at the start of each server, before any part starts. A feature that is
-// off adds none.
+// Each feature that needs a fresh tap adds one check, once it starts, and a feature that is off
+// adds none. The server clears the list at the start of each server, before any part starts.
 export const freshTapChecks = {
-  set: (checks: readonly FreshTapCheck[]): void => {
-    added = checks;
+  add: (feature: string, check: FreshTapCheck): void => {
+    added.set(feature, check);
   },
-  list: (): readonly FreshTapCheck[] => added,
+
+  // Removes the feature's check only while it is still the given one, so a later server's check
+  // stays and another feature's check is never touched.
+  remove: (feature: string, check: FreshTapCheck): void => {
+    if (added.get(feature) === check) {
+      added.delete(feature);
+    }
+  },
+  clear: (): void => {
+    added.clear();
+  },
+  list: (): readonly FreshTapCheck[] => [...added.values()],
 };

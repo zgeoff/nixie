@@ -13,6 +13,7 @@ export interface FeatureConfig {
   readonly mail?: unknown;
   readonly phone?: unknown;
   readonly vault?: unknown;
+  readonly wallet?: unknown;
   readonly coding?: unknown;
   readonly spendStop?: unknown;
   readonly search?: unknown;
@@ -37,6 +38,7 @@ export function listFeaturesOn(config: FeatureConfig): readonly FeatureID[] {
     listen: config.listen !== undefined,
     phone: config.phone !== undefined,
     vault: config.vault !== undefined,
+    wallet: config.wallet !== undefined,
   };
 
   return featureIDs.filter((feature) => isOn[feature]);

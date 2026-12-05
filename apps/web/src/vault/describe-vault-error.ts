@@ -16,6 +16,8 @@ const words: Readonly<Record<string, string>> = {
   NOT_LOCKED: 'This entry is not locked.',
   ALREADY_COPY: 'That passkey opens this entry already. Tap a different passkey to add.',
   WALLET_OFF: 'Card entries need the wallet, which is off in this nixie.',
+  BAD_BUDGET: 'The monthly budget must be an amount above 0 in US dollars, such as 65.00.',
+  WRONG_KIND: 'That change does not fit this kind of entry, so nothing changed.',
 };
 
 // One sentence for a failed call on the vault page, so nothing fails silently.

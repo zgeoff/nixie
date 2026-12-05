@@ -84,7 +84,6 @@ export type {
   PlanLogins,
   PlanLoginsHolder,
   DisplayRates,
-  RateSource,
   SandboxCount,
   SandboxLimit,
   SpendContext,

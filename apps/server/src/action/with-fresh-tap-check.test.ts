@@ -20,10 +20,10 @@ async function setupTest() {
 
   const api = await startTestVault();
 
-  freshTapChecks.set([api.vault.freshTap]);
+  freshTapChecks.add('vault', api.vault.freshTap);
 
   onTestFinished(() => {
-    freshTapChecks.set([]);
+    freshTapChecks.clear();
   });
 
   const runs: string[] = [];
