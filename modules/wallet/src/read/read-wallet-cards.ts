@@ -92,5 +92,5 @@ async function sumApproved(
     .where('recorded_at', '<', status.resetsAt)
     .executeTakeFirst();
 
-  return Number(row?.total ?? 0);
+  return row?.total ?? 0;
 }

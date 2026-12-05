@@ -78,7 +78,7 @@ async function setupTest() {
         .where('account', '=', account)
         .executeTakeFirst();
 
-      invariant(row?.fingerprint, 'the card has a fingerprint');
+      invariant(typeof row?.fingerprint === 'string', 'the card has a fingerprint');
 
       return row.fingerprint;
     },

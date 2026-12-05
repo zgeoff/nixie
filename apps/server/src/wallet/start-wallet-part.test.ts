@@ -135,7 +135,7 @@ async function setupTest(extraConfig: readonly string[]) {
 
           const facts = await readEntryFacts(data.writer.db, account);
 
-          invariant(facts?.fingerprint, 'the card entry keeps its fingerprint');
+          invariant(typeof facts?.fingerprint === 'string', 'the card entry keeps its fingerprint');
 
           await seedPurchase(data.context, {
             purchase: 'lk7m2x9c4b',
