@@ -155,8 +155,9 @@ A charge goes back in the transaction that settles the action without a purchase
   action the user declined, let lapse or approved after its deadline, or an unknown outcome the user
   says did not happen. A held action that the user approves in time is released and keeps its
   charge.
-- A restart fails an action whose attempt a feature says never reached its provider, and gives its
-  charge back, as [unknown outcomes](../core/actions.md#reconciling-an-unknown-outcome) says.
+- A claim or a restart fails an action whose attempt a feature says never reached its provider, and
+  gives its charge back, as [unknown outcomes](../core/actions.md#reconciling-an-unknown-outcome)
+  says.
 - A Stop that cancels the action before an attempt credits the charge in the Stop's transaction.
 - An unknown outcome stays charged until the user says it did not happen. Dropping it keeps the
   charge, because the money may have left.

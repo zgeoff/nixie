@@ -5,12 +5,16 @@ Contents: [Journey](#journey), [End state](#end-state).
 The user asks the assistant to buy something with a card from the vault. On `local`, a scripted
 model answers in place of the real one. It opens the harness's `/checkout` page in the assistant's
 browser, then calls `wallet.pay` for 8.00 US dollars on the card `club card`. The page shows the
-same total, but a purchase passes without asking only under a lift, and the journey sets none. nixie
-holds the call and shows a card with the card's account ID, label and group, the merchant, the
-declared amount, the total on the page, what the purchase costs in dollars and whether it repeats.
-It never shows the card's number. Approving a purchase takes a passkey, which a journey cannot give,
-so this journey checks the card and that nothing was filled. The browser tests and the end-to-end
-tests cover the approved purchase.
+same total, but a purchase passes without asking only under a
+[lift](../../../../docs/architecture/policy/budgets.md#lifts), an allow rule that passes a purchase
+up to a set amount, and the journey sets none. nixie holds the call, and writes no action until the
+user approves it.
+
+nixie shows a card with the card's short ID, label and group, the merchant, the declared amount, the
+total on the page, what the purchase costs in dollars and whether it repeats. It never shows the
+card's number. Approving a purchase takes a passkey, which a journey cannot give, so this journey
+checks the card and that nothing was filled. The browser tests and the end-to-end tests cover the
+approved purchase.
 
 Run this journey on `local` only, on an `up` of its own:
 
@@ -22,9 +26,10 @@ The vault page adds a card only after a passkey tap. The action `pay-with-card` 
 `club card` for the harness checkout as the host does.
 
 Before each run of this journey, run `NIXIE_VERIFY_WALLET=1 bun verify up --restart` and
-`bun verify doctor`. The journey adds the card, uses the tab `t1` and expects one `wallet.pay`
-action, so a second run on the same `up` fails. When a step fails, act on it as step 5 of the
-[verify skill](../SKILL.md#check-a-change) says, and keep `NIXIE_VERIFY_WALLET=1` on each
+`bun verify doctor`. The journey adds the card again on each run, its scripted `wallet.pay` names
+`t1`, the first tab the assistant opens after an `up`, and step 2 expects exactly one held
+`wallet.pay` call. A second run on the same `up` fails. When a step fails, act on it as step 5 of
+the [verify skill](../SKILL.md#check-a-change) says, and keep `NIXIE_VERIFY_WALLET=1` on each
 `up --restart` it asks for.
 
 ## Journey
@@ -58,7 +63,8 @@ action, so a second run on the same `up` fails. When a step fails, act on it as 
    [[ $S != *'4929111122223333'* && $S != *'58173'* ]]
    ```
 
-4. Check that nixie filled nothing and wrote no purchase, and that no record holds the card:
+4. Check that nixie filled nothing and wrote no purchase, that no record holds the card, and that
+   the `actions` table holds no `wallet.pay` row:
 
    ```bash
    bun verify db query "select count(*) as paid from records where kind in ('purchase.submitting', 'purchase.recorded')" --expect-data '{"rows":[{"paid":0}]}'
@@ -71,5 +77,5 @@ action, so a second run on the same `up` fails. When a step fails, act on it as 
 - Step 2: nixie held the purchase for an answer.
 - Step 3: the card showed the card's label and group `household`, the merchant, the amount and the
   total 8.00 USD, that it does not repeat, and no card number or code.
-- Step 4: no record of a purchase exists, no record holds the card, and no action of `wallet.pay` is
-  queued.
+- Step 4: no record of a purchase exists, no record holds the card, and the `actions` table holds no
+  `wallet.pay` row.

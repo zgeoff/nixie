@@ -97,7 +97,8 @@ flowchart LR
 The `prepare` hook runs before the decision point and refuses at once, with no approval card, for
 `WHICH_CARD` (the vault holds several cards and the call names none), `UNKNOWN_CARD`, `WRONG_KIND`,
 `BAD_AMOUNT`, `NO_RATE` (the rate source has no rate from the page's currency to dollars),
-`TAB_GONE` and `ORIGIN_MISMATCH` (the tab shows no web page). It then:
+`TAB_GONE` (no open tab has the call's tab ID) and `ORIGIN_MISMATCH` (the tab shows no web page). It
+then:
 
 1. reads the tab's live origin, URL and total from the guest, as
    [reading the total](computer.md#reading-the-total) says;
@@ -147,14 +148,15 @@ The payment broker runs the action, and does these in order:
 3. The guest types each card part into a field whose `autocomplete` names it, in a frame of the
    merchant's origin or of one of the card's payment frames. It reads the total again, and clicks
    only while the total is the bound one. [Filling a card](computer.md#filling-a-card) says how.
-4. After the click, the guest waits for a bank's check to end, up to its bank-check limit. A check
-   is a large frame whose origin is neither the merchant's nor one of the card's payment frames. The
-   call returns `paid` only when the page ends on the origin the card was typed on, with no card
-   field and no check. A whole page on another origin may be a bank's check or a receipt, and the
-   guest can't tell which, so it doesn't wait for that page. When the page ends on another origin,
-   the check stayed past the wait, or the page still holds a card field, the click went out and
-   nobody knows whether the money moved. The attempt then ends as an
-   [unknown outcome](#an-unknown-outcome) and writes no purchase record until the user answers.
+4. After the click, the guest waits for a bank's check to end, up to the limit that
+   [filling a card](computer.md#filling-a-card) names. A check is a large frame whose origin is
+   neither the merchant's nor one of the card's payment frames. The call returns `paid` only when
+   the page ends on the origin the card was typed on, with no card field and no check. A whole page
+   on another origin may be a bank's check or a receipt, and the guest can't tell which, so it
+   doesn't wait for that page. When the page ends on another origin, the check stayed past the wait,
+   or the page still holds a card field, the click went out and nobody knows whether the money
+   moved. The attempt then ends as an [unknown outcome](#an-unknown-outcome) and writes no purchase
+   record until the user answers.
 
 The result of a `paid` purchase carries `status`, the `purchase` ID, the `merchant`, the
 `pageTotal`, `charged`, the card's `cardCharge` when the card bills in another currency, and the
@@ -162,15 +164,21 @@ page after the submit. The user settles an unknown outcome from the bank's app.
 
 A refusal before the click ends the action as failed, and its charge goes back to the budget:
 
-| Refusal                                                        | When                                                             |
-| -------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `ENTRY_CHANGED`                                                | the card changed or was forgotten after the approval             |
-| `TAP_REQUIRED`                                                 | the card is locked and the attempt holds no key                  |
-| `NO_CARD_FIELD`                                                | the guest finds no card field it may fill; carries `report`      |
-| `TOTAL_CHANGED`                                                | the total changed after the approval, so the guest never clicked |
-| `PAGE_CHANGED`                                                 | the tab shows another page than the call was prepared for        |
-| `STALE_ELEMENT`                                                | the submit control or a card field changed after the read        |
-| `ORIGIN_MISMATCH`, `CROSS_ORIGIN_SUBMIT`, `TAB_GONE`, `FAILED` | the tab or its form is not the one the call named                |
+| Refusal               | When                                                             |
+| --------------------- | ---------------------------------------------------------------- |
+| `ENTRY_CHANGED`       | the card changed or was forgotten after the approval             |
+| `TAP_REQUIRED`        | the card is locked and the attempt holds no key                  |
+| `NO_CARD_FIELD`       | the guest finds no card field it may fill; carries `report`      |
+| `TOTAL_CHANGED`       | the total changed after the approval, so the guest never clicked |
+| `PAGE_CHANGED`        | the tab shows another page than the call was prepared for        |
+| `STALE_ELEMENT`       | the submit control or a card field changed after the read        |
+| `ORIGIN_MISMATCH`     | the tab moved to another origin after the approval               |
+| `CROSS_ORIGIN_SUBMIT` | the card's form posts to another origin                          |
+| `TAB_GONE`            | the tab closed after the approval                                |
+| `FAILED`              | the browser failed before it typed a card part                   |
+
+A `FAILED` reply after the guest typed a card part may follow the click, so it ends as an unknown
+outcome.
 
 A refusal after the guest typed a card part clears every card field of the tab. A card fill that
 fails writes the `account.fill_failed` record and a page dump with no screenshot, as
@@ -197,13 +205,15 @@ No lift passes a `wallet.pay` on a locked card or one that repeats.
 
 An attempt that wrote `purchase.submitting` may have clicked. A crash, or a computer that stopped
 answering, therefore leaves an unknown outcome, and one that wrote none never clicked, so a restart
-or a claim fails it and gives its charge back. The user answers an unknown purchase with one of 3
-choices:
+or a claim fails it and gives its charge back. The user answers an unknown purchase with one of the
+[choices for an unknown outcome](../core/actions.md#reconciling-an-unknown-outcome):
 
 - It did not happen fails the action and gives the charge back.
-- It happened and Drop keep the charge, because the money may have left, and each writes
-  `purchase.recorded` from the submitting record with the page total unknown.
-- Retry is refused, because the checkout may already have taken the money.
+- It happened settles the action as done, and Drop fails it with `dropped`. Both keep the charge,
+  because the money may have left, and each writes `purchase.recorded` from the submitting record
+  with the page total unknown.
+- Retry is refused, and the digest leaves it out, because the checkout may already have taken the
+  money.
 
 ## The purchase records
 
@@ -215,9 +225,9 @@ Three record kinds belong to the wallet, besides `wallet.budget_set`.
 | `purchase.recorded`   | one purchase: its amounts, currency, merchant, `approval` (`lift` or an approval's ID), the card's fingerprint and its repeat  |
 | `purchase.cancelled`  | the short ID of a repeating purchase that the assistant marked as cancelled                                                    |
 
-`wallet.pay` writes `purchase.recorded` for each call that clicks submit. Its `rate` holds the
-exchange rate and its date, and is null when the page is in USD. `wallet.read` shows an approval's
-ID as `owner`.
+`wallet.pay` writes `purchase.recorded` for a `paid` call, and for an unknown outcome that the user
+answers with It happened or Drop. Its `rate` holds the exchange rate and its date, and is null when
+the page is in USD. `wallet.read` shows an approval's ID as `owner`.
 
 Every amount of a purchase sits in a plain field, so a forget of the purchase leaves what the budget
 counts. The item the assistant bought is the one erasable field of `purchase.recorded`, which the

@@ -429,11 +429,11 @@ device holds the desktop at a time, and the hold lives in memory only.
   by default. When a hold ends, the relay drops the holder's queued key and pointer messages, and
   the guest releases every key and button the VNC server still holds pressed. A flush keeps the
   protocol messages that wait in the guest.
-- A hold ends when the holder hands back, when it idles out, or when the guest restarts or nixie
-  restarts. A restart writes the end record at the next start. The sandbox does not sleep during a
-  hold, and a guest that stops on its own ends the hold with `restart`. When a hold ends, whoever
-  ends it, the relay releases what the viewer pressed and closes every socket of the holder's
-  device.
+- A hold ends when the holder hands back, when it idles out, when the assistant takes the desktop
+  back, or when the guest restarts or nixie restarts. A restart writes the end record at the next
+  start. The sandbox does not sleep during a hold, and a guest that stops on its own ends the hold
+  with `restart`. When a hold ends, whoever ends it, the relay releases what the viewer pressed and
+  closes every socket of the holder's device.
 - At the start of a hold the guest starts to list the sites its browser shows: the tab in view at
   the start, each page that navigates and each tab that the person opens. The guest reads each
   address from the browser, never from a page. Playwright turns on focus emulation for each page, so
@@ -561,8 +561,8 @@ The browser guest answers 5 ops that only the `account.*` tools of the [vault](v
   forgets an entry.
 
 A page after the submit that Chromium failed to load counts as a refusal. A card fill is the one
-exception: a click may have gone out before the failure, so the server treats a `failed` refusal
-that follows a typed field as an outcome it cannot tell.
+exception: the guest refuses a card fill with `failed` only once it has typed and pressed the submit
+control, so the server treats that refusal as an outcome it cannot tell.
 
 The roles are `username`, `email`, `password`, `current_password` and `new_password`:
 
@@ -599,18 +599,22 @@ look at.
   the total before it types, and again after the last field, once the submit control takes a click.
   With that read it arms a listener that runs before the page's own and cancels the click when the
   page's text changed or the control is disabled. A click that can't happen at once goes nowhere.
-  Either way the guest refuses with `total_changed`, or with `stale_element` when the total still
-  matches. When the page shows another total or none, the guest refuses with `total_changed`.
+  When the listener cancels the click, or the click doesn't happen, the guest reads the total again.
+  It refuses with `total_changed` when the total differs, and with `stale_element` when the total
+  still matches. When the read before the click shows another total or none, the guest refuses with
+  `total_changed` and doesn't click.
 - The guest waits for a card field to take a value, then checks and writes it in one script, so a
   field that stopped naming its card part in the wait gets nothing and refuses with `stale_element`.
   A fill that throws before the click ends as `stale_element` with a report, never as `failed`,
   because nothing was submitted. A refusal after the guest typed clears every card field of the tab.
 - After the click the guest waits for a frame of another origin than the card's to show over the
   page, which is how a bank's check shows. It then waits for the page to leave that frame, up to the
-  bank-check limit. The reply says `bankCheck`: `none` when no such frame showed, `passed` when the
-  page left it and `timeout` when it stayed. The guest doesn't wait on a whole page that moves to
-  another origin, because it can't tell a bank's check from a receipt, and the wallet reads where
-  the page landed. The reply also carries `pageTotal`, the total read before the click, and
+  limit that `defaultBankCheckTimes` in
+  [`await-bank-check.ts`](../../../guests/computer/src/browser/await-bank-check.ts) sets. The reply
+  says `bankCheck`: `none` when no such frame showed, `passed` when the page left it and `timeout`
+  when it stayed. The guest doesn't wait on a whole page that moves to another origin, because it
+  can't tell a bank's check from a receipt, and the [wallet](wallet.md#after-the-approval) reads
+  where the page landed. The reply also carries `pageTotal`, the total read before the click, and
   `hasCardField`, true when the page after the submit still holds a visible card field.
 - The snapshot of a tab never shows the value of a field that names a card part.
 
@@ -647,11 +651,11 @@ description of each of these tools says the same.
 ### The page dump
 
 The dump holds the tab's MHTML snapshot with every frame, each frame's DOM, the accessibility tree,
-the requested URLs, the console log, the report and a screenshot. A dump of a card look, or of a tab
-that holds a filled card, holds no screenshot. The guest never edits the live page for the dump, so
-no script of the page sees it taken. It reads each frame's DOM from a detached copy in which every
-input's value reads as dots, and dots the accessibility tree's text values. The
-[vault](vault.md#debugging-a-fill) writes and redacts the dump.
+the requested URLs, the console log, the report and a screenshot. A dump of an `inspect` with
+`kind: 'card'`, or of a tab that holds a filled card, holds no screenshot. The guest never edits the
+live page for the dump, so no script of the page sees it taken. It reads each frame's DOM from a
+detached copy in which every input's value reads as dots, and dots the accessibility tree's text
+values. The [vault](vault.md#debugging-a-fill) writes and redacts the dump.
 
 ## The checking proxy
 

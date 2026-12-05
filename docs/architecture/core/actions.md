@@ -205,11 +205,13 @@ An attempt runs in three stages, each committed under the action's lease:
 3. It records the result and the outcome together, and frees the lease.
 
 A claim that finds an attempt started with no result recorded marks the action unknown and calls no
-provider, and [reconciliation](#reconciling-an-unknown-outcome) takes it from there. A feature that
-moves money can say that such an attempt never reached its provider, and the action then fails and
-gives its charge back. The call may have reached the provider before the crash, so a second attempt
-could repeat it. The restart sweep does the same for every such action before any runner starts. A
-runner claims no action of a paused or closed [task](./tasks.md#pause-stop-and-close) before its
+provider, and [reconciliation](#reconciling-an-unknown-outcome) takes it from there. The call may
+have reached the provider before the crash, so a second attempt could repeat it. The restart sweep
+marks every such action unknown the same way before any runner starts. When a feature that moves
+money says that such an attempt never reached its provider, the claim or the sweep fails the action
+in place of marking it unknown, and the action gives its charge back.
+
+A runner claims no action of a paused or closed [task](./tasks.md#pause-stop-and-close) before its
 first attempt, so a pause holds the task's queued actions, and an action with a started attempt runs
 on to its outcome. An action that a runner's end hook queued is never held, because it is the task's
 last act, such as the stop of a coding session after the task stopped and then closed. A claimed
@@ -230,6 +232,9 @@ The connector's reply picks the outcome:
 | A refusal that cannot clear          | failed  | Yes                           |
 | A refusal that can clear             | pending | No                            |
 | An ambiguous reply, or a thrown call | unknown | Only when it goes to the user |
+
+[Reconciling an unknown outcome](#reconciling-an-unknown-outcome) says when an unknown outcome goes
+to the user.
 
 A thrown call counts as ambiguous, because a timeout or a dropped connection may have come after the
 provider acted.
@@ -259,11 +264,11 @@ A connector declares how an unknown outcome can be settled, and each declaration
 | `none`            | Bring the outcome to the user.                                           |
 
 A check answers found, not found or inconclusive. Found settles the action as done with the check's
-result. Not found schedules a retry, unless the connector declares `onNotFound: 'ask'`. Inconclusive
-goes to the user. The third unknown outcome in a row goes to the user whatever the connector
-declares, because three in a row point at a fault at the provider that another attempt will not
-clear. A key the provider no longer keeps goes to the user too. Each check writes a record of its
-answer.
+result. Not found schedules a retry, unless the connector declares `onNotFound: 'ask'`, which sends
+it to the user. Inconclusive goes to the user. The third unknown outcome in a row goes to the user
+whatever the connector declares, because three in a row point at a fault at the provider that
+another attempt will not clear. A key the provider no longer keeps goes to the user too. Each check
+writes its answer in an `action.reconcile_checked` record.
 
 An outcome that goes to the user is an `unknown` outcome record that names the reason, and the
 approvals digest lists it before every other group, oldest first. The user answers with one of 4
@@ -271,7 +276,7 @@ choices, each recorded with the identity that gave it:
 
 - It happened settles the action as done with no connector result.
 - It did not happen fails the action with `didnt_happen`. The digest offers it for an action that
-  spends, and it is the one answer that gives a lift's charge back.
+  spends, and of the 4 answers it is the only one that gives a lift's charge back.
 - Drop fails the action with `dropped`, and keeps the charge of a spend, because the money may have
   left.
 - Retry returns the action to pending under the same ID. A retry of an action that always asks or
@@ -280,8 +285,9 @@ choices, each recorded with the identity that gave it:
 A feature that moves money adds a settler to a list that core keeps, once its part starts, so no
 core module names the feature. The server empties the list when it starts. A settler can:
 
-- say that an attempt with no result never reached its provider, so the restart sweep fails the
-  action with `attempt_without_result` and gives its charge back in place of asking the user;
+- say that an attempt with no result never reached its provider, so a claim or the restart sweep
+  fails the action with `attempt_without_result` and gives its charge back in place of asking the
+  user;
 - refuse a retry, so the digest leaves the choice out and the answer is refused as not allowed;
 - write what an answer of "it happened" or "drop" leaves behind, in the answer's own transaction.
 

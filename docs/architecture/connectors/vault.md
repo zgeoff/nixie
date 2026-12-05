@@ -219,10 +219,10 @@ values.
 
 The unwrapped secret key and the PRF output live in memory for the one call. The backend reads a
 locked entry's secret only through the key that the call it runs in holds open. A reveal holds the
-key open inside its own call. An
-[approved `account.sign_in` or `account.rotate`](#approving-a-call-on-a-locked-entry) holds it for
-one attempt of its queued action, so the fill in that attempt reads the secret. A reveal or a fill
-in any other call holds no key and reads nothing. Nothing writes either to disk or to a log.
+key open inside its own call. An approved `account.sign_in`, `account.rotate` or `wallet.pay`, as
+[approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says, holds it for one
+attempt of its queued action, so the fill in that attempt reads the secret. A reveal or a fill in
+any other call holds no key and reads nothing. Nothing writes either to disk or to a log.
 
 ### Approving a call on a locked entry
 
@@ -529,8 +529,8 @@ entries. A locked secret that a running attempt holds open is dotted as
 secret of any length, so a short password turns each of its occurrences into dots. It matches a
 secret in the clear, percent-encoded with hex digits in either case or a plus for a space, and
 escaped for JSON or HTML. An echo in any other form, such as base64, stays as the page wrote it. A
-secret of 3 or 4 digits, such as a card's code, matches only where no digit, plain or encoded, sits
-beside it.
+secret of 3 or 4 digits alone, such as a card's code or a password of that form, matches only where
+no digit, plain or encoded, sits beside it.
 
 A card's code is the one secret that the URL scan skips, and that the scan of a fill's request looks
 for only in the URL's query and the body. A path or a header, such as an asset's name or
