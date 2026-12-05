@@ -723,16 +723,39 @@ test('it stops a chain of lowerAscii over text of İ once the text outgrows an i
   });
 });
 
+test('it stops a single lowerAscii call whose result outgrows an input', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.evaluate('size(definition.lowerAscii()) > 0', { task: 'İ'.repeat(200_000) }),
+  ).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
 test('it stops a condition that lowercases more text in total than the limit', () => {
   const ctx = setupTest();
-  const items = Array.from({ length: 1000 }, () => 1);
+
+  const terms = Array.from(
+    { length: 6 },
+    (_, index) => `definition.lowerAscii().startsWith("m${index}")`,
+  );
+
+  expect(ctx.evaluate(terms.join(' || '), { task: 'a'.repeat(200_000) })).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
+test('it refuses a loop body that lowercases the text with condition_invalid', () => {
+  const ctx = setupTest();
 
   expect(
     ctx.evaluate('args.items.exists(item, definition.lowerAscii().startsWith("m"))', {
-      task: 'a'.repeat(200_000),
-      args: { items },
+      args: { items: [1, 2] },
     }),
-  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
+  ).toStrictEqual({ kind: 'error', code: 'condition_invalid' });
 });
 
 test.each([
@@ -777,22 +800,19 @@ test('it errors every condition with input_too_large on more than 8,192 values i
 
 test('it stops a condition that compares more values in total than the limit', () => {
   const ctx = setupTest();
-  const items = Array.from({ length: 1000 }, () => 1);
-  const other = (last: number) => items.map((item, index) => (index === 999 ? last : item));
-  const args = { items, other: other(2) };
+  const items = Array.from({ length: 4 }, () => Array.from({ length: 1000 }, () => 1));
+
+  const other = items.map((row, rowIndex) =>
+    row.map((value, index) => (rowIndex === 3 && index === 999 ? 2 : value)),
+  );
+
   const comparison = 'args.items == args.other';
 
   expect(
-    ctx.evaluate(
-      `args.items.exists(item, ${Array.from({ length: 10 }, () => comparison).join(' || ')})`,
-      {
-        args,
-      },
-    ),
-  ).toStrictEqual({
-    kind: 'error',
-    code: 'condition_too_costly',
-  });
+    ctx.evaluate(Array.from({ length: 9 }, () => comparison).join(' || '), {
+      args: { items, other },
+    }),
+  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
 });
 
 test('it stops a condition that looks up lists in a list of lists more than the limit', () => {
@@ -802,28 +822,26 @@ test('it stops a condition that looks up lists in a list of lists more than the 
   const lookup = 'args.items in args.rows';
 
   expect(
-    ctx.evaluate(
-      `args.items.exists(item, ${Array.from({ length: 3 }, () => lookup).join(' || ')})`,
-      {
-        args: { items, rows },
-      },
-    ),
+    ctx.evaluate(Array.from({ length: 9 }, () => lookup).join(' || '), {
+      args: { items, rows },
+    }),
   ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
 });
 
 test('it stops with condition_too_costly even when a false term settles an and after a costly comparison', () => {
   const ctx = setupTest();
-  const items = Array.from({ length: 1000 }, () => 1);
-  const other = items.map((item, index) => (index === 999 ? 2 : item));
+  const items = Array.from({ length: 4 }, () => Array.from({ length: 1000 }, () => 1));
+
+  const other = items.map((row, rowIndex) =>
+    row.map((value, index) => (rowIndex === 3 && index === 999 ? 2 : value)),
+  );
+
   const comparison = 'args.items == args.other';
 
   expect(
-    ctx.evaluate(
-      `args.items.exists(item, (${Array.from({ length: 9 }, () => comparison).join(' || ')}) && false)`,
-      {
-        args: { items, other },
-      },
-    ),
+    ctx.evaluate(`(${Array.from({ length: 9 }, () => comparison).join(' || ')}) && false`, {
+      args: { items, other },
+    }),
   ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
 });
 
@@ -845,6 +863,29 @@ test.each([
     kind: 'error',
     code: 'input_too_large',
   });
+});
+
+test('it allows a loop that looks each of the most elements up in the largest literal list', () => {
+  const ctx = setupTest();
+  const tags = Array.from({ length: 50 }, (_, index) => `"t${String(index)}"`).join(', ');
+
+  expect(
+    ctx.evaluate(`args.tags.all(tag, tag in [${tags}])`, {
+      args: { tags: Array.from({ length: 1000 }, () => 't49') },
+    }),
+  ).toStrictEqual({ kind: 'true' });
+});
+
+test('it lowercases the receiver of a loop once, not once per element', () => {
+  const ctx = setupTest();
+  const key = 'k'.repeat(2000);
+
+  expect(
+    ctx.evaluate('args[definition.lowerAscii()].all(tag, tag == "ready")', {
+      task: key,
+      args: { [key]: Array.from({ length: 1000 }, () => 'ready') },
+    }),
+  ).toStrictEqual({ kind: 'true' });
 });
 
 test('it reads each condition text of a call once', () => {

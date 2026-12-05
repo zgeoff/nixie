@@ -33,16 +33,16 @@ A condition sees 8 names, each declared with its CEL type, and nothing else:
 
 ## The subset
 
-A rule may use only this subset, and the conformance suite covers each row:
+Write a condition with only this subset. The conformance suite covers each row:
 
-| Kind              | Allowed                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------- |
-| Literals          | `bool`, `int`, `double`, `string`, and a list of them                                                   |
-| Access            | the names above, `.field` and `[index]`                                                                 |
-| Operators         | `==` `!=` `<` `<=` `>` `>=`, `&&` `\|\|` `!`, `in`                                                      |
-| Functions         | `size`, `has`, and on a string `startsWith`, `endsWith`, `contains`, `lowerAscii`                       |
-| Macros            | `exists` and `all` on a list, never one inside another or in another's receiver                         |
-| Timestamp methods | `getHours`, `getMinutes`, `getDayOfWeek`, `getDate`, `getMonth`, `getFullYear`, each with a zone string |
+| Kind              | Allowed                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Literals          | `bool`, `int`, `double`, `string`, and a list of them                                                              |
+| Access            | the names above, `.field` and `[index]`                                                                            |
+| Operators         | `==` `!=` `<` `<=` `>` `>=`, `&&` `\|\|` `!`, `in`                                                                 |
+| Functions         | `size`, `has`, and on a string `startsWith`, `endsWith`, `contains`, `lowerAscii`                                  |
+| Macros            | `exists` and `all` on a list, whose body reads only its element; never one inside another or in another's receiver |
+| Timestamp methods | `getHours`, `getMinutes`, `getDayOfWeek`, `getDate`, `getMonth`, `getFullYear`, each with a zone string            |
 
 A timestamp method needs a zone name that the runtime knows. As in CEL, `getMonth` and
 `getDayOfWeek` count from 0. The card shows the month and the day by name. The library reads a
@@ -55,7 +55,12 @@ The check refuses every other construct with `condition_not_allowed`, such as ar
 literals, `matches` (a JavaScript regular expression can backtrack for seconds), `bytes`, `map`,
 `filter`, conversions and optional types. A macro over `args` itself is refused too, because a map
 loops over its keys. A field of `args` can hold a map, which the check cannot see, so a macro whose
-receiver is no list ends the evaluation with an error.
+receiver is no list ends the evaluation with an error. The body of a macro runs once for each of up
+to 1,000 elements, so the check refuses a body that reads anything but its element variable and
+literals, such as `args`, `definition` or `now`. The body may read a field of its element, call a
+method on it, and compare it with a literal list, as in
+`args.to.all(r, r.endsWith("@example.org"))`. The receiver runs once, outside the loop, and may read
+any input.
 
 ## Checking a condition
 
@@ -105,20 +110,20 @@ settles is no error, as CEL defines.
   `İ` lowercases to 2 units, so one call can double a text, and 2-byte text costs about 100 times as
   much to copy as ASCII. The evaluation counts the work and ends with the error
   `condition_too_costly` at the first call that gives a text longer than 262,144 units, or that
-  takes the units it lowercased in this evaluation past 134,217,728 (`2 ** 27`). The costliest
-  condition over the largest 2-byte text reaches the total in about half a second on a development
-  host, well inside the benchmark's budget. The count is of work, so a replay gives the same verdict
-  on every host. A condition that reaches the bound is an error whatever value it gives, even when
-  `&&` or `||` would have settled without the call that failed. It is an error like any other: an
-  allow rule does not cover the call, an ask rule catches it, and a deny rule asks with the cause
+  takes the units it lowercased in this evaluation past 1,048,576 (`2 ** 20`), about 4 full passes
+  over the largest text. A loop body cannot repeat a call on the whole text, so the bound is a
+  backstop for the calls outside a loop. The count is of work, so a replay gives the same verdict on
+  every host. A condition that reaches the bound is an error whatever value it gives, even when `&&`
+  or `||` would have settled without the call that failed. It is an error like any other: an allow
+  rule does not cover the call, an ask rule catches it, and a deny rule asks with the cause
   `condition_error`. To make nixie run `lowerAscii` with the bound, the check points each call at
   nixie's own function, as it does for the timestamp methods.
 - A comparison with `==`, `!=` or `in` costs the values in its 2 operands, because it visits each
-  one, and a macro repeats it for each of its 1,000 elements. The evaluation adds up those values
-  and ends with the error `condition_too_costly` at the first comparison that takes the total past
-  16,777,216 (`2 ** 24`). It is the same error as for `lowerAscii`, and gives the same result in
-  every rule. To count them, the check passes each operand of these 3 operators through nixie's own
-  function.
+  one. The evaluation adds up those values and ends with the error `condition_too_costly` at the
+  first comparison that takes the total past 65,536 (`2 ** 16`). That covers the costliest loop a
+  real condition writes: each of 1,000 elements looked up in a literal list of 50, about 51,000
+  values. It is the same error as for `lowerAscii`, and gives the same result in every rule. To
+  count them, the check passes each operand of these 3 operators through nixie's own function.
 - A deny that errors never refuses a call unseen. The deny stage sets it aside, and the ask-rule
   stage counts it as an ask rule. A deny that errors therefore asks where it meant to refuse,
   whatever the order of the rule IDs. A deny that matches wins over one that errored. To refuse a
