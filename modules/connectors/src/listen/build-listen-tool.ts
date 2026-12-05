@@ -99,6 +99,9 @@ export interface ListenToolOptions {
   readonly priceMicrosPerSecond: number;
   readonly priceMicrosPerCall: number;
   readonly listenTimeoutMs?: number;
+
+  // the largest file it takes; a test passes a smaller one, so it can pass it without 50 MiB
+  readonly maxAudioBytes?: number;
 }
 
 export function buildListenTool(options: ListenToolOptions): ToolDefinition {
@@ -162,7 +165,10 @@ async function clearListen(
     return 'audio unavailable';
   }
 
-  return findLimitRefusal(audio) ?? findRangeRefusal(args, audio.durationSeconds);
+  return (
+    findLimitRefusal(audio, options.maxAudioBytes ?? audioLimits.maxBytes) ??
+    findRangeRefusal(args, audio.durationSeconds)
+  );
 }
 
 function readAudio(options: ListenToolOptions, args: ListenArguments, run: ToolRun) {
@@ -177,9 +183,9 @@ function parseEventID(eventID: string): number {
   return Number(eventID.replace(/^#/u, ''));
 }
 
-function findLimitRefusal(audio: OwnerAudio): string | null {
-  if (audio.bytes.byteLength > audioLimits.maxBytes) {
-    return `audio over the limit: this file is larger than ${String(audioLimits.maxBytes / 1024 / 1024)} MB`;
+function findLimitRefusal(audio: OwnerAudio, maxBytes: number): string | null {
+  if (audio.bytes.byteLength > maxBytes) {
+    return `audio over the limit: this file is larger than ${String(maxBytes / 1024 / 1024)} MB`;
   }
 
   if (audio.durationSeconds > audioLimits.maxSeconds) {

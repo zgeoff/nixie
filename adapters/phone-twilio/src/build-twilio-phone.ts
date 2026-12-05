@@ -17,10 +17,12 @@ export interface TwilioPhoneOptions {
 
   // the assistant's own number, in E.164 form
   readonly number: string;
+
+  // 100 unless a test passes a smaller size, so it can read many pages without thousands of texts
+  readonly pageSize?: number;
 }
 
 const requestTimeoutMs = 15_000;
-const pageSize = 100;
 
 // Twilio stamps each message to the second.
 const precisionMs = 1000;
@@ -38,6 +40,7 @@ const orderSlackMs = 60_000;
 // have gone out. A read pages until it holds every message it wants.
 export function buildTwilioPhone(options: TwilioPhoneOptions): PhoneProvider {
   const messagesPath = `/2010-04-01/Accounts/${encodeURIComponent(options.accountSID)}/Messages.json`;
+  const pageSize = options.pageSize ?? 100;
 
   const readPage = async (
     path: string,

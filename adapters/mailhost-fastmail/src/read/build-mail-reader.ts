@@ -4,6 +4,7 @@ import type { Account } from '../jmap/build-account';
 import type { JMAPClient } from '../jmap/build-jmap-client';
 import { JMAPError } from '../jmap/jmap-error';
 import { jmapSchemas } from '../jmap/jmap-schemas';
+import type { MailReadLimits } from '../types';
 import { buildStandInMessage } from './build-stand-in-message';
 
 export interface MailReader {
@@ -24,16 +25,19 @@ const pageSize = 50;
 // The most mail that one read hands over, and the most bytes of raw mail it holds at once, so a
 // large backlog reaches nixie in batches that its cursor checkpoints.
 const batchMailCount = 25;
-const batchBytes = 32 * mebibyte;
 
-// A larger message is below Fastmail's own limit and above what the credential fetcher buffers, so
-// the host hands over a stand-in for it.
-const readableBytes = 30 * mebibyte;
+// A test passes smaller limits, so it reaches each one without building megabytes of mail.
+const mailReadLimits: MailReadLimits = { batchBytes: 32 * mebibyte, readableBytes: 30 * mebibyte };
 
 // Reads the inbox of the account for the one address it serves. A read hands over a batch of the
 // mail that arrived since the cursor, oldest first. Mail that a batch leaves, and the page of a
 // listing that a resync has not finished, stay in the cursor for the next read.
-export function buildMailReader(client: JMAPClient, account: Account, address: string): MailReader {
+export function buildMailReader(
+  client: JMAPClient,
+  account: Account,
+  address: string,
+  limits: MailReadLimits = mailReadLimits,
+): MailReader {
   const readState = async (): Promise<string> => {
     const reply = await client.call('Email/get', { ids: [] }, jmapSchemas.emailState);
 
@@ -115,7 +119,7 @@ export function buildMailReader(client: JMAPClient, account: Account, address: s
     const receivedAtMs = Date.parse(email.receivedAt);
 
     const raw =
-      email.size > readableBytes
+      email.size > limits.readableBytes
         ? buildStandInMessage({
             messageID: email.messageId?.[0] ?? null,
             from: email.from?.[0]?.email ?? null,
@@ -155,9 +159,9 @@ export function buildMailReader(client: JMAPClient, account: Account, address: s
     let heldBytes = 0;
 
     for (const [index, email] of found.entries()) {
-      const bytes = Math.min(email.size, readableBytes);
+      const bytes = Math.min(email.size, limits.readableBytes);
 
-      if (mails.length > 0 && heldBytes + bytes > batchBytes) {
+      if (mails.length > 0 && heldBytes + bytes > limits.batchBytes) {
         return {
           mails,
           rest: [...found.slice(index).map((left) => left.id), ...ids.slice(batchMailCount)],

@@ -23,6 +23,7 @@ import { startTestLog } from './start-test-log';
 export interface TestListenOptions {
   readonly listener: AudioListener;
   readonly listenTimeoutMs?: number;
+  readonly maxAudioBytes?: number;
 
   // the charge for each call, in place of the default, for a test of the charge a deployment sets
   readonly priceMicrosPerCall?: number;
@@ -60,6 +61,7 @@ export async function startTestListen(options: TestListenOptions) {
     priceMicrosPerSecond: 50,
     priceMicrosPerCall: options.priceMicrosPerCall ?? 7500,
     ...(options.listenTimeoutMs === undefined ? {} : { listenTimeoutMs: options.listenTimeoutMs }),
+    ...(options.maxAudioBytes === undefined ? {} : { maxAudioBytes: options.maxAudioBytes }),
   });
 
   const registry = buildToolRegistry([tool], testToolTextValues);

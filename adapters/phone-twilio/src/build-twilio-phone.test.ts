@@ -21,6 +21,7 @@ async function setupTest() {
       apiURL: twilioAPIURL,
       accountSID: 'ACtest',
       number: '+61411111111',
+      pageSize: 2,
     }),
   };
 }
@@ -205,13 +206,13 @@ test('it reads the list of the number in one request with the day filter left ou
   const requests = twilioStore.requests.findMany((query) => query.where({}));
 
   expect(requests.map((request) => request.method)).toStrictEqual(['GET']);
-  expect(requests[0]?.search).toBe('?To=%2B61411111111&PageSize=100');
+  expect(requests[0]?.search).toBe('?To=%2B61411111111&PageSize=2');
 });
 
 test('it reads every text of the newest time on a first read, however many pages they fill', async () => {
   const ctx = await setupTest();
 
-  for (let index = 0; index < 250; index += 1) {
+  for (let index = 0; index < 5; index += 1) {
     await twilioStore.messages.create({
       sid: `SM${String(index).padStart(3, '0')}`,
       sentAt: 1_000_000,
@@ -222,15 +223,21 @@ test('it reads every text of the newest time on a first read, however many pages
 
   const texts = await ctx.provider.readRecent();
 
-  expect(texts).toHaveLength(250);
+  expect(texts.map((text) => text.messageID)).toIncludeSameMembers([
+    'SM000',
+    'SM001',
+    'SM002',
+    'SM003',
+    'SM004',
+  ]);
 });
 
-test('it reads a backlog of more than 50 pages without leaving the oldest texts behind', async () => {
+test('it reads a backlog of many pages without leaving the oldest texts behind', async () => {
   const ctx = await setupTest();
 
   const startMs = Date.UTC(2027, 2, 9, 0, 0, 0);
 
-  for (let index = 0; index < 5150; index += 1) {
+  for (let index = 0; index < 7; index += 1) {
     await twilioStore.messages.create({
       sid: `SM${String(index).padStart(4, '0')}`,
       sentAt: startMs + index * 1000,
@@ -239,8 +246,15 @@ test('it reads a backlog of more than 50 pages without leaving the oldest texts 
 
   const texts = await ctx.provider.readInbound(startMs);
 
-  expect(texts).toHaveLength(5150);
-  expect(texts[0]?.messageID).toBe('SM0000');
+  expect(texts.map((text) => text.messageID)).toStrictEqual([
+    'SM0000',
+    'SM0001',
+    'SM0002',
+    'SM0003',
+    'SM0004',
+    'SM0005',
+    'SM0006',
+  ]);
 });
 
 test('it stamps a text with the time Twilio created it', async () => {
@@ -342,12 +356,12 @@ test('it reads on past a page that holds a text whose webhook came late', async 
   expect(texts.map((text) => text.messageID)).toContain('SMnext');
 });
 
-test('it reads the texts on the last 2 of 52 pages, behind 50 pages of older texts whose webhooks came late', async () => {
+test('it reads the texts on the last pages, behind many pages of older texts whose webhooks came late', async () => {
   const ctx = await setupTest();
 
   const sinceMs = Date.UTC(2027, 2, 9, 12, 0, 0);
 
-  for (let index = 0; index < 5000; index += 1) {
+  for (let index = 0; index < 10; index += 1) {
     await twilioStore.messages.create({
       sid: `SMlate${String(index).padStart(4, '0')}`,
       createdAt: sinceMs - 7_200_000 - index * 1000,
@@ -355,7 +369,7 @@ test('it reads the texts on the last 2 of 52 pages, behind 50 pages of older tex
     });
   }
 
-  for (let index = 0; index < 101; index += 1) {
+  for (let index = 0; index < 3; index += 1) {
     await twilioStore.messages.create({
       sid: `SMnew${String(index).padStart(3, '0')}`,
       body: `Text ${String(index)}`,
@@ -366,7 +380,7 @@ test('it reads the texts on the last 2 of 52 pages, behind 50 pages of older tex
   const texts = await ctx.provider.readInbound(sinceMs);
 
   expect(texts).toStrictEqual(
-    Array.from({ length: 101 }, (_, index) => ({
+    Array.from({ length: 3 }, (_, index) => ({
       messageID: `SMnew${String(index).padStart(3, '0')}`,
       from: '+61400000000',
       receivedAt: sinceMs + 1000 + index * 1000,

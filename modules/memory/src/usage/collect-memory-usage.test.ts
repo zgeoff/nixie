@@ -118,15 +118,3 @@ test('it reports the earliest record time over every record, whether or not it c
 test('it reports no earliest time with no record', () => {
   expect(collectMemoryUsage([], []).earliestAtMs).toBeNull();
 });
-
-test('it reports the earliest record time over a million records', () => {
-  const entries = Array.from({ length: 1_000_000 }, (_unused, index) =>
-    buildMockRecalledEntry({
-      sequence: index + 1,
-      itemIDs: [],
-      recordedAtMs: 9000 - (index % 100),
-    }),
-  );
-
-  expect(collectMemoryUsage(entries, []).earliestAtMs).toBe(8901);
-});

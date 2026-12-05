@@ -37,6 +37,7 @@ interface ToolConfig {
   readonly notes?: Readonly<Record<string, string>>;
   readonly listingCutBytes?: number;
   readonly growAfterListing?: Readonly<Record<string, Uint8Array<ArrayBuffer>>>;
+  readonly inputBytesLimit?: number;
 }
 
 async function setupTest() {
@@ -72,6 +73,7 @@ async function setupTest() {
       logger: () => {},
       image: 'nixie-code-dddddddddddd',
       imageLongEdge: 1568,
+      ...(config.inputBytesLimit === undefined ? {} : { inputBytesLimit: config.inputBytesLimit }),
       notes: { readBody: (shortID) => Promise.resolve(config.notes?.[shortID] ?? null) },
       readSkills: (_run, names): Promise<SkillLookup> => {
         const found = (config.skills ?? []).filter((skill) => names.includes(skill.name));
@@ -831,23 +833,18 @@ test('it refuses a skill that the calling task has not pinned, before it creates
   expect(code.adapter.created).toStrictEqual([]);
 });
 
-test('it refuses inputs past 64 MiB, before it creates a sandbox', async () => {
+test('it refuses inputs past the size limit, before it creates a sandbox', async () => {
   const ctx = await setupTest();
 
   const code = ctx.start({
-    skills: [
-      {
-        name: 'big',
-        hash: 'sha256:big',
-        files: new Map([['data.txt', 'a'.repeat(64 * 1024 * 1024 + 1)]]),
-      },
-    ],
+    inputBytesLimit: 2048,
+    skills: [{ name: 'big', hash: 'sha256:big', files: new Map([['data.txt', 'a'.repeat(3000)]]) }],
   });
 
   const result = await code.call({ skills: ['big'] });
 
   expect(result).toStrictEqual(
-    buildToolErrorResult('The inputs come to 64.0 MiB, past the limit of 64 MiB.'),
+    buildToolErrorResult('The inputs come to 2.9 KiB, past the limit of 2.0 KiB.'),
   );
 
   expect(code.adapter.created).toStrictEqual([]);
