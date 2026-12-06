@@ -81,23 +81,32 @@ and the optional hooks and fields that `ToolDefinition` in
 
 A tool of nixie's own declares its input and its result as one Zod schema each, and `defineTool`
 builds the definition. The `run` of such a tool receives the input as the input schema parsed it,
-with each default filled, so it parses nothing itself. The decision, the action hash and the hooks
-`prepare`, `resolveInput` and `resolvePolicyFacts` read the input as the model sent it. A tool whose
-`resolveInput` changes the shape of the input, such as one that swaps a name for an ID, declares the
-shape its `run` receives as `runInput`, through `defineResolvedTool`.
+with each default filled, so it parses nothing itself. Only `resolveInput` reads the input as the
+model sent it. Every later step reads the input that `resolveInput` returns, which can hold a
+connection ID it added: the hooks `resolveDestinations`, `clear`, `prepare`, `resolveDeadline` and
+`resolvePolicyFacts`, the decision, the action hash and the queued action. These read it unparsed,
+with no default filled. A tool whose `resolveInput` changes the shape of the input, such as one that
+swaps a name for an ID, declares the shape its `run` receives as `runInput`, through
+`defineResolvedTool`.
 
 The registry derives the JSON Schema that the model reads from each Zod schema, once, when it
 registers the tool, and keeps it beside the definition. It checks each call's input and each result
 against the same Zod schema, and writes an error in the words of the JSON Schema checker:
 `data/<path> <rule>` entries joined with `, `, a `*` for a key the schema does not declare, and a
-count in code points for a limit on length. The helpers `boundedText`, `uniqueItems`,
-`propertyCount`, `requireKeys`, `forbidKeys`, `choiceText` and `trueOnly` in
-`@heynixie/tools/definition` state the limits that Zod cannot state the way a JSON Schema does. A
-tool whose schemas exist only as JSON Schema, such as a proxied MCP tool, is a `JsonToolDefinition`,
-and the registry checks it with the JSON Schema checker. The effect declaration lists what the tool
-does, such as read, send or spend, and gives each field of the tool's result a source of content,
-the origin of what the field holds: the user's own words (`owner`), the user's own data
-(`owner_data`), or `untrusted` content.
+count in code points for a limit on length. A tool whose schemas exist only as JSON Schema, such as
+a proxied MCP tool, is a `JsonToolDefinition`, and the registry checks it with the JSON Schema
+checker.
+
+The helpers `uniqueItems`, `propertyCount`, `requireKeys`, `forbidKeys`, `choiceText` and `trueOnly`
+in `@heynixie/tools/definition` state the rules that Zod cannot state the way a JSON Schema does.
+Write a whole number with `wholeNumber` and a date-time with `dateTimeText`, never Zod's own
+`z.int()` and `z.iso.datetime()`. Zod's own forms check narrower rules than the JSON Schema that the
+model reads: `z.int()` stops at the safe-integer bounds, and `z.iso.datetime()` refuses a lower-case
+`t`.
+
+The effect declaration lists what the tool does, such as read, send or spend, and gives each field
+of the tool's result a source of content, the origin of what the field holds: the user's own words
+(`owner`), the user's own data (`owner_data`), or `untrusted` content.
 [Effects and declarations](../policy/decision-point.md#effects-and-declarations) covers the
 declaration. The rules are:
 

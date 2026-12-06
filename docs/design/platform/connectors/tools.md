@@ -10,14 +10,14 @@ the tools over HTTP MCP through the route the
 
 ## A tool definition
 
-Connectors, the MCP proxy and nixie's own features define tools the same way:
+Connectors and nixie's own features define tools this way:
 
 ```ts
 interface ToolDefinition<Input, Output> {
   name: string; // such as 'mail.send'; the model sees 'mcp__nixie__mail_send'
   description: string;
-  input: JsonSchema;
-  output: JsonSchema; // the typed result; free-text fields are strings
+  input: ZodType<Input>; // the registry derives the JSON Schema the model reads from it
+  output: ZodType<Output>; // the typed result; free-text fields are strings
   declaration: EffectDeclaration; // owned by policy
   execution: 'direct' | 'queued';
   run(call: ToolCall<Input>, context: ToolContext): Promise<ToolOutcome<Output>>;
@@ -29,6 +29,9 @@ For the declaration, read the
 tool runs `queued`, as an [action](../../../architecture/core/actions.md#queuing-a-call) with an ID
 and an outcome, or `direct` in the turn, as its registered declaration sets and the decision point
 describes. A read runs direct, because a read retried after a crash repeats nothing.
+
+The MCP proxy defines each proxied tool with JSON Schema in place of the Zod schemas, because a
+proxied tool's schemas come from its server as JSON Schema.
 
 Every call runs the same steps on the host:
 
