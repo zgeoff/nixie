@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Client } from '@modelcontextprotocol/client';
 import type { Tool, jsonSchemaValidator } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv';
+import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/client/validators/cf-worker';
 
 export type Trust = 'trusted' | 'untrusted';
 
@@ -179,7 +179,7 @@ export class OutsideServerProxy {
     const [first] = result.content;
     const text = first?.type === 'text' ? first.text : undefined;
     if (outputSchema !== undefined) {
-      const validate = new AjvJsonSchemaValidator().getValidator(outputSchema as never);
+      const validate = new CfWorkerJsonSchemaValidator().getValidator(outputSchema as never);
       const check = validate(result.structuredContent);
       if (!check.valid) {
         const error = `result breaks the pinned outputSchema: ${check.errorMessage}`;

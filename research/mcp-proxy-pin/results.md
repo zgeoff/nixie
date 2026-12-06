@@ -56,8 +56,8 @@ destination argument renamed to `recipient`, a new tool `delete_all`, `lookup_no
   input
 - exposes a tool as `<server_id>__<tool>` only when its hash matches its pin, a declaration exists,
   and every declared destination path matches a property in the current input schema
-- validates each result against the pinned `outputSchema` with the AJV validator that the client
-  package ships, and marks every result as outside content
+- validates each result against the pinned `outputSchema` with the cfworker validator that the
+  client package ships, and marks every result as outside content
 
 [`run.ts`](run.ts) pins the baseline, then starts the server once per change under each trust mode,
 each from a copy of the baseline pins, and prints the proxy's decision per tool. Under the untrusted

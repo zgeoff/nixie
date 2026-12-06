@@ -4,8 +4,8 @@ import type { OutputUnit } from '@cfworker/json-schema';
 // carry a key or an item the call sent, add nothing to it.
 const summaryKeywords: ReadonlySet<string> = new Set(['contains', 'propertyNames']);
 
-// Ajv, whose wording the model has read, puts the line for these after the errors that explain it.
-const trailingKeywords: ReadonlySet<string> = new Set(['anyOf', 'oneOf']);
+// The line for these reads after the errors that explain it.
+const trailingKeywords: ReadonlySet<string> = new Set(['anyOf', 'oneOf', 'if']);
 
 const extraPropertyKeywords: ReadonlySet<string> = new Set([
   'additionalProperties',
@@ -31,7 +31,10 @@ export function collectRuleErrors(errors: readonly OutputUnit[]): OutputUnit[] {
 
       skipUntil = index + 1 + childCount;
     } else if (trailingKeywords.has(error.keyword)) {
-      collected.push(...collectRuleErrors(rest.slice(0, childCount)), error);
+      collected.push(
+        ...(hasManyMatches(error) ? [] : collectRuleErrors(rest.slice(0, childCount))),
+        error,
+      );
 
       skipUntil = index + 1 + childCount;
     } else if (extraPropertyKeywords.has(error.keyword)) {
@@ -51,10 +54,29 @@ export function collectRuleErrors(errors: readonly OutputUnit[]): OutputUnit[] {
 }
 
 function countChildren(error: OutputUnit, rest: readonly OutputUnit[]): number {
-  const prefix = `${error.keywordLocation}/`;
+  const prefix = readChildPrefix(error);
   const end = rest.findIndex((child) => !child.keywordLocation.startsWith(prefix));
 
   return end === -1 ? rest.length : end;
+}
+
+// The errors of the branch that an `if` took sit under that branch, not under the `if`.
+function readChildPrefix(error: OutputUnit): string {
+  if (error.keyword !== 'if') {
+    return `${error.keywordLocation}/`;
+  }
+
+  const branch = error.error.includes('"else"') ? 'else' : 'then';
+
+  return `${error.keywordLocation.replace(/\/if$/u, '')}/${branch}/`;
+}
+
+// A oneOf that more than one schema accepts has no failure of a schema to explain.
+function hasManyMatches(error: OutputUnit): boolean {
+  return (
+    error.keyword === 'oneOf' &&
+    Number(/\((?<count>\d+) matches\)/u.exec(error.error)?.groups?.['count']) > 1
+  );
 }
 
 // A schema of false has no error of its own beyond one at the property, which sits one level below

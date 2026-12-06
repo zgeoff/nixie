@@ -228,3 +228,150 @@ test('it throws on the first parse, not when it is built, for a schema that cann
 
   expect(() => parse({ tide: 1 })).toThrow('Unresolved $ref');
 });
+
+test.each([
+  {
+    name: 'a format named like an inherited property of an object',
+    schema: { type: 'string', format: 'hasOwnProperty' },
+    value: 'plum',
+  },
+  {
+    name: 'a date-time whose offset has no colon',
+    schema: { type: 'string', format: 'date-time' },
+    value: '2026-01-01T10:00:00+0000',
+  },
+  {
+    name: 'null for a nullable type',
+    schema: { type: 'string', nullable: true },
+    value: null,
+  },
+  {
+    name: 'a reference through $dynamicRef to a $dynamicAnchor',
+    schema: {
+      type: 'object',
+      $dynamicAnchor: 'node',
+      properties: { child: { $dynamicRef: '#node' } },
+    },
+    value: { child: { child: {} } },
+  },
+  {
+    name: 'an annotation that holds a reference to nowhere',
+    schema: { type: 'string', 'x-note': { $ref: '#/$defs/missing' } },
+    value: 'plum',
+  },
+])('it accepts $name', (row) => {
+  expect(buildSchemaParser(row.schema)(row.value)).toStrictEqual({ isValid: true });
+});
+
+test('it refuses a string child under a $dynamicRef to an object schema', () => {
+  const parse = buildSchemaParser({
+    type: 'object',
+    $dynamicAnchor: 'node',
+    properties: { child: { $dynamicRef: '#node' } },
+  });
+
+  expect(parse({ child: 'plum' })).toStrictEqual({
+    isValid: false,
+    errors: 'data/child must be object',
+  });
+});
+
+test.each([
+  { name: 'a pattern that is not a regular expression', schema: { type: 'string', pattern: '[' } },
+  { name: 'a type that no value has', schema: { type: 'sentence' } },
+  { name: 'nullable without a type', schema: { nullable: true } },
+])('it throws on the first parse for $name, in an optional field too', (row) => {
+  const parse = buildSchemaParser({ type: 'object', properties: { plum: row.schema } });
+
+  expect(() => parse({})).toThrow();
+});
+
+test('it builds a second parser from one reference node under another root id', () => {
+  const entry = { $ref: '#/$defs/entry' };
+  const defs = { entry: { type: 'string' } };
+
+  const first = buildSchemaParser({
+    $id: 'https://example.test/one',
+    $defs: defs,
+    properties: { tide: entry },
+  });
+
+  const second = buildSchemaParser({
+    $id: 'https://example.test/two',
+    $defs: defs,
+    properties: { tide: entry },
+  });
+
+  expect([first({ tide: 'plum' }), second({ tide: 4 })]).toStrictEqual([
+    { isValid: true },
+    { isValid: false, errors: 'data/tide must be string' },
+  ]);
+});
+
+test.each([
+  {
+    name: 'a declared field with a space, over its length limit',
+    schema: { type: 'object', properties: { 'book title': { type: 'string', maxLength: 2 } } },
+    value: { 'book title': 'plum' },
+    errors: 'data/book title is 4 characters, 2 over the 2 limit',
+  },
+  {
+    name: 'a missing property with a space',
+    schema: { type: 'object', required: ['plum tree'] },
+    value: {},
+    errors: "data must have required property 'plum tree'",
+  },
+  {
+    name: 'a missing property with a quote',
+    schema: { type: 'object', required: ['plum"tree'] },
+    value: {},
+    errors: "data must have required property 'plum\"tree'",
+  },
+  {
+    name: 'a oneOf that two schemas accept',
+    schema: { oneOf: [{ type: 'string' }, { minLength: 1 }, { type: 'number' }] },
+    value: 'ab',
+    errors: 'data must match exactly one schema in oneOf',
+  },
+  {
+    name: 'too few matches for minContains',
+    schema: { type: 'array', contains: { type: 'string' }, minContains: 2 },
+    value: ['a'],
+    errors: 'data must contain at least 2 valid item(s)',
+  },
+  {
+    name: 'too many matches for maxContains',
+    schema: { type: 'array', contains: { type: 'string' }, maxContains: 1 },
+    value: ['a', 'b'],
+    errors: 'data must contain at least 1 and no more than 1 valid item(s)',
+  },
+  {
+    name: 'a pattern',
+    schema: { type: 'string', pattern: '^a' },
+    value: 'b',
+    errors: 'data must match pattern "^a"',
+  },
+  {
+    name: 'a dependentRequired property',
+    schema: { dependentRequired: { tide: ['berth'] } },
+    value: { tide: 1 },
+    errors: 'data must have property berth when property tide is present',
+  },
+  {
+    name: 'a duplicate item',
+    schema: { type: 'array', uniqueItems: true },
+    value: [1, 1],
+    errors: 'data must NOT have duplicate items (items ## 0 and 1 are identical)',
+  },
+  {
+    name: 'an if schema whose else branch fails',
+    schema: { if: { type: 'string' }, else: { type: 'number' } },
+    value: true,
+    errors: 'data must be number, data must match "else" schema',
+  },
+])('it words $name as the model has always read it', (row) => {
+  expect(buildSchemaParser(row.schema)(row.value)).toStrictEqual({
+    isValid: false,
+    errors: row.errors,
+  });
+});

@@ -11,15 +11,15 @@ const checkOnlyCalls: ProxyCalls = {
   send: () => Promise.resolve({ kind: 'failed', message: 'was never called' }),
 };
 
-// Why the registry refuses the form of a tool, or null when it registers. A schema compiles at its
-// first parse, so each one is parsed here once and a schema that cannot compile refuses the form
+// Why the registry refuses the form of a tool, or null when it registers. A schema is read at its
+// first parse, so each one is parsed here once and a schema that cannot work refuses the form
 // before a call meets it.
 export function pickFormRefusal(tool: string, form: ToolForm): string | null {
-  const uncompiled = [form.inputSchema, form.outputSchema].find(
-    (schema) => schema !== null && !canCompile(schema),
+  const unreadable = [form.inputSchema, form.outputSchema].find(
+    (schema) => schema !== null && !canRead(schema),
   );
 
-  if (uncompiled !== undefined) {
+  if (unreadable !== undefined) {
     return 'a schema of the form does not compile';
   }
 
@@ -36,7 +36,7 @@ export function pickFormRefusal(tool: string, form: ToolForm): string | null {
   return built.kind === 'refused' ? built.reason : null;
 }
 
-function canCompile(schema: JSONObject): boolean {
+function canRead(schema: JSONObject): boolean {
   try {
     buildSchemaParser(schema)({});
 
