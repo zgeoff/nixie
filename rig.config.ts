@@ -14,8 +14,6 @@ export default defineRig({
     // 64 MB inputs take a small limit instead
     heavy: { suffix: '.heavy', limit: '5s', testMemory: '1G' },
 
-    // 150M until the tool route stops leaving garbage per call; then back to rig's 100M default
-    unit: { testMemory: '150M' },
     imp: { limit: '14s', testMemory: '1G' },
 
     // the shell guest's commands run in their own user namespace, which needs a runner that allows it
