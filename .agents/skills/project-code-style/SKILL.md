@@ -68,11 +68,14 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   review unless an allow rule covers it." Leave out how to write that rule, such as the condition a
   self-note needs. The assistant reads how to write a rule in `rule.propose_mandate`, the tool it
   proposes a rule with.
-- Define a field that several tools share once, and use that definition in each tool, as
-  [`item-input-schema.ts`](../../../modules/memory/src/utils/schema/item-input-schema.ts) does for a
-  memory item's ID, version and subject, so the field's text is the same in each tool. When one tool
-  needs more, such as what leaving the field out does there, add it to that tool's copy of the
-  description.
+- Declare a tool's input and its result as Zod schemas, with `defineTool` from
+  `@heynixie/tools/definition`, and write the field text with `.describe()`. Never write a JSON
+  Schema literal for a tool, because the registry derives the schema that the assistant reads.
+- Define a field that several tools share once, as a Zod schema, and use that definition in each
+  tool, as [`item-input-schema.ts`](../../../modules/memory/src/utils/schema/item-input-schema.ts)
+  does for a memory item's ID, version and subject, so the field's text is the same in each tool.
+  When one tool needs more, such as what leaving the field out does there, add it to that tool's
+  copy of the description.
 - Write a description in the order the code-style reference gives: what the tool does and returns,
   when to use it, the tool to use instead, then its limits. This invented tool shows the order:
 
