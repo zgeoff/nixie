@@ -11,6 +11,8 @@ import { buildTaskReportTool } from '../../modules/tasks/src/report/build-task-r
 // @boundaries-ignore a spike imports the code it measures
 import { buildTasksListTool } from '../../modules/tasks/src/task/build-tasks-list-tool';
 // @boundaries-ignore a spike imports the code it measures
+import { deriveJSONSchema } from '../../modules/tools/src/schema/derive-json-schema';
+// @boundaries-ignore a spike imports the code it measures
 import { buildTaskMessageTool } from '../../modules/tasks/src/task/projection/build-task-message-tool';
 // @boundaries-ignore a spike imports the code it measures
 import { startedTaskDefaultTools } from '../../modules/tasks/src/task/started-task-default-tools';
@@ -41,6 +43,6 @@ export function buildTaskTools(): readonly ListedTool[] {
   return definitions.map((tool) => ({
     name: tool.name,
     description: tool.description,
-    input: tool.input as Record<string, unknown>,
+    input: deriveJSONSchema(tool.input, 'input'),
   }));
 }
