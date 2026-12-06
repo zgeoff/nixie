@@ -12,28 +12,43 @@ import { findUnresolvedRef } from './find-unresolved-ref';
 interface Checker {
   schema: Schema | boolean;
   lookup: Record<string, Schema | boolean>;
+  names: ReadonlySet<string>;
 }
 
+// A caller may build a parser per value, as a reply to a call does, so one checker serves a schema
+// object for as long as it lives.
+const checkers = new WeakMap<JsonSchema, Checker>();
+
 // A start registers every tool while a turn calls few, so each schema is read on its first parse.
-// cfworker compiles nothing, and each parser checks its own copy of the schema, so two copies of
-// one schema never collide. A schema that cannot work throws on that parse.
+// cfworker compiles nothing, and each schema object is checked against its own copy, so two copies
+// of one schema never collide. A schema that cannot work throws on that parse.
 export function buildSchemaParser(schema: JsonSchema): (value: unknown) => SchemaCheck {
-  const parser: { checker: Checker | null } = { checker: null };
-  const names = collectSchemaNames(schema);
-
   return (value) => {
-    parser.checker ??= buildChecker(schema);
+    const checker = checkers.get(schema) ?? buildChecker(schema);
 
-    const checker = parser.checker;
+    checkers.set(schema, checker);
+
     const result = validate(value, checker.schema, '2020-12', checker.lookup, false);
 
     return result.valid
       ? { isValid: true }
       : {
           isValid: false,
-          errors: buildErrorText(collectRuleErrors(result.errors), names, value, checker),
+          errors: buildErrorText(collectRuleErrors(result.errors), value, checker),
         };
   };
+}
+
+function buildChecker(schema: JsonSchema): Checker {
+  const prepared = buildPreparedSchema(schema);
+  const lookup = dereference(prepared.schema);
+  const unresolved = findUnresolvedRef(prepared.refNodes, lookup);
+
+  if (unresolved !== null) {
+    throw new Error(`Unresolved $ref "${unresolved}"`);
+  }
+
+  return { schema: prepared.schema, lookup, names: collectSchemaNames(schema) };
 }
 
 function collectSchemaNames(schema: unknown): ReadonlySet<string> {
@@ -70,26 +85,9 @@ function collectNames(node: unknown, names: Set<string>): void {
   }
 }
 
-function buildChecker(schema: JsonSchema): Checker {
-  const prepared = buildPreparedSchema(schema);
-  const lookup = dereference(prepared.schema);
-  const unresolved = findUnresolvedRef(prepared.refNodes, lookup);
-
-  if (unresolved !== null) {
-    throw new Error(`Unresolved $ref "${unresolved}"`);
-  }
-
-  return { schema: prepared.schema, lookup };
-}
-
 // A path can hold a key that the call sent, so a name that the schema declares and an array index
 // stay in it and any other key reads as *.
-function buildErrorText(
-  errors: readonly OutputUnit[],
-  names: ReadonlySet<string>,
-  value: unknown,
-  checker: Checker,
-): string {
+function buildErrorText(errors: readonly OutputUnit[], value: unknown, checker: Checker): string {
   return errors
     .map((error) => {
       const rawSegments = error.instanceLocation
@@ -104,7 +102,7 @@ function buildErrorText(
       };
 
       const segments = rawSegments.map((segment) =>
-        /^\d+$/u.test(segment) || names.has(segment) ? segment : '*',
+        /^\d+$/u.test(segment) || checker.names.has(segment) ? segment : '*',
       );
 
       const path = segments.length === 0 ? 'data' : `data/${segments.join('/')}`;

@@ -24,7 +24,7 @@ export function findRuleSchema(
 
   for (const segment of segments) {
     // Under `properties` and the like, a segment is a name the schema declares, even a name of `$ref`.
-    const isKeyword = !isNameMap && !Array.isArray(node);
+    const isKeyword: boolean = !isNameMap && !Array.isArray(node);
 
     node = stepInto(node, segment, lookup, isNameMap);
     isNameMap = isKeyword && Object.hasOwn(schemaMapKeyword, segment);

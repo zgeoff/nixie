@@ -4,7 +4,10 @@ import type { jsonSchemaValidator } from '@modelcontextprotocol/client';
 // result to the empty schema, which accepts every result, and never reads a listing's schema as a
 // check of its own.
 export function buildResultValidator(provider: jsonSchemaValidator): jsonSchemaValidator {
+  // A validator of never fits the result type of every lookup, so one serves them all.
+  const acceptAnyResult = provider.getValidator<never>({});
+
   return {
-    getValidator: () => provider.getValidator({}),
+    getValidator: () => acceptAnyResult,
   };
 }

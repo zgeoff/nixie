@@ -12,6 +12,30 @@ test('it accepts a value that matches the schema', () => {
   expect(parse({ pagesRead: ['north'] })).toStrictEqual({ isValid: true });
 });
 
+test('it reads one schema once however many parsers check values against it', () => {
+  const reads = { count: 0 };
+
+  const schema = new Proxy(
+    { type: 'object', properties: { tide: { type: 'number' } } },
+    {
+      ownKeys: (target) => {
+        reads.count += 1;
+
+        return Reflect.ownKeys(target);
+      },
+    },
+  );
+
+  buildSchemaParser(schema)({ tide: 1 });
+
+  const readsOfFirstParser = reads.count;
+
+  buildSchemaParser(schema)({ tide: 2 });
+  buildSchemaParser(schema)({ tide: 3 });
+
+  expect(reads.count).toBe(readsOfFirstParser);
+});
+
 test('it names a declared field and its rule when the value misses the schema', () => {
   const parse = buildSchemaParser({
     type: 'object',
@@ -282,6 +306,14 @@ test.each([
   { name: 'a length limit that is not a number', schema: { type: 'string', minLength: '2' } },
   { name: 'a type that no value has', schema: { type: 'sentence' } },
   { name: 'nullable without a type', schema: { nullable: true } },
+  {
+    name: 'a $dynamicRef that is not a string, beside a $ref',
+    schema: { $ref: '#', $dynamicRef: 123 },
+  },
+  { name: 'a $dynamicAnchor that is not a string', schema: { type: 'string', $dynamicAnchor: 5 } },
+  { name: 'a $recursiveRef that is not a string', schema: { $recursiveRef: 5 } },
+  { name: 'a $recursiveAnchor that is not a boolean', schema: { $recursiveAnchor: 'yes' } },
+  { name: 'a $ref that is not a string', schema: { $ref: 5 } },
 ])('it throws on the first parse for $name, in an optional field too', (row) => {
   const parse = buildSchemaParser({ type: 'object', properties: { plum: row.schema } });
 

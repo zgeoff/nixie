@@ -1,5 +1,16 @@
 import { expect, test } from 'bun:test';
+import { Validator } from '@cfworker/json-schema';
 import { findSchemaFault } from './find-schema-fault';
+
+test('it leaves cfworker skipping a format named like an inherited method', () => {
+  findSchemaFault({ type: 'string', format: 'hasOwnProperty' });
+
+  expect(
+    new Validator({ type: 'string', format: 'hasOwnProperty' }, '2020-12', false).validate(
+      'orchard',
+    ),
+  ).toStrictEqual({ valid: true, errors: [] });
+});
 
 test.each([
   {
@@ -29,6 +40,12 @@ test('it finds nothing in a schema of known keywords and a field named like a ke
       properties: { minLenght: { type: 'string', format: 'uri', minLength: 2 } },
     }),
   ).toBeNull();
+});
+
+test('it finds a $dynamicRef that is not a string beside a $ref', () => {
+  expect(
+    findSchemaFault({ type: 'object', properties: { plum: { $ref: '#', $dynamicRef: 123 } } }),
+  ).toBe('the keyword "$dynamicRef", whose value must be string');
 });
 
 test('it finds a keyword whose value has the wrong type', () => {

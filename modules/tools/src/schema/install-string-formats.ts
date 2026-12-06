@@ -1,9 +1,10 @@
 import { format } from '@cfworker/json-schema';
 
-// An MCP server writes the offset of a time as +0000 as often as +00:00, and cfworker's own table
-// accepts only the second. cfworker reads one shared table, so a process that installs these
-// formats checks them in every schema it validates.
+// An MCP server writes a time's offset as +0000 as often as +00:00; cfworker accepts only the
+// second, and its one shared table serves every schema. With no prototype, a format named like
+// hasOwnProperty finds no inherited method to run.
 export function installStringFormats(): void {
+  Object.setPrototypeOf(format, null);
   Object.assign(format, { time: isTime, 'date-time': isDateTime, byte: isByte });
 }
 

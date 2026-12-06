@@ -13,14 +13,14 @@ function setupTest() {
   };
 }
 
-test('it asks its provider for the empty schema whatever schema each tool lists', () => {
+test('it asks its provider once, for the empty schema, whatever schema each tool lists', () => {
   const ctx = setupTest();
 
   ctx.validator.getValidator({ type: 'object', properties: { tide: { type: 'number' } } });
   ctx.validator.getValidator({ type: 'object', properties: { berth: { type: 'string' } } });
   ctx.validator.getValidator({ type: 'object', required: ['harbour'] });
 
-  expect(ctx.readAskedSchemas()).toStrictEqual([{}, {}, {}]);
+  expect(ctx.readAskedSchemas()).toStrictEqual([{}]);
 });
 
 test('it accepts a result that the listed schema refuses', () => {

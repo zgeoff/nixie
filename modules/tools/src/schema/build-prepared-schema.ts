@@ -43,15 +43,9 @@ function prepareSchema(node: unknown, refNodes: Schema[]): Schema | boolean {
     throw new Error('"nullable" cannot be used without "type"');
   }
 
-  const prepared: Schema = {};
-
-  const entries = Object.entries(mapped).flatMap(([name, keyword]) =>
-    toKeywordEntries(name, keyword, mapped),
+  const prepared: Schema = Object.fromEntries(
+    Object.entries(mapped).flatMap(([name, keyword]) => toKeywordEntries(name, keyword, mapped)),
   );
-
-  for (const [name, keyword] of entries) {
-    prepared[name] = keyword;
-  }
 
   if (typeof prepared.$ref === 'string') {
     refNodes.push(prepared);
@@ -84,8 +78,14 @@ function toKeywordEntries(
     return [[key, toNullableType(value, node['nullable'] === true)]];
   }
 
+  const wrongType = findKeywordValueType(key, value);
+
+  if (wrongType !== null) {
+    throw new Error(`${key} value must be ${wrongType}`);
+  }
+
   if (key === '$dynamicAnchor') {
-    return typeof value === 'string' ? [['$anchor', value]] : [];
+    return [['$anchor', value]];
   }
 
   if (key === '$dynamicRef') {
@@ -93,13 +93,7 @@ function toKeywordEntries(
   }
 
   if (key === 'format') {
-    return typeof value === 'string' && !Object.hasOwn(format, value) ? [] : [[key, value]];
-  }
-
-  const wrongType = findKeywordValueType(key, value);
-
-  if (wrongType !== null) {
-    throw new Error(`${key} value must be ${wrongType}`);
+    return typeof value === 'string' && Object.hasOwn(format, value) ? [[key, value]] : [];
   }
 
   if (key === 'pattern') {

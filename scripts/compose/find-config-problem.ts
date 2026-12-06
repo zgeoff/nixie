@@ -32,44 +32,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// cfworker looks a format up on its shared table as on any object, so a name like hasOwnProperty
-// would run an inherited method. For this one synchronous call, every format the schema names
-// accepts any text.
+// With no prototype, cfworker's shared table finds no inherited method for a format named like
+// hasOwnProperty, and skips it. For this one synchronous call, each format it holds accepts any
+// text.
 function validateWithoutFormats(
   schema: Record<string, unknown>,
   config: unknown,
 ): ValidationResult {
+  Object.setPrototypeOf(format, null);
+
   const validator = new Validator(schema, '2020-12', false);
+  const original = new Map(Object.entries(format));
 
-  const original = { ...format };
-
-  for (const name of [...Object.keys(format), ...collectFormatNames(schema)]) {
-    format[name] = () => true;
+  for (const name of original.keys()) {
+    format[name] = isAnyText;
   }
 
   try {
     return validator.validate(config);
   } finally {
-    for (const name of Object.keys(format)) {
-      Reflect.deleteProperty(format, name);
+    for (const [name, check] of original) {
+      format[name] = check;
     }
-
-    Object.assign(format, original);
   }
 }
 
-function collectFormatNames(node: unknown): string[] {
-  if (Array.isArray(node)) {
-    return node.flatMap((child) => collectFormatNames(child));
-  }
-
-  if (!isRecord(node)) {
-    return [];
-  }
-
-  return Object.entries(node).flatMap(([key, child]) =>
-    key === 'format' && typeof child === 'string' ? [child] : collectFormatNames(child),
-  );
+function isAnyText(): boolean {
+  return true;
 }
 
 function describeRefusal(keyword: string, message: string): string {

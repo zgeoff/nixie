@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { format } from '@cfworker/json-schema';
+import { Validator, format } from '@cfworker/json-schema';
 import { findConfigProblem } from './find-config-problem.ts';
 
 test('it finds no problem when the schema accepts the config', () => {
@@ -74,4 +74,12 @@ test('it leaves a format named like an inherited method unchecked', () => {
       { grove: 'orchard' },
     ),
   ).toBeNull();
+});
+
+test('it leaves cfworker able to check a later schema after a format named __proto__', () => {
+  findConfigProblem({ type: 'string', format: '__proto__' }, 'orchard');
+
+  expect(
+    new Validator({ type: 'string', format: 'bind' }, '2020-12', false).validate('orchard'),
+  ).toStrictEqual({ valid: true, errors: [] });
 });
