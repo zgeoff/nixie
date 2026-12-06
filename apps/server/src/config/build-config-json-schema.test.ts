@@ -51,9 +51,9 @@ test('it accepts the example configuration in the Kubernetes reference manifests
 
   invariant(example !== undefined);
 
-  ctx.validate(Bun.YAML.parse(example));
+  const result = ctx.validate(Bun.YAML.parse(example));
 
-  expect(ctx.validate.errors).toBeNull();
+  expect(result.errors).toStrictEqual([]);
 });
 
 test('it accepts a configuration with only the required sections', () => {
@@ -65,7 +65,7 @@ test('it accepts a configuration with only the required sections', () => {
 
   const ctx = setupTest();
 
-  ctx.validate({
+  const result = ctx.validate({
     models: {
       profiles: {
         main: {
@@ -85,7 +85,7 @@ test('it accepts a configuration with only the required sections', () => {
     definitions: { source: { kind: 'path', path: '/definitions' } },
   });
 
-  expect(ctx.validate.errors).toBeNull();
+  expect(result.errors).toStrictEqual([]);
 });
 
 test.each([
@@ -129,7 +129,7 @@ test.each([
     },
   };
 
-  const isPublished = ctx.validate(config);
+  const isPublished = ctx.validate(config).valid;
   const isRuntime = deploymentConfigSchema.safeParse(config).success;
 
   expect([isPublished, isRuntime]).toStrictEqual([row.isAccepted, row.isAccepted]);
@@ -144,7 +144,7 @@ test('it refuses an unknown key in a section', () => {
 
   const ctx = setupTest();
 
-  ctx.validate({
+  const result = ctx.validate({
     server: { port: 8080, ports: 8081 },
     models: {
       profiles: {
@@ -165,9 +165,9 @@ test('it refuses an unknown key in a section', () => {
     definitions: { source: { kind: 'path', path: '/definitions' } },
   });
 
-  expect(ctx.validate.errors).toPartiallyContain({
-    instancePath: '/server',
-    params: { additionalProperty: 'ports' },
+  expect(result.errors).toPartiallyContain({
+    keyword: 'additionalProperties',
+    instanceLocation: '#/server',
   });
 });
 
@@ -220,7 +220,7 @@ test.each([
     mail: row.mail,
   };
 
-  const isPublished = ctx.validate(config);
+  const isPublished = ctx.validate(config).valid;
   const isRuntime = deploymentConfigSchema.safeParse(config).success;
 
   expect([isPublished, isRuntime]).toStrictEqual([row.isPublished, row.isRuntime]);
@@ -235,7 +235,7 @@ test('it refuses a credential that is not a deployment reference', () => {
 
   const ctx = setupTest();
 
-  ctx.validate({
+  const result = ctx.validate({
     models: {
       profiles: {
         main: {
@@ -255,8 +255,8 @@ test('it refuses a credential that is not a deployment reference', () => {
     definitions: { source: { kind: 'path', path: '/definitions' } },
   });
 
-  expect(ctx.validate.errors).toPartiallyContain({
-    instancePath: '/models/profiles/main/credential',
+  expect(result.errors).toPartiallyContain({
+    instanceLocation: '#/models/profiles/main/credential',
   });
 });
 
@@ -269,7 +269,7 @@ test('it refuses the test sandbox, which a release build does not hold', () => {
 
   const ctx = setupTest();
 
-  ctx.validate({
+  const result = ctx.validate({
     models: {
       profiles: {
         main: {
@@ -290,7 +290,7 @@ test('it refuses the test sandbox, which a release build does not hold', () => {
     definitions: { source: { kind: 'path', path: '/definitions' } },
   });
 
-  expect(ctx.validate.errors).toPartiallyContain({ instancePath: '/sandbox/adapter' });
+  expect(result.errors).toPartiallyContain({ instanceLocation: '#/sandbox/adapter' });
 });
 
 test('it refuses a model URL that is not HTTP', () => {
@@ -302,7 +302,7 @@ test('it refuses a model URL that is not HTTP', () => {
 
   const ctx = setupTest();
 
-  ctx.validate({
+  const result = ctx.validate({
     models: {
       profiles: {
         main: {
@@ -322,8 +322,8 @@ test('it refuses a model URL that is not HTTP', () => {
     definitions: { source: { kind: 'path', path: '/definitions' } },
   });
 
-  expect(ctx.validate.errors).toPartiallyContain({
-    instancePath: '/models/profiles/main/base_url',
+  expect(result.errors).toPartiallyContain({
+    instanceLocation: '#/models/profiles/main/base_url',
   });
 });
 
@@ -731,7 +731,7 @@ test.each([
   });
 
   const ctx = setupTest();
-  const isSchemaValid = ctx.validate(config);
+  const isSchemaValid = ctx.validate(config).valid;
   const isNixieValid = deploymentConfigSchema.safeParse(config).success;
 
   expect(isSchemaValid).toBe(expected);
@@ -768,7 +768,7 @@ test('it refuses a time zone alias that a release build reads', () => {
     time: { default_zone: 'europe/lisbon' },
   };
 
-  const isSchemaValid = ctx.validate(config);
+  const isSchemaValid = ctx.validate(config).valid;
   const isNixieValid = deploymentConfigSchema.safeParse(config).success;
 
   expect(isSchemaValid).toBeFalse();
@@ -804,7 +804,7 @@ test('it accepts a role that names a missing profile, which a release build refu
     definitions: { source: { kind: 'path', path: '/definitions' } },
   };
 
-  const isSchemaValid = ctx.validate(config);
+  const isSchemaValid = ctx.validate(config).valid;
   const isNixieValid = deploymentConfigSchema.safeParse(config).success;
 
   expect(isSchemaValid).toBeTrue();
@@ -853,7 +853,7 @@ test.each(['openai', 'gemini'])(
       },
     };
 
-    const isPublished = ctx.validate(config);
+    const isPublished = ctx.validate(config).valid;
     const loaded = deploymentConfigSchema.parse(config);
 
     expect({ isPublished, images: loaded.images }).toStrictEqual({
@@ -913,7 +913,7 @@ test('it refuses an image provider that no adapter has, in the published schema 
     },
   };
 
-  const isPublished = ctx.validate(config);
+  const isPublished = ctx.validate(config).valid;
   const loaded = deploymentConfigSchema.safeParse(config);
 
   expect({ isPublished, loaded }).toMatchObject({

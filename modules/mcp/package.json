@@ -11,6 +11,7 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@cfworker/json-schema": "catalog:",
     "@heynixie/api": "workspace:*",
     "@heynixie/connectors": "workspace:*",
     "@heynixie/contract": "workspace:*",

@@ -1,9 +1,9 @@
 import { expect, spyOn, test } from 'bun:test';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv';
+import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/client/validators/cf-worker';
 import { buildResultValidator } from './build-result-validator';
 
 function setupTest() {
-  const provider = new AjvJsonSchemaValidator();
+  const provider = new CfWorkerJsonSchemaValidator();
 
   const getValidator = spyOn(provider, 'getValidator');
 
@@ -13,7 +13,7 @@ function setupTest() {
   };
 }
 
-test('it asks its provider for one schema object whatever schema each tool lists', () => {
+test('it asks its provider for the empty schema whatever schema each tool lists', () => {
   const ctx = setupTest();
 
   ctx.validator.getValidator({ type: 'object', properties: { tide: { type: 'number' } } });

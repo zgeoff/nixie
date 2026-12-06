@@ -19,6 +19,7 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@cfworker/json-schema": "catalog:",
     "@heynixie/budgets": "workspace:*",
     "@heynixie/clock": "workspace:*",
     "@heynixie/db": "workspace:*",
@@ -31,7 +32,6 @@
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/wire": "workspace:*",
     "@modelcontextprotocol/server": "catalog:",
-    "ajv": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "zod": "catalog:"

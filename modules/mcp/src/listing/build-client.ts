@@ -1,8 +1,8 @@
 import { Client } from '@modelcontextprotocol/client';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv';
+import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/client/validators/cf-worker';
 import { buildResultValidator } from './build-result-validator';
 
-const acceptAnyResult = buildResultValidator(new AjvJsonSchemaValidator());
+const acceptAnyResult = buildResultValidator(new CfWorkerJsonSchemaValidator());
 
 // The MCP client of one request: no sampling, roots, logging or input-request capability, and an
 // input request from the server surfaces as an error, so nothing answers it for you.

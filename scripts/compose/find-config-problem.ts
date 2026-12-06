@@ -1,4 +1,4 @@
-import Ajv2020 from 'ajv/dist/2020';
+import { Validator } from '@cfworker/json-schema';
 
 // A shipped config.yaml reaches a deployment that runs the release its recipe pins, so that
 // release's own schema has to accept it. Returns the first refusal, or null when the schema
@@ -8,21 +8,35 @@ export function findConfigProblem(schema: unknown, config: unknown): string | nu
     return 'the schema is not an object';
   }
 
-  const validate = new Ajv2020({ strict: false, validateFormats: false }).compile(schema);
+  const result = new Validator(schema, '2020-12', false).validate(config);
 
-  if (validate(config)) {
+  if (result.valid) {
     return null;
   }
 
-  const [first] = validate.errors ?? [];
+  const first = result.errors.find(
+    (error) => error.keyword !== 'properties' && error.keyword !== '$ref',
+  );
 
   if (first === undefined) {
     return 'the schema refuses the config';
   }
 
-  return `${first.instancePath === '' ? 'the config' : first.instancePath} ${first.message ?? 'is refused'}`;
+  const location = first.instanceLocation.replace(/^#/u, '');
+
+  return `${location === '' ? 'the config' : location} ${describeRefusal(first.keyword, first.error)}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function describeRefusal(keyword: string, message: string): string {
+  if (keyword === 'additionalProperties') {
+    return 'must NOT have additional properties';
+  }
+
+  return keyword === 'type'
+    ? `must be ${/Expected "(?<types>.*)"\.$/u.exec(message)?.groups?.['types'] ?? 'valid'}`
+    : message;
 }

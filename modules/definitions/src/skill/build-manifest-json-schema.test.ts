@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import Ajv2020 from 'ajv/dist/2020';
+import { Validator } from '@cfworker/json-schema';
 import { buildManifestJSONSchema } from './build-manifest-json-schema';
 
 function setupTest() {
-  const ajv = new Ajv2020({ allErrors: true, strict: true });
+  const validator = new Validator(buildManifestJSONSchema(), '2020-12', false);
 
-  return { validate: ajv.compile(buildManifestJSONSchema()) };
+  return { validate: (data: unknown) => validator.validate(data) };
 }
 
 test('it matches the committed definitions-manifest.schema.json', async () => {
@@ -35,10 +35,9 @@ test.each([
   ['a key the seed does not read', 'format: 3\nname: mine\n'],
 ])('it accepts a manifest with %s', (_label, manifest) => {
   const ctx = setupTest();
+  const result = ctx.validate(Bun.YAML.parse(manifest));
 
-  ctx.validate(Bun.YAML.parse(manifest));
-
-  expect(ctx.validate.errors).toBeNull();
+  expect(result.errors).toStrictEqual([]);
 });
 
 test.each([
@@ -67,8 +66,7 @@ test.each([
   ],
 ])('it refuses a manifest with %s', (_label, manifest, instancePath) => {
   const ctx = setupTest();
+  const result = ctx.validate(Bun.YAML.parse(manifest));
 
-  ctx.validate(Bun.YAML.parse(manifest));
-
-  expect(ctx.validate.errors).toPartiallyContain({ instancePath });
+  expect(result.errors).toPartiallyContain({ instanceLocation: `#${instancePath}` });
 });
