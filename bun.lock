@@ -1010,7 +1010,6 @@
       "name": "@heynixie/mcp",
       "version": "0.0.0",
       "dependencies": {
-        "@cfworker/json-schema": "catalog:",
         "@heynixie/api": "workspace:*",
         "@heynixie/connectors": "workspace:*",
         "@heynixie/contract": "workspace:*",
