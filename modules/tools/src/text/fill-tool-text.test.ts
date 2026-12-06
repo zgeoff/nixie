@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '../build-tool-registry';
-import { buildMockToolDefinition } from '../test-utils/build-mock-tool-definition';
+import { buildMockJsonToolDefinition } from '../test-utils/build-mock-json-tool-definition';
 import type { ToolSource } from '../types';
 import { buildToolTextValues } from './build-tool-text-values';
 
 test('it fills the owner name in a description and in each nested field description', () => {
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'notes_read',
         description: 'Reads for {{ owner.name }}.',
         input: {
@@ -45,7 +45,7 @@ test('it fills the owner name in a description and in each nested field descript
 test('it capitalises only the first letter of the name at a sentence start', () => {
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'notes_read',
         description: '{{ owner.nameAtSentenceStart }} reads.',
       }),
@@ -59,7 +59,7 @@ test('it capitalises only the first letter of the name at a sentence start', () 
 test('it leaves the output schema unfilled', () => {
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'notes_read',
         output: { properties: { text: { type: 'string', description: 'kept {{ anything }}' } } },
       }),
@@ -75,7 +75,12 @@ test('it leaves the output schema unfilled', () => {
 test('it throws for a path it holds no value for, naming the tool and the path', () => {
   expect(() =>
     buildToolRegistry(
-      [buildMockToolDefinition({ name: 'notes_read', description: 'Reads {{ owner.title }}.' })],
+      [
+        buildMockJsonToolDefinition({
+          name: 'notes_read',
+          description: 'Reads {{ owner.title }}.',
+        }),
+      ],
       buildToolTextValues('Ines'),
     ),
   ).toThrowWithMessage(
@@ -88,7 +93,7 @@ test('it throws for a path in a nested field description', () => {
   expect(() =>
     buildToolRegistry(
       [
-        buildMockToolDefinition({
+        buildMockJsonToolDefinition({
           name: 'notes_read',
           input: { properties: { to: { type: 'string', description: '{{ ownr.name }}' } } },
         }),
@@ -100,7 +105,7 @@ test('it throws for a path in a nested field description', () => {
 
 test('it passes a source tool through with its braces as written', () => {
   const outside = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'srv.read', description: 'Reads {{ owner.name }}.' })],
+    [buildMockJsonToolDefinition({ name: 'srv.read', description: 'Reads {{ owner.name }}.' })],
     null,
   );
 
@@ -117,7 +122,7 @@ test('it passes a source tool through with its braces as written', () => {
 test('it leaves a const and an enum as written, so the schema keeps the value it declares', () => {
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'notes_read',
         input: {
           properties: {
@@ -141,7 +146,7 @@ test('it leaves a const and an enum as written, so the schema keeps the value it
 test('it fills the description of a field that is named const', () => {
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'notes_read',
         input: {
           properties: { const: { type: 'string', description: 'for {{ owner.name }}' } },
@@ -159,7 +164,7 @@ test('it fills the description of a field that is named const', () => {
 test('it keeps braces that a backslash escapes', () => {
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'notes_read',
         description: String.raw`Reads \{{ path }} values.`,
       }),
@@ -171,7 +176,7 @@ test('it keeps braces that a backslash escapes', () => {
 });
 
 test('it parses calls of a filled tool whose schema has an $id, in each registry', () => {
-  const definition = buildMockToolDefinition({
+  const definition = buildMockJsonToolDefinition({
     name: 'notes_read',
     input: {
       $id: 'https://schemas.example.test/notes-read',

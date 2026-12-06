@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '../build-tool-registry';
 import { startToolEndpoint } from '../start-tool-endpoint';
-import { buildMockToolDefinition } from './build-mock-tool-definition';
+import { buildMockJsonToolDefinition } from './build-mock-json-tool-definition';
 import { readTestToolNames } from './read-test-tool-names';
 import { setupTestLog } from './setup-test-log';
 import { testToolTextValues } from './test-tool-text-values';
@@ -19,8 +19,8 @@ test('it reads the names of the tools a run endpoint offers to the run token', a
 
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({ name: 'notes_read' }),
-      buildMockToolDefinition({ name: 'notes_search' }),
+      buildMockJsonToolDefinition({ name: 'notes_read' }),
+      buildMockJsonToolDefinition({ name: 'notes_search' }),
     ],
     testToolTextValues,
   );

@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '../build-tool-registry';
-import { buildMockToolDefinition } from '../test-utils/build-mock-tool-definition';
+import { buildMockJsonToolDefinition } from '../test-utils/build-mock-json-tool-definition';
 import { testToolTextValues } from '../test-utils/test-tool-text-values';
 import { findToolDeclaration } from './find-tool-declaration';
 
 function setupTest() {
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'jobs_start',
         declaration: { effects: ['read'] },
         variants: {

@@ -1,5 +1,7 @@
 export { buildMockToolCall } from './build-mock-tool-call';
 export { buildMockToolContext } from './build-mock-tool-context';
+export type { MockJsonToolDefinitionOverrides } from './build-mock-json-tool-definition';
+export { buildMockJsonToolDefinition } from './build-mock-json-tool-definition';
 export type { MockToolDefinitionOverrides } from './build-mock-tool-definition';
 export { buildMockToolDefinition } from './build-mock-tool-definition';
 export { buildMockVariantToolDefinition } from './build-mock-variant-tool-definition';

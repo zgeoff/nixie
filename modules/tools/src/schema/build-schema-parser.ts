@@ -4,10 +4,12 @@ import type { JsonSchema, SchemaCheck } from '../types';
 import { buildPreparedSchema } from './build-prepared-schema';
 import { buildRuleText } from './build-rule-text';
 import { collectRuleErrors } from './collect-rule-errors';
-import { countCodePoints } from './count-code-points';
+import { collectSchemaNames } from './collect-schema-names';
 import { decodePointerSegment } from './decode-pointer-segment';
 import { findRuleSchema } from './find-rule-schema';
+import { findSize } from './find-size';
 import { findUnresolvedRef } from './find-unresolved-ref';
+import { formatErrorPath } from './format-error-path';
 
 interface Checker {
   schema: Schema | boolean;
@@ -51,42 +53,6 @@ function buildChecker(schema: JsonSchema): Checker {
   return { schema: prepared.schema, lookup, names: collectSchemaNames(schema) };
 }
 
-function collectSchemaNames(schema: unknown): ReadonlySet<string> {
-  const names = new Set<string>();
-
-  collectNames(schema, names);
-
-  return names;
-}
-
-function collectNames(node: unknown, names: Set<string>): void {
-  if (Array.isArray(node)) {
-    for (const item of node) {
-      collectNames(item, names);
-    }
-
-    return;
-  }
-
-  if (typeof node !== 'object' || node === null) {
-    return;
-  }
-
-  const entries: readonly (readonly [string, unknown])[] = Object.entries(node);
-
-  for (const [key, child] of entries) {
-    if (key === 'properties' && typeof child === 'object' && child !== null) {
-      for (const name of Object.keys(child)) {
-        names.add(name);
-      }
-    }
-
-    collectNames(child, names);
-  }
-}
-
-// A path can hold a key that the call sent, so a name that the schema declares and an array index
-// stay in it and any other key reads as *.
 function buildErrorText(errors: readonly OutputUnit[], value: unknown, checker: Checker): string {
   return errors
     .map((error) => {
@@ -101,33 +67,7 @@ function buildErrorText(errors: readonly OutputUnit[], value: unknown, checker: 
         schema: findRuleSchema(checker.schema, checker.lookup, error.keywordLocation),
       };
 
-      const segments = rawSegments.map((segment) =>
-        /^\d+$/u.test(segment) || checker.names.has(segment) ? segment : '*',
-      );
-
-      const path = segments.length === 0 ? 'data' : `data/${segments.join('/')}`;
-
-      return `${path} ${buildRuleText(error, context)}`;
+      return `${formatErrorPath(rawSegments, checker.names)} ${buildRuleText(error, context)}`;
     })
     .join(', ');
-}
-
-function findSize(value: unknown, segments: readonly string[]): number | null {
-  let node = value;
-
-  for (const segment of segments) {
-    if (Array.isArray(node)) {
-      node = node[Number(segment)];
-    } else if (typeof node === 'object' && node !== null) {
-      node = new Map(Object.entries(node)).get(segment);
-    } else {
-      return null;
-    }
-  }
-
-  if (typeof node === 'string') {
-    return countCodePoints(node);
-  }
-
-  return Array.isArray(node) ? node.length : null;
 }

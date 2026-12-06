@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { buildToolRegistry } from '../build-tool-registry';
-import { buildMockToolDefinition } from '../test-utils/build-mock-tool-definition';
+import { buildMockJsonToolDefinition } from '../test-utils/build-mock-json-tool-definition';
 import { testToolTextValues } from '../test-utils/test-tool-text-values';
 import type { ActionQueue, ToolImage } from '../types';
 import { readQueuedResult } from './read-queued-result';
@@ -9,7 +9,7 @@ import { readQueuedResult } from './read-queued-result';
 function setupTest() {
   const registered = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'test.screen',
         execution: 'queued',
         declaration: { effects: ['send'] },

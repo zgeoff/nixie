@@ -11,12 +11,12 @@ import { buildToolRegistry } from '../build-tool-registry';
 import type { ToolCallOptions } from '../call-record/tool-call-options';
 import { findToolDeclaration } from '../policy-call/find-tool-declaration';
 import { runToolCall } from '../run-tool-call';
-import { buildMockToolDefinition } from '../test-utils/build-mock-tool-definition';
+import { buildMockJsonToolDefinition } from '../test-utils/build-mock-json-tool-definition';
 import { buildMockVariantToolDefinition } from '../test-utils/build-mock-variant-tool-definition';
 import { buildStubActionQueue } from '../test-utils/build-stub-action-queue';
 import { setupTestLog } from '../test-utils/setup-test-log';
 import { testToolTextValues } from '../test-utils/test-tool-text-values';
-import type { PaidTool, ToolContext, ToolDefinition, ToolOutcome, ToolRun } from '../types';
+import type { JsonToolDefinition, PaidTool, ToolContext, ToolOutcome, ToolRun } from '../types';
 import { ToolResultRefusedError } from '../types';
 import { runApprovedCall } from './run-approved-call';
 
@@ -57,7 +57,7 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool, toolName = 'not
 
   const contexts: ToolContext[] = [];
 
-  const tool: ToolDefinition = buildMockToolDefinition({
+  const tool: JsonToolDefinition = buildMockJsonToolDefinition({
     name: toolName,
     ...(paid === undefined ? {} : { paid }),
     declaration: { effects: ['export'], results: { text: 'untrusted' } },

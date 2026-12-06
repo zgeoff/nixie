@@ -1,14 +1,14 @@
 import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import { templatePathPattern } from '@heynixie/wire/text';
-import type { ToolDefinition } from '../types';
+import type { JsonToolDefinition } from '../types';
 
 // Fills the `{{ path }}` variables of a tool's description and of each field description in its
 // input schema. The output schema and a schema's data, such as a `const`, stay as written. A
 // backslash before `{{` keeps the braces. A definition with no variable comes back unchanged.
 export function fillToolText(
-  definition: ToolDefinition,
+  definition: JsonToolDefinition,
   values: ReadonlyMap<string, string>,
-): ToolDefinition {
+): JsonToolDefinition {
   const description = fillText(definition.description, values, definition.name);
   const input = fillSchema(definition.input, values, definition.name);
 

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '../build-tool-registry';
 import { startToolEndpoint } from '../start-tool-endpoint';
-import { buildMockToolDefinition } from './build-mock-tool-definition';
+import { buildMockJsonToolDefinition } from './build-mock-json-tool-definition';
 import { setupTestLog } from './setup-test-log';
 import { testToolTextValues } from './test-tool-text-values';
 import { withTestToolClient } from './with-test-tool-client';
@@ -19,8 +19,8 @@ test('it runs the callback with a client connected to the run endpoint and retur
 
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({ name: 'notes_read' }),
-      buildMockToolDefinition({ name: 'notes_search' }),
+      buildMockJsonToolDefinition({ name: 'notes_read' }),
+      buildMockJsonToolDefinition({ name: 'notes_search' }),
     ],
     testToolTextValues,
   );

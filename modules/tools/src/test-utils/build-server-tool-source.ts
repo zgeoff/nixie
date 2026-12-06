@@ -1,6 +1,6 @@
 import { buildToolRegistry } from '../build-tool-registry';
 import type { ToolSource } from '../types';
-import { buildMockToolDefinition } from './build-mock-tool-definition';
+import { buildMockJsonToolDefinition } from './build-mock-json-tool-definition';
 import { testToolTextValues } from './test-tool-text-values';
 
 export interface ServerToolSource {
@@ -16,7 +16,7 @@ export function buildServerToolSource(registered: readonly string[]): ServerTool
   const state: { exposed: readonly string[] } = { exposed: [] };
 
   const served = buildToolRegistry(
-    registered.map((name) => buildMockToolDefinition({ name })),
+    registered.map((name) => buildMockJsonToolDefinition({ name })),
     testToolTextValues,
   );
 
