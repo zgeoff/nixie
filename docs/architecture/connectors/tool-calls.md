@@ -97,18 +97,18 @@ count in code points for a limit on length. A tool whose schemas exist only as J
 a proxied MCP tool, is a `JsonToolDefinition`, and the registry checks it with the JSON Schema
 checker.
 
-The helpers `uniqueItems`, `propertyCount`, `requireKeys`, `forbidKeys`, `choiceText` and `trueOnly`
-in `@heynixie/tools/definition` state the rules that Zod cannot state the way a JSON Schema does.
-Write a whole number with `wholeNumber` and a date-time with `dateTimeText`, never Zod's own
-`z.int()` and `z.iso.datetime()`. Zod's own forms check narrower rules than the JSON Schema that the
-model reads: `z.int()` stops at the safe-integer bounds, and `z.iso.datetime()` refuses a lower-case
-`t`.
+For the rules that Zod cannot state the way a JSON Schema does, use the helpers `uniqueItems`,
+`propertyCount`, `requireKeys`, `forbidKeys`, `choiceText` and `trueOnly` in
+`@heynixie/tools/definition`. Write a whole number with `wholeNumber` and a date-time with
+`dateTimeText`, never Zod's own `z.int()` and `z.iso.datetime()`. Zod's own forms check narrower
+rules than the JSON Schema that the model reads: `z.int()` stops at the safe-integer bounds, and
+`z.iso.datetime()` refuses a lower-case `t`.
 
-The effect declaration lists what the tool does, such as read, send or spend, and gives each field
+In the effect declaration, list what the tool does, such as read, send or spend, and give each field
 of the tool's result a source of content, the origin of what the field holds: the user's own words
 (`owner`), the user's own data (`owner_data`), or `untrusted` content.
 [Effects and declarations](../policy/decision-point.md#effects-and-declarations) covers the
-declaration. The rules are:
+declaration. The registry enforces these rules:
 
 - A name appears once.
 - The input schema and the output schema both describe objects.
@@ -123,7 +123,9 @@ declaration. The rules are:
   `changed` when the destinations differ.
 - A tool whose effects reach outside nixie, such as a write or a send, runs queued as an action.
   Every other tool runs direct, a paid tool included, because a paid tool charges its budget inside
-  the call. A read retried after a crash repeats nothing, so it can run inside the turn.
+  the call. The author sets `execution`, and the registry refuses a value that the declared effects
+  don't give, except a queued tool whose `prepare` adds the queued effect. A read retried after a
+  crash repeats nothing, so it can run inside the turn.
 
 The model sees each listed tool's name, description and input schema, and nothing else, because
 Claude Code shows the model only those three fields. The output schema and the declaration therefore
