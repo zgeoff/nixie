@@ -81,13 +81,15 @@ and the optional hooks and fields that `ToolDefinition` in
 
 A tool of nixie's own declares its input and its result as one Zod schema each, and `defineTool`
 builds the definition. The `run` of such a tool receives the input as the input schema parsed it,
-with each default filled, so it parses nothing itself. Only `resolveInput` reads the input as the
-model sent it. Every later step reads the input that `resolveInput` returns, which can hold a
-connection ID it added: the hooks `resolveDestinations`, `clear`, `prepare`, `resolveDeadline` and
-`resolvePolicyFacts`, the decision, the action hash and the queued action. These read it unparsed,
-with no default filled. A tool whose `resolveInput` changes the shape of the input, such as one that
-swaps a name for an ID, declares the shape its `run` receives as `runInput`, through
-`defineResolvedTool`.
+with each default filled, so it parses nothing itself. The registry's check of the input and
+`resolveInput` read the input as the model sent it. Every later step reads the input that
+`resolveInput` returns, which can hold a connection ID it added: the hooks `resolveDestinations`,
+`clear`, `prepare`, `resolveDeadline` and `resolvePolicyFacts`, the action hash and the queued
+action. These read it unparsed, with no default filled. The decision reads that input too, unless
+`resolvePolicyFacts` returns arguments in its place. When `prepare` reads an amount, the decision
+reads it in the argument that the declaration names as the amount. A tool whose `resolveInput`
+changes the shape of the input, such as one that swaps a name for an ID, declares the shape its
+`run` receives as `runInput`, through `defineResolvedTool`.
 
 The registry derives the JSON Schema that the model reads from each Zod schema, once, when it
 registers the tool, and keeps it beside the definition. It checks each call's input and each result
