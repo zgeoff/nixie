@@ -297,7 +297,7 @@ test('it derives the JSON Schema of a tool from its Zod schemas and fills the ow
     {
       type: 'object',
       properties: {
-        query: { type: 'string', description: expect.not.stringContaining('{{') },
+        query: { type: 'string', description: "your human's search words" },
         limit: { type: 'integer', minimum: 1 },
       },
       required: ['query'],

@@ -50,7 +50,7 @@ function stepInto(node: JsonSchema, segment: string, value: unknown): JsonSchema
   return toSchema(node['additionalProperties']);
 }
 
-function isObject(value: JSONValue | undefined): value is JsonSchema {
+function isObject(value: unknown): value is JsonSchema {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -59,7 +59,9 @@ function toSchema(value: JSONValue | undefined): JsonSchema | null {
 }
 
 function toBranches(value: JSONValue | undefined): readonly JsonSchema[] {
-  return Array.isArray(value) ? value.filter((branch) => isObject(branch)) : [];
+  const branches: readonly unknown[] = Array.isArray(value) ? value : [];
+
+  return branches.filter((branch) => isObject(branch));
 }
 
 // A branch fits an object that holds each key the branch requires and matches each constant it
@@ -71,7 +73,8 @@ function isFittingBranch(branch: JsonSchema, value: unknown): boolean {
 
   const fields = new Map(Object.entries(value));
 
-  const required = Array.isArray(branch['required']) ? branch['required'] : [];
+  const listed = branch['required'];
+  const required: readonly unknown[] = Array.isArray(listed) ? listed : [];
   const properties = isObject(branch['properties']) ? branch['properties'] : {};
 
   const constants = Object.entries(properties).filter(

@@ -147,13 +147,14 @@ function findScopedSchema(path: readonly string[], context: ErrorContext): JsonS
 }
 
 function collectBranches(schema: JsonSchema | null): readonly JsonSchema[] {
-  const branches = schema?.['oneOf'] ?? schema?.['anyOf'];
+  const found = schema?.['oneOf'] ?? schema?.['anyOf'];
+  const branches: readonly unknown[] = Array.isArray(found) ? found : [];
 
-  return Array.isArray(branches)
-    ? branches.filter(
-        (branch) => typeof branch === 'object' && branch !== null && !Array.isArray(branch),
-      )
-    : [];
+  return branches.filter((branch) => isSchemaObject(branch));
+}
+
+function isSchemaObject(value: unknown): value is JsonSchema {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isKeyChoice(issue: z.core.$ZodIssueCustom): boolean {
@@ -167,8 +168,8 @@ function formatKeyChoice(
   context: ErrorContext,
 ): readonly string[] {
   const where = formatErrorPath(path, context.names);
-  const names = issue.params?.['names'];
-  const held = issue.params?.['held'];
+  const names: unknown = issue.params?.['names'];
+  const held: unknown = issue.params?.['held'];
 
   const missing =
     held === 0 && Array.isArray(names)
@@ -298,11 +299,11 @@ function formatFormat(issue: z.core.$ZodIssueInvalidStringFormat, schema: JsonSc
 
 // A refinement of nixie's own names its rule in `params`, and says nothing of the value.
 function formatCustom(issue: z.core.$ZodIssueCustom): string {
-  const rule = issue.params?.['rule'];
+  const rule: unknown = issue.params?.['rule'];
 
   if (rule === 'uniqueItems') {
-    const first = issue.params?.['first'];
-    const second = issue.params?.['second'];
+    const first: unknown = issue.params?.['first'];
+    const second: unknown = issue.params?.['second'];
 
     return typeof first === 'number' && typeof second === 'number'
       ? `must NOT have duplicate items (items ## ${first} and ${second} are identical)`

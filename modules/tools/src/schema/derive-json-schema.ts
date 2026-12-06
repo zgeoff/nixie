@@ -74,7 +74,7 @@ function mergeNullableBranch(node: Record<string, unknown>): void {
     return;
   }
 
-  const type = Reflect.get(other, 'type');
+  const type: unknown = Reflect.get(other, 'type');
 
   if (typeof type !== 'string') {
     return;
@@ -86,9 +86,10 @@ function mergeNullableBranch(node: Record<string, unknown>): void {
     node[key] = key === 'type' ? [type, 'null'] : value;
   }
 
-  const values = node['enum'];
+  const found = node['enum'];
+  const values: readonly unknown[] | null = Array.isArray(found) ? found : null;
 
-  if (Array.isArray(values)) {
+  if (values !== null) {
     node['enum'] = [...values, null];
   }
 }
