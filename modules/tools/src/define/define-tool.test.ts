@@ -126,6 +126,21 @@ test('it runs the refinements of its input schema once for an input that the reg
   expect(ctx.checked).toStrictEqual(['milk']);
 });
 
+test('it parses again an input object that a run already took', async () => {
+  const ctx = setupTest();
+  const input = { query: 'milk' };
+
+  ctx.checkCountedInput(input);
+
+  await ctx.countedTool.run(buildMockToolCall({ input }), ctx.context);
+
+  input.query = 'eggs';
+
+  await ctx.countedTool.run(buildMockToolCall({ input }), ctx.context);
+
+  expect(ctx.checked).toStrictEqual(['milk', 'eggs']);
+});
+
 test('it parses again an input object that the registry did not check', async () => {
   const ctx = setupTest();
 

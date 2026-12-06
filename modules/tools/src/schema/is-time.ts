@@ -18,11 +18,17 @@ export function isTime(text: string): boolean {
   const zoneHour = Number(groups['zoneHour'] ?? 0);
   const zoneMinute = Number(groups['zoneMinute'] ?? 0);
 
-  if (zoneHour > 23 || zoneMinute > 59 || groups['zone'] === undefined) {
+  if (
+    hour > 23 ||
+    minute > 59 ||
+    zoneHour > 23 ||
+    zoneMinute > 59 ||
+    groups['zone'] === undefined
+  ) {
     return false;
   }
 
-  if (hour <= 23 && minute <= 59 && second < 60) {
+  if (second < 60) {
     return true;
   }
 

@@ -216,6 +216,17 @@ test('it keeps the pattern of a field inside the one branch of an anyOf that an 
   });
 });
 
+test('it names the pattern of the branch whose tag the value carries', () => {
+  const first = z.strictObject({ kind: z.literal('a'), id: z.string().regex(/^a/u) });
+  const second = z.strictObject({ kind: z.literal('b'), id: z.string().regex(/^b/u) });
+  const ctx = setupTest(z.strictObject({ pick: z.union([first, second]) }));
+
+  expect(ctx.parse({ pick: { kind: 'b', id: 'x' } })).toStrictEqual({
+    isValid: false,
+    errors: 'data/pick/id must match pattern "^b"',
+  });
+});
+
 test('it keeps the constant of a field inside a nullable object', () => {
   const pick = z.strictObject({ kind: z.literal('a') }).nullable();
   const ctx = setupTest(z.strictObject({ pick }));
@@ -247,6 +258,9 @@ test.each([
   { text: '2026-12-01T00:00:00+0530' },
   { text: '2026-12-01T00:00:00.25-02:00' },
   { text: '2026-12-31T23:59:60Z' },
+  { text: '2026-12-01\t00:00:00Z' },
+  { text: '2026-12-01T24:59:00+01:00' },
+  { text: '2026-12-01T10:60:00Z' },
   { text: '2026-12-01T00:00:00' },
   { text: '2026-12-01' },
   { text: '2026-13-01T00:00:00Z' },

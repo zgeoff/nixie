@@ -61,7 +61,7 @@ function formatIssue(
     return formatKeyChoice(issue, path, context);
   }
 
-  const schema = findSchemaAt(context.schema, path.slice(context.scope)) ?? {};
+  const schema = findScopedSchema(path, context) ?? {};
   const where = formatErrorPath(path, context.names);
 
   // a value of the wrong type fails an enum or a constant too, and the text names both rules
@@ -119,7 +119,7 @@ function formatUnion(
   path: readonly string[],
   context: ErrorContext,
 ): readonly string[] {
-  const schema = findSchemaAt(context.schema, path.slice(context.scope));
+  const schema = findScopedSchema(path, context);
   const rule = schema?.['oneOf'] === undefined ? 'anyOf' : 'oneOf';
   const options = collectBranches(schema);
 
@@ -137,6 +137,13 @@ function formatUnion(
     rule === 'oneOf' ? 'must match exactly one schema in oneOf' : 'must match a schema in anyOf';
 
   return [...branches, `${formatErrorPath(path, context.names)} ${line}`];
+}
+
+// The schema at a path, read from the schema that governs the value at the context's scope.
+function findScopedSchema(path: readonly string[], context: ErrorContext): JsonSchema | null {
+  const scoped = findValue(context.value, path.slice(0, context.scope));
+
+  return findSchemaAt(context.schema, path.slice(context.scope), scoped);
 }
 
 function collectBranches(schema: JsonSchema | null): readonly JsonSchema[] {

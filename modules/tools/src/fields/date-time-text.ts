@@ -21,7 +21,7 @@ const dateTimeParts =
   /^(?<date>[^T]+)T(?<clock>\d\d:\d\d):(?<second>\d\d)(?<fraction>[^Z+-]*)(?:Z|(?<sign>[+-])(?<hour>\d\d):?(?<minute>\d\d)?)$/u;
 
 function toReadableDateTime(text: string): string {
-  const groups = dateTimeParts.exec(text.toUpperCase().replace(' ', 'T'))?.groups;
+  const groups = dateTimeParts.exec(text.toUpperCase().replace(/\s/u, 'T'))?.groups;
 
   invariant(groups, 'a text that passed the date-time check splits into its parts');
 
