@@ -1,5 +1,6 @@
 export { buildSchemaParser } from '../../schema/build-schema-parser';
 export { countCodePoints } from '../../schema/count-code-points';
+export { findSchemaFault } from '../../schema/find-schema-fault';
 export type { LimitUnit } from '../../schema/format-over-limit';
 export { formatOverLimit } from '../../schema/format-over-limit';
 

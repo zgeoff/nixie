@@ -88,6 +88,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cfworker/json-schema": "catalog:",
     "@faker-js/faker": "catalog:",
     "@heynixie/backup-job": "workspace:*",
     "@heynixie/mock-server": "workspace:*",
@@ -98,8 +99,6 @@
     "@modelcontextprotocol/server": "catalog:",
     "@zgeoff/rig": "catalog:",
     "@zgeoff/testing": "catalog:",
-    "ajv": "catalog:",
-    "ajv-formats": "catalog:",
     "msw": "catalog:",
     "release-please": "catalog:"
   }

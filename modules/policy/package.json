@@ -27,9 +27,9 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cfworker/json-schema": "catalog:",
     "@zgeoff/rig": "catalog:",
     "@zgeoff/testing": "catalog:",
-    "ajv": "catalog:",
     "fast-check": "catalog:"
   }
 }

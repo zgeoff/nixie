@@ -97,19 +97,19 @@ test('it reports the path of an input that breaks the input schema', () => {
   });
 });
 
-test('it compiles an input schema only when a call first parses against it', () => {
+test('it reads an input schema only when a call first parses against it', () => {
   const registry = buildToolRegistry(
     [
       buildMockToolDefinition({
         name: 'notes_read',
-        input: { properties: { query: { type: 'sentence' } } },
+        input: { properties: { query: { $ref: '#/$defs/missing' } } },
       }),
     ],
     testToolTextValues,
   );
 
   expect(() => registry.findTool('notes_read')?.parseInput({ query: 'milk' })).toThrow(
-    'type must be JSONType or JSONType[]: sentence',
+    'Unresolved $ref',
   );
 });
 

@@ -1,22 +1,30 @@
-import type { ValidateFunction } from 'ajv';
-import addFormats from 'ajv-formats';
-import Ajv2020 from 'ajv/dist/2020';
+import { Validator } from '@cfworker/json-schema';
+import type { ValidationResult } from '@cfworker/json-schema';
+import { findSchemaFault } from '@heynixie/tools/definition';
 import { buildConfigJSONSchema } from '../config/build-config-json-schema';
 
-const compiled: { validator: ValidateFunction | null } = { validator: null };
+export type ConfigValidator = (config: unknown) => ValidationResult;
 
-// Ajv compiles the whole config schema in a tenth of a second alone and in seconds beside the other
-// test workers, so a process compiles it once and every test reuses the validator.
-export function getConfigValidator(): ValidateFunction {
-  compiled.validator ??= compileConfigValidator();
+const built: { validator: ConfigValidator | null } = { validator: null };
 
-  return compiled.validator;
+// The config schema is large, so a process builds its validator once and every test reuses it.
+export function getConfigValidator(): ConfigValidator {
+  built.validator ??= buildConfigValidator();
+
+  return built.validator;
 }
 
-function compileConfigValidator(): ValidateFunction {
-  const ajv = new Ajv2020({ allErrors: true, strict: true });
+// A keyword that nothing reads lets every config through, so a schema that holds one fails the
+// build of the validator.
+function buildConfigValidator(): ConfigValidator {
+  const schema = buildConfigJSONSchema();
+  const fault = findSchemaFault(schema);
 
-  addFormats(ajv);
+  if (fault !== null) {
+    throw new Error(`The config schema holds ${fault}`);
+  }
 
-  return ajv.compile(buildConfigJSONSchema());
+  const validator = new Validator(schema, '2020-12', false);
+
+  return (config) => validator.validate(config);
 }

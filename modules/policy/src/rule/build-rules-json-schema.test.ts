@@ -1,18 +1,13 @@
 import { expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import Ajv2020 from 'ajv/dist/2020';
+import { Validator } from '@cfworker/json-schema';
 import { buildRulesJSONSchema } from './build-rules-json-schema';
 
 function setupTest() {
-  const ajv = new Ajv2020({
-    allErrors: true,
-    strict: true,
-    allowUnionTypes: true,
-    validateFormats: false,
-  });
+  const validator = new Validator(buildRulesJSONSchema(), '2020-12', false);
 
-  return { validate: ajv.compile(buildRulesJSONSchema()) };
+  return { validate: (data: unknown) => validator.validate(data) };
 }
 
 test('it matches the committed definitions-rules.schema.json', async () => {
@@ -48,10 +43,9 @@ test.each([
   ['a deny on effects', 'deny-device:\n  outcome: deny\n  effects: [device]\n'],
 ])('it accepts a rules file with %s', (_label, text) => {
   const ctx = setupTest();
+  const result = ctx.validate(Bun.YAML.parse(text));
 
-  ctx.validate(Bun.YAML.parse(text));
-
-  expect(ctx.validate.errors).toBeNull();
+  expect(result.errors).toStrictEqual([]);
 });
 
 test.each([
@@ -70,8 +64,9 @@ test.each([
   ],
 ])('it refuses a rules file with %s', (_label, text, instancePath) => {
   const ctx = setupTest();
+  const result = ctx.validate(Bun.YAML.parse(text));
 
-  ctx.validate(Bun.YAML.parse(text));
-
-  expect(ctx.validate.errors).toContainEqual(expect.objectContaining({ instancePath }));
+  expect(result.errors).toContainEqual(
+    expect.objectContaining({ instanceLocation: `#${instancePath}` }),
+  );
 });

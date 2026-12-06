@@ -1,26 +1,26 @@
 import { expect, spyOn, test } from 'bun:test';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv';
+import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/client/validators/cf-worker';
 import { buildResultValidator } from './build-result-validator';
 
 function setupTest() {
-  const provider = new AjvJsonSchemaValidator();
+  const provider = new CfWorkerJsonSchemaValidator();
 
   const getValidator = spyOn(provider, 'getValidator');
 
   return {
     validator: buildResultValidator(provider),
-    readAskedSchemas: () => new Set(getValidator.mock.calls.map(([schema]) => schema)),
+    readAskedSchemas: () => getValidator.mock.calls.map(([schema]) => schema),
   };
 }
 
-test('it asks its provider for one schema object whatever schema each tool lists', () => {
+test('it asks its provider once, for the empty schema, whatever schema each tool lists', () => {
   const ctx = setupTest();
 
   ctx.validator.getValidator({ type: 'object', properties: { tide: { type: 'number' } } });
   ctx.validator.getValidator({ type: 'object', properties: { berth: { type: 'string' } } });
   ctx.validator.getValidator({ type: 'object', required: ['harbour'] });
 
-  expect(ctx.readAskedSchemas().size).toBe(1);
+  expect(ctx.readAskedSchemas()).toStrictEqual([{}]);
 });
 
 test('it accepts a result that the listed schema refuses', () => {

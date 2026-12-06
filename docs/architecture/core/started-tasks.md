@@ -413,11 +413,11 @@ A report shape is a closed subset of JSON Schema: a table of keywords that nixie
 field names that match `^[A-Za-z][A-Za-z0-9_]{0,39}$`, and every `required` name a property of its
 object. It takes at most 4,000 characters as JSON, because nixie copies it into every
 `task.run_opened`, every first message and every refusal. The start and the seed check it before
-they accept the task, and refuse a shape that the validator cannot compile. nixie stores the shape
-with sorted keys and with the object type and `additionalProperties: false` on every object, so one
-shape gives one definition hash. A shape is plain payload, so a forget never destroys a field name
-or an `enum` value. A task run carries the shape in `task.run_opened`, and a carried task run copies
-it from the one it continues. A definition file takes the same `reportShape` key, and `task.define`
+they accept the task, and refuse a shape that the validator cannot read. nixie stores the shape with
+sorted keys and with the object type and `additionalProperties: false` on every object, so one shape
+gives one definition hash. A shape is plain payload, so a forget never destroys a field name or an
+`enum` value. A task run carries the shape in `task.run_opened`, and a carried task run copies it
+from the one it continues. A definition file takes the same `reportShape` key, and `task.define`
 takes none.
 
 The first turn of a task run renders the `trigger` block of a definition's task run, then a
