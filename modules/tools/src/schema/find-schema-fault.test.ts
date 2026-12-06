@@ -30,3 +30,9 @@ test('it finds nothing in a schema of known keywords and a field named like a ke
     }),
   ).toBeNull();
 });
+
+test('it finds a keyword whose value has the wrong type', () => {
+  expect(
+    findSchemaFault({ type: 'object', properties: { plum: { type: 'string', minLength: '2' } } }),
+  ).toBe('the keyword "minLength", whose value must be number');
+});

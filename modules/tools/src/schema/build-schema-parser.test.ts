@@ -278,6 +278,8 @@ test('it refuses a string child under a $dynamicRef to an object schema', () => 
 
 test.each([
   { name: 'a pattern that is not a regular expression', schema: { type: 'string', pattern: '[' } },
+  { name: 'a pattern that is not a string', schema: { type: 'string', pattern: 123 } },
+  { name: 'a length limit that is not a number', schema: { type: 'string', minLength: '2' } },
   { name: 'a type that no value has', schema: { type: 'sentence' } },
   { name: 'nullable without a type', schema: { nullable: true } },
 ])('it throws on the first parse for $name, in an optional field too', (row) => {
@@ -308,7 +310,27 @@ test('it builds a second parser from one reference node under another root id', 
   ]);
 });
 
+test('it refuses a child that breaks the $ref of a schema that also holds a $dynamicRef', () => {
+  const parse = buildSchemaParser({
+    type: 'object',
+    $defs: { name: { type: 'string' } },
+    $dynamicAnchor: 'node',
+    properties: { child: { $ref: '#/$defs/name', $dynamicRef: '#node' } },
+  });
+
+  expect(parse({ child: {} })).toStrictEqual({
+    isValid: false,
+    errors: 'data/child must be string',
+  });
+});
+
 test.each([
+  {
+    name: 'a declared field named $ref, with a pattern',
+    schema: { type: 'object', properties: { $ref: { type: 'string', pattern: '^a' } } },
+    value: { $ref: 'b' },
+    errors: 'data/$ref must match pattern "^a"',
+  },
   {
     name: 'a declared field with a space, over its length limit',
     schema: { type: 'object', properties: { 'book title': { type: 'string', maxLength: 2 } } },

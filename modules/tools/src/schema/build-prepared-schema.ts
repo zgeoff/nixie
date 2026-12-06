@@ -6,6 +6,7 @@ import {
   schemaMapKeyword,
 } from '@cfworker/json-schema';
 import type { Schema } from '@cfworker/json-schema';
+import { findKeywordValueType } from './find-keyword-value-type';
 import { installStringFormats } from './install-string-formats';
 import { mapSubschemas } from './map-subschemas';
 
@@ -56,6 +57,15 @@ function prepareSchema(node: unknown, refNodes: Schema[]): Schema | boolean {
     refNodes.push(prepared);
   }
 
+  // A schema that holds both `$ref` and `$dynamicRef` must meet both, and cfworker reads one `$ref`.
+  if (typeof mapped['$ref'] === 'string' && typeof mapped['$dynamicRef'] === 'string') {
+    const dynamic: Schema = { $ref: mapped['$dynamicRef'] };
+
+    refNodes.push(dynamic);
+
+    prepared.allOf = [...(prepared.allOf ?? []), dynamic];
+  }
+
   return prepared;
 }
 
@@ -79,11 +89,17 @@ function toKeywordEntries(
   }
 
   if (key === '$dynamicRef') {
-    return [['$ref', value]];
+    return node['$ref'] === undefined ? [['$ref', value]] : [];
   }
 
   if (key === 'format') {
     return typeof value === 'string' && !Object.hasOwn(format, value) ? [] : [[key, value]];
+  }
+
+  const wrongType = findKeywordValueType(key, value);
+
+  if (wrongType !== null) {
+    throw new Error(`${key} value must be ${wrongType}`);
   }
 
   if (key === 'pattern') {

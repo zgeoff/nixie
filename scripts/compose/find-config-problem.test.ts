@@ -62,3 +62,16 @@ test('it leaves the format table of cfworker as it found it', () => {
 
   expect(format['uri']?.('not a URL')).toBe(false);
 });
+
+test('it leaves a format named like an inherited method unchecked', () => {
+  expect(
+    findConfigProblem(
+      {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        properties: { grove: { type: 'string', format: 'hasOwnProperty' } },
+      },
+      { grove: 'orchard' },
+    ),
+  ).toBeNull();
+});

@@ -32,8 +32,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// cfworker reads one shared table of formats, so the table holds a check that accepts any text for
-// the length of this one synchronous call.
+// cfworker looks a format up on its shared table as on any object, so a name like hasOwnProperty
+// would run an inherited method. For this one synchronous call, every format the schema names
+// accepts any text.
 function validateWithoutFormats(
   schema: Record<string, unknown>,
   config: unknown,
@@ -42,15 +43,33 @@ function validateWithoutFormats(
 
   const original = { ...format };
 
-  for (const name of Object.keys(format)) {
+  for (const name of [...Object.keys(format), ...collectFormatNames(schema)]) {
     format[name] = () => true;
   }
 
   try {
     return validator.validate(config);
   } finally {
+    for (const name of Object.keys(format)) {
+      Reflect.deleteProperty(format, name);
+    }
+
     Object.assign(format, original);
   }
+}
+
+function collectFormatNames(node: unknown): string[] {
+  if (Array.isArray(node)) {
+    return node.flatMap((child) => collectFormatNames(child));
+  }
+
+  if (!isRecord(node)) {
+    return [];
+  }
+
+  return Object.entries(node).flatMap(([key, child]) =>
+    key === 'format' && typeof child === 'string' ? [child] : collectFormatNames(child),
+  );
 }
 
 function describeRefusal(keyword: string, message: string): string {

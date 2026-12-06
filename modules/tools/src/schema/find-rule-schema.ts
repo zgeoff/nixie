@@ -1,3 +1,4 @@
+import { schemaMapKeyword } from '@cfworker/json-schema';
 import type { Schema } from '@cfworker/json-schema';
 import { decodePointerSegment } from './decode-pointer-segment';
 
@@ -19,15 +20,20 @@ export function findRuleSchema(
     .slice(0, -1);
 
   let node: unknown = root;
+  let isNameMap = false;
 
   for (const segment of segments) {
-    node = stepInto(node, segment, lookup);
+    // Under `properties` and the like, a segment is a name the schema declares, even a name of `$ref`.
+    const isKeyword = !isNameMap && !Array.isArray(node);
+
+    node = stepInto(node, segment, lookup, isNameMap);
+    isNameMap = isKeyword && Object.hasOwn(schemaMapKeyword, segment);
   }
 
   return isSchema(node) ? node : null;
 }
 
-function stepInto(node: unknown, segment: string, lookup: Lookup): unknown {
+function stepInto(node: unknown, segment: string, lookup: Lookup, isNameMap: boolean): unknown {
   if (Array.isArray(node)) {
     return node[Number(segment)];
   }
@@ -36,7 +42,7 @@ function stepInto(node: unknown, segment: string, lookup: Lookup): unknown {
     return null;
   }
 
-  if (segment === '$ref') {
+  if (segment === '$ref' && !isNameMap) {
     return lookup[node['__absolute_ref__'] ?? node.$ref ?? ''];
   }
 

@@ -5,6 +5,7 @@ import {
   schemaKeyword,
   schemaMapKeyword,
 } from '@cfworker/json-schema';
+import { findKeywordValueType } from './find-keyword-value-type';
 import { installStringFormats } from './install-string-formats';
 import { mapSubschemas } from './map-subschemas';
 
@@ -27,6 +28,12 @@ function findFault(schema: unknown): string | null {
 
   if (unknown !== undefined) {
     return `the keyword "${unknown}", which no check reads`;
+  }
+
+  const misTyped = [...node].find(([key, value]) => findKeywordValueType(key, value) !== null);
+
+  if (misTyped !== undefined) {
+    return `the keyword "${misTyped[0]}", whose value must be ${findKeywordValueType(...misTyped)}`;
   }
 
   const name = node.get('format');
