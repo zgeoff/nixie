@@ -2,16 +2,16 @@
 
 - **Status:** draft
 
-Each locked entry belongs to the passkeys that hold a copy of its own key, so you pick a passkey for
-each entry, and nixie never says which passkeys can open it. This design gives the vault one lock
-key, and gives each of your passkeys one copy of it. After a one-time setup of each passkey, a tap
-from any of them locks, opens or unlocks any locked entry. Your browser unwraps the lock key, so the
-server still sees only the key of the one entry a tap opens.
+Today you choose the passkeys for each locked entry, and nixie never says which ones can open it.
+This design gives the vault one lock key, and gives each of your passkeys one copy of it. After a
+one-time setup of each passkey, a tap from any of them locks, opens or unlocks any locked entry.
+Your browser unwraps the lock key, so the server still sees only the key of the one entry a tap
+opens.
 
 The owner reads this design to sign it off, and a builder reads it to build
-[GEO-2959](https://linear.app/zgeoff/issue/GEO-2959).
-[Locked entries](../../architecture/connectors/vault.md#locked-entries) describes what is built, and
-this design changes only what it names.
+[GEO-2959](https://linear.app/zgeoff/issue/GEO-2959). Read
+[Locked entries](../../architecture/connectors/vault.md#locked-entries) for what is built. This
+design changes only what it names.
 
 ## Shape
 
