@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildTaskRunnerRegistry } from '../runner/build-task-runner-registry';
 import { defineRunnerStart } from '../runner/define-runner-start';
@@ -16,10 +17,8 @@ async function setupTest() {
     key: 'atc',
     start: defineRunnerStart({
       schema: z.strictObject({ runner: z.literal('atc'), name: z.string(), brief: z.string() }),
-      describeInput: () => ({
-        type: 'object',
-        properties: { runner: { type: 'string', const: 'atc' } },
-      }),
+      describeInput: () =>
+        z.strictObject({ runner: z.literal('atc'), name: z.string(), brief: z.string() }),
       declaration: {
         effects: ['note'],
         destinations: [],
@@ -55,9 +54,18 @@ test("it advertises a second runner's start as a tool of its own under its own n
     { name: 'atc.start', description: 'Starts an atc task.', runner: 'atc' },
   );
 
-  expect([tool.name, tool.input, tool.variants]).toStrictEqual([
+  expect([tool.name, deriveJSONSchema(tool.input, 'input'), tool.variants]).toStrictEqual([
     'atc.start',
-    { type: 'object', properties: { runner: { type: 'string', const: 'atc' } } },
+    {
+      type: 'object',
+      properties: {
+        runner: { type: 'string', const: 'atc' },
+        name: { type: 'string' },
+        brief: { type: 'string' },
+      },
+      required: ['runner', 'name', 'brief'],
+      additionalProperties: false,
+    },
     undefined,
   ]);
 });

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
@@ -302,12 +303,21 @@ test.each([
   ['a window past the last date', { window: '100000000d', expires: '5m' }],
   ['a window under a minute', { window: '10s' }],
   ['a window past the expiry', { expires: '5m', window: '10m' }],
-  ['text that is no duration', { expires: 'soon' }],
 ])('#mail.wake_set refuses %s', async (_name, input) => {
   const ctx = await setupTest();
   const set = await ctx.callTool('mail.wake_set', input);
 
   expect(set).toMatchObject({ status: 'error', message: expect.stringContaining('BAD_DURATION') });
+});
+
+test('#mail.wake_set refuses text that is no duration with the pattern it must match', async () => {
+  const ctx = await setupTest();
+  const set = await ctx.callTool('mail.wake_set', { expires: 'soon' });
+
+  expect(set).toStrictEqual({
+    status: 'error',
+    message: expect.stringMatching(/^data\/expires must match pattern /u),
+  });
 });
 
 test('#mail.wake_set takes an expiry past 3650 days', async () => {
@@ -743,7 +753,8 @@ test.each([
   const tool = buildMailTools(ctx.context, ctx.html).find((entry) => entry.name === 'mail.send');
   const replyWakeSchema = z.object({ pattern: z.string() });
   const schema = z.object({ properties: z.object({ replyWake: replyWakeSchema }) });
-  const source = schema.parse(tool?.input).properties.replyWake.pattern;
+  const published = tool === undefined ? null : deriveJSONSchema(tool.input, 'input');
+  const source = schema.parse(published).properties.replyWake.pattern;
 
   const pattern = new RegExp(source, 'u');
 

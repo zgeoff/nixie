@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildLogConnector } from './build-log-connector';
 
 test('it writes one log line with the action ID and the attempt, and reports success', async () => {
@@ -30,12 +31,13 @@ test('it declares a queued tool that takes the sequence of a wake, whose one wri
   expect(connector.tool).toMatchObject({
     name: 'actions.log',
     execution: 'queued',
-    input: {
-      type: 'object',
-      properties: { wake: { type: 'integer', minimum: 1 } },
-      required: ['wake'],
-      additionalProperties: false,
-    },
     declaration: { effects: ['write'], destinations: [], content: [] },
+  });
+
+  expect(deriveJSONSchema(connector.tool.input, 'input')).toStrictEqual({
+    type: 'object',
+    properties: { wake: { type: 'integer', minimum: 1 } },
+    required: ['wake'],
+    additionalProperties: false,
   });
 });

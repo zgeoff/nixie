@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { readInbox } from '../inbox/read-inbox';
@@ -364,7 +365,12 @@ test('it shows the model no sandbox in the name, description or schema of a task
   ];
 
   const shown = JSON.stringify(
-    tools.map((tool) => [tool.name, tool.description, tool.input, tool.output]),
+    tools.map((tool) => [
+      tool.name,
+      tool.description,
+      deriveJSONSchema(tool.input, 'input'),
+      deriveJSONSchema(tool.output, 'output'),
+    ]),
   );
 
   // the start's runner key is the one place the word appears, as the name of the runner

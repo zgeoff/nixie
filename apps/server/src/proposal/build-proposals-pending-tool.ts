@@ -2,6 +2,7 @@ import type { JSONObject } from '@heynixie/log/records';
 import type { MemoryProposal } from '@heynixie/memory';
 import type { ProposalFamily, SharedProposal } from '@heynixie/proposals';
 import { readOpenProposals, renderSeen } from '@heynixie/proposals';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -10,46 +11,31 @@ import type { ProposalsToolDeps } from './types';
 
 const families = ['action', 'memory', 'skill', 'rule_change', 'mcp', 'prompt'] as const;
 
-const inputSchema = z.object({
-  by: z.enum(['me', 'tasks']).optional(),
-  family: z.enum(families).optional(),
-  text: z.boolean().optional(),
+const proposalsSchema = z.array(
+  z.looseObject({
+    shortID: z.string(),
+    family: z.enum([...families]),
+    task: z.string().nullable().describe('the proposing task; null for yours'),
+    state: z.enum(['pending', 'deferred']),
+    lapsesAt: z.string(),
+    seen: z
+      .string()
+      .describe('seen <time> once the owner had the card on screen, else not seen yet'),
+    change: z.enum(['add', 'edit', 'retire', 'pin']).exactOptional(),
+    gist: z.string().nullable().exactOptional(),
+    topic: z.string().nullable().exactOptional(),
+    reason: z.string().exactOptional().describe('why a memory proposal waits for review'),
+    text: z.string().exactOptional().describe('the proposed text of a memory proposal'),
+    sentence: z.string().exactOptional().describe('the one line the owner reads on the card'),
+  }),
+);
+
+const pendingOutput = z.strictObject({
+  proposals: proposalsSchema,
 });
 
-const pendingOutput = {
-  type: 'object',
-  properties: {
-    proposals: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          shortID: { type: 'string' },
-          family: { type: 'string', enum: [...families] },
-          task: { type: ['string', 'null'], description: 'the proposing task; null for yours' },
-          state: { type: 'string', enum: ['pending', 'deferred'] },
-          lapsesAt: { type: 'string' },
-          seen: {
-            type: 'string',
-            description: 'seen <time> once the owner had the card on screen, else not seen yet',
-          },
-          change: { type: 'string', enum: ['add', 'edit', 'retire', 'pin'] },
-          gist: { type: ['string', 'null'] },
-          topic: { type: ['string', 'null'] },
-          reason: { type: 'string', description: 'why a memory proposal waits for review' },
-          text: { type: 'string', description: 'the proposed text of a memory proposal' },
-          sentence: { type: 'string', description: 'the one line the owner reads on the card' },
-        },
-        required: ['shortID', 'family', 'task', 'state', 'lapsesAt', 'seen'],
-      },
-    },
-  },
-  required: ['proposals'],
-  additionalProperties: false,
-};
-
 export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefinition {
-  return {
+  return defineTool({
     name: 'proposal.list_pending',
     description:
       "Lists the proposals that still wait for {{ owner.name }}'s review, yours and those of " +
@@ -58,32 +44,26 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
       'topic and why it waits, and any other row the line its card shows. Use it before you ' +
       'propose, so you never propose what already waits, and to find one to take back with ' +
       'proposal.withdraw. Only {{ owner.name }} approves or declines a proposal.',
-    input: {
-      type: 'object',
-      properties: {
-        by: {
-          type: 'string',
-          enum: ['me', 'tasks'],
-          description:
-            'me for your own proposals, or tasks for those of the tasks you started. Leave it ' +
-            'out for both.',
-        },
-        family: {
-          type: 'string',
-          enum: [...families],
-          description:
-            'Only proposals of one kind: action for a call that waits, memory, skill, ' +
-            'rule_change for a mandate, mcp for an outside server or tool, or prompt. Leave it ' +
-            'out for every kind.',
-        },
-        text: {
-          type: 'boolean',
-          description:
-            'true to add the full proposed text to memory rows. Leave it out to skip it.',
-        },
-      },
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      by: z
+        .enum(['me', 'tasks'])
+        .exactOptional()
+        .describe(
+          'me for your own proposals, or tasks for those of the tasks you started. Leave it out for both.',
+        ),
+      family: z
+        .enum([...families])
+        .exactOptional()
+        .describe(
+          'Only proposals of one kind: action for a call that waits, memory, skill, ' +
+            'rule_change for a mandate, mcp for an outside server or tool, or prompt. Leave ' +
+            'it out for every kind.',
+        ),
+      text: z
+        .boolean()
+        .exactOptional()
+        .describe('true to add the full proposed text to memory rows. Leave it out to skip it.'),
+    }),
     output: pendingOutput,
     declaration: {
       effects: ['read'],
@@ -94,7 +74,7 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
     },
     execution: 'direct',
     run: async (call, context) => {
-      const input = inputSchema.parse(call.input);
+      const input = call.input;
       const caller = context.run.thread;
       const db = deps.log.writer.db;
 
@@ -154,7 +134,7 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
         record: { proposals: listed.map((row) => ({ shortID: row.shortID })) },
       };
     },
-  };
+  });
 }
 
 async function readMemoryRows(

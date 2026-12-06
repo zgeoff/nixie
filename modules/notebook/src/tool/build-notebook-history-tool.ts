@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildRefusal } from '../note/note-refusal';
@@ -5,41 +6,33 @@ import type { NotebookToolStore } from './notebook-tool-store';
 import { noteIDInput, ownerData, refusalOutput } from './one-line-pattern';
 import { refuseNote } from './refuse-note';
 
-const historyArguments = z.object({ note: z.string(), after: z.string().optional() });
+const outputSchema = z.strictObject({
+  note: z.string().exactOptional(),
+  versions: z.array(z.unknown()).exactOptional(),
+  next: z.string().nullable().exactOptional(),
+  ...refusalOutput,
+});
 
 export function buildNotebookHistoryTool(readStore: () => NotebookToolStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'notebook.read_history',
     description:
       'Lists the versions of a note, newest first, 50 a page, each with its time, who wrote ' +
       'it, the model that wrote it and its length in characters. Use it to see how a note ' +
       'changed, or to find the version to read with notebook.read. When next is not null, ' +
       'older versions are left.',
-    input: {
-      type: 'object',
-      properties: {
-        note: noteIDInput,
-        after: {
-          type: 'string',
-          pattern: '^[0-9]{1,9}$',
-          description:
-            "The page before's next value, such as 51, to list the versions older than it. " +
+    input: z.strictObject({
+      note: noteIDInput,
+      after: z
+        .string()
+        .regex(/^[0-9]{1,9}$/u)
+        .exactOptional()
+        .describe(
+          "The page before's next value, such as 51, to list the versions older than it. " +
             'Leave it out for the newest page.',
-        },
-      },
-      required: ['note'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        note: { type: 'string' },
-        versions: { type: 'array' },
-        next: { type: ['string', 'null'] },
-        ...refusalOutput,
-      },
-      additionalProperties: false,
-    },
+        ),
+    }),
+    output: outputSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -55,7 +48,7 @@ export function buildNotebookHistoryTool(readStore: () => NotebookToolStore): To
     },
     execution: 'direct',
     run: async (call) => {
-      const input = historyArguments.parse(call.input);
+      const input = call.input;
       const after = input.after === undefined ? null : Number(input.after);
 
       const history = await readStore().readHistory(input.note, after);
@@ -77,5 +70,5 @@ export function buildNotebookHistoryTool(readStore: () => NotebookToolStore): To
         record: { note: history.note },
       };
     },
-  };
+  });
 }

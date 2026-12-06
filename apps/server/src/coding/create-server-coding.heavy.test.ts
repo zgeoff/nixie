@@ -6,7 +6,6 @@ import { buildMemoryCursorStore, startFakeATCGateway } from '@heynixie/coding-at
 import { startTestCodingOn } from '@heynixie/coding/test-utils';
 import { createResolver } from '@heynixie/credentials';
 import { writeTaskControl } from '@heynixie/tasks/task';
-import { buildSchemaParser } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { createServerCoding } from './create-server-coding';
 
@@ -238,7 +237,7 @@ test('#coding.read gives a result that matches its output schema, for a session 
   invariant(output);
   invariant(read.outcome.status === 'ok');
 
-  expect(buildSchemaParser(output)(read.outcome.result)).toStrictEqual({ isValid: true });
+  expect(output.safeParse(read.outcome.result).success).toBe(true);
 
   expect(read.outcome.result).toStrictEqual({
     state: 'waiting',
@@ -318,7 +317,7 @@ test('#coding.read gives a result that matches its output schema, for a multi-li
   invariant(output);
   invariant(read.outcome.status === 'ok');
 
-  expect(buildSchemaParser(output)(read.outcome.result)).toStrictEqual({ isValid: true });
+  expect(output.safeParse(read.outcome.result).success).toBe(true);
 
   expect(read.outcome.result).toMatchObject({
     state: 'idle',
@@ -351,7 +350,7 @@ test('#coding.read reads a session with no tail argument', async () => {
   invariant(output);
   invariant(read.outcome.status === 'ok');
 
-  expect(buildSchemaParser(output)(read.outcome.result)).toStrictEqual({ isValid: true });
+  expect(output.safeParse(read.outcome.result).success).toBe(true);
 });
 
 test('#coding.steer types the text through the gateway as one input', async () => {

@@ -1,3 +1,4 @@
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildNoteHidden } from './build-note-hidden';
@@ -6,15 +7,31 @@ import type { NotebookToolStore } from './notebook-tool-store';
 import { noteIDInput, ownerData, refusalOutput, untrusted } from './one-line-pattern';
 import { refuseNote } from './refuse-note';
 
-const readArguments = z.object({
-  note: z.string(),
-  version: z.int().optional(),
-  part: z.int().optional(),
-  find: z.string().optional(),
+const outputSchema = z.strictObject({
+  note: z.string().exactOptional(),
+  version: wholeNumber().exactOptional(),
+  versionCount: wholeNumber().exactOptional(),
+  title: z.string().exactOptional(),
+  tags: z.array(z.string()).exactOptional(),
+  isPrivate: z.boolean().exactOptional(),
+  isRetired: z.boolean().exactOptional(),
+  retiredAt: z.string().nullable().exactOptional(),
+  ownerOpenedAt: z.string().nullable().exactOptional(),
+  body: z.string().exactOptional(),
+  part: wholeNumber().exactOptional(),
+  parts: wholeNumber().exactOptional(),
+  updatedAt: z.string().exactOptional(),
+  readAt: z.string().nullable().exactOptional(),
+  links: z.array(z.unknown()).exactOptional(),
+  backlinks: z.array(z.unknown()).exactOptional(),
+  linkCount: wholeNumber().exactOptional(),
+  backlinkCount: wholeNumber().exactOptional(),
+  matches: z.array(z.unknown()).exactOptional(),
+  ...refusalOutput,
 });
 
 export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'notebook.read',
     description:
       'Opens a note from your notebook, where you keep thinking that is too long or too ' +
@@ -24,58 +41,28 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
       '1 holds the links, at most 25 each way, with their totals. To follow more links, use ' +
       'notebook.walk. readAt is when you last read the note, or null the first time. On a ' +
       'private note, ownerOpenedAt is when {{ owner.name }} last opened it, or null.',
-    input: {
-      type: 'object',
-      properties: {
-        note: noteIDInput,
-        version: {
-          type: 'integer',
-          minimum: 1,
-          description: 'An older version to read, such as 2. Leave it out for the current version.',
-        },
-        part: {
-          type: 'integer',
-          minimum: 1,
-          description:
-            'The part to read, from 1. Leave it out for part 1. Pass part or find, not both.',
-        },
-        find: {
-          type: 'string',
-          minLength: 1,
-          description:
-            'Text to look for, in any case, such as "deposit". The result holds the part of its ' +
-            'first match, with up to 10 matches. Pass part or find, not both.',
-        },
-      },
-      required: ['note'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        note: { type: 'string' },
-        version: { type: 'integer' },
-        versionCount: { type: 'integer' },
-        title: { type: 'string' },
-        tags: { type: 'array', items: { type: 'string' } },
-        isPrivate: { type: 'boolean' },
-        isRetired: { type: 'boolean' },
-        retiredAt: { type: ['string', 'null'] },
-        ownerOpenedAt: { type: ['string', 'null'] },
-        body: { type: 'string' },
-        part: { type: 'integer' },
-        parts: { type: 'integer' },
-        updatedAt: { type: 'string' },
-        readAt: { type: ['string', 'null'] },
-        links: { type: 'array' },
-        backlinks: { type: 'array' },
-        linkCount: { type: 'integer' },
-        backlinkCount: { type: 'integer' },
-        matches: { type: 'array' },
-        ...refusalOutput,
-      },
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      note: noteIDInput,
+      version: wholeNumber()
+        .min(1)
+        .exactOptional()
+        .describe('An older version to read, such as 2. Leave it out for the current version.'),
+      part: wholeNumber()
+        .min(1)
+        .exactOptional()
+        .describe(
+          'The part to read, from 1. Leave it out for part 1. Pass part or find, not both.',
+        ),
+      find: z
+        .string()
+        .min(1)
+        .exactOptional()
+        .describe(
+          'Text to look for, in any case, such as "deposit". The result holds the part of ' +
+            'its first match, with up to 10 matches. Pass part or find, not both.',
+        ),
+    }),
+    output: outputSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -109,7 +96,7 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
 
     recordInput: makeInputRecorder(['find']),
     run: async (call) => {
-      const input = readArguments.parse(call.input);
+      const input = call.input;
 
       if (input.part !== undefined && input.find !== undefined) {
         return { status: 'error', message: 'pass part or find, not both' };
@@ -141,5 +128,5 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
         ...buildNoteHidden(hiddenIDs),
       };
     },
-  };
+  });
 }

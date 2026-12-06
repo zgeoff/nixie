@@ -1,48 +1,38 @@
-import { fileSendInputSchema } from '@heynixie/contract';
 import type { fileSendResultSchema } from '@heynixie/contract';
 import type { Log } from '@heynixie/log/records';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { readImageEntry } from '../image/read-image-entry';
 import type { CodeFileSendsTables } from './code-files-tables';
 import { fileSendToolName } from './file-send-tool-name';
 import { readCodeFileEntry } from './read-code-file-entry';
 
-const fileSendInput = {
-  type: 'object',
-  properties: {
-    file: {
-      type: 'string',
-      minLength: 1,
-      maxLength: 100,
-      description:
-        "A file's ID from a code.run, computer.export_file or mail.save_attachment result in " +
-        "this conversation, or an image's ID from image.list or image.draw, such as k3v9q2m7xa.",
-    },
-    caption: {
-      type: 'string',
-      minLength: 1,
-      maxLength: 1000,
-      description:
-        'Plain text that shows under the file, such as "The chart for March". Leave it out for ' +
-        'no caption.',
-    },
-  },
-  required: ['file'],
-  additionalProperties: false,
-};
+const fileSendInput = z.strictObject({
+  file: z
+    .string()
+    .min(1)
+    .max(100)
+    .describe(
+      "A file's ID from a code.run, computer.export_file or mail.save_attachment result " +
+        "in this conversation, or an image's ID from image.list or image.draw, such as k3v9q2m7xa.",
+    ),
+  caption: z
+    .string()
+    .min(1)
+    .max(1000)
+    .exactOptional()
+    .describe(
+      'Plain text that shows under the file, such as "The chart for March". Leave it out for no caption.',
+    ),
+});
 
-const fileSendOutput = {
-  type: 'object',
-  properties: {
-    file: { type: 'string' },
-    name: { type: 'string' },
-    bytes: { type: 'integer' },
-    mediaType: { type: 'string' },
-  },
-  required: ['file', 'name', 'bytes', 'mediaType'],
-  additionalProperties: false,
-};
+const fileSendOutput = z.strictObject({
+  file: z.string(),
+  name: z.string(),
+  bytes: wholeNumber(),
+  mediaType: z.string(),
+});
 
 const fileSendDescription =
   'Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a ' +
@@ -55,7 +45,7 @@ export interface FileSendToolOptions {
 }
 
 export function buildFileSendTool(options: FileSendToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: fileSendToolName,
     description: fileSendDescription,
     input: fileSendInput,
@@ -74,7 +64,7 @@ export function buildFileSendTool(options: FileSendToolOptions): ToolDefinition 
     },
     execution: 'direct',
     run: async (call, context): Promise<ToolOutcome> => {
-      const input = fileSendInputSchema.parse(call.input);
+      const input = call.input;
 
       const entry = await readCodeFileEntry(options.log, input.file);
 
@@ -116,7 +106,7 @@ export function buildFileSendTool(options: FileSendToolOptions): ToolDefinition 
         },
       };
     },
-  };
+  });
 }
 
 // An image resolves on every thread. Its bytes stay in the record that stored it, so a send holds

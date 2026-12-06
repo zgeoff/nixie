@@ -54,6 +54,7 @@ import { buildScheduleSource } from '@heynixie/triggers/schedule';
 import { deliverTriggerBatch, triggersProjections } from '@heynixie/triggers/source';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 
 interface TaskRunnerRoute {
   readonly sandboxes: SandboxAdapter;
@@ -145,10 +146,7 @@ async function setupTest() {
     buildMockToolDefinition({
       name,
       execution: declaration.effects.includes('read') ? 'direct' : 'queued',
-      input: {
-        properties: { to: { type: 'string' }, body: { type: 'string' } },
-        required: [],
-      },
+      input: z.looseObject({ to: z.string().exactOptional(), body: z.string().exactOptional() }),
       declaration,
     }),
   );

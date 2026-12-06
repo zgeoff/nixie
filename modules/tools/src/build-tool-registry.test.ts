@@ -1,10 +1,13 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { buildToolRegistry } from './build-tool-registry';
+import { wholeNumber } from './fields/whole-number';
+import { buildMockJsonToolDefinition } from './test-utils/build-mock-json-tool-definition';
 import { buildMockToolDefinition } from './test-utils/build-mock-tool-definition';
 import { testToolTextValues } from './test-utils/test-tool-text-values';
 
 test('it finds a registered tool by name', () => {
-  const definition = buildMockToolDefinition({ name: 'notes_read' });
+  const definition = buildMockJsonToolDefinition({ name: 'notes_read' });
 
   expect(
     buildToolRegistry([definition], testToolTextValues).findTool('notes_read')?.definition,
@@ -13,7 +16,7 @@ test('it finds a registered tool by name', () => {
 
 test('it finds nothing for a name it does not hold', () => {
   expect(
-    buildToolRegistry([buildMockToolDefinition()], testToolTextValues).findTool('shell'),
+    buildToolRegistry([buildMockJsonToolDefinition()], testToolTextValues).findTool('shell'),
   ).toBeNull();
 });
 
@@ -21,8 +24,8 @@ test('it refuses two tools with one name', () => {
   expect(() =>
     buildToolRegistry(
       [
-        buildMockToolDefinition({ name: 'notes_read' }),
-        buildMockToolDefinition({ name: 'notes_read' }),
+        buildMockJsonToolDefinition({ name: 'notes_read' }),
+        buildMockJsonToolDefinition({ name: 'notes_read' }),
       ],
       testToolTextValues,
     ),
@@ -32,7 +35,7 @@ test('it refuses two tools with one name', () => {
 test('it refuses a send tool that runs direct', () => {
   expect(() =>
     buildToolRegistry(
-      [buildMockToolDefinition({ name: 'gmail_send', declaration: { effects: ['send'] } })],
+      [buildMockJsonToolDefinition({ name: 'gmail_send', declaration: { effects: ['send'] } })],
       testToolTextValues,
     ),
   ).toThrowWithMessage(Error, 'the tool gmail_send runs direct, but its effects make it queued');
@@ -41,7 +44,7 @@ test('it refuses a send tool that runs direct', () => {
 test('it refuses a read tool that runs queued', () => {
   expect(() =>
     buildToolRegistry(
-      [buildMockToolDefinition({ name: 'notes_read', execution: 'queued' })],
+      [buildMockJsonToolDefinition({ name: 'notes_read', execution: 'queued' })],
       testToolTextValues,
     ),
   ).toThrowWithMessage(Error, 'the tool notes_read runs queued, but its effects make it direct');
@@ -51,7 +54,7 @@ test('it refuses a result field with no source of content', () => {
   expect(() =>
     buildToolRegistry(
       [
-        buildMockToolDefinition({
+        buildMockJsonToolDefinition({
           output: {
             type: 'object',
             properties: { text: { type: 'string' }, author: { type: 'string' } },
@@ -67,7 +70,7 @@ test('it refuses a source of content for a field the result does not have', () =
   expect(() =>
     buildToolRegistry(
       [
-        buildMockToolDefinition({
+        buildMockJsonToolDefinition({
           declaration: { results: { text: 'owner_data', author: 'untrusted' } },
         }),
       ],
@@ -79,7 +82,7 @@ test('it refuses a source of content for a field the result does not have', () =
 test('it refuses an input schema that is not an object', () => {
   expect(() =>
     buildToolRegistry(
-      [buildMockToolDefinition({ name: 'notes_read', input: { type: 'string' } })],
+      [buildMockJsonToolDefinition({ name: 'notes_read', input: { type: 'string' } })],
       testToolTextValues,
     ),
   ).toThrowWithMessage(Error, 'the tool notes_read needs an object input schema');
@@ -87,7 +90,7 @@ test('it refuses an input schema that is not an object', () => {
 
 test('it reports the path of an input that breaks the input schema', () => {
   const registered = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'notes_read' })],
+    [buildMockJsonToolDefinition({ name: 'notes_read' })],
     testToolTextValues,
   ).findTool('notes_read');
 
@@ -100,7 +103,7 @@ test('it reports the path of an input that breaks the input schema', () => {
 test('it reads an input schema only when a call first parses against it', () => {
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'notes_read',
         input: { properties: { query: { $ref: '#/$defs/missing' } } },
       }),
@@ -115,7 +118,7 @@ test('it reads an input schema only when a call first parses against it', () => 
 
 test('it accepts an input that meets the input schema', () => {
   const registered = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'notes_read' })],
+    [buildMockJsonToolDefinition({ name: 'notes_read' })],
     testToolTextValues,
   ).findTool('notes_read');
 
@@ -126,7 +129,7 @@ test('it takes a queued tool with reading effects when its prepare step can add 
   expect(() =>
     buildToolRegistry(
       [
-        buildMockToolDefinition({
+        buildMockJsonToolDefinition({
           name: 'pages_click',
           execution: 'queued',
           declaration: { effects: ['fetch'] },
@@ -142,7 +145,7 @@ test('it refuses a variant whose effects make the tool run another way', () => {
   expect(() =>
     buildToolRegistry(
       [
-        buildMockToolDefinition({
+        buildMockJsonToolDefinition({
           name: 'jobs_start',
           variants: {
             pick: () => 'send',
@@ -170,7 +173,7 @@ test('it refuses a variant whose result sources miss a field of the result', () 
   expect(() =>
     buildToolRegistry(
       [
-        buildMockToolDefinition({
+        buildMockJsonToolDefinition({
           name: 'jobs_start',
           variants: {
             pick: () => 'plain',
@@ -195,7 +198,7 @@ test('it refuses a variant whose result sources miss a field of the result', () 
 });
 
 test('it accepts a paid read tool that runs direct', () => {
-  const definition = buildMockToolDefinition({
+  const definition = buildMockJsonToolDefinition({
     name: 'web_search',
     paid: { priceMicros: 25_000 },
   });
@@ -208,7 +211,7 @@ test('it accepts a paid read tool that runs direct', () => {
 test.each([0, -5, 0.5])('it refuses a paid tool with the price %d', (priceMicros) => {
   expect(() =>
     buildToolRegistry(
-      [buildMockToolDefinition({ name: 'web_search', paid: { priceMicros } })],
+      [buildMockJsonToolDefinition({ name: 'web_search', paid: { priceMicros } })],
       testToolTextValues,
     ),
   ).toThrowWithMessage(Error, 'the paid tool web_search needs a price in whole micros above zero');
@@ -218,7 +221,7 @@ test('it refuses a paid tool that runs queued', () => {
   expect(() =>
     buildToolRegistry(
       [
-        buildMockToolDefinition({
+        buildMockJsonToolDefinition({
           name: 'shop_order',
           execution: 'queued',
           paid: { priceMicros: 25_000 },
@@ -237,12 +240,12 @@ test('it serves a tool of a source, and reads the source names again at each rea
   const names = ['tracker.item_get'];
 
   const served = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'tracker.item_get' })],
+    [buildMockJsonToolDefinition({ name: 'tracker.item_get' })],
     testToolTextValues,
   );
 
   const registry = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'notes_read' })],
+    [buildMockJsonToolDefinition({ name: 'notes_read' })],
     testToolTextValues,
     [
       {
@@ -268,7 +271,7 @@ test('it serves a tool of a source, and reads the source names again at each rea
 });
 
 test('it keeps its own tool when a source holds the same name', () => {
-  const own = buildMockToolDefinition({ name: 'notes_read' });
+  const own = buildMockJsonToolDefinition({ name: 'notes_read' });
 
   const registry = buildToolRegistry([own], testToolTextValues, [
     { toolNames: () => ['notes_read'], findTool: () => null },
@@ -278,4 +281,58 @@ test('it keeps its own tool when a source holds the same name', () => {
     ['notes_read'],
     own,
   ]);
+});
+
+test('it derives the JSON Schema of a tool from its Zod schemas and fills the owner into the text', () => {
+  const query = z.string().describe("{{ owner.name }}'s search words");
+  const limit = wholeNumber().min(1).exactOptional();
+  const input = z.strictObject({ query, limit });
+  const tool = buildMockToolDefinition({ name: 'notes_read', input });
+
+  const definition = buildToolRegistry([tool], testToolTextValues).findTool(
+    'notes_read',
+  )?.definition;
+
+  expect([definition?.input, definition?.output]).toStrictEqual([
+    {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: "your human's search words" },
+        limit: { type: 'integer', minimum: 1 },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+    {
+      type: 'object',
+      properties: { text: { type: 'string' } },
+      required: ['text'],
+      additionalProperties: false,
+    },
+  ]);
+});
+
+test('it checks a call and a result of a Zod tool with its Zod schemas', () => {
+  const tool = buildMockToolDefinition({ name: 'notes_read' });
+  const registered = buildToolRegistry([tool], testToolTextValues).findTool('notes_read');
+  const badQuery = registered?.parseInput({ query: 7 });
+  const goodQuery = registered?.parseInput({ query: 'milk' });
+  const goodText = registered?.parseOutput({ text: 'a note' });
+  const noText = registered?.parseOutput({});
+
+  expect([badQuery, goodQuery, goodText, noText]).toStrictEqual([
+    { isValid: false, errors: 'data/query must be string' },
+    { isValid: true },
+    { isValid: true },
+    { isValid: false, errors: "data must have required property 'text'" },
+  ]);
+});
+
+test('it refuses a Zod tool whose input is not an object', () => {
+  const tool = buildMockToolDefinition({ name: 'notes_read', input: z.string() });
+
+  expect(() => buildToolRegistry([tool], testToolTextValues)).toThrowWithMessage(
+    Error,
+    'the tool notes_read needs an object input schema',
+  );
 });

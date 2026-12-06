@@ -38,6 +38,8 @@ interface DefineChoice extends Omit<
 }
 
 function setupTest() {
+  const connectionInput = z.looseObject({ connection: z.string().exactOptional() });
+
   const usable = {
     'gmail.search': ['k3x9m2p7qa'],
     'drive.search': ['k3x9m2p7qa', 'p8d2v6n4rc'],
@@ -87,7 +89,7 @@ function setupTest() {
           buildMockToolDefinition({
             name: 'time.now',
             execution: 'direct',
-            input: { properties: { connection: { type: 'string' } } },
+            input: connectionInput,
             declaration,
           }),
         ],

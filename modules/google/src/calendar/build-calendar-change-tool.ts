@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
@@ -20,12 +21,7 @@ import { pickEventRefusal } from './pick-event-refusal';
 import { readCalendarEvent } from './read-calendar-event';
 
 const togetherNote = 'Give start and end together, or leave both out to keep the times.';
-
-const guestList = {
-  type: 'array',
-  items: { type: 'string', pattern: guestAddressPattern },
-  maxItems: 100,
-} as const;
+const guestList = z.array(z.string().regex(new RegExp(guestAddressPattern, 'u'))).max(100);
 
 // calendar.change_event and calendar.change_event_with_guests: changes an event that the account
 // organizes, queued. A field that is null or absent stays as it is. The tool with guests emails each
@@ -33,7 +29,7 @@ const guestList = {
 export function buildCalendarChangeTool(deps: GoogleDeps, withGuests: boolean): ToolDefinition {
   const name = withGuests ? calendarToolNames.changeEventWithGuests : calendarToolNames.changeEvent;
 
-  return {
+  return defineTool({
     name,
     description: withGuests
       ? 'Changes an event with guests that the connected Google account organizes, and ' +
@@ -49,57 +45,51 @@ export function buildCalendarChangeTool(deps: GoogleDeps, withGuests: boolean): 
         'value. It waits for ' +
         "{{ owner.name }}'s review unless an allow rule covers it. The result holds the event " +
         "ID and its link when it finishes within a few seconds, and the action's ID otherwise.",
-    input: {
-      type: 'object',
-      properties: {
-        event: eventInput,
-        title: {
-          type: ['string', 'null'],
-          maxLength: 1000,
-          description: 'The new title, such as "Dentist". Leave it out to keep the title.',
-        },
-        start: { type: ['string', 'null'], description: `${startNote} ${togetherNote}` },
-        end: { type: ['string', 'null'], description: `${endNote} ${togetherNote}` },
-        location: {
-          type: ['string', 'null'],
-          maxLength: 1000,
-          description:
-            'The new location, such as "12 High St", or "" to clear it. Leave it out to keep it.',
-        },
-        description: {
-          type: ['string', 'null'],
-          maxLength: 20_000,
-          description:
-            'The new notes, up to 20,000 characters, or "" to clear them. Leave it out to keep ' +
-            'them.',
-        },
-        ...(withGuests
-          ? {
-              addGuests: {
-                ...guestList,
-                description:
-                  'Email addresses to invite, up to 100, such as ["sam@example.org"]. Leave ' +
+    input: z.strictObject({
+      event: eventInput,
+      title: z
+        .string()
+        .max(1000)
+        .nullable()
+        .exactOptional()
+        .describe('The new title, such as "Dentist". Leave it out to keep the title.'),
+      start: z.string().nullable().exactOptional().describe(`${startNote} ${togetherNote}`),
+      end: z.string().nullable().exactOptional().describe(`${endNote} ${togetherNote}`),
+      location: z
+        .string()
+        .max(1000)
+        .nullable()
+        .exactOptional()
+        .describe(
+          'The new location, such as "12 High St", or "" to clear it. Leave it out to keep it.',
+        ),
+      description: z
+        .string()
+        .max(20_000)
+        .nullable()
+        .exactOptional()
+        .describe(
+          'The new notes, up to 20,000 characters, or "" to clear them. Leave it out to keep them.',
+        ),
+      ...(withGuests
+        ? {
+            addGuests: guestList
+              .exactOptional()
+              .describe(
+                'Email addresses to invite, up to 100, such as ["sam@example.org"]. Leave ' +
                   'it out to invite no one new.',
-              },
-              removeGuests: {
-                ...guestList,
-                description:
-                  'Email addresses to take off the guest list, up to 100. Leave it out to ' +
+              ),
+            removeGuests: guestList
+              .exactOptional()
+              .describe(
+                'Email addresses to take off the guest list, up to 100. Leave it out to ' +
                   'remove no one.',
-              },
-            }
-          : {}),
-        connection: connectionInput,
-      },
-      required: ['event'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { event: { type: 'string' }, link: { type: ['string', 'null'] } },
-      required: ['event', 'link'],
-      additionalProperties: false,
-    },
+              ),
+          }
+        : {}),
+      connection: connectionInput.exactOptional(),
+    }),
+    output: z.strictObject({ event: z.string(), link: z.string().nullable() }),
     declaration: withGuests
       ? calendarDeclarations.changeEventWithGuests
       : calendarDeclarations.changeEvent,
@@ -171,5 +161,5 @@ export function buildCalendarChangeTool(deps: GoogleDeps, withGuests: boolean): 
       };
     },
     run: () => Promise.resolve({ status: 'error', message: `${name} runs only queued` }),
-  };
+  });
 }

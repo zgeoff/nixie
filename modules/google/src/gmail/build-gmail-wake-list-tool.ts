@@ -1,6 +1,8 @@
 import type { JSONObject } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { formatDurationText, readWakeRules } from '@heynixie/triggers/wake';
+import { z } from 'zod';
 import { connectionInput } from '../call/connection-input';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { buildGmailMailbox } from './build-gmail-mailbox';
@@ -10,9 +12,11 @@ import { makeResolveGmailInput } from './make-resolve-gmail-input';
 import { readCallContext } from './read-call-context';
 import type { GmailDeps } from './types';
 
+const outputSchema = z.strictObject({ rules: z.array(z.looseObject({})) });
+
 // gmail.wake_list: every live rule of one connection, whoever set it, with its target.
 export function buildGmailWakeListTool(deps: GmailDeps): ToolDefinition {
-  return {
+  return defineTool({
     name: gmailToolNames.wakeList,
     description:
       'Lists the wake rules of one connected Google account that have not ended, each with ' +
@@ -20,17 +24,8 @@ export function buildGmailWakeListTool(deps: GmailDeps): ToolDefinition {
       'tool for a rule gmail.wake_set made, and reply for one a send or a reply made. Use it ' +
       'to see why mail wakes you, or before you set a rule that may exist. To end a rule, ' +
       'pass its ID to gmail.wake_cancel.',
-    input: {
-      type: 'object',
-      properties: { connection: connectionInput },
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { rules: { type: 'array', items: { type: 'object' } } },
-      required: ['rules'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({ connection: connectionInput.exactOptional() }),
+    output: outputSchema,
     declaration: gmailDeclarations.wakeList,
     execution: 'direct',
     resolveInput: makeResolveGmailInput(deps.access),
@@ -64,5 +59,5 @@ export function buildGmailWakeListTool(deps: GmailDeps): ToolDefinition {
         },
       };
     },
-  };
+  });
 }

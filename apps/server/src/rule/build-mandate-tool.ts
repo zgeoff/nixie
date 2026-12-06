@@ -4,14 +4,13 @@ import type { MandateRefusal, VaultGroupShortIDReader } from '@heynixie/definiti
 import { withWriteTransaction } from '@heynixie/log/records';
 import { listUncoveredMemoryWrites } from '@heynixie/policy/rules';
 import type { ProposalConfig, ProposalContext } from '@heynixie/proposals';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { memoryRuleArguments } from './memory-rule-arguments';
 
 export const mandateToolName = 'rule.propose_mandate';
-const jsonSchema = z.toJSONSchema(mandateInputSchema, { io: 'input', target: 'draft-2020-12' });
-const inputSchema = z.record(z.string(), z.json()).parse(structuredClone(jsonSchema));
 
 const memoryArgumentLines = Object.entries(memoryRuleArguments)
   .map(([tool, names]) => `${tool}: ${names.join(', ')}`)
@@ -49,39 +48,28 @@ export interface MandateToolOptions {
   readonly readVaultGroupShortIDs: VaultGroupShortIDReader;
 }
 
+const nestedItemSchema = z.strictObject({ rule: wholeNumber(), uncovered: z.array(z.string()) });
+const memoryGapsSchema = z.array(nestedItemSchema);
+
+const outputSchema = z.strictObject({
+  status: z.string(),
+  proposalID: z.string(),
+  mandateID: z.string(),
+  expires: z.string(),
+  sentences: z.array(z.string()),
+  memoryGaps: memoryGapsSchema,
+});
+
 // Declares note, because its call only writes a proposal that the owner answers on a card. The
 // conversation holds it alone, so no task or job can call it.
 export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
   const context = options.context;
 
-  return {
+  return defineTool({
     name: mandateToolName,
     description: buildMandateDescription(options.maxHours),
-    input: inputSchema,
-    output: {
-      type: 'object',
-      properties: {
-        status: { type: 'string' },
-        proposalID: { type: 'string' },
-        mandateID: { type: 'string' },
-        expires: { type: 'string' },
-        sentences: { type: 'array', items: { type: 'string' } },
-        memoryGaps: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              rule: { type: 'integer' },
-              uncovered: { type: 'array', items: { type: 'string' } },
-            },
-            required: ['rule', 'uncovered'],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['status', 'proposalID', 'mandateID', 'expires', 'sentences', 'memoryGaps'],
-      additionalProperties: false,
-    },
+    input: mandateInputSchema,
+    output: outputSchema,
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -98,11 +86,7 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
     },
     execution: 'direct',
     run: async (call, toolContext) => {
-      const parsed = mandateInputSchema.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
+      const input = call.input;
 
       const proposed = await withWriteTransaction(context.log.writer, (tx) =>
         writeMandateProposal(
@@ -119,7 +103,7 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
             },
             readVaultGroupShortIDs: options.readVaultGroupShortIDs,
           },
-          { input: parsed.data, proposedBy: 'nixie', thread: toolContext.run.thread },
+          { input, proposedBy: 'nixie', thread: toolContext.run.thread },
         ),
       );
 
@@ -135,7 +119,7 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
           mandateID: proposed.mandateID,
           expires: new Date(proposed.expires).toISOString(),
           sentences: [...proposed.sentences],
-          memoryGaps: parsed.data.rules.flatMap((rule, index) => {
+          memoryGaps: input.rules.flatMap((rule, index) => {
             const uncovered = listUncoveredMemoryWrites(rule);
 
             return uncovered.length === 0 ? [] : [{ rule: index + 1, uncovered: [...uncovered] }];
@@ -143,7 +127,7 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
         },
       };
     },
-  };
+  });
 }
 
 function formatRefusal(refusal: MandateRefusal): string {

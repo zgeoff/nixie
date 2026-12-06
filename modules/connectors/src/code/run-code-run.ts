@@ -4,10 +4,11 @@ import { toErrorFields } from '@heynixie/logger';
 import type { Sandbox, SandboxAdapter, SandboxSpec } from '@heynixie/sandbox';
 import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
 import type { ToolCall, ToolContext, ToolOutcome } from '@heynixie/tools/definition';
+import type { z } from 'zod';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
-import type { CodeRunInput } from './code-run-input';
-import { parseCodeRunInput } from './code-run-input';
+import type { CodeRunInput, codeRunInput } from './code-run-input';
+import { collectCodeRunInput } from './code-run-input';
 import { codeRunLimits } from './code-run-limits';
 import { codeRunMessages } from './code-run-messages';
 import { codeRunOwnerPrefix } from './destroy-code-run-sandboxes';
@@ -37,10 +38,10 @@ export interface CodeRunDeps extends CodeRunInputDeps {
 // own, and destroys the sandbox on every way out.
 export async function runCodeRun(
   deps: CodeRunDeps,
-  call: ToolCall,
+  call: ToolCall<z.infer<typeof codeRunInput>>,
   context: ToolContext,
 ): Promise<ToolOutcome> {
-  const parsed = parseCodeRunInput(call.input);
+  const parsed = collectCodeRunInput(call.input);
 
   if (parsed.kind === 'refused') {
     return { status: 'error', message: parsed.message };
@@ -80,7 +81,7 @@ export async function runCodeRun(
 }
 
 interface SandboxedCall {
-  readonly call: ToolCall;
+  readonly call: ToolCall<unknown>;
   readonly context: ToolContext;
   readonly input: CodeRunInput;
   readonly inputs: ResolvedInputs;
@@ -151,7 +152,7 @@ async function runInSandbox(deps: CodeRunDeps, sandboxed: SandboxedCall): Promis
   }
 }
 
-function buildCodeRunSpec(deps: CodeRunDeps, call: ToolCall): SandboxSpec {
+function buildCodeRunSpec(deps: CodeRunDeps, call: ToolCall<unknown>): SandboxSpec {
   return buildSandboxSpec({
     kind: 'code_run',
     image: deps.image,

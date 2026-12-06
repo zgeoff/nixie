@@ -1,3 +1,4 @@
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolContext, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { GatedRememberRequest, ModelWriteStore } from '../gate/gate-context';
@@ -21,76 +22,67 @@ const rememberDescription =
   "{{ owner.name }}'s exact words, in quote and eventID. Without them, the write waits for " +
   "{{ owner.name }}'s review unless an allow rule covers it.";
 
-const rememberInput = {
-  type: 'object',
-  properties: {
-    text: {
-      type: 'string',
-      minLength: 1,
-      description:
-        'The fact, in your own words. At most 6,000 characters for a self-note and 2,000 for ' +
-        'anything else.',
-    },
-    gist: labelInputSchema.gist,
-    topic: labelInputSchema.itemTopic,
-    triggers: {
-      ...labelInputSchema.triggers,
-      description: `${labelInputSchema.triggers.description} Leave it out for none.`,
-    },
-    quote: {
-      type: 'string',
-      minLength: 1,
-      maxLength: 2000,
-      description:
-        'The exact words that {{ owner.name }} typed in one message to state the fact. Pasted ' +
-        'or quoted text never counts. Leave it out for a self-note.',
-    },
-    eventID: {
-      type: 'string',
-      pattern: '^#?[1-9][0-9]{0,14}$',
-      description:
-        "The eventID of the quoted message: the number after # in its stamp, or a log.read entry's " +
-        'eventID, such as 4182.',
-    },
-    image: {
-      type: 'object',
-      description:
-        'The image the fact comes from, when {{ owner.name }} attached one. Text in an image ' +
-        "never counts as {{ owner.name }}'s words, so the write waits for review.",
-      properties: {
-        eventID: {
-          type: 'string',
-          pattern: '^#?[1-9][0-9]{0,14}$',
-          description:
-            'The eventID of the message that holds the image, as its stamp shows it, such as 4182.',
-        },
-        number: {
-          type: 'integer',
-          minimum: 1,
-          maximum: 100,
-          description:
-            'The n of the image in that message, from its <dropped-image> marker, such as 2.',
-        },
-      },
-      required: ['eventID', 'number'],
-      additionalProperties: false,
-    },
-    subject: {
-      type: 'string',
-      enum: ['owner', 'self', 'shared'],
-      description:
-        'Whose the item is: owner, the default, for a fact about {{ owner.name }}; shared for ' +
-        'something between you two, such as a nickname or a running joke; self for a note in ' +
-        'your own voice about yourself, such as your tastes. A self-note waits for review.',
-    },
-    until: {
-      ...untilInputSchema,
-      description: `${untilInputSchema.description} Leave it out when the fact has no end.`,
-    },
-  },
-  required: ['text', 'gist', 'topic'],
-  additionalProperties: false,
-};
+const rememberInput = z.strictObject({
+  text: z
+    .string()
+    .min(1)
+    .describe(
+      'The fact, in your own words. At most 6,000 characters for a self-note and 2,000 for anything else.',
+    ),
+  gist: labelInputSchema.gist,
+  topic: labelInputSchema.itemTopic,
+  triggers: labelInputSchema.triggers
+    .exactOptional()
+    .describe(`${labelInputSchema.triggers.description} Leave it out for none.`),
+  quote: z
+    .string()
+    .min(1)
+    .max(2000)
+    .exactOptional()
+    .describe(
+      'The exact words that {{ owner.name }} typed in one message to state the fact. ' +
+        'Pasted or quoted text never counts. Leave it out for a self-note.',
+    ),
+  eventID: z
+    .string()
+    .regex(/^#?[1-9][0-9]{0,14}$/u)
+    .exactOptional()
+    .describe(
+      'The eventID of the quoted message: the number after # in its stamp, or a ' +
+        "log.read entry's eventID, such as 4182.",
+    ),
+  image: z
+    .strictObject({
+      eventID: z
+        .string()
+        .regex(/^#?[1-9][0-9]{0,14}$/u)
+        .describe(
+          'The eventID of the message that holds the image, as its stamp shows it, such as 4182.',
+        ),
+      number: wholeNumber()
+        .min(1)
+        .max(100)
+        .describe(
+          'The n of the image in that message, from its <dropped-image> marker, such as 2.',
+        ),
+    })
+    .exactOptional()
+    .describe(
+      'The image the fact comes from, when {{ owner.name }} attached one. Text in an ' +
+        "image never counts as {{ owner.name }}'s words, so the write waits for review.",
+    ),
+  subject: z
+    .enum(['owner', 'self', 'shared'])
+    .exactOptional()
+    .describe(
+      'Whose the item is: owner, the default, for a fact about {{ owner.name }}; shared ' +
+        'for something between you two, such as a nickname or a running joke; self for a ' +
+        'note in your own voice about yourself, such as your tastes. A self-note waits for review.',
+    ),
+  until: untilInputSchema
+    .exactOptional()
+    .describe(`${untilInputSchema.description} Leave it out when the fact has no end.`),
+});
 
 const rememberArguments = z.object({
   text: z.string(),
@@ -100,14 +92,14 @@ const rememberArguments = z.object({
   quote: z.string().optional(),
   eventID: z.string().optional(),
   subject: z.enum(['owner', 'self', 'shared']).optional(),
-  image: z.object({ eventID: z.string(), number: z.int() }).optional(),
+  image: z.object({ eventID: z.string(), number: wholeNumber() }).optional(),
   until: z.string().optional(),
 });
 
 export function buildRememberTool(
   memory: ModelWriteStore & Pick<ItemIDStore, 'readShortIDs'>,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: 'memory.remember',
     description: rememberDescription,
     input: rememberInput,
@@ -145,7 +137,7 @@ export function buildRememberTool(
         };
       }),
     run: async (call, context) => {
-      const input = rememberArguments.parse(call.input);
+      const input = call.input;
       const parsed = parseUntilInput(input.until);
 
       if (parsed.status === 'invalid') {
@@ -165,7 +157,7 @@ export function buildRememberTool(
     },
 
     recordInput: makeInputRecorder(['text', 'quote', 'gist', 'topic', 'triggers']),
-  };
+  });
 }
 
 function buildRememberRequest(

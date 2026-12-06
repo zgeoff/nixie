@@ -1,26 +1,23 @@
 import type { TaskMessaging } from '@heynixie/tasks/task';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
+import { z } from 'zod';
 
 export const silentEndToolName = 'turn.end_silently';
 
 export function buildSilentEndTool(messaging: Pick<TaskMessaging, 'ownerName'>): ToolDefinition {
   const owner = messaging.ownerName;
 
-  return {
+  return defineTool({
     name: silentEndToolName,
     description:
       'Ends this turn with nothing sent: no reply to {{ owner.name }} and no task message. Use ' +
       'it when only a task message or a timer woke you and nothing needs saying, in place of ' +
       'a reply that only says so. Call it last, and write nothing after it. When this turn ' +
       'holds a message from {{ owner.name }}, it refuses, and you reply.',
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: { note: { type: 'string' } },
-      required: ['note'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: z.strictObject({ note: z.string() }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -53,5 +50,5 @@ export function buildSilentEndTool(messaging: Pick<TaskMessaging, 'ownerName'>):
           .exhaustive(),
       );
     },
-  };
+  });
 }

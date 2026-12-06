@@ -1,20 +1,13 @@
-export const skillReloadOutput = {
-  type: 'object',
-  properties: {
-    skills: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          name: { type: 'string' },
-          oldVersion: { type: ['string', 'null'] },
-          newVersion: { type: ['string', 'null'] },
-        },
-        required: ['name', 'oldVersion', 'newVersion'],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ['skills'],
-  additionalProperties: false,
-};
+import { z } from 'zod';
+
+const skillsSchema = z.array(
+  z.strictObject({
+    name: z.string(),
+    oldVersion: z.string().nullable(),
+    newVersion: z.string().nullable(),
+  }),
+);
+
+export const skillReloadOutput = z.strictObject({
+  skills: skillsSchema,
+});

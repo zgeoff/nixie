@@ -1,6 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { JSONObject, Log } from '@heynixie/log/records';
 import { periodOf } from '@heynixie/periods';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -9,66 +10,40 @@ import { getPageSession } from '../utils/get-page-session';
 import { writeHitLinks } from '../web/write-hit-links';
 import { probeSearchCallRoom, writeSearchCall } from './write-search-call';
 
-const searchInput = {
-  type: 'object',
-  properties: {
-    query: {
-      type: 'string',
-      minLength: 1,
-      description: 'The words to search for, such as "tide times Brighton".',
-    },
-    limit: {
-      type: 'integer',
-      minimum: 1,
-      maximum: 25,
-      description: 'The most hits to return, from 1 to 25. Leave it out for 10.',
-    },
-    sites: {
-      type: 'array',
-      items: { type: 'string', minLength: 1 },
-      description:
-        'Domains to keep the hits to, such as ["example.org"]. Leave it out to search every site.',
-    },
-    freshness: {
-      type: 'string',
-      enum: ['day', 'week', 'month'],
-      description:
-        'Keeps the hits to pages made or changed within the last day, week or month. Leave it ' +
-        'out for pages of any age.',
-    },
-  },
-  required: ['query'],
-  additionalProperties: false,
-};
+const searchInput = z.strictObject({
+  query: z.string().min(1).describe('The words to search for, such as "tide times Brighton".'),
+  limit: wholeNumber()
+    .min(1)
+    .max(25)
+    .exactOptional()
+    .describe('The most hits to return, from 1 to 25. Leave it out for 10.'),
+  sites: z
+    .array(z.string().min(1))
+    .exactOptional()
+    .describe(
+      'Domains to keep the hits to, such as ["example.org"]. Leave it out to search every site.',
+    ),
+  freshness: z
+    .enum(['day', 'week', 'month'])
+    .exactOptional()
+    .describe(
+      'Keeps the hits to pages made or changed within the last day, week or month. ' +
+        'Leave it out for pages of any age.',
+    ),
+});
 
-const searchOutput = {
-  type: 'object',
-  properties: {
-    hits: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          link: { type: 'string' },
-          title: { type: 'string' },
-          url: { type: 'string' },
-          snippet: { type: ['string', 'null'] },
-          date: { type: 'string', format: 'date', 'x-endorsed': true },
-        },
-        required: ['link', 'title', 'url', 'snippet'],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ['hits'],
-  additionalProperties: false,
-};
+const hitsSchema = z.array(
+  z.strictObject({
+    link: z.string(),
+    title: z.string(),
+    url: z.string(),
+    snippet: z.string().nullable(),
+    date: z.string().meta({ format: 'date', 'x-endorsed': true }).exactOptional(),
+  }),
+);
 
-const searchArguments = z.object({
-  query: z.string(),
-  limit: z.int().default(10),
-  sites: z.array(z.string()).default([]),
-  freshness: z.enum(['day', 'week', 'month']).nullable().default(null),
+const searchOutput = z.strictObject({
+  hits: hitsSchema,
 });
 
 export interface SearchToolOptions {
@@ -89,7 +64,7 @@ export function buildSearchTool(
   provider: SearchProvider,
   options: SearchToolOptions,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: 'web.search',
     description:
       'Searches the web and returns hits, each with its link ID, title, url and snippet, and ' +
@@ -141,7 +116,12 @@ export function buildSearchTool(
       },
     },
     run: async (call, context) => {
-      const request: SearchRequest = searchArguments.parse(call.input);
+      const request: SearchRequest = {
+        query: call.input.query,
+        limit: call.input.limit ?? 10,
+        sites: call.input.sites ?? [],
+        freshness: call.input.freshness ?? null,
+      };
 
       const reply = await provider.readHits(request, context.signal);
 
@@ -180,7 +160,7 @@ export function buildSearchTool(
         hidden: { costUSD: options.priceMicros / 1_000_000 },
       };
     },
-  };
+  });
 }
 
 const dateSchema = z.iso.date();

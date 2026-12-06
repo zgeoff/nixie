@@ -146,5 +146,8 @@ test('it gives an error outcome for an adapter that is not its own', async () =>
   const claim = await ctx.claimConversation();
   const listed = await ctx.callTool(claim, 'coding.list_sessions', { adapter: 'other' });
 
-  expect(listed.outcome).toStrictEqual({ status: 'error', message: 'The adapter must be atc.' });
+  expect(listed.outcome).toStrictEqual({
+    status: 'error',
+    message: 'data/adapter must be equal to constant',
+  });
 });

@@ -3,7 +3,7 @@ import type { ToolOutcome } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
 import type { z } from 'zod';
 import { belongsToOtherReadMessage, defaultInclude, defaultLimit } from './constants';
-import type { logReadArguments } from './log-read-arguments';
+import type { logReadInput } from './log-read-input';
 import { parseScanCursor } from './parse-scan-cursor';
 import type { IndexedEntry, LogIndexSearch } from './read-log-index-page';
 import { readLogIndexPage } from './read-log-index-page';
@@ -12,7 +12,7 @@ import type { LogIndex } from './start-log-index';
 import { toEntryJSON } from './to-entry-json';
 import type { LogInclude } from './types';
 
-type LogReadInput = z.infer<typeof logReadArguments>;
+type LogReadInput = z.output<typeof logReadInput>;
 
 export interface IndexedSearchRequest {
   readonly input: LogReadInput;

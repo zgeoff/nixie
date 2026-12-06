@@ -1,3 +1,4 @@
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   ToolCall,
   ToolContext,
@@ -18,12 +19,26 @@ import { changeOfMindGuidance } from './change-of-mind-guidance';
 
 const retireArguments = z.object({
   itemID: z.string(),
-  version: z.int(),
+  version: wholeNumber(),
   intentQuote: z.string().optional(),
 });
 
+const retireInput = z.strictObject({
+  itemID: itemInputSchema.itemID,
+  version: itemInputSchema.version,
+  intentQuote: z
+    .string()
+    .min(1)
+    .max(2000)
+    .exactOptional()
+    .describe(
+      'The exact words that {{ owner.name }} typed in a recent message to drop the item ' +
+        'or say it stopped being true. Pasted or quoted text never counts. Leave it out for a self-note.',
+    ),
+});
+
 export function buildRetireTool(memory: ModelWriteStore & ItemIDStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'memory.retire',
     description:
       'Retires a memory item that stopped being true, such as an old address. The item keeps ' +
@@ -31,24 +46,7 @@ export function buildRetireTool(memory: ModelWriteStore & ItemIDStore): ToolDefi
       "form, use memory.edit. Back the retirement with {{ owner.name }}'s exact words in " +
       "intentQuote. Without them, it waits for {{ owner.name }}'s review unless an allow rule " +
       `covers it, and a self-note of yours retires at once with no quote. ${changeOfMindGuidance}`,
-    input: {
-      type: 'object',
-      properties: {
-        itemID: itemInputSchema.itemID,
-        version: itemInputSchema.version,
-        intentQuote: {
-          type: 'string',
-          minLength: 1,
-          maxLength: 2000,
-          description:
-            'The exact words that {{ owner.name }} typed in a recent message to drop the item or ' +
-            'say it stopped being true. Pasted or quoted text never counts. Leave it out for a ' +
-            'self-note.',
-        },
-      },
-      required: ['itemID', 'version'],
-      additionalProperties: false,
-    },
+    input: retireInput,
     output: memoryWriteOutput,
     declaration: {
       effects: ['memory_write'],
@@ -82,7 +80,7 @@ export function buildRetireTool(memory: ModelWriteStore & ItemIDStore): ToolDefi
         };
       }),
     run: (call, context) => runRetireCall(memory, call, context),
-  };
+  });
 }
 
 function buildRetireRequest(
@@ -100,10 +98,10 @@ function buildRetireRequest(
 
 async function runRetireCall(
   memory: ModelWriteStore & ItemIDStore,
-  call: ToolCall,
+  call: ToolCall<z.output<typeof retireInput>>,
   context: Pick<ToolContext, 'run' | 'verdict'>,
 ): Promise<ToolOutcome> {
-  const input = retireArguments.parse(call.input);
+  const input = call.input;
 
   const [itemID = input.itemID] = await readItemIDs(memory, [input.itemID]);
 

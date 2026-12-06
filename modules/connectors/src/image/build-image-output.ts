@@ -1,46 +1,37 @@
-import type { ContentSource, JSONObject } from '@heynixie/log/records';
+import type { ContentSource } from '@heynixie/log/records';
+import { wholeNumber } from '@heynixie/tools/definition';
+import { z } from 'zod';
 
 const resultParts = {
-  image: { schema: { type: 'string' }, source: 'owner_data' },
-  from: { schema: { type: ['string', 'null'] }, source: 'owner_data' },
-  profile: { schema: { type: 'string' }, source: 'owner_data' },
-  model: { schema: { type: 'string' }, source: 'owner_data' },
-  size: { schema: { type: 'string' }, source: 'owner_data' },
-  isShown: { schema: { type: 'boolean' }, source: 'owner_data' },
-  roomLeft: { schema: { type: 'integer' }, source: 'owner_data' },
-  name: { schema: { type: ['string', 'null'] }, source: 'owner_data' },
-  isPinned: { schema: { type: 'boolean' }, source: 'owner_data' },
-  prompt: { schema: { type: ['string', 'null'] }, source: 'untrusted' },
+  image: { schema: z.string(), source: 'owner_data' },
+  from: { schema: z.string().nullable(), source: 'owner_data' },
+  profile: { schema: z.string(), source: 'owner_data' },
+  model: { schema: z.string(), source: 'owner_data' },
+  size: { schema: z.string(), source: 'owner_data' },
+  isShown: { schema: z.boolean(), source: 'owner_data' },
+  roomLeft: { schema: wholeNumber(), source: 'owner_data' },
+  name: { schema: z.string().nullable(), source: 'owner_data' },
+  isPinned: { schema: z.boolean(), source: 'owner_data' },
+  prompt: { schema: z.string().nullable(), source: 'untrusted' },
   refused: {
-    schema: { type: 'object', description: 'the code of the refusal and what to change' },
+    schema: z.looseObject({}).describe('the code of the refusal and what to change'),
     source: 'untrusted',
   },
   profiles: {
-    schema: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: { profile: { type: 'string' }, model: { type: 'string' } },
-        required: ['profile', 'model'],
-        additionalProperties: false,
-      },
-    },
+    schema: z.array(z.strictObject({ profile: z.string(), model: z.string() })),
     source: 'owner_data',
   },
   images: {
-    schema: { type: 'array', items: { type: 'object' } },
+    schema: z.array(z.looseObject({})),
     source: 'untrusted',
   },
-  next: { schema: { type: ['string', 'null'] }, source: 'owner_data' },
-} as const satisfies Record<
-  string,
-  { readonly schema: JSONObject; readonly source: ContentSource }
->;
+  next: { schema: z.string().nullable(), source: 'owner_data' },
+} as const satisfies Record<string, { readonly schema: z.ZodType; readonly source: ContentSource }>;
 
 type ResultPart = keyof typeof resultParts;
 
 export interface ImageToolOutput {
-  readonly output: JSONObject;
+  readonly output: z.ZodType;
   readonly results: Readonly<Record<string, ContentSource>>;
 }
 
@@ -48,11 +39,9 @@ export interface ImageToolOutput {
 // can carry `refused` and `profiles` beside them.
 export function buildImageOutput(parts: readonly ResultPart[]): ImageToolOutput {
   return {
-    output: {
-      type: 'object',
-      properties: Object.fromEntries(parts.map((part) => [part, resultParts[part].schema])),
-      additionalProperties: false,
-    },
+    output: z.strictObject(
+      Object.fromEntries(parts.map((part) => [part, resultParts[part].schema.exactOptional()])),
+    ),
     results: Object.fromEntries(parts.map((part) => [part, resultParts[part].source])),
   };
 }

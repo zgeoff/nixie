@@ -3,6 +3,7 @@ import { CredentialRefusalError } from '@heynixie/egress/credential';
 import type { Log } from '@heynixie/log/records';
 import type { OwnerAudio } from '@heynixie/tasks/inbox';
 import { readOwnerAudio, readOwnerAudioLength } from '@heynixie/tasks/inbox';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { AudioListener } from '../types';
@@ -10,80 +11,61 @@ import { parseClockTime } from './parse-clock-time';
 
 const clockPattern = '^(?:[0-9]{1,2}:[0-5][0-9]:[0-5][0-9]|[0-9]{1,3}:[0-5][0-9])$';
 
-const listenInput = {
-  type: 'object',
-  properties: {
-    audio: {
-      type: 'object',
-      description:
-        'The audio file to listen to, named as log.read_image names an image: the eventID of the ' +
-        'message that holds it and the n of its <dropped-audio> marker.',
-      properties: {
-        eventID: {
-          type: 'string',
-          pattern: '^#?[1-9][0-9]{0,14}$',
-          description: 'The eventID of the message that holds the file, such as 1042.',
-        },
-        number: {
-          type: 'integer',
-          minimum: 1,
-          maximum: 100,
-          description: 'The n of the file in that message, from its <dropped-audio> marker.',
-        },
-      },
-      required: ['eventID', 'number'],
-      additionalProperties: false,
-    },
-    question: {
-      type: 'string',
-      minLength: 1,
-      maxLength: 2000,
-      description:
-        'What you want to know about the sound, such as what the vocal does in the chorus. Ask ' +
-        'one question for each call. The listener has no memory, so a follow-up repeats what it ' +
-        'builds on.',
-    },
-    from: {
-      type: 'string',
-      pattern: clockPattern,
-      description:
-        'The point in the file where the listening starts, as M:SS or H:MM:SS, such as 01:10. ' +
-        'Leave it out to start at the beginning.',
-    },
-    to: {
-      type: 'string',
-      pattern: clockPattern,
-      description:
-        'The point where the listening ends, as M:SS or H:MM:SS, after from and inside the ' +
-        'file, such as 02:05. Leave it out to listen to the end.',
-    },
-  },
-  required: ['audio', 'question'],
-  additionalProperties: false,
-};
+const listenInput = z.strictObject({
+  audio: z
+    .strictObject({
+      eventID: z
+        .string()
+        .regex(/^#?[1-9][0-9]{0,14}$/u)
+        .describe('The eventID of the message that holds the file, such as 1042.'),
+      number: wholeNumber()
+        .min(1)
+        .max(100)
+        .describe('The n of the file in that message, from its <dropped-audio> marker.'),
+    })
+    .describe(
+      'The audio file to listen to, named as log.read_image names an image: the eventID ' +
+        'of the message that holds it and the n of its <dropped-audio> marker.',
+    ),
+  question: z
+    .string()
+    .min(1)
+    .max(2000)
+    .describe(
+      'What you want to know about the sound, such as what the vocal does in the ' +
+        'chorus. Ask one question for each call. The listener has no memory, so a ' +
+        'follow-up repeats what it builds on.',
+    ),
+  from: z
+    .string()
+    .regex(new RegExp(clockPattern, 'u'))
+    .exactOptional()
+    .describe(
+      'The point in the file where the listening starts, as M:SS or H:MM:SS, such as ' +
+        '01:10. Leave it out to start at the beginning.',
+    ),
+  to: z
+    .string()
+    .regex(new RegExp(clockPattern, 'u'))
+    .exactOptional()
+    .describe(
+      'The point where the listening ends, as M:SS or H:MM:SS, after from and inside ' +
+        'the file, such as 02:05. Leave it out to listen to the end.',
+    ),
+});
 
-const listenOutput = {
-  type: 'object',
-  properties: {
-    answer: { type: 'string' },
-    audio: {
-      type: 'object',
-      properties: {
-        eventID: { type: 'string' },
-        number: { type: 'integer' },
-        durationSeconds: { type: 'integer' },
-        mediaType: { type: 'string' },
-      },
-      required: ['eventID', 'number', 'durationSeconds', 'mediaType'],
-      additionalProperties: false,
-    },
-  },
-  required: ['answer', 'audio'],
-  additionalProperties: false,
-};
+const listenOutput = z.strictObject({
+  answer: z.string(),
+  audio: z.strictObject({
+    eventID: z.string(),
+    number: wholeNumber(),
+    durationSeconds: wholeNumber(),
+    mediaType: z.string(),
+  }),
+});
 
 const listenArguments = z.object({
-  audio: z.object({ eventID: z.string(), number: z.int() }),
+  audio: z.object({ eventID: z.string(), number: wholeNumber() }),
   question: z.string(),
   from: z.string().optional(),
   to: z.string().optional(),
@@ -105,7 +87,7 @@ export interface ListenToolOptions {
 }
 
 export function buildListenTool(options: ListenToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'audio.listen',
     description:
       'Listens to an audio file that {{ owner.name }} dropped into this chat, such as a song ' +
@@ -146,8 +128,8 @@ export function buildListenTool(options: ListenToolOptions): ToolDefinition {
         );
       },
     },
-    run: (call, context) => runListen(options, listenArguments.parse(call.input), context.run),
-  };
+    run: (call, context) => runListen(options, call.input, context.run),
+  });
 }
 
 type ListenArguments = z.infer<typeof listenArguments>;

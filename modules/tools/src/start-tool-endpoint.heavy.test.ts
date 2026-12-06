@@ -8,15 +8,15 @@ import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from './build-tool-registry';
 import type { ToolGroupContext } from './deferral/types';
 import { startToolEndpoint } from './start-tool-endpoint';
-import { buildMockToolDefinition } from './test-utils/build-mock-tool-definition';
+import { buildMockJsonToolDefinition } from './test-utils/build-mock-json-tool-definition';
 import { buildServerToolSource } from './test-utils/build-server-tool-source';
 import { setupTestLog } from './test-utils/setup-test-log';
 import { startRunClient } from './test-utils/start-run-client';
 import { testToolTextValues } from './test-utils/test-tool-text-values';
-import type { ToolContext, ToolDefinition, ToolSource } from './types';
+import type { JsonToolDefinition, ToolContext, ToolSource } from './types';
 
 interface SetupConfig {
-  readonly tools: readonly ToolDefinition[];
+  readonly tools: readonly JsonToolDefinition[];
   readonly heldBack?: readonly string[];
   readonly liveConnections?: readonly string[];
   readonly sources?: readonly ToolSource[];
@@ -96,7 +96,7 @@ async function setupTest(config: SetupConfig) {
 
 test('it lists and runs a tool that the run names by its SDK name under the registered name', async () => {
   const ctx = await setupTest({
-    tools: [buildMockToolDefinition({ name: 'notes.read' })],
+    tools: [buildMockJsonToolDefinition({ name: 'notes.read' })],
   });
 
   const run = await ctx.endpoint.startRun({
@@ -118,7 +118,7 @@ test('it lists and runs a tool that the run names by its SDK name under the regi
 
 test('it lets a source ready the tools a run names before it reads the run its tool list', async () => {
   const tool = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'notes.read' })],
+    [buildMockJsonToolDefinition({ name: 'notes.read' })],
     testToolTextValues,
   ).findTool('notes.read');
 
@@ -160,8 +160,8 @@ test('it lets a source ready the tools a run names before it reads the run its t
 test('it leaves out of a run the tools that are held back, and lists the others', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({ name: 'notes.read' }),
-      buildMockToolDefinition({ name: 'stub.read_mail' }),
+      buildMockJsonToolDefinition({ name: 'notes.read' }),
+      buildMockJsonToolDefinition({ name: 'stub.read_mail' }),
     ],
     heldBack: ['stub.read_mail'],
   });
@@ -183,7 +183,7 @@ test('it leaves out of a run the tools that are held back, and lists the others'
 
 test('it lists a tool again once its scope returns, in a run that started while it was held back', async () => {
   const ctx = await setupTest({
-    tools: [buildMockToolDefinition({ name: 'stub.read_mail' })],
+    tools: [buildMockJsonToolDefinition({ name: 'stub.read_mail' })],
     heldBack: ['stub.read_mail'],
   });
 
@@ -212,8 +212,8 @@ test('it lists a tool again once its scope returns, in a run that started while 
 test('it lists no tool whose pins all name forgotten connections', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({ name: 'notes.read' }),
-      buildMockToolDefinition({ name: 'stub.read_mail' }),
+      buildMockJsonToolDefinition({ name: 'notes.read' }),
+      buildMockJsonToolDefinition({ name: 'stub.read_mail' }),
     ],
     liveConnections: ['p8d2v6n4rc'],
   });
@@ -243,8 +243,8 @@ test('it denies at stage 2 a call of a job-defining tool that pins a connection 
 
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({ name: 'stub.read_mail' }),
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({ name: 'stub.read_mail' }),
+      buildMockJsonToolDefinition({
         name: 'stub.define',
         definesJob: true,
         input: { properties: { connections: { type: 'object' } } },
@@ -297,7 +297,7 @@ test('it denies at stage 2 a call of a job-defining tool that pins a connection 
 test('it lists a tool pinned to one live connection without the connection argument', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'stub.read_mail',
         input: { properties: { connection: { type: 'string' } } },
       }),
@@ -324,7 +324,7 @@ test('it lists a tool pinned to one live connection without the connection argum
 test('it lists the pinned connections with their labels and requires the argument of a tool pinned to two', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'stub.read_mail',
         input: { properties: { connection: { type: 'string' } } },
       }),
@@ -363,7 +363,7 @@ test('it gives a tool the connections its run pins it to when the call resolves 
 
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'stub.read_mail',
         resolveInput: (input, context) => {
           seen.push({ pinned: context.pinned });
@@ -395,7 +395,7 @@ test('it gives a tool the connections its run pins it to when the call resolves 
 test('it lists the pinned connections of a tool with their labels, and never a live connection outside its pins', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'stub.read_mail',
         input: { properties: { connection: { type: 'string' } } },
       }),
@@ -427,7 +427,7 @@ test('it lists the pinned connections of a tool with their labels, and never a l
 test('it lists a tool without the connection argument once only one of its pinned connections is live', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'stub.read_mail',
         input: { properties: { connection: { type: 'string' } } },
       }),
@@ -457,7 +457,7 @@ test('it denies at stage 2 a call that names a connection outside the pins of it
 
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'stub.read_mail',
         input: { properties: { connection: { type: 'string' } } },
         prepare: (input) => {
@@ -515,8 +515,8 @@ test('it denies at stage 2 a call that names a connection outside the pins of it
 test('it leaves a call alone whose connections input belongs to a tool that saves no job', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({ name: 'stub.read_mail' }),
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({ name: 'stub.read_mail' }),
+      buildMockJsonToolDefinition({
         name: 'stub.settings',
         input: { properties: { connections: { type: 'object' } } },
       }),
@@ -546,7 +546,7 @@ test('it leaves a call alone whose connections input belongs to a tool that save
 
 test('it refuses a call to a tool that is held back when the call arrives', async () => {
   const ctx = await setupTest({
-    tools: [buildMockToolDefinition({ name: 'stub.read_mail' })],
+    tools: [buildMockJsonToolDefinition({ name: 'stub.read_mail' })],
   });
 
   const run = await ctx.endpoint.startRun({
@@ -568,7 +568,7 @@ test('it refuses a call to a tool that is held back when the call arrives', asyn
 });
 
 test('it warns once for each tool of a run that no registered tool answers', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes.read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes.read' })] });
 
   await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -596,8 +596,8 @@ test('it warns once for each tool of a run that no registered tool answers', asy
 test("it lists only the run's tools, each with its name, description, input schema and deferral alone", async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({ name: 'notes_read', description: 'Read one of your notes.' }),
-      buildMockToolDefinition({ name: 'notes_search', description: 'Search your notes.' }),
+      buildMockJsonToolDefinition({ name: 'notes_read', description: 'Read one of your notes.' }),
+      buildMockJsonToolDefinition({ name: 'notes_search', description: 'Search your notes.' }),
     ],
   });
 
@@ -631,8 +631,8 @@ test("it lists only the run's tools, each with its name, description, input sche
 test('it denies a registered tool missing from the run list at the scope stage when the model calls it directly', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({ name: 'notes_read' }),
-      buildMockToolDefinition({ name: 'notes_search' }),
+      buildMockJsonToolDefinition({ name: 'notes_read' }),
+      buildMockJsonToolDefinition({ name: 'notes_search' }),
     ],
   });
 
@@ -660,7 +660,7 @@ test('it denies a registered tool missing from the run list at the scope stage w
 });
 
 test("it records the tool-use ID that the call carries under the run's _meta key", async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
     runID: 'run-1',
@@ -690,7 +690,7 @@ test("it records the tool-use ID that the call carries under the run's _meta key
 });
 
 test('it records no tool-use ID for a run whose guest sends none', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
     runID: 'run-1',
@@ -720,7 +720,7 @@ test('it records no tool-use ID for a run whose guest sends none', async () => {
 });
 
 test('it returns a typed result to the client as structured content with no text block', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -738,7 +738,7 @@ test('it returns a typed result to the client as structured content with no text
 });
 
 test('it refuses a request with no bearer token', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -760,7 +760,7 @@ test('it refuses a request with no bearer token', async () => {
 });
 
 test("it refuses another run's token on this run's socket", async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const runA = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -791,7 +791,7 @@ test("it refuses another run's token on this run's socket", async () => {
 });
 
 test('it revokes the run token when the run ends, so a restarted run refuses the old token', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const ended = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -827,7 +827,9 @@ test('it revokes the run token when the run ends, so a restarted run refuses the
 test('it hands each call the run identity of the step whose token the call carries', async () => {
   const run = mock(() => Promise.resolve({ status: 'ok' as const, result: { text: 'a note' } }));
 
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read', run })] });
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read', run })],
+  });
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -860,7 +862,9 @@ test('it hands each call the run identity of the step whose token the call carri
 test('it hands each call the session its step token names', async () => {
   const run = mock(() => Promise.resolve({ status: 'ok' as const, result: { text: 'a note' } }));
 
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read', run })] });
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read', run })],
+  });
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -894,7 +898,9 @@ test('it hands each call the session its step token names', async () => {
 test('it hands a call under the run token no step run identity', async () => {
   const run = mock(() => Promise.resolve({ status: 'ok' as const, result: { text: 'a note' } }));
 
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read', run })] });
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read', run })],
+  });
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -924,7 +930,7 @@ test('it hands a call under the run token no step run identity', async () => {
 });
 
 test('it refuses a step token once its step stops', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -950,7 +956,7 @@ test('it refuses a step token once its step stops', async () => {
 });
 
 test('it keeps the run token when a step stops', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -972,7 +978,7 @@ test('it keeps the run token when a step stops', async () => {
 });
 
 test("it keeps another step's token when one step stops", async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -995,7 +1001,7 @@ test("it keeps another step's token when one step stops", async () => {
 });
 
 test('it stops listening on the run socket when the run ends', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -1018,7 +1024,7 @@ test('it stops listening on the run socket when the run ends', async () => {
 });
 
 test('it refuses a second endpoint for a run that has one', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -1042,10 +1048,10 @@ test('it refuses a second endpoint for a run that has one', async () => {
 });
 
 test("it leaves a later writer's socket for the same run in place when its run stops", async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const registry = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'notes_read' })],
+    [buildMockJsonToolDefinition({ name: 'notes_read' })],
     testToolTextValues,
   );
 
@@ -1100,7 +1106,7 @@ test("it leaves a later writer's socket for the same run in place when its run s
 });
 
 test('it gives a sandbox the socket of the run that owns it', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -1117,7 +1123,7 @@ test('it gives a sandbox the socket of the run that owns it', async () => {
 });
 
 test('it gives the sandbox of a worker run the socket of the tool run that takes the worker run UUID', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -1137,7 +1143,7 @@ test('it gives the sandbox of a worker run the socket of the tool run that takes
 });
 
 test('it records each call of a tool run that names a parent under that parent', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const caller = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -1177,10 +1183,10 @@ test('it records each call of a tool run that names a parent under that parent',
 });
 
 test('it gives a sandbox the socket of a run that another endpoint of the same writer owns', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const registry = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'notes_read' })],
+    [buildMockJsonToolDefinition({ name: 'notes_read' })],
     testToolTextValues,
   );
 
@@ -1219,7 +1225,7 @@ test('it gives a sandbox the socket of a run that another endpoint of the same w
 });
 
 test('it sends the listen acknowledgement while the listen stream stays open', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -1266,7 +1272,7 @@ test("it runs an approved call under the session and the step run of the token's
 
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'notes_wipe',
         declaration: { effects: ['export'] },
         run: (_call, context) => {
@@ -1315,7 +1321,7 @@ test("it runs an approved call under the session and the step run of the token's
 });
 
 test('it refuses an approved call under the token of a step that stopped', async () => {
-  const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_wipe' })] });
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_wipe' })] });
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
@@ -1394,9 +1400,9 @@ test('it refuses a call to a tool of a server that the run does not name', async
 test('it marks each tool outside the loaded list as deferred, with its group as the search hint', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockToolDefinition({ name: 'memory.recall' }),
-      buildMockToolDefinition({ name: 'phone.send' }),
-      buildMockToolDefinition({ name: 'moment.keep' }),
+      buildMockJsonToolDefinition({ name: 'memory.recall' }),
+      buildMockJsonToolDefinition({ name: 'phone.send' }),
+      buildMockJsonToolDefinition({ name: 'moment.keep' }),
     ],
     toolGroups: { ownerName: 'Robin', serverDescriptions: {} },
   });

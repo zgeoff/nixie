@@ -2,7 +2,6 @@ import { readImageState } from '@heynixie/connectors/image';
 import type { ImageState } from '@heynixie/connectors/image';
 import { parsePackageSpec, regionContentSchema } from '@heynixie/contract';
 import type { RegionContent } from '@heynixie/contract';
-import type { JSONObject } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
@@ -14,22 +13,16 @@ import type { Device, LayoutView, RegionView } from '../types';
 import type { DeviceToolOptions } from './device-tool-options';
 import { pickRegionRefusal } from './pick-region-refusal';
 import type { PageFault, RegionRefusal } from './pick-region-refusal';
+import type { regionInput } from './region-input';
 
-const regionArguments = z.object({
-  device: z.string(),
-  region: z.string(),
-  content: z.looseObject({ kind: z.string() }),
-  minutes: z.int().min(1).max(1440).optional(),
-  // oxlint-disable-next-line unicorn/no-thenable -- the design names this input `then`
-  then: z.enum(['blank', 'previous']).optional(),
-});
+type RegionArguments = z.output<typeof regionInput>;
 
 export type RegionCall =
   | { readonly status: 'invalid'; readonly message: string }
   | { readonly status: 'refused'; readonly refusal: RegionRefusal }
   | {
       readonly status: 'ready';
-      readonly arguments: z.infer<typeof regionArguments>;
+      readonly arguments: RegionArguments;
       readonly device: Device;
       readonly layout: LayoutView;
       readonly region: RegionView;
@@ -47,15 +40,8 @@ export type RegionCall =
 // so a call that waited for approval finds a region that a new layout removed in the meantime.
 export async function readRegionCall(
   options: DeviceToolOptions,
-  input: JSONObject,
+  args: RegionArguments,
 ): Promise<RegionCall> {
-  const parsed = regionArguments.safeParse(input);
-
-  if (!parsed.success) {
-    return { status: 'invalid', message: z.prettifyError(parsed.error) };
-  }
-
-  const args = parsed.data;
   const content = regionContentSchema.safeParse(args.content);
 
   if (!content.success) {

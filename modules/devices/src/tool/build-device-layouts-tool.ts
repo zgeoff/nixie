@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
@@ -7,30 +8,21 @@ import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 import { savedLayoutInput } from './saved-layout-input';
 
-const layoutsArguments = z.object({ device: z.string() });
+const outputSchema = z.strictObject({
+  device: z.string().exactOptional(),
+  layouts: z.array(z.looseObject({})).exactOptional(),
+  ...savedLayoutInput.refusalProperties,
+});
 
 export function buildDeviceLayoutsTool(options: DeviceToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'device.list_layouts',
     description:
       'Lists the layouts saved for one device, by name, each with the time it was saved. ' +
       'Use it to find the name to pass to device.layout_restore or device.layout_remove. ' +
       'It leaves out the layout the device holds now, which device.list shows.',
-    input: {
-      type: 'object',
-      properties: { device: savedLayoutInput.device },
-      required: ['device'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        device: { type: 'string' },
-        layouts: { type: 'array', items: { type: 'object' } },
-        ...savedLayoutInput.refusalProperties,
-      },
-      additionalProperties: false,
-    },
+    input: z.strictObject({ device: savedLayoutInput.device }),
+    output: outputSchema,
     declaration: {
       ...noteDeclaration,
       results: {
@@ -42,13 +34,9 @@ export function buildDeviceLayoutsTool(options: DeviceToolOptions): ToolDefiniti
     },
     execution: 'direct',
     run: async (call) => {
-      const parsed = layoutsArguments.safeParse(call.input);
+      const input = call.input;
 
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const device = await readDeviceByShortID(options.log.writer.db, parsed.data.device);
+      const device = await readDeviceByShortID(options.log.writer.db, input.device);
 
       if (device === null) {
         return { status: 'ok', ...refuseDevice('UNKNOWN_DEVICE') };
@@ -67,5 +55,5 @@ export function buildDeviceLayoutsTool(options: DeviceToolOptions): ToolDefiniti
         },
       };
     },
-  };
+  });
 }

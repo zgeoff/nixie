@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
@@ -19,7 +20,7 @@ import { readCalendarEvent } from './read-calendar-event';
 // organizer, so the call is a send whose destination is the organizer, read in `prepare`. The
 // organizer is the reply target, because the answer replies to their invitation.
 export function buildCalendarRespondTool(deps: GoogleDeps): ToolDefinition {
-  return {
+  return defineTool({
     name: calendarToolNames.respond,
     description:
       'Answers an invitation to an event that someone else organizes, as a connected Google ' +
@@ -29,26 +30,14 @@ export function buildCalendarRespondTool(deps: GoogleDeps): ToolDefinition {
       'organizer, and an answer to the person who invited usually counts as one you may ' +
       'send. The result holds the event ID when it finishes within a few seconds, and the ' +
       "action's ID otherwise.",
-    input: {
-      type: 'object',
-      properties: {
-        event: eventInput,
-        response: {
-          type: 'string',
-          enum: ['accepted', 'declined', 'tentative'],
-          description: 'The answer: accepted to go, declined not to go, or tentative for a maybe.',
-        },
-        connection: connectionInput,
-      },
-      required: ['event', 'response'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { event: { type: 'string' } },
-      required: ['event'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      event: eventInput,
+      response: z
+        .enum(['accepted', 'declined', 'tentative'])
+        .describe('The answer: accepted to go, declined not to go, or tentative for a maybe.'),
+      connection: connectionInput.exactOptional(),
+    }),
+    output: z.strictObject({ event: z.string() }),
     declaration: calendarDeclarations.respond,
     execution: 'queued',
     resolveInput: makeResolveGoogleInput(deps.access, ['event']),
@@ -102,5 +91,5 @@ export function buildCalendarRespondTool(deps: GoogleDeps): ToolDefinition {
         status: 'error',
         message: `${calendarToolNames.respond} runs only queued`,
       }),
-  };
+  });
 }

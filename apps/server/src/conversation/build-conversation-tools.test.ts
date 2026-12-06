@@ -10,6 +10,7 @@ import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test
 import { buildPromptReadTool } from '@heynixie/prompts';
 import { buildSkillTools } from '@heynixie/skills';
 import { waitForCondition } from '@heynixie/testing';
+import { defineTool, deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -39,6 +40,8 @@ async function setupTest() {
 
   return {
     log,
+    webFetchInput: z.strictObject({ url: z.string().exactOptional() }),
+    webFetchOutput: z.looseObject({ text: z.string().exactOptional() }),
     proposals: {
       log,
       clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
@@ -66,15 +69,11 @@ test('it lists the web fetch tool, the time tool, the log readers, the skill too
 
   const definitions = buildConversationTools(
     {
-      webFetch: {
+      webFetch: defineTool({
         name: 'web.fetch',
         description: 'Reads one public page.',
-        input: {
-          type: 'object',
-          properties: { url: { type: 'string' } },
-          additionalProperties: false,
-        },
-        output: { type: 'object', properties: { text: { type: 'string' } } },
+        input: ctx.webFetchInput,
+        output: ctx.webFetchOutput,
         declaration: {
           effects: ['fetch'],
           destinations: ['url'],
@@ -84,7 +83,7 @@ test('it lists the web fetch tool, the time tool, the log readers, the skill too
         },
         execution: 'direct',
         run: () => Promise.resolve({ status: 'ok', result: { text: 'page' } }),
-      },
+      }),
       time: buildTimeTool({
         clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
         findTimeZone: () => Promise.resolve(null),
@@ -204,15 +203,11 @@ test('it fails a memory call that runs before the memory store starts', async ()
 
   const definitions = buildConversationTools(
     {
-      webFetch: {
+      webFetch: defineTool({
         name: 'web.fetch',
         description: 'Reads one public page.',
-        input: {
-          type: 'object',
-          properties: { url: { type: 'string' } },
-          additionalProperties: false,
-        },
-        output: { type: 'object', properties: { text: { type: 'string' } } },
+        input: ctx.webFetchInput,
+        output: ctx.webFetchOutput,
         declaration: {
           effects: ['fetch'],
           destinations: ['url'],
@@ -222,7 +217,7 @@ test('it fails a memory call that runs before the memory store starts', async ()
         },
         execution: 'direct',
         run: () => Promise.resolve({ status: 'ok', result: { text: 'page' } }),
-      },
+      }),
       time: buildTimeTool({
         clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
         findTimeZone: () => Promise.resolve(null),
@@ -268,15 +263,11 @@ test('it allows the time tool, the log reader and each memory tool but export an
     [
       ...buildConversationTools(
         {
-          webFetch: {
+          webFetch: defineTool({
             name: 'web.fetch',
             description: 'Reads one public page.',
-            input: {
-              type: 'object',
-              properties: { url: { type: 'string' } },
-              additionalProperties: false,
-            },
-            output: { type: 'object', properties: { text: { type: 'string' } } },
+            input: ctx.webFetchInput,
+            output: ctx.webFetchOutput,
             declaration: {
               effects: ['fetch'],
               destinations: ['url'],
@@ -286,7 +277,7 @@ test('it allows the time tool, the log reader and each memory tool but export an
             },
             execution: 'direct',
             run: () => Promise.resolve({ status: 'ok', result: { text: 'page' } }),
-          },
+          }),
           time: buildTimeTool({
             clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
             findTimeZone: () => Promise.resolve(null),
@@ -305,11 +296,11 @@ test('it allows the time tool, the log reader and each memory tool but export an
           proposals: ctx.proposals,
         },
       ),
-      {
+      defineTool({
         name: 'files.write',
         description: 'Writes a file.',
-        input: { type: 'object', properties: {}, additionalProperties: false },
-        output: { type: 'object', properties: { text: { type: 'string' } } },
+        input: z.strictObject({}),
+        output: ctx.webFetchOutput,
         declaration: {
           effects: ['write'],
           destinations: [],
@@ -319,7 +310,7 @@ test('it allows the time tool, the log reader and each memory tool but export an
         },
         execution: 'queued',
         run: () => Promise.resolve({ status: 'ok', result: { text: 'done' } }),
-      },
+      }),
     ],
     testToolTextValues,
   );
@@ -374,15 +365,11 @@ test('it offers no tool that takes an action hash, which only the owner approves
 
   const definitions = buildConversationTools(
     {
-      webFetch: {
+      webFetch: defineTool({
         name: 'web.fetch',
         description: 'Reads one public page.',
-        input: {
-          type: 'object',
-          properties: { url: { type: 'string' } },
-          additionalProperties: false,
-        },
-        output: { type: 'object', properties: { text: { type: 'string' } } },
+        input: ctx.webFetchInput,
+        output: ctx.webFetchOutput,
         declaration: {
           effects: ['fetch'],
           destinations: ['url'],
@@ -392,7 +379,7 @@ test('it offers no tool that takes an action hash, which only the owner approves
         },
         execution: 'direct',
         run: () => Promise.resolve({ status: 'ok', result: { text: 'page' } }),
-      },
+      }),
       time: buildTimeTool({
         clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
         findTimeZone: () => Promise.resolve(null),
@@ -413,7 +400,11 @@ test('it offers no tool that takes an action hash, which only the owner approves
   );
 
   const inputs = definitions.map(
-    (definition) => [definition.name, Object.keys(definition.input['properties'] ?? {})] as const,
+    (definition) =>
+      [
+        definition.name,
+        Object.keys(deriveJSONSchema(definition.input, 'input')['properties'] ?? {}),
+      ] as const,
   );
 
   expect(inputs).toSatisfyAll(

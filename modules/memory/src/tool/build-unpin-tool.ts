@@ -1,3 +1,4 @@
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   ToolCall,
   ToolContext,
@@ -12,31 +13,23 @@ import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 import { runWriteCall } from '../write/run-write-call';
 
-const unpinOutput = {
-  type: 'object',
-  properties: {
-    status: { type: 'string', enum: ['applied'] },
-    itemID: { type: 'string' },
-    version: { type: 'integer' },
-  },
-  required: ['status', 'itemID', 'version'],
-  additionalProperties: false,
-};
+const unpinOutput = z.strictObject({
+  status: z.enum(['applied']),
+  itemID: z.string(),
+  version: wholeNumber(),
+});
+
+const unpinInput = z.strictObject({ itemID: itemInputSchema.itemID });
 
 export function buildUnpinTool(memory: ModelWriteStore & ItemIDStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'memory.unpin',
     description:
       'Takes a memory item out of your core, so it stops opening every session. The item stays ' +
       'in memory, and memory.recall still finds it. Use it when a pinned fact no longer needs to ' +
       'be in every conversation. The unpin applies at once with no review, because nothing is ' +
       'lost.',
-    input: {
-      type: 'object',
-      properties: { itemID: itemInputSchema.itemID },
-      required: ['itemID'],
-      additionalProperties: false,
-    },
+    input: unpinInput,
     output: unpinOutput,
     declaration: {
       effects: ['note'],
@@ -47,17 +40,15 @@ export function buildUnpinTool(memory: ModelWriteStore & ItemIDStore): ToolDefin
     },
     execution: 'direct',
     run: (call, context) => runUnpinCall(memory, call, context),
-  };
+  });
 }
-
-const unpinArguments = z.object({ itemID: z.string() });
 
 async function runUnpinCall(
   memory: ModelWriteStore & ItemIDStore,
-  call: ToolCall,
+  call: ToolCall<z.output<typeof unpinInput>>,
   context: ToolContext,
 ): Promise<ToolOutcome> {
-  const input = unpinArguments.parse(call.input);
+  const input = call.input;
 
   const [itemID = input.itemID] = await readItemIDs(memory, [input.itemID]);
 

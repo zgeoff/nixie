@@ -1,12 +1,12 @@
 import { createShortID } from '@heynixie/db/database';
 import { readOwnerImage } from '@heynixie/tasks/inbox';
+import { ToolResultRefusedError, defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   DirectResult,
   ToolDefinition,
   ToolOutcome,
   ToolRun,
 } from '@heynixie/tools/definition';
-import { ToolResultRefusedError } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readCodeFileBytes } from '../code/read-code-file';
 import { readCodeFileEntry } from '../code/read-code-file-entry';
@@ -23,54 +23,41 @@ import { showImage } from './show-image';
 import type { ImageToolOptions } from './types';
 import { writeImageRow } from './write-image-row';
 
-const importInput = {
-  type: 'object',
-  properties: {
-    file: {
-      type: 'string',
-      minLength: 1,
-      description:
-        "A file's ID from the files list of a code.run result in this conversation. Pass it or " +
-        'photo, not both.',
-    },
-    photo: {
-      type: 'object',
-      properties: {
-        eventID: {
-          type: 'string',
-          pattern: '^#?[1-9][0-9]{0,14}$',
-          description:
-            'The eventID of the message that holds the photo, as its stamp or log.read shows ' +
-            'it, such as 4182.',
-        },
-        number: {
-          type: 'integer',
-          minimum: 1,
-          maximum: 100,
-          description:
-            'Which photo of that message, from 1, as its <dropped-image> marker shows it, such ' +
-            'as 2.',
-        },
-      },
-      required: ['eventID', 'number'],
-      additionalProperties: false,
-      description:
-        "{{ owner.nameAtSentenceStart }}'s photo from a message in this conversation, such as " +
-        '{ "eventID": "4182", "number": 1 }. Pass it or file, not both.',
-    },
-  },
-  additionalProperties: false,
-};
-
-const importArguments = z.object({
-  file: z.string().optional(),
-  photo: z.object({ eventID: z.string(), number: z.int() }).optional(),
+const importInput = z.strictObject({
+  file: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      "A file's ID from the files list of a code.run result in this conversation. Pass " +
+        'it or photo, not both.',
+    ),
+  photo: z
+    .strictObject({
+      eventID: z
+        .string()
+        .regex(/^#?[1-9][0-9]{0,14}$/u)
+        .describe(
+          'The eventID of the message that holds the photo, as its stamp or log.read shows it, such as 4182.',
+        ),
+      number: wholeNumber()
+        .min(1)
+        .max(100)
+        .describe(
+          'Which photo of that message, from 1, as its <dropped-image> marker shows it, such as 2.',
+        ),
+    })
+    .exactOptional()
+    .describe(
+      "{{ owner.nameAtSentenceStart }}'s photo from a message in this conversation, " +
+        'such as { "eventID": "4182", "number": 1 }. Pass it or file, not both.',
+    ),
 });
 
 const importOutput = buildImageOutput(['image', 'from', 'size', 'isShown', 'roomLeft', 'refused']);
 
 export function buildImageImportTool(options: ImageToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'image.import',
     description:
       'Keeps a picture from a code run or a photo {{ owner.name }} sent as a stored image, and ' +
@@ -84,7 +71,7 @@ export function buildImageImportTool(options: ImageToolOptions): ToolDefinition 
     declaration: { ...noteDeclaration, results: importOutput.results },
     execution: 'direct',
     run: async (call, context) => {
-      const input = importArguments.parse(call.input);
+      const input = call.input;
 
       const read = await readImportedBytes(options, input, context.run);
 
@@ -92,7 +79,7 @@ export function buildImageImportTool(options: ImageToolOptions): ToolDefinition 
         ? { status: 'ok', ...read.refusal }
         : writeImport(options, read, context.run);
     },
-  };
+  });
 }
 
 interface ImportedBytes {
@@ -105,7 +92,7 @@ interface ImportedBytes {
 
 async function readImportedBytes(
   options: ImageToolOptions,
-  input: z.infer<typeof importArguments>,
+  input: z.output<typeof importInput>,
   run: ToolRun,
 ): Promise<ImportedBytes | { readonly refusal: DirectResult }> {
   if (input.photo !== undefined) {

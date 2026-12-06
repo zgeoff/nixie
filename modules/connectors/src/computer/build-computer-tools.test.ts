@@ -1553,8 +1553,12 @@ test('it refuses a handover ask while the user holds the computer', async () => 
 
 test('it refuses an empty handover reason', async () => {
   const ctx = await setupTest({});
+  const outcome = await ctx.call('computer.handover', { reason: '' });
 
-  expect(() => ctx.call('computer.handover', { reason: '' })).toThrow();
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'data/reason must NOT have fewer than 1 characters',
+  });
 });
 
 test('it cancels a standing ask, and refuses a cancel when none stands', async () => {
@@ -1861,27 +1865,27 @@ test('it refuses a reload of a tab the browser does not hold', async () => {
   expect(outcome).toMatchObject({ status: 'ok', refusalCode: 'TAB_GONE' });
 });
 
-test.each(['computer.browser_open', 'computer.browser_navigate'])(
-  'it returns the blocked reason when %s lands on a challenge page',
-  async (tool) => {
-    const ctx = await setupTest({
-      answer: (replies) => () =>
-        Promise.resolve({
-          ...replies.page,
-          blocked: "blocked by the site's bot protection (Cloudflare challenge)",
-        }),
-    });
+test.each([
+  { tool: 'computer.browser_open', input: { url: 'https://site.test/form' } },
+  { tool: 'computer.browser_navigate', input: { tab: 't1', url: 'https://site.test/form' } },
+])('it returns the blocked reason when $tool lands on a challenge page', async (row) => {
+  const ctx = await setupTest({
+    answer: (replies) => () =>
+      Promise.resolve({
+        ...replies.page,
+        blocked: "blocked by the site's bot protection (Cloudflare challenge)",
+      }),
+  });
 
-    await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
+  await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
 
-    const outcome = await ctx.call(tool, { tab: 't1', url: 'https://site.test/form' });
+  const outcome = await ctx.call(row.tool, row.input);
 
-    expect(outcome).toMatchObject({
-      status: 'ok',
-      result: { blocked: "blocked by the site's bot protection (Cloudflare challenge)" },
-    });
-  },
-);
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: { blocked: "blocked by the site's bot protection (Cloudflare challenge)" },
+  });
+});
 
 test('it returns no blocked reason for an ordinary page', async () => {
   const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.page) });

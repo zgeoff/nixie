@@ -75,14 +75,42 @@ has no hint, and an MCP tool has one only when its server has a `description` in
 ## A tool definition
 
 The registry refuses a tool definition that breaks one of its rules. A definition holds the name,
-the description, the input and output JSON Schemas, the effect declaration, how the tool runs, its
-code, and the optional hooks and fields that `ToolDefinition` in
-[`types.ts`](../../../modules/tools/src/types.ts) lists. The effect declaration lists what the tool
-does, such as read, send or spend, and gives each field of the tool's result a source of content,
-the origin of what the field holds: the user's own words (`owner`), the user's own data
-(`owner_data`), or `untrusted` content.
+the description, the input and output schemas, the effect declaration, how the tool runs, its code,
+and the optional hooks and fields that `ToolDefinition` in
+[`types.ts`](../../../modules/tools/src/types.ts) lists.
+
+A tool of nixie's own declares its input and its result as one Zod schema each, and `defineTool`
+builds the definition. The `run` of such a tool receives the input as the input schema parsed it,
+with each default filled, so it parses nothing itself. The registry's check and `resolveInput` read
+the input as the model sent it. Every later step reads the input that `resolveInput` returns, which
+can hold a connection ID it added: the hooks `resolveDestinations`, `clear`, `prepare`,
+`resolveDeadline` and `resolvePolicyFacts`, the action hash and the queued action. These read it
+unparsed, with no default filled. The decision reads that input too, unless `resolvePolicyFacts`
+returns arguments in its place. When `prepare` reads an amount, the decision reads it in the
+argument that the declaration names as the amount. When `resolveInput` changes the shape of the
+input, such as by swapping a name for an ID, declare the shape that `run` receives as `runInput`,
+through `defineResolvedTool`.
+
+The registry derives the JSON Schema that the model reads from each Zod schema, once, when it
+registers the tool, and keeps it beside the definition. It checks each call's input and each result
+against the same Zod schema, and writes an error in the words of the JSON Schema checker:
+`data/<path> <rule>` entries joined with `, `, a `*` for a key the schema does not declare, and a
+count in code points for a limit on length. A tool whose schemas exist only as JSON Schema, such as
+a proxied MCP tool, is a `JsonToolDefinition`, and the registry checks it with the JSON Schema
+checker.
+
+For the rules that Zod cannot state the way a JSON Schema does, use the helpers `uniqueItems`,
+`propertyCount`, `requireKeys`, `forbidKeys`, `choiceText` and `trueOnly` in
+`@heynixie/tools/definition`. Write a whole number with `wholeNumber` and a date-time with
+`dateTimeText`, never Zod's own `z.int()` and `z.iso.datetime()`. Zod's own forms check narrower
+rules than the JSON Schema that the model reads: `z.int()` stops at the safe-integer bounds, and
+`z.iso.datetime()` refuses a lower-case `t`.
+
+In the effect declaration, list what the tool does, such as read, send or spend, and give each field
+of the tool's result a source of content, the origin of what the field holds: the user's own words
+(`owner`), the user's own data (`owner_data`), or `untrusted` content.
 [Effects and declarations](../policy/decision-point.md#effects-and-declarations) covers the
-declaration. The rules are:
+declaration. The registry enforces these rules:
 
 - A name appears once.
 - The input schema and the output schema both describe objects.
@@ -97,7 +125,9 @@ declaration. The rules are:
   `changed` when the destinations differ.
 - A tool whose effects reach outside nixie, such as a write or a send, runs queued as an action.
   Every other tool runs direct, a paid tool included, because a paid tool charges its budget inside
-  the call. A read retried after a crash repeats nothing, so it can run inside the turn.
+  the call. The author sets `execution`, and the registry refuses a value that the declared effects
+  don't give, except a queued tool whose `prepare` adds the queued effect. A read retried after a
+  crash repeats nothing, so it can run inside the turn.
 
 The model sees each listed tool's name, description and input schema, and nothing else, because
 Claude Code shows the model only those three fields. The output schema and the declaration therefore

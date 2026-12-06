@@ -1,16 +1,13 @@
 import { faker } from '@faker-js/faker';
-import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import type { EffectDeclaration } from '@heynixie/policy/rules';
+import { z } from 'zod';
 import type { ToolDefinition } from '../types';
 
-export type MockToolDefinitionOverrides = Partial<
-  Omit<ToolDefinition, 'input' | 'output' | 'declaration'>
-> & {
-  readonly input?: JSONObject;
-  readonly output?: JSONObject;
+export type MockToolDefinitionOverrides = Partial<Omit<ToolDefinition, 'declaration'>> & {
   readonly declaration?: Partial<EffectDeclaration>;
 };
 
+// A tool that answers a query with a note, declared in Zod as every nixie tool is.
 export function buildMockToolDefinition(
   overrides: MockToolDefinitionOverrides = {},
 ): ToolDefinition {
@@ -18,26 +15,10 @@ export function buildMockToolDefinition(
     name: faker.string.alpha({ length: 12, casing: 'lower' }),
     description: faker.lorem.sentence(),
     execution: 'direct',
+    input: z.strictObject({ query: z.string() }),
+    output: z.strictObject({ text: z.string() }),
     run: () => Promise.resolve({ status: 'ok', result: { text: 'a note' } }),
     ...overrides,
-    input: mergeJSONObjects(
-      {
-        type: 'object',
-        properties: { query: { type: 'string' } },
-        required: ['query'],
-        additionalProperties: false,
-      },
-      overrides.input,
-    ),
-    output: mergeJSONObjects(
-      {
-        type: 'object',
-        properties: { text: { type: 'string' } },
-        required: ['text'],
-        additionalProperties: false,
-      },
-      overrides.output,
-    ),
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -47,21 +28,4 @@ export function buildMockToolDefinition(
       results: { text: 'owner_data', ...overrides.declaration?.results },
     },
   };
-}
-
-function mergeJSONObjects(defaults: JSONObject, override: JSONObject = {}): JSONObject {
-  const merged = Object.entries(override).map(([key, value]): [string, JSONValue] => {
-    const fallback = defaults[key];
-
-    return [
-      key,
-      isJSONObject(fallback) && isJSONObject(value) ? mergeJSONObjects(fallback, value) : value,
-    ];
-  });
-
-  return Object.fromEntries<JSONValue>([...Object.entries(defaults), ...merged]);
-}
-
-function isJSONObject(value: JSONValue | undefined): value is JSONObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

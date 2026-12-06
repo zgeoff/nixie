@@ -282,7 +282,13 @@ test('it lists only the runs of the definition that the call names', async () =>
   });
 });
 
-test('it lists only the runs that ended at or after since', async () => {
+test.each([
+  { since: '2027-03-12T21:00:00+00:00' },
+  { since: '2027-03-12t21:00:00z' },
+  { since: '2027-03-12 21:00:00Z' },
+  { since: '2027-03-12T23:00:00+02' },
+  { since: '2027-03-12T23:30:00+0230' },
+])('it lists only the runs that ended at or after the since $since', async (row) => {
   const ctx = await setupTest();
   const taskID = await ctx.createDefinitionTask('water-the-tomatoes', 'hash-1');
 
@@ -294,7 +300,7 @@ test('it lists only the runs that ended at or after since', async () => {
 
   await ctx.endDefinitionRun(taskID, 'water-the-tomatoes', 'hash-1', 'Watered the pots.');
 
-  const outcome = await ctx.callRuns({ since: '2027-03-12T21:00:00+00:00' });
+  const outcome = await ctx.callRuns({ since: row.since });
 
   expect(outcome).toStrictEqual({
     status: 'ok',
@@ -307,8 +313,9 @@ test('it lists only the runs that ended at or after since', async () => {
 
 test('it refuses a since that is not a date-time with an offset', async () => {
   const ctx = await setupTest();
+  const outcome = await ctx.callRuns({ since: '2027-03-12' });
 
-  expect(ctx.callRuns({ since: '2027-03-12' })).rejects.toThrow();
+  expect(outcome).toMatchObject({ status: 'error' });
 });
 
 test('it lists a run that reported as done, one that reached a limit as failed, and one that was closed as closed', async () => {

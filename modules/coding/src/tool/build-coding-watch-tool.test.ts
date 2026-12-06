@@ -42,7 +42,7 @@ test('it writes the new wake set of a coding task', async () => {
 
   const watched = await ctx.callTool(claim, 'coding.watch', {
     task: taskID,
-    wake: ['progress', 'decision', 'progress'],
+    wake: ['progress', 'decision'],
   });
 
   expect(watched.outcome).toStrictEqual({

@@ -1,3 +1,4 @@
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildNoteHidden } from './build-note-hidden';
@@ -7,15 +8,8 @@ import type { NotebookToolStore } from './notebook-tool-store';
 import { ownerData, refusalOutput, tagsInput, titleInput } from './one-line-pattern';
 import { refuseNote } from './refuse-note';
 
-const writeArguments = z.object({
-  title: z.string(),
-  body: z.string(),
-  tags: z.array(z.string()).optional(),
-  isPrivate: z.boolean().optional(),
-});
-
 export function buildNotebookWriteTool(readStore: () => NotebookToolStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'notebook.write',
     description:
       'Writes a new note in your notebook, your own workspace, and returns its ID. Use it for ' +
@@ -25,38 +19,29 @@ export function buildNotebookWriteTool(readStore: () => NotebookToolStore): Tool
       'or find it with notebook.find, so give each note a title and tags that say what it ' +
       'holds. To tie a note to what it rests on or argues with, use notebook.link. When the ' +
       'notebook is full, the call is refused, and you forget a note to make room.',
-    input: {
-      type: 'object',
-      properties: {
-        title: titleInput,
-        body: {
-          type: 'string',
-          minLength: 1,
-          description:
-            'The text of the note, in markdown, up to 50,000 characters unless the deployment ' +
-            'sets another limit. Split a longer text ' +
-            'into notes linked part-of.',
-        },
-        tags: tagsInput,
-        isPrivate: {
-          type: 'boolean',
-          description:
-            "true asks {{ owner.name }} not to read the note in nixie's app. It changes nothing " +
-            'for you. Leave it out for false.',
-        },
-      },
-      required: ['title', 'body'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        note: { type: 'string' },
-        version: { type: 'integer' },
-        ...refusalOutput,
-      },
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      title: titleInput,
+      body: z
+        .string()
+        .min(1)
+        .describe(
+          'The text of the note, in markdown, up to 50,000 characters unless the deployment ' +
+            'sets another limit. Split a longer text into notes linked part-of.',
+        ),
+      tags: tagsInput.exactOptional(),
+      isPrivate: z
+        .boolean()
+        .exactOptional()
+        .describe(
+          "true asks {{ owner.name }} not to read the note in nixie's app. It changes " +
+            'nothing for you. Leave it out for false.',
+        ),
+    }),
+    output: z.strictObject({
+      note: z.string().exactOptional(),
+      version: wholeNumber().exactOptional(),
+      ...refusalOutput,
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -73,7 +58,7 @@ export function buildNotebookWriteTool(readStore: () => NotebookToolStore): Tool
 
     recordInput: makeInputRecorder(['title', 'body', 'tags']),
     run: async (call, context) => {
-      const input = writeArguments.parse(call.input);
+      const input = call.input;
 
       const written = await readStore().write(buildNotebookCaller(context), {
         title: input.title,
@@ -93,5 +78,5 @@ export function buildNotebookWriteTool(readStore: () => NotebookToolStore): Tool
         ...buildNoteHidden({ [written.shortID]: written.noteID }),
       };
     },
-  };
+  });
 }

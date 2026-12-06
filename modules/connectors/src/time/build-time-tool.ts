@@ -1,6 +1,8 @@
 import type { Clock } from '@heynixie/clock';
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { z } from 'zod';
 
 export interface TimeToolOptions {
   readonly clock: Pick<Clock, 'now'>;
@@ -10,23 +12,18 @@ export interface TimeToolOptions {
   readonly defaultZone: string;
 }
 
-const timeNowInput = { type: 'object', properties: {}, additionalProperties: false };
+const timeNowInput = z.strictObject({});
 
-const timeNowOutput = {
-  type: 'object',
-  properties: {
-    utc: { type: 'string' },
-    local: { type: 'string' },
-    weekday: { type: 'string' },
-    timeZone: { type: 'string' },
-    timeZoneFrom: { type: 'string', enum: ['message', 'default'] },
-  },
-  required: ['utc', 'local', 'weekday', 'timeZone', 'timeZoneFrom'],
-  additionalProperties: false,
-};
+const timeNowOutput = z.strictObject({
+  utc: z.string(),
+  local: z.string(),
+  weekday: z.string(),
+  timeZone: z.string(),
+  timeZoneFrom: z.enum(['message', 'default']),
+});
 
 export function buildTimeTool(options: TimeToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'time.now',
     description:
       'Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC ' +
@@ -74,7 +71,7 @@ export function buildTimeTool(options: TimeToolOptions): ToolDefinition {
         },
       };
     },
-  };
+  });
 }
 
 function formatLocalTime(at: Date, timeZone: string): string {

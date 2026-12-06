@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '../build-tool-registry';
 import { startToolEndpoint } from '../start-tool-endpoint';
-import { buildMockToolDefinition } from './build-mock-tool-definition';
+import { buildMockJsonToolDefinition } from './build-mock-json-tool-definition';
 import { sendTestToolCall } from './send-test-tool-call';
 import { setupTestLog } from './setup-test-log';
 import { testToolTextValues } from './test-tool-text-values';
@@ -19,7 +19,7 @@ test('it calls a tool on the run endpoint with the run token and returns its res
 
   const registry = buildToolRegistry(
     [
-      buildMockToolDefinition({
+      buildMockJsonToolDefinition({
         name: 'notes_read',
         run: () => Promise.resolve({ status: 'ok', result: { text: 'Buy oat milk.' } }),
       }),
@@ -70,7 +70,7 @@ test('it rejects a call that carries a token the endpoint does not know', async 
   const ctx = await setupTest();
 
   const registry = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'notes_read' })],
+    [buildMockJsonToolDefinition({ name: 'notes_read' })],
     testToolTextValues,
   );
 

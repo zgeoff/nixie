@@ -22,12 +22,14 @@ import { buildSkillTools } from '@heynixie/skills';
 import { buildStepRunID } from '@heynixie/tasks/runner';
 import type { StartedClaim } from '@heynixie/tasks/task';
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { refreshDefinitions } from '../definition/refresh-definitions';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import type { SeedParts } from '../seed/run-queued-seed';
@@ -158,11 +160,11 @@ function setupTest() {
         );
       };
 
-      const sendMail: ToolDefinition = {
+      const sendMail: ToolDefinition = defineTool({
         name: 'mail.send',
         description: 'Sends a mail.',
-        input: { type: 'object', properties: { to: { type: 'string' } }, required: ['to'] },
-        output: { type: 'object' },
+        input: z.looseObject({ to: z.string() }),
+        output: z.looseObject({}),
         execution: 'queued',
         declaration: {
           effects: ['send'],
@@ -172,7 +174,7 @@ function setupTest() {
           results: {},
         },
         run: () => Promise.reject(new Error('mail.send runs as an action, never inside the turn')),
-      };
+      });
 
       const bridge = buildActionQueue(rules.context, { ownerName: 'the owner' });
 

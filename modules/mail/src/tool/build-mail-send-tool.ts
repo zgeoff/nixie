@@ -1,4 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { DestinationResolution, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { mailDeclarations } from '../connector/mail-declarations';
@@ -16,30 +17,32 @@ export type MailSendKind = 'send' | 'reply';
 const maxTextLength = 100_000;
 const durationPattern = '^([1-9][0-9]{0,6}(m|h|d)|off)$';
 
-const replyWakeSchema = {
-  type: 'string',
-  pattern: durationPattern,
-  description:
+const replyWakeSchema = z
+  .string()
+  .regex(new RegExp(durationPattern, 'u'))
+  .exactOptional()
+  .describe(
     'How long a reply to this mail wakes you, from 1m to 3650d, such as 30m or 7d, or off ' +
-    'for no reply rule. Leave it out for the usual length, which is 7d unless the ' +
-    'deployment sets another.',
-} as const;
+      'for no reply rule. Leave it out for the usual length, which is 7d unless the ' +
+      'deployment sets another.',
+  );
 
-const filesSchema = {
-  type: 'array',
-  items: { type: 'string' },
-  maxItems: 10,
-  description:
+const filesSchema = z
+  .array(z.string())
+  .max(10)
+  .exactOptional()
+  .describe(
     'Up to 10 files of this conversation to attach, 25 MiB in all, by file ID, such as one ' +
-    'that mail.save_attachment or code.run made: ["f7k2m9p4qa"]. Leave it out for none.',
-} as const;
+      'that mail.save_attachment or code.run made: ["f7k2m9p4qa"]. Leave it out for none.',
+  );
 
-const textSchema = {
-  type: 'string',
-  minLength: 1,
-  maxLength: maxTextLength,
-  description: 'The plain text of the mail, up to 100,000 characters.',
-} as const;
+const textSchema = z
+  .string()
+  .min(1)
+  .max(maxTextLength)
+  .describe('The plain text of the mail, up to 100,000 characters.');
+
+const addressSchema = z.string().regex(new RegExp(mailAddressPattern, 'u'));
 
 const sendNote =
   "It waits for {{ owner.name }}'s review when a recipient is not yet trusted. The result " +
@@ -53,7 +56,26 @@ const replyInputSchema = z.strictObject({ message: z.string() });
 export function buildMailSendTool(context: MailContext, kind: MailSendKind): ToolDefinition {
   const name = kind === 'send' ? mailToolNames.send : mailToolNames.reply;
 
-  return {
+  const inputSchema = z.strictObject({
+    to: z
+      .array(addressSchema)
+      .min(1)
+      .max(20)
+      .describe(
+        'Up to 20 addresses to send to, in ASCII, with a non-ASCII domain written ' +
+          'as punycode, such as ["sam@example.org"].',
+      ),
+    subject: z
+      .string()
+      .min(1)
+      .max(998)
+      .describe('The subject, up to 998 characters, such as "Saturday at 10".'),
+    text: textSchema,
+    files: filesSchema,
+    replyWake: replyWakeSchema,
+  });
+
+  return defineTool({
     name,
     description:
       kind === 'send'
@@ -71,43 +93,14 @@ export function buildMailSendTool(context: MailContext, kind: MailSendKind): Too
           ].join(' '),
     input:
       kind === 'send'
-        ? {
-            type: 'object',
-            properties: {
-              to: {
-                type: 'array',
-                items: { type: 'string', pattern: mailAddressPattern },
-                minItems: 1,
-                maxItems: 20,
-                description:
-                  'Up to 20 addresses to send to, in ASCII, with a non-ASCII domain written ' +
-                  'as punycode, such as ["sam@example.org"].',
-              },
-              subject: {
-                type: 'string',
-                minLength: 1,
-                maxLength: 998,
-                description: 'The subject, up to 998 characters, such as "Saturday at 10".',
-              },
-              text: textSchema,
-              files: filesSchema,
-              replyWake: replyWakeSchema,
-            },
-            required: ['to', 'subject', 'text'],
-            additionalProperties: false,
-          }
-        : {
-            type: 'object',
-            properties: {
-              message: mailMessageInput,
-              text: textSchema,
-              files: filesSchema,
-              replyWake: replyWakeSchema,
-            },
-            required: ['message', 'text'],
-            additionalProperties: false,
-          },
-    output: { type: 'object' },
+        ? inputSchema
+        : z.strictObject({
+            message: mailMessageInput,
+            text: textSchema,
+            files: filesSchema,
+            replyWake: replyWakeSchema,
+          }),
+    output: z.looseObject({}),
     declaration: kind === 'send' ? mailDeclarations.send : mailDeclarations.reply,
     execution: 'queued',
     resolveDestinations: async (input, toolContext): Promise<DestinationResolution> => {
@@ -139,7 +132,7 @@ export function buildMailSendTool(context: MailContext, kind: MailSendKind): Too
       });
     },
     run: () => Promise.resolve({ status: 'error', message: `${name} runs only queued` }),
-  };
+  });
 }
 
 const filesInputSchema = z.strictObject({ files: z.array(z.string()).max(10).exactOptional() });

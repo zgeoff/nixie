@@ -1,8 +1,8 @@
 import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { JSONObject } from '@heynixie/log/records';
+import { buildSchemaParser, defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
-import { buildSchemaParser } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readOpenRun } from '../run/read-open-run';
 import { taskRunReportRequestedCodec } from '../run/task-run-report-requested-codec';
@@ -13,17 +13,15 @@ import { maxReportFieldCharacters, reportCallRefusals } from './report-call-refu
 import { taskReportToolName } from './task-report-tool-name';
 import type { ReportShape } from './types';
 
-const reportArguments = z.object({
-  summary: z.string(),
-  fields: z.record(z.string(), z.json()).optional(),
-});
-
 // The tool has one input schema for every task, with no report shape in it, because the registry
 // holds one definition per tool name. The task's pinned shape checks the fields in the call.
+// the fields of a call hold JSON, which the input schema checks as it parses them
+const reportFields = z.record(z.string(), z.json());
+
 export function buildTaskReportTool(
   context: Pick<TasksContext, 'clock' | 'definitions' | 'log'>,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: taskReportToolName,
     description:
       'Ends your task run with a report, which goes to whoever started the task, or as your ' +
@@ -32,33 +30,25 @@ export function buildTaskReportTool(
       'only that the fields match the report shape your task was started with, never that ' +
       'they are true, and refuses fields from a task with no report shape. ' +
       'To send news and keep working, use task.message.',
-    input: {
-      type: 'object',
-      properties: {
-        summary: {
-          type: 'string',
-          minLength: 1,
-          maxLength: 8000,
-          description:
-            'What you did and found, up to 8,000 characters, with the answer on the first ' +
+    input: z.strictObject({
+      summary: z
+        .string()
+        .min(1)
+        .max(8000)
+        .describe(
+          'What you did and found, up to 8,000 characters, with the answer on the first ' +
             'line, because lists show only that line.',
-        },
-        fields: {
-          type: 'object',
-          description:
-            'The report fields your task declares, in its shape, up to 16,000 characters, such ' +
-            'as { "price": 42 }. Leave it out when the task declares none.',
-        },
-      },
-      required: ['summary'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { reportID: { type: 'string' } },
-      required: ['reportID'],
-      additionalProperties: false,
-    },
+        ),
+      fields: z
+        .looseObject({})
+        .pipe(reportFields)
+        .exactOptional()
+        .describe(
+          'The report fields your task declares, in its shape, up to 16,000 characters, ' +
+            'such as { "price": 42 }. Leave it out when the task declares none.',
+        ),
+    }),
+    output: z.strictObject({ reportID: z.string() }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -73,7 +63,7 @@ export function buildTaskReportTool(
     recordInput: () => ({}),
 
     run: async (call, tool): Promise<ToolOutcome> => {
-      const input = reportArguments.parse(call.input);
+      const input = call.input;
       const summary = input.summary.trim();
 
       if (summary === '') {
@@ -86,7 +76,8 @@ export function buildTaskReportTool(
         return { status: 'error', message: reportCallRefusals.noRun };
       }
 
-      const refusal = pickFieldsRefusal(run.opened.reportShape, input.fields);
+      const fields = input.fields;
+      const refusal = pickFieldsRefusal(run.opened.reportShape, fields);
 
       if (refusal !== null) {
         return { status: 'error', message: refusal };
@@ -96,10 +87,10 @@ export function buildTaskReportTool(
         taskID: tool.run.thread,
         stepRunID: tool.run.stepRunID ?? null,
         summary,
-        fields: input.fields,
+        fields,
       });
     },
-  };
+  });
 }
 
 const noFields: JSONObject = {};

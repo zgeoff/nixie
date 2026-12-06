@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
@@ -8,33 +9,19 @@ import { refuseDevice } from './refuse-device';
 import { savedLayoutInput } from './saved-layout-input';
 import { writeLayoutRemove } from './write-layout-remove';
 
-const removeArguments = z.object({
-  device: z.string(),
-  name: z.string().min(1).max(savedLayoutInput.nameLimit),
-});
-
 export function buildDeviceLayoutRemoveTool(options: DeviceToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'device.layout_remove',
     description:
       'Deletes a saved layout of a device for good. Use it when {{ owner.name }} no longer ' +
       'wants a layout that device.layout_save kept. The layout the device holds now stays ' +
       'as it is. An unknown name is refused, and the refusal lists the saved names.',
-    input: {
-      type: 'object',
-      properties: { device: savedLayoutInput.device, name: savedLayoutInput.name },
-      required: ['device', 'name'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        device: { type: 'string' },
-        name: { type: 'string' },
-        ...savedLayoutInput.refusalProperties,
-      },
-      additionalProperties: false,
-    },
+    input: z.strictObject({ device: savedLayoutInput.device, name: savedLayoutInput.name }),
+    output: z.strictObject({
+      device: z.string().exactOptional(),
+      name: z.string().exactOptional(),
+      ...savedLayoutInput.refusalProperties,
+    }),
     declaration: {
       ...noteDeclaration,
       results: {
@@ -46,13 +33,7 @@ export function buildDeviceLayoutRemoveTool(options: DeviceToolOptions): ToolDef
     },
     execution: 'direct',
     run: async (call, context) => {
-      const parsed = removeArguments.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const input = parsed.data;
+      const input = call.input;
 
       const device = await readDeviceByShortID(options.log.writer.db, input.device);
 
@@ -78,5 +59,5 @@ export function buildDeviceLayoutRemoveTool(options: DeviceToolOptions): ToolDef
 
       return { status: 'ok', result: { device: device.deviceID, name: input.name } };
     },
-  };
+  });
 }

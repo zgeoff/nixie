@@ -12,20 +12,22 @@ import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { toolCalledCodec } from '@heynixie/tools/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { makeAttemptCheck } from '../action/make-attempt-check';
 
 // The attempt check is the one that a running nixie runs, over no rules, so every call asks.
 async function setupTest() {
-  const postNote: ToolDefinition = {
+  const postNote: ToolDefinition = defineTool({
     name: 'notes.post',
     description: 'Posts a note to the shared board.',
-    input: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-    output: { type: 'object' },
+    input: z.looseObject({ text: z.string() }),
+    output: z.looseObject({}),
     execution: 'queued',
     declaration: {
       effects: ['send'],
@@ -35,7 +37,7 @@ async function setupTest() {
       results: {},
     },
     run: () => Promise.reject(new Error('notes.post runs as an action, never inside the turn')),
-  };
+  });
 
   const api = await startTestAPI();
   const step = await createTestStep(api.context);

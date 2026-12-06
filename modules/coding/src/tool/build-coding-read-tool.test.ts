@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { StartedClaim } from '@heynixie/tasks/task';
-import { buildSchemaParser } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { startTestCoding } from '../test-utils/start-test-coding';
 
@@ -209,5 +208,5 @@ test('it gives a result that matches its own output schema, with a question, a l
   invariant(output);
   invariant(read.outcome.status === 'ok');
 
-  expect(buildSchemaParser(output)(read.outcome.result)).toStrictEqual({ isValid: true });
+  expect(output.safeParse(read.outcome.result).success).toBe(true);
 });

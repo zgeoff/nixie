@@ -1,7 +1,8 @@
-/* oxlint-disable max-lines -- the import of the tools definition area wraps onto 6 lines, which puts the file 4 over */
 import { createHash } from 'node:crypto';
 import type { JSONObject } from '@heynixie/log/records';
 import { actionProposalLapseMs, buildActionHash } from '@heynixie/policy/action';
+/* oxlint-disable max-lines -- the import of the tools definition area wraps onto 6 lines, which puts the file 4 over */
+import { defineTool, requireKeys, wholeNumber } from '@heynixie/tools/definition';
 import type {
   DirectResult,
   Prepared,
@@ -51,29 +52,20 @@ const screenNote = [
   'computer.browser_click, because page text costs far fewer tokens than a screenshot.',
 ].join('');
 
-const focusSchema = {
-  type: 'object',
-  properties: {
-    kind: { type: 'string', enum: ['browser', 'terminal', 'other'] },
-    tab: { type: 'string' },
-    url: { type: 'string' },
-  },
-  required: ['kind'],
-  additionalProperties: false,
-};
+const focusSchema = z.strictObject({
+  kind: z.enum(['browser', 'terminal', 'other']),
+  tab: z.string().exactOptional(),
+  url: z.string().exactOptional(),
+});
 
-const pictureOutput = {
-  type: 'object',
-  properties: {
-    width: { type: 'number' },
-    height: { type: 'number' },
-    focus: focusSchema,
-    isWatched: { type: 'boolean' },
-    isShown: { type: 'boolean' },
-    refused: { type: 'object' },
-  },
-  additionalProperties: false,
-};
+const pictureOutput = z.strictObject({
+  width: z.number().exactOptional(),
+  height: z.number().exactOptional(),
+  focus: focusSchema.exactOptional(),
+  isWatched: z.boolean().exactOptional(),
+  isShown: z.boolean().exactOptional(),
+  refused: z.looseObject({}).exactOptional(),
+});
 
 const pictureResults = {
   width: 'untrusted',
@@ -85,7 +77,7 @@ const pictureResults = {
 } as const;
 
 function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.screenshot',
     description: [
       'Shows you a picture of your whole desktop, and names the window that has focus: a ',
@@ -97,8 +89,8 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
       screenNote,
       filledTabNotes.screen,
     ].join(''),
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: { ...pictureOutput },
+    input: z.strictObject({}),
+    output: pictureOutput,
     declaration: {
       effects: ['fetch'],
       destinations: [],
@@ -137,28 +129,24 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
         },
       });
     },
-  };
+  });
 }
 
 function unexpected(): DirectResult {
   return refuseComputer('COMPUTER_FAILED', 'the computer answered with the wrong kind of reply');
 }
 
-const scrollArguments = z.object({ x: z.number(), y: z.number(), by: z.number() });
-
 const pointInput = {
-  x: {
-    type: 'integer',
-    description: 'The column of the point on the 1280 by 800 desktop, from 0 to 1279, such as 640.',
-  },
-  y: {
-    type: 'integer',
-    description: 'The row of the point on the 1280 by 800 desktop, from 0 to 799, such as 400.',
-  },
+  x: wholeNumber().describe(
+    'The column of the point on the 1280 by 800 desktop, from 0 to 1279, such as 640.',
+  ),
+  y: wholeNumber().describe(
+    'The row of the point on the 1280 by 800 desktop, from 0 to 799, such as 400.',
+  ),
 };
 
 function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.screen_scroll',
     description: [
       'Turns the mouse wheel over a point of your desktop, and shows you the desktop after. ',
@@ -167,22 +155,14 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
       screenNote,
       filledTabNotes.screen,
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        x: pointInput.x,
-        y: pointInput.y,
-        by: {
-          type: 'integer',
-          description:
-            'Wheel steps, from 1 to 50 either way: positive scrolls down and negative up, ' +
-            'such as -3.',
-        },
-      },
-      required: ['x', 'y', 'by'],
-      additionalProperties: false,
-    },
-    output: { ...pictureOutput },
+    input: z.strictObject({
+      x: pointInput.x,
+      y: pointInput.y,
+      by: wholeNumber().describe(
+        'Wheel steps, from 1 to 50 either way: positive scrolls down and negative up, such as -3.',
+      ),
+    }),
+    output: pictureOutput,
     declaration: {
       effects: ['fetch'],
       destinations: [],
@@ -193,7 +173,7 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
     execution: 'direct',
     prepare: (_input, context) => prepareScreenRead(options, context),
     run: async (call, context) => {
-      const input = scrollArguments.parse(call.input);
+      const input = call.input;
       const refusal = refuseOutsideDisplay(input.x, input.y) ?? refuseWheelSteps(input.by);
 
       if (refusal !== null) {
@@ -231,7 +211,7 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
             result,
           });
     },
-  };
+  });
 }
 
 // the desktop's size, which a screen point is measured on
@@ -275,16 +255,12 @@ const queuedNote = [
   'after the act.',
 ].join('');
 
-const actOutput = {
-  type: 'object',
-  properties: {
-    focus: focusSchema,
-    isWatched: { type: 'boolean' },
-    isShown: { type: 'boolean' },
-    refused: { type: 'object' },
-  },
-  additionalProperties: false,
-};
+const actOutput = z.strictObject({
+  focus: focusSchema.exactOptional(),
+  isWatched: z.boolean().exactOptional(),
+  isShown: z.boolean().exactOptional(),
+  refused: z.looseObject({}).exactOptional(),
+});
 
 const actResults = {
   focus: 'untrusted',
@@ -300,7 +276,7 @@ const clickArguments = z.object({
 });
 
 function buildClickTool(options: ComputerToolOptions, state: ComputerState): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.screen_click',
     description: [
       'Clicks a point of your desktop with the left or the right button. Use it for what the ',
@@ -310,20 +286,13 @@ function buildClickTool(options: ComputerToolOptions, state: ComputerState): Too
       filledTabNotes.screen,
       queuedNote,
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        x: pointInput.x,
-        y: pointInput.y,
-        button: {
-          type: 'string',
-          enum: ['left', 'right'],
-          description: 'The mouse button: left for a usual click, right for a menu.',
-        },
-      },
-      required: ['x', 'y', 'button'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      x: pointInput.x,
+      y: pointInput.y,
+      button: z
+        .enum(['left', 'right'])
+        .describe('The mouse button: left for a usual click, right for a menu.'),
+    }),
     output: actOutput,
     declaration: {
       effects: ['send'],
@@ -349,7 +318,7 @@ function buildClickTool(options: ComputerToolOptions, state: ComputerState): Too
     },
     run: () =>
       Promise.resolve({ status: 'error', message: 'computer.screen_click runs only queued' }),
-  };
+  });
 }
 
 const prepareTimeoutMs = 30_000;
@@ -437,8 +406,29 @@ const typeArguments = z.object({
   keys: z.string().min(1).optional(),
 });
 
+const nestedItemSchema = z.strictObject({
+  text: z
+    .string()
+    .min(1)
+    .max(maxTypedChars)
+    .exactOptional()
+    .describe(
+      `The text to type, up to ${String(maxTypedChars)} characters, such as "Dear Sam,". Pass text or keys, not both.`,
+    ),
+  keys: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      'One key chord, in lowercase joined by +, such as enter, shift+tab or ctrl+a. Pass ' +
+        'text or keys, not both.',
+    ),
+});
+
+const inputSchema = requireKeys(nestedItemSchema, 'oneOf', ['text', 'keys']);
+
 function buildTypeTool(options: ComputerToolOptions, state: ComputerState): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.screen_type',
     description: [
       'Types text or presses one key chord in the window that has focus on your desktop. Use ',
@@ -450,26 +440,7 @@ function buildTypeTool(options: ComputerToolOptions, state: ComputerState): Tool
       filledTabNotes.screen,
       queuedNote,
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        text: {
-          type: 'string',
-          minLength: 1,
-          maxLength: maxTypedChars,
-          description: `The text to type, up to ${String(maxTypedChars)} characters, such as "Dear Sam,". Pass text or keys, not both.`,
-        },
-        keys: {
-          type: 'string',
-          minLength: 1,
-          description:
-            'One key chord, in lowercase joined by +, such as enter, shift+tab or ctrl+a. Pass ' +
-            'text or keys, not both.',
-        },
-      },
-      oneOf: [{ required: ['text'] }, { required: ['keys'] }],
-      additionalProperties: false,
-    },
+    input: inputSchema,
     output: actOutput,
     declaration: {
       effects: ['send'],
@@ -491,7 +462,7 @@ function buildTypeTool(options: ComputerToolOptions, state: ComputerState): Tool
     },
     run: () =>
       Promise.resolve({ status: 'error', message: 'computer.screen_type runs only queued' }),
-  };
+  });
 }
 
 function readTypeAct(input: z.infer<typeof typeArguments>): ScreenAct | null {

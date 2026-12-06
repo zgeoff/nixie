@@ -18,6 +18,7 @@ import {
   buildTaskSeeder,
   startTestTasks,
 } from '@heynixie/tasks/test-utils';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
@@ -68,17 +69,13 @@ function setupTest() {
             brief: z.string(),
             target: z.string(),
           }),
-          describeInput: () => ({
-            type: 'object',
-            properties: {
-              runner: { type: 'string', const: 'watcher' },
-              name: { type: 'string' },
-              brief: { type: 'string' },
-              target: { type: 'string' },
-            },
-            required: ['runner', 'name', 'brief', 'target'],
-            additionalProperties: false,
-          }),
+          describeInput: () =>
+            z.strictObject({
+              runner: z.literal('watcher'),
+              name: z.string(),
+              brief: z.string(),
+              target: z.string(),
+            }),
           declaration: {
             effects: ['note'],
             destinations: [],
@@ -212,7 +209,7 @@ test('it keeps the input of task.start to the default runner, with a second runn
   const ctx = await base.startTaskStart();
 
   expect([
-    ctx.tool.input['oneOf'],
+    deriveJSONSchema(ctx.tool.input, 'input')['oneOf'],
     Object.keys(ctx.tool.variants?.declarations ?? {}),
     ctx.watcherTool.name,
   ]).toStrictEqual([undefined, ['sandbox'], 'watcher.start']);

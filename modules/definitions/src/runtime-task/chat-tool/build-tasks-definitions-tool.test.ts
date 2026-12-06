@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { readDefinitionTaskInTransaction, writeTaskControl } from '@heynixie/tasks/task';
-import { buildSchemaParser } from '@heynixie/tools/definition';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { buildTestDefineInput } from '../../test-utils/build-test-define-input';
@@ -204,7 +203,7 @@ test('it gives a result that matches its own output schema, with a removed defin
 
   invariant(outcome.status === 'ok', 'the list read the definitions');
 
-  expect(buildSchemaParser(ctx.tool.output)(outcome.result)).toStrictEqual({ isValid: true });
+  expect(ctx.tool.output.safeParse(outcome.result).success).toBe(true);
 });
 
 test('it returns an error before the definitions are started', async () => {

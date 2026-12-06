@@ -1,34 +1,40 @@
 import type { EffectDeclaration } from '@heynixie/policy/rules';
 import { hasQueuedEffect } from '@heynixie/policy/rules';
+import { z } from 'zod';
 import { isPriceMicros } from './paid/is-price-micros';
 import { buildSchemaParser } from './schema/build-schema-parser';
+import { buildZodParser } from './schema/build-zod-parser';
+import { deriveJSONSchema } from './schema/derive-json-schema';
 import { fillToolText } from './text/fill-tool-text';
-import type { RegisteredTool, ToolDefinition, ToolRegistry, ToolSource } from './types';
+import type {
+  JsonSchema,
+  JsonToolDefinition,
+  RegisteredTool,
+  ToolDefinition,
+  ToolRegistry,
+  ToolSource,
+} from './types';
 
 // The registry of nixie's own tools and of each source's tools. nixie's own tool wins a name clash.
 // It fills the `{{ }}` variables of each own tool's text once, with `textValues`; null leaves text
 // from outside, such as a proxied tool's, as written.
 export function buildToolRegistry(
-  definitions: readonly ToolDefinition[],
+  definitions: readonly (ToolDefinition | JsonToolDefinition)[],
   textValues: ReadonlyMap<string, string> | null,
   sources: readonly ToolSource[] = [],
 ): ToolRegistry {
   const tools = new Map<string, RegisteredTool>();
 
   for (const written of definitions) {
-    const definition = textValues === null ? written : fillToolText(written, textValues);
+    const registered = buildRegisteredTool(written, textValues);
 
-    if (tools.has(definition.name)) {
-      throw new Error(`the tool ${definition.name} is defined twice`);
+    if (tools.has(registered.definition.name)) {
+      throw new Error(`the tool ${registered.definition.name} is defined twice`);
     }
 
-    assertDefinition(definition);
+    assertDefinition(registered.definition);
 
-    tools.set(definition.name, {
-      definition,
-      parseInput: buildSchemaParser(definition.input),
-      parseOutput: buildSchemaParser(definition.output),
-    });
+    tools.set(registered.definition.name, registered);
   }
 
   return {
@@ -55,7 +61,54 @@ export function buildToolRegistry(
   };
 }
 
-function assertDefinition(definition: ToolDefinition): void {
+// A tool that declares Zod schemas derives its JSON Schema once, here, and checks with the Zod
+// schemas. A tool that has only JSON Schema checks with the JSON Schema checker.
+function buildRegisteredTool(
+  written: ToolDefinition | JsonToolDefinition,
+  textValues: ReadonlyMap<string, string> | null,
+): RegisteredTool {
+  if (isZodDefinition(written)) {
+    const input = deriveToolSchema(written, 'input');
+    const output = deriveToolSchema(written, 'output');
+    const derived: JsonToolDefinition = { ...written, input, output };
+
+    return {
+      definition: textValues === null ? derived : fillToolText(derived, textValues),
+      parseInput: buildZodParser(
+        written.parseRawInput ?? ((value) => written.input.safeParse(value)),
+        input,
+      ),
+      parseOutput: buildZodParser((value) => written.output.safeParse(value), output),
+    };
+  }
+
+  const definition = textValues === null ? written : fillToolText(written, textValues);
+
+  return {
+    definition,
+    parseInput: buildSchemaParser(definition.input),
+    parseOutput: buildSchemaParser(definition.output),
+  };
+}
+
+function isZodDefinition(
+  definition: ToolDefinition | JsonToolDefinition,
+): definition is ToolDefinition {
+  return definition.input instanceof z.ZodType && definition.output instanceof z.ZodType;
+}
+
+function deriveToolSchema(definition: ToolDefinition, io: 'input' | 'output'): JsonSchema {
+  try {
+    return deriveJSONSchema(definition[io], io);
+  } catch (error) {
+    throw new Error(
+      `the ${io} schema of the tool ${definition.name} has no JSON Schema: ${error instanceof Error ? error.message : 'unknown'}`,
+      { cause: error },
+    );
+  }
+}
+
+function assertDefinition(definition: JsonToolDefinition): void {
   if (definition.input['type'] !== 'object') {
     throw new Error(`the tool ${definition.name} needs an object input schema`);
   }
@@ -69,7 +122,7 @@ function assertDefinition(definition: ToolDefinition): void {
 }
 
 function assertDeclaration(
-  definition: ToolDefinition,
+  definition: JsonToolDefinition,
   declaration: EffectDeclaration,
   name: string,
 ): void {
@@ -78,7 +131,7 @@ function assertDeclaration(
 }
 
 function assertExecution(
-  definition: ToolDefinition,
+  definition: JsonToolDefinition,
   declaration: EffectDeclaration,
   name: string,
 ): void {
@@ -96,7 +149,7 @@ function assertExecution(
 }
 
 function assertResultSources(
-  definition: ToolDefinition,
+  definition: JsonToolDefinition,
   declaration: EffectDeclaration,
   name: string,
 ): void {
@@ -119,7 +172,7 @@ function assertResultSources(
   }
 }
 
-function assertPaid(definition: ToolDefinition): void {
+function assertPaid(definition: JsonToolDefinition): void {
   if (definition.paid === undefined) {
     return;
   }

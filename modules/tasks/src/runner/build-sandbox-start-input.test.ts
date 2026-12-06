@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildMockTaskStartBounds } from '../test-utils/build-mock-task-start-bounds';
 import { buildSandboxStartInput } from './build-sandbox-start-input';
 
@@ -22,7 +23,10 @@ test.each([
       'The most turns and model spend the task may use. Leave it out for 30 turns, with no limit on one that has no default. You can set at most $5.',
   },
 ])('it describes the limits of a start when $name', (row) => {
-  const input = buildSandboxStartInput(buildMockTaskStartBounds({ limits: row.limits }));
+  const input = deriveJSONSchema(
+    buildSandboxStartInput(buildMockTaskStartBounds({ limits: row.limits })),
+    'input',
+  );
 
   expect(input).toMatchObject({ properties: { limits: { description: row.description } } });
 });

@@ -1,19 +1,43 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { PromptID, PromptOverride, PromptsInForce } from '../types';
 import { collectAcceptedPaths } from './collect-accepted-paths';
 import { promptIDInput } from './prompt-id-input';
-import { promptIDs } from './prompt-ids';
 import { promptRegistry } from './prompt-registry';
-
-const readArguments = z.object({ id: z.enum(promptIDs) });
 
 export interface PromptReadContext {
   readonly readInForce: () => Pick<PromptsInForce, 'prompts'> | null;
 }
 
+const nestedItemSchema = z.strictObject({
+  name: z.string(),
+  text: z.string().describe('the built-in text'),
+  paths: z.array(z.string()),
+  override: z.string().nullable().describe('the text the definitions in force put in its place'),
+});
+
+const partsSchema = z
+  .array(nestedItemSchema)
+  .describe('the parts in the order they fill, so a part may read only those before it');
+
+const templateSchema = z.strictObject({
+  text: z.string().describe('the default template'),
+  paths: z.array(z.string()),
+  override: z
+    .string()
+    .nullable()
+    .describe('the template the definitions in force put in its place'),
+});
+
+const outputSchema = z.strictObject({
+  id: z.string(),
+  parts: partsSchema,
+  template: templateSchema,
+});
+
 export function buildPromptReadTool(context: PromptReadContext): ToolDefinition {
-  return {
+  return defineTool({
     name: 'prompt.read',
     description: [
       "Reads one of nixie's built-in prompts, and returns each part's built-in text, the ",
@@ -23,53 +47,8 @@ export function buildPromptReadTool(context: PromptReadContext): ToolDefinition 
       '{{ owner.name }} asks how nixie is told to behave. Parts fill in order, and a part may ',
       'read only the parts before it.',
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        id: promptIDInput,
-      },
-      required: ['id'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        id: { type: 'string' },
-        parts: {
-          type: 'array',
-          description: 'the parts in the order they fill, so a part may read only those before it',
-          items: {
-            type: 'object',
-            properties: {
-              name: { type: 'string' },
-              text: { type: 'string', description: 'the built-in text' },
-              paths: { type: 'array', items: { type: 'string' } },
-              override: {
-                type: ['string', 'null'],
-                description: 'the text the definitions in force put in its place',
-              },
-            },
-            required: ['name', 'text', 'paths', 'override'],
-            additionalProperties: false,
-          },
-        },
-        template: {
-          type: 'object',
-          properties: {
-            text: { type: 'string', description: 'the default template' },
-            paths: { type: 'array', items: { type: 'string' } },
-            override: {
-              type: ['string', 'null'],
-              description: 'the template the definitions in force put in its place',
-            },
-          },
-          required: ['text', 'paths', 'override'],
-          additionalProperties: false,
-        },
-      },
-      required: ['id', 'parts', 'template'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({ id: promptIDInput }),
+    output: outputSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -79,13 +58,13 @@ export function buildPromptReadTool(context: PromptReadContext): ToolDefinition 
     },
     execution: 'direct',
     run: (call) => {
-      const input = readArguments.parse(call.input);
+      const input = call.input;
 
       return Promise.resolve(
         buildPromptOutcome(input.id, context.readInForce()?.prompts[input.id] ?? null),
       );
     },
-  };
+  });
 }
 
 function buildPromptOutcome(id: PromptID, override: PromptOverride | null): ToolOutcome {

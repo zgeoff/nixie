@@ -1,10 +1,10 @@
 import { withWriteTransaction } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { formatZonedISO } from '@heynixie/triggers/schedule';
 import { buildReminderTriggerID, writeTriggerDeferral } from '@heynixie/triggers/source';
 import { z } from 'zod';
 import type { RemindersContext } from '../types';
-import { buildReminderInputSchema } from './build-reminder-input-schema';
 import { buildReminderResult } from './build-reminder-result';
 import { isDeferralTarget, readDeferralTarget } from './read-deferral-target';
 import { readReminderDescription } from './read-reminder-description';
@@ -12,25 +12,21 @@ import { reminderSkipInputSchema } from './reminder-set-input-schema';
 import { reminderToolParts } from './reminder-tool-parts';
 
 export function buildReminderSkipTool(context: RemindersContext): ToolDefinition {
-  return {
+  return defineTool({
     name: 'reminder.skip',
     description:
       'Drops the next fire of a repeating reminder, and returns the fire it dropped and the ' +
       'next 3 fires. The ones after it still come. Use it when {{ owner.name }} wants to ' +
       'skip one time, such as a class on a holiday. A one-time reminder, and one that ' +
       'already fired or was cancelled, comes back as refused.',
-    input: buildReminderInputSchema(reminderSkipInputSchema),
-    output: {
-      type: 'object',
-      properties: {
-        reminder: { type: 'string' },
-        skipped: { type: 'string', description: 'the fire it dropped, in local time' },
-        rendered: { type: 'string', description: reminderToolParts.triggerWords },
-        next: reminderToolParts.nextFires,
-        refused: reminderToolParts.refusedOutput,
-      },
-      additionalProperties: false,
-    },
+    input: reminderSkipInputSchema,
+    output: z.strictObject({
+      reminder: z.string().exactOptional(),
+      skipped: z.string().exactOptional().describe('the fire it dropped, in local time'),
+      rendered: z.string().exactOptional().describe(reminderToolParts.triggerWords),
+      next: reminderToolParts.nextFires.exactOptional(),
+      refused: reminderToolParts.refusedOutput.exactOptional(),
+    }),
     declaration: {
       ...reminderToolParts.noteDeclaration,
       results: {
@@ -43,13 +39,9 @@ export function buildReminderSkipTool(context: RemindersContext): ToolDefinition
     },
     execution: 'direct',
     run: async (call) => {
-      const parsed = reminderSkipInputSchema.safeParse(call.input);
+      const input = call.input;
 
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const target = await readDeferralTarget(context, parsed.data.reminder);
+      const target = await readDeferralTarget(context, input.reminder);
 
       if (!isDeferralTarget(target)) {
         return target;
@@ -73,5 +65,5 @@ export function buildReminderSkipTool(context: RemindersContext): ToolDefinition
         }),
       };
     },
-  };
+  });
 }

@@ -4,6 +4,7 @@ import { readRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { buildMemoryTools } from '@heynixie/memory';
 import { startTestMemory } from '@heynixie/memory/test-utils';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { z } from 'zod';
 import { buildMandateDescription, buildMandateTool } from './build-mandate-tool';
@@ -264,7 +265,8 @@ test('it names in its description each argument of a memory tool that a rule can
   });
 
   const named = Object.entries(memoryRuleArguments).map(([toolName, names]) => {
-    const input = tools.find((tool) => tool.name === toolName)?.input;
+    const tool = tools.find((candidate) => candidate.name === toolName);
+    const input = tool === undefined ? undefined : deriveJSONSchema(tool.input, 'input');
     const properties = z.object({ properties: z.record(z.string(), z.unknown()) }).parse(input);
 
     return names.map((name) => ({

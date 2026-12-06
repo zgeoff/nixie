@@ -1,3 +1,12 @@
+export { propertyCount } from '../../fields/property-count';
+export { choiceText } from '../../fields/choice-text';
+export { dateTimeText } from '../../fields/date-time-text';
+export { wholeNumber } from '../../fields/whole-number';
+export { forbidKeys, requireKeys } from '../../fields/require-keys';
+export { trueOnly } from '../../fields/true-only';
+export { uniqueItems } from '../../fields/unique-items';
+export { defineResolvedTool } from '../../define/define-resolved-tool';
+export { defineTool } from '../../define/define-tool';
 export { buildSchemaParser } from '../../schema/build-schema-parser';
 export { countCodePoints } from '../../schema/count-code-points';
 export { findSchemaFault } from '../../schema/find-schema-fault';
@@ -21,6 +30,7 @@ export type {
   DestinationResolution,
   GuestToolRun,
   JsonSchema,
+  JsonToolDefinition,
   MemoryWriteVerdict,
   PolicyFactsResolution,
   Enqueued,
@@ -35,6 +45,9 @@ export type {
   ToolCall,
   ToolContext,
   ToolDefinition,
+  ToolRunner,
+  ToolSchema,
+  TypedToolDefinition,
   ToolEndpoint,
   ToolExecution,
   ToolImage,
@@ -57,3 +70,4 @@ export type {
 export type { ConnectionUnavailable } from '../../failure/types';
 export { buildConnectionUnavailable } from '../../failure/build-connection-unavailable';
 export { ToolResultRefusedError } from '../../types';
+export { deriveJSONSchema } from '../../schema/derive-json-schema';

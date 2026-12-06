@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import { runToolCall } from '@heynixie/tools/run';
@@ -35,10 +36,8 @@ async function setupTest() {
     key: 'atc',
     start: defineRunnerStart({
       schema: z.strictObject({ runner: z.literal('atc'), name: z.string(), brief: z.string() }),
-      describeInput: () => ({
-        type: 'object',
-        properties: { runner: { type: 'string', const: 'atc' } },
-      }),
+      describeInput: () =>
+        z.strictObject({ runner: z.literal('atc'), name: z.string(), brief: z.string() }),
       declaration: {
         effects: ['note'],
         destinations: [],
@@ -399,7 +398,7 @@ test('it refuses a task with a blank brief', async () => {
   );
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'task.start', input: { name: 'Parcel', brief: '' } }),
+    buildMockToolCall({ tool: 'task.start', input: { name: 'Parcel', brief: '   ' } }),
     buildMockToolContext({ run: { thread: 'conversation', stepRunID: buildStepRunID(claim) } }),
   );
 
@@ -420,7 +419,7 @@ test('it shows the model each selectable model as an enum value, with its descri
     }),
   );
 
-  expect(tool.input['properties']).toStrictEqual({
+  expect(deriveJSONSchema(tool.input, 'input')['properties']).toStrictEqual({
     runner: { type: 'string', const: 'sandbox', description: expect.any(String) },
     name: expect.toBeObject(),
     brief: expect.toBeObject(),
@@ -530,7 +529,7 @@ test('it shows the model no model choice when no model is selectable', async () 
     buildMockTaskStartBounds(),
   );
 
-  expect(tool.input['properties']).not.toContainKey('model');
+  expect(deriveJSONSchema(tool.input, 'input')['properties']).not.toContainKey('model');
 });
 
 test('it starts a stranger on a selectable model with the tools it asks for, and keeps the options', async () => {
@@ -600,7 +599,7 @@ test.each([
   [
     'a model that is not selectable',
     { model: 'opus-high' },
-    'opus-high is not a model a task can run on, so nixie started nothing',
+    'data/model must be equal to one of the allowed values',
   ],
   [
     'a model whose harness lacks what a task needs',
@@ -1179,11 +1178,13 @@ test("it advertises only the default runner's input, as a plain object with no o
     buildMockTaskStartBounds(),
   );
 
-  expect(tool.input).toMatchObject({
+  const input = deriveJSONSchema(tool.input, 'input');
+
+  expect(input).toMatchObject({
     type: 'object',
     properties: { runner: { type: 'string', const: 'sandbox' } },
   });
 
-  expect(Object.keys(tool.input)).not.toIncludeAnyMembers(['oneOf', 'anyOf', 'allOf', 'not']);
+  expect(Object.keys(input)).not.toIncludeAnyMembers(['oneOf', 'anyOf', 'allOf', 'not']);
   expect(Object.keys(tool.variants?.declarations ?? {})).toStrictEqual(['sandbox']);
 });

@@ -5,28 +5,57 @@ import type { RuleCondition } from '@heynixie/policy/rules';
 import { ruleGroupNames } from '@heynixie/policy/rules';
 import type { ProposalContext } from '@heynixie/proposals';
 import { readOpenProposals, renderSeen } from '@heynixie/proposals';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { z } from 'zod';
 
 const rulesListToolName = 'rule.list';
-const sentencesSchema = { type: 'array', items: { type: 'string' } } as const;
+const sentencesSchema = z.array(z.string());
 
-const conditionProperties = {
-  note: {
-    type: 'string',
-    description: 'what the rule\u2019s condition means, in the author\u2019s words',
-  },
-  noteBy: { type: 'string', enum: ['you', 'nixie'] },
-  words: { type: 'string' },
-  source: { type: 'string', description: 'the raw CEL' },
-} as const;
+const conditionShape = {
+  note: z.string().describe('what the rule\u2019s condition means, in the author\u2019s words'),
+  noteBy: z.enum(['you', 'nixie']),
+  words: z.string(),
+  source: z.string().describe('the raw CEL'),
+};
 
-const conditionRequired = ['note', 'noteBy', 'words', 'source'] as const;
+const conditionsSchema = z.array(z.strictObject({ rule: wholeNumber(), ...conditionShape }));
+
+const nestedItemSchema = z.strictObject({
+  mandate: z.string(),
+  title: z.string().nullable().describe('null once forgotten'),
+  state: z.enum(['pending', 'active', 'rejected', 'lapsed', 'ended', 'expired']),
+  expires: z.string().describe('ISO in UTC'),
+  seen: z
+    .string()
+    .exactOptional()
+    .describe(
+      'a pending mandate only: seen <time> once the owner had its card on screen, else not seen yet',
+    ),
+  rules: sentencesSchema,
+  conditions: conditionsSchema,
+});
+
+const mandatesSchema = z.array(nestedItemSchema);
+
+const rulesSchema = z.array(
+  z.strictObject({
+    rule: z.string(),
+    sentence: z.string(),
+    condition: z.strictObject(conditionShape).exactOptional(),
+  }),
+);
+
+const outputSchema = z.strictObject({
+  mandates: mandatesSchema,
+  rules: rulesSchema,
+});
 
 // Declares read, so the starter rule that allows reads lets it through in the conversation.
 export function buildRulesListTool(
   context: Pick<ProposalContext, 'log' | 'clock'>,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: rulesListToolName,
     description:
       'Lists your 50 newest mandates and the standing allow and ask rules of this ' +
@@ -36,64 +65,8 @@ export function buildRulesListTool(
       'rule.propose_mandate, to see what you may already do without asking. A rule with a ' +
       'condition also shows its note, the condition in words and the raw CEL. Deny rules ' +
       'are left out.',
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: {
-        mandates: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              mandate: { type: 'string' },
-              title: { type: ['string', 'null'], description: 'null once forgotten' },
-              state: {
-                type: 'string',
-                enum: ['pending', 'active', 'rejected', 'lapsed', 'ended', 'expired'],
-              },
-              expires: { type: 'string', description: 'ISO in UTC' },
-              seen: {
-                type: 'string',
-                description:
-                  'a pending mandate only: seen <time> once the owner had its card on screen, else not seen yet',
-              },
-              rules: sentencesSchema,
-              conditions: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: { rule: { type: 'integer' }, ...conditionProperties },
-                  required: ['rule', ...conditionRequired],
-                  additionalProperties: false,
-                },
-              },
-            },
-            required: ['mandate', 'title', 'state', 'expires', 'rules', 'conditions'],
-            additionalProperties: false,
-          },
-        },
-        rules: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              rule: { type: 'string' },
-              sentence: { type: 'string' },
-              condition: {
-                type: 'object',
-                properties: conditionProperties,
-                required: [...conditionRequired],
-                additionalProperties: false,
-              },
-            },
-            required: ['rule', 'sentence'],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['mandates', 'rules'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: outputSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -121,7 +94,7 @@ export function buildRulesListTool(
         },
       };
     },
-  };
+  });
 }
 
 function toMandateJSON(

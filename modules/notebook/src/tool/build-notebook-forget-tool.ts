@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildUnknownNote } from '../write/write-note-link';
@@ -6,13 +7,11 @@ import type { NotebookToolStore } from './notebook-tool-store';
 import { noteIDInput, ownerData, refusalOutput, untrusted } from './one-line-pattern';
 import { refuseNote } from './refuse-note';
 
-const forgetArguments = z.object({ id: z.string() });
-
 const forgettingMessage =
   'The note is hidden from every tool and read now, and its erasure finishes in the background after this turn.';
 
 export function buildNotebookForgetTool(readStore: () => NotebookToolStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'notebook.forget',
     description:
       'Forgets one of your notes for good, with every version and every link from it, and ' +
@@ -21,24 +20,15 @@ export function buildNotebookForgetTool(readStore: () => NotebookToolStore): Too
       'at once, its erasure finishes after your turn, and it cannot be undone. A link to it ' +
       "from another note reads as gone. It needs no one's review, because the notebook is " +
       'yours.',
-    input: {
-      type: 'object',
-      properties: {
-        id: { ...noteIDInput, description: 'The ID of the note to forget, such as k3v9q2m7xa.' },
-      },
-      required: ['id'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        note: { type: 'string' },
-        title: { type: 'string' },
-        status: { type: 'string', enum: ['forgetting'] },
-        ...refusalOutput,
-      },
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      id: noteIDInput.describe('The ID of the note to forget, such as k3v9q2m7xa.'),
+    }),
+    output: z.strictObject({
+      note: z.string().exactOptional(),
+      title: z.string().exactOptional(),
+      status: z.enum(['forgetting']).exactOptional(),
+      ...refusalOutput,
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -54,7 +44,7 @@ export function buildNotebookForgetTool(readStore: () => NotebookToolStore): Too
     },
     execution: 'direct',
     run: async (call, context) => {
-      const input = forgetArguments.parse(call.input);
+      const input = call.input;
       const store = readStore();
 
       const forgotten = await store.forgetBeside(
@@ -78,5 +68,5 @@ export function buildNotebookForgetTool(readStore: () => NotebookToolStore): Too
         ...buildNoteHidden({ [forgotten.shortID]: forgotten.noteID }),
       };
     },
-  };
+  });
 }

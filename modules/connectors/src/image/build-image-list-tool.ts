@@ -1,3 +1,4 @@
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { sql } from 'kysely';
 import { z } from 'zod';
@@ -13,48 +14,39 @@ import type { ImageToolOptions } from './types';
 
 const defaultLimit = 20;
 
-const listInput = {
-  type: 'object',
-  properties: {
-    isPinned: {
-      type: 'boolean',
-      description:
-        'true lists only pinned images, and false only unpinned ones. Leave it out to list both.',
-    },
-    from: {
-      ...imageIDInput,
-      description:
-        'The ID of an image, such as k3v9q2m7xa, to list only the edits made from it. Leave it ' +
-        'out to list every image.',
-    },
-    limit: {
-      type: 'integer',
-      minimum: 1,
-      maximum: 50,
-      description: `The most images a page lists, from 1 to 50. Leave it out for ${String(defaultLimit)}.`,
-    },
-    after: {
-      type: 'string',
-      minLength: 1,
-      description:
-        "The page before's next value, to list the images older than it. Leave it out for the " +
-        'newest page.',
-    },
-  },
-  additionalProperties: false,
-};
-
-const listArguments = z.object({
-  isPinned: z.boolean().optional(),
-  from: z.string().optional(),
-  limit: z.int().default(defaultLimit),
-  after: z.string().optional(),
+const listInput = z.strictObject({
+  isPinned: z
+    .boolean()
+    .exactOptional()
+    .describe(
+      'true lists only pinned images, and false only unpinned ones. Leave it out to list both.',
+    ),
+  from: imageIDInput
+    .exactOptional()
+    .describe(
+      'The ID of an image, such as k3v9q2m7xa, to list only the edits made from it. ' +
+        'Leave it out to list every image.',
+    ),
+  limit: wholeNumber()
+    .min(1)
+    .max(50)
+    .exactOptional()
+    .describe(
+      `The most images a page lists, from 1 to 50. Leave it out for ${String(defaultLimit)}.`,
+    ),
+  after: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      "The page before's next value, to list the images older than it. Leave it out for the newest page.",
+    ),
 });
 
 const listOutput = buildImageOutput(['images', 'next', 'refused']);
 
 export function buildImageListTool(options: ImageToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'image.list',
     description:
       'Lists the stored images from every conversation, newest first. Each shows its ID, name, ' +
@@ -67,7 +59,8 @@ export function buildImageListTool(options: ImageToolOptions): ToolDefinition {
     declaration: { ...noteDeclaration, results: listOutput.results },
     execution: 'direct',
     run: async (call) => {
-      const input = listArguments.parse(call.input);
+      const input = call.input;
+      const limit = input.limit ?? defaultLimit;
 
       const parent =
         input.from === undefined ? null : await readImageEntry(options.log, input.from);
@@ -100,10 +93,10 @@ export function buildImageListTool(options: ImageToolOptions): ToolDefinition {
           query.where(sql`rowid`, '<', sql`(select rowid from images where image_id = ${after})`),
         )
         .orderBy(sql`rowid`, 'desc')
-        .limit(input.limit + 1)
+        .limit(limit + 1)
         .execute();
 
-      const page = rows.slice(0, input.limit);
+      const page = rows.slice(0, limit);
 
       const [prompts, names] = await Promise.all([
         readImagePrompts(options.log, page),
@@ -113,7 +106,7 @@ export function buildImageListTool(options: ImageToolOptions): ToolDefinition {
         ),
       ]);
 
-      const hasMore = rows.length > input.limit;
+      const hasMore = rows.length > limit;
 
       return {
         status: 'ok',
@@ -134,5 +127,5 @@ export function buildImageListTool(options: ImageToolOptions): ToolDefinition {
         },
       };
     },
-  };
+  });
 }

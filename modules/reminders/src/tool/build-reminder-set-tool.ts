@@ -1,11 +1,11 @@
 import { withWriteTransaction } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import { z } from 'zod';
 import { checkReminderTrigger } from '../reminder/check-reminder-trigger';
 import { writeReminderSet } from '../reminder/write-reminder-set';
 import type { RemindersContext } from '../types';
-import { buildReminderInputSchema } from './build-reminder-input-schema';
 import { buildReminderResult } from './build-reminder-result';
 import { readReminderDescription } from './read-reminder-description';
 import { refuseReminder } from './refuse-reminder';
@@ -13,7 +13,7 @@ import { reminderSetInputSchema } from './reminder-set-input-schema';
 import { reminderToolParts } from './reminder-tool-parts';
 
 export function buildReminderSetTool(context: RemindersContext): ToolDefinition {
-  return {
+  return defineTool({
     name: 'reminder.set',
     description:
       'Sets a reminder for {{ owner.name }}, at one time or on a repeating schedule, and ' +
@@ -26,18 +26,14 @@ export function buildReminderSetTool(context: RemindersContext): ToolDefinition 
       '"hours":{"from":"09:00","until":"17:00"}}}. A refusal comes back as refused, with a ' +
       'code, the field and what to change. related lists memory close to the reminder, which ' +
       'is set either way, so check them against it.',
-    input: buildReminderInputSchema(reminderSetInputSchema),
-    output: {
-      type: 'object',
-      properties: {
-        reminder: { type: 'string', description: 'the ID to pass to the other reminder tools' },
-        rendered: { type: 'string', description: reminderToolParts.triggerWords },
-        next: reminderToolParts.nextFires,
-        refused: reminderToolParts.refusedOutput,
-        related: relatedMemoryOutput,
-      },
-      additionalProperties: false,
-    },
+    input: reminderSetInputSchema,
+    output: z.strictObject({
+      reminder: z.string().exactOptional().describe('the ID to pass to the other reminder tools'),
+      rendered: z.string().exactOptional().describe(reminderToolParts.triggerWords),
+      next: reminderToolParts.nextFires.exactOptional(),
+      refused: reminderToolParts.refusedOutput.exactOptional(),
+      related: relatedMemoryOutput.exactOptional(),
+    }),
     declaration: {
       ...reminderToolParts.noteDeclaration,
       results: {
@@ -50,15 +46,11 @@ export function buildReminderSetTool(context: RemindersContext): ToolDefinition 
     },
     execution: 'direct',
     run: async (call) => {
-      const parsed = reminderSetInputSchema.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
+      const input = call.input;
 
       const ownerZone = await context.readZone('owner');
 
-      const checked = checkReminderTrigger(parsed.data.trigger, {
+      const checked = checkReminderTrigger(input.trigger, {
         now: context.log.writer.clock.now(),
         minGapMinutes: context.minGapMinutes,
         ownerZone,
@@ -70,8 +62,8 @@ export function buildReminderSetTool(context: RemindersContext): ToolDefinition 
 
       const written = await withWriteTransaction(context.log.writer, (tx) =>
         writeReminderSet(tx, context, {
-          name: parsed.data.name,
-          note: parsed.data.note,
+          name: input.name,
+          note: input.note,
           trigger: checked.trigger,
           origin: 'conversation',
         }),
@@ -83,8 +75,8 @@ export function buildReminderSetTool(context: RemindersContext): ToolDefinition 
 
       return addRelatedMemory(outcome, context.relatedMemory, {
         callID: call.callID,
-        text: `${parsed.data.name}\n${parsed.data.note}`,
+        text: `${input.name}\n${input.note}`,
       });
     },
-  };
+  });
 }

@@ -6,7 +6,9 @@ import {
   skillsLockPath,
 } from '@heynixie/definitions';
 import type { RunCheck } from '@heynixie/sessions/checker-types';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolCall, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import type { KeyedQueue } from './make-keyed-queue';
 import { makeKeyedQueue } from './make-keyed-queue';
 import { parseSkillVendorInput } from './parse-skill-vendor-input';
@@ -25,7 +27,7 @@ export interface SkillVendorContext {
 export function buildSkillVendorTool(context: SkillVendorContext): ToolDefinition {
   const queue = makeKeyedQueue();
 
-  return {
+  return defineTool({
     name: 'skill.vendor',
     description:
       `Adds a published skill from a public ${context.source.label} repository, pinned at ` +
@@ -35,43 +37,27 @@ export function buildSkillVendorTool(context: SkillVendorContext): ToolDefinitio
       'skill.write for a skill you write. The skill applies only after {{ owner.name }} ' +
       'merges the pull request. It refuses a skill that would replace one of ' +
       "{{ owner.name }}'s own.",
-    input: {
-      type: 'object',
-      properties: {
-        repository: {
-          type: 'string',
-          description: `The https URL of the ${context.source.label} repository, such as ${context.source.exampleRepository}.`,
-        },
-        path: {
-          type: 'string',
-          description:
-            "The path of the skill's folder in the repository, such as skills/pdf-forms.",
-        },
-        commit: {
-          type: 'string',
-          description:
-            'The full 40-character commit SHA to pin, never a branch, a tag or a short SHA, ' +
+    input: z.strictObject({
+      repository: z
+        .string()
+        .describe(
+          `The https URL of the ${context.source.label} repository, such as ${context.source.exampleRepository}.`,
+        ),
+      path: z
+        .string()
+        .describe("The path of the skill's folder in the repository, such as skills/pdf-forms."),
+      commit: z
+        .string()
+        .describe(
+          'The full 40-character commit SHA to pin, never a branch, a tag or a short SHA, ' +
             'because only a full SHA cannot move.',
-        },
-        review: {
-          type: 'boolean',
-          description:
-            'true to add a model review to the report, as advice. Leave it out for none.',
-        },
-      },
-      required: ['repository', 'path', 'commit'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        name: { type: 'string' },
-        contentHash: { type: 'string' },
-        pullRequest: { type: 'string' },
-      },
-      required: ['name', 'contentHash', 'pullRequest'],
-      additionalProperties: false,
-    },
+        ),
+      review: z
+        .boolean()
+        .exactOptional()
+        .describe('true to add a model review to the report, as advice. Leave it out for none.'),
+    }),
+    output: z.strictObject({ name: z.string(), contentHash: z.string(), pullRequest: z.string() }),
     declaration: {
       effects: ['fetch'],
       destinations: ['repository'],
@@ -81,7 +67,7 @@ export function buildSkillVendorTool(context: SkillVendorContext): ToolDefinitio
     },
     execution: 'direct',
     run: (call) => runSkillVendor(context, queue, call),
-  };
+  });
 }
 
 async function runSkillVendor(

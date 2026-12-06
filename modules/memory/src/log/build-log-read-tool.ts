@@ -1,19 +1,14 @@
 import type { Log } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { makeInputRecorder } from '../utils/make-input-recorder';
 import { parseUTCTime } from '../utils/time/parse-utc-time';
-import { utcTimePattern } from '../utils/time/utc-time-pattern';
-import {
-  belongsToOtherReadMessage,
-  defaultInclude,
-  defaultLimit,
-  logIncludeNames,
-} from './constants';
+import { belongsToOtherReadMessage, defaultInclude, defaultLimit } from './constants';
 import { cutTextPage } from './cut-text-page';
 import { formatRecordedAt } from './format-recorded-at';
-import { logReadArguments } from './log-read-arguments';
+import { logReadInput } from './log-read-input';
 import { measurePageBytes } from './measure-page-bytes';
 import { parseScanCursor } from './parse-scan-cursor';
 import type { LogEntry, LogPageRead } from './read-log-page';
@@ -23,131 +18,45 @@ import { runIndexedSearch } from './run-indexed-search';
 import type { LogIndex } from './start-log-index';
 import { toEntryJSON } from './to-entry-json';
 
-const logReadInput = {
-  type: 'object',
-  properties: {
-    from: {
-      type: 'string',
-      pattern: utcTimePattern,
-      description:
-        'The UTC date or time to read from, such as 2026-10-12 or 2026-10-12T09:30Z. Leave it ' +
-        'out to read from the start.',
-    },
-    to: {
-      type: 'string',
-      pattern: utcTimePattern,
-      description:
-        'The UTC date or time to read up to, without it, such as 2026-10-13. Leave it out for ' +
-        'no end.',
-    },
-    query: {
-      type: 'string',
-      maxLength: 200,
-      description:
-        'Words every entry must hold, such as "birthday cake". Use it when you know words the ' +
-        'entry holds. Pass query or about, not both.',
-    },
-    about: {
-      type: 'string',
-      maxLength: 500,
-      description:
-        'What you are looking for, in your own words, such as "when we talked about moving to ' +
-        'a new flat". Use it when you don\'t know the exact words, because a match needs none ' +
-        'of them. It reads messages and replies only, so leave tools and tasks out of include. ' +
-        'Pass query or about, not both.',
-    },
-    after: {
-      type: 'string',
-      pattern: '^(?:[0-9]{1,15}|t[0-9]{1,15}|w[0-9]{1,15}|m[0-9]{1,15}_[0-9]{1,15})$',
-      description:
-        "The page before's next value, to read the page after it, with the same other fields. " +
-        'Leave it out for the first page.',
-    },
-    include: {
-      type: 'array',
-      items: { type: 'string', enum: logIncludeNames },
-      minItems: 1,
-      maxItems: logIncludeNames.length,
-      uniqueItems: true,
-      description:
-        "The kinds of entry to read: owner for {{ owner.name }}'s messages, assistant for your " +
-        'replies, tools for tool results, each with the callEventID of its call, and tasks for ' +
-        'task messages. Leave it out for owner and assistant.',
-    },
-    limit: {
-      type: 'integer',
-      minimum: 1,
-      maximum: 50,
-      description:
-        `The most entries a page holds, from 1 to 50. Leave it out for ${String(defaultLimit)}. A page that would ` +
-        'pass the size limit holds fewer, with a next cursor.',
-    },
-    record: {
-      type: 'string',
-      pattern: '^#?[1-9][0-9]{0,14}$',
-      description:
-        'The eventID of one entry to read whole, such as 4182. Pass only after beside it, to ' +
-        "read the entry's next page.",
-    },
-  },
-  additionalProperties: false,
-};
+const entriesSchema = z.array(
+  z.looseObject({
+    eventID: z.string(),
+    callEventID: z
+      .string()
+      .exactOptional()
+      .describe('on a tool result, the eventID of the call it answers'),
+    role: z.enum(['owner', 'assistant', 'tool', 'task']),
+    recordedAt: z.string().describe('when the entry was recorded, in UTC'),
+    text: z.string().nullable().describe('null once the entry was forgotten or has expired'),
+    isExpired: z
+      .boolean()
+      .exactOptional()
+      .describe(
+        'present and true when the entry is old enough that its text was removed, which is no error',
+      ),
+    isCut: z
+      .boolean()
+      .describe('the text runs on past what is shown: pass its eventID as record to read it whole'),
+  }),
+);
 
-const logReadOutput = {
-  type: 'object',
-  properties: {
-    entries: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          eventID: { type: 'string' },
-          callEventID: {
-            type: 'string',
-            description: 'on a tool result, the eventID of the call it answers',
-          },
-          role: {
-            type: 'string',
-            enum: ['owner', 'assistant', 'tool', 'task'],
-          },
-          recordedAt: {
-            type: 'string',
-            description: 'when the entry was recorded, in UTC',
-          },
-          text: {
-            type: ['string', 'null'],
-            description: 'null once the entry was forgotten or has expired',
-          },
-          isExpired: {
-            type: 'boolean',
-            description:
-              'present and true when the entry is old enough that its text was removed, which is no error',
-          },
-          isCut: {
-            type: 'boolean',
-            description:
-              'the text runs on past what is shown: pass its eventID as record to read it whole',
-          },
-        },
-        required: ['eventID', 'role', 'recordedAt', 'text', 'isCut'],
-      },
-    },
-    next: {
-      type: ['string', 'null'],
-      description:
-        'the cursor of the next page, to pass as after; null on the last page. On a read of one ' +
-        'entry with record, the cursor of the next page of that entry',
-    },
-    note: {
-      type: 'string',
-      description:
-        'present when entries is empty and next is not null: the read stopped early, so no ' +
-        'match was found in the span it names, and the log holds more past it',
-    },
-  },
-  required: ['entries', 'next'],
-  additionalProperties: false,
-};
+const logReadOutput = z.strictObject({
+  entries: entriesSchema,
+  next: z
+    .string()
+    .nullable()
+    .describe(
+      'the cursor of the next page, to pass as after; null on the last page. On a read ' +
+        'of one entry with record, the cursor of the next page of that entry',
+    ),
+  note: z
+    .string()
+    .exactOptional()
+    .describe(
+      'present when entries is empty and next is not null: the read stopped early, so ' +
+        'no match was found in the span it names, and the log holds more past it',
+    ),
+});
 
 // A search that finds nothing keeps reading, 10 pages of 500 records at most. An empty result
 // is small, so the cap bounds the work, and a page that holds entries ends the reads at one
@@ -165,7 +74,7 @@ export function buildLogReadTool(
   index: LogIndex | null,
   scanLimits: LogReadScanLimits = defaultScanLimits,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: 'log.read',
     description:
       "Returns one page of this conversation's log: {{ owner.name }}'s messages and your " +
@@ -196,7 +105,7 @@ export function buildLogReadTool(
 
     recordInput: makeInputRecorder(['query', 'about']),
     run: async (call, context) => {
-      const input = logReadArguments.parse(call.input);
+      const input = call.input;
 
       if (input.record !== undefined) {
         return readWholeEntry(log, {
@@ -273,12 +182,12 @@ export function buildLogReadTool(
         },
       };
     },
-  };
+  });
 }
 
 interface WholeEntryRequest {
   readonly thread: string;
-  readonly input: z.infer<typeof logReadArguments> & { readonly record: string };
+  readonly input: z.output<typeof logReadInput> & { readonly record: string };
   readonly taskNames: ReadonlyMap<string, string>;
 }
 

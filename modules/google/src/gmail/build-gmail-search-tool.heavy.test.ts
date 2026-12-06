@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { runClockUntil } from '@zgeoff/testing/clock';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 
@@ -166,7 +167,7 @@ test('it drops a hit that vanished between the list and its read', async () => {
 test('it marks the date, the unread flag and the attachment flag of a hit as endorsed', async () => {
   const ctx = await setupTest();
 
-  const schema = ctx.findAction('gmail.search').tool.output;
+  const schema = deriveJSONSchema(ctx.findAction('gmail.search').tool.output, 'output');
 
   expect(schema).toMatchObject({
     properties: {

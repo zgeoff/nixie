@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ComputerToolOptions } from '../computer-tool-options';
@@ -16,10 +17,19 @@ export const handoverToolNames = [
 ] as const;
 
 const maxReasonChars = 500;
-const handoverArguments = z.object({ reason: z.string().min(1).max(maxReasonChars) });
+
+const inputSchema = z.strictObject({
+  reason: z
+    .string()
+    .min(1)
+    .max(maxReasonChars)
+    .describe(
+      `What they will find and why it needs them, up to ${String(maxReasonChars)} characters, such as "itch.io asks for a CAPTCHA".`,
+    ),
+});
 
 function buildHandoverTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.handover',
     description: [
       'Asks {{ owner.name }} to take over your computer, and shows your reason on a banner in ',
@@ -31,24 +41,11 @@ function buildHandoverTool(options: ComputerToolOptions): ToolDefinition {
       'you can still read the screen. A message tells you when they hand it back or the ask ',
       'lapses. One ask stands at a time, so a second is refused with ALREADY_ASKED.',
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        reason: {
-          type: 'string',
-          minLength: 1,
-          maxLength: maxReasonChars,
-          description: `What they will find and why it needs them, up to ${String(maxReasonChars)} characters, such as "itch.io asks for a CAPTCHA".`,
-        },
-      },
-      required: ['reason'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { asked: { type: 'boolean' }, refused: { type: 'object' } },
-      additionalProperties: false,
-    },
+    input: inputSchema,
+    output: z.strictObject({
+      asked: z.boolean().exactOptional(),
+      refused: z.looseObject({}).exactOptional(),
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -58,7 +55,7 @@ function buildHandoverTool(options: ComputerToolOptions): ToolDefinition {
     },
     execution: 'direct',
     run: async (call) => {
-      const input = handoverArguments.parse(call.input);
+      const input = call.input;
 
       const asked = await options.computer.handover.ask(input.reason);
 
@@ -76,11 +73,11 @@ function buildHandoverTool(options: ComputerToolOptions): ToolDefinition {
           : refuseComputer('TAKEN_OVER', 'the user already holds the computer')),
       };
     },
-  };
+  });
 }
 
 function buildCancelTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.handover_cancel',
     description: [
       'Withdraws your standing ask for {{ owner.name }} to take over the computer, and clears ',
@@ -88,12 +85,11 @@ function buildCancelTool(options: ComputerToolOptions): ToolDefinition {
       'standing, it is refused with NOT_ASKED. To end a take-over that has started, use ',
       'computer.take_back.',
     ].join(''),
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: { cancelled: { type: 'boolean' }, refused: { type: 'object' } },
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: z.strictObject({
+      cancelled: z.boolean().exactOptional(),
+      refused: z.looseObject({}).exactOptional(),
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -112,11 +108,11 @@ function buildCancelTool(options: ComputerToolOptions): ToolDefinition {
           : refuseComputer('NOT_ASKED', 'no ask for a take-over stands')),
       };
     },
-  };
+  });
 }
 
 function buildTakeBackTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.take_back',
     description: [
       'Takes the computer back from {{ owner.name }} at once, and their input stops reaching ' +
@@ -124,12 +120,11 @@ function buildTakeBackTool(options: ComputerToolOptions): ToolDefinition {
         'they are at the screen and may lose what they were doing, such as a half-solved ' +
         "CAPTCHA. When they don't hold the computer, it is refused with NOT_TAKEN_OVER.",
     ].join(''),
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: { durationSeconds: { type: 'number' }, refused: { type: 'object' } },
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: z.strictObject({
+      durationSeconds: z.number().exactOptional(),
+      refused: z.looseObject({}).exactOptional(),
+    }),
     declaration: {
       effects: ['computer_take_back'],
       destinations: [],
@@ -148,5 +143,5 @@ function buildTakeBackTool(options: ComputerToolOptions): ToolDefinition {
           : refuseComputer('NOT_TAKEN_OVER', 'the user does not hold the computer')),
       };
     },
-  };
+  });
 }

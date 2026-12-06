@@ -1,11 +1,12 @@
 import { createShortID } from '@heynixie/db/database';
+import { ToolResultRefusedError, defineTool, forbidKeys } from '@heynixie/tools/definition';
 import type {
   ConnectorFailure,
   ToolDefinition,
   ToolOutcome,
   ToolRun,
 } from '@heynixie/tools/definition';
-import { ToolResultRefusedError } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import type { DrawReply, ImageProvider } from '../types';
 import { getPageSession } from '../utils/get-page-session';
 import { probeSessionEnded } from '../web/probe-session-ended';
@@ -32,50 +33,47 @@ import { showImage } from './show-image';
 import type { ImageToolOptions } from './types';
 import { writeImageRow } from './write-image-row';
 
-const drawInput = {
-  type: 'object',
-  properties: {
-    prompt: {
-      type: 'string',
-      minLength: 1,
-      maxLength: imageLimits.maxPromptLength,
-      description:
-        'What to draw, such as "a lighthouse at dusk in watercolour". With from, the one change ' +
+const nestedItemSchema = z.strictObject({
+  prompt: z
+    .string()
+    .min(1)
+    .max(imageLimits.maxPromptLength)
+    .describe(
+      'What to draw, such as "a lighthouse at dusk in watercolour". With from, the one change ' +
         'to make, such as "make the sky stormy".',
-    },
-    size: {
-      type: 'string',
-      enum: [...imageSizes],
-      description:
-        "The new picture's size in pixels. Leave it out for 1024x1024, and always with from, " +
+    ),
+  size: z
+    .enum([...imageSizes])
+    .exactOptional()
+    .describe(
+      "The new picture's size in pixels. Leave it out for 1024x1024, and always with from, " +
         "because an edit takes the size nearest its source's, and pads the source to fit.",
-    },
-    from: {
-      ...imageIDInput,
-      description:
-        'The ID of the stored image to edit, such as k3v9q2m7xa, from any conversation. Leave ' +
+    ),
+  from: imageIDInput
+    .exactOptional()
+    .describe(
+      'The ID of the stored image to edit, such as k3v9q2m7xa, from any conversation. Leave ' +
         'it out to draw a new picture.',
-    },
-    profile: {
-      type: 'string',
-      minLength: 1,
-      description:
-        "The profile to draw with, from the profiles at the end of the tool's description. Leave " +
+    ),
+  profile: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      "The profile to draw with, from the profiles at the end of the tool's description. Leave " +
         'it out for the default profile.',
-    },
-    references: {
-      type: 'array',
-      maxItems: imageLimits.maxReferences,
-      items: { type: 'string', minLength: 1 },
-      description:
-        'Up to 4 image IDs the provider sees beside the prompt, so a person or a thing looks the ' +
+    ),
+  references: z
+    .array(z.string().min(1))
+    .max(imageLimits.maxReferences)
+    .exactOptional()
+    .describe(
+      'Up to 4 image IDs the provider sees beside the prompt, so a person or a thing looks the ' +
         'same across pictures. Leave it out for none.',
-    },
-  },
-  required: ['prompt'],
-  additionalProperties: false,
-  not: { required: ['from', 'size'] },
-};
+    ),
+});
+
+const drawInput = forbidKeys(nestedItemSchema, ['from', 'size']);
 
 const drawOutput = buildImageOutput([
   'image',
@@ -91,7 +89,7 @@ const drawOutput = buildImageOutput([
 ]);
 
 export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'image.draw',
     description: formatDrawDescription(options.images),
     input: drawInput,
@@ -125,7 +123,10 @@ export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
     prepare: (input) => prepareDraw(options, input),
     run: async (call, context) => {
       try {
-        const sources = await readDrawSources(options, drawArguments.parse(call.input));
+        const sources = await readDrawSources(options, {
+          ...call.input,
+          references: call.input.references ?? [],
+        });
 
         return sources.kind === 'refused'
           ? { status: 'ok', ...buildListedRefusal(options.images, sources.refusal) }
@@ -134,7 +135,7 @@ export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
         context.run.session?.releaseImageRoom?.(call.callID);
       }
     },
-  };
+  });
 }
 
 const drawDescription =

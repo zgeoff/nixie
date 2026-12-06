@@ -1,4 +1,5 @@
 import { conversationTaskID } from '@heynixie/tasks/task';
+import { defineTool } from '@heynixie/tools/definition';
 import type {
   ToolCall,
   ToolContext,
@@ -17,23 +18,20 @@ import { runWriteCall } from '../write/run-write-call';
 
 const pinArguments = z.object({ itemID: z.string(), version: z.int() });
 
+const pinInput = z.strictObject({
+  itemID: itemInputSchema.itemID,
+  version: itemInputSchema.version,
+});
+
 export function buildPinTool(memory: ModelWriteStore & ItemIDStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'memory.pin',
     description:
       'Pins a memory item you already have to your core, which opens every session. Use it for ' +
       'a fact you need in every conversation, and to pin a new fact, remember it first. The pin ' +
       "waits for {{ owner.name }}'s review unless an allow rule covers it, because the core costs " +
       'every session. Only an active item pins, and a pin fails when the core has no room left.',
-    input: {
-      type: 'object',
-      properties: {
-        itemID: itemInputSchema.itemID,
-        version: itemInputSchema.version,
-      },
-      required: ['itemID', 'version'],
-      additionalProperties: false,
-    },
+    input: pinInput,
     output: memoryWriteOutput,
     declaration: {
       effects: ['memory_write'],
@@ -63,7 +61,7 @@ export function buildPinTool(memory: ModelWriteStore & ItemIDStore): ToolDefinit
         };
       }),
     run: (call, context) => runPinCall(memory, call, context),
-  };
+  });
 }
 
 // A pin rests on no quote, so only a task run gives it a source.
@@ -73,10 +71,10 @@ function buildPinSources(thread: string): readonly WriteSource[] {
 
 async function runPinCall(
   memory: ModelWriteStore & ItemIDStore,
-  call: ToolCall,
+  call: ToolCall<z.output<typeof pinInput>>,
   context: ToolContext,
 ): Promise<ToolOutcome> {
-  const input = pinArguments.parse(call.input);
+  const input = call.input;
 
   const [itemID = input.itemID] = await readItemIDs(memory, [input.itemID]);
 

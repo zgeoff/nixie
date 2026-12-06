@@ -1,6 +1,6 @@
 import type { JSONObject, RecordInput } from '@heynixie/log/records';
 import type { TaskControl } from '@heynixie/task-control';
-import type { JsonSchema, ToolDefinition } from '@heynixie/tools/definition';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { Transaction } from 'kysely';
 import type { z } from 'zod';
 import type { RunMeterName } from '../run/types';
@@ -65,7 +65,9 @@ export type RunnerStartPlan<Options> =
 export interface RunnerStart<Input extends TaskStartEnvelope, Options> {
   // a strict object
   readonly schema: z.ZodType<Input>;
-  readonly describeInput: (bounds: TaskStartBounds) => JsonSchema;
+
+  // the input as the model reads it, which a call is checked against
+  readonly describeInput: (bounds: TaskStartBounds) => z.ZodType<Input>;
 
   // the declaration of the start tool of this runner
   readonly declaration: StartDeclaration;
@@ -83,7 +85,7 @@ export interface RunnerStart<Input extends TaskStartEnvelope, Options> {
 // A variant with its typed input and options erased, as the registry holds it.
 export interface RunnerStartPort {
   readonly schema: z.ZodType<TaskStartEnvelope>;
-  readonly describeInput: (bounds: TaskStartBounds) => JsonSchema;
+  readonly describeInput: (bounds: TaskStartBounds) => z.ZodType<TaskStartEnvelope>;
   readonly declaration: StartDeclaration;
   readonly storesBuiltOptions: boolean;
 

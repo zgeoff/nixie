@@ -9,6 +9,8 @@ import { buildWebFetchTool } from '../../modules/connectors/src/web/build-web-fe
 import { buildLogReadTool } from '../../modules/memory/src/log/build-log-read-tool';
 // @boundaries-ignore a spike imports the code it measures
 import { buildMemoryTools } from '../../modules/memory/src/memory/build-memory-tools';
+// @boundaries-ignore a spike imports the code it measures
+import { deriveJSONSchema } from '../../modules/tools/src/schema/derive-json-schema';
 import type { ListedTool } from './start-tool-server';
 
 export type ToolSet = 'conversation' | 'worker';
@@ -36,6 +38,6 @@ export function buildRoleTools(set: ToolSet): readonly ListedTool[] {
   return definitions.map((tool) => ({
     name: tool.name,
     description: tool.description,
-    input: tool.input as Record<string, unknown>,
+    input: deriveJSONSchema(tool.input, 'input'),
   }));
 }

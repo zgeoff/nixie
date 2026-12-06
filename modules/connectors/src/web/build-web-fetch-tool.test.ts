@@ -1,6 +1,7 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
 import { waitForCondition } from '@heynixie/testing';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import type { ToolImage } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
@@ -1581,7 +1582,7 @@ test('it endorses only the status code, the part numbers and the truncated mark'
     clock: ctx.clock,
   });
 
-  expect(tool.output['properties']).toStrictEqual({
+  expect(deriveJSONSchema(tool.output, 'output')['properties']).toStrictEqual({
     url: { type: 'string' },
     status: { type: 'integer', 'x-endorsed': true },
     contentType: { type: ['string', 'null'] },
@@ -3288,7 +3289,7 @@ test('it refuses a fresh that is no boolean, and fetches nothing', async () => {
     },
   );
 
-  expect(outcome).toStrictEqual({ status: 'error', message: 'fresh is true or false' });
+  expect(outcome).toStrictEqual({ status: 'error', message: 'data/fresh must be boolean' });
   expect(readPage).not.toHaveBeenCalled();
 });
 
