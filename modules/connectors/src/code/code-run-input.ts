@@ -1,7 +1,7 @@
 import { uniqueItems } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
-export const codeRunLanguages = ['python', 'javascript', 'typescript', 'bash'] as const;
+const codeRunLanguages = ['python', 'javascript', 'typescript', 'bash'] as const;
 
 type CodeRunFileInput =
   | { readonly path: string; readonly file: string }
