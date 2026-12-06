@@ -48,6 +48,12 @@ test('it finds a $dynamicRef that is not a string beside a $ref', () => {
   ).toBe('the keyword "$dynamicRef", whose value must be string');
 });
 
+test('it finds an $anchor that is not a string', () => {
+  expect(
+    findSchemaFault({ $ref: '#true', $defs: { plum: { $anchor: true, type: 'string' } } }),
+  ).toBe('the keyword "$anchor", whose value must be string');
+});
+
 test('it finds a keyword whose value has the wrong type', () => {
   expect(
     findSchemaFault({ type: 'object', properties: { plum: { type: 'string', minLength: '2' } } }),

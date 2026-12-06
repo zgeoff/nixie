@@ -6,7 +6,7 @@ import invariant from 'tiny-invariant';
 export function collectRuleErrors(errors: readonly OutputUnit[]): OutputUnit[] {
   const collected: OutputUnit[] = [];
 
-  collectRange(errors, 0, errors.length, collected);
+  collectRange(errors, 0, '', collected);
 
   return collected;
 }
@@ -23,38 +23,43 @@ const extraPropertyKeywords: ReadonlySet<string> = new Set([
   'unevaluatedProperties',
 ]);
 
-// Walks the errors from `start` up to `end` by index, with no copy of the list, so a long list
-// costs time in step with its length.
+// Walks the errors from `start` by index while each one sits under `prefix`, and returns the index
+// of the first that doesn't. Each error under a trailing keyword is read on the way through, never
+// in a scan ahead, so a long list or a deep one costs time in step with its length.
 function collectRange(
   errors: readonly OutputUnit[],
   start: number,
-  end: number,
+  prefix: string,
   collected: OutputUnit[],
-): void {
+): number {
   let index = start;
 
-  while (index < end) {
+  while (index < errors.length) {
     const error = errors[index];
 
-    invariant(error !== undefined, 'an index below the end holds an error');
+    invariant(error !== undefined, 'an index below the length holds an error');
+
+    if (!error.keywordLocation.startsWith(prefix)) {
+      return index;
+    }
 
     if (summaryKeywords.has(error.keyword)) {
       collected.push(error);
 
-      index = getChildrenEnd(errors, error, index + 1, end);
+      index = getChildrenEnd(errors, error, index + 1);
     } else if (trailingKeywords.has(error.keyword)) {
-      const childrenEnd = getChildrenEnd(errors, error, index + 1, end);
-
-      if (!hasManyMatches(error)) {
-        collectRange(errors, index + 1, childrenEnd, collected);
-      }
+      index = hasManyMatches(error)
+        ? getChildrenEnd(errors, error, index + 1)
+        : collectRange(errors, index + 1, buildChildPrefix(error), collected);
 
       collected.push(error);
-
-      index = childrenEnd;
     } else if (extraPropertyKeywords.has(error.keyword)) {
-      const next = index + 1 < end ? errors[index + 1] : undefined;
-      const isRefused = next !== undefined && isRefusedProperty(error, next);
+      const next = errors[index + 1];
+
+      const isRefused =
+        next !== undefined &&
+        next.keywordLocation.startsWith(prefix) &&
+        isRefusedProperty(error, next);
 
       if (isRefused) {
         collected.push(error);
@@ -69,19 +74,16 @@ function collectRange(
       index += 1;
     }
   }
+
+  return index;
 }
 
 // Returns the index after the last error, from `start` on, that sits under `parent`.
-function getChildrenEnd(
-  errors: readonly OutputUnit[],
-  parent: OutputUnit,
-  start: number,
-  end: number,
-): number {
+function getChildrenEnd(errors: readonly OutputUnit[], parent: OutputUnit, start: number): number {
   const prefix = buildChildPrefix(parent);
   let childrenEnd = start;
 
-  while (childrenEnd < end && errors[childrenEnd]?.keywordLocation.startsWith(prefix) === true) {
+  while (errors[childrenEnd]?.keywordLocation.startsWith(prefix) === true) {
     childrenEnd += 1;
   }
 

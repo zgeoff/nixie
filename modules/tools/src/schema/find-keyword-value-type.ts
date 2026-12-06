@@ -15,6 +15,7 @@ const valueTypes: Readonly<Record<string, 'array' | 'boolean' | 'number' | 'stri
   pattern: 'string',
   format: 'string',
   $ref: 'string',
+  $anchor: 'string',
   $dynamicRef: 'string',
   $dynamicAnchor: 'string',
   $recursiveRef: 'string',

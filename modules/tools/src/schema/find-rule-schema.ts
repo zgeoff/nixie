@@ -1,6 +1,7 @@
 import { schemaMapKeyword } from '@cfworker/json-schema';
 import type { Schema } from '@cfworker/json-schema';
 import { decodePointerSegment } from './decode-pointer-segment';
+import { findRefTarget } from './find-ref-target';
 
 type Lookup = Readonly<Record<string, Schema | boolean>>;
 
@@ -43,7 +44,7 @@ function stepInto(node: unknown, segment: string, lookup: Lookup, isNameMap: boo
   }
 
   if (segment === '$ref' && !isNameMap) {
-    return lookup[node['__absolute_ref__'] ?? node.$ref ?? ''];
+    return lookup[findRefTarget(node) ?? ''];
   }
 
   return new Map(Object.entries(node)).get(segment);

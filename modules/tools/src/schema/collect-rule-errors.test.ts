@@ -18,7 +18,9 @@ test('it reads each error of a long list a few times at most', () => {
           reads.count += 1;
         }
 
-        return Reflect.get(target, key, receiver);
+        const value: unknown = Reflect.get(target, key, receiver);
+
+        return value;
       },
     },
   );
@@ -26,6 +28,34 @@ test('it reads each error of a long list a few times at most', () => {
   collectRuleErrors(errors);
 
   expect(reads.count).toBeLessThanOrEqual(2000 * 3);
+});
+
+test('it reads each error of a deep chain of anyOf a few times at most', () => {
+  const reads = { count: 0 };
+
+  const errors = new Proxy(
+    Array.from({ length: 200 }, (_, depth): OutputUnit => ({
+      keyword: 'anyOf',
+      keywordLocation: `#${'/anyOf/0'.repeat(depth)}/anyOf`,
+      instanceLocation: '#',
+      error: 'Instance does not match any subschemas.',
+    })),
+    {
+      get: (target, key, receiver) => {
+        if (typeof key === 'string' && /^\d+$/u.test(key)) {
+          reads.count += 1;
+        }
+
+        const value: unknown = Reflect.get(target, key, receiver);
+
+        return value;
+      },
+    },
+  );
+
+  collectRuleErrors(errors);
+
+  expect(reads.count).toBeLessThanOrEqual(200 * 3);
 });
 
 test('it keeps the rule errors under an anyOf ahead of the anyOf line', () => {

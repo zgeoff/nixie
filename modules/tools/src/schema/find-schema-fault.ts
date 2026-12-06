@@ -22,7 +22,7 @@ function findFault(schema: unknown): string | null {
     return null;
   }
 
-  const node = new Map(Object.entries(schema));
+  const node = new Map<string, unknown>(Object.entries(schema));
 
   const unknown = [...node.keys()].find((key) => !isKnownKeyword(key));
 

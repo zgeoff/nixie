@@ -101,7 +101,9 @@ function toKeywordEntries(
   }
 
   if (key === 'patternProperties' && typeof value === 'object' && value !== null) {
-    Object.keys(value).forEach((pattern) => checkPattern(pattern));
+    for (const pattern of Object.keys(value)) {
+      checkPattern(pattern);
+    }
   }
 
   return isKeptKeyword(key, value) ? [[key, value]] : [];
@@ -118,7 +120,7 @@ const typeNames: ReadonlySet<unknown> = new Set([
 ]);
 
 function toNullableType(type: unknown, isNullable: boolean): unknown {
-  const types = Array.isArray(type) ? type : [type];
+  const types: readonly unknown[] = Array.isArray(type) ? type : [type];
 
   for (const name of types) {
     if (!typeNames.has(name)) {

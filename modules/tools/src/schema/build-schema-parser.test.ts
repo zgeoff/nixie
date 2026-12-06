@@ -314,6 +314,7 @@ test.each([
   { name: 'a $recursiveRef that is not a string', schema: { $recursiveRef: 5 } },
   { name: 'a $recursiveAnchor that is not a boolean', schema: { $recursiveAnchor: 'yes' } },
   { name: 'a $ref that is not a string', schema: { $ref: 5 } },
+  { name: 'an $anchor that is not a string', schema: { type: 'string', $anchor: true } },
 ])('it throws on the first parse for $name, in an optional field too', (row) => {
   const parse = buildSchemaParser({ type: 'object', properties: { plum: row.schema } });
 
