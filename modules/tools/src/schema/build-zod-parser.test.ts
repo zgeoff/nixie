@@ -1,14 +1,22 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
-import { boundedText } from '../fields/bounded-text';
+import { dateTimeText } from '../fields/date-time-text';
 import { propertyCount } from '../fields/property-count';
 import { requireKeys } from '../fields/require-keys';
+import { trueOnly } from '../fields/true-only';
 import { uniqueItems } from '../fields/unique-items';
+import { wholeNumber } from '../fields/whole-number';
+import { buildSchemaParser } from './build-schema-parser';
 import { buildZodParser } from './build-zod-parser';
 import { deriveJSONSchema } from './derive-json-schema';
 
 function setupTest(schema: z.ZodType) {
-  return { parse: buildZodParser(schema, deriveJSONSchema(schema, 'input')) };
+  const jsonSchema = deriveJSONSchema(schema, 'input');
+
+  return {
+    parse: buildZodParser((value) => schema.safeParse(value), jsonSchema),
+    checkJSON: buildSchemaParser(jsonSchema),
+  };
 }
 
 test('it accepts a value that matches the schema', () => {
@@ -52,7 +60,7 @@ test('it repeats neither a value nor a key that the call sent', () => {
 test.each([
   {
     name: 'a string over its limit',
-    schema: boundedText({ maxLength: 2000 }),
+    schema: z.string().max(2000),
     value: 'x'.repeat(2347),
     errors: 'data/text is 2,347 characters, 347 over the 2,000 limit',
   },
@@ -64,7 +72,7 @@ test.each([
   },
   {
     name: 'a string under its limit',
-    schema: boundedText({ minLength: 3 }),
+    schema: z.string().min(3),
     value: 'ab',
     errors: 'data/text must NOT have fewer than 3 characters',
   },
@@ -75,7 +83,7 @@ test.each([
 });
 
 test('it counts a character outside the basic plane once', () => {
-  const ctx = setupTest(z.strictObject({ text: boundedText({ maxLength: 2 }) }));
+  const ctx = setupTest(z.strictObject({ text: z.string().max(2) }));
 
   expect(ctx.parse({ text: '😀😀' })).toStrictEqual({ isValid: true });
 
@@ -160,4 +168,90 @@ test('it says a string misses its pattern', () => {
     isValid: false,
     errors: 'data/id must match pattern "^k[0-9]+$"',
   });
+});
+
+test('it names the type and the allowed values when a value of the wrong type meets a flag that only takes true', () => {
+  const ctx = setupTest(z.strictObject({ topics: trueOnly() }));
+
+  expect(ctx.parse({ topics: 1 })).toStrictEqual({
+    isValid: false,
+    errors: 'data/topics must be boolean, data/topics must be equal to one of the allowed values',
+  });
+});
+
+test('it keeps the pattern and the constant of a field inside a branch of a oneOf', () => {
+  const branch = z.strictObject({ id: z.string().regex(/^k/u), kind: z.literal('a') });
+  const pick = z.xor([branch, z.string()]);
+  const ctx = setupTest(z.strictObject({ pick }));
+
+  expect(ctx.parse({ pick: { id: 'x', kind: 'b' } })).toStrictEqual({
+    isValid: false,
+    errors:
+      'data/pick/id must match pattern "^k", data/pick/kind must be equal to constant, ' +
+      'data/pick must be string, data/pick must match exactly one schema in oneOf',
+  });
+});
+
+test('it keeps the pattern and the constant of a field inside a branch of an anyOf', () => {
+  const branch = z.strictObject({ id: z.string().regex(/^k/u), kind: z.literal('a') });
+  const pick = z.union([branch, z.string()]);
+  const ctx = setupTest(z.strictObject({ pick }));
+
+  expect(ctx.parse({ pick: { id: 'x', kind: 'b' } })).toStrictEqual({
+    isValid: false,
+    errors:
+      'data/pick/id must match pattern "^k", data/pick/kind must be equal to constant, ' +
+      'data/pick must be string, data/pick must match a schema in anyOf',
+  });
+});
+
+test('it keeps the pattern of a field inside the one branch of an anyOf that an item could match', () => {
+  const branch = z.strictObject({ id: z.string().regex(/^k/u) });
+  const items = z.array(z.union([branch, z.number()]));
+  const ctx = setupTest(z.strictObject({ items }));
+
+  expect(ctx.parse({ items: [1, { id: 'x' }] })).toStrictEqual({
+    isValid: false,
+    errors: 'data/items/1/id must match pattern "^k"',
+  });
+});
+
+test('it keeps the constant of a field inside a nullable object', () => {
+  const pick = z.strictObject({ kind: z.literal('a') }).nullable();
+  const ctx = setupTest(z.strictObject({ pick }));
+
+  expect(ctx.parse({ pick: { kind: 'b' } })).toStrictEqual({
+    isValid: false,
+    errors: 'data/pick/kind must be equal to constant',
+  });
+});
+
+test.each([
+  { name: 'a whole number past the safe-integer bound', value: 9_007_199_254_740_992 },
+  { name: 'a negative whole number', value: -3 },
+  { name: 'a fraction', value: 1.5 },
+  { name: 'a text', value: '3' },
+])('it takes or refuses $name as the JSON Schema checker does', (row) => {
+  const ctx = setupTest(z.strictObject({ version: wholeNumber() }));
+
+  expect(ctx.parse({ version: row.value }).isValid).toBe(
+    ctx.checkJSON({ version: row.value }).isValid,
+  );
+});
+
+test.each([
+  { text: '2026-12-01T00:00:00Z' },
+  { text: '2026-12-01t00:00:00z' },
+  { text: '2026-12-01 00:00:00Z' },
+  { text: '2026-12-01T00:00:00+05' },
+  { text: '2026-12-01T00:00:00+0530' },
+  { text: '2026-12-01T00:00:00.25-02:00' },
+  { text: '2026-12-31T23:59:60Z' },
+  { text: '2026-12-01T00:00:00' },
+  { text: '2026-12-01' },
+  { text: '2026-13-01T00:00:00Z' },
+])('it takes or refuses the date-time $text as the JSON Schema checker does', (row) => {
+  const ctx = setupTest(z.strictObject({ since: dateTimeText() }));
+
+  expect(ctx.parse({ since: row.text }).isValid).toBe(ctx.checkJSON({ since: row.text }).isValid);
 });

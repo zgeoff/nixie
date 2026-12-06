@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildTarballURL } from '../package/build-tarball-url';
@@ -11,7 +11,7 @@ import { runPackageInstall } from './run-package-install';
 const packageOutput = z.strictObject({
   package: z.string().exactOptional(),
   files: z.array(z.string()).exactOptional(),
-  fileCount: z.int().exactOptional(),
+  fileCount: wholeNumber().exactOptional(),
   refused: z.string().exactOptional().describe('the code of the refusal'),
   message: z.string().exactOptional(),
 });

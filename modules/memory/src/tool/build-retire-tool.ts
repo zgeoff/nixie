@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   ToolCall,
   ToolContext,
@@ -19,14 +19,17 @@ import { changeOfMindGuidance } from './change-of-mind-guidance';
 
 const retireArguments = z.object({
   itemID: z.string(),
-  version: z.int(),
+  version: wholeNumber(),
   intentQuote: z.string().optional(),
 });
 
 const retireInput = z.strictObject({
   itemID: itemInputSchema.itemID,
   version: itemInputSchema.version,
-  intentQuote: boundedText({ minLength: 1, maxLength: 2000 })
+  intentQuote: z
+    .string()
+    .min(1)
+    .max(2000)
     .exactOptional()
     .describe(
       'The exact words that {{ owner.name }} typed in a recent message to drop the item ' +

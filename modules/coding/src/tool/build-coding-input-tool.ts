@@ -1,7 +1,7 @@
 import type { ModelView } from '@heynixie/actions';
 import { waitForActionOutcome } from '@heynixie/actions';
 import type { JSONObject } from '@heynixie/log/records';
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
@@ -54,7 +54,7 @@ export function buildCodingInputTool(
     description: descriptions[kind],
     input: z.strictObject({
       task: codingTaskInput,
-      text: boundedText({ minLength: 1, maxLength: maxTextLength }).describe(textNote),
+      text: z.string().min(1).max(maxTextLength).describe(textNote),
     }),
     output: z.looseObject({}),
     declaration: kind === 'steer' ? codingDeclarations.steerCall : codingDeclarations.messageCall,

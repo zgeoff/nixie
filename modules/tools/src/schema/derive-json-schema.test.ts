@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import { dateTimeText } from '../fields/date-time-text';
+import { wholeNumber } from '../fields/whole-number';
 import { deriveJSONSchema } from './derive-json-schema';
 
 test.each([
@@ -9,9 +11,14 @@ test.each([
     properties: { name: { type: ['string', 'null'], maxLength: 5 } },
   },
   {
-    name: 'an integer with no safe-integer bounds',
-    shape: { count: z.int().min(0) },
+    name: 'a whole number with no safe-integer bounds',
+    shape: { count: wholeNumber().min(0) },
     properties: { count: { type: 'integer', minimum: 0 } },
+  },
+  {
+    name: 'a date-time with its format and no pattern',
+    shape: { since: dateTimeText() },
+    properties: { since: { type: 'string', format: 'date-time' } },
   },
   {
     name: 'a map with no key type',

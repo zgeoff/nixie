@@ -2,7 +2,7 @@ import type { Clock } from '@heynixie/clock';
 import type { JSONObject, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { SecretFinder } from '@heynixie/secret-scan';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   DestinationResolution,
   ToolDefinition,
@@ -54,8 +54,7 @@ const webFetchInput = z.strictObject({
       "true fetches the page again in place of this session's stored copy. Pass it only " +
         'with url or link. Leave it out to take a copy from the last few minutes.',
     ),
-  part: z
-    .int()
+  part: wholeNumber()
     .min(1)
     .exactOptional()
     .describe(
@@ -73,21 +72,23 @@ const webFetchInput = z.strictObject({
 });
 
 const matchesSchema = z
-  .array(z.strictObject({ part: z.int(), snippet: z.string() }))
+  .array(z.strictObject({ part: wholeNumber(), snippet: z.string() }))
   .exactOptional();
 
 const webFetchOutput = z.strictObject({
   url: z.string(),
-  status: z.int().meta({ 'x-endorsed': true }),
+  status: wholeNumber().meta({ 'x-endorsed': true }),
   contentType: z.string().nullable(),
   page: z.string().nullable(),
-  part: z.int().meta({ 'x-endorsed': true }).nullable(),
-  parts: z.int().meta({ 'x-endorsed': true }),
+  part: wholeNumber().meta({ 'x-endorsed': true }).nullable(),
+  parts: wholeNumber().meta({ 'x-endorsed': true }),
   text: z.string().nullable(),
   isTruncated: z.boolean().meta({ 'x-endorsed': true }),
   blocked: z.string().nullable(),
   isCached: z.boolean().meta({ 'x-endorsed': true }),
-  image: z.strictObject({ mediaType: z.string(), width: z.int(), height: z.int() }).exactOptional(),
+  image: z
+    .strictObject({ mediaType: z.string(), width: wholeNumber(), height: wholeNumber() })
+    .exactOptional(),
   matches: matchesSchema,
 });
 

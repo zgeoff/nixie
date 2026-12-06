@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { preparePayCall } from '../pay/prepare-pay-call';
@@ -12,14 +12,18 @@ const inputSchema = z.strictObject({
   amount: z
     .strictObject({
       value: z.string().min(1).describe('A decimal string with no currency sign, such as 8.00.'),
-      currency: boundedText({ minLength: 3, maxLength: 3 }).describe(
-        'The ISO code of the page’s currency in capitals, such as EUR.',
-      ),
+      currency: z
+        .string()
+        .min(3)
+        .max(3)
+        .describe('The ISO code of the page’s currency in capitals, such as EUR.'),
     })
     .describe('The amount you expect the checkout to charge, in the page’s own currency.'),
-  item: boundedText({ minLength: 1, maxLength: 200 }).describe(
-    'What you buy, in a few words, such as one font licence.',
-  ),
+  item: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe('What you buy, in a few words, such as one font licence.'),
   card: z
     .string()
     .min(1)

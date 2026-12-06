@@ -1,7 +1,7 @@
 import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { JSONObject } from '@heynixie/log/records';
-import { boundedText, buildSchemaParser, defineTool } from '@heynixie/tools/definition';
+import { buildSchemaParser, defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readOpenRun } from '../run/read-open-run';
@@ -15,8 +15,8 @@ import type { ReportShape } from './types';
 
 // The tool has one input schema for every task, with no report shape in it, because the registry
 // holds one definition per tool name. The task's pinned shape checks the fields in the call.
-// the fields of a call hold JSON, which the registry's check of the input has passed
-const jsonFieldsSchema = z.record(z.string(), z.json());
+// the fields of a call hold JSON, which the input schema checks as it parses them
+const reportFields = z.record(z.string(), z.json());
 
 export function buildTaskReportTool(
   context: Pick<TasksContext, 'clock' | 'definitions' | 'log'>,
@@ -31,12 +31,17 @@ export function buildTaskReportTool(
       'they are true, and refuses fields from a task with no report shape. ' +
       'To send news and keep working, use task.message.',
     input: z.strictObject({
-      summary: boundedText({ minLength: 1, maxLength: 8000 }).describe(
-        'What you did and found, up to 8,000 characters, with the answer on the first ' +
-          'line, because lists show only that line.',
-      ),
+      summary: z
+        .string()
+        .min(1)
+        .max(8000)
+        .describe(
+          'What you did and found, up to 8,000 characters, with the answer on the first ' +
+            'line, because lists show only that line.',
+        ),
       fields: z
         .looseObject({})
+        .pipe(reportFields)
         .exactOptional()
         .describe(
           'The report fields your task declares, in its shape, up to 16,000 characters, ' +
@@ -71,7 +76,7 @@ export function buildTaskReportTool(
         return { status: 'error', message: reportCallRefusals.noRun };
       }
 
-      const fields = input.fields === undefined ? undefined : jsonFieldsSchema.parse(input.fields);
+      const fields = input.fields;
       const refusal = pickFieldsRefusal(run.opened.reportShape, fields);
 
       if (refusal !== null) {

@@ -1,4 +1,4 @@
-import { boundedText, choiceText, uniqueItems } from '@heynixie/tools/definition';
+import { choiceText, uniqueItems } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { CodingSettings } from '../types';
 import type { CodingStartInput } from './build-coding-start-schema';
@@ -11,14 +11,20 @@ const wakeSchema = uniqueItems(z.array(z.enum([...wakeEvents])))
 // The schema of the `coding.start` tool, as the model reads it.
 export function buildCodingStartInput(settings: CodingSettings): z.ZodType<CodingStartInput> {
   return z.strictObject({
-    name: boundedText({ minLength: 1, maxLength: 80 }).describe(
-      'A short name for the task, up to 80 characters, such as "Fix login bug".',
-    ),
-    brief: boundedText({ minLength: 1, maxLength: 8000 }).describe(
-      'With repo, everything the coding agent needs, up to 8,000 characters, because it ' +
-        'gets nothing else. With session, a note on the task for you, which the session ' +
-        'never gets.',
-    ),
+    name: z
+      .string()
+      .min(1)
+      .max(80)
+      .describe('A short name for the task, up to 80 characters, such as "Fix login bug".'),
+    brief: z
+      .string()
+      .min(1)
+      .max(8000)
+      .describe(
+        'With repo, everything the coding agent needs, up to 8,000 characters, because it ' +
+          'gets nothing else. With session, a note on the task for you, which the session ' +
+          'never gets.',
+      ),
     repo: z
       .strictObject({
         url: z

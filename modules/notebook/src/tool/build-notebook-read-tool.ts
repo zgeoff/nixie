@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildNoteHidden } from './build-note-hidden';
@@ -9,8 +9,8 @@ import { refuseNote } from './refuse-note';
 
 const outputSchema = z.strictObject({
   note: z.string().exactOptional(),
-  version: z.int().exactOptional(),
-  versionCount: z.int().exactOptional(),
+  version: wholeNumber().exactOptional(),
+  versionCount: wholeNumber().exactOptional(),
   title: z.string().exactOptional(),
   tags: z.array(z.string()).exactOptional(),
   isPrivate: z.boolean().exactOptional(),
@@ -18,14 +18,14 @@ const outputSchema = z.strictObject({
   retiredAt: z.string().nullable().exactOptional(),
   ownerOpenedAt: z.string().nullable().exactOptional(),
   body: z.string().exactOptional(),
-  part: z.int().exactOptional(),
-  parts: z.int().exactOptional(),
+  part: wholeNumber().exactOptional(),
+  parts: wholeNumber().exactOptional(),
   updatedAt: z.string().exactOptional(),
   readAt: z.string().nullable().exactOptional(),
   links: z.array(z.unknown()).exactOptional(),
   backlinks: z.array(z.unknown()).exactOptional(),
-  linkCount: z.int().exactOptional(),
-  backlinkCount: z.int().exactOptional(),
+  linkCount: wholeNumber().exactOptional(),
+  backlinkCount: wholeNumber().exactOptional(),
   matches: z.array(z.unknown()).exactOptional(),
   ...refusalOutput,
 });
@@ -43,13 +43,11 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
       'private note, ownerOpenedAt is when {{ owner.name }} last opened it, or null.',
     input: z.strictObject({
       note: noteIDInput,
-      version: z
-        .int()
+      version: wholeNumber()
         .min(1)
         .exactOptional()
         .describe('An older version to read, such as 2. Leave it out for the current version.'),
-      part: z
-        .int()
+      part: wholeNumber()
         .min(1)
         .exactOptional()
         .describe(

@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { codingDeclarations } from '../connector/coding-declarations';
@@ -42,8 +42,7 @@ export function buildCodingReadTool(
           'true to add the last 2,000 characters of the input that waits in the session. ' +
             'Leave it out to skip it.',
         ),
-      tail: z
-        .int()
+      tail: wholeNumber()
         .min(1)
         .max(5)
         .exactOptional()

@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import type { JSONObject } from '@heynixie/log/records';
 import { z } from 'zod';
+import { buildToolRegistry } from '../build-tool-registry';
 import { buildMockToolCall } from '../test-utils/build-mock-tool-call';
 import { buildMockToolContext } from '../test-utils/build-mock-tool-context';
 import { defineResolvedTool } from './define-resolved-tool';
@@ -52,7 +54,35 @@ function setupTest() {
     },
   });
 
-  return { tool, resolvedTool, seen, context: buildMockToolContext() };
+  const checked: unknown[] = [];
+
+  const countedInput = z.strictObject({
+    query: z.string().superRefine((query) => {
+      checked.push(query);
+    }),
+  });
+
+  const countedTool = defineTool({
+    name: 'notes.count',
+    description: 'Counts a note.',
+    execution: 'direct',
+    input: countedInput,
+    output,
+    declaration,
+    run: (call) => Promise.resolve({ status: 'ok', result: { text: call.input.query } }),
+  });
+
+  const registered = buildToolRegistry([countedTool], null).findTool('notes.count');
+
+  return {
+    tool,
+    resolvedTool,
+    seen,
+    checked,
+    countedTool,
+    checkCountedInput: (input: JSONObject) => registered?.parseInput(input),
+    context: buildMockToolContext(),
+  };
 }
 
 test('it runs the tool with the input that its schema parsed, defaults filled', async () => {
@@ -83,4 +113,25 @@ test('it runs a resolved tool with the input that its run input schema parsed', 
   await ctx.resolvedTool.run(buildMockToolCall({ input }), ctx.context);
 
   expect(ctx.seen).toStrictEqual([{ connections: { 'web.fetch': ['a1'] } }]);
+});
+
+test('it runs the refinements of its input schema once for an input that the registry checked', async () => {
+  const ctx = setupTest();
+  const input = { query: 'milk' };
+
+  ctx.checkCountedInput(input);
+
+  await ctx.countedTool.run(buildMockToolCall({ input }), ctx.context);
+
+  expect(ctx.checked).toStrictEqual(['milk']);
+});
+
+test('it parses again an input object that the registry did not check', async () => {
+  const ctx = setupTest();
+
+  ctx.checkCountedInput({ query: 'milk' });
+
+  await ctx.countedTool.run(buildMockToolCall({ input: { query: 'eggs' } }), ctx.context);
+
+  expect(ctx.checked).toStrictEqual(['milk', 'eggs']);
 });

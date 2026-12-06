@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { JSONObject, Log } from '@heynixie/log/records';
 import { periodOf } from '@heynixie/periods';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -12,8 +12,7 @@ import { probeSearchCallRoom, writeSearchCall } from './write-search-call';
 
 const searchInput = z.strictObject({
   query: z.string().min(1).describe('The words to search for, such as "tide times Brighton".'),
-  limit: z
-    .int()
+  limit: wholeNumber()
     .min(1)
     .max(25)
     .exactOptional()
@@ -39,7 +38,7 @@ const hitsSchema = z.array(
     title: z.string(),
     url: z.string(),
     snippet: z.string().nullable(),
-    date: z.iso.date().meta({ 'x-endorsed': true }).exactOptional(),
+    date: z.string().meta({ format: 'date', 'x-endorsed': true }).exactOptional(),
   }),
 );
 

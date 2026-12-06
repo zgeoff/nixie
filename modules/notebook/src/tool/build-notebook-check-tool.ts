@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { cutResultLists } from './cut-result-lists';
@@ -9,9 +9,9 @@ const outputSchema = z.strictObject({
   orphans: z.array(z.unknown()),
   dangling: z.array(z.unknown()),
   repeatedReasons: z.array(z.unknown()),
-  orphanCount: z.int(),
-  danglingCount: z.int(),
-  repeatedReasonCount: z.int(),
+  orphanCount: wholeNumber(),
+  danglingCount: wholeNumber(),
+  repeatedReasonCount: wholeNumber(),
 });
 
 export function buildNotebookCheckTool(readStore: () => NotebookToolStore): ToolDefinition {

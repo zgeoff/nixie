@@ -1,5 +1,5 @@
 import type { taskMessageResultSchema } from '@heynixie/contract';
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -23,9 +23,7 @@ const inputSchema = z.strictObject({
       'question or request when you need an answer, reply to answer a message, or ' +
         'progress, report or chat for news that needs no answer.',
     ),
-  body: boundedText({ minLength: 1, maxLength: 8000 }).describe(
-    'The message, up to 8,000 characters.',
-  ),
+  body: z.string().min(1).max(8000).describe('The message, up to 8,000 characters.'),
   replyTo: z
     .string()
     .exactOptional()
@@ -71,7 +69,7 @@ export function buildTaskMessageTool(
     output: z.strictObject({
       messageID: z.string(),
       woke: z.boolean(),
-      hop: z.int(),
+      hop: wholeNumber(),
       note: z.string().exactOptional(),
     }),
     declaration: {

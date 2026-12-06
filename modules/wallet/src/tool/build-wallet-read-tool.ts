@@ -1,6 +1,6 @@
 import { readBudgetStatuses } from '@heynixie/budgets';
 import type { BudgetsContext } from '@heynixie/budgets';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { formatAmount, formatUSD } from '../read/format-usd';
@@ -46,8 +46,7 @@ export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition 
       'purchases are left. To mark a repeating purchase as cancelled after you cancelled it on ' +
       'the merchant’s site, use wallet.cancel.',
     input: z.strictObject({
-      limit: z
-        .int()
+      limit: wholeNumber()
         .min(1)
         .max(50)
         .exactOptional()

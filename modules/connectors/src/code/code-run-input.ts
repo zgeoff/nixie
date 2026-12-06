@@ -1,4 +1,4 @@
-import { boundedText, uniqueItems } from '@heynixie/tools/definition';
+import { uniqueItems } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
 export const codeRunLanguages = ['python', 'javascript', 'typescript', 'bash'] as const;
@@ -16,7 +16,10 @@ export interface CodeRunInput {
   readonly skills: readonly string[];
 }
 
-const pathSchema = boundedText({ minLength: 1, maxLength: 200 })
+const pathSchema = z
+  .string()
+  .min(1)
+  .max(200)
   .regex(/^[A-Za-z0-9._/-]+$/u)
   .describe(
     'Where the file lands, relative to the work folder and outside out/, such as ' +
@@ -48,18 +51,21 @@ const skillsSchema = uniqueItems(z.array(z.string().min(1)).max(10))
       'such as ["invoice-format"]. Leave it out for none.',
   );
 
-// The input of code.run: the tool states it, and the call checks it again against the rules that a
-// schema cannot state.
+// The input of code.run.
 export const codeRunInput = z.strictObject({
   language: z
     .enum(codeRunLanguages)
     .describe(
       'The language of the program: python, javascript or typescript, which Bun runs, or bash.',
     ),
-  program: boundedText({ minLength: 1, maxLength: 100_000 }).describe(
-    'The program, up to 100,000 characters, which runs as one file in the work folder ' +
-      'and writes the files it returns under out/.',
-  ),
+  program: z
+    .string()
+    .min(1)
+    .max(100_000)
+    .describe(
+      'The program, up to 100,000 characters, which runs as one file in the work folder ' +
+        'and writes the files it returns under out/.',
+    ),
   files: z
     .array(fileInputSchema)
     .max(50)
@@ -87,30 +93,19 @@ export type CodeRunInputParse =
   | { readonly kind: 'ok'; readonly input: CodeRunInput }
   | { readonly kind: 'refused'; readonly message: string };
 
-// The input after the tool schema has passed it, checked against the path rules and the
-// distinctness rules that the schema cannot state.
-export function parseCodeRunInput(raw: unknown): CodeRunInputParse {
-  const parsed = codeRunInput.safeParse(raw);
-
-  if (!parsed.success) {
-    return { kind: 'refused', message: 'The code.run input is not valid.' };
-  }
-
-  const files = parsed.data.files ?? [];
-  const skills = parsed.data.skills ?? [];
+// The input that the tool schema passed, checked against the path rules that the schema cannot
+// state.
+export function collectCodeRunInput(input: z.infer<typeof codeRunInput>): CodeRunInputParse {
+  const files = input.files ?? [];
   const pathProblem = findPathProblem(files.map((file) => file.path));
 
   if (pathProblem !== null) {
     return { kind: 'refused', message: pathProblem };
   }
 
-  if (new Set(skills).size !== skills.length) {
-    return { kind: 'refused', message: 'A skill is listed twice.' };
-  }
-
   return {
     kind: 'ok',
-    input: { language: parsed.data.language, program: parsed.data.program, files, skills },
+    input: { language: input.language, program: input.program, files, skills: input.skills ?? [] },
   };
 }
 

@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import type { SandboxAdapter } from '@heynixie/sandbox';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { codeRunGrants } from './code-run-grants';
@@ -14,7 +14,7 @@ import { runCodeRun } from './run-code-run';
 
 const streamOutput = z.strictObject({
   text: z.string(),
-  bytes: z.int(),
+  bytes: wholeNumber(),
   isCut: z.boolean(),
   file: z.string().nullable(),
 });
@@ -23,14 +23,14 @@ const filesSchema = z.array(
   z.strictObject({
     file: z.string(),
     path: z.string(),
-    bytes: z.int(),
+    bytes: wholeNumber(),
     mediaType: z.string(),
     isShown: z.boolean(),
   }),
 );
 
 const codeRunOutput = z.strictObject({
-  exitCode: z.int().nullable(),
+  exitCode: wholeNumber().nullable(),
   stdout: streamOutput,
   stderr: streamOutput,
   files: filesSchema,

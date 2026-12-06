@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureOutcome } from '../call/build-failure-outcome';
@@ -58,13 +58,15 @@ export function buildCalendarListEventsTool(deps: GoogleDeps): ToolDefinition {
           'The end of the span, in RFC 3339 with an offset, such as ' +
             '2026-11-21T00:00:00+11:00.',
         ),
-      query: boundedText({ minLength: 1, maxLength: 500 })
+      query: z
+        .string()
+        .min(1)
+        .max(500)
         .exactOptional()
         .describe(
           'Words to look for in the events, such as "dentist". Leave it out for every event.',
         ),
-      limit: z
-        .int()
+      limit: wholeNumber()
         .min(1)
         .max(100)
         .exactOptional()

@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
@@ -47,19 +47,25 @@ export function buildCalendarChangeTool(deps: GoogleDeps, withGuests: boolean): 
         "ID and its link when it finishes within a few seconds, and the action's ID otherwise.",
     input: z.strictObject({
       event: eventInput,
-      title: boundedText({ maxLength: 1000 })
+      title: z
+        .string()
+        .max(1000)
         .nullable()
         .exactOptional()
         .describe('The new title, such as "Dentist". Leave it out to keep the title.'),
       start: z.string().nullable().exactOptional().describe(`${startNote} ${togetherNote}`),
       end: z.string().nullable().exactOptional().describe(`${endNote} ${togetherNote}`),
-      location: boundedText({ maxLength: 1000 })
+      location: z
+        .string()
+        .max(1000)
         .nullable()
         .exactOptional()
         .describe(
           'The new location, such as "12 High St", or "" to clear it. Leave it out to keep it.',
         ),
-      description: boundedText({ maxLength: 20_000 })
+      description: z
+        .string()
+        .max(20_000)
         .nullable()
         .exactOptional()
         .describe(

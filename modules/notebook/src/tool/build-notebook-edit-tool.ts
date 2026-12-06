@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildNoteHidden } from './build-note-hidden';
@@ -38,8 +38,7 @@ const changesSchema = z
 
 const inputSchema = z.strictObject({
   note: noteIDInput,
-  version: z
-    .int()
+  version: wholeNumber()
     .min(1)
     .exactOptional()
     .describe(
@@ -85,8 +84,8 @@ export function buildNotebookEditTool(readStore: () => NotebookToolStore): ToolD
     input: inputSchema,
     output: z.strictObject({
       note: z.string().exactOptional(),
-      version: z.int().exactOptional(),
-      currentVersion: z.int().exactOptional(),
+      version: wholeNumber().exactOptional(),
+      currentVersion: wholeNumber().exactOptional(),
       ...refusalOutput,
     }),
     declaration: {

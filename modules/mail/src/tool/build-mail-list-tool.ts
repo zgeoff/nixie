@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { mailDeclarations } from '../connector/mail-declarations';
@@ -43,8 +43,7 @@ export function buildMailListTool(context: MailContext): ToolDefinition {
         .boolean()
         .exactOptional()
         .describe('true for unread mail only. Leave it out for all mail.'),
-      limit: z
-        .int()
+      limit: wholeNumber()
         .min(1)
         .max(50)
         .exactOptional()

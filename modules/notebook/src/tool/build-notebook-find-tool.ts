@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { formatUTC } from '../note/format-utc';
@@ -26,7 +26,10 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
       'note written or edited a few seconds ago matches by words only until isMeaningPartial ' +
       'turns false. When next is not null, more notes are left.',
     input: z.strictObject({
-      query: boundedText({ minLength: 1, maxLength: 500 })
+      query: z
+        .string()
+        .min(1)
+        .max(500)
         .exactOptional()
         .describe(
           'What to look for, in words or in your own description, such as "flat deposit". A ' +

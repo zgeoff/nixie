@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { phoneDeclarations } from '../connector/phone-declarations';
@@ -38,8 +38,7 @@ export function buildPhoneListTool(context: PhoneContext): ToolDefinition {
           'One sender to list, as a whole number in E.164 form or a whole sender name, such ' +
             'as +61400000000. Leave it out for every sender.',
         ),
-      limit: z
-        .int()
+      limit: wholeNumber()
         .min(1)
         .max(50)
         .exactOptional()

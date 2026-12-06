@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolContext, ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -51,7 +51,10 @@ const editInput = z.strictObject({
       `${labelInputSchema.triggers.description} The list replaces the old one, so [] clears ` +
         'it. Leave it out to keep the old list.',
     ),
-  quote: boundedText({ minLength: 1, maxLength: 2000 })
+  quote: z
+    .string()
+    .min(1)
+    .max(2000)
     .exactOptional()
     .describe(
       'The exact words that {{ owner.name }} typed in one message to state the new text. ' +

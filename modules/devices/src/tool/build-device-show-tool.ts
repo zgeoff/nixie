@@ -1,5 +1,5 @@
 import { screenContentSchema } from '@heynixie/contract';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
@@ -15,8 +15,7 @@ import { writeShow } from './write-show';
 const showInput = z.strictObject({
   device: deviceInput,
   content: screenContentInput,
-  minutes: z
-    .int()
+  minutes: wholeNumber()
     .min(1)
     .max(1440)
     .exactOptional()

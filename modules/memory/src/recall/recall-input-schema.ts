@@ -1,8 +1,8 @@
-import { boundedText, trueOnly, uniqueItems } from '@heynixie/tools/definition';
+import { trueOnly, uniqueItems, wholeNumber } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
 // Long enough for a UUID.
-export const itemIDMaxLength = 64;
+const itemIDMaxLength = 64;
 
 const subjectsSchema = uniqueItems(
   z
@@ -25,7 +25,7 @@ export const recallInputSchema = z.strictObject({
         'itemIDs, topic and topics. Leave all 4 out to list every active item a page at a time.',
     ),
   itemIDs: z
-    .array(boundedText({ maxLength: itemIDMaxLength }))
+    .array(z.string().max(itemIDMaxLength))
     .max(100)
     .exactOptional()
     .describe(
@@ -50,13 +50,15 @@ export const recallInputSchema = z.strictObject({
       "The page before's next value, such as 40, to continue a list, a topic or topics. " +
         "Don't pass it with query or itemIDs.",
     ),
-  limit: z
-    .int()
+  limit: wholeNumber()
     .min(1)
     .max(100)
     .exactOptional()
     .describe('The most items a page returns, from 1 to 100. Leave it out for 20.'),
-  topic: boundedText({ minLength: 1, maxLength: 40 })
+  topic: z
+    .string()
+    .min(1)
+    .max(40)
     .exactOptional()
     .describe(
       'A topic, such as home or people/friends, to list the gist of every active, ' +

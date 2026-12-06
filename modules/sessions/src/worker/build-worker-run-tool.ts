@@ -1,7 +1,7 @@
 import type { WorkerRunLimits } from '@heynixie/models';
 import { buildModelChoiceSchema } from '@heynixie/tasks/runner';
 import type { TaskStartBounds } from '@heynixie/tasks/task';
-import { boundedText, defineTool, uniqueItems } from '@heynixie/tools/definition';
+import { defineTool, uniqueItems, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { WorkerRunFacts } from './plan-worker-run';
@@ -36,7 +36,7 @@ const skillsSchema = uniqueItems(z.array(z.string()).max(50))
 const outputSchema = z.strictObject({
   workerRunID: z.string(),
   answer: z.string(),
-  used: z.strictObject({ minutes: z.number(), turns: z.int(), tokens: z.int() }),
+  used: z.strictObject({ minutes: z.number(), turns: wholeNumber(), tokens: wholeNumber() }),
 });
 
 export function buildWorkerRunTool(options: WorkerRunToolOptions): ToolDefinition {
@@ -46,10 +46,14 @@ export function buildWorkerRunTool(options: WorkerRunToolOptions): ToolDefinitio
   );
 
   const base = z.strictObject({
-    question: boundedText({ minLength: 1, maxLength: 8000 }).describe(
-      'The question, with everything the worker needs to answer it, up to 8,000 ' +
-        'characters, because it sees nothing else.',
-    ),
+    question: z
+      .string()
+      .min(1)
+      .max(8000)
+      .describe(
+        'The question, with everything the worker needs to answer it, up to 8,000 ' +
+          'characters, because it sees nothing else.',
+      ),
     tools: toolsSchema,
     skills: skillsSchema,
   });

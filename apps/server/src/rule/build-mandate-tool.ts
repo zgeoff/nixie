@@ -4,7 +4,7 @@ import type { MandateRefusal, VaultGroupShortIDReader } from '@heynixie/definiti
 import { withWriteTransaction } from '@heynixie/log/records';
 import { listUncoveredMemoryWrites } from '@heynixie/policy/rules';
 import type { ProposalConfig, ProposalContext } from '@heynixie/proposals';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -48,7 +48,7 @@ export interface MandateToolOptions {
   readonly readVaultGroupShortIDs: VaultGroupShortIDReader;
 }
 
-const nestedItemSchema = z.strictObject({ rule: z.int(), uncovered: z.array(z.string()) });
+const nestedItemSchema = z.strictObject({ rule: wholeNumber(), uncovered: z.array(z.string()) });
 const memoryGapsSchema = z.array(nestedItemSchema);
 
 const outputSchema = z.strictObject({

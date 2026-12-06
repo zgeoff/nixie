@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
@@ -10,7 +10,10 @@ import { writeImageName } from './write-image-name';
 
 const nameInput = z.strictObject({
   image: imageIDInput,
-  name: boundedText({ minLength: 1, maxLength: 200 })
+  name: z
+    .string()
+    .min(1)
+    .max(200)
     .nullable()
     .describe(
       'The name to give the image, such as "cove, final", up to 200 characters. Pass ' +

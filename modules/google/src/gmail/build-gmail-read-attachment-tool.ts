@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureOutcome } from '../call/build-failure-outcome';
@@ -20,12 +20,14 @@ import type { GmailDeps } from './types';
 const outputSchema = z.strictObject({
   name: z.string(),
   type: z.string(),
-  bytes: z.int().meta({ 'x-endorsed': true }),
+  bytes: wholeNumber().meta({ 'x-endorsed': true }),
   text: z.string().nullable(),
-  part: z.int().meta({ 'x-endorsed': true }),
-  parts: z.int().meta({ 'x-endorsed': true }),
+  part: wholeNumber().meta({ 'x-endorsed': true }),
+  parts: wholeNumber().meta({ 'x-endorsed': true }),
   unsupported: z.boolean().meta({ 'x-endorsed': true }),
-  image: z.strictObject({ mediaType: z.string(), width: z.int(), height: z.int() }).exactOptional(),
+  image: z
+    .strictObject({ mediaType: z.string(), width: wholeNumber(), height: wholeNumber() })
+    .exactOptional(),
 });
 
 // gmail.read_attachment: reads one attachment of a message, live. A text type reads as text in
@@ -52,8 +54,7 @@ export function buildGmailReadAttachmentTool(deps: GmailDeps): ToolDefinition {
         .describe(
           'The ID of the attachment, as the attachments of gmail.read show it, such as 1.2.',
         ),
-      part: z
-        .int()
+      part: wholeNumber()
         .min(1)
         .exactOptional()
         .describe('The part of a text file to read, from 1. Leave it out for part 1.'),

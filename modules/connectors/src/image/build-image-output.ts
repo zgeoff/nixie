@@ -1,4 +1,5 @@
 import type { ContentSource } from '@heynixie/log/records';
+import { wholeNumber } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
 const resultParts = {
@@ -8,7 +9,7 @@ const resultParts = {
   model: { schema: z.string(), source: 'owner_data' },
   size: { schema: z.string(), source: 'owner_data' },
   isShown: { schema: z.boolean(), source: 'owner_data' },
-  roomLeft: { schema: z.int(), source: 'owner_data' },
+  roomLeft: { schema: wholeNumber(), source: 'owner_data' },
   name: { schema: z.string().nullable(), source: 'owner_data' },
   isPinned: { schema: z.boolean(), source: 'owner_data' },
   prompt: { schema: z.string().nullable(), source: 'untrusted' },

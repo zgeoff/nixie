@@ -1,6 +1,6 @@
 import { createShortID } from '@heynixie/db/database';
 import { actionProposalLapseMs } from '@heynixie/policy/action';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { DirectResult, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { CodeFilesTables } from '../code/code-files-tables';
@@ -57,8 +57,7 @@ function buildRunTool(options: ComputerToolOptions, state: ComputerState): ToolD
         .describe(
           'The bash command, with no input on stdin, such as "ls -la notes" or "python3 build.py".',
         ),
-      timeoutSeconds: z
-        .int()
+      timeoutSeconds: wholeNumber()
         .min(1)
         .max(300)
         .exactOptional()

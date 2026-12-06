@@ -1,4 +1,4 @@
-import { defineTool, uniqueItems } from '@heynixie/tools/definition';
+import { defineTool, uniqueItems, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildRefusal } from '../note/note-refusal';
@@ -14,8 +14,7 @@ import { refuseNote } from './refuse-note';
 
 const inputSchema = z.strictObject({
   from: noteIDInput,
-  hops: z
-    .int()
+  hops: wholeNumber()
     .min(1)
     .max(3)
     .exactOptional()

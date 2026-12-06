@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
@@ -14,8 +14,8 @@ const errorsSchema = z
 
 const outputSchema = z.strictObject({
   device: z.string().exactOptional(),
-  width: z.int().nullable().exactOptional(),
-  height: z.int().nullable().exactOptional(),
+  width: wholeNumber().nullable().exactOptional(),
+  height: wholeNumber().nullable().exactOptional(),
   pixelRatio: z.number().nullable().exactOptional(),
   errors: errorsSchema,
   picture: z.enum(['shown', 'unavailable']).exactOptional(),

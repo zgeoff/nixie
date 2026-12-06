@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ItemIDStore } from '../../types';
@@ -33,7 +33,7 @@ export function buildMomentLinkTool(
         .exactOptional()
         .describe('true removes the link. Leave it out to add it.'),
     }),
-    output: z.strictObject({ momentID: z.string(), version: z.int() }),
+    output: z.strictObject({ momentID: z.string(), version: wholeNumber() }),
     declaration: {
       effects: ['note'],
       destinations: [],

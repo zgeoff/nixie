@@ -20,7 +20,7 @@ export function defineResolvedTool<
 
       return parsed.success
         ? definition.run({ ...call, input: parsed.data }, context)
-        : Promise.resolve(buildInvalidInputOutcome(runInput, call.input));
+        : Promise.resolve(buildInvalidInputOutcome(runInput, parsed.error.issues, call.input));
     },
   };
 }

@@ -715,7 +715,7 @@ test("it endorses only a hit's date, and gives the model no cost", async () => {
           title: { type: 'string' },
           url: { type: 'string' },
           snippet: { type: ['string', 'null'] },
-          date: { type: 'string', format: 'date', pattern: expect.any(String), 'x-endorsed': true },
+          date: { type: 'string', format: 'date', 'x-endorsed': true },
         },
         required: ['link', 'title', 'url', 'snippet'],
         additionalProperties: false,

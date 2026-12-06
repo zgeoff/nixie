@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildHiddenUUIDs } from '../../utils/build-hidden-uuids';
@@ -29,7 +29,7 @@ export function buildMomentKeepTool(
     }),
     output: z.strictObject({
       momentID: z.string(),
-      keptThisWeek: z.int(),
+      keptThisWeek: wholeNumber(),
       reflection: z.enum(['pending']),
     }),
     declaration: {

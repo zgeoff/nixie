@@ -1,4 +1,4 @@
-import { boundedText, uniqueItems } from '@heynixie/tools/definition';
+import { uniqueItems, wholeNumber } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { reportShapeKeywords } from '../report/check-report-shape';
 import type { TaskStartBounds } from '../types';
@@ -47,14 +47,20 @@ export function buildSandboxStartInput(bounds: TaskStartBounds): z.ZodType<Sandb
       .literal('sandbox')
       .exactOptional()
       .describe('The runner of the task, which has one value here. Leave it out.'),
-    name: boundedText({ minLength: 1, maxLength: 80 }).describe(
-      'A short name for the task, up to 80 characters, such as "Garden plan".',
-    ),
-    brief: boundedText({ minLength: 1, maxLength: 8000 }).describe(
-      'Everything the task needs to do the work, up to 8,000 characters, because it sees ' +
-        'only its brief and the messages it gets. Put the goal and what to report on the ' +
-        'first line, because task.list shows only that line.',
-    ),
+    name: z
+      .string()
+      .min(1)
+      .max(80)
+      .describe('A short name for the task, up to 80 characters, such as "Garden plan".'),
+    brief: z
+      .string()
+      .min(1)
+      .max(8000)
+      .describe(
+        'Everything the task needs to do the work, up to 8,000 characters, because it sees ' +
+          'only its brief and the messages it gets. Put the goal and what to report on the ' +
+          'first line, because task.list shows only that line.',
+      ),
     persona: z
       .enum(['default', 'none'])
       .exactOptional()
@@ -96,8 +102,7 @@ export function buildSandboxStartInput(bounds: TaskStartBounds): z.ZodType<Sandb
       ),
     limits: z
       .strictObject({
-        turns: z
-          .int()
+        turns: wholeNumber()
           .min(1)
           .exactOptional()
           .describe('The most turns the task may take, such as 20.'),

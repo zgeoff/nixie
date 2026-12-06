@@ -74,8 +74,11 @@ function buildRegisteredTool(
 
     return {
       definition: textValues === null ? derived : fillToolText(derived, textValues),
-      parseInput: buildZodParser(written.input, input),
-      parseOutput: buildZodParser(written.output, output),
+      parseInput: buildZodParser(
+        written.parseRawInput ?? ((value) => written.input.safeParse(value)),
+        input,
+      ),
+      parseOutput: buildZodParser((value) => written.output.safeParse(value), output),
     };
   }
 

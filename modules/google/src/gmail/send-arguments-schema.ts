@@ -1,4 +1,3 @@
-import { boundedText } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { connectionInput } from '../call/connection-input';
 import { pickReplyExpiry } from './pick-reply-expiry';
@@ -84,10 +83,14 @@ const bodyProperties = {
       'How long a reply in this thread wakes you, from 1m to 3650d, such as 2d, or off ' +
         'for none. Leave it out for the length the deployment sets.',
     ),
-  text: boundedText({ minLength: 1, maxLength: maxBodyChars }).describe(
-    'The plain text of the mail, up to 100,000 characters.',
-  ),
-  html: boundedText({ maxLength: maxBodyChars })
+  text: z
+    .string()
+    .min(1)
+    .max(maxBodyChars)
+    .describe('The plain text of the mail, up to 100,000 characters.'),
+  html: z
+    .string()
+    .max(maxBodyChars)
     .nullable()
     .exactOptional()
     .describe(
@@ -125,9 +128,11 @@ const newMailProperties = {
     'The addresses to copy without the others seeing them, as bare addresses. Leave it out ' +
       'for none.',
   ).exactOptional(),
-  subject: boundedText({ minLength: 1, maxLength: maxSubjectChars }).describe(
-    'The subject line, up to 989 characters, such as "Saturday plans".',
-  ),
+  subject: z
+    .string()
+    .min(1)
+    .max(maxSubjectChars)
+    .describe('The subject line, up to 989 characters, such as "Saturday plans".'),
 };
 
 // What the user wrote on the card: each part is null when the user left it as it was, and the

@@ -1,12 +1,12 @@
 import type { PlaceContext } from '@heynixie/policy/place';
 import { collectPlacesList, placeKeyKinds, readPlaces, trustLevels } from '@heynixie/policy/place';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { trustLevelNote } from './trust-level-note';
 
 const outputSchema = z.strictObject({
-  total: z.int(),
+  total: wholeNumber(),
   places: z.array(z.looseObject({})),
   nextAfter: z.string().exactOptional(),
 });
@@ -52,8 +52,7 @@ export function buildPlacesListTool(readContext: () => PlaceContext): ToolDefini
         .describe(
           'true to add who added each place and when it was last used. Leave it out to skip them.',
         ),
-      limit: z
-        .int()
+      limit: wholeNumber()
         .min(1)
         .max(200)
         .exactOptional()

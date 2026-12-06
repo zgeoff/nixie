@@ -5,7 +5,7 @@ import { renderMemoryLine } from '@heynixie/sessions/memory';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolCall, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
-import { z } from 'zod';
+import type { z } from 'zod';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
 import type { MomentLink } from '../moment/read-moment-links';
 import type { MomentStore } from '../moment/store/build-moment-store';
@@ -23,7 +23,7 @@ import type { MemoryUsage } from '../usage/types';
 import { buildHiddenUUIDs } from '../utils/build-hidden-uuids';
 import { readItemIDs } from '../utils/item/read-item-ids';
 import { makeInputRecorder } from '../utils/make-input-recorder';
-import { itemIDMaxLength, recallInputSchema } from './recall-input-schema';
+import { recallInputSchema } from './recall-input-schema';
 import { recallLimits } from './recall-limits';
 import { recallOutputSchema } from './recall-output-schema';
 import { runTopicCall } from './run-topic-call';
@@ -82,35 +82,20 @@ export function buildRecallTool(
   });
 }
 
+type RecallInput = z.infer<typeof recallInputSchema>;
+
 interface RecallCall {
-  readonly call: ToolCall;
+  readonly call: ToolCall<RecallInput>;
   readonly thread: string;
   readonly callSequence: number;
 }
-
-const recallArguments = z.object({
-  query: z.string().optional(),
-  itemIDs: z.array(z.string().max(itemIDMaxLength)).optional(),
-  includeRetired: z.boolean().optional(),
-  includeHistory: z.boolean().optional(),
-  after: z.string().optional(),
-  limit: z.int().optional(),
-  topic: z.string().min(1).max(40).optional(),
-  topics: z.literal(true).optional(),
-  subjects: z
-    .array(z.enum(['owner', 'self', 'shared']))
-    .min(1)
-    .max(3)
-    .refine((subjects) => new Set(subjects).size === subjects.length)
-    .optional(),
-});
 
 async function runRecallCall(
   memory: RecallDependencies,
   options: RecallLineOptions,
   recall: RecallCall,
 ): Promise<ToolOutcome> {
-  const input = recallArguments.parse(recall.call.input);
+  const input = recall.call.input;
   const refusal = pickRefusal(input);
 
   if (refusal !== null) {
@@ -175,8 +160,6 @@ async function runRecallCall(
     ...buildHiddenUUIDs(collectRecallUUIDs(result, fitted.links)),
   };
 }
-
-type RecallInput = z.infer<typeof recallArguments>;
 
 function pickRefusal(input: RecallInput): string | null {
   const kinds = [input.query, input.itemIDs, input.topic, input.topics].filter(

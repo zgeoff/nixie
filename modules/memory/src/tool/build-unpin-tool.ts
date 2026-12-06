@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   ToolCall,
   ToolContext,
@@ -16,7 +16,7 @@ import { runWriteCall } from '../write/run-write-call';
 const unpinOutput = z.strictObject({
   status: z.enum(['applied']),
   itemID: z.string(),
-  version: z.int(),
+  version: wholeNumber(),
 });
 
 const unpinInput = z.strictObject({ itemID: itemInputSchema.itemID });

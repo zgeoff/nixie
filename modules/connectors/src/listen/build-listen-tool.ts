@@ -3,7 +3,7 @@ import { CredentialRefusalError } from '@heynixie/egress/credential';
 import type { Log } from '@heynixie/log/records';
 import type { OwnerAudio } from '@heynixie/tasks/inbox';
 import { readOwnerAudio, readOwnerAudioLength } from '@heynixie/tasks/inbox';
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { AudioListener } from '../types';
@@ -18,8 +18,7 @@ const listenInput = z.strictObject({
         .string()
         .regex(/^#?[1-9][0-9]{0,14}$/u)
         .describe('The eventID of the message that holds the file, such as 1042.'),
-      number: z
-        .int()
+      number: wholeNumber()
         .min(1)
         .max(100)
         .describe('The n of the file in that message, from its <dropped-audio> marker.'),
@@ -28,11 +27,15 @@ const listenInput = z.strictObject({
       'The audio file to listen to, named as log.read_image names an image: the eventID ' +
         'of the message that holds it and the n of its <dropped-audio> marker.',
     ),
-  question: boundedText({ minLength: 1, maxLength: 2000 }).describe(
-    'What you want to know about the sound, such as what the vocal does in the ' +
-      'chorus. Ask one question for each call. The listener has no memory, so a ' +
-      'follow-up repeats what it builds on.',
-  ),
+  question: z
+    .string()
+    .min(1)
+    .max(2000)
+    .describe(
+      'What you want to know about the sound, such as what the vocal does in the ' +
+        'chorus. Ask one question for each call. The listener has no memory, so a ' +
+        'follow-up repeats what it builds on.',
+    ),
   from: z
     .string()
     .regex(new RegExp(clockPattern, 'u'))
@@ -55,14 +58,14 @@ const listenOutput = z.strictObject({
   answer: z.string(),
   audio: z.strictObject({
     eventID: z.string(),
-    number: z.int(),
-    durationSeconds: z.int(),
+    number: wholeNumber(),
+    durationSeconds: wholeNumber(),
     mediaType: z.string(),
   }),
 });
 
 const listenArguments = z.object({
-  audio: z.object({ eventID: z.string(), number: z.int() }),
+  audio: z.object({ eventID: z.string(), number: wholeNumber() }),
   question: z.string(),
   from: z.string().optional(),
   to: z.string().optional(),

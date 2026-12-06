@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildNoteHidden } from './build-note-hidden';
@@ -31,7 +31,10 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
       from: noteIDInput.describe('The ID of the note the link starts from, such as k3v9q2m7xa.'),
       to: linkTargetInput,
       type: linkTypeInput,
-      reason: boundedText({ minLength: 1, maxLength: 200 })
+      reason: z
+        .string()
+        .min(1)
+        .max(200)
         .regex(oneLineRegex)
         .exactOptional()
         .describe(

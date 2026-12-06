@@ -34,15 +34,11 @@ export function deriveJSONSchema(schema: ToolSchema, io: 'input' | 'output'): Js
   return derived;
 }
 
-// Zod writes keywords that say what the schema already says: the bounds of a safe integer, the
-// string type of every object key, an open object's empty properties and the items of an array of
+// Zod writes keywords that say what the schema already says: the string type of
+// every object key, an open object's empty properties and the items of an array of
 // anything. The model reads the schema, so each one stays out.
 function trimDerivedKeywords(node: Record<string, unknown>): void {
   mergeNullableBranch(node);
-
-  if (node['type'] === 'integer') {
-    trimSafeBounds(node);
-  }
 
   const names = node['propertyNames'];
 
@@ -104,16 +100,6 @@ function isNullBranch(branch: unknown): boolean {
     Object.keys(branch).join(',') === 'type' &&
     Reflect.get(branch, 'type') === 'null'
   );
-}
-
-function trimSafeBounds(node: Record<string, unknown>): void {
-  if (node['minimum'] === Number.MIN_SAFE_INTEGER) {
-    delete node['minimum'];
-  }
-
-  if (node['maximum'] === Number.MAX_SAFE_INTEGER) {
-    delete node['maximum'];
-  }
 }
 
 function isEmptyObject(value: unknown): boolean {

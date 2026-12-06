@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { DestinationResolution, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { mailDeclarations } from '../connector/mail-declarations';
@@ -36,9 +36,11 @@ const filesSchema = z
       'that mail.save_attachment or code.run made: ["f7k2m9p4qa"]. Leave it out for none.',
   );
 
-const textSchema = boundedText({ minLength: 1, maxLength: maxTextLength }).describe(
-  'The plain text of the mail, up to 100,000 characters.',
-);
+const textSchema = z
+  .string()
+  .min(1)
+  .max(maxTextLength)
+  .describe('The plain text of the mail, up to 100,000 characters.');
 
 const addressSchema = z.string().regex(new RegExp(mailAddressPattern, 'u'));
 
@@ -63,9 +65,11 @@ export function buildMailSendTool(context: MailContext, kind: MailSendKind): Too
         'Up to 20 addresses to send to, in ASCII, with a non-ASCII domain written ' +
           'as punycode, such as ["sam@example.org"].',
       ),
-    subject: boundedText({ minLength: 1, maxLength: 998 }).describe(
-      'The subject, up to 998 characters, such as "Saturday at 10".',
-    ),
+    subject: z
+      .string()
+      .min(1)
+      .max(998)
+      .describe('The subject, up to 998 characters, such as "Saturday at 10".'),
     text: textSchema,
     files: filesSchema,
     replyWake: replyWakeSchema,

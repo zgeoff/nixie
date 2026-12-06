@@ -1,6 +1,6 @@
 import type { Log } from '@heynixie/log/records';
 import { readOwnerImage } from '@heynixie/tasks/inbox';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
@@ -11,8 +11,7 @@ const logReadImageInput = z.strictObject({
     .describe(
       'The eventID of the message that holds the image, as log.read shows it, such as 4182.',
     ),
-  number: z
-    .int()
+  number: wholeNumber()
     .min(1)
     .max(100)
     .describe(
@@ -23,7 +22,7 @@ const logReadImageInput = z.strictObject({
 
 const logReadImageOutput = z.strictObject({
   eventID: z.string(),
-  number: z.int(),
+  number: wholeNumber(),
   mediaType: z.string(),
 });
 

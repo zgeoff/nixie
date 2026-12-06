@@ -1,6 +1,7 @@
-export { boundedText } from '../../fields/bounded-text';
 export { propertyCount } from '../../fields/property-count';
 export { choiceText } from '../../fields/choice-text';
+export { dateTimeText } from '../../fields/date-time-text';
+export { wholeNumber } from '../../fields/whole-number';
 export { forbidKeys, requireKeys } from '../../fields/require-keys';
 export { trueOnly } from '../../fields/true-only';
 export { uniqueItems } from '../../fields/unique-items';

@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
@@ -32,14 +32,20 @@ export function buildDriveChangeTool(deps: GoogleDeps): ToolDefinition {
       "ID and its link when it finishes within a few seconds, and the action's ID otherwise.",
     input: z.strictObject({
       file: fileInput,
-      name: boundedText({ minLength: 1, maxLength: 255 })
+      name: z
+        .string()
+        .min(1)
+        .max(255)
         .nullable()
         .exactOptional()
         .describe('A new name for the file, such as "Trip plan". Leave it out to keep the name.'),
-      text: boundedText({ maxLength: 1_000_000 }).describe(
-        'The whole new content, up to 1,000,000 characters: Markdown for a Google Doc, ' +
-          'and plain text for a text file.',
-      ),
+      text: z
+        .string()
+        .max(1_000_000)
+        .describe(
+          'The whole new content, up to 1,000,000 characters: Markdown for a Google Doc, ' +
+            'and plain text for a text file.',
+        ),
       connection: connectionInput.exactOptional(),
     }),
     output: z.strictObject({ file: z.string(), link: z.string().nullable() }),

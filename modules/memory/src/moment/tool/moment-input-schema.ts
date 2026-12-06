@@ -1,4 +1,4 @@
-import { boundedText } from '@heynixie/tools/definition';
+import { wholeNumber } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
 const eventIDPattern = '^[0-9]{1,15}$';
@@ -7,8 +7,7 @@ const momentID = z
   .string()
   .describe('The ID of the moment, as moment.find or moment.keep shows it, such as m5t7c3j9qa.');
 
-const version = z
-  .int()
+const version = wholeNumber()
   .min(1)
   .describe(
     'The version you read with moment.read or moment.find, such as 2. The call fails ' +
@@ -30,8 +29,10 @@ const lastEventID = z
     'The eventID of the last record of the stretch, no earlier than the first, such as 4190.',
   );
 
-const title = boundedText({ minLength: 1, maxLength: 120 }).describe(
-  'A short title, up to 120 characters, such as "Agreed the budget for the trip".',
-);
+const title = z
+  .string()
+  .min(1)
+  .max(120)
+  .describe('A short title, up to 120 characters, such as "Agreed the budget for the trip".');
 
 export const momentInputSchema = { momentID, version, firstEventID, lastEventID, title };

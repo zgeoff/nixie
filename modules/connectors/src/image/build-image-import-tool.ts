@@ -1,6 +1,6 @@
 import { createShortID } from '@heynixie/db/database';
 import { readOwnerImage } from '@heynixie/tasks/inbox';
-import { ToolResultRefusedError, defineTool } from '@heynixie/tools/definition';
+import { ToolResultRefusedError, defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   DirectResult,
   ToolDefinition,
@@ -40,8 +40,7 @@ const importInput = z.strictObject({
         .describe(
           'The eventID of the message that holds the photo, as its stamp or log.read shows it, such as 4182.',
         ),
-      number: z
-        .int()
+      number: wholeNumber()
         .min(1)
         .max(100)
         .describe(
@@ -91,14 +90,9 @@ interface ImportedBytes {
   readonly sourceSequence: number;
 }
 
-const importArguments = z.object({
-  file: z.string().optional(),
-  photo: z.object({ eventID: z.string(), number: z.int() }).optional(),
-});
-
 async function readImportedBytes(
   options: ImageToolOptions,
-  input: z.infer<typeof importArguments>,
+  input: z.output<typeof importInput>,
   run: ToolRun,
 ): Promise<ImportedBytes | { readonly refusal: DirectResult }> {
   if (input.photo !== undefined) {

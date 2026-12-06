@@ -1,6 +1,6 @@
 import type { JSONObject } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
-import { defineTool } from '@heynixie/tools/definition';
+import { dateTimeText, defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { z } from 'zod';
@@ -51,7 +51,7 @@ const nestedItemSchema = z.strictObject({
     .describe('the declared fields the report lacks; with run only'),
   cause: z.string().exactOptional().describe('the stored cause of the end; with run only'),
   reason: z.string().exactOptional().describe('why a failed run failed; with run only'),
-  steps: z.int().exactOptional().describe('the steps the run took; with run only'),
+  steps: wholeNumber().exactOptional().describe('the steps the run took; with run only'),
   turns: z.number().exactOptional().describe('with run only'),
 });
 
@@ -93,8 +93,7 @@ export function buildTasksRunsTool(
         .enum(['done', 'closed', 'failed'])
         .exactOptional()
         .describe('One outcome to list: done, closed or failed. Leave it out for every outcome.'),
-      since: z.iso
-        .datetime({ offset: true })
+      since: dateTimeText()
         .exactOptional()
         .describe(
           'List only runs that ended at or after this ISO 8601 time, with an offset or Z, ' +

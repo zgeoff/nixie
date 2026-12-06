@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { accountInputSchema } from './account-input-schema';
@@ -20,8 +20,7 @@ const inputSchema = z.strictObject({
   submit: accountInputSchema.submit,
   passwordRules: z
     .strictObject({
-      maxLength: z
-        .int()
+      maxLength: wholeNumber()
         .exactOptional()
         .describe('The longest password the site takes, from 8 to 64.'),
       symbols: z
@@ -39,8 +38,8 @@ const outputSchema = z.strictObject({
   tab: z.string().exactOptional(),
   url: z.string().exactOptional(),
   fields: z.array(z.string()).exactOptional(),
-  part: z.int().exactOptional(),
-  parts: z.int().exactOptional(),
+  part: wholeNumber().exactOptional(),
+  parts: wholeNumber().exactOptional(),
   text: z.string().exactOptional(),
   message: z.string().exactOptional(),
   report: z.looseObject({}).exactOptional(),

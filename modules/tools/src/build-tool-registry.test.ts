@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { buildToolRegistry } from './build-tool-registry';
+import { wholeNumber } from './fields/whole-number';
 import { buildMockJsonToolDefinition } from './test-utils/build-mock-json-tool-definition';
 import { buildMockToolDefinition } from './test-utils/build-mock-tool-definition';
 import { testToolTextValues } from './test-utils/test-tool-text-values';
@@ -284,7 +285,7 @@ test('it keeps its own tool when a source holds the same name', () => {
 
 test('it derives the JSON Schema of a tool from its Zod schemas and fills the owner into the text', () => {
   const query = z.string().describe("{{ owner.name }}'s search words");
-  const limit = z.int().min(1).exactOptional();
+  const limit = wholeNumber().min(1).exactOptional();
   const input = z.strictObject({ query, limit });
   const tool = buildMockToolDefinition({ name: 'notes_read', input });
 

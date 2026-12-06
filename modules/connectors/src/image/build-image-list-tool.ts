@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { sql } from 'kysely';
 import { z } from 'zod';
@@ -27,8 +27,7 @@ const listInput = z.strictObject({
       'The ID of an image, such as k3v9q2m7xa, to list only the edits made from it. ' +
         'Leave it out to list every image.',
     ),
-  limit: z
-    .int()
+  limit: wholeNumber()
     .min(1)
     .max(50)
     .exactOptional()

@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ComputerToolOptions } from '../computer-tool-options';
@@ -19,9 +19,13 @@ export const handoverToolNames = [
 const maxReasonChars = 500;
 
 const inputSchema = z.strictObject({
-  reason: boundedText({ minLength: 1, maxLength: maxReasonChars }).describe(
-    `What they will find and why it needs them, up to ${String(maxReasonChars)} characters, such as "itch.io asks for a CAPTCHA".`,
-  ),
+  reason: z
+    .string()
+    .min(1)
+    .max(maxReasonChars)
+    .describe(
+      `What they will find and why it needs them, up to ${String(maxReasonChars)} characters, such as "itch.io asks for a CAPTCHA".`,
+    ),
 });
 
 function buildHandoverTool(options: ComputerToolOptions): ToolDefinition {

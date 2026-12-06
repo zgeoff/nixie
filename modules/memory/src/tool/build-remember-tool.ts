@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolContext, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { GatedRememberRequest, ModelWriteStore } from '../gate/gate-context';
@@ -34,7 +34,10 @@ const rememberInput = z.strictObject({
   triggers: labelInputSchema.triggers
     .exactOptional()
     .describe(`${labelInputSchema.triggers.description} Leave it out for none.`),
-  quote: boundedText({ minLength: 1, maxLength: 2000 })
+  quote: z
+    .string()
+    .min(1)
+    .max(2000)
     .exactOptional()
     .describe(
       'The exact words that {{ owner.name }} typed in one message to state the fact. ' +
@@ -56,8 +59,7 @@ const rememberInput = z.strictObject({
         .describe(
           'The eventID of the message that holds the image, as its stamp shows it, such as 4182.',
         ),
-      number: z
-        .int()
+      number: wholeNumber()
         .min(1)
         .max(100)
         .describe(
@@ -90,7 +92,7 @@ const rememberArguments = z.object({
   quote: z.string().optional(),
   eventID: z.string().optional(),
   subject: z.enum(['owner', 'self', 'shared']).optional(),
-  image: z.object({ eventID: z.string(), number: z.int() }).optional(),
+  image: z.object({ eventID: z.string(), number: wholeNumber() }).optional(),
   until: z.string().optional(),
 });
 

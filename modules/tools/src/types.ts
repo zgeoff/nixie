@@ -247,6 +247,11 @@ export interface ToolDefinition extends ToolFields {
   readonly input: ToolSchema;
   readonly output: ToolSchema;
   readonly run: ToolRunner;
+
+  // Parses a raw input with the `input` schema, and gives the same result again for the same input
+  // object, so the registry's check and the run's parse of one call run the schema once. `defineTool`
+  // sets it. The registry parses with the schema itself when it is absent.
+  readonly parseRawInput?: (value: unknown) => z.ZodSafeParseResult<unknown>;
 }
 
 // A definition that `defineTool` takes: `run` reads the input that the `input` schema parses, or

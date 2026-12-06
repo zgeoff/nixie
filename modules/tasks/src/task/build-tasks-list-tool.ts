@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { z } from 'zod';
@@ -14,15 +14,9 @@ import { readTaskDirectory } from './read-task-directory';
 import type { ListedTask } from './read-task-list';
 import { readTaskList } from './read-task-list';
 
-const listArguments = z.object({
-  state: z.enum(['active', 'waiting', 'done', 'all']).optional(),
-  limit: z.int().min(1).max(200).optional(),
-  cursor: z.string().optional(),
-  taskID: z.string().optional(),
-  runner: z.string().optional(),
-});
+const taskListFilter = z.enum(['active', 'waiting', 'done', 'all']);
 
-type TaskListFilter = NonNullable<z.infer<typeof listArguments>['state']>;
+type TaskListFilter = z.infer<typeof taskListFilter>;
 
 const listedStates: Readonly<Record<TaskListFilter, readonly ListedTaskState[]>> = {
   active: ['ready', 'running'],
@@ -97,15 +91,13 @@ export function buildTasksListTool(
       'When nextCursor is present, more tasks are left. A task that changes between pages ' +
       'moves to the top, so start again with no cursor for a fresh view.',
     input: z.strictObject({
-      state: z
-        .enum(['active', 'waiting', 'done', 'all'])
+      state: taskListFilter
         .exactOptional()
         .describe(
           'active for tasks at work, waiting for waiting, idle, asleep, paused and stopped ' +
             'tasks, done for finished, failed and closed ones, or all. Leave it out for all.',
         ),
-      limit: z
-        .int()
+      limit: wholeNumber()
         .min(1)
         .max(200)
         .exactOptional()

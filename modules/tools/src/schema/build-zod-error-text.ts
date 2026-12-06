@@ -8,7 +8,7 @@ import { formatOverLimit } from './format-over-limit';
 
 type Issue = z.core.$ZodIssue;
 
-interface ErrorContext {
+interface ErrorInput {
   readonly value: unknown;
   readonly schema: JsonSchema;
   readonly names: ReadonlySet<string>;
@@ -17,8 +17,20 @@ interface ErrorContext {
 // The text of a failed check that the model reads: one entry per issue, each the path of the value
 // and the rule it broke. The text holds no key and no value that the call sent, so the model reads
 // only the rule.
-export function buildZodErrorText(issues: readonly Issue[], context: ErrorContext): string {
+export function buildZodErrorText(issues: readonly Issue[], input: ErrorInput): string {
+  const context = { ...input, scope: 0 };
+
   return issues.flatMap((issue) => formatIssue(issue, [], context)).join(', ');
+}
+
+interface ErrorContext {
+  readonly value: unknown;
+
+  // the schema that governs the value at `scope`, which is the whole schema until a union branch
+  // narrows it
+  readonly schema: JsonSchema;
+  readonly scope: number;
+  readonly names: ReadonlySet<string>;
 }
 
 function formatIssue(
@@ -49,16 +61,22 @@ function formatIssue(
     return formatKeyChoice(issue, path, context);
   }
 
-  const schema = findSchemaAt(context.schema, path) ?? {};
+  const schema = findSchemaAt(context.schema, path.slice(context.scope)) ?? {};
   const where = formatErrorPath(path, context.names);
 
   // a value of the wrong type fails an enum or a constant too, and the text names both rules
-  const misfit =
-    issue.code === 'invalid_value' && !hasDeclaredType(schema, findValue(context.value, path))
-      ? [`${where} must be ${formatTypes('', schema)}`]
-      : [];
+  if (issue.code === 'invalid_value' && !hasDeclaredType(schema, findValue(context.value, path))) {
+    return [
+      `${where} must be ${formatTypes('', schema)}`,
+      `${where} ${formatRule(issue, path, schema, context)}`,
+    ];
+  }
 
-  return [...misfit, `${where} ${formatRule(issue, path, schema, context)}`];
+  const rule = `${where} ${formatRule(issue, path, schema, context)}`;
+
+  return issue.code === 'invalid_type' && hasValueList(schema)
+    ? [rule, `${where} ${formatValueRule(schema)}`]
+    : [rule];
 }
 
 // A required key that the call left out reads as an issue with no value at the key.
@@ -101,17 +119,34 @@ function formatUnion(
   path: readonly string[],
   context: ErrorContext,
 ): readonly string[] {
-  const schema = findSchemaAt(context.schema, path);
+  const schema = findSchemaAt(context.schema, path.slice(context.scope));
   const rule = schema?.['oneOf'] === undefined ? 'anyOf' : 'oneOf';
+  const options = collectBranches(schema);
 
-  const branches = issue.errors.flatMap((branch) =>
-    branch.flatMap((inner) => formatIssue(inner, path, context)),
+  const branches = issue.errors.flatMap((branch, index) =>
+    branch.flatMap((inner) =>
+      formatIssue(inner, path, {
+        ...context,
+        schema: options[index] ?? {},
+        scope: path.length,
+      }),
+    ),
   );
 
   const line =
     rule === 'oneOf' ? 'must match exactly one schema in oneOf' : 'must match a schema in anyOf';
 
   return [...branches, `${formatErrorPath(path, context.names)} ${line}`];
+}
+
+function collectBranches(schema: JsonSchema | null): readonly JsonSchema[] {
+  const branches = schema?.['oneOf'] ?? schema?.['anyOf'];
+
+  return Array.isArray(branches)
+    ? branches.filter(
+        (branch) => typeof branch === 'object' && branch !== null && !Array.isArray(branch),
+      )
+    : [];
 }
 
 function isKeyChoice(issue: z.core.$ZodIssueCustom): boolean {
@@ -196,11 +231,7 @@ function formatRule(
 ): string {
   return match(issue)
     .with({ code: 'invalid_type' }, (found) => `must be ${formatTypes(found.expected, schema)}`)
-    .with({ code: 'invalid_value' }, () =>
-      schema['const'] === undefined
-        ? 'must be equal to one of the allowed values'
-        : 'must be equal to constant',
-    )
+    .with({ code: 'invalid_value' }, () => formatValueRule(schema))
     .with({ code: 'unrecognized_keys' }, () => 'must NOT have additional properties')
     .with({ code: 'too_small' }, (found) => formatTooSmall(found))
     .with({ code: 'too_big' }, (found) => formatTooBig(found, findSize(context.value, path)))
@@ -208,6 +239,12 @@ function formatRule(
     .with({ code: 'not_multiple_of' }, (found) => `must be multiple of ${String(found.divisor)}`)
     .with({ code: 'custom' }, (found) => formatCustom(found))
     .otherwise(() => 'is invalid');
+}
+
+function formatValueRule(schema: JsonSchema): string {
+  return schema['const'] === undefined
+    ? 'must be equal to one of the allowed values'
+    : 'must be equal to constant';
 }
 
 function formatTooSmall(issue: z.core.$ZodIssueTooSmall): string {
@@ -276,4 +313,8 @@ function formatCustom(issue: z.core.$ZodIssueCustom): string {
   }
 
   return issue.message;
+}
+
+function hasValueList(schema: JsonSchema): boolean {
+  return schema['enum'] !== undefined || schema['const'] !== undefined;
 }

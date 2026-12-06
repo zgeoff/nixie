@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { connectionInput } from '../call/connection-input';
@@ -18,15 +18,17 @@ const guestAddress = z.string().regex(new RegExp(guestAddressPattern, 'u'));
 export function buildCalendarCreateTool(deps: GoogleDeps, withGuests: boolean): ToolDefinition {
   const inputSchema = z.strictObject({
     calendar: calendarInput.exactOptional(),
-    title: boundedText({ minLength: 1, maxLength: 1000 }).describe(
-      'The title of the event, such as "Dentist".',
-    ),
+    title: z.string().min(1).max(1000).describe('The title of the event, such as "Dentist".'),
     start: z.string().describe(startNote),
     end: z.string().describe(endNote),
-    location: boundedText({ maxLength: 1000 })
+    location: z
+      .string()
+      .max(1000)
       .exactOptional()
       .describe('Where the event is, such as "12 High St". Leave it out for none.'),
-    description: boundedText({ maxLength: 20_000 })
+    description: z
+      .string()
+      .max(20_000)
       .exactOptional()
       .describe('Notes on the event, up to 20,000 characters. Leave it out for none.'),
     ...(withGuests

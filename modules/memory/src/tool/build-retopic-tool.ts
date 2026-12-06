@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   DirectResult,
   PolicyFactsResolution,
@@ -52,7 +52,7 @@ const retopicInput = z.strictObject({
 const retopicOutput = z.strictObject({
   status: z.enum(['applied', 'refused']),
   moved: z
-    .strictObject({ active: z.int(), retired: z.int() })
+    .strictObject({ active: wholeNumber(), retired: wholeNumber() })
     .exactOptional()
     .describe('the items moved, by state'),
   move: z.string().exactOptional(),

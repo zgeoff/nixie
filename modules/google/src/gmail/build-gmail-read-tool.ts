@@ -1,5 +1,5 @@
 import type { ConnectorContext } from '@heynixie/connections/connector';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type {
   ConnectorFailure,
   ToolDefinition,
@@ -39,8 +39,8 @@ const outputSchema = z.strictObject({
   date: z.string().meta({ 'x-endorsed': true }),
   labels: z.array(z.string()),
   text: z.string().nullable(),
-  part: z.int().meta({ 'x-endorsed': true }),
-  parts: z.int().meta({ 'x-endorsed': true }),
+  part: wholeNumber().meta({ 'x-endorsed': true }),
+  parts: wholeNumber().meta({ 'x-endorsed': true }),
   unsupported: z.boolean().meta({ 'x-endorsed': true }),
   attachments: z.array(z.looseObject({})),
 });
@@ -66,8 +66,7 @@ export function buildGmailReadTool(deps: GmailDeps): ToolDefinition {
           'The ID of the message, as gmail.search shows it, such as ' +
             'g4h7k2m9qa.18c2f9e7a1b3d4c5.',
         ),
-      part: z
-        .int()
+      part: wholeNumber()
         .min(1)
         .exactOptional()
         .describe('The part of the text to read, from 1. Leave it out for part 1.'),

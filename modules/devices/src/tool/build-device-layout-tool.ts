@@ -1,5 +1,5 @@
 import { layoutLimits, regionBackgroundNames } from '@heynixie/contract';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
@@ -20,14 +20,12 @@ const nestedItemSchema = z
         'The name of the region, 1 to 32 characters of a-z, 0-9 and hyphens, such as ' +
           'bin-day. A region that keeps its name keeps its content.',
       ),
-    column: z.int().describe('The first column it covers, from 1.'),
-    row: z.int().describe('The first row it covers, from 1.'),
-    columnSpan: z
-      .int()
+    column: wholeNumber().describe('The first column it covers, from 1.'),
+    row: wholeNumber().describe('The first row it covers, from 1.'),
+    columnSpan: wholeNumber()
       .exactOptional()
       .describe('How many columns it covers, such as 2. Leave it out for 1.'),
-    rowSpan: z
-      .int()
+    rowSpan: wholeNumber()
       .exactOptional()
       .describe('How many rows it covers, such as 2. Leave it out for 1.'),
     background: z
@@ -138,24 +136,7 @@ export function buildDeviceLayoutTool(options: DeviceToolOptions): ToolDefinitio
   });
 }
 
-const regionArguments = z.object({
-  name: z.string(),
-  column: z.int(),
-  row: z.int(),
-  columnSpan: z.int().optional(),
-  rowSpan: z.int().optional(),
-  background: z.string().optional(),
-});
-
-const layoutArguments = z.object({
-  device: z.string(),
-  columns: z.array(z.string()).optional(),
-  rows: z.array(z.string()).optional(),
-  regions: z.array(regionArguments).optional(),
-  clear: z.boolean().optional(),
-});
-
-type LayoutArguments = z.output<typeof layoutArguments>;
+type LayoutArguments = z.output<typeof layoutInput>;
 
 // The grid a call sets, or null for a call that clears the layout. A clear that also sets a grid is
 // a bad layout.

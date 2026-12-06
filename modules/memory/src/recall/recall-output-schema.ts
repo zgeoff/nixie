@@ -1,4 +1,4 @@
-import { requireKeys } from '@heynixie/tools/definition';
+import { requireKeys, wholeNumber } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
 const subject = z.enum(['owner', 'self', 'shared']);
@@ -15,7 +15,7 @@ const recalledVersion = {
     ),
   quote: z.string().exactOptional().describe('the words the version came from'),
   image: z
-    .looseObject({ eventID: z.string(), number: z.int() })
+    .looseObject({ eventID: z.string(), number: wholeNumber() })
     .exactOptional()
     .describe(
       "the owner's photo the version came from: the eventID of the message that holds it and " +
@@ -25,11 +25,11 @@ const recalledVersion = {
 };
 
 const historySchema = z
-  .array(z.looseObject({ ...recalledVersion, textVersion: z.int() }))
+  .array(z.looseObject({ ...recalledVersion, textVersion: wholeNumber() }))
   .exactOptional();
 
 const nestedItemSchema3 = z.strictObject({
-  revision: z.int(),
+  revision: wholeNumber(),
   gist: z.string(),
   topic: z.string(),
   triggers: z.array(z.string()),
@@ -47,9 +47,9 @@ const momentsSchema = z
 
 const nestedItemSchema2 = z.looseObject({
   ...recalledVersion,
-  version: z
-    .int()
-    .describe('the number to pass back as the version of memory.edit, retire, pin and unpin'),
+  version: wholeNumber().describe(
+    'the number to pass back as the version of memory.edit, retire, pin and unpin',
+  ),
   gist: z.string().describe('a one-line summary of the item'),
   topic: z.string().describe('the topic the item belongs to'),
   triggers: z.array(z.string()).describe('the phrases that bring the item up'),
@@ -65,12 +65,10 @@ const nestedItemSchema2 = z.looseObject({
     'owner for a fact about the owner, shared for something between the owner and you, such as ' +
       'a deal, a nickname or a running joke, self for a self-note you wrote about yourself',
   ),
-  disputedBy: z
-    .int()
+  disputedBy: wholeNumber()
     .exactOptional()
     .describe('how many notes in your notebook dispute the item; left out at 0'),
-  supersededBy: z
-    .int()
+  supersededBy: wholeNumber()
     .exactOptional()
     .describe('how many notes in your notebook supersede the item; left out at 0'),
   history: historySchema,
@@ -86,7 +84,7 @@ const linesSchema = z
   .describe('the items under the topic, each by its ID and gist');
 
 const topicsSchema = z
-  .array(z.strictObject({ topic: z.string(), subject, items: z.int() }))
+  .array(z.strictObject({ topic: z.string(), subject, items: wholeNumber() }))
   .exactOptional()
   .describe('every topic of the memory index with its subject and item count');
 
@@ -104,13 +102,11 @@ const searchedSchema = z
 
 const leftOutSchema = z
   .strictObject({
-    count: z.int().describe('the items the result leaves out'),
+    count: wholeNumber().describe('the items the result leaves out'),
     itemIDs: z.array(z.string()).describe('the IDs of the items left out, to recall'),
-    versions: z
-      .int()
-      .describe(
-        'the past versions and past label revisions of the first item that the result leaves out',
-      ),
+    versions: wholeNumber().describe(
+      'the past versions and past label revisions of the first item that the result leaves out',
+    ),
   })
   .exactOptional()
   .describe('what the page leaves out because it is capped in size');

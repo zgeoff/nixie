@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildHiddenUUIDs } from '../../utils/build-hidden-uuids';
@@ -14,7 +14,7 @@ const defaultLimit = 10;
 const momentsSchema = z.array(
   z.looseObject({
     momentID: z.string(),
-    version: z.int(),
+    version: wholeNumber(),
     title: z.string().nullable(),
     keptAt: z.string(),
     state: z.enum(['active', 'retired']),
@@ -28,7 +28,10 @@ const outputSchema = z.strictObject({
 
 export function buildMomentFindTool(moments: Pick<MomentStore, 'readMatches'>): ToolDefinition {
   const inputSchema = z.strictObject({
-    query: boundedText({ minLength: 1, maxLength: 200 })
+    query: z
+      .string()
+      .min(1)
+      .max(200)
       .exactOptional()
       .describe(
         'What to look for, in words or in your own description, such as "trip budget". ' +
@@ -61,8 +64,7 @@ export function buildMomentFindTool(moments: Pick<MomentStore, 'readMatches'>): 
         "The page before's next value, to list the moments older than it. It works " +
           'without a query only. Leave it out for the newest page.',
       ),
-    limit: z
-      .int()
+    limit: wholeNumber()
       .min(1)
       .max(25)
       .exactOptional()

@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildHiddenUUIDs } from '../../utils/build-hidden-uuids';
@@ -28,7 +28,7 @@ export function buildMomentRetireTool(moments: Pick<MomentStore, 'retire'>): Too
     }),
     output: z.strictObject({
       momentID: z.string(),
-      version: z.int(),
+      version: wholeNumber(),
       state: z.enum(['active', 'retired']),
     }),
     declaration: {

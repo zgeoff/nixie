@@ -1,6 +1,6 @@
 import type { fileSendResultSchema } from '@heynixie/contract';
 import type { Log } from '@heynixie/log/records';
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readImageEntry } from '../image/read-image-entry';
@@ -9,11 +9,18 @@ import { fileSendToolName } from './file-send-tool-name';
 import { readCodeFileEntry } from './read-code-file-entry';
 
 const fileSendInput = z.strictObject({
-  file: boundedText({ minLength: 1, maxLength: 100 }).describe(
-    "A file's ID from a code.run, computer.export_file or mail.save_attachment result " +
-      "in this conversation, or an image's ID from image.list or image.draw, such as k3v9q2m7xa.",
-  ),
-  caption: boundedText({ minLength: 1, maxLength: 1000 })
+  file: z
+    .string()
+    .min(1)
+    .max(100)
+    .describe(
+      "A file's ID from a code.run, computer.export_file or mail.save_attachment result " +
+        "in this conversation, or an image's ID from image.list or image.draw, such as k3v9q2m7xa.",
+    ),
+  caption: z
+    .string()
+    .min(1)
+    .max(1000)
     .exactOptional()
     .describe(
       'Plain text that shows under the file, such as "The chart for March". Leave it out for no caption.',
@@ -23,7 +30,7 @@ const fileSendInput = z.strictObject({
 const fileSendOutput = z.strictObject({
   file: z.string(),
   name: z.string(),
-  bytes: z.int(),
+  bytes: wholeNumber(),
   mediaType: z.string(),
 });
 

@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildHiddenUUIDs } from '../../utils/build-hidden-uuids';
@@ -16,7 +16,7 @@ const momentCursorRegex = new RegExp(momentCursorPattern, 'u');
 
 const outputSchema = z.strictObject({
   momentID: z.string(),
-  version: z.int(),
+  version: wholeNumber(),
   title: z.string().nullable(),
   isTitleCut: z.boolean(),
   note: z.string().nullable().exactOptional(),

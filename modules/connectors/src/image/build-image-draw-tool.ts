@@ -1,10 +1,5 @@
 import { createShortID } from '@heynixie/db/database';
-import {
-  ToolResultRefusedError,
-  boundedText,
-  defineTool,
-  forbidKeys,
-} from '@heynixie/tools/definition';
+import { ToolResultRefusedError, defineTool, forbidKeys } from '@heynixie/tools/definition';
 import type {
   ConnectorFailure,
   ToolDefinition,
@@ -39,10 +34,14 @@ import type { ImageToolOptions } from './types';
 import { writeImageRow } from './write-image-row';
 
 const nestedItemSchema = z.strictObject({
-  prompt: boundedText({ minLength: 1, maxLength: imageLimits.maxPromptLength }).describe(
-    'What to draw, such as "a lighthouse at dusk in watercolour". With from, the one change ' +
-      'to make, such as "make the sky stormy".',
-  ),
+  prompt: z
+    .string()
+    .min(1)
+    .max(imageLimits.maxPromptLength)
+    .describe(
+      'What to draw, such as "a lighthouse at dusk in watercolour". With from, the one change ' +
+        'to make, such as "make the sky stormy".',
+    ),
   size: z
     .enum([...imageSizes])
     .exactOptional()

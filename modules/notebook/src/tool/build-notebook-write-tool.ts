@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildNoteHidden } from './build-note-hidden';
@@ -39,7 +39,7 @@ export function buildNotebookWriteTool(readStore: () => NotebookToolStore): Tool
     }),
     output: z.strictObject({
       note: z.string().exactOptional(),
-      version: z.int().exactOptional(),
+      version: wholeNumber().exactOptional(),
       ...refusalOutput,
     }),
     declaration: {

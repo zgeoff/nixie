@@ -1,5 +1,5 @@
 import { formatMemoryDay } from '@heynixie/sessions/memory';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
@@ -17,8 +17,7 @@ const maxDays = 3650;
 const cursorPattern = String.raw`^(never|[0-9]+)\.[0-9]+$`;
 
 const usageInput = z.strictObject({
-  days: z
-    .int()
+  days: wholeNumber()
     .min(1)
     .max(maxDays)
     .describe('How many days with no search or push, such as 30, up to 3650.'),
@@ -52,16 +51,16 @@ const itemsSchema = z
 
 const leftOutSchema = z
   .looseObject({
-    count: z.int().exactOptional(),
+    count: wholeNumber().exactOptional(),
     itemIDs: z.array(z.string()).exactOptional(),
-    versions: z.int().exactOptional(),
+    versions: wholeNumber().exactOptional(),
   })
   .exactOptional();
 
 const usageOutput = z.looseObject({
   items: itemsSchema,
   next: z.string().nullable().describe('pass as cursor to read the next page'),
-  searched: z.looseObject({ days: z.int().exactOptional() }),
+  searched: z.looseObject({ days: wholeNumber().exactOptional() }),
   leftOut: leftOutSchema,
 });
 

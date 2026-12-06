@@ -1,4 +1,4 @@
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { McpServerView } from '../rows/build-server-views';
@@ -18,7 +18,7 @@ const nestedItemSchema = z.looseObject({
   state: z.enum(['held', 'added']),
   signIn: z.enum(['ok', 'needs_sign_in', 'not_added']),
   health: z.enum(['healthy', 'unhealthy']),
-  tools: z.looseObject({ exposed: z.int(), stopped: z.int(), hidden: z.int() }),
+  tools: z.looseObject({ exposed: wholeNumber(), stopped: wholeNumber(), hidden: wholeNumber() }),
   toolList: toolListSchema,
 });
 

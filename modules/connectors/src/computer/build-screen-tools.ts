@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { JSONObject } from '@heynixie/log/records';
 import { actionProposalLapseMs, buildActionHash } from '@heynixie/policy/action';
 /* oxlint-disable max-lines -- the import of the tools definition area wraps onto 6 lines, which puts the file 4 over */
-import { boundedText, defineTool, requireKeys } from '@heynixie/tools/definition';
+import { defineTool, requireKeys, wholeNumber } from '@heynixie/tools/definition';
 import type {
   DirectResult,
   Prepared,
@@ -137,12 +137,12 @@ function unexpected(): DirectResult {
 }
 
 const pointInput = {
-  x: z
-    .int()
-    .describe('The column of the point on the 1280 by 800 desktop, from 0 to 1279, such as 640.'),
-  y: z
-    .int()
-    .describe('The row of the point on the 1280 by 800 desktop, from 0 to 799, such as 400.'),
+  x: wholeNumber().describe(
+    'The column of the point on the 1280 by 800 desktop, from 0 to 1279, such as 640.',
+  ),
+  y: wholeNumber().describe(
+    'The row of the point on the 1280 by 800 desktop, from 0 to 799, such as 400.',
+  ),
 };
 
 function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
@@ -158,11 +158,9 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
     input: z.strictObject({
       x: pointInput.x,
       y: pointInput.y,
-      by: z
-        .int()
-        .describe(
-          'Wheel steps, from 1 to 50 either way: positive scrolls down and negative up, such as -3.',
-        ),
+      by: wholeNumber().describe(
+        'Wheel steps, from 1 to 50 either way: positive scrolls down and negative up, such as -3.',
+      ),
     }),
     output: pictureOutput,
     declaration: {
@@ -409,7 +407,10 @@ const typeArguments = z.object({
 });
 
 const nestedItemSchema = z.strictObject({
-  text: boundedText({ minLength: 1, maxLength: maxTypedChars })
+  text: z
+    .string()
+    .min(1)
+    .max(maxTypedChars)
     .exactOptional()
     .describe(
       `The text to type, up to ${String(maxTypedChars)} characters, such as "Dear Sam,". Pass text or keys, not both.`,

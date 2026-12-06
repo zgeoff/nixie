@@ -1,8 +1,9 @@
 import type { JSONValue } from '@heynixie/log/records';
 import type { JsonSchema } from '../types';
 
-// The subschema that governs the value at a path of an instance, or null when the path leads
-// through a keyword that this walk does not follow, such as anyOf.
+// The subschema that governs the value at a path of an instance, or null when none names the path.
+// Through an anyOf or a oneOf it takes the first branch that names the next step, because a Zod
+// union that only one branch could match reports that branch's issues with no union issue.
 export function findSchemaAt(schema: JsonSchema, segments: readonly string[]): JsonSchema | null {
   let node: JsonSchema | null = schema;
 
@@ -28,6 +29,14 @@ function stepInto(node: JsonSchema, segment: string): JsonSchema | null {
     return toSchema(node['items']);
   }
 
+  const branches = [...toBranches(node['anyOf']), ...toBranches(node['oneOf'])];
+
+  if (branches.length > 0) {
+    return (
+      branches.map((branch) => stepInto(branch, segment)).find((found) => found !== null) ?? null
+    );
+  }
+
   return toSchema(node['additionalProperties']);
 }
 
@@ -37,4 +46,8 @@ function isObject(value: JSONValue | undefined): value is JsonSchema {
 
 function toSchema(value: JSONValue | undefined): JsonSchema | null {
   return isObject(value) ? value : null;
+}
+
+function toBranches(value: JSONValue | undefined): readonly JsonSchema[] {
+  return Array.isArray(value) ? value.filter((branch) => isObject(branch)) : [];
 }

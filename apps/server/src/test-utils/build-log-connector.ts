@@ -1,6 +1,6 @@
 import type { ActionConnector } from '@heynixie/connectors/connector';
 import type { Logger } from '@heynixie/logger';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
@@ -10,7 +10,7 @@ export interface LogConnector {
 }
 
 const logConnectorTool = 'actions.log';
-const actionsLogInput = z.strictObject({ wake: z.int().min(1) });
+const actionsLogInput = z.strictObject({ wake: wholeNumber().min(1) });
 const actionsLogOutput = z.strictObject({ logged: z.literal(true) });
 
 export function buildLogConnector(log: Logger): LogConnector {

@@ -5,7 +5,7 @@ import type { RuleCondition } from '@heynixie/policy/rules';
 import { ruleGroupNames } from '@heynixie/policy/rules';
 import type { ProposalContext } from '@heynixie/proposals';
 import { readOpenProposals, renderSeen } from '@heynixie/proposals';
-import { defineTool } from '@heynixie/tools/definition';
+import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
@@ -19,7 +19,7 @@ const conditionShape = {
   source: z.string().describe('the raw CEL'),
 };
 
-const conditionsSchema = z.array(z.strictObject({ rule: z.int(), ...conditionShape }));
+const conditionsSchema = z.array(z.strictObject({ rule: wholeNumber(), ...conditionShape }));
 
 const nestedItemSchema = z.strictObject({
   mandate: z.string(),

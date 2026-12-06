@@ -1,4 +1,4 @@
-import { boundedText, defineTool } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { connectionInput } from '../call/connection-input';
@@ -21,13 +21,14 @@ export function buildDriveCreateTool(deps: GoogleDeps): ToolDefinition {
       'holds the file ID and its link when it finishes within a few seconds, and the ' +
       "action's ID otherwise.",
     input: z.strictObject({
-      name: boundedText({ minLength: 1, maxLength: 255 }).describe(
-        'The name of the file, such as "Trip plan".',
-      ),
-      text: boundedText({ maxLength: 1_000_000 }).describe(
-        'The content, up to 1,000,000 characters: Markdown for a Google Doc, and plain ' +
-          'text for a text file.',
-      ),
+      name: z.string().min(1).max(255).describe('The name of the file, such as "Trip plan".'),
+      text: z
+        .string()
+        .max(1_000_000)
+        .describe(
+          'The content, up to 1,000,000 characters: Markdown for a Google Doc, and plain ' +
+            'text for a text file.',
+        ),
       as: z
         .enum(['google_doc', 'text'])
         .describe(
