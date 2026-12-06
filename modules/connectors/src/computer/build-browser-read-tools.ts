@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { browserPageFields } from './browser-page-fields';
@@ -41,7 +42,7 @@ const openArguments = z.object({ url: z.string().min(1) });
 const openTimeoutMs = 60_000;
 
 function buildOpenTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.browser_open',
     description: [
       'Opens a web page in a new tab of your own browser, and returns the tab ID and the ',
@@ -56,18 +57,12 @@ function buildOpenTool(options: ComputerToolOptions): ToolDefinition {
       browserPageFields.blockedNote,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        url: {
-          type: 'string',
-          minLength: 1,
-          description: 'The http or https URL of the page, such as https://example.org/account.',
-        },
-      },
-      required: ['url'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      url: z
+        .string()
+        .min(1)
+        .describe('The http or https URL of the page, such as https://example.org/account.'),
+    }),
     output: browserPageFields.pageOutput,
     declaration: {
       effects: ['fetch'],
@@ -84,7 +79,7 @@ function buildOpenTool(options: ComputerToolOptions): ToolDefinition {
       return Promise.resolve(prepared);
     },
     run: async (call, context) => {
-      const target = readWebAddress(openArguments.parse(call.input).url);
+      const target = readWebAddress(call.input.url);
 
       if (typeof target !== 'string') {
         return { status: 'ok', ...target };
@@ -116,14 +111,14 @@ function buildOpenTool(options: ComputerToolOptions): ToolDefinition {
         ...(await writeComputerPage(options, context.run, tab, outcome.reply)),
       };
     },
-  };
+  });
 }
 
 const readArguments = z.object({ tab: z.string().min(1), mode: z.enum(['text', 'snapshot']) });
 const readTimeoutMs = 30_000;
 
 function buildReadTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.browser_read',
     description: [
       'Reads what an open tab shows now, and returns its text. Use it after a page changed ',
@@ -132,21 +127,15 @@ function buildReadTool(options: ComputerToolOptions): ToolDefinition {
       browserPageFields.pageNote,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        tab: computerInputSchema.tab,
-        mode: {
-          type: 'string',
-          enum: ['text', 'snapshot'],
-          description:
-            'text gives the readable text, which costs less. snapshot also marks each ' +
+    input: z.strictObject({
+      tab: computerInputSchema.tab,
+      mode: z
+        .enum(['text', 'snapshot'])
+        .describe(
+          'text gives the readable text, which costs less. snapshot also marks each ' +
             'control, such as [E4 textbox "Name"], so you can fill or click it.',
-        },
-      },
-      required: ['tab', 'mode'],
-      additionalProperties: false,
-    },
+        ),
+    }),
     output: browserPageFields.pageOutput,
     declaration: {
       effects: ['fetch'],
@@ -158,7 +147,7 @@ function buildReadTool(options: ComputerToolOptions): ToolDefinition {
     execution: 'direct',
     prepare: (input, context) => prepareTabRead(options, context, readArguments.parse(input).tab),
     run: async (call, context) => {
-      const input = readArguments.parse(call.input);
+      const input = call.input;
       const guestTab = options.computer.tabs.find(input.tab);
 
       if (guestTab === null) {
@@ -194,7 +183,7 @@ function buildReadTool(options: ComputerToolOptions): ToolDefinition {
         ...(await writeComputerPage(options, context.run, input.tab, outcome.reply)),
       };
     },
-  };
+  });
 }
 
 const screenshotArguments = z.object({
@@ -213,7 +202,7 @@ const pictureResults = {
 } as const;
 
 function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.browser_screenshot',
     description: [
       'Shows you a picture of what an open tab shows, or of one control on it. Use it when ',
@@ -224,33 +213,24 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
       filledTabNotes.tab,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        tab: computerInputSchema.tab,
-        control: {
-          ...computerInputSchema.element,
-          description:
-            'The ID of one control to picture, such as E4. It never scrolls the page. Leave ' +
+    input: z.strictObject({
+      tab: computerInputSchema.tab,
+      control: computerInputSchema.element
+        .exactOptional()
+        .describe(
+          'The ID of one control to picture, such as E4. It never scrolls the page. Leave ' +
             'it out to picture the visible part of the page.',
-        },
-      },
-      required: ['tab'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        tab: { type: 'string' },
-        url: { type: 'string' },
-        width: { type: 'number' },
-        height: { type: 'number' },
-        isShown: { type: 'boolean' },
-        challenge: { type: 'string' },
-        refused: { type: 'object' },
-      },
-      additionalProperties: false,
-    },
+        ),
+    }),
+    output: z.strictObject({
+      tab: z.string().exactOptional(),
+      url: z.string().exactOptional(),
+      width: z.number().exactOptional(),
+      height: z.number().exactOptional(),
+      isShown: z.boolean().exactOptional(),
+      challenge: z.string().exactOptional(),
+      refused: z.looseObject({}).exactOptional(),
+    }),
     declaration: {
       effects: ['fetch'],
       destinations: [],
@@ -262,7 +242,7 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
     prepare: (input, context) =>
       prepareTabRead(options, context, screenshotArguments.parse(input).tab),
     run: async (call, context) => {
-      const input = screenshotArguments.parse(call.input);
+      const input = call.input;
       const guestTab = options.computer.tabs.find(input.tab);
 
       if (guestTab === null) {
@@ -304,13 +284,13 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
         },
       });
     },
-  };
+  });
 }
 
 const scrollArguments = z.object({ tab: z.string().min(1), to: z.string().min(1) });
 
 function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.browser_scroll',
     description: [
       'Scrolls an open tab, and shows you a picture of what it shows after. Use it to bring a ',
@@ -320,31 +300,22 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
       filledTabNotes.tab,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        tab: computerInputSchema.tab,
-        to: {
-          type: 'string',
-          minLength: 1,
-          description:
-            'up or down, to scroll most of a screen that way, or the ID of a control, such ' +
-            'as E4, to scroll it into view.',
-        },
-      },
-      required: ['tab', 'to'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        tab: { type: 'string' },
-        isAtEnd: { type: 'boolean' },
-        isShown: { type: 'boolean' },
-        refused: { type: 'object' },
-      },
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      tab: computerInputSchema.tab,
+      to: z
+        .string()
+        .min(1)
+        .describe(
+          'up or down, to scroll most of a screen that way, or the ID of a control, such as ' +
+            'E4, to scroll it into view.',
+        ),
+    }),
+    output: z.strictObject({
+      tab: z.string().exactOptional(),
+      isAtEnd: z.boolean().exactOptional(),
+      isShown: z.boolean().exactOptional(),
+      refused: z.looseObject({}).exactOptional(),
+    }),
     declaration: {
       effects: ['fetch'],
       destinations: [],
@@ -360,7 +331,7 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
     execution: 'direct',
     prepare: (input, context) => prepareTabRead(options, context, scrollArguments.parse(input).tab),
     run: async (call, context) => {
-      const input = scrollArguments.parse(call.input);
+      const input = call.input;
       const guestTab = options.computer.tabs.find(input.tab);
 
       if (guestTab === null) {
@@ -392,30 +363,22 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
         result: { tab: input.tab, isAtEnd: outcome.reply.isAtEnd },
       });
     },
-  };
+  });
 }
 
-const tabArguments = z.object({ tab: z.string().min(1) });
-
 function buildCloseTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.browser_close',
     description: [
       'Closes an open tab of your browser, and returns its tab ID. Use it when you are done ',
       'with a page, because the browser holds at most 5 tabs.',
       buildIdleNote(options.computer.idleMs),
     ].join(''),
-    input: {
-      type: 'object',
-      properties: { tab: computerInputSchema.tab },
-      required: ['tab'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { closed: { type: 'string' }, refused: { type: 'object' } },
-      additionalProperties: false,
-    },
+    input: z.strictObject({ tab: computerInputSchema.tab }),
+    output: z.strictObject({
+      closed: z.string().exactOptional(),
+      refused: z.looseObject({}).exactOptional(),
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -425,7 +388,7 @@ function buildCloseTool(options: ComputerToolOptions): ToolDefinition {
     },
     execution: 'direct',
     run: async (call, context) => {
-      const input = tabArguments.parse(call.input);
+      const input = call.input;
       const guestTab = options.computer.tabs.find(input.tab);
 
       if (guestTab === null) {
@@ -446,13 +409,11 @@ function buildCloseTool(options: ComputerToolOptions): ToolDefinition {
         ...(outcome.kind === 'refused' ? outcome.result : { result: { closed: input.tab } }),
       };
     },
-  };
+  });
 }
 
-const elementArguments = z.object({ tab: z.string().min(1), element: z.string().min(1) });
-
 function buildDownloadTool(options: ComputerToolOptions, state: ComputerState): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.browser_download',
     description: [
       'Clicks a download link or button of an open tab, saves the file to your shell at ',
@@ -464,28 +425,18 @@ function buildDownloadTool(options: ComputerToolOptions, state: ComputerState): 
       filledTabNotes.tab,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        tab: computerInputSchema.tab,
-        element: {
-          ...computerInputSchema.element,
-          description: 'The ID of the download link or button, such as E4.',
-        },
-      },
-      required: ['tab', 'element'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        path: { type: 'string' },
-        bytes: { type: 'number' },
-        isDiskNew: { type: 'boolean' },
-        refused: { type: 'object' },
-      },
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      tab: computerInputSchema.tab,
+      element: computerInputSchema.element.describe(
+        'The ID of the download link or button, such as E4.',
+      ),
+    }),
+    output: z.strictObject({
+      path: z.string().exactOptional(),
+      bytes: z.number().exactOptional(),
+      isDiskNew: z.boolean().exactOptional(),
+      refused: z.looseObject({}).exactOptional(),
+    }),
     declaration: {
       effects: ['fetch'],
       destinations: [],
@@ -500,7 +451,7 @@ function buildDownloadTool(options: ComputerToolOptions, state: ComputerState): 
     },
     execution: 'direct',
     run: async (call, context) => {
-      const input = elementArguments.parse(call.input);
+      const input = call.input;
       const guestTab = options.computer.tabs.find(input.tab);
 
       if (guestTab === null) {
@@ -545,5 +496,5 @@ function buildDownloadTool(options: ComputerToolOptions, state: ComputerState): 
         result: { path, bytes: written.reply.bytes, isDiskNew: written.reply.isDiskNew },
       };
     },
-  };
+  });
 }

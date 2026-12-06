@@ -1,26 +1,25 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { formatDurationText, readWakeRules } from '@heynixie/triggers/wake';
+import { z } from 'zod';
 import { mailDeclarations } from '../connector/mail-declarations';
 import { mailToolNames } from '../connector/mail-tool-names';
 import { mailMailbox } from '../source/mail-wake-source';
 import type { MailContext } from '../types';
 
+const outputSchema = z.strictObject({ rules: z.array(z.looseObject({})) });
+
 // mail.wake_list: every live rule of the assistant's own mailbox, whoever set it.
 export function buildMailWakeListTool(context: MailContext): ToolDefinition {
-  return {
+  return defineTool({
     name: mailToolNames.wakeList,
     description:
       'Lists every wake rule of your own mailbox that has not ended, each with its ID, what ' +
       'it matches, whom it wakes, when it expires, its window, and in origin whether ' +
       'mail.wake_set made it or a send did, to wake you on a reply. Use it before you set ' +
       'a rule that may already exist, or to find one to end with mail.wake_cancel.',
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: { rules: { type: 'array', items: { type: 'object' } } },
-      required: ['rules'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: outputSchema,
     declaration: mailDeclarations.wakeList,
     execution: 'direct',
     run: async () => {
@@ -47,5 +46,5 @@ export function buildMailWakeListTool(context: MailContext): ToolDefinition {
         },
       };
     },
-  };
+  });
 }

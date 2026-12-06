@@ -1,4 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
+import { boundedText, defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildHiddenUUIDs } from '../../utils/build-hidden-uuids';
@@ -9,18 +10,8 @@ import { renderMomentRefusal } from '../render-moment-refusal';
 import type { MomentStore } from '../store/build-moment-store';
 import { momentInputSchema } from './moment-input-schema';
 
-const editArguments = z.object({
-  momentID: z.string(),
-  version: z.int(),
-  title: z.string().optional(),
-  firstEventID: z.string().optional(),
-  lastEventID: z.string().optional(),
-  reflection: z.string().optional(),
-  reflectionID: z.string().optional(),
-});
-
 export function buildMomentEditTool(moments: Pick<MomentStore, 'edit'>): ToolDefinition {
-  return {
+  return defineTool({
     name: 'moment.edit',
     description:
       'Changes one thing about a moment, and returns its new version: its title, its first ' +
@@ -29,55 +20,43 @@ export function buildMomentEditTool(moments: Pick<MomentStore, 'edit'>): ToolDef
       'date. Use it to add a reflection to a moment you kept, or to fix its title or edges. ' +
       'You can rewrite only a reflection your model wrote, so add your own beside one ' +
       "another model wrote. Only {{ owner.name }} writes the moment's note.",
-    input: {
-      type: 'object',
-      properties: {
-        momentID: momentInputSchema.momentID,
-        version: momentInputSchema.version,
-        title: {
-          ...momentInputSchema.title,
-          description: 'A new title, up to 120 characters. Pass it as the one change.',
-        },
-        firstEventID: {
-          ...momentInputSchema.firstEventID,
-          description:
-            'The eventID of the new first record, in the conversation of the moment, such as ' +
+    input: z.strictObject({
+      momentID: momentInputSchema.momentID,
+      version: momentInputSchema.version,
+      title: momentInputSchema.title
+        .exactOptional()
+        .describe('A new title, up to 120 characters. Pass it as the one change.'),
+      firstEventID: momentInputSchema.firstEventID
+        .exactOptional()
+        .describe(
+          'The eventID of the new first record, in the conversation of the moment, such as ' +
             '4182. Pass it with lastEventID as the one change.',
-        },
-        lastEventID: {
-          ...momentInputSchema.lastEventID,
-          description:
-            'The eventID of the new last record, no earlier than the first, such as 4190. Pass ' +
-            'it with firstEventID.',
-        },
-        reflection: {
-          type: 'string',
-          minLength: 1,
-          maxLength: 4000,
-          description:
-            'Your reading of the moment, up to 4,000 characters, such as why the decision ' +
+        ),
+      lastEventID: momentInputSchema.lastEventID
+        .exactOptional()
+        .describe(
+          'The eventID of the new last record, no earlier than the first, such as 4190. ' +
+            'Pass it with firstEventID.',
+        ),
+      reflection: boundedText({ minLength: 1, maxLength: 4000 })
+        .exactOptional()
+        .describe(
+          'Your reading of the moment, up to 4,000 characters, such as why the decision ' +
             'went the way it did. Pass it as the one change.',
-        },
-        reflectionID: {
-          type: 'string',
-          description:
-            'The ID of a reflection of yours to rewrite, as moment.read shows it, such as ' +
+        ),
+      reflectionID: z
+        .string()
+        .exactOptional()
+        .describe(
+          'The ID of a reflection of yours to rewrite, as moment.read shows it, such as ' +
             'r4k8v2m6xa. Pass it with reflection. Leave it out to add a new reflection.',
-        },
-      },
-      required: ['momentID', 'version'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        momentID: { type: 'string' },
-        version: { type: 'integer' },
-        reflectionID: { type: 'string' },
-      },
-      required: ['momentID', 'version'],
-      additionalProperties: false,
-    },
+        ),
+    }),
+    output: z.strictObject({
+      momentID: z.string(),
+      version: z.int(),
+      reflectionID: z.string().exactOptional(),
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -89,7 +68,7 @@ export function buildMomentEditTool(moments: Pick<MomentStore, 'edit'>): ToolDef
 
     recordInput: makeInputRecorder(['title', 'reflection']),
     run: async (call, context) => {
-      const input = editArguments.parse(call.input);
+      const input = call.input;
       const change = findMomentChange(input);
 
       if (change === null) {
@@ -120,8 +99,18 @@ export function buildMomentEditTool(moments: Pick<MomentStore, 'edit'>): ToolDef
         ...buildHiddenUUIDs([[edited.shortID, edited.momentID]]),
       };
     },
-  };
+  });
 }
+
+const editArguments = z.object({
+  momentID: z.string(),
+  version: z.int(),
+  title: z.string().optional(),
+  firstEventID: z.string().optional(),
+  lastEventID: z.string().optional(),
+  reflection: z.string().optional(),
+  reflectionID: z.string().optional(),
+});
 
 type EditArguments = z.infer<typeof editArguments>;
 

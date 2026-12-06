@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 
@@ -226,7 +227,7 @@ test('it gives the tool without guests no guest argument, and the one with guest
   const withGuests = ctx.findAction('calendar.create_event_with_guests').tool;
 
   expect([
-    Object.keys(without.input['properties'] ?? {}).includes('guests'),
+    Object.keys(deriveJSONSchema(without.input, 'input')['properties'] ?? {}).includes('guests'),
     without.declaration.destinations,
     withGuests.declaration.destinations,
     withGuests.declaration.effects,

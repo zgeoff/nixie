@@ -15,6 +15,7 @@ import type {
   ProviderResponse,
 } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -24,31 +25,21 @@ export interface LogForget {
   readonly connector: ActionConnector;
 }
 
-const logForgetInput = {
-  type: 'object',
-  properties: {
-    record: {
-      type: 'string',
-      pattern: '^#?[0-9]{1,15}$',
-      description:
-        'The eventID of the record to erase, such as 4182, from the # stamp on a message, or ' +
-        'an eventID or callEventID that log.read shows.',
-    },
-  },
-  required: ['record'],
-  additionalProperties: false,
-};
+const logForgetInput = z.strictObject({
+  record: z
+    .string()
+    .regex(/^#?[0-9]{1,15}$/u)
+    .describe(
+      'The eventID of the record to erase, such as 4182, from the # stamp on a message, ' +
+        'or an eventID or callEventID that log.read shows.',
+    ),
+});
 
-const logForgetOutput = {
-  type: 'object',
-  properties: {
-    removed: { type: 'string' },
-    kind: { type: 'string' },
-    backup: { type: 'string' },
-  },
-  required: ['removed', 'kind', 'backup'],
-  additionalProperties: false,
-};
+const logForgetOutput = z.strictObject({
+  removed: z.string(),
+  kind: z.string(),
+  backup: z.string(),
+});
 
 const logForgetArguments = z.object({ record: z.string().regex(/^#?\d{1,15}$/u) });
 
@@ -57,7 +48,7 @@ const trustNegativeAfterMs = 1000;
 
 export function buildLogForgetTool(context: APIContext): LogForget {
   return {
-    tool: {
+    tool: defineTool({
       name: forgetToolName,
       description:
         "Erases one record of this conversation from nixie's log for good, with the moments, " +
@@ -99,7 +90,7 @@ export function buildLogForgetTool(context: APIContext): LogForget {
       },
       run: () =>
         Promise.resolve({ status: 'error', message: `${forgetToolName} runs only queued` }),
-    },
+    }),
     connector: {
       reconcile: {
         kind: 'check',

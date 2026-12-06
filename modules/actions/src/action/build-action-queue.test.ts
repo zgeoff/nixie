@@ -24,6 +24,8 @@ import { createAllowedAction } from './create-allowed-action';
 import { runActionAttempt } from './run-action-attempt';
 
 async function setupTest() {
+  const buyInput = z.strictObject({ amount: z.number() });
+
   const actions = await startTestBudgetedActions();
 
   const bridge = buildActionQueue(actions.context, { ownerName: 'the owner' });
@@ -38,7 +40,7 @@ async function setupTest() {
       buildMockToolDefinition({
         name: 'test.buy',
         execution: 'queued',
-        input: { properties: { amount: { type: 'number' } }, required: ['amount'] },
+        input: buyInput,
         declaration: { effects: ['spend'], amount: 'amount' },
       }),
     ],

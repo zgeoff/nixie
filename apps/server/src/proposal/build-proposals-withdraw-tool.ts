@@ -1,15 +1,14 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import { readMergedStakes } from '@heynixie/memory';
 import { readProposal, withdrawStakeInTransaction } from '@heynixie/proposals';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readProposers } from './read-proposers';
 import type { ProposalsToolDeps } from './types';
 
-const inputSchema = z.object({ proposalID: z.string().min(1) });
-
 export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinition {
-  return {
+  return defineTool({
     name: 'proposal.withdraw',
     description:
       "Withdraws an open proposal of yours, so it leaves {{ owner.name }}'s list, and " +
@@ -17,24 +16,12 @@ export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinit
       'it when a proposal no longer fits, such as after {{ owner.name }} changed the plan. ' +
       'When a task of yours also backs the same proposal, it stays open for that task. You ' +
       'cannot withdraw a proposal that only another task made.',
-    input: {
-      type: 'object',
-      properties: {
-        proposalID: {
-          type: 'string',
-          description:
-            'The ID of the proposal, as proposal.list_pending shows it, such as p5k2m8x3qa.',
-        },
-      },
-      required: ['proposalID'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { status: { type: 'string', enum: ['withdrawn', 'closed'] } },
-      required: ['status'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      proposalID: z
+        .string()
+        .describe('The ID of the proposal, as proposal.list_pending shows it, such as p5k2m8x3qa.'),
+    }),
+    output: z.strictObject({ status: z.enum(['withdrawn', 'closed']) }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -44,7 +31,7 @@ export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinit
     },
     execution: 'direct',
     run: (call, context) => {
-      const input = inputSchema.parse(call.input);
+      const input = call.input;
       const caller = context.run.thread;
       const core = deps.readCore();
 
@@ -79,5 +66,5 @@ export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinit
         };
       });
     },
-  };
+  });
 }

@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildHiddenUUIDs } from '../../utils/build-hidden-uuids';
@@ -6,45 +7,30 @@ import { renderMomentRefusal } from '../render-moment-refusal';
 import type { MomentStore } from '../store/build-moment-store';
 import { momentInputSchema } from './moment-input-schema';
 
-const retireArguments = z.object({
-  momentID: z.string(),
-  version: z.int(),
-  restore: z.boolean().optional(),
-});
-
 export function buildMomentRetireTool(moments: Pick<MomentStore, 'retire'>): ToolDefinition {
-  return {
+  return defineTool({
     name: 'moment.retire',
     description:
       'Retires a moment that no longer matters, so moment.find and memory.recall leave it ' +
       'out, and returns its new version and state. Use it for a moment whose decision no ' +
       'longer holds. A retired moment keeps its stretch and its text, and moment.read still ' +
       "opens it. Only {{ owner.name }} can delete a moment, from nixie's app.",
-    input: {
-      type: 'object',
-      properties: {
-        momentID: momentInputSchema.momentID,
-        version: momentInputSchema.version,
-        restore: {
-          type: 'boolean',
-          description:
-            'true brings a retired moment back. Leave it out to retire. Retiring a retired ' +
+    input: z.strictObject({
+      momentID: momentInputSchema.momentID,
+      version: momentInputSchema.version,
+      restore: z
+        .boolean()
+        .exactOptional()
+        .describe(
+          'true brings a retired moment back. Leave it out to retire. Retiring a retired ' +
             'moment, or restoring an active one, is refused.',
-        },
-      },
-      required: ['momentID', 'version'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        momentID: { type: 'string' },
-        version: { type: 'integer' },
-        state: { type: 'string', enum: ['active', 'retired'] },
-      },
-      required: ['momentID', 'version', 'state'],
-      additionalProperties: false,
-    },
+        ),
+    }),
+    output: z.strictObject({
+      momentID: z.string(),
+      version: z.int(),
+      state: z.enum(['active', 'retired']),
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -55,7 +41,7 @@ export function buildMomentRetireTool(moments: Pick<MomentStore, 'retire'>): Too
     execution: 'direct',
 
     run: async (call, context) => {
-      const input = retireArguments.parse(call.input);
+      const input = call.input;
       const isRetired = input.restore !== true;
 
       const retired = await moments.retire({
@@ -77,5 +63,5 @@ export function buildMomentRetireTool(moments: Pick<MomentStore, 'retire'>): Too
         ...buildHiddenUUIDs([[retired.shortID, retired.momentID]]),
       };
     },
-  };
+  });
 }

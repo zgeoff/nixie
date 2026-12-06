@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -7,8 +8,6 @@ import type { TaskCloseRefusal } from './plan-task-close';
 import { readTaskDirectory } from './read-task-directory';
 import { writeTaskClose } from './write-task-close';
 
-const closeArguments = z.object({ taskID: z.string() });
-
 export function buildTaskCloseTool(
   context: Pick<
     TasksContext,
@@ -16,7 +15,7 @@ export function buildTaskCloseTool(
   >,
   messaging: Pick<TaskMessaging, 'directory'>,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: 'task.close',
     description:
       'Closes a started task that has finished or that you no longer need, so it takes no ' +
@@ -25,28 +24,17 @@ export function buildTaskCloseTool(
       'It refuses a task that is still working, the conversation, your own task, and a ' +
       'task of a definition, which task.undefine removes. Closing a closed task changes ' +
       'nothing.',
-    input: {
-      type: 'object',
-      properties: {
-        taskID: {
-          type: 'string',
-          description: 'The ID of the task to close, as task.list shows it, such as t6m2k9p4xa.',
-        },
-      },
-      required: ['taskID'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        taskID: { type: 'string' },
-        name: { type: 'string' },
-        state: { type: 'string', const: 'closed' },
-        wasClosed: { type: 'boolean', description: 'true when the task was already closed' },
-      },
-      required: ['taskID', 'name', 'state', 'wasClosed'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      taskID: z
+        .string()
+        .describe('The ID of the task to close, as task.list shows it, such as t6m2k9p4xa.'),
+    }),
+    output: z.strictObject({
+      taskID: z.string(),
+      name: z.string(),
+      state: z.literal('closed'),
+      wasClosed: z.boolean().describe('true when the task was already closed'),
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -61,7 +49,7 @@ export function buildTaskCloseTool(
     },
     execution: 'direct',
     run: async (call, tool): Promise<ToolOutcome> => {
-      const input = closeArguments.parse(call.input);
+      const input = call.input;
 
       const outcome = await writeTaskClose(context, {
         from: tool.run.thread,
@@ -85,7 +73,7 @@ export function buildTaskCloseTool(
         },
       };
     },
-  };
+  });
 }
 
 function renderRefusal(taskID: string, refusal: TaskCloseRefusal): string {

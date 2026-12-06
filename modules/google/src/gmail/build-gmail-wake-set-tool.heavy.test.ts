@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log/records';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { startTestTriggers } from '@heynixie/triggers/test-utils';
 import { eraseConnectionMailbox, readWakeRules } from '@heynixie/triggers/wake';
 import invariant from 'tiny-invariant';
@@ -133,7 +134,7 @@ test('it takes an expiry past 3650 days', async () => {
 test('it takes an expiry of 8 digits that the tool schema admits', async () => {
   const ctx = await setupTest();
 
-  const input = ctx.findAction('gmail.wake_set').tool.input;
+  const input = deriveJSONSchema(ctx.findAction('gmail.wake_set').tool.input, 'input');
   const expires = z.object({ pattern: z.string() });
   const schema = z.object({ properties: z.object({ expires }) }).parse(input);
 

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import { modelsConfigSchema } from '@heynixie/models';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { startTestSessionHost } from '../test-utils/start-test-session-host';
 import { startWorkerTool } from './start-worker-tool';
@@ -66,7 +67,7 @@ test('it offers the selectable models as an optional model option with their des
     { name: 'small', description: 'Quick and cheap.' },
   ]);
 
-  expect(tool.input).toStrictEqual({
+  expect(deriveJSONSchema(tool.input, 'input')).toStrictEqual({
     type: 'object',
     properties: {
       question: {
@@ -106,7 +107,7 @@ test('it leaves the model option out when no model is selectable', async () => {
 
   const tool = ctx.buildTool([]);
 
-  expect(tool.input).toStrictEqual({
+  expect(deriveJSONSchema(tool.input, 'input')).toStrictEqual({
     type: 'object',
     properties: {
       question: {

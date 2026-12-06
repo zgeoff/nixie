@@ -15,8 +15,10 @@ import { sandboxCreatedCodec } from '@heynixie/sandbox';
 import { buildImpPort, buildImpSandboxAdapter } from '@heynixie/sandbox-imp';
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { conversationTaskID, createConversationTask, readRunningStep } from '@heynixie/tasks/task';
+import { defineTool } from '@heynixie/tools/definition';
 import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { buildConversationDriver } from '../test-utils/build-conversation-driver';
 import { buildTestErasureRunner } from '../test-utils/build-test-erasure-runner';
 import { buildTestModelsConfig } from '../test-utils/build-test-models-config';
@@ -1034,21 +1036,17 @@ test('it keeps an item the opening turn saved out of retrieval for the rest of t
   } as const;
 
   const saved: { remember: () => Promise<unknown> } = { remember: () => Promise.resolve(null) };
+  const textOutput = z.strictObject({ text: z.string() });
   const base = setupTest();
 
   const ctx = await base.startConversationHarness({
     tools: {
       definitions: [
-        {
+        defineTool({
           name: 'notes_save',
           description: 'Saves a memory item.',
-          input: { type: 'object', properties: {}, additionalProperties: false },
-          output: {
-            type: 'object',
-            properties: { text: { type: 'string' } },
-            required: ['text'],
-            additionalProperties: false,
-          },
+          input: z.strictObject({}),
+          output: textOutput,
           declaration: {
             effects: ['read'],
             destinations: [],
@@ -1062,7 +1060,7 @@ test('it keeps an item the opening turn saved out of retrieval for the rest of t
 
             return { status: 'ok', result: { text: 'saved' } };
           },
-        },
+        }),
       ],
       decide: readStarterDecisionPoint(() => ({
         effects: ['read'],

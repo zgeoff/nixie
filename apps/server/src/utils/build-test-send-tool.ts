@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { DeadlineResolution, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
@@ -22,16 +23,11 @@ export function buildTestSendTool(
   const name = toolNames[kind];
   const providerURL = options?.providerURL ?? null;
 
-  return {
+  return defineTool({
     name,
     description: 'Sends a message to a destination.',
-    input: {
-      type: 'object',
-      properties: { to: { type: 'string' }, body: { type: 'string' } },
-      required: ['to', 'body'],
-      additionalProperties: false,
-    },
-    output: { type: 'object', properties: { delivered: { type: 'boolean' } } },
+    input: z.strictObject({ to: z.string(), body: z.string() }),
+    output: z.looseObject({ delivered: z.boolean().exactOptional() }),
     declaration: {
       effects: ['send'],
       destinations: ['to'],
@@ -44,7 +40,7 @@ export function buildTestSendTool(
     ...(kind === 'checked' && providerURL !== null
       ? { resolveDeadline: () => readDeadline(providerURL) }
       : {}),
-  };
+  });
 }
 
 export const testSendKinds: readonly TestSendKind[] = ['none', 'keyed', 'checked'];

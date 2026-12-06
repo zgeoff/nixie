@@ -1,26 +1,25 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { formatDurationText, readWakeRules } from '@heynixie/triggers/wake';
+import { z } from 'zod';
 import { phoneDeclarations } from '../connector/phone-declarations';
 import { phoneToolNames } from '../connector/phone-tool-names';
 import { phoneSourceID } from '../source/phone-source-id';
 import type { PhoneContext } from '../types';
 
+const outputSchema = z.strictObject({ rules: z.array(z.looseObject({})) });
+
 // phone.wake_list: every live rule of the assistant's own phone, whoever set it.
 export function buildPhoneWakeListTool(context: PhoneContext): ToolDefinition {
-  return {
+  return defineTool({
     name: phoneToolNames.wakeList,
     description:
       'Lists every wake rule of your own phone that has not ended, whoever set it, each with ' +
       'its ID, what it matches, what it wakes, when it expires and its window. Use it to see ' +
       'why texts wake you, or before you set a rule that may exist. To end a rule, pass its ' +
       'ID to phone.wake_cancel.',
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: { rules: { type: 'array', items: { type: 'object' } } },
-      required: ['rules'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: outputSchema,
     declaration: phoneDeclarations.wakeList,
     execution: 'direct',
     run: async () => {
@@ -45,5 +44,5 @@ export function buildPhoneWakeListTool(context: PhoneContext): ToolDefinition {
         },
       };
     },
-  };
+  });
 }

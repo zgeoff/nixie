@@ -1,3 +1,4 @@
+import { boundedText, defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
@@ -7,28 +8,20 @@ import { refuseImage } from './refuse-image';
 import type { ImageToolOptions } from './types';
 import { writeImageName } from './write-image-name';
 
-const nameInput = {
-  type: 'object',
-  properties: {
-    image: imageIDInput,
-    name: {
-      type: ['string', 'null'],
-      minLength: 1,
-      maxLength: 200,
-      description:
-        'The name to give the image, such as "cove, final", up to 200 characters. Pass null to ' +
-        'clear the name.',
-    },
-  },
-  required: ['image', 'name'],
-  additionalProperties: false,
-};
+const nameInput = z.strictObject({
+  image: imageIDInput,
+  name: boundedText({ minLength: 1, maxLength: 200 })
+    .nullable()
+    .describe(
+      'The name to give the image, such as "cove, final", up to 200 characters. Pass ' +
+        'null to clear the name.',
+    ),
+});
 
-const nameArguments = z.object({ image: z.string(), name: z.string().nullable() });
 const nameOutput = buildImageOutput(['image', 'name', 'refused']);
 
 export function buildImageNameTool(options: ImageToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'image.name',
     description:
       'Names a stored image, and image.list shows the name beside it. Use it so you and ' +
@@ -39,7 +32,7 @@ export function buildImageNameTool(options: ImageToolOptions): ToolDefinition {
     declaration: { ...noteDeclaration, content: ['name'], results: nameOutput.results },
     execution: 'direct',
     run: async (call, context) => {
-      const input = nameArguments.parse(call.input);
+      const input = call.input;
 
       const entry = await writeImageName(options, {
         thread: context.run.thread,
@@ -63,5 +56,5 @@ export function buildImageNameTool(options: ImageToolOptions): ToolDefinition {
 
       return { status: 'ok', result: { image: entry.row.image_id, name: input.name } };
     },
-  };
+  });
 }

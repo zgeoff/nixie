@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { formatUTC } from '../note/format-utc';
@@ -5,8 +6,6 @@ import { buildNoteHidden } from './build-note-hidden';
 import type { NotebookToolStore } from './notebook-tool-store';
 import { noteIDInput, ownerData, refusalOutput, untrusted } from './one-line-pattern';
 import { refuseNote } from './refuse-note';
-
-const retireArguments = z.object({ note: z.string() });
 
 const retireDescription =
   'Retires a note you are done with but want to keep, so notebook.find and the notebook ' +
@@ -25,26 +24,17 @@ export function buildNotebookRetireTool(
   readStore: () => NotebookToolStore,
   isRetired: boolean,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: isRetired ? 'notebook.retire' : 'notebook.unretire',
     description: isRetired ? retireDescription : unretireDescription,
-    input: {
-      type: 'object',
-      properties: { note: noteIDInput },
-      required: ['note'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        note: { type: 'string' },
-        title: { type: 'string' },
-        isRetired: { type: 'boolean' },
-        retiredAt: { type: ['string', 'null'] },
-        ...refusalOutput,
-      },
-      additionalProperties: false,
-    },
+    input: z.strictObject({ note: noteIDInput }),
+    output: z.strictObject({
+      note: z.string().exactOptional(),
+      title: z.string().exactOptional(),
+      isRetired: z.boolean().exactOptional(),
+      retiredAt: z.string().nullable().exactOptional(),
+      ...refusalOutput,
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -61,7 +51,7 @@ export function buildNotebookRetireTool(
     },
     execution: 'direct',
     run: async (call) => {
-      const input = retireArguments.parse(call.input);
+      const input = call.input;
 
       const set = await readStore().retire({ note: input.note, isRetired });
 
@@ -81,5 +71,5 @@ export function buildNotebookRetireTool(
         ...buildNoteHidden({ [set.shortID]: set.noteID }),
       };
     },
-  };
+  });
 }

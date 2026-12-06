@@ -4,7 +4,9 @@ import { writeRecords } from '@heynixie/log/records';
 import type { DecisionPoint } from '@heynixie/policy/rules';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { readTestTasks } from '@heynixie/tasks/test-utils';
+import { defineTool } from '@heynixie/tools/definition';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { z } from 'zod';
 import type { BuildTestServerTools } from './start-test-server';
 import { startTestServer } from './start-test-server';
 
@@ -116,11 +118,11 @@ test('it serves the tools it is given, and passes each call through the decision
 
   const server = await startTestServer({
     definitions: [
-      {
+      defineTool({
         name: 'notes_read',
         description: 'Reads the note you kept last.',
-        input: { type: 'object', properties: {}, additionalProperties: false },
-        output: { type: 'object', properties: {}, additionalProperties: false },
+        input: z.strictObject({}),
+        output: z.strictObject({}),
         declaration: {
           effects: ['read'],
           destinations: [],
@@ -130,7 +132,7 @@ test('it serves the tools it is given, and passes each call through the decision
         },
         execution: 'direct',
         run: () => Promise.resolve({ status: 'ok', result: {} }),
-      },
+      }),
     ],
     decide,
   });

@@ -1,5 +1,7 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { codingActionDeclarations } from '../connector/coding-declarations';
 import { codingToolNames } from '../connector/coding-tool-names';
 
@@ -12,17 +14,17 @@ export function buildCodingActionTools(): ToolDefinition[] {
 
     invariant(declaration, `${name} has a declaration`);
 
-    return {
+    return defineTool({
       name,
       description:
         name === codingToolNames.spawn
           ? 'Starts the coding session of a coding task.'
           : "Stops a coding task's session.",
-      input: { type: 'object' },
-      output: { type: 'object' },
+      input: z.looseObject({}),
+      output: z.looseObject({}),
       declaration,
       execution: 'queued',
       run: () => Promise.resolve({ status: 'error', message: `${name} runs only queued` }),
-    };
+    });
   });
 }

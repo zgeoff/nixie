@@ -1,5 +1,6 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import {
   formatDurationText,
@@ -20,18 +21,35 @@ import { renderOutsideText } from './render-outside-text';
 const recentMs = 10 * 60_000;
 
 const inputSchema = z.strictObject({
-  from: z.array(z.string().min(1)).min(1).exactOptional(),
-  body: z.string().min(1).exactOptional(),
-  wake: z.string().exactOptional(),
-  expires: z.string().exactOptional(),
-  window: z.string().exactOptional(),
+  from: z
+    .array(z.string().min(1))
+    .min(1)
+    .exactOptional()
+    .describe(
+      'Senders to match, each a whole number in E.164 form or a whole sender name, in ' +
+        'any case, such as ["+61400000000", "MyBank"]. Leave it out for any sender.',
+    ),
+  body: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe('Text the body must hold, in any case, such as "code". Leave it out for any body.'),
+  ...wakeRuleInput,
+});
+
+const outputSchema = z.strictObject({
+  rule: z.string(),
+  expiresAt: z.string().nullable(),
+  window: z.string(),
+  replaced: z.boolean(),
+  recent: z.array(z.looseObject({})),
 });
 
 // phone.wake_set: sets a wake rule on the assistant's own phone. All texts are silent until a rule
 // matches one. A rule wakes the conversation or any task, which the call names. The result's recent
 // texts are outside content, and the call's record keeps their IDs and times alone.
 export function buildPhoneWakeSetTool(context: PhoneContext): ToolDefinition {
-  return {
+  return defineTool({
     name: phoneToolNames.wakeSet,
     description:
       'Sets a wake rule on your own phone, so a matching text wakes this conversation or a ' +
@@ -43,50 +61,13 @@ export function buildPhoneWakeSetTool(context: PhoneContext): ToolDefinition {
       'ones in one wake. A rule never matches a text that came before it, so recent lists ' +
       'up to 20 texts from the last 10 minutes that it would match. Anyone can send a text ' +
       'under any sender name, so a sender name proves nothing.',
-    input: {
-      type: 'object',
-      properties: {
-        from: {
-          type: 'array',
-          items: { type: 'string', minLength: 1 },
-          minItems: 1,
-          description:
-            'Senders to match, each a whole number in E.164 form or a whole sender name, in ' +
-            'any case, such as ["+61400000000", "MyBank"]. Leave it out for any sender.',
-        },
-        body: {
-          type: 'string',
-          minLength: 1,
-          description:
-            'Text the body must hold, in any case, such as "code". Leave it out for any body.',
-        },
-        ...wakeRuleInput,
-      },
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        rule: { type: 'string' },
-        expiresAt: { type: ['string', 'null'] },
-        window: { type: 'string' },
-        replaced: { type: 'boolean' },
-        recent: { type: 'array', items: { type: 'object' } },
-      },
-      required: ['rule', 'expiresAt', 'window', 'replaced', 'recent'],
-      additionalProperties: false,
-    },
+    input: inputSchema,
+    output: outputSchema,
     declaration: phoneDeclarations.wakeSet,
     recordInput: makeInputRecorder(['from', 'body']),
     execution: 'direct',
     run: async (call, toolContext) => {
-      const parsed = inputSchema.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const input = parsed.data;
+      const input = call.input;
       const now = context.clock.now();
 
       const timing = pickWakeTiming({
@@ -154,5 +135,5 @@ export function buildPhoneWakeSetTool(context: PhoneContext): ToolDefinition {
         },
       };
     },
-  };
+  });
 }

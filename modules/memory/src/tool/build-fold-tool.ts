@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type {
   ToolCall,
   ToolContext,
@@ -11,39 +12,24 @@ import { isWriteRefusal } from '../utils/error/is-write-refusal';
 import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 
-const foldInput = {
-  type: 'object',
-  properties: {
-    topic: {
-      ...labelInputSchema.topic,
-      description:
-        'The topic to set, without a sub-topic: the part before the first slash, such as people.',
-    },
-    subject: itemInputSchema.subject,
-    order: {
-      type: 'string',
-      enum: ['newest', 'oldest'],
-      description:
-        'newest to show the 3 newest items of a folded row, oldest to show the 3 oldest.',
-    },
-  },
-  required: ['topic', 'subject', 'order'],
-  additionalProperties: false,
-};
+const foldInput = z.strictObject({
+  topic: labelInputSchema.topic.describe(
+    'The topic to set, without a sub-topic: the part before the first slash, such as people.',
+  ),
+  subject: itemInputSchema.subject,
+  order: z
+    .enum(['newest', 'oldest'])
+    .describe('newest to show the 3 newest items of a folded row, oldest to show the 3 oldest.'),
+});
 
-const foldOutput = {
-  type: 'object',
-  properties: {
-    status: { type: 'string', enum: ['applied'] },
-    topic: { type: 'string' },
-    order: { type: 'string', enum: ['newest', 'oldest'] },
-  },
-  required: ['status', 'topic', 'order'],
-  additionalProperties: false,
-};
+const foldOutput = z.strictObject({
+  status: z.enum(['applied']),
+  topic: z.string(),
+  order: z.enum(['newest', 'oldest']),
+});
 
 export function buildFoldTool(memory: Pick<ModelWriteStore, 'writes'>): ToolDefinition {
-  return {
+  return defineTool({
     name: 'memory.set_fold',
     description:
       'Sets which 3 items a folded row of the memory index shows for a topic: the newest, which ' +
@@ -63,21 +49,15 @@ export function buildFoldTool(memory: Pick<ModelWriteStore, 'writes'>): ToolDefi
     recordInput: (input) =>
       Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'topic')),
     run: (call, context) => runFoldCall(memory, call, context),
-  };
+  });
 }
-
-const foldArguments = z.object({
-  topic: z.string(),
-  subject: z.enum(['owner', 'self', 'shared']),
-  order: z.enum(['newest', 'oldest']),
-});
 
 async function runFoldCall(
   memory: Pick<ModelWriteStore, 'writes'>,
-  call: ToolCall,
+  call: ToolCall<z.output<typeof foldInput>>,
   context: ToolContext,
 ): Promise<ToolOutcome> {
-  const input = foldArguments.parse(call.input);
+  const input = call.input;
 
   if (input.topic.includes('/')) {
     return {

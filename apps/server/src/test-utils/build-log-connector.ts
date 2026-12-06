@@ -1,6 +1,8 @@
 import type { ActionConnector } from '@heynixie/connectors/connector';
 import type { Logger } from '@heynixie/logger';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { z } from 'zod';
 
 export interface LogConnector {
   readonly tool: ToolDefinition;
@@ -8,24 +10,12 @@ export interface LogConnector {
 }
 
 const logConnectorTool = 'actions.log';
-
-const actionsLogInput = {
-  type: 'object',
-  properties: { wake: { type: 'integer', minimum: 1 } },
-  required: ['wake'],
-  additionalProperties: false,
-};
-
-const actionsLogOutput = {
-  type: 'object',
-  properties: { logged: { type: 'boolean', const: true } },
-  required: ['logged'],
-  additionalProperties: false,
-};
+const actionsLogInput = z.strictObject({ wake: z.int().min(1) });
+const actionsLogOutput = z.strictObject({ logged: z.literal(true) });
 
 export function buildLogConnector(log: Logger): LogConnector {
   return {
-    tool: {
+    tool: defineTool({
       name: logConnectorTool,
       description:
         "Writes one line to nixie's server log through the action queue, which shows the queue " +
@@ -44,7 +34,7 @@ export function buildLogConnector(log: Logger): LogConnector {
 
       run: () =>
         Promise.resolve({ status: 'error', message: `${logConnectorTool} runs only queued` }),
-    },
+    }),
     connector: {
       run: (call) => {
         log('action.logged', { actionID: call.actionID, attempt: call.attempt });

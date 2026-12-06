@@ -1,11 +1,13 @@
 import type { ErasureStuckPort } from '@heynixie/api';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import { buildStuckForgetsResult } from './build-stuck-forgets-result';
 import { erasureNotStartedMessage, stuckForgetsOutput, stuckForgetsResults } from './constants';
 
 // Declares read, so the starter rule that allows reads lets it through in the conversation.
 export function buildForgetStuckTool(readPort: () => ErasureStuckPort | null): ToolDefinition {
-  return {
+  return defineTool({
     name: 'forget.list_stuck',
     description:
       'Lists each forget that has stayed open too long, 5 minutes unless the config sets ' +
@@ -14,7 +16,7 @@ export function buildForgetStuckTool(readPort: () => ErasureStuckPort | null): T
       'the data may remain. Use it when {{ owner.name }} asks whether a forget finished, or ' +
       'after a forget you asked for. To run the stuck forgets again, use forget.retry, and ' +
       'tell {{ owner.name }} about any that stay stuck.',
-    input: { type: 'object', properties: {}, additionalProperties: false },
+    input: z.strictObject({}),
     output: stuckForgetsOutput,
     declaration: {
       effects: ['read'],
@@ -35,5 +37,5 @@ export function buildForgetStuckTool(readPort: () => ErasureStuckPort | null): T
 
       return { status: 'ok', result: buildStuckForgetsResult(stuck) };
     },
-  };
+  });
 }

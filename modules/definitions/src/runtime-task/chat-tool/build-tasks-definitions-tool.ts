@@ -1,12 +1,48 @@
 import { parseJSONObject } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import { readDefinitionListings } from '../read-definition-listings';
 import type { ChatToolOptions } from './chat-tool-options';
 import { notReadyMessage } from './chat-tool-options';
 
+const nestedItemSchema = z.strictObject({
+  definitionID: z.string(),
+  name: z.string().nullable(),
+  enabled: z.boolean(),
+  isInForce: z.boolean(),
+  outOfForce: z
+    .enum(['disabled', 'spent', 'removed', 'unreadable'])
+    .nullable()
+    .describe(
+      'why the definition is out of force, or null when it is in force: spent for a ' +
+        'one-shot whose time has fired or was skipped, removed for one that a change ' +
+        'removed, unreadable for a version whose body is lost',
+    ),
+  removedBy: z
+    .string()
+    .nullable()
+    .describe(
+      'the short ID of the change that removed the definition, the changeID that ' +
+        'task.undefine returned; null unless outOfForce is removed',
+    ),
+  held: z.enum(['stopped', 'paused', 'limit']).nullable(),
+  trigger: z.looseObject({}).nullable(),
+  rendered: z.string().nullable(),
+  next: z.string().nullable(),
+  tools: z.array(z.string()),
+  origin: z.enum(['definitions', 'nixie']),
+});
+
+const definitionsSchema = z.array(nestedItemSchema);
+
+const outputSchema = z.strictObject({
+  definitions: definitionsSchema,
+});
+
 // Held by the conversation alone.
 export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'task.list_definitions',
     description:
       'Lists every task definition, removed ones included, each with its ID, name, trigger ' +
@@ -18,61 +54,8 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
       'next fire until {{ owner.name }} acts. outOfForce says why one is out of force: disabled, spent for a ' +
       'one-time task that fired or was skipped, removed, or unreadable. removedBy gives the ' +
       'change that removed one.',
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: {
-        definitions: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              definitionID: { type: 'string' },
-              name: { type: ['string', 'null'] },
-              enabled: { type: 'boolean' },
-              isInForce: { type: 'boolean' },
-              outOfForce: {
-                type: ['string', 'null'],
-                enum: ['disabled', 'spent', 'removed', 'unreadable', null],
-                description:
-                  'why the definition is out of force, or null when it is in force: spent for a ' +
-                  'one-shot whose time has fired or was skipped, removed for one that a change ' +
-                  'removed, unreadable for a version whose body is lost',
-              },
-              removedBy: {
-                type: ['string', 'null'],
-                description:
-                  'the short ID of the change that removed the definition, the changeID that ' +
-                  'task.undefine returned; null unless outOfForce is removed',
-              },
-              held: { type: ['string', 'null'], enum: ['stopped', 'paused', 'limit', null] },
-              trigger: { type: ['object', 'null'] },
-              rendered: { type: ['string', 'null'] },
-              next: { type: ['string', 'null'] },
-              tools: { type: 'array', items: { type: 'string' } },
-              origin: { type: 'string', enum: ['definitions', 'nixie'] },
-            },
-            required: [
-              'definitionID',
-              'name',
-              'enabled',
-              'isInForce',
-              'outOfForce',
-              'removedBy',
-              'held',
-              'trigger',
-              'rendered',
-              'next',
-              'tools',
-              'origin',
-            ],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['definitions'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: outputSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -95,5 +78,5 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
 
       return { status: 'ok', result: parseJSONObject(JSON.stringify({ definitions })) };
     },
-  };
+  });
 }

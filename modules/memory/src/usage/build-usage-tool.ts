@@ -1,4 +1,5 @@
 import { formatMemoryDay } from '@heynixie/sessions/memory';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
@@ -13,72 +14,55 @@ import { formatUsageLine } from './format-usage-line';
 import { parseUsageCursor } from './parse-usage-cursor';
 
 const maxDays = 3650;
+const cursorPattern = String.raw`^(never|[0-9]+)\.[0-9]+$`;
 
-const usageInput = {
-  type: 'object',
-  properties: {
-    days: {
-      type: 'integer',
-      minimum: 1,
-      maximum: maxDays,
-      description: 'How many days with no search or push, such as 30, up to 3650.',
-    },
-    cursor: {
-      type: 'string',
-      pattern: String.raw`^(never|[0-9]+)\.[0-9]+$`,
-      description:
-        "The page before's next value, such as never.12, to read the page after it. Leave it out " +
-        'for the first page.',
-    },
-  },
-  required: ['days'],
-  additionalProperties: false,
-};
+const usageInput = z.strictObject({
+  days: z
+    .int()
+    .min(1)
+    .max(maxDays)
+    .describe('How many days with no search or push, such as 30, up to 3650.'),
+  cursor: z
+    .string()
+    .regex(new RegExp(cursorPattern, 'u'))
+    .exactOptional()
+    .describe(
+      "The page before's next value, such as never.12, to read the page after it. Leave " +
+        'it out for the first page.',
+    ),
+});
 
-const usageOutput = {
-  type: 'object',
-  properties: {
-    items: {
-      type: 'array',
-      description:
-        'the active, unpinned items that no search or push surfaced in the period, the ' +
-        'never-surfaced first and then the longest unsurfaced',
-      items: {
-        type: 'object',
-        properties: {
-          itemID: { type: 'string' },
-          topic: { type: 'string' },
-          gist: { type: 'string' },
-          created: { type: ['string', 'null'], description: 'the day the item was first saved' },
-          usage: { type: 'string' },
-          neverFiredTriggers: {
-            type: 'array',
-            items: { type: 'string' },
-            description:
-              'the trigger phrases of an item that no push ever placed, so none of them fired',
-          },
-        },
-        required: ['itemID', 'topic', 'gist', 'usage', 'neverFiredTriggers'],
-        additionalProperties: false,
-      },
-    },
-    next: { type: ['string', 'null'], description: 'pass as cursor to read the next page' },
-    searched: { type: 'object', properties: { days: { type: 'integer' } } },
-    leftOut: {
-      type: 'object',
-      properties: {
-        count: { type: 'integer' },
-        itemIDs: { type: 'array', items: { type: 'string' } },
-        versions: { type: 'integer' },
-      },
-    },
-  },
-  required: ['items', 'next', 'searched'],
-};
+const nestedItemSchema = z.strictObject({
+  itemID: z.string(),
+  topic: z.string(),
+  gist: z.string(),
+  created: z.string().nullable().exactOptional().describe('the day the item was first saved'),
+  usage: z.string(),
+  neverFiredTriggers: z
+    .array(z.string())
+    .describe('the trigger phrases of an item that no push ever placed, so none of them fired'),
+});
 
-const usageArguments = z.object({
-  days: z.int().min(1).max(maxDays),
-  cursor: z.string().optional(),
+const itemsSchema = z
+  .array(nestedItemSchema)
+  .describe(
+    'the active, unpinned items that no search or push surfaced in the period, the ' +
+      'never-surfaced first and then the longest unsurfaced',
+  );
+
+const leftOutSchema = z
+  .looseObject({
+    count: z.int().exactOptional(),
+    itemIDs: z.array(z.string()).exactOptional(),
+    versions: z.int().exactOptional(),
+  })
+  .exactOptional();
+
+const usageOutput = z.looseObject({
+  items: itemsSchema,
+  next: z.string().nullable().describe('pass as cursor to read the next page'),
+  searched: z.looseObject({ days: z.int().exactOptional() }),
+  leftOut: leftOutSchema,
 });
 
 type UsageDependencies = Pick<StartedMemoryStore, 'readUsageList'>;
@@ -89,7 +73,7 @@ export function buildUsageTool(
   memory: UsageDependencies,
   options: Pick<RecallLineOptions, 'clock' | 'defaultZone'>,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: 'memory.list_unused',
     description:
       'Lists the active items that no search or push surfaced in the last given days, ' +
@@ -113,7 +97,7 @@ export function buildUsageTool(
     },
     execution: 'direct',
     run: async (call, context) => {
-      const input = usageArguments.parse(call.input);
+      const input = call.input;
       const after = parseUsageCursor(input.cursor);
 
       const entries = await memory.readUsageList({
@@ -168,5 +152,5 @@ export function buildUsageTool(
         { offset: 0, searched: { days: input.days } },
       );
     },
-  };
+  });
 }

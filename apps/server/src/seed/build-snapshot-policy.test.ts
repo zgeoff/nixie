@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { defineTool } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import { buildSnapshotPolicy } from './build-snapshot-policy';
 
 test('it lists each rule and each tool declaration in plain JSON', () => {
@@ -11,11 +13,11 @@ test('it lists each rule and each tool declaration in plain JSON', () => {
       },
     ],
     [
-      {
+      defineTool({
         name: 'web.fetch',
         description: 'Fetches one page.',
-        input: { type: 'object' },
-        output: { type: 'object' },
+        input: z.looseObject({}),
+        output: z.looseObject({}),
         declaration: {
           effects: ['fetch'],
           destinations: [],
@@ -25,7 +27,7 @@ test('it lists each rule and each tool declaration in plain JSON', () => {
         },
         execution: 'direct',
         run: () => Promise.reject(new Error('unused')),
-      },
+      }),
     ],
     { prompt: 'sha256:aa', profile: 'checker-direct' },
   );

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
@@ -70,7 +71,7 @@ test('it keeps the source untrusted for a field that is endorsed, and marks it e
   const ctx = await setupTest();
 
   const tool = ctx.findAction('calendar.read_event').tool;
-  const properties = tool.output['properties'];
+  const properties = deriveJSONSchema(tool.output, 'output')['properties'];
 
   expect([
     tool.declaration.results['start'],

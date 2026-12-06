@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ItemIDStore } from '../../types';
@@ -8,49 +9,31 @@ import { renderMomentRefusal } from '../render-moment-refusal';
 import type { MomentStore } from '../store/build-moment-store';
 import { momentInputSchema } from './moment-input-schema';
 
-const linkArguments = z.object({
-  momentID: z.string(),
-  version: z.int(),
-  itemID: z.string(),
-  remove: z.boolean().optional(),
-});
-
 export function buildMomentLinkTool(
   moments: Pick<MomentStore, 'link'>,
   items: ItemIDStore,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: 'moment.link',
     description:
       'Links a memory item to the moment that explains it, so memory.recall shows the moment ' +
       'beside the item, and returns the new version. Use it when a fact was set in a moment ' +
       'you kept, as a "because" from the fact to the conversation. To link a note to a ' +
       'moment, use notebook.link.',
-    input: {
-      type: 'object',
-      properties: {
-        momentID: momentInputSchema.momentID,
-        version: momentInputSchema.version,
-        itemID: {
-          type: 'string',
-          description:
-            'The ID of an active or retired memory item, as memory.recall shows it, such as ' +
-            'p8d2w6r4ne.',
-        },
-        remove: {
-          type: 'boolean',
-          description: 'true removes the link. Leave it out to add it.',
-        },
-      },
-      required: ['momentID', 'version', 'itemID'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { momentID: { type: 'string' }, version: { type: 'integer' } },
-      required: ['momentID', 'version'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      momentID: momentInputSchema.momentID,
+      version: momentInputSchema.version,
+      itemID: z
+        .string()
+        .describe(
+          'The ID of an active or retired memory item, as memory.recall shows it, such as p8d2w6r4ne.',
+        ),
+      remove: z
+        .boolean()
+        .exactOptional()
+        .describe('true removes the link. Leave it out to add it.'),
+    }),
+    output: z.strictObject({ momentID: z.string(), version: z.int() }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -61,7 +44,7 @@ export function buildMomentLinkTool(
     execution: 'direct',
 
     run: async (call, context) => {
-      const input = linkArguments.parse(call.input);
+      const input = call.input;
 
       const [itemID = input.itemID] = await readItemIDs(items, [input.itemID]);
 
@@ -90,5 +73,5 @@ export function buildMomentLinkTool(
         ]),
       };
     },
-  };
+  });
 }

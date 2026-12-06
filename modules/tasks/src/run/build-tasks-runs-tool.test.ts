@@ -307,8 +307,9 @@ test('it lists only the runs that ended at or after since', async () => {
 
 test('it refuses a since that is not a date-time with an offset', async () => {
   const ctx = await setupTest();
+  const outcome = await ctx.callRuns({ since: '2027-03-12' });
 
-  expect(ctx.callRuns({ since: '2027-03-12' })).rejects.toThrow();
+  expect(outcome).toMatchObject({ status: 'error' });
 });
 
 test('it lists a run that reported as done, one that reached a limit as failed, and one that was closed as closed', async () => {

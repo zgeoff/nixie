@@ -1,11 +1,11 @@
 import { withWriteTransaction } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { checkReminderTrigger } from '../reminder/check-reminder-trigger';
 import { readReminderByShortID } from '../reminder/read-reminder-by-short-id';
 import { writeReminderUpdate } from '../reminder/write-reminder-update';
 import type { RemindersContext } from '../types';
-import { buildReminderInputSchema } from './build-reminder-input-schema';
 import { buildReminderResult } from './build-reminder-result';
 import { buildUnknownSentence } from './build-unknown-sentence';
 import { pickInactiveSentence } from './pick-inactive-sentence';
@@ -15,7 +15,7 @@ import { reminderUpdateInputSchema } from './reminder-set-input-schema';
 import { reminderToolParts } from './reminder-tool-parts';
 
 export function buildReminderUpdateTool(context: RemindersContext): ToolDefinition {
-  return {
+  return defineTool({
     name: 'reminder.update',
     description:
       'Changes the name, the note or the trigger of a reminder that is still waiting, and ' +
@@ -24,17 +24,13 @@ export function buildReminderUpdateTool(context: RemindersContext): ToolDefiniti
       'field you leave out stays. A new name or note alone keeps the schedule going. A ' +
       'one-time reminder that fired and a cancelled one cannot change. A refusal comes back ' +
       'as refused, with a code and what to change.',
-    input: buildReminderInputSchema(reminderUpdateInputSchema),
-    output: {
-      type: 'object',
-      properties: {
-        reminder: { type: 'string' },
-        rendered: { type: 'string', description: reminderToolParts.triggerWords },
-        next: reminderToolParts.nextFires,
-        refused: reminderToolParts.refusedOutput,
-      },
-      additionalProperties: false,
-    },
+    input: reminderUpdateInputSchema,
+    output: z.strictObject({
+      reminder: z.string().exactOptional(),
+      rendered: z.string().exactOptional().describe(reminderToolParts.triggerWords),
+      next: reminderToolParts.nextFires.exactOptional(),
+      refused: reminderToolParts.refusedOutput.exactOptional(),
+    }),
     declaration: {
       ...reminderToolParts.noteDeclaration,
       results: {
@@ -46,13 +42,7 @@ export function buildReminderUpdateTool(context: RemindersContext): ToolDefiniti
     },
     execution: 'direct',
     run: async (call) => {
-      const parsed = reminderUpdateInputSchema.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const input = parsed.data;
+      const input = call.input;
 
       if (input.name === undefined && input.note === undefined && input.trigger === undefined) {
         return refuseReminder('NOTHING_TO_CHANGE', 'Pass at least one of name, note and trigger.');
@@ -109,5 +99,5 @@ export function buildReminderUpdateTool(context: RemindersContext): ToolDefiniti
 
       return { status: 'ok', result: buildReminderResult(described) };
     },
-  };
+  });
 }

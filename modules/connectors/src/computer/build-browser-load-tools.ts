@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { browserPageFields } from './browser-page-fields';
@@ -20,7 +21,7 @@ const loadTimeoutMs = 60_000;
 const navigateArguments = z.object({ tab: z.string().min(1), url: z.string().min(1) });
 
 function buildNavigateTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.browser_navigate',
     description: [
       'Loads a new page in a tab that is already open, and returns its text. Use it in place ',
@@ -31,19 +32,13 @@ function buildNavigateTool(options: ComputerToolOptions): ToolDefinition {
       browserPageFields.blockedNote,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
-    input: {
-      type: 'object',
-      properties: {
-        tab: computerInputSchema.tab,
-        url: {
-          type: 'string',
-          minLength: 1,
-          description: 'The http or https URL of the page, such as https://example.org/orders.',
-        },
-      },
-      required: ['tab', 'url'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      tab: computerInputSchema.tab,
+      url: z
+        .string()
+        .min(1)
+        .describe('The http or https URL of the page, such as https://example.org/orders.'),
+    }),
     output: browserPageFields.pageOutput,
     declaration: {
       effects: ['fetch'],
@@ -66,7 +61,7 @@ function buildNavigateTool(options: ComputerToolOptions): ToolDefinition {
       return Promise.resolve(prepared);
     },
     run: async (call, context) => {
-      const input = navigateArguments.parse(call.input);
+      const input = call.input;
       const target = readWebAddress(input.url);
 
       if (typeof target !== 'string') {
@@ -104,13 +99,13 @@ function buildNavigateTool(options: ComputerToolOptions): ToolDefinition {
         ...(await writeComputerPage(options, context.run, input.tab, outcome.reply)),
       };
     },
-  };
+  });
 }
 
 const reloadArguments = z.object({ tab: z.string().min(1) });
 
 function buildReloadTool(options: ComputerToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'computer.browser_reload',
     description: [
       'Loads the page an open tab shows again from its site, and returns its text. Use it ',
@@ -120,12 +115,7 @@ function buildReloadTool(options: ComputerToolOptions): ToolDefinition {
       browserPageFields.blockedNote,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
-    input: {
-      type: 'object',
-      properties: { tab: computerInputSchema.tab },
-      required: ['tab'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({ tab: computerInputSchema.tab }),
     output: browserPageFields.pageOutput,
     declaration: {
       effects: ['fetch'],
@@ -137,7 +127,7 @@ function buildReloadTool(options: ComputerToolOptions): ToolDefinition {
     execution: 'direct',
     prepare: (input, context) => prepareTabRead(options, context, reloadArguments.parse(input).tab),
     run: async (call, context) => {
-      const input = reloadArguments.parse(call.input);
+      const input = call.input;
       const guestTab = options.computer.tabs.find(input.tab);
 
       if (guestTab === null) {
@@ -163,5 +153,5 @@ function buildReloadTool(options: ComputerToolOptions): ToolDefinition {
         ...(await writeComputerPage(options, context.run, input.tab, outcome.reply)),
       };
     },
-  };
+  });
 }

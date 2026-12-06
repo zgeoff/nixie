@@ -1,3 +1,4 @@
+import { boundedText } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { connectionInput } from '../call/connection-input';
 import { pickReplyExpiry } from './pick-reply-expiry';
@@ -67,135 +68,103 @@ export const sendDraftArgumentsSchema = z.strictObject({
   connection: z.string().exactOptional(),
 });
 
-const addressesSchema = {
-  type: 'array',
-  items: { type: 'string', pattern: gmailAddressPattern },
-  maxItems: maxAddresses,
-} as const;
+function buildAddressList(description: string) {
+  return z
+    .array(z.string().regex(new RegExp(gmailAddressPattern, 'u')))
+    .max(maxAddresses)
+    .describe(description);
+}
 
 const bodyProperties = {
-  replyWake: {
-    type: 'string',
-    pattern: replyWakePattern,
-    description:
-      'How long a reply in this thread wakes you, from 1m to 3650d, such as 2d, or off for ' +
-      'none. Leave it out for the length the deployment sets.',
-  },
-  text: {
-    type: 'string',
-    minLength: 1,
-    maxLength: maxBodyChars,
-    description: 'The plain text of the mail, up to 100,000 characters.',
-  },
-  html: {
-    type: ['string', 'null'],
-    maxLength: maxBodyChars,
-    description:
-      'An HTML version of the same mail, sent beside the text, such as "<p>Hi Sam</p>". Leave ' +
-      'it out to send plain text only.',
-  },
-  files: {
-    type: 'array',
-    items: { type: 'string' },
-    maxItems: maxFiles,
-    description:
-      'IDs of files to attach, up to 10 and 25 MiB in all, from the files list of a code.run ' +
-      'or computer.export_file result in this conversation, such as ["k3v9q2m7xa"]. Leave it ' +
-      'out to attach none.',
-  },
-  connection: {
-    ...connectionInput,
-    description:
+  replyWake: z
+    .string()
+    .regex(new RegExp(replyWakePattern, 'u'))
+    .exactOptional()
+    .describe(
+      'How long a reply in this thread wakes you, from 1m to 3650d, such as 2d, or off ' +
+        'for none. Leave it out for the length the deployment sets.',
+    ),
+  text: boundedText({ minLength: 1, maxLength: maxBodyChars }).describe(
+    'The plain text of the mail, up to 100,000 characters.',
+  ),
+  html: boundedText({ maxLength: maxBodyChars })
+    .nullable()
+    .exactOptional()
+    .describe(
+      'An HTML version of the same mail, sent beside the text, such as "<p>Hi Sam</p>". ' +
+        'Leave it out to send plain text only.',
+    ),
+  files: z
+    .array(z.string())
+    .max(maxFiles)
+    .exactOptional()
+    .describe(
+      'IDs of files to attach, up to 10 and 25 MiB in all, from the files list of a ' +
+        'code.run or computer.export_file result in this conversation, such as ' +
+        '["k3v9q2m7xa"]. Leave it out to attach none.',
+    ),
+  connection: connectionInput
+    .exactOptional()
+    .describe(
       'The ID of the Google account to send from, such as g4h7k2m9qa. Leave it out when you ' +
-      'can use only one account, or when a message or draft ID you pass already starts with it.',
-  },
-} as const;
+        'can use only one account, or when a message or draft ID you pass already starts with it.',
+    ),
+};
 
 const { replyWake: _replyWake, ...draftBodyProperties } = bodyProperties;
 
 const newMailProperties = {
-  to: {
-    ...addressesSchema,
-    minItems: 1,
-    description:
-      'The addresses to send to, such as ["sam@example.org"]. Write each as a bare address, ' +
+  to: buildAddressList(
+    'The addresses to send to, such as ["sam@example.org"]. Write each as a bare address, ' +
       'with no name, and up to 20 addresses in to, cc and bcc together.',
-  },
-  cc: {
-    ...addressesSchema,
-    description: 'The addresses to copy, as bare addresses. Leave it out to copy no one.',
-  },
-  bcc: {
-    ...addressesSchema,
-    description:
-      'The addresses to copy without the others seeing them, as bare addresses. Leave it out ' +
+  ).min(1),
+  cc: buildAddressList(
+    'The addresses to copy, as bare addresses. Leave it out to copy no one.',
+  ).exactOptional(),
+  bcc: buildAddressList(
+    'The addresses to copy without the others seeing them, as bare addresses. Leave it out ' +
       'for none.',
-  },
-  subject: {
-    type: 'string',
-    minLength: 1,
-    maxLength: maxSubjectChars,
-    description: 'The subject line, up to 989 characters, such as "Saturday plans".',
-  },
-} as const;
+  ).exactOptional(),
+  subject: boundedText({ minLength: 1, maxLength: maxSubjectChars }).describe(
+    'The subject line, up to 989 characters, such as "Saturday plans".',
+  ),
+};
 
 // What the user wrote on the card: each part is null when the user left it as it was, and the
 // subject of an edited reply is the thread's, because the thread sets it. The whole field is null
 // when the user changed nothing.
-export const editedOutput = {
-  type: ['object', 'null'],
-  properties: { subject: { type: ['string', 'null'] }, text: { type: ['string', 'null'] } },
-  required: ['subject', 'text'],
-  additionalProperties: false,
-} as const;
+export const editedOutput = z
+  .strictObject({ subject: z.string().nullable(), text: z.string().nullable() })
+  .nullable();
 
-export const newMailInputSchema = {
-  type: 'object',
-  properties: { ...newMailProperties, ...bodyProperties },
-  required: ['to', 'subject', 'text'],
-  additionalProperties: false,
-} as const;
+export const newMailInputSchema = z.strictObject({ ...newMailProperties, ...bodyProperties });
 
 // A draft sends nothing, so it has no reply rule to set.
-export const draftInputSchema = {
-  type: 'object',
-  properties: { ...newMailProperties, ...draftBodyProperties },
-  required: ['to', 'subject', 'text'],
-  additionalProperties: false,
-} as const;
+export const draftInputSchema = z.strictObject({ ...newMailProperties, ...draftBodyProperties });
 
-export const replyInputSchema = {
-  type: 'object',
-  properties: {
-    message: {
-      type: 'string',
-      description:
-        'The ID of the message to answer, as gmail.search or gmail.read shows it, such as ' +
+export const replyInputSchema = z.strictObject({
+  message: z
+    .string()
+    .describe(
+      'The ID of the message to answer, as gmail.search or gmail.read shows it, such as ' +
         'g4h7k2m9qa.18c2f9e7a1b3d4c5.',
-    },
-    replyAll: {
-      type: 'boolean',
-      description:
-        "true also answers the message's other To and Cc addresses. Leave it out to answer " +
-        'only its sender, or its Reply-To.',
-    },
-    ...bodyProperties,
-  },
-  required: ['message', 'text'],
-  additionalProperties: false,
-} as const;
+    ),
+  replyAll: z
+    .boolean()
+    .exactOptional()
+    .describe(
+      "true also answers the message's other To and Cc addresses. Leave it out to " +
+        'answer only its sender, or its Reply-To.',
+    ),
+  ...bodyProperties,
+});
 
-export const sendDraftInputSchema = {
-  type: 'object',
-  properties: {
-    draft: {
-      type: 'string',
-      description:
-        'The ID of the draft, as the result of gmail.draft gives it, such as ' +
+export const sendDraftInputSchema = z.strictObject({
+  draft: z
+    .string()
+    .describe(
+      'The ID of the draft, as the result of gmail.draft gives it, such as ' +
         'g4h7k2m9qa.r-5823190462.',
-    },
-    connection: connectionInput,
-  },
-  required: ['draft'],
-  additionalProperties: false,
-} as const;
+    ),
+  connection: connectionInput.exactOptional(),
+});

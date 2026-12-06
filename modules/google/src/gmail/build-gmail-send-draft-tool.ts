@@ -1,4 +1,5 @@
 import type { ConnectorContext } from '@heynixie/connections/connector';
+import { defineTool } from '@heynixie/tools/definition';
 import type {
   ConnectorFailure,
   PrepareRefusal,
@@ -28,7 +29,7 @@ import type { GmailDeps, GmailPart } from './types';
 // gmail.send_draft: sends a draft of the account. `prepare` reads the draft's recipients, subject,
 // text and files, so the decision point checks each recipient and the card shows the whole mail.
 export function buildGmailSendDraftTool(deps: GmailDeps): ToolDefinition {
-  return {
+  return defineTool({
     name: gmailToolNames.sendDraft,
     description:
       'Sends a draft of a connected Google account, such as one that gmail.draft wrote, to ' +
@@ -38,16 +39,11 @@ export function buildGmailSendDraftTool(deps: GmailDeps): ToolDefinition {
       'The result holds the sent message and its thread when the send finishes within a few ' +
       "seconds, and the action's ID otherwise. A reply to it does not wake you.",
     input: sendDraftInputSchema,
-    output: {
-      type: 'object',
-      properties: {
-        message: { type: 'string' },
-        thread: { type: 'string' },
-        replyRule: { type: ['string', 'null'] },
-      },
-      required: ['message', 'thread'],
-      additionalProperties: false,
-    },
+    output: z.strictObject({
+      message: z.string(),
+      thread: z.string(),
+      replyRule: z.string().nullable().exactOptional(),
+    }),
     declaration: gmailDeclarations.sendDraft,
     execution: 'queued',
     resolveInput: makeResolveGmailDraftInput(deps),
@@ -130,7 +126,7 @@ export function buildGmailSendDraftTool(deps: GmailDeps): ToolDefinition {
     },
     run: () =>
       Promise.resolve({ status: 'error', message: `${gmailToolNames.sendDraft} runs only queued` }),
-  };
+  });
 }
 
 type DraftPartText =

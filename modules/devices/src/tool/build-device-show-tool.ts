@@ -1,4 +1,5 @@
 import { screenContentSchema } from '@heynixie/contract';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
@@ -11,41 +12,30 @@ import { resolveScreenImages } from './resolve-screen-images';
 import { screenContentInput } from './screen-content-input';
 import { writeShow } from './write-show';
 
-const showInput = {
-  type: 'object',
-  properties: {
-    device: deviceInput,
-    content: screenContentInput,
-    minutes: {
-      type: 'integer',
-      minimum: 1,
-      maximum: 1440,
-      description:
-        'How many minutes the show lasts before the screen goes back, from 1 to 1440, such as ' +
-        '30. Leave it out to keep the show until the next one.',
-    },
-  },
-  required: ['device', 'content'],
-  additionalProperties: false,
-};
-
-const showArguments = z.object({
-  device: z.string(),
-  content: screenContentSchema,
-  minutes: z.int().min(1).max(1440).optional(),
+const showInput = z.strictObject({
+  device: deviceInput,
+  content: screenContentInput,
+  minutes: z
+    .int()
+    .min(1)
+    .max(1440)
+    .exactOptional()
+    .describe(
+      'How many minutes the show lasts before the screen goes back, from 1 to 1440, ' +
+        'such as 30. Leave it out to keep the show until the next one.',
+    ),
 });
 
-const showOutput = {
-  type: 'object',
-  properties: {
-    shown: { type: 'boolean' },
-    until: { type: ['string', 'null'] },
-    waiting: { type: 'boolean', description: 'true when the device is offline and the show waits' },
-    refused: { type: 'string', description: 'the code of the refusal' },
-    message: { type: 'string' },
-  },
-  additionalProperties: false,
-};
+const showOutput = z.strictObject({
+  shown: z.boolean().exactOptional(),
+  until: z.string().nullable().exactOptional(),
+  waiting: z
+    .boolean()
+    .exactOptional()
+    .describe('true when the device is offline and the show waits'),
+  refused: z.string().exactOptional().describe('the code of the refusal'),
+  message: z.string().exactOptional(),
+});
 
 const offlineMessage =
   'The device is offline. The show waits, and the device shows it when it comes back online.';
@@ -53,7 +43,7 @@ const offlineMessage =
 const offlineMinutesMessage = `${offlineMessage} Its minutes start when the device comes back online.`;
 
 export function buildDeviceShowTool(options: DeviceToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'device.show',
     description:
       "Puts markdown or a stored image on the whole of a device's screen, over its layout " +
@@ -77,16 +67,13 @@ export function buildDeviceShowTool(options: DeviceToolOptions): ToolDefinition 
     },
     execution: 'direct',
     run: async (call, context) => {
-      const parsed = showArguments.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const input = parsed.data;
+      const input = call.input;
 
       const device = await readDeviceByShortID(options.log.writer.db, input.device);
-      const resolved = await resolveScreenImages(options.log, [input.content]);
+
+      const resolved = await resolveScreenImages(options.log, [
+        screenContentSchema.parse(input.content),
+      ]);
 
       const refusal = pickShowRefusal({ device, images: resolved.states });
       const [content] = resolved.blocks;
@@ -132,5 +119,5 @@ export function buildDeviceShowTool(options: DeviceToolOptions): ToolDefinition 
 
       return { status: 'ok', result: { shown: true, until } };
     },
-  };
+  });
 }

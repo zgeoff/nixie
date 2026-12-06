@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
@@ -23,7 +24,7 @@ import { readCalendarEvent } from './read-calendar-event';
 export function buildCalendarCancelTool(deps: GoogleDeps, withGuests: boolean): ToolDefinition {
   const name = withGuests ? calendarToolNames.cancelEventWithGuests : calendarToolNames.cancelEvent;
 
-  return {
+  return defineTool({
     name,
     description: withGuests
       ? 'Cancels an event with guests that the connected Google account organizes, and ' +
@@ -39,18 +40,8 @@ export function buildCalendarCancelTool(deps: GoogleDeps, withGuests: boolean): 
         "organizes, use calendar.respond. It waits for {{ owner.name }}'s review unless an " +
         'allow rule covers it. The result holds the event ID when it finishes within a few ' +
         "seconds, and the action's ID otherwise.",
-    input: {
-      type: 'object',
-      properties: { event: eventInput, connection: connectionInput },
-      required: ['event'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { event: { type: 'string' } },
-      required: ['event'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({ event: eventInput, connection: connectionInput.exactOptional() }),
+    output: z.strictObject({ event: z.string() }),
     declaration: withGuests
       ? calendarDeclarations.cancelEventWithGuests
       : calendarDeclarations.cancelEvent,
@@ -91,5 +82,5 @@ export function buildCalendarCancelTool(deps: GoogleDeps, withGuests: boolean): 
       };
     },
     run: () => Promise.resolve({ status: 'error', message: `${name} runs only queued` }),
-  };
+  });
 }

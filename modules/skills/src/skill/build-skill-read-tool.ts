@@ -1,4 +1,5 @@
 import { normalize } from 'node:path/posix';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { SkillToolsContext } from '../types';
@@ -6,10 +7,15 @@ import type { TaskSkill } from './load-or-pin-task-skills';
 import { loadOrPinTaskSkills } from './load-or-pin-task-skills';
 import { skillNameInput } from './skill-name-input';
 
-const readArguments = z.object({ name: z.string(), path: z.string().optional() });
+const outputSchema = z.strictObject({
+  skill: z.string(),
+  version: z.string().describe('the content hash of the skill version you read'),
+  text: z.string().describe('the SKILL.md body, or the file at the path'),
+  files: z.array(z.string()).describe("the skill's other files, which a path reads"),
+});
 
 export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
-  return {
+  return defineTool({
     name: 'skill.read',
     description:
       "Reads one of your skills, at the version you run with, and returns the skill's " +
@@ -18,35 +24,17 @@ export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
       'start, and follow what it says. A skill grants nothing, so each action it describes ' +
       'is an ordinary tool call. A skill that changed since you read it shows only after ' +
       'skill.reload.',
-    input: {
-      type: 'object',
-      properties: {
-        name: skillNameInput,
-        path: {
-          type: 'string',
-          description:
-            "A file inside the skill's folder, such as references/fields.md. Leave it out for " +
+    input: z.strictObject({
+      name: skillNameInput,
+      path: z
+        .string()
+        .exactOptional()
+        .describe(
+          "A file inside the skill's folder, such as references/fields.md. Leave it out for " +
             "the skill's instructions.",
-        },
-      },
-      required: ['name'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        skill: { type: 'string' },
-        version: { type: 'string', description: 'the content hash of the skill version you read' },
-        text: { type: 'string', description: 'the SKILL.md body, or the file at the path' },
-        files: {
-          type: 'array',
-          items: { type: 'string' },
-          description: "the skill's other files, which a path reads",
-        },
-      },
-      required: ['skill', 'version', 'text', 'files'],
-      additionalProperties: false,
-    },
+        ),
+    }),
+    output: outputSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -64,7 +52,7 @@ export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
     },
     execution: 'direct',
     run: async (call, tool) => {
-      const input = readArguments.parse(call.input);
+      const input = call.input;
       const name = input.name;
       const inForce = context.readInForce();
 
@@ -85,7 +73,7 @@ export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
         ? buildBodyOutcome(skill)
         : buildFileOutcome(skill, input.path);
     },
-  };
+  });
 }
 
 function buildBodyOutcome(skill: TaskSkill): ToolOutcome {

@@ -1,5 +1,6 @@
 import type { JSONObject } from '@heynixie/log/records';
 import { parseJSONObject } from '@heynixie/log/records';
+import { defineResolvedTool } from '@heynixie/tools/definition';
 import type { InputResolution, ToolDefinition } from '@heynixie/tools/definition';
 import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import { buildOffsetAt, checkSchedule } from '@heynixie/triggers/schedule';
@@ -17,16 +18,9 @@ import { notReadyMessage } from './chat-tool-options';
 import { pickSavedPins } from './pick-saved-pins';
 import { resolvedTaskDefineInputSchema, taskDefineInputSchema } from './task-define-input-schema';
 
-const jsonSchema = z.toJSONSchema(taskDefineInputSchema, {
-  io: 'input',
-  target: 'draft-2020-12',
-});
-
-const inputSchema = z.record(z.string(), z.json()).parse(structuredClone(jsonSchema));
-
 // Held by the conversation alone: the tool stays out of every task's list.
 export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
-  return {
+  return defineResolvedTool({
     name: 'task.define',
     description:
       'Creates or replaces a task definition, which runs a task from its brief on a ' +
@@ -39,19 +33,19 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
       'only the fields you pass, so pass every field you want kept. Fires must be at least ' +
       '5 minutes apart. A refusal comes back as refused, with a code and what to change. ' +
       'related lists memory close to the definition, and the call applies either way.',
-    input: inputSchema,
-    output: {
-      type: 'object',
-      properties: {
-        definitionID: { type: 'string' },
-        rendered: { type: 'string', description: 'the trigger in words' },
-        next: { type: ['string', 'null'], description: 'the date of the next fire' },
-        changeID: { type: 'string', description: 'the ID of the change' },
-        refused: { type: 'object', description: 'the code of the refusal and its payload' },
-        related: relatedMemoryOutput,
-      },
-      additionalProperties: false,
-    },
+    input: taskDefineInputSchema,
+    runInput: resolvedTaskDefineInputSchema,
+    output: z.strictObject({
+      definitionID: z.string().exactOptional(),
+      rendered: z.string().exactOptional().describe('the trigger in words'),
+      next: z.string().nullable().exactOptional().describe('the date of the next fire'),
+      changeID: z.string().exactOptional().describe('the ID of the change'),
+      refused: z
+        .looseObject({})
+        .exactOptional()
+        .describe('the code of the refusal and its payload'),
+      related: relatedMemoryOutput.exactOptional(),
+    }),
     declaration: {
       effects: ['schedule'],
       destinations: [],
@@ -71,13 +65,8 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
     resolveInput: (input) => resolveDefineConnections(options, input),
     prepare: (input) => Promise.resolve(prepareDefine(input)),
     run: async (call) => {
-      const parsed = resolvedTaskDefineInputSchema.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const given = parsed.data;
+      const input = call.input;
+      const given = input;
       const context = options.readDefinitions();
 
       if (context === null) {
@@ -164,7 +153,7 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
         { callID: call.callID, text: `${given.name}\n${given.brief}` },
       );
     },
-  };
+  });
 }
 
 // Pins each listed connector tool before the decision point reads the call, so the approval covers
@@ -182,7 +171,7 @@ async function resolveDefineConnections(
 
   const usable = await options.connections?.readUsable();
 
-  return pickDefineResolution(input, parsed.data, usable ?? {});
+  return pickDefineResolution(input, input, usable ?? {});
 }
 
 // A call that lists no connector tool and names no connection keeps its input as it is.

@@ -1,10 +1,10 @@
 import { withWriteTransaction } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildOffsetAt, formatZonedISO } from '@heynixie/triggers/schedule';
 import { buildReminderTriggerID, writeTriggerDeferral } from '@heynixie/triggers/source';
 import { z } from 'zod';
 import type { RemindersContext } from '../types';
-import { buildReminderInputSchema } from './build-reminder-input-schema';
 import { buildReminderResult } from './build-reminder-result';
 import { isDeferralTarget, readDeferralTarget } from './read-deferral-target';
 import { readReminderDescription } from './read-reminder-description';
@@ -13,7 +13,7 @@ import { reminderSnoozeInputSchema } from './reminder-set-input-schema';
 import { reminderToolParts } from './reminder-tool-parts';
 
 export function buildReminderSnoozeTool(context: RemindersContext): ToolDefinition {
-  return {
+  return defineTool({
     name: 'reminder.snooze',
     description:
       'Moves the next fire of a repeating reminder to a later time, before the fire after ' +
@@ -21,17 +21,13 @@ export function buildReminderSnoozeTool(context: RemindersContext): ToolDefiniti
       'reminder. The schedule stays as it is. To move a one-time reminder, use ' +
       'reminder.update. A one-time reminder, and one that already fired or was cancelled, ' +
       'comes back as refused.',
-    input: buildReminderInputSchema(reminderSnoozeInputSchema),
-    output: {
-      type: 'object',
-      properties: {
-        reminder: { type: 'string' },
-        rendered: { type: 'string', description: reminderToolParts.triggerWords },
-        next: reminderToolParts.nextFires,
-        refused: reminderToolParts.refusedOutput,
-      },
-      additionalProperties: false,
-    },
+    input: reminderSnoozeInputSchema,
+    output: z.strictObject({
+      reminder: z.string().exactOptional(),
+      rendered: z.string().exactOptional().describe(reminderToolParts.triggerWords),
+      next: reminderToolParts.nextFires.exactOptional(),
+      refused: reminderToolParts.refusedOutput.exactOptional(),
+    }),
     declaration: {
       ...reminderToolParts.noteDeclaration,
       results: {
@@ -43,13 +39,9 @@ export function buildReminderSnoozeTool(context: RemindersContext): ToolDefiniti
     },
     execution: 'direct',
     run: async (call) => {
-      const parsed = reminderSnoozeInputSchema.safeParse(call.input);
+      const input = call.input;
 
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const target = await readDeferralTarget(context, parsed.data.reminder);
+      const target = await readDeferralTarget(context, input.reminder);
 
       if (!isDeferralTarget(target)) {
         return target;
@@ -57,7 +49,7 @@ export function buildReminderSnoozeTool(context: RemindersContext): ToolDefiniti
 
       const ownerZone = await context.readZone('owner');
 
-      const untilMs = Date.parse(buildOffsetAt(parsed.data.until, ownerZone));
+      const untilMs = Date.parse(buildOffsetAt(input.until, ownerZone));
       const nextSlotMs = target.following?.slotMs ?? Number.POSITIVE_INFINITY;
       const zone = target.zone;
 
@@ -97,5 +89,5 @@ export function buildReminderSnoozeTool(context: RemindersContext): ToolDefiniti
 
       return { status: 'ok', result: buildReminderResult(described) };
     },
-  };
+  });
 }

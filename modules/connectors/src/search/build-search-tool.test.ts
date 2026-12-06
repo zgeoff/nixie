@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import { deriveJSONSchema } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -704,7 +705,7 @@ test("it endorses only a hit's date, and gives the model no cost", async () => {
     },
   );
 
-  expect(tool.output['properties']).toStrictEqual({
+  expect(deriveJSONSchema(tool.output, 'output')['properties']).toStrictEqual({
     hits: {
       type: 'array',
       items: {
@@ -714,7 +715,7 @@ test("it endorses only a hit's date, and gives the model no cost", async () => {
           title: { type: 'string' },
           url: { type: 'string' },
           snippet: { type: ['string', 'null'] },
-          date: { type: 'string', format: 'date', 'x-endorsed': true },
+          date: { type: 'string', format: 'date', pattern: expect.any(String), 'x-endorsed': true },
         },
         required: ['link', 'title', 'url', 'snippet'],
         additionalProperties: false,

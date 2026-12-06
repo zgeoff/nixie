@@ -20,12 +20,14 @@ import { placesActedCodec, writePlaceActed } from '@heynixie/policy/place';
 import type { EffectDeclaration, RuleEntry } from '@heynixie/policy/rules';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { readStarterRules } from '@heynixie/policy/test-utils';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { toolCalledCodec } from '@heynixie/tools/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ApprovedCallRequest } from '@heynixie/tools/run';
 import { buildMockVariantToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { makeAttemptCheck } from './make-attempt-check';
 
 interface PinnedVersion {
@@ -43,11 +45,11 @@ interface RunnerActionInput {
 async function setupTest() {
   const actions = await startTestActions();
 
-  const tool: ToolDefinition = {
+  const tool: ToolDefinition = defineTool({
     name: 'notes.post',
     description: 'Posts a note to the shared board.',
-    input: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-    output: { type: 'object' },
+    input: z.looseObject({ text: z.string() }),
+    output: z.looseObject({}),
     execution: 'queued',
     declaration: {
       effects: ['send'],
@@ -57,13 +59,13 @@ async function setupTest() {
       results: {},
     },
     run: () => Promise.reject(new Error('notes.post runs as an action, never inside the turn')),
-  };
+  });
 
-  const reader: ToolDefinition = {
+  const reader: ToolDefinition = defineTool({
     name: 'notes.read',
     description: 'Reads the notes on the shared board.',
-    input: { type: 'object', properties: { board: { type: 'string' } }, required: ['board'] },
-    output: { type: 'object' },
+    input: z.looseObject({ board: z.string() }),
+    output: z.looseObject({}),
     execution: 'direct',
     declaration: {
       effects: ['read'],
@@ -73,13 +75,13 @@ async function setupTest() {
       results: {},
     },
     run: () => Promise.reject(new Error('the test runs notes.read through its runCall')),
-  };
+  });
 
-  const mailer: ToolDefinition = {
+  const mailer: ToolDefinition = defineTool({
     name: 'mail.send',
     description: 'Sends a note by mail.',
-    input: { type: 'object', properties: { to: { type: 'string' } }, required: ['to'] },
-    output: { type: 'object' },
+    input: z.looseObject({ to: z.string() }),
+    output: z.looseObject({}),
     execution: 'queued',
     declaration: {
       effects: ['send'],
@@ -89,13 +91,13 @@ async function setupTest() {
       results: {},
     },
     run: () => Promise.reject(new Error('mail.send runs as an action, never inside the turn')),
-  };
+  });
 
-  const pinned: ToolDefinition = {
+  const pinned: ToolDefinition = defineTool({
     name: 'board.pin',
     description: 'Pins a note to the shared board.',
-    input: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-    output: { type: 'object' },
+    input: z.looseObject({ text: z.string() }),
+    output: z.looseObject({}),
     execution: 'queued',
     declaration: {
       effects: ['send'],
@@ -107,7 +109,7 @@ async function setupTest() {
     pinHash: 'pin-2',
     definitionsHash: 'snapshot-2',
     run: () => Promise.reject(new Error('board.pin runs as an action, never inside the turn')),
-  };
+  });
 
   const rules: RuleEntry[] = [];
   const places: PolicyPlace[] = [];

@@ -1,4 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { z } from 'zod';
@@ -42,6 +43,40 @@ const listedStates: Readonly<Record<TaskListFilter, readonly ListedTaskState[]>>
   ],
 };
 
+const tasksSchema = z.array(
+  z.strictObject({
+    id: z.string(),
+    name: z.string(),
+    state: z.string(),
+    model: z.string().nullable().describe('the model the task runs on; null for the usual one'),
+    brief: z.string(),
+    isBriefClipped: z
+      .boolean()
+      .describe('the brief runs on past what is shown; taskID gives it whole'),
+    lastActivityAt: z.string().describe('in UTC'),
+    wakeable: z.boolean().describe('whether a message wakes the task'),
+    nextRunAt: z
+      .string()
+      .exactOptional()
+      .describe('the next scheduled run, in UTC; only on an asleep task with a schedule'),
+    waitingOn: z.string().exactOptional().describe('the task this one waits on'),
+    runner: z.string().describe('the key of the runner that runs the task'),
+    limits: z
+      .null()
+      .exactOptional()
+      .describe('null on a task whose runner sets no turn or dollar limit'),
+    session: z.looseObject({}).exactOptional().describe('a coding task: the state of its session'),
+  }),
+);
+
+const outputSchema = z.strictObject({
+  tasks: tasksSchema,
+  nextCursor: z
+    .string()
+    .exactOptional()
+    .describe('pass as cursor for the next page; absent on the last page'),
+});
+
 export function buildTasksListTool(
   context: Pick<
     TasksContext,
@@ -49,7 +84,7 @@ export function buildTasksListTool(
   >,
   messaging: Pick<TaskMessaging, 'directory'>,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: 'task.list',
     description:
       'Lists the other tasks you can message, the most recently active first, each with its ' +
@@ -61,105 +96,44 @@ export function buildTasksListTool(
       'once it reports, and a kept one stays finished until you close it with task.close. ' +
       'When nextCursor is present, more tasks are left. A task that changes between pages ' +
       'moves to the top, so start again with no cursor for a fresh view.',
-    input: {
-      type: 'object',
-      properties: {
-        state: {
-          type: 'string',
-          enum: ['active', 'waiting', 'done', 'all'],
-          description:
-            'active for tasks at work, waiting for waiting, idle, asleep, paused and stopped ' +
+    input: z.strictObject({
+      state: z
+        .enum(['active', 'waiting', 'done', 'all'])
+        .exactOptional()
+        .describe(
+          'active for tasks at work, waiting for waiting, idle, asleep, paused and stopped ' +
             'tasks, done for finished, failed and closed ones, or all. Leave it out for all.',
-        },
-        limit: {
-          type: 'integer',
-          minimum: 1,
-          maximum: 200,
-          description:
-            'The most tasks to return, from 1 to 200. Leave it out to fill the page, which ' +
+        ),
+      limit: z
+        .int()
+        .min(1)
+        .max(200)
+        .exactOptional()
+        .describe(
+          'The most tasks to return, from 1 to 200. Leave it out to fill the page, which ' +
             'ends at the output limit.',
-        },
-        cursor: {
-          type: 'string',
-          description:
-            "The page before's nextCursor, to read the page after it. Leave it out for the " +
-            'first page.',
-        },
-        taskID: {
-          type: 'string',
-          description:
-            'One task to show with its whole brief, such as t6m2k9p4xa, whatever the other ' +
+        ),
+      cursor: z
+        .string()
+        .exactOptional()
+        .describe(
+          "The page before's nextCursor, to read the page after it. Leave it out for the first page.",
+        ),
+      taskID: z
+        .string()
+        .exactOptional()
+        .describe(
+          'One task to show with its whole brief, such as t6m2k9p4xa, whatever the other ' +
             'fields say. Leave it out to list tasks.',
-        },
-        runner: {
-          type: 'string',
-          description:
-            'Only the tasks one runner runs, such as atc for coding tasks. Leave it out for ' +
-            'every runner.',
-        },
-      },
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        tasks: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              name: { type: 'string' },
-              state: { type: 'string' },
-              model: {
-                type: ['string', 'null'],
-                description: 'the model the task runs on; null for the usual one',
-              },
-              brief: { type: 'string' },
-              isBriefClipped: {
-                type: 'boolean',
-                description: 'the brief runs on past what is shown; taskID gives it whole',
-              },
-              lastActivityAt: { type: 'string', description: 'in UTC' },
-              wakeable: { type: 'boolean', description: 'whether a message wakes the task' },
-              nextRunAt: {
-                type: 'string',
-                description:
-                  'the next scheduled run, in UTC; only on an asleep task with a schedule',
-              },
-              waitingOn: { type: 'string', description: 'the task this one waits on' },
-              runner: { type: 'string', description: 'the key of the runner that runs the task' },
-              limits: {
-                type: 'null',
-                description: 'null on a task whose runner sets no turn or dollar limit',
-              },
-              session: {
-                type: 'object',
-                description: 'a coding task: the state of its session',
-              },
-            },
-            required: [
-              'id',
-              'name',
-              'state',
-              'model',
-              'brief',
-              'isBriefClipped',
-              'lastActivityAt',
-              'wakeable',
-              'runner',
-            ],
-            additionalProperties: false,
-          },
-        },
-        nextCursor: {
-          type: 'string',
-          description: 'pass as cursor for the next page; absent on the last page',
-        },
-      },
-      required: ['tasks'],
-      additionalProperties: false,
-    },
+        ),
+      runner: z
+        .string()
+        .exactOptional()
+        .describe(
+          'Only the tasks one runner runs, such as atc for coding tasks. Leave it out for every runner.',
+        ),
+    }),
+    output: outputSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -169,7 +143,7 @@ export function buildTasksListTool(
     },
     execution: 'direct',
     run: async (call, tool) => {
-      const input = listArguments.parse(call.input);
+      const input = call.input;
 
       const directory = await readTaskDirectory(context, messaging);
 
@@ -246,7 +220,7 @@ export function buildTasksListTool(
         },
       };
     },
-  };
+  });
 }
 
 interface BriefView {

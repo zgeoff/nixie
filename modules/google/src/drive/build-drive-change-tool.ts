@@ -1,3 +1,4 @@
+import { boundedText, defineTool } from '@heynixie/tools/definition';
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
@@ -19,7 +20,7 @@ import { readDriveFile } from './read-drive-file';
 // shared with anyone or in a shared drive, because a change there reaches each person who can read
 // it. `prepare` reads the file for the card, and the attempt reads it again.
 export function buildDriveChangeTool(deps: GoogleDeps): ToolDefinition {
-  return {
+  return defineTool({
     name: driveToolNames.change,
     description:
       'Replaces the whole content of a Google Doc or a text file in Drive, and can rename ' +
@@ -29,35 +30,19 @@ export function buildDriveChangeTool(deps: GoogleDeps): ToolDefinition {
       'the trash, and any other type, such as a Sheet or a PDF. It waits for ' +
       "{{ owner.name }}'s review unless an allow rule covers it. The result holds the file " +
       "ID and its link when it finishes within a few seconds, and the action's ID otherwise.",
-    input: {
-      type: 'object',
-      properties: {
-        file: fileInput,
-        name: {
-          type: ['string', 'null'],
-          minLength: 1,
-          maxLength: 255,
-          description:
-            'A new name for the file, such as "Trip plan". Leave it out to keep the name.',
-        },
-        text: {
-          type: 'string',
-          maxLength: 1_000_000,
-          description:
-            'The whole new content, up to 1,000,000 characters: Markdown for a Google Doc, ' +
-            'and plain text for a text file.',
-        },
-        connection: connectionInput,
-      },
-      required: ['file', 'text'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: { file: { type: 'string' }, link: { type: ['string', 'null'] } },
-      required: ['file', 'link'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      file: fileInput,
+      name: boundedText({ minLength: 1, maxLength: 255 })
+        .nullable()
+        .exactOptional()
+        .describe('A new name for the file, such as "Trip plan". Leave it out to keep the name.'),
+      text: boundedText({ maxLength: 1_000_000 }).describe(
+        'The whole new content, up to 1,000,000 characters: Markdown for a Google Doc, ' +
+          'and plain text for a text file.',
+      ),
+      connection: connectionInput.exactOptional(),
+    }),
+    output: z.strictObject({ file: z.string(), link: z.string().nullable() }),
     declaration: driveDeclarations.change,
     execution: 'queued',
     resolveInput: makeResolveGoogleInput(deps.access, ['file']),
@@ -99,5 +84,5 @@ export function buildDriveChangeTool(deps: GoogleDeps): ToolDefinition {
     },
     run: () =>
       Promise.resolve({ status: 'error', message: `${driveToolNames.change} runs only queued` }),
-  };
+  });
 }

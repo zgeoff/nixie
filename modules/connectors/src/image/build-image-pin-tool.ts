@@ -1,4 +1,5 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
@@ -11,18 +12,11 @@ import { readImageEntry } from './read-image-entry';
 import { refuseImage } from './refuse-image';
 import type { ImageToolOptions } from './types';
 
-const pinInput = {
-  type: 'object',
-  properties: { image: imageIDInput },
-  required: ['image'],
-  additionalProperties: false,
-};
-
-const pinArguments = z.object({ image: z.string() });
+const pinInput = z.strictObject({ image: imageIDInput });
 const pinOutput = buildImageOutput(['image', 'isPinned', 'refused']);
 
 export function buildImagePinTool(options: ImageToolOptions, isPinned: boolean): ToolDefinition {
-  return {
+  return defineTool({
     name: isPinned ? 'image.pin' : 'image.unpin',
     description: isPinned
       ? 'Pins a stored image, so image.list with isPinned true finds it among the rest. Use it ' +
@@ -36,7 +30,7 @@ export function buildImagePinTool(options: ImageToolOptions, isPinned: boolean):
     declaration: { ...noteDeclaration, results: pinOutput.results },
     execution: 'direct',
     run: async (call, context) => {
-      const input = pinArguments.parse(call.input);
+      const input = call.input;
 
       const entry = await readImageEntry(options.log, input.image);
 
@@ -76,5 +70,5 @@ export function buildImagePinTool(options: ImageToolOptions, isPinned: boolean):
 
       return { status: 'ok', result: { image: entry.row.image_id, isPinned } };
     },
-  };
+  });
 }

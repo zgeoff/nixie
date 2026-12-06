@@ -1,6 +1,6 @@
 import { hasQueuedEffect } from '@heynixie/policy/rules';
 import type { EffectDeclaration } from '@heynixie/policy/rules';
-import type { ToolDefinition, ToolImage, ToolOutcome } from '@heynixie/tools/definition';
+import type { JsonToolDefinition, ToolImage, ToolOutcome } from '@heynixie/tools/definition';
 import { runProxiedCall } from '../call/run-proxied-call';
 import type { ProxyCalls } from '../call/types';
 import { pickIdempotencyKey } from '../declaration/pick-idempotency-key';
@@ -18,7 +18,7 @@ export function buildProxiedDefinition(
   pinned: ToolForm,
   calls: ProxyCalls,
   declared: ToolDeclaration,
-): ToolDefinition {
+): JsonToolDefinition {
   const declaration = toEffectDeclaration(declared, pinned);
   const output = pinned.outputSchema ?? textOutput;
   const key = pickIdempotencyKey(declared.reconcile);

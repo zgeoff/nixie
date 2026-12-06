@@ -1,10 +1,21 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import { cutResultLists } from './cut-result-lists';
 import type { NotebookToolStore } from './notebook-tool-store';
 import { ownerData, untrusted } from './one-line-pattern';
 
+const outputSchema = z.strictObject({
+  orphans: z.array(z.unknown()),
+  dangling: z.array(z.unknown()),
+  repeatedReasons: z.array(z.unknown()),
+  orphanCount: z.int(),
+  danglingCount: z.int(),
+  repeatedReasonCount: z.int(),
+});
+
 export function buildNotebookCheckTool(readStore: () => NotebookToolStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'notebook.check',
     description:
       'Checks your notebook for what to tidy, and returns 3 lists: orphans, notes that are not ' +
@@ -14,27 +25,8 @@ export function buildNotebookCheckTool(readStore: () => NotebookToolStore): Tool
       'want one. A note that another names only in its text is still an orphan, because only ' +
       'notebook.link makes a link. Each list holds at most 50 entries, oldest edit first, with ' +
       'its total beside it. To find old notes, use notebook.find with order oldest.',
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: {
-        orphans: { type: 'array' },
-        dangling: { type: 'array' },
-        repeatedReasons: { type: 'array' },
-        orphanCount: { type: 'integer' },
-        danglingCount: { type: 'integer' },
-        repeatedReasonCount: { type: 'integer' },
-      },
-      required: [
-        'orphans',
-        'dangling',
-        'repeatedReasons',
-        'orphanCount',
-        'danglingCount',
-        'repeatedReasonCount',
-      ],
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: outputSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -83,5 +75,5 @@ export function buildNotebookCheckTool(readStore: () => NotebookToolStore): Tool
         },
       };
     },
-  };
+  });
 }

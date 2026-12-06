@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const datePattern = /^\d{4}-\d{2}-\d{2}$/u;
 
 export const dateTimePattern =
@@ -5,35 +7,22 @@ export const dateTimePattern =
 
 // the calendar a tool reaches when the call names none
 export const primaryCalendar = 'primary';
-const responseValues = ['accepted', 'declined', 'tentative', 'needsAction'];
+const responseValues = ['accepted', 'declined', 'tentative', 'needsAction'] as const;
 
-// The properties of an event in a tool's output schema. The fields that cannot carry words are
+// The fields of an event in a tool's output schema. The fields that cannot carry words are
 // endorsed.
-export const eventOutputProperties = {
-  event: { type: 'string' },
-  title: { type: 'string' },
-  start: { type: ['string', 'null'], 'x-endorsed': true },
-  end: { type: ['string', 'null'], 'x-endorsed': true },
-  isAllDay: { type: 'boolean', 'x-endorsed': true },
-  location: { type: ['string', 'null'] },
-  organizer: { type: ['string', 'null'] },
-  guests: { type: 'array', items: { type: 'string' } },
-  yourResponse: { type: ['string', 'null'], enum: [...responseValues, null], 'x-endorsed': true },
-  status: { type: 'string', enum: ['confirmed', 'tentative', 'cancelled'], 'x-endorsed': true },
-} as const;
-
-export const eventOutputRequired = [
-  'event',
-  'title',
-  'start',
-  'end',
-  'isAllDay',
-  'location',
-  'organizer',
-  'guests',
-  'yourResponse',
-  'status',
-] as const;
+export const eventOutputShape = {
+  event: z.string(),
+  title: z.string(),
+  start: z.string().nullable().meta({ 'x-endorsed': true }),
+  end: z.string().nullable().meta({ 'x-endorsed': true }),
+  isAllDay: z.boolean().meta({ 'x-endorsed': true }),
+  location: z.string().nullable(),
+  organizer: z.string().nullable(),
+  guests: z.array(z.string()),
+  yourResponse: z.enum(responseValues).nullable().meta({ 'x-endorsed': true }),
+  status: z.enum(['confirmed', 'tentative', 'cancelled']).meta({ 'x-endorsed': true }),
+};
 
 // an email address as a guest: no space, comma, semicolon or angle bracket
 export const guestAddressPattern = String.raw`^[^\s@,;<>]+@[^\s@,;<>]+$`;

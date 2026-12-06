@@ -1,46 +1,32 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
-import { deviceWakeChangeSchema, deviceWatchSetCodec } from '../record/device-watch-set-codec';
+import { deviceWatchSetCodec } from '../record/device-watch-set-codec';
 import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
 import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 
-const watchInput = {
-  type: 'object',
-  properties: {
-    device: deviceInput,
-    wake: {
-      type: 'array',
-      items: { type: 'string', enum: ['online', 'offline'] },
-      description:
-        'The changes that wake you: online when the device connects, offline when it has been ' +
-        'gone 60 seconds, such as ["online"]. Pass [] to be woken by neither.',
-    },
-  },
-  required: ['device', 'wake'],
-  additionalProperties: false,
-};
-
-const watchArguments = z.object({
-  device: z.string(),
-  wake: z.array(deviceWakeChangeSchema).max(2),
+const watchInput = z.strictObject({
+  device: deviceInput,
+  wake: z
+    .array(z.enum(['online', 'offline']))
+    .describe(
+      'The changes that wake you: online when the device connects, offline when it has ' +
+        'been gone 60 seconds, such as ["online"]. Pass [] to be woken by neither.',
+    ),
 });
 
-const watchOutput = {
-  type: 'object',
-  properties: {
-    wake: { type: 'array', items: { type: 'string' } },
-    refused: { type: 'string', description: 'the code of the refusal' },
-    message: { type: 'string' },
-  },
-  additionalProperties: false,
-};
+const watchOutput = z.strictObject({
+  wake: z.array(z.string()).exactOptional(),
+  refused: z.string().exactOptional().describe('the code of the refusal'),
+  message: z.string().exactOptional(),
+});
 
 export function buildDeviceWatchTool(options: DeviceToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'device.watch',
     description:
       'Sets whether a device coming online or going offline wakes you, and returns the list ' +
@@ -55,13 +41,7 @@ export function buildDeviceWatchTool(options: DeviceToolOptions): ToolDefinition
     },
     execution: 'direct',
     run: async (call, context) => {
-      const parsed = watchArguments.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const input = parsed.data;
+      const input = call.input;
 
       const device = await readDeviceByShortID(options.log.writer.db, input.device);
 
@@ -84,5 +64,5 @@ export function buildDeviceWatchTool(options: DeviceToolOptions): ToolDefinition
 
       return { status: 'ok', result: { wake } };
     },
-  };
+  });
 }

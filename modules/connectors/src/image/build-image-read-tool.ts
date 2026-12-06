@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
@@ -10,16 +11,7 @@ import { refuseImage } from './refuse-image';
 import { showImage } from './show-image';
 import type { ImageToolOptions } from './types';
 
-const readInput = {
-  type: 'object',
-  properties: {
-    image: imageIDInput,
-  },
-  required: ['image'],
-  additionalProperties: false,
-};
-
-const readArguments = z.object({ image: z.string() });
+const readInput = z.strictObject({ image: imageIDInput });
 
 const readOutput = buildImageOutput([
   'image',
@@ -32,7 +24,7 @@ const readOutput = buildImageOutput([
 ]);
 
 export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'image.read',
     description:
       'Shows you a stored image again, with the prompt it was drawn from, or null for an ' +
@@ -45,7 +37,7 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
     declaration: { ...noteDeclaration, results: readOutput.results },
     execution: 'direct',
     run: async (call, context) => {
-      const input = readArguments.parse(call.input);
+      const input = call.input;
 
       const entry = await readImageEntry(options.log, input.image);
 
@@ -79,5 +71,5 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
         images: shown.image === null ? [] : [shown.image],
       };
     },
-  };
+  });
 }

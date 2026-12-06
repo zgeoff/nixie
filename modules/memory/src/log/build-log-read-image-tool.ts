@@ -1,48 +1,34 @@
 import type { Log } from '@heynixie/log/records';
 import { readOwnerImage } from '@heynixie/tasks/inbox';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
-const logReadImageInput = {
-  type: 'object',
-  properties: {
-    eventID: {
-      type: 'string',
-      pattern: '^#?[1-9][0-9]{0,14}$',
-      description:
-        'The eventID of the message that holds the image, as log.read shows it, such as 4182.',
-    },
-    number: {
-      type: 'integer',
-      minimum: 1,
-      maximum: 100,
-      description:
-        'Which image of that message, from 1, as its <dropped-image> marker, a moment.read ' +
-        'record or a memory.recall item numbers it, such as 2.',
-    },
-  },
-  required: ['eventID', 'number'],
-  additionalProperties: false,
-};
+const logReadImageInput = z.strictObject({
+  eventID: z
+    .string()
+    .regex(/^#?[1-9][0-9]{0,14}$/u)
+    .describe(
+      'The eventID of the message that holds the image, as log.read shows it, such as 4182.',
+    ),
+  number: z
+    .int()
+    .min(1)
+    .max(100)
+    .describe(
+      'Which image of that message, from 1, as its <dropped-image> marker, a ' +
+        'moment.read record or a memory.recall item numbers it, such as 2.',
+    ),
+});
 
-const logReadImageOutput = {
-  type: 'object',
-  properties: {
-    eventID: { type: 'string' },
-    number: { type: 'integer' },
-    mediaType: { type: 'string' },
-  },
-  required: ['eventID', 'number', 'mediaType'],
-  additionalProperties: false,
-};
-
-const logReadImageArguments = z.object({
+const logReadImageOutput = z.strictObject({
   eventID: z.string(),
   number: z.int(),
+  mediaType: z.string(),
 });
 
 export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>): ToolDefinition {
-  return {
+  return defineTool({
     name: 'log.read_image',
     description:
       'Shows you one image {{ owner.name }} attached to a message in this conversation. Use it ' +
@@ -67,7 +53,7 @@ export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>
     execution: 'direct',
 
     run: async (call, context) => {
-      const input = logReadImageArguments.parse(call.input);
+      const input = call.input;
       const eventID = input.eventID.replace(/^#/u, '');
 
       const image = await readOwnerImage(log, {
@@ -93,5 +79,5 @@ export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>
         images: [image],
       };
     },
-  };
+  });
 }

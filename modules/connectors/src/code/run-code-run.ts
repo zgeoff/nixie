@@ -37,7 +37,7 @@ export interface CodeRunDeps extends CodeRunInputDeps {
 // own, and destroys the sandbox on every way out.
 export async function runCodeRun(
   deps: CodeRunDeps,
-  call: ToolCall,
+  call: ToolCall<unknown>,
   context: ToolContext,
 ): Promise<ToolOutcome> {
   const parsed = parseCodeRunInput(call.input);
@@ -80,7 +80,7 @@ export async function runCodeRun(
 }
 
 interface SandboxedCall {
-  readonly call: ToolCall;
+  readonly call: ToolCall<unknown>;
   readonly context: ToolContext;
   readonly input: CodeRunInput;
   readonly inputs: ResolvedInputs;
@@ -151,7 +151,7 @@ async function runInSandbox(deps: CodeRunDeps, sandboxed: SandboxedCall): Promis
   }
 }
 
-function buildCodeRunSpec(deps: CodeRunDeps, call: ToolCall): SandboxSpec {
+function buildCodeRunSpec(deps: CodeRunDeps, call: ToolCall<unknown>): SandboxSpec {
   return buildSandboxSpec({
     kind: 'code_run',
     image: deps.image,

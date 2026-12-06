@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
@@ -20,7 +21,7 @@ import type { GmailDeps } from './types';
 // message, read live in `prepare`, and never from the model. The sender of the message is the reply
 // target, except for a message in Spam or Trash or one the account wrote.
 export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
-  return {
+  return defineTool({
     name: gmailToolNames.reply,
     description:
       'Replies to a message of a connected Google account, in its thread, with its subject. ' +
@@ -33,17 +34,12 @@ export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
       'replyWake says. When {{ owner.name }} changed the text on the card, edited holds the text ' +
       "they wrote and the thread's subject, and edited is null when they sent your mail as it was.",
     input: replyInputSchema,
-    output: {
-      type: 'object',
-      properties: {
-        message: { type: 'string' },
-        thread: { type: 'string' },
-        replyRule: { type: ['string', 'null'] },
-        edited: editedOutput,
-      },
-      required: ['message', 'thread'],
-      additionalProperties: false,
-    },
+    output: z.strictObject({
+      message: z.string(),
+      thread: z.string(),
+      replyRule: z.string().nullable().exactOptional(),
+      edited: editedOutput.exactOptional(),
+    }),
     declaration: gmailDeclarations.reply,
     execution: 'queued',
     resolveInput: makeResolveGmailInput(deps.access),
@@ -118,7 +114,7 @@ export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
     },
     run: () =>
       Promise.resolve({ status: 'error', message: `${gmailToolNames.reply} runs only queued` }),
-  };
+  });
 }
 
 function formatDay(timeMs: number): string {

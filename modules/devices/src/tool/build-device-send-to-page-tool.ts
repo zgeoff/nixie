@@ -1,4 +1,5 @@
 import { isJSONWithin, pageMessageLimitBytes } from '@heynixie/contract';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
@@ -8,15 +9,8 @@ import type { DeviceToolOptions } from './device-tool-options';
 import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
 
-const sendArguments = z.object({
-  device: z.string(),
-  region: z.string(),
-  data: z.json().refine((data) => isJSONWithin(data, pageMessageLimitBytes), 'at most 16 KiB'),
-  retain: z.boolean().optional(),
-});
-
 export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'device.send_to_page',
     description:
       'Sends a message into a page that a region of a device shows, and the page reads it ' +
@@ -25,40 +19,31 @@ export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefin
       "page's state, which the page gets again each time it loads, until new content " +
       'replaces the page. It refuses a region that shows no page, or a device whose screen ' +
       'is off. An offline device returns OFFLINE, though a retained message is still kept.',
-    input: {
-      type: 'object',
-      properties: {
-        device: deviceInput,
-        region: {
-          type: 'string',
-          minLength: 1,
-          description: 'The name of a region that shows a page, such as scoreboard.',
-        },
-        data: {
-          description:
-            'The message, any JSON value up to 16 KiB, such as { "home": 3, "away": 1 }.',
-        },
-        retain: {
-          type: 'boolean',
-          description:
-            "true to keep this message as the page's state across reloads and reconnects. " +
+    input: z.strictObject({
+      device: deviceInput,
+      region: z
+        .string()
+        .min(1)
+        .describe('The name of a region that shows a page, such as scoreboard.'),
+      data: z
+        .unknown()
+        .refine((data) => isJSONWithin(data, pageMessageLimitBytes), 'at most 16 KiB')
+        .describe('The message, any JSON value up to 16 KiB, such as { "home": 3, "away": 1 }.'),
+      retain: z
+        .boolean()
+        .exactOptional()
+        .describe(
+          "true to keep this message as the page's state across reloads and reconnects. " +
             'Leave it out to send it once.',
-        },
-      },
-      required: ['device', 'region', 'data'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        device: { type: 'string' },
-        region: { type: 'string' },
-        delivered: { type: 'boolean' },
-        refused: { type: 'string', description: 'the code of the refusal' },
-        message: { type: 'string' },
-      },
-      additionalProperties: false,
-    },
+        ),
+    }),
+    output: z.strictObject({
+      device: z.string().exactOptional(),
+      region: z.string().exactOptional(),
+      delivered: z.boolean().exactOptional(),
+      refused: z.string().exactOptional().describe('the code of the refusal'),
+      message: z.string().exactOptional(),
+    }),
     declaration: {
       ...noteDeclaration,
       content: ['data'],
@@ -72,13 +57,8 @@ export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefin
     },
     execution: 'direct',
     run: async (call) => {
-      const parsed = sendArguments.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const args = parsed.data;
+      const input = call.input;
+      const args = input;
 
       const device = await readDeviceByShortID(options.log.writer.db, args.device);
 
@@ -103,7 +83,13 @@ export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefin
       }
 
       const retain = args.retain === true;
-      const message = { region: region.name, shown: region.shown.shownID, data: args.data, retain };
+
+      const message = {
+        region: region.name,
+        shown: region.shown.shownID,
+        data: z.json().parse(args.data),
+        retain,
+      };
 
       if (retain) {
         options.streams.messages.retain(device.deviceID, message);
@@ -118,5 +104,5 @@ export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefin
         result: { device: device.deviceID, region: region.name, delivered: true },
       };
     },
-  };
+  });
 }

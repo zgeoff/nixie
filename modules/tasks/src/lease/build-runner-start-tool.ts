@@ -1,8 +1,9 @@
-import type { JSONObject } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome, ToolResolveContext } from '@heynixie/tools/definition';
 import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { z } from 'zod';
 import type { StartDeclaration, StartableRunner } from '../runner/types';
 import { readTaskSetup } from '../task/read-task-setup';
 import type { TaskStartRefusal } from '../task/start/write-task-start';
@@ -30,21 +31,16 @@ export function buildRunnerStartTool(
 
   invariant(runner, `the ${spec.name} tool needs the runner ${spec.runner} to have a start`);
 
-  return {
+  return defineTool({
     name: spec.name,
     description: spec.description,
     input: runner.start.describeInput(bounds),
-    output: {
-      type: 'object',
-      properties: {
-        taskID: { type: 'string' },
-        name: { type: 'string' },
-        note: { type: 'string' },
-        related: relatedMemoryOutput,
-      },
-      required: ['taskID', 'name', 'note'],
-      additionalProperties: false,
-    },
+    output: z.strictObject({
+      taskID: z.string(),
+      name: z.string(),
+      note: z.string(),
+      related: relatedMemoryOutput.exactOptional(),
+    }),
     declaration: addRelatedResult(runner.start.declaration),
     execution: 'direct',
     resolvePolicyFacts: async (input, tool) => {
@@ -66,7 +62,7 @@ export function buildRunnerStartTool(
       }
 
       const plan = planned.plan;
-      const envelope = runner.start.schema.parse(call.input);
+      const envelope = call.input;
       const disposable = envelope.disposable ?? true;
 
       const outcome = await writeTaskStart(context, {
@@ -117,7 +113,7 @@ export function buildRunnerStartTool(
         text: `${envelope.name}\n${envelope.brief}`,
       });
     },
-  };
+  });
 }
 
 // Memory text can hold outside content, so a runner's declaration gains a source for `related`.
@@ -146,7 +142,7 @@ type PlannedStart =
 async function planStart(
   context: StartToolContext,
   start: StartPlanner,
-  input: JSONObject,
+  input: unknown,
   tool: ToolResolveContext,
 ): Promise<PlannedStart> {
   const access = await readStarterAccess(context, tool.run.thread);

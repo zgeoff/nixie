@@ -1,5 +1,6 @@
 import { readBudgetStatuses } from '@heynixie/budgets';
 import type { BudgetsContext } from '@heynixie/budgets';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { formatAmount, formatUSD } from '../read/format-usd';
@@ -19,18 +20,21 @@ export interface WalletReadOptions {
   readonly readEntries: () => Promise<Parameters<typeof readWalletCards>[0]['entries']>;
 }
 
-const inputSchema = z.strictObject({
-  limit: z.int().min(1).max(50).exactOptional(),
-  before: z.string().exactOptional(),
-});
-
 const defaultLimit = 20;
+
+const outputSchema = z.strictObject({
+  cards: z.array(z.looseObject({})),
+  lifts: z.array(z.looseObject({})),
+  purchases: z.array(z.looseObject({})),
+  subscriptions: z.array(z.looseObject({})),
+  next: z.string().nullable(),
+});
 
 // wallet.read: the cards with this month's budget figures, the lifts that name a card's budget,
 // the purchases, and the repeating purchases that no one cancelled. Each item the assistant bought
 // reads from its purchase record, so the call's own record keeps the result without the items.
 export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: walletToolNames.read,
     description:
       'Lists the payment cards in your vault with this month’s budget for each, the rules ' +
@@ -41,45 +45,25 @@ export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition 
       'approvedSpent what {{ owner.name }} approved on top. When next is not null, older ' +
       'purchases are left. To mark a repeating purchase as cancelled after you cancelled it on ' +
       'the merchant’s site, use wallet.cancel.',
-    input: {
-      type: 'object',
-      properties: {
-        limit: {
-          type: 'integer',
-          minimum: 1,
-          maximum: 50,
-          description: 'The most purchases to return, from 1 to 50. Leave it out for 20.',
-        },
-        before: {
-          type: 'string',
-          description:
-            "The page before's next value, to read older purchases. Leave it out to start at " +
-            'the newest.',
-        },
-      },
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        cards: { type: 'array', items: { type: 'object' } },
-        lifts: { type: 'array', items: { type: 'object' } },
-        purchases: { type: 'array', items: { type: 'object' } },
-        subscriptions: { type: 'array', items: { type: 'object' } },
-        next: { type: ['string', 'null'] },
-      },
-      required: ['cards', 'lifts', 'purchases', 'subscriptions', 'next'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({
+      limit: z
+        .int()
+        .min(1)
+        .max(50)
+        .exactOptional()
+        .describe('The most purchases to return, from 1 to 50. Leave it out for 20.'),
+      before: z
+        .string()
+        .exactOptional()
+        .describe(
+          "The page before's next value, to read older purchases. Leave it out to start at the newest.",
+        ),
+    }),
+    output: outputSchema,
     declaration: walletDeclarations.read,
     execution: 'direct',
     run: async (call) => {
-      const parsed = inputSchema.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
+      const input = call.input;
       const db = options.context.log.writer.db;
 
       const entries = await options.readEntries();
@@ -88,8 +72,8 @@ export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition 
       const lifts = await readCardLifts(db, entries, options.context.clock.now());
 
       const page = await readPurchasePage(options.context, {
-        limit: parsed.data.limit ?? defaultLimit,
-        before: parsed.data.before ?? null,
+        limit: input.limit ?? defaultLimit,
+        before: input.before ?? null,
       });
 
       const repeating = await readRepeatingPurchases(options.context);
@@ -136,7 +120,7 @@ export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition 
         },
       };
     },
-  };
+  });
 }
 
 function toPurchaseJSON(purchase: ListedPurchase) {

@@ -1,8 +1,8 @@
 import type { taskMessageResultSchema } from '@heynixie/contract';
-import { taskMessageInputSchema } from '@heynixie/contract';
+import { boundedText, defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { TaskMessaging, TasksContext } from '../../types';
 import { getTaskName } from '../get-task-name';
 import type { TaskMessageRefusal } from '../message/plan-task-message';
@@ -10,11 +10,52 @@ import { readTaskDirectory } from '../read-task-directory';
 import { renderHeldNote } from '../render-held-note';
 import { writeTaskMessage } from './write-task-message';
 
+const inputSchema = z.strictObject({
+  to: z
+    .string()
+    .describe(
+      'The ID of the task, as task.list shows it, such as t6m2k9p4xa, or conversation ' +
+        'for the conversation with {{ owner.name }}.',
+    ),
+  kind: z
+    .enum(['progress', 'question', 'request', 'report', 'reply', 'chat'])
+    .describe(
+      'question or request when you need an answer, reply to answer a message, or ' +
+        'progress, report or chat for news that needs no answer.',
+    ),
+  body: boundedText({ minLength: 1, maxLength: 8000 }).describe(
+    'The message, up to 8,000 characters.',
+  ),
+  replyTo: z
+    .string()
+    .exactOptional()
+    .describe(
+      'For a reply, the ID of the message it answers, as that message shows it. Leave ' +
+        'it out for a message that answers none.',
+    ),
+  onBehalfOf: z
+    .array(z.string().regex(/^#?[0-9]{1,15}$/u))
+    .max(20)
+    .exactOptional()
+    .describe(
+      "The event IDs of {{ owner.name }}'s own messages that asked for this, such as " +
+        '["#123"]. A task message you got lists its own in on-behalf-of, and you may pass ' +
+        'those on. Leave it out when {{ owner.name }} asked for none of it.',
+    ),
+  wake: z
+    .boolean()
+    .exactOptional()
+    .describe(
+      'false to leave the message for the next time the task wakes. Leave it out to ' +
+        'wake the task now, when a message can wake it.',
+    ),
+});
+
 export function buildTaskMessageTool(
   context: Pick<TasksContext, 'clock' | 'definitions' | 'log' | 'readDefinitionVersion'>,
   messaging: TaskMessaging,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: 'task.message',
     description:
       'Sends a message to another task, or to the conversation with {{ owner.name }}, and ' +
@@ -26,64 +67,13 @@ export function buildTaskMessageTool(
       'reply comes as a new message. A finished task takes no messages. A message never counts as ' +
       "{{ owner.name }}'s own words, so when {{ owner.name }} asked for what it passes on, " +
       'name the messages that asked in onBehalfOf.',
-    input: {
-      type: 'object',
-      properties: {
-        to: {
-          type: 'string',
-          description:
-            'The ID of the task, as task.list shows it, such as t6m2k9p4xa, or conversation ' +
-            'for the conversation with {{ owner.name }}.',
-        },
-        kind: {
-          type: 'string',
-          enum: ['progress', 'question', 'request', 'report', 'reply', 'chat'],
-          description:
-            'question or request when you need an answer, reply to answer a message, or ' +
-            'progress, report or chat for news that needs no answer.',
-        },
-        body: {
-          type: 'string',
-          minLength: 1,
-          maxLength: 8000,
-          description: 'The message, up to 8,000 characters.',
-        },
-        replyTo: {
-          type: 'string',
-          description:
-            'For a reply, the ID of the message it answers, as that message shows it. Leave ' +
-            'it out for a message that answers none.',
-        },
-        onBehalfOf: {
-          type: 'array',
-          items: { type: 'string', pattern: '^#?[0-9]{1,15}$' },
-          maxItems: 20,
-          description:
-            "The event IDs of {{ owner.name }}'s own messages that asked for this, such as " +
-            '["#123"]. A task message you got lists its own in on-behalf-of, and you may pass ' +
-            'those on. Leave it out when {{ owner.name }} asked for none of it.',
-        },
-        wake: {
-          type: 'boolean',
-          description:
-            'false to leave the message for the next time the task wakes. Leave it out to ' +
-            'wake the task now, when a message can wake it.',
-        },
-      },
-      required: ['to', 'kind', 'body'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        messageID: { type: 'string' },
-        woke: { type: 'boolean' },
-        hop: { type: 'integer' },
-        note: { type: 'string' },
-      },
-      required: ['messageID', 'woke', 'hop'],
-      additionalProperties: false,
-    },
+    input: inputSchema,
+    output: z.strictObject({
+      messageID: z.string(),
+      woke: z.boolean(),
+      hop: z.int(),
+      note: z.string().exactOptional(),
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -98,7 +88,7 @@ export function buildTaskMessageTool(
     },
     execution: 'direct',
     run: async (call, tool): Promise<ToolOutcome> => {
-      const input = taskMessageInputSchema.parse(call.input);
+      const input = call.input;
 
       const directory = await readTaskDirectory(context, messaging);
 
@@ -138,7 +128,7 @@ export function buildTaskMessageTool(
         } satisfies z.input<typeof taskMessageResultSchema>,
       };
     },
-  };
+  });
 }
 
 function renderRefusal(messaging: TaskMessaging, refusal: TaskMessageRefusal): string {

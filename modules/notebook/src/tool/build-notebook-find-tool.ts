@@ -1,4 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
+import { boundedText, defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { formatUTC } from '../note/format-utc';
@@ -8,17 +9,14 @@ import { makeInputRecorder } from './make-input-recorder';
 import type { NotebookToolStore } from './notebook-tool-store';
 import { ownerData, tagsInput, untrusted } from './one-line-pattern';
 
-const findArguments = z.object({
-  query: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  by: z.enum(['words', 'meaning', 'both']).optional(),
-  order: z.enum(['newest', 'oldest']).optional(),
-  after: z.string().optional(),
-  includeRetired: z.boolean().optional(),
+const outputSchema = z.strictObject({
+  notes: z.array(z.unknown()),
+  next: z.string().nullable(),
+  isMeaningPartial: z.boolean(),
 });
 
 export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'notebook.find',
     description:
       'Finds notes in your notebook, 20 a page, and returns each with its ID, title, tags and ' +
@@ -27,62 +25,49 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
       'find a note before you read or edit it, and before you write one that may exist. A ' +
       'note written or edited a few seconds ago matches by words only until isMeaningPartial ' +
       'turns false. When next is not null, more notes are left.',
-    input: {
-      type: 'object',
-      properties: {
-        query: {
-          type: 'string',
-          minLength: 1,
-          maxLength: 500,
-          description:
-            'What to look for, in words or in your own description, such as "flat deposit". ' +
-            'A note matches on any of the words. Leave it out to list notes by their last edit.',
-        },
-        tags: {
-          ...tagsInput,
-          description:
-            'Tags a note must all hold, in any case, such as ["research"]. Leave it out for ' +
+    input: z.strictObject({
+      query: boundedText({ minLength: 1, maxLength: 500 })
+        .exactOptional()
+        .describe(
+          'What to look for, in words or in your own description, such as "flat deposit". A ' +
+            'note matches on any of the words. Leave it out to list notes by their last edit.',
+        ),
+      tags: tagsInput
+        .exactOptional()
+        .describe(
+          'Tags a note must all hold, in any case, such as ["research"]. Leave it out for ' +
             'notes with any tags.',
-        },
-        by: {
-          type: 'string',
-          enum: ['words', 'meaning', 'both'],
-          description:
-            'How a query matches: words, the words it holds; meaning, what it is about; or ' +
+        ),
+      by: z
+        .enum(['words', 'meaning', 'both'])
+        .exactOptional()
+        .describe(
+          'How a query matches: words, the words it holds; meaning, what it is about; or ' +
             'both. Leave it out for both.',
-        },
-        order: {
-          type: 'string',
-          enum: ['newest', 'oldest'],
-          description:
-            'The order of a list without a query, by last edit. oldest finds old notes to ' +
+        ),
+      order: z
+        .enum(['newest', 'oldest'])
+        .exactOptional()
+        .describe(
+          'The order of a list without a query, by last edit. oldest finds old notes to ' +
             'tidy. Leave it out for newest, and always with a query.',
-        },
-        after: {
-          type: 'string',
-          pattern: '^[0-9A-Za-z.]{1,40}$',
-          description:
-            "The page before's next value, to read the page after it, with the same other " +
+        ),
+      after: z
+        .string()
+        .regex(/^[0-9A-Za-z.]{1,40}$/u)
+        .exactOptional()
+        .describe(
+          "The page before's next value, to read the page after it, with the same other " +
             'fields. Leave it out for the first page.',
-        },
-        includeRetired: {
-          type: 'boolean',
-          description:
-            'true lists retired notes too, each marked isRetired. Leave it out to leave them out.',
-        },
-      },
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        notes: { type: 'array' },
-        next: { type: ['string', 'null'] },
-        isMeaningPartial: { type: 'boolean' },
-      },
-      required: ['notes', 'next', 'isMeaningPartial'],
-      additionalProperties: false,
-    },
+        ),
+      includeRetired: z
+        .boolean()
+        .exactOptional()
+        .describe(
+          'true lists retired notes too, each marked isRetired. Leave it out to leave them out.',
+        ),
+    }),
+    output: outputSchema,
     declaration: {
       effects: ['read'],
       destinations: [],
@@ -94,7 +79,7 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
 
     recordInput: makeInputRecorder(['query', 'tags']),
     run: async (call) => {
-      const input = findArguments.parse(call.input);
+      const input = call.input;
 
       if (input.order !== undefined && input.query !== undefined) {
         return {
@@ -153,5 +138,5 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
         },
       };
     },
-  };
+  });
 }

@@ -1,3 +1,4 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { forgottenOutcome } from '../call/forgotten-outcome';
@@ -17,24 +18,14 @@ import {
 } from './send-arguments-schema';
 import type { GmailDeps } from './types';
 
-const sentOutput = {
-  type: 'object',
-  properties: {
-    message: { type: 'string' },
-    thread: { type: 'string' },
-    replyRule: { type: ['string', 'null'] },
-    edited: editedOutput,
-  },
-  required: ['message', 'thread'],
-  additionalProperties: false,
-} as const;
+const sentOutput = z.strictObject({
+  message: z.string(),
+  thread: z.string(),
+  replyRule: z.string().nullable().exactOptional(),
+  edited: editedOutput.exactOptional(),
+});
 
-const draftOutput = {
-  type: 'object',
-  properties: { draft: { type: 'string' } },
-  required: ['draft'],
-  additionalProperties: false,
-} as const;
+const draftOutput = z.strictObject({ draft: z.string() });
 
 export type NewMailKind = 'send' | 'draft';
 
@@ -45,7 +36,7 @@ export function buildGmailSendTool(deps: GmailDeps, kind: NewMailKind): ToolDefi
   const name = kind === 'send' ? gmailToolNames.send : gmailToolNames.draft;
   const schema = sendArgumentsSchema;
 
-  return {
+  return defineTool({
     name,
     description:
       kind === 'send'
@@ -112,7 +103,7 @@ export function buildGmailSendTool(deps: GmailDeps, kind: NewMailKind): ToolDefi
       };
     },
     run: () => Promise.resolve({ status: 'error', message: `${name} runs only queued` }),
-  };
+  });
 }
 
 interface MailFacts {

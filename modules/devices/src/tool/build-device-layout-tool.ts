@@ -1,4 +1,5 @@
 import { layoutLimits, regionBackgroundNames } from '@heynixie/contract';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
@@ -11,92 +12,72 @@ import { pickLayoutRefusal } from './pick-layout-refusal';
 import { refuseDevice } from './refuse-device';
 import { writeLayout } from './write-layout';
 
-const layoutInput = {
-  type: 'object',
-  properties: {
-    device: deviceInput,
-    columns: {
-      type: 'array',
-      items: { type: 'string' },
-      description: `The width of each column, 1 to ${String(layoutLimits.columns)} columns, each a share from 1fr to 12fr, such as ["1fr", "2fr"]. Needed unless clear is true.`,
-    },
-    rows: {
-      type: 'array',
-      items: { type: 'string' },
-      description: `The height of each row, 1 to ${String(layoutLimits.rows)} rows, in the same form as columns, such as ["1fr", "1fr"]. Needed unless clear is true.`,
-    },
-    regions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        description: 'One named region of the grid.',
-        properties: {
-          name: {
-            type: 'string',
-            description:
-              'The name of the region, 1 to 32 characters of a-z, 0-9 and hyphens, such as ' +
-              'bin-day. A region that keeps its name keeps its content.',
-          },
-          column: { type: 'integer', description: 'The first column it covers, from 1.' },
-          row: { type: 'integer', description: 'The first row it covers, from 1.' },
-          columnSpan: {
-            type: 'integer',
-            description: 'How many columns it covers, such as 2. Leave it out for 1.',
-          },
-          rowSpan: {
-            type: 'integer',
-            description: 'How many rows it covers, such as 2. Leave it out for 1.',
-          },
-          background: {
-            type: 'string',
-            description: `The colour behind its content: ${regionBackgroundNames.join(', ')}, or #rrggbb, such as #1a2b3c. Leave it out for none.`,
-          },
-        },
-        required: ['name', 'column', 'row'],
-        additionalProperties: false,
-      },
-      description: `Up to ${String(layoutLimits.regions)} regions, inside the grid and with none overlapping. Leave it out for a grid with no regions.`,
-    },
-    clear: {
-      type: 'boolean',
-      description:
-        'true to remove the layout, with no columns, rows or regions. Leave it out to set one.',
-    },
-  },
-  required: ['device'],
-  additionalProperties: false,
-};
+const nestedItemSchema = z
+  .strictObject({
+    name: z
+      .string()
+      .describe(
+        'The name of the region, 1 to 32 characters of a-z, 0-9 and hyphens, such as ' +
+          'bin-day. A region that keeps its name keeps its content.',
+      ),
+    column: z.int().describe('The first column it covers, from 1.'),
+    row: z.int().describe('The first row it covers, from 1.'),
+    columnSpan: z
+      .int()
+      .exactOptional()
+      .describe('How many columns it covers, such as 2. Leave it out for 1.'),
+    rowSpan: z
+      .int()
+      .exactOptional()
+      .describe('How many rows it covers, such as 2. Leave it out for 1.'),
+    background: z
+      .string()
+      .exactOptional()
+      .describe(
+        `The colour behind its content: ${regionBackgroundNames.join(', ')}, or #rrggbb, such as #1a2b3c. Leave it out for none.`,
+      ),
+  })
+  .describe('One named region of the grid.');
 
-const regionArguments = z.object({
-  name: z.string(),
-  column: z.int(),
-  row: z.int(),
-  columnSpan: z.int().optional(),
-  rowSpan: z.int().optional(),
-  background: z.string().optional(),
+const regionsSchema = z
+  .array(nestedItemSchema)
+  .exactOptional()
+  .describe(
+    `Up to ${String(layoutLimits.regions)} regions, inside the grid and with none overlapping. Leave it out for a grid with no regions.`,
+  );
+
+const layoutInput = z.strictObject({
+  device: deviceInput,
+  columns: z
+    .array(z.string())
+    .exactOptional()
+    .describe(
+      `The width of each column, 1 to ${String(layoutLimits.columns)} columns, each a share from 1fr to 12fr, such as ["1fr", "2fr"]. Needed unless clear is true.`,
+    ),
+  rows: z
+    .array(z.string())
+    .exactOptional()
+    .describe(
+      `The height of each row, 1 to ${String(layoutLimits.rows)} rows, in the same form as columns, such as ["1fr", "1fr"]. Needed unless clear is true.`,
+    ),
+  regions: regionsSchema,
+  clear: z
+    .boolean()
+    .exactOptional()
+    .describe(
+      'true to remove the layout, with no columns, rows or regions. Leave it out to set one.',
+    ),
 });
 
-const layoutArguments = z.object({
-  device: z.string(),
-  columns: z.array(z.string()).optional(),
-  rows: z.array(z.string()).optional(),
-  regions: z.array(regionArguments).optional(),
-  clear: z.boolean().optional(),
+const layoutOutput = z.strictObject({
+  device: z.string().exactOptional(),
+  regions: z.array(z.string()).exactOptional(),
+  refused: z.string().exactOptional().describe('the code of the refusal'),
+  message: z.string().exactOptional(),
 });
-
-const layoutOutput = {
-  type: 'object',
-  properties: {
-    device: { type: 'string' },
-    regions: { type: 'array', items: { type: 'string' } },
-    refused: { type: 'string', description: 'the code of the refusal' },
-    message: { type: 'string' },
-  },
-  additionalProperties: false,
-};
 
 export function buildDeviceLayoutTool(options: DeviceToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'device.layout',
     description:
       "Sets a device's layout, a grid of columns and rows with named regions, and returns " +
@@ -120,13 +101,7 @@ export function buildDeviceLayoutTool(options: DeviceToolOptions): ToolDefinitio
     },
     execution: 'direct',
     run: async (call, context) => {
-      const parsed = layoutArguments.safeParse(call.input);
-
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
-      }
-
-      const input = parsed.data;
+      const input = call.input;
 
       const device = await readDeviceByShortID(options.log.writer.db, input.device);
 
@@ -160,8 +135,25 @@ export function buildDeviceLayoutTool(options: DeviceToolOptions): ToolDefinitio
         },
       };
     },
-  };
+  });
 }
+
+const regionArguments = z.object({
+  name: z.string(),
+  column: z.int(),
+  row: z.int(),
+  columnSpan: z.int().optional(),
+  rowSpan: z.int().optional(),
+  background: z.string().optional(),
+});
+
+const layoutArguments = z.object({
+  device: z.string(),
+  columns: z.array(z.string()).optional(),
+  rows: z.array(z.string()).optional(),
+  regions: z.array(regionArguments).optional(),
+  clear: z.boolean().optional(),
+});
 
 type LayoutArguments = z.output<typeof layoutArguments>;
 

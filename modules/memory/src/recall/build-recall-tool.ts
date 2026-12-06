@@ -2,6 +2,7 @@ import type { Clock } from '@heynixie/clock';
 import type { JSONObject } from '@heynixie/log/records';
 import type { MemoryLineOptions, NextVersion } from '@heynixie/sessions/memory';
 import { renderMemoryLine } from '@heynixie/sessions/memory';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolCall, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { z } from 'zod';
@@ -43,7 +44,7 @@ export function buildRecallTool(
   memory: RecallDependencies,
   options: RecallLineOptions,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: 'memory.recall',
     description:
       'Recalls what you know about a topic, your self-notes included, and returns each memory ' +
@@ -78,7 +79,7 @@ export function buildRecallTool(
         thread: context.run.thread,
         callSequence: context.callSequence,
       }),
-  };
+  });
 }
 
 interface RecallCall {

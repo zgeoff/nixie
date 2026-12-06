@@ -1,4 +1,5 @@
-import type { ToolCall, ToolContext, ToolDefinition } from '@heynixie/tools/definition';
+import { boundedText, defineTool } from '@heynixie/tools/definition';
+import type { ToolContext, ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { GatedRememberRequest, ModelWriteStore } from '../gate/gate-context';
@@ -26,82 +27,62 @@ const editDescription =
   "subject, the edit waits for {{ owner.name }}'s review unless an allow rule covers it. To " +
   `split an item that holds 2 facts, edit it down to one and remember the other. ${changeOfMindGuidance}`;
 
-const editInput = {
-  type: 'object',
-  properties: {
-    itemID: itemInputSchema.itemID,
-    version: itemInputSchema.version,
-    text: {
-      type: 'string',
-      minLength: 1,
-      description:
-        'The whole new text, which replaces the old. At most 6,000 characters when the item ends ' +
+const editInput = z.strictObject({
+  itemID: itemInputSchema.itemID,
+  version: itemInputSchema.version,
+  text: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      'The whole new text, which replaces the old. At most 6,000 characters when the item ends ' +
         'up a self-note, and 2,000 otherwise. Leave it out to change only labels, and then pass ' +
         'no quote, eventID, until or subject.',
-    },
-    gist: {
-      ...labelInputSchema.gist,
-      description: `${labelInputSchema.gist.description} Leave it out to keep it.`,
-    },
-    topic: {
-      ...labelInputSchema.itemTopic,
-      description: `${labelInputSchema.itemTopic.description} Leave it out to keep it.`,
-    },
-    triggers: {
-      ...labelInputSchema.triggers,
-      description:
-        `${labelInputSchema.triggers.description} The list replaces the old one, so [] clears ` +
+    ),
+  gist: labelInputSchema.gist
+    .exactOptional()
+    .describe(`${labelInputSchema.gist.description} Leave it out to keep it.`),
+  topic: labelInputSchema.itemTopic
+    .exactOptional()
+    .describe(`${labelInputSchema.itemTopic.description} Leave it out to keep it.`),
+  triggers: labelInputSchema.triggers
+    .exactOptional()
+    .describe(
+      `${labelInputSchema.triggers.description} The list replaces the old one, so [] clears ` +
         'it. Leave it out to keep the old list.',
-    },
-    quote: {
-      type: 'string',
-      minLength: 1,
-      maxLength: 2000,
-      description:
-        'The exact words that {{ owner.name }} typed in one message to state the new text. ' +
+    ),
+  quote: boundedText({ minLength: 1, maxLength: 2000 })
+    .exactOptional()
+    .describe(
+      'The exact words that {{ owner.name }} typed in one message to state the new text. ' +
         'Pasted or quoted text never counts.',
-    },
-    eventID: {
-      type: 'string',
-      pattern: '^#?[1-9][0-9]{0,14}$',
-      description:
-        "The eventID of the quoted message: the number after # in its stamp, or a log.read entry's " +
+    ),
+  eventID: z
+    .string()
+    .regex(/^#?[1-9][0-9]{0,14}$/u)
+    .exactOptional()
+    .describe(
+      "The eventID of the quoted message: the number after # in its stamp, or a log.read entry's " +
         'eventID, such as 4182.',
-    },
-    until: {
-      ...untilInputSchema,
-      type: ['string', 'null'],
-      description:
-        `${untilInputSchema.description} Pass null when the fact no longer ends, such as after ` +
+    ),
+  until: untilInputSchema
+    .nullable()
+    .exactOptional()
+    .describe(
+      `${untilInputSchema.description} Pass null when the fact no longer ends, such as after ` +
         '"actually I\'m staying on". Leave it out to keep the item\'s end time.',
-    },
-    subject: {
-      ...itemInputSchema.subject,
-      description:
-        'The subject to move the item to, when it sits under the wrong one: owner for a fact ' +
+    ),
+  subject: itemInputSchema.subject
+    .exactOptional()
+    .describe(
+      'The subject to move the item to, when it sits under the wrong one: owner for a fact ' +
         'about {{ owner.name }}, shared for what you and {{ owner.name }} share, self for your ' +
         'self-notes. Leave it out to keep its subject.',
-    },
-  },
-  required: ['itemID', 'version'],
-  additionalProperties: false,
-};
-
-const editArguments = z.object({
-  itemID: z.string(),
-  version: z.int(),
-  text: z.string().optional(),
-  gist: z.string().optional(),
-  topic: z.string().optional(),
-  triggers: z.array(z.string()).optional(),
-  quote: z.string().optional(),
-  eventID: z.string().optional(),
-  until: z.string().nullable().optional(),
-  subject: z.enum(['owner', 'self', 'shared']).optional(),
+    ),
 });
 
 export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'memory.edit',
     description: editDescription,
     input: editInput,
@@ -125,7 +106,7 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
     recordInput: makeInputRecorder(['text', 'quote', 'gist', 'topic', 'triggers']),
     resolvePolicyFacts: (rawInput, context) =>
       resolveWriteFacts(async () => {
-        const input = editArguments.parse(rawInput);
+        const input = editInput.parse(rawInput);
 
         const [itemID = input.itemID] = await readItemIDs(memory, [input.itemID]);
         const itemSubject = await memory.writes.readItemSubject(itemID);
@@ -146,8 +127,8 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
           args: { ...rawInput, subject },
         };
       }),
-    run: async (call: ToolCall, context: ToolContext) => {
-      const input = editArguments.parse(call.input);
+    run: async (call, context) => {
+      const input = call.input;
       const parsed = parseUntilInput(input.until);
 
       if (parsed.status === 'invalid') {
@@ -186,11 +167,13 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
         itemID,
       );
     },
-  };
+  });
 }
 
+type EditInput = z.output<typeof editInput>;
+
 function buildEditRequest(
-  input: z.infer<typeof editArguments>,
+  input: EditInput,
   itemID: string,
   until: number | null | undefined,
   context: Pick<ToolContext, 'run' | 'verdict'>,
@@ -206,8 +189,6 @@ function buildEditRequest(
     ...(input.subject === undefined ? {} : { subject: input.subject }),
   };
 }
-
-type EditInput = z.infer<typeof editArguments>;
 
 const labelOnlyRefusal =
   'refused: an edit of labels only, with no text, takes none of quote, eventID, until and subject';

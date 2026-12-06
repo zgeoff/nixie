@@ -1,6 +1,8 @@
 import { readCallTask } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import { markHangUp } from '../hang-up/mark-hang-up';
 import type { CallsContext } from '../types';
 
@@ -12,19 +14,14 @@ export function buildHangUpTool(
   readCalls: () => CallsContext | undefined,
   tasks: Pick<TasksContext, 'log'>,
 ): ToolDefinition {
-  return {
+  return defineTool({
     name: hangUpToolName,
     description:
       'Ends the call after this turn, once {{ owner.name }} has heard what you say in it, so ' +
       'say goodbye in the same turn. Use it when {{ owner.name }} says they are done, or ' +
       'asks you to hang up. If {{ owner.name }} speaks over that turn, the call stays open.',
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: { note: { type: 'string' } },
-      required: ['note'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: z.strictObject({ note: z.string() }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -49,5 +46,5 @@ export function buildHangUpTool(
         result: { note: 'The call ends once this turn has been heard.' },
       };
     },
-  };
+  });
 }

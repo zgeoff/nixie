@@ -1,4 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
+import { defineTool } from '@heynixie/tools/definition';
 import type {
   DirectResult,
   PolicyFactsResolution,
@@ -32,60 +33,37 @@ const retopicDescription =
   'the same rules cover both tools. It refuses a move of nothing, and a move onto the topic and ' +
   'subject the items already have.';
 
-const side = {
-  type: 'object',
-  properties: {
-    topic: labelInputSchema.topic,
-    subject: itemInputSchema.subject,
-  },
-  required: ['topic', 'subject'],
-  additionalProperties: false,
-};
+const side = z.strictObject({ topic: labelInputSchema.topic, subject: itemInputSchema.subject });
 
-const retopicInput = {
-  type: 'object',
-  properties: {
-    from: {
-      ...side,
-      description:
-        'The topic and subject to move every item of. The sub-topics under it move with it.',
-    },
-    items: {
-      type: 'array',
-      items: { type: 'string', minLength: 1 },
-      maxItems,
-      description:
-        'The IDs of the items to move, as memory.recall shows them, such as k3v9q2m7xa, up to 200.',
-    },
-    to: { ...side, description: 'The topic and subject the items move to.' },
-  },
-  required: ['to'],
-  additionalProperties: false,
-};
+const retopicInput = z.strictObject({
+  from: side
+    .exactOptional()
+    .describe('The topic and subject to move every item of. The sub-topics under it move with it.'),
+  items: z
+    .array(z.string().min(1))
+    .max(maxItems)
+    .exactOptional()
+    .describe(
+      'The IDs of the items to move, as memory.recall shows them, such as k3v9q2m7xa, up to 200.',
+    ),
+  to: side.describe('The topic and subject the items move to.'),
+});
 
-const retopicOutput = {
-  type: 'object',
-  properties: {
-    status: { type: 'string', enum: ['applied', 'refused'] },
-    moved: {
-      type: 'object',
-      properties: { active: { type: 'integer' }, retired: { type: 'integer' } },
-      required: ['active', 'retired'],
-      additionalProperties: false,
-      description: 'the items moved, by state',
-    },
-    move: { type: 'string' },
-    code: { type: 'string' },
-    message: { type: 'string' },
-  },
-  required: ['status'],
-  additionalProperties: false,
-};
+const retopicOutput = z.strictObject({
+  status: z.enum(['applied', 'refused']),
+  moved: z
+    .strictObject({ active: z.int(), retired: z.int() })
+    .exactOptional()
+    .describe('the items moved, by state'),
+  move: z.string().exactOptional(),
+  code: z.string().exactOptional(),
+  message: z.string().exactOptional(),
+});
 
 type RetopicStore = ModelWriteStore;
 
 export function buildRetopicTool(memory: RetopicStore): ToolDefinition {
-  return {
+  return defineTool({
     name: 'memory.retopic',
     description: retopicDescription,
     input: retopicInput,
@@ -108,7 +86,7 @@ export function buildRetopicTool(memory: RetopicStore): ToolDefinition {
     resolvePolicyFacts: (rawInput, context) => resolveRetopicFacts(memory, rawInput, context),
     prepare: (rawInput) => prepareRetopic(memory, rawInput),
     run: (call, context) => runRetopic(memory, call, context),
-  };
+  });
 }
 
 const sideArguments = z.object({
@@ -213,11 +191,11 @@ async function prepareRetopic(
 
 async function runRetopic(
   memory: RetopicStore,
-  call: ToolCall,
+  call: ToolCall<z.output<typeof retopicInput>>,
   context: ToolContext,
 ): Promise<ToolOutcome> {
   try {
-    const input = retopicArguments.parse(call.input);
+    const input = call.input;
     const source = buildSource(input);
 
     if (source === null) {

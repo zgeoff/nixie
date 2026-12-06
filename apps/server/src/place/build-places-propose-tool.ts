@@ -1,11 +1,56 @@
 import type { PlaceContext } from '@heynixie/policy/place';
 import { formatPlaceKey, parseProposedPlaces, rankTrust, readPlaces } from '@heynixie/policy/place';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { z } from 'zod';
+
+const placesSchema = z
+  .array(
+    z.strictObject({
+      place: z
+        .string()
+        .describe(
+          'A host, address, + number or channel:id handle, such as library.example.org. ' +
+            'Write *.library.example.org for a site and its subdomains, and @example.org for a mail domain.',
+        ),
+      trust: z
+        .enum(['read', 'act'])
+        .describe(
+          'read allows calls that only read or fetch, and act allows any call but a ' +
+            'purchase and records each one. A mail domain takes only read.',
+        ),
+      why: z
+        .string()
+        .describe(
+          'The reason, in a sentence for {{ owner.name }}, such as "The library renewals need it".',
+        ),
+    }),
+  )
+  .min(1)
+  .max(20)
+  .describe('From 1 to 20 places, each with its level and reason.');
+
+const inputSchema = z.strictObject({
+  places: placesSchema,
+});
+
+const placesSchema2 = z.array(
+  z.strictObject({
+    place: z.string(),
+    status: z.enum(['trusted', 'not_trusted']),
+    place_id: z.string().exactOptional(),
+    trust: z.string().exactOptional(),
+  }),
+);
+
+const outputSchema = z.strictObject({
+  places: placesSchema2,
+});
 
 // Declares policy_widen, so stage 4 always asks. The approval adds or raises each ticked place, and
 // the call runs once it is approved, to report where each place stands.
 export function buildPlacesProposeTool(readContext: () => PlaceContext): ToolDefinition {
-  return {
+  return defineTool({
     name: 'place.propose',
     description:
       'Asks {{ owner.name }} to trust up to 20 places, each a website, address, number or ' +
@@ -15,67 +60,8 @@ export function buildPlacesProposeTool(readContext: () => PlaceContext): ToolDef
       "rule.propose_mandate. It always waits for {{ owner.name }}'s review, and " +
       '{{ owner.name }} may approve only some of the places. One place that cannot be ' +
       'trusted refuses the whole list.',
-    input: {
-      type: 'object',
-      properties: {
-        places: {
-          type: 'array',
-          minItems: 1,
-          maxItems: 20,
-          description: 'From 1 to 20 places, each with its level and reason.',
-          items: {
-            type: 'object',
-            properties: {
-              place: {
-                type: 'string',
-                description:
-                  'A host, address, + number or channel:id handle, such as library.example.org. ' +
-                  'Write *.library.example.org for a site and its subdomains, and @example.org ' +
-                  'for a mail domain.',
-              },
-              trust: {
-                type: 'string',
-                enum: ['read', 'act'],
-                description:
-                  'read allows calls that only read or fetch, and act allows any call but a ' +
-                  'purchase and records each one. A mail domain takes only read.',
-              },
-              why: {
-                type: 'string',
-                description:
-                  'The reason, in a sentence for {{ owner.name }}, such as "The library ' +
-                  'renewals need it".',
-              },
-            },
-            required: ['place', 'trust', 'why'],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['places'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        places: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              place: { type: 'string' },
-              status: { type: 'string', enum: ['trusted', 'not_trusted'] },
-              place_id: { type: 'string' },
-              trust: { type: 'string' },
-            },
-            required: ['place', 'status'],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['places'],
-      additionalProperties: false,
-    },
+    input: inputSchema,
+    output: outputSchema,
     declaration: {
       effects: ['policy_widen'],
       destinations: [],
@@ -118,5 +104,5 @@ export function buildPlacesProposeTool(readContext: () => PlaceContext): ToolDef
         },
       };
     },
-  };
+  });
 }

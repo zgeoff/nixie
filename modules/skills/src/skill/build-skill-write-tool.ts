@@ -3,6 +3,7 @@ import type { ParseProblem, ParsedSkill } from '@heynixie/definitions';
 import { checkSkillFiles } from '@heynixie/definitions';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
+import { defineTool } from '@heynixie/tools/definition';
 import type {
   ToolCall,
   ToolContext,
@@ -16,13 +17,37 @@ import { skillsWriteProposedCodec } from '../write/skills-write-proposed-codec';
 import { makeSkillProposalHandler } from './make-skill-proposal-handler';
 import { writeRuleAppliedSkill } from './write-rule-applied-skill';
 
-const writeArguments = z.object({
-  name: z.string(),
-  files: z.object({ path: z.string(), text: z.string() }).array(),
+const filesSchema = z
+  .array(
+    z.strictObject({
+      path: z
+        .string()
+        .describe(
+          "The file's path inside the skill's folder, such as SKILL.md or " +
+            'references/fields.md.',
+        ),
+      text: z.string().describe("The file's whole text."),
+    }),
+  )
+  .min(1)
+  .describe(
+    'Every file of the skill, because the set replaces the whole skill. SKILL.md ' +
+      'opens with YAML frontmatter between --- lines that holds the name and a ' +
+      'description, up to 1,024 characters, of when to use the skill.',
+  );
+
+const skillWriteInput = z.strictObject({
+  name: z
+    .string()
+    .describe(
+      "The skill's name, which its folder takes, in lowercase words joined by hyphens, " +
+        'up to 64 characters, such as invoice-format.',
+    ),
+  files: filesSchema,
 });
 
 export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition {
-  return {
+  return defineTool({
     name: 'skill.write',
     description:
       'Writes a new skill, or a new version of one, with its complete set of files, and ' +
@@ -32,52 +57,13 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
       'names skill.write, and then it applies at once for new tasks, so call skill.reload to ' +
       'use it here. A file holds text of up to 1 MiB, and the skill up to 10 MiB. When it ' +
       'applies, related lists memory close to the skill.',
-    input: {
-      type: 'object',
-      properties: {
-        name: {
-          type: 'string',
-          description:
-            "The skill's name, which its folder takes, in lowercase words joined by hyphens, " +
-            'up to 64 characters, such as invoice-format.',
-        },
-        files: {
-          type: 'array',
-          minItems: 1,
-          description:
-            'Every file of the skill, because the set replaces the whole skill. SKILL.md opens ' +
-            'with YAML frontmatter between --- lines that holds the name and a description, ' +
-            'up to 1,024 characters, of when to use the skill.',
-          items: {
-            type: 'object',
-            properties: {
-              path: {
-                type: 'string',
-                description:
-                  "The file's path inside the skill's folder, such as SKILL.md or " +
-                  'references/fields.md.',
-              },
-              text: { type: 'string', description: "The file's whole text." },
-            },
-            required: ['path', 'text'],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['name', 'files'],
-      additionalProperties: false,
-    },
-    output: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', enum: ['applied', 'pending'] },
-        proposalID: { type: 'string' },
-        message: { type: 'string' },
-        related: relatedMemoryOutput,
-      },
-      required: ['status', 'message'],
-      additionalProperties: false,
-    },
+    input: skillWriteInput,
+    output: z.strictObject({
+      status: z.enum(['applied', 'pending']),
+      proposalID: z.string().exactOptional(),
+      message: z.string(),
+      related: relatedMemoryOutput.exactOptional(),
+    }),
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -98,23 +84,23 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
         return outcome;
       }
 
-      const input = writeArguments.parse(call.input);
+      const input = call.input;
 
       return addRelatedMemory(outcome, context.relatedMemory, {
         callID: call.callID,
         text: [input.name, ...input.files.map((file) => file.text)].join('\n'),
       });
     },
-  };
+  });
 }
 
 async function runSkillWrite(
   context: SkillToolsContext,
-  call: ToolCall,
+  call: ToolCall<z.output<typeof skillWriteInput>>,
   tool: ToolContext,
 ): Promise<ToolOutcome> {
   const run = tool.run;
-  const input = writeArguments.parse(call.input);
+  const input = call.input;
   const name = input.name;
   const files = input.files;
   const inForce = context.readInForce();

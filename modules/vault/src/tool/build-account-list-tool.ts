@@ -1,49 +1,35 @@
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import type { AccountToolOptions } from './account-tool-options';
+
+const nestedItemSchema = z.strictObject({
+  account: z.string(),
+  kind: z.enum(['password']),
+  label: z.string().nullable(),
+  group: z.string(),
+  isLocked: z.boolean(),
+  origins: z.array(z.string()),
+  username: z.string().nullable(),
+  state: z.enum(['pending', 'ready']),
+});
+
+const accountsSchema = z.array(nestedItemSchema);
+
+const outputSchema = z.strictObject({
+  accounts: accountsSchema,
+});
 
 // Lists the accounts that the vault holds for you to sign in to, with no password
 export function buildAccountListTool(options: AccountToolOptions): ToolDefinition {
-  return {
+  return defineTool({
     name: 'account.list',
     description:
       'Lists the accounts you can sign in to, each with its ID, label, group, sign-in origins ' +
       'and username, and never a password. Use it to find the ID that account.sign_in takes. A ' +
       'forgotten account is left out.',
-    input: { type: 'object', properties: {}, additionalProperties: false },
-    output: {
-      type: 'object',
-      properties: {
-        accounts: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              account: { type: 'string' },
-              kind: { type: 'string', enum: ['password'] },
-              label: { type: ['string', 'null'] },
-              group: { type: 'string' },
-              isLocked: { type: 'boolean' },
-              origins: { type: 'array', items: { type: 'string' } },
-              username: { type: ['string', 'null'] },
-              state: { type: 'string', enum: ['pending', 'ready'] },
-            },
-            required: [
-              'account',
-              'kind',
-              'label',
-              'group',
-              'isLocked',
-              'origins',
-              'username',
-              'state',
-            ],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['accounts'],
-      additionalProperties: false,
-    },
+    input: z.strictObject({}),
+    output: outputSchema,
     declaration: {
       effects: ['note'],
       destinations: [],
@@ -77,5 +63,5 @@ export function buildAccountListTool(options: AccountToolOptions): ToolDefinitio
         },
       };
     },
-  };
+  });
 }

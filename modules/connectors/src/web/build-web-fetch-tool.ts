@@ -2,12 +2,14 @@ import type { Clock } from '@heynixie/clock';
 import type { JSONObject, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { SecretFinder } from '@heynixie/secret-scan';
+import { defineTool } from '@heynixie/tools/definition';
 import type {
   DestinationResolution,
   ToolDefinition,
   ToolOutcome,
 } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
+import { z } from 'zod';
 import type { FetchBackoff } from '../fetch/make-fetch-backoff';
 import type { FetchSandbox } from '../fetch/start-fetch-sandbox';
 import type { PageFetch } from '../page/page-fetch';
@@ -23,98 +25,71 @@ import { readWebFetchPage } from './read-web-fetch-page';
 import type { PageLimits } from './write-web-fetch-page';
 
 // no required key, since a call names a page by url, link or page, and the run checks the mix
-const webFetchInput = {
-  type: 'object',
-  properties: {
-    url: {
-      type: 'string',
-      description:
-        'The http or https URL of the page, such as https://example.org/guide. An http URL is ' +
-        'tried over https first. Pass one of url, link and page.',
-    },
-    link: {
-      type: 'string',
-      description:
-        'The ID of a link that a page or a search hit showed earlier in this session, such as ' +
-        'L12, to fetch the page it goes to.',
-    },
-    page: {
-      type: 'string',
-      description:
-        'The ID of a page this session fetched, such as tz4a98xxat, to read its stored copy ' +
-        'with no new fetch. Pass part or find with it.',
-    },
-    fresh: {
-      type: 'boolean',
-      description:
-        "true fetches the page again in place of this session's stored copy. Pass it only with " +
-        'url or link. Leave it out to take a copy from the last few minutes.',
-    },
-    part: {
-      type: 'integer',
-      minimum: 1,
-      description:
-        'The part to read, from 1, such as 3. Leave it out for part 1 of a url or link. With ' +
-        'page, pass part or find. Pass part or find, not both.',
-    },
-    find: {
-      type: 'string',
-      minLength: 1,
-      description:
-        'Text to look for, in any case, such as "rate limit". The result holds the part of its ' +
-        'first match, with up to 10 matches and the text around each. Pass part or find, not both.',
-    },
-  },
-  additionalProperties: false,
-};
+const webFetchInput = z.strictObject({
+  url: z
+    .string()
+    .exactOptional()
+    .describe(
+      'The http or https URL of the page, such as https://example.org/guide. An http ' +
+        'URL is tried over https first. Pass one of url, link and page.',
+    ),
+  link: z
+    .string()
+    .exactOptional()
+    .describe(
+      'The ID of a link that a page or a search hit showed earlier in this session, ' +
+        'such as L12, to fetch the page it goes to.',
+    ),
+  page: z
+    .string()
+    .exactOptional()
+    .describe(
+      'The ID of a page this session fetched, such as tz4a98xxat, to read its stored ' +
+        'copy with no new fetch. Pass part or find with it.',
+    ),
+  fresh: z
+    .boolean()
+    .exactOptional()
+    .describe(
+      "true fetches the page again in place of this session's stored copy. Pass it only " +
+        'with url or link. Leave it out to take a copy from the last few minutes.',
+    ),
+  part: z
+    .int()
+    .min(1)
+    .exactOptional()
+    .describe(
+      'The part to read, from 1, such as 3. Leave it out for part 1 of a url or link. ' +
+        'With page, pass part or find. Pass part or find, not both.',
+    ),
+  find: z
+    .string()
+    .min(1)
+    .exactOptional()
+    .describe(
+      'Text to look for, in any case, such as "rate limit". The result holds the part ' +
+        'of its first match, with up to 10 matches and the text around each. Pass part or find, not both.',
+    ),
+});
 
-const webFetchOutput = {
-  type: 'object',
-  properties: {
-    url: { type: 'string' },
-    status: { type: 'integer', 'x-endorsed': true },
-    contentType: { type: ['string', 'null'] },
-    page: { type: ['string', 'null'] },
-    part: { type: ['integer', 'null'], 'x-endorsed': true },
-    parts: { type: 'integer', 'x-endorsed': true },
-    text: { type: ['string', 'null'] },
-    isTruncated: { type: 'boolean', 'x-endorsed': true },
-    blocked: { type: ['string', 'null'] },
-    isCached: { type: 'boolean', 'x-endorsed': true },
-    image: {
-      type: 'object',
-      properties: {
-        mediaType: { type: 'string' },
-        width: { type: 'integer' },
-        height: { type: 'integer' },
-      },
-      required: ['mediaType', 'width', 'height'],
-      additionalProperties: false,
-    },
-    matches: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: { part: { type: 'integer' }, snippet: { type: 'string' } },
-        required: ['part', 'snippet'],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: [
-    'url',
-    'status',
-    'contentType',
-    'page',
-    'part',
-    'parts',
-    'text',
-    'isTruncated',
-    'blocked',
-    'isCached',
-  ],
-  additionalProperties: false,
-};
+const matchesSchema = z
+  .array(z.strictObject({ part: z.int(), snippet: z.string() }))
+  .exactOptional();
+
+const webFetchOutput = z.strictObject({
+  url: z.string(),
+  status: z.int().meta({ 'x-endorsed': true }),
+  contentType: z.string().nullable(),
+  page: z.string().nullable(),
+  part: z.int().meta({ 'x-endorsed': true }).nullable(),
+  parts: z.int().meta({ 'x-endorsed': true }),
+  text: z.string().nullable(),
+  isTruncated: z.boolean().meta({ 'x-endorsed': true }),
+  blocked: z.string().nullable(),
+  isCached: z.boolean().meta({ 'x-endorsed': true }),
+  image: z.strictObject({ mediaType: z.string(), width: z.int(), height: z.int() }).exactOptional(),
+  matches: matchesSchema,
+});
 
 export interface WebFetchToolOptions {
   // the log whose writer holds the link and page stores
@@ -177,7 +152,7 @@ export function buildWebFetchTool(
     storeBytes: options.pageStoreBytes,
   };
 
-  return {
+  return defineTool({
     name: 'web.fetch',
     description:
       'Fetches one public web page and returns its text, with the final URL, status code and ' +
@@ -252,7 +227,7 @@ export function buildWebFetchTool(
 
       return request.kind === 'page' ? redactStoredPage(options.readGuard, outcome) : outcome;
     },
-  };
+  });
 }
 
 // The host of the page a call names, before any known-site rewrite. A stored page, a link this

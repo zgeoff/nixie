@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const browserPageFields = {
   pageNote: [
     ' Long page text comes in parts, as web.fetch gives them, so pass the page ID and a part to ',
@@ -11,24 +13,20 @@ export const browserPageFields = {
     'which no retry gets past.',
   ].join(''),
 
-  pageOutput: {
-    type: 'object',
-    properties: {
-      tab: { type: 'string' },
-      url: { type: 'string' },
-      status: { type: 'number' },
-      title: { type: 'string' },
-      page: { type: 'string' },
-      part: { type: 'number' },
-      parts: { type: 'number' },
-      text: { type: 'string' },
-      isDiskNew: { type: 'boolean' },
-      challenge: { type: 'string' },
-      blocked: { type: 'string' },
-      refused: { type: 'object' },
-    },
-    additionalProperties: false,
-  },
+  pageOutput: z.strictObject({
+    tab: z.string().exactOptional(),
+    url: z.string().exactOptional(),
+    status: z.number().exactOptional(),
+    title: z.string().exactOptional(),
+    page: z.string().exactOptional(),
+    part: z.number().exactOptional(),
+    parts: z.number().exactOptional(),
+    text: z.string().exactOptional(),
+    isDiskNew: z.boolean().exactOptional(),
+    challenge: z.string().exactOptional(),
+    blocked: z.string().exactOptional(),
+    refused: z.looseObject({}).exactOptional(),
+  }),
 
   pageResults: {
     tab: 'owner_data',

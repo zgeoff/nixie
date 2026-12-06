@@ -1,129 +1,47 @@
 import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import type { SandboxAdapter } from '@heynixie/sandbox';
-import type { JsonSchema, ToolDefinition } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
+import type { ToolDefinition } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import { codeRunGrants } from './code-run-grants';
-import { codeRunLanguages } from './code-run-input';
+import { codeRunInput } from './code-run-input';
 import { codeRunLimits } from './code-run-limits';
 import { codeRunToolName } from './code-run-tool-name';
 import { makeCodeRunSlots } from './make-code-run-slots';
 import type { CodeRunInputDeps } from './resolve-code-run-inputs';
 import { runCodeRun } from './run-code-run';
 
-const pathProperty = {
-  type: 'string',
-  minLength: 1,
-  maxLength: 200,
-  pattern: '^[A-Za-z0-9._/-]+$',
-  description:
-    'Where the file lands, relative to the work folder and outside out/, such as ' +
-    'data/orders.csv.',
-};
+const streamOutput = z.strictObject({
+  text: z.string(),
+  bytes: z.int(),
+  isCut: z.boolean(),
+  file: z.string().nullable(),
+});
 
-const fileInputs = {
-  file: 'A file an earlier code run in this conversation wrote, by its file ID, such as f7k2m9p4qa.',
-  note:
-    'A note, by its ID, such as n3k8p2m6qa, as a markdown file of its current body. Only a ' +
-    'caller that holds notebook.read can pass one.',
-  image:
-    'A stored image, by its image ID, such as k3v9q2m7xa, as the bytes it is stored with, ' +
-    'which are PNG unless the image says otherwise.',
-  page: "A page this session fetched, by its page ID, as a file of the page's stored text.",
-} as const;
+const filesSchema = z.array(
+  z.strictObject({
+    file: z.string(),
+    path: z.string(),
+    bytes: z.int(),
+    mediaType: z.string(),
+    isShown: z.boolean(),
+  }),
+);
 
-const codeRunInput = {
-  type: 'object',
-  properties: {
-    language: {
-      type: 'string',
-      enum: [...codeRunLanguages],
-      description:
-        'The language of the program: python, javascript or typescript, which Bun runs, or bash.',
-    },
-    program: {
-      type: 'string',
-      minLength: 1,
-      maxLength: 100_000,
-      description:
-        'The program, up to 100,000 characters, which runs as one file in the work folder and ' +
-        'writes the files it returns under out/.',
-    },
-    files: {
-      type: 'array',
-      maxItems: 50,
-      description:
-        'Up to 50 input files, each at its path in the work folder, such as ' +
-        '[{"path": "orders.csv", "file": "f7k2m9p4qa"}]. Leave it out for none.',
-      items: {
-        oneOf: [
-          buildFileInput('file'),
-          buildFileInput('note'),
-          buildFileInput('image'),
-          buildFileInput('page'),
-        ],
-      },
-    },
-    skills: {
-      type: 'array',
-      maxItems: 10,
-      uniqueItems: true,
-      items: { type: 'string', minLength: 1 },
-      description:
-        'Up to 10 skills from your skill list, each copied read-only to /skills/<name>/, such ' +
-        'as ["invoice-format"]. Leave it out for none.',
-    },
-  },
-  required: ['language', 'program'],
-  additionalProperties: false,
-};
-
-const streamOutput = {
-  type: 'object',
-  properties: {
-    text: { type: 'string' },
-    bytes: { type: 'integer' },
-    isCut: { type: 'boolean' },
-    file: { type: ['string', 'null'] },
-  },
-  required: ['text', 'bytes', 'isCut', 'file'],
-  additionalProperties: false,
-};
-
-const codeRunOutput = {
-  type: 'object',
-  properties: {
-    exitCode: { type: ['integer', 'null'] },
-    stdout: streamOutput,
-    stderr: streamOutput,
-    files: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          file: { type: 'string' },
-          path: { type: 'string' },
-          bytes: { type: 'integer' },
-          mediaType: { type: 'string' },
-          isShown: { type: 'boolean' },
-        },
-        required: ['file', 'path', 'bytes', 'mediaType', 'isShown'],
-        additionalProperties: false,
-      },
-    },
-    limit: {
-      type: ['object', 'null'],
-      properties: {
-        kind: { type: 'string', enum: ['wall_time', 'memory', 'killed', 'output', 'files'] },
-        sentence: { type: 'string' },
-      },
-      required: ['kind', 'sentence'],
-      additionalProperties: false,
-    },
-    seconds: { type: 'number' },
-  },
-  required: ['exitCode', 'stdout', 'stderr', 'files', 'limit', 'seconds'],
-  additionalProperties: false,
-};
+const codeRunOutput = z.strictObject({
+  exitCode: z.int().nullable(),
+  stdout: streamOutput,
+  stderr: streamOutput,
+  files: filesSchema,
+  limit: z
+    .strictObject({
+      kind: z.enum(['wall_time', 'memory', 'killed', 'output', 'files']),
+      sentence: z.string(),
+    })
+    .nullable(),
+  seconds: z.number(),
+});
 
 const mebibyte = 1024 * 1024;
 
@@ -164,7 +82,7 @@ export interface CodeRunToolOptions extends CodeRunInputDeps {
 export function buildCodeRunTool(options: CodeRunToolOptions): ToolDefinition {
   const deps = { ...options, slots: makeCodeRunSlots(codeRunLimits.runsAtOnce) };
 
-  return {
+  return defineTool({
     name: codeRunToolName,
     description: codeRunDescription,
     input: codeRunInput,
@@ -185,18 +103,5 @@ export function buildCodeRunTool(options: CodeRunToolOptions): ToolDefinition {
     },
     execution: 'direct',
     run: (call, context) => runCodeRun(deps, call, context),
-  };
-}
-
-function buildFileInput(idKey: 'file' | 'note' | 'image' | 'page'): JsonSchema {
-  return {
-    type: 'object',
-    description: fileInputs[idKey],
-    properties: {
-      path: pathProperty,
-      [idKey]: { type: 'string', minLength: 1, description: fileInputs[idKey] },
-    },
-    required: ['path', idKey],
-    additionalProperties: false,
-  };
+  });
 }
