@@ -15,7 +15,10 @@ export async function readLockChallenge(context: VaultContext): Promise<LockChal
   const state = await withWriteTransaction(context.log.writer, async (tx) => {
     const held = await readVaultLock(tx);
 
-    const lock = held === null ? await writeVaultSalt(context, tx) : held;
+    const made = held === null ? await writeVaultSalt(context, tx) : null;
+    const lock = held ?? made;
+
+    invariant(lock !== null, 'the vault lock is held or was just made');
 
     return { lock, copies: await readLiveLockCopies(tx) };
   });
