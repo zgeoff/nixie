@@ -307,22 +307,27 @@ while it is pending. The lock is whole once that state is complete.
 
 The start of the forget captures each wrapper's key ID with the label and the sealed secret, and
 removes the wrapper rows, so the forget destroys every copy of the secret key. A forgotten entry is
-no longer locked, so a reveal of it returns `[secret removed]`.
+no longer locked, so a reveal of it returns `[secret removed]`. A [sealed entry](#sealed-entries)
+has no wrapper, and its forget destroys the sealed entry key.
 
 ### The vault screen
 
 Each unlocked entry has a Lock button, and each locked entry has a Locked mark, an Unlock button and
 a button that adds a passkey. Reveal and a new password on a locked entry ask the passkey for its
-PRF output in the same tap.
+PRF output in the same tap. For a [sealed entry](#sealed-entries), a tap from a passkey that cannot
+open it shows which passkeys can, and the setup of the tapped one.
 
 ## The lock key pair
 
 The vault holds one RSA-OAEP key pair of 3072 bits, which the web client makes. The server stores
 the public key and never sees the private key. It stores the private key only as the web client
 wrapped it: one copy for each passkey that was set up, which only that passkey's PRF output opens,
-and one recovery copy, which only the recovery code opens. No call seals an entry to the public key
-yet, so no entry names an entry key and the `PASSKEY_NEEDED` refusal below cannot fire until one
-does. The [vault lock key issue](https://linear.app/zgeoff/issue/GEO-2959) tracks that work.
+and one recovery copy, which only the recovery code opens. An entry whose key is sealed to the
+public key opens with any passkey that holds a copy, as [Sealed entries](#sealed-entries) says. No
+call seals an entry yet: `vault.lock` wraps an entry's key for its own passkeys, as
+[Locked entries](#locked-entries) says, so no entry names an entry key and the `PASSKEY_NEEDED`
+refusal below cannot fire until one does. The
+[vault lock key issue](https://linear.app/zgeoff/issue/GEO-2959) tracks that work.
 
 | Table               | Holds                                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------------- |
@@ -356,6 +361,14 @@ copy as well. A client never supplies either bound value. The call that answers 
 them from the pending challenge, and builds the kind and the op of the binding it checks itself, so
 a tap on any other challenge fails the check with the reason `binding`.
 
+A challenge for a call that opens a sealed entry carries the same `prfSalt`, `lock.publicKey` and
+`lock.copies`, with `lock.entryKey`, the entry key as the server sealed it to the public key. The
+ops are `reveal`, `unlock` and `update` with the entry's account, `answer` for an approval that
+opens the entry, and `resume` for a held action that does. The server reads these values in one
+write transaction too. The challenge binds what it binds for any locked entry, as
+[The checks](#the-checks) says. A challenge for an entry that is not sealed carries the entry's own
+salt and no `lock`.
+
 ### The calls
 
 `vault.setUpPasskey` takes a tap on a `set_up` challenge and that passkey's `copy`. The copy is
@@ -380,6 +393,72 @@ Both calls store the wrapped values in the key store first, each under a mark. O
 checks the passkey check's guard, that the answering passkey is still live, and the vault's state
 again, and only then writes the records and clears the marks. A refusal removes the keys it stored,
 and a stop in the middle leaves marks that the next start removes.
+
+### Sealed entries
+
+A sealed entry is a locked entry whose secret key, the entry key, is sealed to the lock public key
+under RSA-OAEP with SHA-256. `vault_entries.entry_key_id` names the key store row that holds the
+sealed entry key, and the row reads as `entry_key`. The entry has no wrapper. The server seals an
+entry only while a live passkey holds a lock copy and the public key is the one it sealed to,
+checked in the transaction that names the sealed key.
+
+Only the web client opens a sealed entry:
+
+1. The web client asks for a challenge, and for the passkey's PRF output on the vault salt in the
+   tap.
+2. It derives a key with HKDF-SHA256 from the PRF output and the vault salt, and opens the tapped
+   passkey's own copy from `lock.copies`. The copy holds the lock private key.
+3. It opens `lock.entryKey` with the private key, and sends the entry key's 32 bytes as `entryKey`
+   beside the passkey.
+
+The private key, the PRF output and the entry key live in that one call in the web client, and the
+web client overwrites the private key when the call returns. The PRF output on the vault salt goes
+to no server call.
+
+`vault.reveal`, `vault.unlock`, `vault.update` with a new password, `approvals.answerProposal`,
+`approvals.answerLockedHold` and `approvals.answerUnknownOutcome` take `entryKey` for a sealed
+entry, and `prf` for an entry locked for its own passkeys. The contract accepts only 43 base64url
+characters as an `entryKey`. The server checks in this order, and changes nothing in the vault when
+it refuses:
+
+1. The passkey assertion and its binding, as for any `locked_answer` check.
+2. On an approval answer, that the entry's version is the one the card hashed. It refuses
+   `ENTRY_CHANGED` otherwise.
+3. That the call's key field fits the entry. A sealed entry refuses `KEY_MISMATCH` for a `prf`, for
+   both fields and for neither. An entry locked for its own passkeys refuses `KEY_MISMATCH` for an
+   `entryKey`, with or without a `prf`, and keeps `NO_PRF` for neither field.
+4. That the entry key opens the sealed secret. It refuses `KEY_MISMATCH` otherwise.
+
+The server uses an entry key only after it has opened the sealed secret, so it never seals a new
+password or holds a key for an approved action under a key that is not the entry's. An approved
+action holds the entry key in memory for one attempt, and drops it as
+[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says for a secret key. No
+record, table row or log line holds an entry key.
+
+`vault.unlock` on a sealed entry makes a new secret key that the key store holds unwrapped, and the
+entry stops naming its sealed entry key. `vault.update` seals the new password under the same entry
+key, so the sealed entry key stays. A forget captures the sealed entry key with the entry's other
+keys, and the entry stops naming it at the forget's start. An unlock and a forget both destroy the
+sealed entry key's row, and the `vault.keys_destroyed` record that follows makes a backup due, as
+[Backups and the lock](#backups-and-the-lock) says. Once no entry names an entry key, a revoke of
+the passkey with the last lock copy goes ahead.
+
+When the tapped passkey cannot open the entry, the web client says so and makes no call that opens
+the entry. That covers a passkey with no copy in the challenge, a passkey that returned no PRF
+output, and a copy that fails to open. The message names the live passkeys with `hasLockCopy`. For
+the first and the last case it offers to set the tapped passkey up, in 2 ways:
+
+- A tap from a passkey that holds a copy answers a `set_up` challenge of its own. The web client
+  uses that tap only to open the private key, and sends its assertion to no call. The tap from the
+  passkey to set up answers a second `set_up` challenge, and `vault.setUpPasskey` carries it. The
+  web client refuses 2 taps from one passkey.
+- The recovery code takes the place of the first tap. The web client reads the code as base32 with
+  or without spaces, in either case, and refuses text that is not 32 bytes. It opens
+  `lock.recoveryCopy` with a key that HKDF-SHA256 derives from the code and the vault salt.
+
+Before it sends a copy, the web client opens the copy again and checks that the private key opens a
+value sealed to the lock public key. A passkey that returns no PRF output never opens a locked
+entry, so the web client offers no setup for it.
 
 ### Revoking a passkey that holds a lock copy
 

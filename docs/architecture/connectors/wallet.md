@@ -195,7 +195,8 @@ check opens the card's key. For a row that either check matches:
 - no passkey window covers the answer, and the card offers no "always allow";
 - `approvals.answerProposals` refuses the row with `PASSKEY_REQUIRED`, and the host's route refuses
   it too;
-- the answer carries `prf` beside the passkey, and the action waits in a
+- the answer carries `prf` beside the passkey, or `entryKey` for a
+  [sealed entry](vault.md#sealed-entries), and the action waits in a
   [hold for a fresh tap](../core/actions.md#a-hold-for-a-fresh-tap) when a retry, a restart or a
   pause leaves it with none.
 
