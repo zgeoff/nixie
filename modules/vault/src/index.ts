@@ -11,6 +11,8 @@ export type { VaultContext, VaultSettings, VaultTables } from './types';
 export { toVaultSettings } from './types';
 export { vaultEntriesProjection } from './store/vault-entries-projection';
 export { vaultGroupsProjection } from './store/vault-groups-projection';
+export { vaultLockProjection } from './store/vault-lock-projection';
+export { vaultLockCopiesProjection } from './store/vault-lock-copies-projection';
 export { vaultRecordTopics } from './record/vault-record-topics';
 export type { VaultRecordKind } from './record/vault-record-kind';
 export { vaultEntryErasableDescriptor } from './erasure/vault-entry-erasable-descriptor';

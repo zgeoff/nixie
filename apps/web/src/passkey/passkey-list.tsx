@@ -52,6 +52,13 @@ export function PasskeyList(): ReactNode {
               {formatDate(passkey.lastUsedAt)}
             </span>
             {passkey.revokedAt === null ? (
+              <span className={meta}>
+                {passkey.hasLockCopy
+                  ? 'Opens locked vault entries'
+                  : 'Not set up for the vault lock'}
+              </span>
+            ) : null}
+            {passkey.revokedAt === null ? (
               <button
                 disabled={revoker.isPending || !isHydrated}
                 onClick={() => {

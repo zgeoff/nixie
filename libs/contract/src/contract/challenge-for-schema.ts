@@ -44,13 +44,24 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
   // keyed digest of it, so no secret reaches a challenge or a record.
   z.object({ kind: z.literal('vault_write'), request: vaultWriteRequestSchema }),
 
-  // A call on a locked vault secret. It always takes a fresh tap, and its challenge carries the PRF
-  // input. An answer names its proposal and hash, and a resume its action, so a tap opens no other.
+  // A call on a locked vault secret, or on the vault's lock key pair, which always takes a fresh
+  // tap. An answer names its proposal and hash, and a resume its action, so a tap opens no other.
+  // set_up and recovery_code name no entry: the server binds each to the lock key pair it returns.
   z
     .object({
       kind: z.literal('locked_answer'),
       account: vaultAccountSchema.optional(),
-      op: z.enum(['lock', 'add_passkey', 'unlock', 'reveal', 'update', 'answer', 'resume']),
+      op: z.enum([
+        'lock',
+        'add_passkey',
+        'unlock',
+        'reveal',
+        'update',
+        'answer',
+        'resume',
+        'set_up',
+        'recovery_code',
+      ]),
       fields: vaultUpdateFieldsSchema.optional(),
       proposalID: z.string().min(1).max(200).optional(),
       actionHash: z.string().min(1).optional(),
@@ -76,6 +87,10 @@ function isLockedAnswerComplete(fields: LockedAnswerFields): boolean {
 
   if (fields.op === 'resume') {
     return fields.actionID !== undefined;
+  }
+
+  if (fields.op === 'set_up' || fields.op === 'recovery_code') {
+    return true;
   }
 
   return fields.account !== undefined;

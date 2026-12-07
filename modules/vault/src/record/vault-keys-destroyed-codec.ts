@@ -8,6 +8,17 @@ export const vaultKeysDestroyedCodec = defineRecordCodec(
   'vault.keys_destroyed',
   z.object({
     entryID: z.string().nullable(),
-    cause: z.enum(['lock', 'unlock', 'copy_removed', 'swept']),
+
+    // The last 3 causes are a passkey's lock copy that a second setup replaced, a recovery copy that
+    // a new recovery code replaced, and the recovery copy that went with the vault's last lock copy.
+    cause: z.enum([
+      'lock',
+      'unlock',
+      'copy_removed',
+      'swept',
+      'copy_replaced',
+      'recovery_replaced',
+      'lock_key_removed',
+    ]),
   }),
 );

@@ -25,6 +25,12 @@ export type ChallengeFor =
 
       // the keyed digest of the fields that an update names; absent for every other op
       readonly digest?: string;
+
+      // The lock key pair that the challenge of a set_up or a recovery_code returned: the digest of
+      // its public key, and for a recovery_code the key store ID of its recovery copy. Null where
+      // the vault had none, and absent for every other op. The server sets both, never the client.
+      readonly lockKey?: string | null;
+      readonly recoveryKeyID?: string | null;
     };
 
 export type Assertion = NonNullable<ContractInputs['approvals']['answerProposal']['passkey']>;

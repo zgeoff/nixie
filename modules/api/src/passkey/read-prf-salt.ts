@@ -8,15 +8,16 @@ type LockedBinding = Extract<ChallengeFor, { kind: 'locked_answer' }>;
 // answer or a resume finds that entry through the check that a feature added for the proposal or the
 // action, and null means the proposal or the action opens none.
 export async function readPRFSalt(
-  context: Pick<APIContext, 'log' | 'readVaultPRFSalt'>,
+  context: Pick<APIContext, 'log' | 'readVaultLock'>,
   binding: LockedBinding,
 ): Promise<string | null> {
-  const salter = context.readVaultPRFSalt?.() ?? null;
+  const reader = context.readVaultLock?.() ?? null;
 
-  if (salter === null) {
+  if (reader === null) {
     return null;
   }
 
+  const salter = reader.readEntrySalt;
   const db = context.log.writer.db;
 
   if (binding.op === 'answer' && binding.proposalID !== undefined) {

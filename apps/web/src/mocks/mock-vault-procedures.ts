@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { checkMockVaultPasskey } from './check-mock-vault-passkey';
 import { mockImplementer } from './mock-implementer';
 import { requireMockSession } from './require-mock-session';
+import { store } from './store';
 import { vaultStore } from './vault-store';
 
 const vault = mockImplementer.vault;
@@ -287,6 +288,45 @@ export const mockVaultProcedures = {
         draft.copies += 1;
       },
     });
+
+    return {};
+  }),
+
+  // The mock holds no lock key pair: a setup only marks the passkey that answered as holding a copy.
+  setUpPasskey: vault.setUpPasskey.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const row = store.passkeyRows.findFirst((query) =>
+      query.where({ credentialID: options.input.passkey.id, revokedAt: null }),
+    );
+
+    if (row === undefined) {
+      throw options.errors.NO_PASSKEY();
+    }
+
+    await store.passkeyRows.update(row, {
+      data: (draft) => {
+        draft.hasLockCopy = true;
+      },
+    });
+
+    return {};
+  }),
+
+  replaceRecoveryCode: vault.replaceRecoveryCode.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const row = store.passkeyRows.findFirst((query) =>
+      query.where({ credentialID: options.input.passkey.id, revokedAt: null }),
+    );
+
+    if (row === undefined) {
+      throw options.errors.NO_PASSKEY();
+    }
+
+    if (!row.hasLockCopy) {
+      throw options.errors.NO_COPY();
+    }
 
     return {};
   }),

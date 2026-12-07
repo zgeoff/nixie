@@ -152,7 +152,7 @@ interface TestAPIOptions {
     APIContext,
     | 'readFeatureProcedures'
     | 'readVaultBinder'
-    | 'readVaultPRFSalt'
+    | 'readVaultLock'
     | 'readRevokeGuards'
     | 'readVaultGroupShortIDs'
     | 'collectProposalHandlers'

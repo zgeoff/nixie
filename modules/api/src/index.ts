@@ -43,6 +43,7 @@ export { checkAdminPasskey } from './admin/check-admin-passkey';
 export { makeAdminGuard } from './admin/make-admin-guard';
 export { throwAdminRefusal } from './admin/throw-admin-refusal';
 export type { ChallengeFor } from './passkey/challenge-for';
+export { readPendingBinding } from './passkey/read-pending-binding';
 export { runComputerAction } from './computer/run-computer-action';
 export { verifySessionToken } from './session/verify-session-token';
 export type { BodyFieldReader } from './utils/body-field-readers';
@@ -69,7 +70,8 @@ export type {
   Identity,
   RevokeGuard,
   VaultBinder,
-  VaultPRFSalter,
+  LockChallenge,
+  VaultLockReader,
   ReadViewMemory,
   StuckForget,
 } from './types';

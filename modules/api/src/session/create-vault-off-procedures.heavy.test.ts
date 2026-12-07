@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { Assertion } from '../passkey/challenge-for';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { startTestAPI } from '../test-utils/start-test-api';
@@ -63,6 +64,49 @@ test('it answers FEATURE_OFF to a passkey challenge for a reveal while the vault
 
   expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
 });
+
+test.each(['set_up', 'recovery_code'] as const)(
+  'it answers FEATURE_OFF to a passkey challenge for a %s while the vault is off',
+  async (op) => {
+    const ctx = await setupTest();
+
+    const challenge = ctx.client.passkeys.challenge({ for: { kind: 'locked_answer', op } });
+
+    await Promise.allSettled([challenge]);
+
+    expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  },
+);
+
+test.each([
+  [
+    'setUpPasskey',
+    (client: ReturnType<typeof buildTestClient>, passkey: Assertion) =>
+      client.vault.setUpPasskey({ passkey, copy: 'A'.repeat(80) }),
+  ],
+  [
+    'replaceRecoveryCode',
+    (client: ReturnType<typeof buildTestClient>, passkey: Assertion) =>
+      client.vault.replaceRecoveryCode({ passkey, recoveryCopy: 'A'.repeat(80) }),
+  ],
+] as const)(
+  'it answers FEATURE_OFF to %s when no vault feature is mounted',
+  async (_name, call) => {
+    const ctx = await setupTest();
+
+    const answer = call(ctx.client, {
+      id: 'credential-plum',
+      rawId: 'credential-plum',
+      response: { clientDataJSON: 'AAAA', authenticatorData: 'AAAA', signature: 'AAAA' },
+      clientExtensionResults: {},
+      type: 'public-key',
+    });
+
+    await Promise.allSettled([answer]);
+
+    expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+  },
+);
 
 test('it refuses vault.list from a caller with no session when no vault feature is mounted', async () => {
   const ctx = await setupTest();

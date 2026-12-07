@@ -185,6 +185,7 @@ test('#passkeys.register adds the passkey and #passkeys.list shows it with its a
         registeredAt: expect.any(Date),
         lastUsedAt: null,
         revokedAt: null,
+        hasLockCopy: false,
       },
     ],
   });

@@ -265,9 +265,9 @@ export interface APIContext extends TasksContext {
   // vault starts, and absent where it is off.
   readonly readVaultBinder?: () => VaultBinder | null;
 
-  // The PRF input of a check on a vault entry that only a passkey's PRF output opens, by account.
-  // Null before the vault starts, and absent where it is off.
-  readonly readVaultPRFSalt?: () => VaultPRFSalter | null;
+  // What a challenge on a locked vault entry or on the vault's lock key pair returns. Null before
+  // the vault starts, and absent where it is off.
+  readonly readVaultLock?: () => VaultLockReader | null;
 
   // The checks that keep a passkey live, which features fill. Empty or absent, nothing holds one.
   readonly readRevokeGuards?: () => readonly RevokeGuard[];
@@ -288,7 +288,34 @@ export interface APIContext extends TasksContext {
   ) => Promise<ReadonlyMap<string, DefinitionNotice>>;
 }
 
-export type VaultPRFSalter = (account: string) => Promise<string>;
+// The lock key pair as one challenge returns it. Each value is ciphertext, a salt or a public key.
+export interface LockChallenge {
+  // the vault salt, as base64url
+  readonly prfSalt: string;
+
+  // the lock public key, or null while the vault has none
+  readonly publicKey: string | null;
+
+  // the lock copy of each live passkey that holds one
+  readonly copies: readonly { readonly credentialID: string; readonly wrapped: string }[];
+
+  // the lock private key wrapped under the recovery code, or null while the vault has none
+  readonly recoveryCopy: string | null;
+
+  // The digest of the public key and the key store ID of the recovery copy, which the challenge
+  // binds, so a call that answers it stores nothing for a lock key pair that has since changed.
+  readonly lockKey: string | null;
+  readonly recoveryKeyID: string | null;
+}
+
+export interface VaultLockReader {
+  // the PRF input of a check on a vault entry that only a passkey's PRF output opens, by account
+  readonly readEntrySalt: (account: string) => Promise<string>;
+
+  // The lock key pair for a check on it, read in one transaction. It makes the vault salt the first
+  // time.
+  readonly readLockChallenge: () => Promise<LockChallenge>;
+}
 
 // A feature's claim on a passkey. A revoke asks each guard inside its transaction, and refuses while
 // one says the passkey is needed. A revoke that goes ahead lets each guard release what it holds for
@@ -536,6 +563,12 @@ interface ThreadRow {
   readonly thread: string;
 }
 
+// The column of a lock copy that the passkey list reads: which credential holds one. The rows stay
+// while the vault is off, so the list reads the table and asks no feature.
+interface LockCopyView {
+  readonly credential_id: string;
+}
+
 // mapped types, because Kysely's table map needs the index signature an interface lacks
 export type APITables = CheckedTables<
   Readonly<{
@@ -547,6 +580,7 @@ export type APITables = CheckedTables<
     records: RecordRow;
     threads: ThreadRow;
     passkeys: PasskeyRow;
+    vault_lock_copies: LockCopyView;
   }>,
-  'tasks' | 'records' | 'threads' | 'passkeys'
+  'tasks' | 'records' | 'threads' | 'passkeys' | 'vault_lock_copies'
 >;

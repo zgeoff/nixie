@@ -47,6 +47,7 @@ export const vaultEntriesProjection: Projection = {
           frame_origins: JSON.stringify(added.frameOrigins ?? []),
           currency: added.currency ?? null,
           budget: added.budget ?? null,
+          entry_key_id: null,
           removal_counter: 0,
           updated_sequence: record.sequence,
         })
@@ -83,6 +84,7 @@ export const vaultEntriesProjection: Projection = {
         .set({
           is_locked: changed.isLocked ? 1 : 0,
           secret_key_id: changed.secretKeyID,
+          entry_key_id: changed.entryKeyID ?? null,
           version: changed.version,
           updated_sequence: record.sequence,
         })

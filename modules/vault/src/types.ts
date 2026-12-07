@@ -43,6 +43,32 @@ interface VaultEntryTable {
 
   // the name of the card's own spend budget in the ledger; null for any other entry
   readonly budget: string | null;
+
+  // the key store ID of the entry key sealed to the lock public key; null for an unlocked entry and
+  // for a locked entry whose secret key is wrapped for each of its own passkeys
+  readonly entry_key_id: string | null;
+}
+
+// The vault's one lock key pair, in a single row that the salt's record makes
+interface VaultLockTable {
+  readonly id: number;
+
+  // the vault salt: 32 random bytes, the PRF input of every lock copy
+  readonly salt: Uint8Array<ArrayBuffer>;
+
+  // the lock public key in the SubjectPublicKeyInfo form; null until a first setup
+  readonly public_key: Uint8Array<ArrayBuffer> | null;
+
+  // the key store ID of the lock private key wrapped under the recovery code; null with the public
+  // key
+  readonly recovery_key_id: string | null;
+}
+
+// One passkey's copy of the lock private key, which the web client wrapped under that passkey's PRF
+// output. The wrapped bytes sit in the key store under key_id, a random ID.
+interface VaultLockCopyTable {
+  readonly credential_id: string;
+  readonly key_id: string;
 }
 
 interface VaultGroupTable {
@@ -84,15 +110,23 @@ export type VaultTables = CheckedTables<
     vault_groups: VaultGroupTable;
     vault_key_marks: VaultKeyMarkTable;
     locked_wrappers: LockedWrapperTable;
+    vault_lock: VaultLockTable;
+    vault_lock_copies: VaultLockCopyTable;
     passkeys: VaultPasskeyView;
   }>,
   'passkeys'
 >;
 
-// What a key store row of the vault holds: the label, the secret of an unlocked entry, the secret
-// of a locked entry sealed under its secret key, or a copy of that key wrapped under a passkey's
-// PRF output
-export type SealedColumn = 'label' | 'secret' | 'locked_secret' | 'locked_wrapper';
+// What a key store row of the vault holds: the label, an unlocked entry's secret, a locked entry's
+// secret sealed under its secret key, a copy of that key wrapped under a passkey's PRF output, or
+// the lock private key as the web client wrapped it for one passkey or under the recovery code
+export type SealedColumn =
+  | 'label'
+  | 'secret'
+  | 'locked_secret'
+  | 'locked_wrapper'
+  | 'lock_copy'
+  | 'recovery_copy';
 
 export type VaultState = 'pending' | 'ready' | 'forgotten';
 

@@ -40,6 +40,38 @@ test.each([
     { kind: 'locked_answer' as const, account: 'acct-1', op: 'reveal' as const },
     { kind: 'locked_answer' as const, account: 'acct-2', op: 'reveal' as const },
   ],
+  [
+    { kind: 'locked_answer' as const, op: 'set_up' as const, lockKey: 'digest-plum' },
+    { kind: 'locked_answer' as const, op: 'set_up' as const, lockKey: 'digest-pear' },
+  ],
+  [
+    { kind: 'locked_answer' as const, op: 'set_up' as const, lockKey: null },
+    { kind: 'locked_answer' as const, op: 'set_up' as const },
+  ],
+  [
+    { kind: 'locked_answer' as const, op: 'set_up' as const, lockKey: 'digest-plum' },
+    { kind: 'locked_answer' as const, op: 'recovery_code' as const, lockKey: 'digest-plum' },
+  ],
+  [
+    {
+      kind: 'locked_answer' as const,
+      op: 'recovery_code' as const,
+      lockKey: 'digest-plum',
+      recoveryKeyID: 'key-fig',
+    },
+    {
+      kind: 'locked_answer' as const,
+      op: 'recovery_code' as const,
+      lockKey: 'digest-plum',
+      recoveryKeyID: 'key-lime',
+    },
+  ],
 ])('#buildCanonicalBinding differs between two vault bindings', (first, second) => {
   expect(buildCanonicalBinding(first)).not.toBe(buildCanonicalBinding(second));
+});
+
+test('#buildCanonicalBinding gives a check on an entry the text it had before the lock key pair', () => {
+  const text = buildCanonicalBinding({ kind: 'locked_answer', account: 'acct-1', op: 'reveal' });
+
+  expect(text).toBe('{"kind":"locked_answer","account":"acct-1","op":"reveal","digest":null}');
 });

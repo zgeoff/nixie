@@ -107,3 +107,22 @@ test('it binds an update of a locked entry to the keyed digest of its fields, wi
     digest: 'digest-of-update',
   });
 });
+
+test.each(['set_up', 'recovery_code'] as const)(
+  'it binds a %s check to its op alone, whatever else the request names',
+  async (op) => {
+    const requested = {
+      kind: 'locked_answer',
+      op,
+      account: 'forum',
+      proposalID: 'proposal-1',
+    } satisfies RequestedChallengeFor;
+
+    const bound = await bindChallenge(
+      { readVaultBinder: () => () => Promise.resolve('unused') },
+      requested,
+    );
+
+    expect(bound).toStrictEqual({ kind: 'locked_answer', op });
+  },
+);

@@ -378,6 +378,8 @@ test('it keeps the label and the password of an entry in the key store and in no
       { name: 'vault_entries_by_group' },
       { name: 'vault_groups' },
       { name: 'vault_key_marks' },
+      { name: 'vault_lock' },
+      { name: 'vault_lock_copies' },
     ],
   });
 });

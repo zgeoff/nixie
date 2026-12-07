@@ -140,7 +140,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           readNotebook: () => parts.find('notebook') ?? null,
           readConnections: () => parts.find('connections') ?? null,
           readVaultBinder: () => parts.find('vault')?.service.bind ?? null,
-          readVaultPRFSalt: () => parts.find('vault')?.service.readPRFSalt ?? null,
+          readVaultLock: () => parts.find('vault')?.service.lockReader ?? null,
           readRevokeGuards: () => {
             const vault = parts.find('vault');
 

@@ -3,6 +3,8 @@ import { authenticationResponseSchema } from './authentication-response-schema';
 import { challengeForSchema } from './challenge-for-schema';
 import { creationOptionsSchema } from './creation-options-schema';
 import { featureOffErrors } from './feature-off-errors';
+import { lockCopySchema } from './lock-copy-schema';
+import { lockPublicKeySchema } from './lock-public-key-schema';
 import { noPasskeyError } from './no-passkey-error';
 import { passkeyFailedError } from './passkey-failed-error';
 import { passkeyNeededError } from './passkey-needed-error';
@@ -21,6 +23,25 @@ const listedPasskeySchema = z.object({
   registeredAt: z.date(),
   lastUsedAt: z.date().nullable(),
   revokedAt: z.date().nullable(),
+
+  // whether the passkey holds a copy of the vault's lock private key
+  hasLockCopy: z.boolean(),
+});
+
+// What the web client needs to open the lock private key after a tap. Each field is ciphertext or a
+// public key, so it travels before the tap.
+const heldLockCopySchema = z.object({ credentialID: z.string(), wrapped: lockCopySchema });
+
+const lockChallengeSchema = z.object({
+  // null while the vault has no lock key pair
+  publicKey: lockPublicKeySchema.nullable(),
+
+  // the lock copy of each live passkey that holds one
+  copies: z.array(heldLockCopySchema),
+
+  // the lock private key wrapped under the recovery code, which only a set_up challenge carries;
+  // null while the vault has no lock key pair
+  recoveryCopy: lockCopySchema.nullable().optional(),
 });
 
 const registrationErrors = {
@@ -43,8 +64,12 @@ export const passkeyContract = {
       z.object({
         options: requestOptionsSchema,
 
-        // the PRF input of a check that opens a secret that only a passkey's PRF output opens
+        // the PRF input of a check that opens a secret that only a passkey's PRF output opens: an
+        // entry's salt, or the vault salt for a check on the lock key pair
         prfSalt: z.string().optional(),
+
+        // present for a check on the lock key pair
+        lock: lockChallengeSchema.optional(),
       }),
     ),
 
