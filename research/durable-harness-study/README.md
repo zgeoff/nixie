@@ -1,9 +1,10 @@
 # Spike: pi-durable against nixie's durable core
 
-This study reads `@earendil-works/pi-durable`, a durable agent harness, beside nixie's own durable
-core and 3 general durable execution engines. It ran no code. Read it before you choose between 2
-designs for one harness: the library in a guest with its own database file, or one thin loop with
-the event log as the only transcript ([GEO-2966](https://linear.app/zgeoff/issue/GEO-2966)).
+This study read the source of `@earendil-works/pi-durable`, a durable agent harness, beside nixie's
+own durable core, and the docs of 3 general durable execution engines. It ran no code. Read it
+before you choose between 2 designs for one harness: the library in a guest with its own database
+file, or one thin loop with the event log as the only transcript
+([GEO-2966](https://linear.app/zgeoff/issue/GEO-2966)).
 
 ## Question
 
@@ -14,26 +15,36 @@ the thin loop need that nixie does not have?
 
 ## Answer
 
-- The library keeps a finished tool call when a turn is cut, and nixie runs the whole step again.
-  The library commits an intent before each tool and a result after it, and runs a cut tool again
-  only when its stored intent and its current declaration both say `safe`. nixie gives each tool
-  request a random ID, so a direct tool that the model calls again runs again.
+- The library keeps a tool call whose result committed when a turn is interrupted, and nixie runs
+  the whole step again. The library commits an intent before each tool and a result after it. It
+  runs an interrupted tool again only when the stored intent and the current declaration both say
+  `safe`. nixie gives each tool request a random ID, so a direct tool that the model calls again
+  runs again.
 - The library's reliability is mostly handled cases by count, and 14 rules, listed by this study, by
-  what a design can copy. Of its 127 fixes, a reader tagged 111 as one case each. 45 would never
-  touch nixie's deployment, 50 are faults of the library's own machinery, and 32 are cases any such
-  harness meets, which the thin loop would meet for itself.
+  what a design can copy. Of its 127 fixes, a reader tagged 111 as one case each. The
+  [fixes catalogue](fixes.md) lists them.
+- This study also sorted the 127 for one deployment, by its own judgment and under stated
+  assumptions: 45 would not apply, 50 are faults of the library's own machinery, and 32 are cases to
+  consider under either design.
 - The library has no lease and no check that refuses a stale writer, and never deletes an entry.
-  With its own file, nixie's lease alone keeps 2 owners off that file, the 2 files cannot commit
-  together, and erasure needs a way into records the library never deletes.
-- The thin loop needs 3 things nixie lacks: records of what the model wrote and read, a byte-stable
-  builder and a key that recognises a repeated tool call. Today the log cannot rebuild a model
-  input, and each block ID in the history builder is random. The library itself does not use the
-  loop package.
-- nixie has no limit on a step that kills its process, whichever design wins. The step is claimed
-  again at once, with no count. The library ends such work after 5 cuts in a row.
+  nixie's lease does not cover a separate file: a guest that outlives its lease can still write it.
+  With the library's own file, nixie has to exclude a stale writer at the store or prove the old
+  guest stopped, the 2 files cannot commit together, and erasure needs a way into records the
+  library never deletes.
+- The thin loop needs 5 things nixie lacks: records of what the model wrote and read, a builder that
+  gives equal bytes for equal input and keeps the earlier bytes as a prefix, a key that identifies a
+  repeated tool call, commits inside a step for the call list and each tool's intent and outcome,
+  and a host that settles every call of an open tool round before the loop continues. The loop
+  package never runs a tool call from a stored list, and the library itself does not use the loop
+  package.
+- nixie has no limit on a step that kills its process, whichever design wins. An interrupted step
+  adds neither an error nor a retry delay, and its task stays eligible to be claimed again. The
+  library ends a task that 5 restarts in a row found running with no durable progress, by default,
+  and ends a model request sooner, when its retries run out.
 
-This study picks neither design. The 2 follow-up spikes measure what decides it, on the kill
-scenarios in
+This study picks neither design. The [pi-durable spike](https://linear.app/zgeoff/issue/GEO-2967)
+and the [thin-loop spike](https://linear.app/zgeoff/issue/GEO-2968) measure what decides it, on the
+kill scenarios in
 [what the spikes have to measure](results.md#9-what-the-2-follow-up-spikes-now-have-to-measure).
 
 ## Results
