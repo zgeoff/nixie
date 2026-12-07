@@ -63,7 +63,9 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
     networkMode: 'always',
     mutationFn: async (kind: SetupSource['kind']) => {
       if (kind === 'passkey') {
-        return writePasskeySetup(nixie.client, props.credentialID, { kind });
+        await writePasskeySetup(nixie.client, props.credentialID, { kind });
+
+        return;
       }
 
       const code = typedCode.current;
@@ -75,7 +77,7 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
       }
 
       try {
-        return await writePasskeySetup(nixie.client, props.credentialID, { kind, code });
+        await writePasskeySetup(nixie.client, props.credentialID, { kind, code });
       } finally {
         code.fill(0);
       }
