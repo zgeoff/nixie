@@ -3,7 +3,7 @@ import { wrapLockCopy } from '../lock/wrap-lock-copy';
 import { store } from '../mocks/store';
 import { vaultStore } from '../mocks/vault-store';
 
-export interface MockLockHolder {
+interface MockLockHolder {
   readonly credentialID: string;
 
   // the passkey's PRF output on the vault salt, as base64url

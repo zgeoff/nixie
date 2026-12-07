@@ -4,7 +4,7 @@ import type { Clock } from '@heynixie/clock';
 // no key and holds the action for a fresh tap.
 export const tapLifetimeMs = 120_000;
 
-export interface HeldTap {
+interface HeldTap {
   readonly entryID: string;
   readonly key: CryptoKey;
 

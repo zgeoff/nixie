@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Clock } from '@heynixie/clock';
 
-export interface HeldKey {
+interface HeldKey {
   readonly entryID: string;
   readonly key: CryptoKey;
 
@@ -11,7 +11,7 @@ export interface HeldKey {
 }
 
 // What one running call holds of an entry, for the guard
-export interface OpenCall {
+interface OpenCall {
   readonly entryID: string;
 
   // the key while it still reads the secret, and null from its deadline on
