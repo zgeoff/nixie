@@ -91,9 +91,11 @@ only on a skill that both the run's skill list and its pin hold. In the conversa
 any skill that its pin holds.
 
 A job run whose definition lists skills also holds `skill.read`, `skill.reload`, `skill.reload_all`
-and the code tool, which mounts a listed skill under `/skills/<name>/`. A definition that lists none
-gives its job runs none of them. A job run never holds `skill.write` or `skill.vendor`, which stay
-with the conversation. A worker holds `skill.read` alone, and only when its call names a skill.
+and the code tool, which mounts a listed skill under `/skills/<name>/`. The server passes the
+sessions module the name of the code tool, so the sessions module imports nothing of the code
+feature. A definition that lists none gives its job runs none of them. A job run never holds
+`skill.write` or `skill.vendor`, which stay with the conversation. A worker holds `skill.read`
+alone, and only when its call names a skill.
 
 The Effect column gives the effect each tool declares, which rules match on, as
 [effects and declarations](../policy/decision-point.md#effects-and-declarations) describes.

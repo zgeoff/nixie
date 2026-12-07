@@ -98,16 +98,16 @@ The code breaks a rule in these places. New code follows the rules.
 The wire lib's `harnessIDs` is a second list of the models module's `harnesses`, which rule 10
 allows: a test in the models module fails when the two lists differ.
 
-Each row of this table is a place where a core module names a feature ID or an outside service, or
-depends on a feature module. In the middle column, a name in code font is a feature ID or an outside
-service that the place names, and a module's name in plain words is a feature module that the place
-imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`, which
-`chex.config.ts` passes to `chex name-leaks`. Remove a row and its entries together when the row's
-work item lands.
+A core module never depends on a feature module. Beside `featureIDs`, the contract's one list of
+features, a core module or the contract holds a feature ID or the name of an outside service only in
+the 2 kinds of place that `apps/server/src/leak/leak-exceptions.ts` lists, and `chex.config.ts`
+passes both lists to `chex name-leaks`. A path under `owned` is a feature's own code that a core
+package holds, and may hold that feature's name. An entry under `names` is an ordinary word that
+matches a feature ID and means something else.
 
-| Place           | Names or depends on | Work item                                            |
-| --------------- | ------------------- | ---------------------------------------------------- |
-| `libs/contract` | `coding`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+The coding feature's own code holds its name in 2 core packages: its tool group in `modules/tools`,
+and `feature-chain-kinds.ts` in `libs/contract`, which lists the `coding` kind of step in an
+approval chain. The approval contract builds its list of kinds from that file.
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
