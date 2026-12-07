@@ -216,10 +216,10 @@ challenge or in the record of a used tap. The ops `set_up` and `recovery_code` n
 For an entry locked for its own passkeys, the web client asks for the PRF extension with the entry's
 salt, and sends `prf: { credentialID, output }` from the same assertion beside the passkey. It drops
 the output once the request returns. The server accepts a `prf` only when its credential is the
-assertion's own, and refuses `PRF_MISMATCH` otherwise. A call with no `prf` refuses `NO_PRF`, and so
-does a passkey that returned no output. The contract accepts only the 32 bytes of a PRF output, as
-43 base64url characters with or without padding, because a shorter output makes a wrapping key with
-too few values. A sealed entry takes `entryKey` in place of `prf`, as
+assertion's own, and refuses `PRF_MISMATCH` otherwise. A call with no key field refuses `NO_PRF`,
+and so does a passkey that returned no output. The contract accepts only the 32 bytes of a PRF
+output, as 43 base64url characters with or without padding, because a shorter output makes a
+wrapping key with too few values. A sealed entry takes `entryKey` in place of `prf`, as
 [Sealed entries](#sealed-entries) says.
 
 ### The calls
@@ -406,6 +406,11 @@ says.
 | `vault_lock_copies` | one row per passkey that holds a copy: its credential ID and the key store ID of its copy |
 | `vault_entries`     | `entry_key_id`, the key store ID of an entry key sealed to the public key, or null        |
 
+**Why:** the server reads an unlocked entry's secret already, so a lock that the server seals shows
+it nothing new. Only the web client opens the private key, because a server that saw it during one
+tap could read every locked entry. Each entry keeps its own key, so a tap gives the server the key
+of one entry, and an unlock touches no other entry.
+
 Both tables are projections of `vault.*` records, and a record names only key store IDs. Each
 wrapped value is a key store row, wrapped again under the deployment key, so no record, projection
 row or log line holds one. The server checks only a wrapped value's size and alphabet, and that the
@@ -437,8 +442,8 @@ A challenge for a call that opens a sealed entry carries the same `prfSalt`, `lo
 ops are `reveal`, `unlock` and `update` with the entry's account, `answer` for an approval that
 opens the entry, and `resume` for a held action that does. The server reads these values in one
 write transaction too. The challenge binds what it binds for any locked entry, as
-[The checks](#the-checks) says. A challenge for an entry that is not sealed carries the entry's own
-salt and no `lock`.
+[The checks](#the-checks) says. A challenge for one of those ops on an entry that is not sealed
+carries the entry's own salt and no `lock`.
 
 While the vault has a key pair, a `register` challenge carries `prfSalt`, `lock.publicKey` and
 `lock.copies` too, and binds the digest of the public key, so the tap that allows a new passkey also
@@ -456,8 +461,9 @@ stored for the credential that answered, whatever the client says.
   That covers a second first setup, 2 first setups that race, and a copy made for a key pair that a
   revoke has since removed or a new setup has replaced.
 - It refuses `NO_LOCK_KEY` for a copy with no public key while the vault has no key pair.
-- It refuses `LAST_COPY` when the passkey holds the only live copy. A passkey that holds one of
-  several copies replaces its own, and the old copy's key is destroyed.
+- It refuses `LAST_COPY` when the passkey holds the only live copy, because nothing could repair a
+  replacement that fails to open. A passkey that holds one of several copies replaces its own, and
+  the old copy's key is destroyed.
 
 `vault.replaceRecoveryCode` takes a tap on a `recovery_code` challenge and the new `recoveryCopy`.
 It refuses `NO_LOCK_KEY` while the vault has no key pair, and `NO_COPY` for a passkey that holds no
@@ -524,7 +530,10 @@ sealed entry key, and the row reads as `entry_key`. The entry has no wrapper. `v
 entry with no passkey, so its write transaction checks what a tap would have checked. It commits
 only while a live passkey holds a lock copy and the public key is the one the entry key was sealed
 to. A lock prepared for a key pair that a revoke and a new setup replaced refuses, and the entry
-stays unlocked and readable.
+stays unlocked and readable. A lock, and a [move](#moving-an-entry-onto-the-lock-key-pair), count a
+lock copy only while the key store holds its wrapped value. After a restore of older data beside a
+newer key store, a copy's row can name a value that is gone, and no passkey could open an entry
+sealed while that copy alone counted.
 
 Only the web client opens a sealed entry:
 
@@ -537,13 +546,14 @@ Only the web client opens a sealed entry:
 
 The private key, the PRF output and the entry key live in that one call in the web client, and the
 web client overwrites the private key when the call returns. The PRF output on the vault salt goes
-to no server call.
+to no server call. The web client counts a PRF result that is not 32 bytes as none, at a tap and
+when a passkey is made, because a key derived from a shorter result could be guessed.
 
 `vault.reveal`, `vault.unlock`, `vault.update` with a new password, `approvals.answerProposal`,
 `approvals.answerLockedHold` and `approvals.answerUnknownOutcome` take `entryKey` for a sealed
-entry, and `prf` for an entry locked for its own passkeys. Only the challenge of one of those calls
-carries `lock`. The challenge of a `vault.forget` carries no salt and no `lock`, and the web client
-opens no key for it and sends none.
+entry, and `prf` for an entry locked for its own passkeys. Of the challenges that name an entry,
+only the challenge of one of those calls carries `lock`. The challenge of a `vault.forget` carries
+no salt and no `lock`, and the web client opens no key for it and sends none.
 
 The server checks in this order, and changes nothing when it refuses:
 
@@ -602,9 +612,9 @@ the browser for that credential alone on the last tap, and sends nothing when th
 from that passkey or the last tap came from another one, so it never replaces another passkey's
 copy.
 
-Before it sends a copy, the web client opens the copy again and checks that the private key opens a
-value sealed to the lock public key. A passkey that returns no PRF output never opens a locked
-entry, so the web client offers no setup for it.
+Before it sends a copy or a recovery copy, the web client opens it again and checks that the private
+key opens a value sealed to the lock public key. A passkey that returns no PRF output never opens a
+locked entry, so the web client offers no setup for it.
 
 ### Revoking a passkey that holds a lock copy
 
@@ -616,7 +626,8 @@ commits. A revoke of the passkey with the last live copy:
 - otherwise removes the public key and the recovery copy too, so the next setup makes a new key pair
   and a new recovery code. The vault salt stays.
 
-While the vault is off, the guard refuses the revoke of any passkey that holds a lock copy.
+While the vault is off, the guard refuses the revoke of any passkey that holds a lock copy, whatever
+the entries hold, as well as the revoke that [Revoking a passkey](#revoking-a-passkey) describes.
 
 `passkeys.list` returns `hasLockCopy` for each passkey. The API takes the flag from a reader of
 `vault_lock_copies` that the vault module gives the server whether the vault is on or off, so the
@@ -627,6 +638,34 @@ otherwise.
 Each destroyed key ends with a `vault.keys_destroyed` record, as
 [Backups and the lock](#backups-and-the-lock) says, with the cause `copy_replaced`,
 `recovery_replaced`, `copy_removed` or `lock_key_removed`.
+
+**Why:** a revoke keeps the key pair while another passkey holds a copy, because a new key pair on
+each revoke would leave every other passkey without a copy. The revoke of the last copy refuses
+while an entry is sealed, because the recovery code would then be the only way to open that entry,
+and the user may have lost the code.
+
+### The recovery code
+
+The recovery code only sets a passkey up, as [Sealed entries](#sealed-entries) describes, and no
+call takes it. A user who lost every passkey adds one with a
+[host code](../policy/passkeys.md#registering), then gives it a copy with the recovery code. nixie's
+calls return the recovery copy only to a signed-in session and read a secret only after a passkey
+tap, so the code alone reads nothing through nixie. Nobody can guess 32 random bytes, so HKDF
+derives the code's wrapping key and nothing stretches it.
+
+### What the lock leaves open
+
+- A signed-in session locks an entry with no tap, so a stolen session can lock entries. Each one
+  asks the user for a tap at its next use, and an Unlock with a tap removes the lock.
+- A key store backup from before a revoke, or from before a new recovery code, still holds the old
+  copy. Someone with that backup, its recovery key, and the revoked passkey or the old code can open
+  the private key, and with it each sealed entry key they also hold. Only a new password at each
+  locked entry's site ends that.
+- A recovery copy that someone kept from before a new recovery code still opens with the old code.
+- A user who loses the recovery code and every passkey with a copy can open no sealed entry, and
+  gets a secret back only where its site lets the user reset it.
+- A passkey whose PRF output differs between its creation and a later tap gets a copy that fails to
+  open. `hasLockCopy` says only that a copy is stored, so it stays true for that passkey.
 
 ## The credential store backend
 
