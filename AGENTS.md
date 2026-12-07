@@ -14,6 +14,8 @@ Aim every design, build and review decision at these goals:
   with no model in between.
 - The user sets a limit once, such as a spending cap or a list of people nixie may email, and nixie
   asks the user only when nixie needs to go past one.
+- The user's data stays on hardware the user controls, even when that makes a feature harder to set
+  up.
 
 ## Required reading
 
