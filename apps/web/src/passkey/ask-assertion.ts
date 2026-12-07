@@ -1,6 +1,6 @@
 import type { ContractOutputs } from '@heynixie/contract';
 import { base64URLStringToBuffer, startAuthentication } from '@simplewebauthn/browser';
-import { toBase64URL } from './to-base64-url';
+import { toPRFOutput } from './to-prf-output';
 import type { StartedAssertion } from './types';
 
 type Challenge = ContractOutputs['passkeys']['challenge'];
@@ -49,7 +49,7 @@ export async function askAssertion(
         ? {}
         : { authenticatorAttachment: response.authenticatorAttachment }),
     },
-    prfOutput: first === undefined ? undefined : toBase64URL(first),
+    prfOutput: toPRFOutput(first),
     prfSalt: salt,
     lock: challenge.lock,
   };

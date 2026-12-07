@@ -1,6 +1,6 @@
 import type { ContractInputs, ContractOutputs } from '@heynixie/contract';
 import { base64URLStringToBuffer, startRegistration } from '@simplewebauthn/browser';
-import { toBase64URL } from './to-base64-url';
+import { toPRFOutput } from './to-prf-output';
 
 type RegistrationOptions = ContractOutputs['passkeys']['registrationOptions']['options'];
 
@@ -65,6 +65,6 @@ export async function askRegistration(
         ? {}
         : { authenticatorAttachment: response.authenticatorAttachment }),
     },
-    prfOutput: first === undefined ? undefined : toBase64URL(first),
+    prfOutput: toPRFOutput(first),
   };
 }
