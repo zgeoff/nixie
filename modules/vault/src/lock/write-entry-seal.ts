@@ -11,8 +11,8 @@ import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
 import { buildSecretContext } from './build-secret-context';
 import { encryptText } from './encrypt-text';
-import { readLiveLockCopies } from './read-live-lock-copies';
 import { readVaultLock } from './read-vault-lock';
+import { readWrappedLockCopies } from './read-wrapped-lock-copies';
 import { sealEntryKey } from './seal-entry-key';
 import { writeKeysDestroyed } from './write-keys-destroyed';
 
@@ -134,9 +134,10 @@ function commitSeal(
       return { kind: 'refused' };
     }
 
-    // an entry sealed to a key pair with no live copy, or to one since replaced, would never open
+    // an entry sealed to a key pair with no copy that opens, or to one since replaced, would never
+    // open
     const lock = await readVaultLock(tx);
-    const copies = await readLiveLockCopies(tx);
+    const copies = await readWrappedLockCopies(context, tx);
 
     if (lock === null || lock.lockKey === null || copies.length === 0) {
       return { kind: 'no_lock_key' };

@@ -7,8 +7,8 @@ import { writeKeyMark } from '../seal/write-key-mark';
 import { writeSealedValue } from '../seal/write-sealed-value';
 import { readEntryByID } from '../store/read-entry-by-id';
 import type { VaultContext, VaultRowReader, VaultTables } from '../types';
-import { readLiveLockCopies } from './read-live-lock-copies';
 import { readVaultLock } from './read-vault-lock';
+import { readWrappedLockCopies } from './read-wrapped-lock-copies';
 import { readWrappers } from './read-wrappers';
 import { sealEntryKey } from './seal-entry-key';
 import { writeKeysDestroyed } from './write-keys-destroyed';
@@ -33,7 +33,7 @@ export async function writeLegacyMove(
   context: VaultContext,
   request: LegacyMoveRequest,
 ): Promise<LegacyMoveResult> {
-  const before = await readMoveState(context.log.writer.db, request);
+  const before = await readMoveState(context, context.log.writer.db, request);
 
   if (before === null) {
     return 'kept';
@@ -87,6 +87,7 @@ interface MoveState {
 // passkeys any more, the vault has no lock key pair, or the passkey that opened the key holds no
 // live lock copy or no wrapper of the entry.
 async function readMoveState(
+  context: VaultContext,
   reader: VaultRowReader,
   request: LegacyMoveRequest,
 ): Promise<MoveState | null> {
@@ -108,12 +109,12 @@ async function readMoveState(
     return null;
   }
 
-  const copies = await readLiveLockCopies(reader);
+  const copies = await readWrappedLockCopies(context, reader);
   const wrappers = await readWrappers(reader, entry.entry_id);
 
   const own = wrappers.find((wrapper) => wrapper.credential_id === request.credentialID);
 
-  if (own === undefined || !copies.some((copy) => copy.credential_id === request.credentialID)) {
+  if (own === undefined || !copies.some((copy) => copy.credentialID === request.credentialID)) {
     return null;
   }
 
@@ -141,7 +142,7 @@ function commitMove(
   keys: MoveKeys,
 ): Promise<readonly string[] | null> {
   return withWriteTransaction(context.log.writer, async (tx) => {
-    const now = await readMoveState(tx, request);
+    const now = await readMoveState(context, tx, request);
 
     if (
       now === null ||

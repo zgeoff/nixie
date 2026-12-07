@@ -8,9 +8,11 @@ import { createRouterClient } from '@orpc/server';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { removeKeyRows } from '../seal/remove-key-rows';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { SeededLockKey } from '../test-utils';
 import { seedLegacyEntry, seedLockKey, seedSealedEntry, startTestVault } from '../test-utils';
+import { readLiveLockCopies } from './read-live-lock-copies';
 import { readVaultLock } from './read-vault-lock';
 import { readWrappers } from './read-wrappers';
 
@@ -569,6 +571,36 @@ test('#reveal leaves an entry locked for its own passkeys as it was when the pas
 
   const wrappers = await ctx.readWrapperRows();
   const legacyTap = await ctx.tapLegacy(ctx.second, ctx.bindings.reveal);
+  const revealed = await ctx.calls.reveal(legacyTap);
+  const row = await ctx.readRow();
+
+  expect({
+    revealed,
+    entryKeyID: row.entry_key_id,
+    wrappers: await ctx.readWrapperRows(),
+  }).toStrictEqual({
+    revealed: { password: ctx.password },
+    entryKeyID: null,
+    wrappers,
+  });
+});
+
+test('#reveal leaves an entry locked for its own passkeys as it was when the key store holds no copy for the passkey that opened it, as after a restore of older data', async () => {
+  const ctx = await setupTest();
+
+  await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await ctx.lockLegacy();
+
+  const copies = await readLiveLockCopies(ctx.api.writer.db);
+
+  await removeKeyRows(
+    ctx.api.vault.context,
+    copies.map((copy) => copy.key_id),
+  );
+
+  const wrappers = await ctx.readWrapperRows();
+  const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.reveal);
   const revealed = await ctx.calls.reveal(legacyTap);
   const row = await ctx.readRow();
 

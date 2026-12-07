@@ -8,8 +8,11 @@ import invariant from 'tiny-invariant';
 import { vaultLockCopyAddedCodec } from '../record/vault-lock-copy-added-codec';
 import { vaultLockKeySetCodec } from '../record/vault-lock-key-set-codec';
 import { readSealedValue } from '../seal/read-sealed-value';
+import { removeKeyRows } from '../seal/remove-key-rows';
+import { writeSealedValue } from '../seal/write-sealed-value';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import { createTestLockClient, seedLockKey, startTestVault } from '../test-utils';
+import { readLiveLockCopies } from './read-live-lock-copies';
 import { removeLockCopy } from './remove-lock-copy';
 import { writeEntrySeal } from './write-entry-seal';
 
@@ -173,6 +176,27 @@ test('it answers no_lock_key once the last passkey with a copy is revoked', asyn
   expect(result).toStrictEqual({ kind: 'no_lock_key' });
 });
 
+test('it answers no_lock_key and leaves the entry unlocked when the key store holds no passkey copy any more, as after a restore of older data', async () => {
+  const ctx = await setupTest();
+
+  await seedLockKey(ctx.context, ctx.credentialID);
+
+  const copies = await readLiveLockCopies(ctx.api.writer.db);
+
+  await removeKeyRows(
+    ctx.context,
+    copies.map((copy) => copy.key_id),
+  );
+
+  const result = await ctx.seal();
+  const row = await ctx.readRow();
+
+  expect({ result, isLocked: row.is_locked }).toStrictEqual({
+    result: { kind: 'no_lock_key' },
+    isLocked: 0,
+  });
+});
+
 test('it commits nothing and removes the keys it wrote when the guard refuses', async () => {
   const ctx = await setupTest();
 
@@ -198,6 +222,8 @@ test('it refuses a seal made for a lock key pair that a revoke and a new setup r
   const before = { row: await ctx.readRow(), keyIDs: await ctx.readKeyIDs() };
   const definitions = ctx.context.definitions();
 
+  const copyKeyID = await writeSealedValue(ctx.context, 'lock_copy', 'the-other-passkeys-copy');
+
   // The guard runs at the start of the seal's own transaction, after the seal read the public key.
   // It writes what a revoke of the last copy and a first setup by another passkey commit.
   const result = await writeEntrySeal(ctx.context, {
@@ -219,7 +245,7 @@ test('it refuses a seal made for a lock key pair that a revoke and a new setup r
           definitions,
           payload: vaultLockCopyAddedCodec.encode({
             credentialID: other.authenticator.credentialID,
-            keyID: crypto.randomUUID(),
+            keyID: copyKeyID,
           }),
         },
       ]);
