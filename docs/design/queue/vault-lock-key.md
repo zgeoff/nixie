@@ -1,6 +1,6 @@
 # One lock key for the vault
 
-- **Status:** draft
+- **Status:** agreed
 
 Today a lock takes a passkey tap, and only the passkeys you chose for an entry open it. In this
 design, locking an entry is a button with no tap. A passkey comes up only when you open a locked
