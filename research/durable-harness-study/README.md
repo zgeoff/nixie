@@ -20,9 +20,9 @@ the thin loop need that nixie does not have?
   runs a tool interrupted after its intent again only when the stored intent and the current
   declaration both say `safe`, and a tool interrupted before its intent starts from its validation.
   nixie gives each tool request a random ID, so a direct tool that the model calls again runs again.
-- The library's reliability is mostly handled cases by count, and 14 rules, listed by this study, by
-  what a design can copy. Of its 127 fixes, a reader tagged 111 as one case each. The
-  [fixes catalogue](fixes.md) lists them.
+- By count, the library's reliability is mostly handled cases: a reader tagged 111 of its 127 fixes
+  as one case each, and the [fixes catalogue](fixes.md) lists them. By what a design can copy, it is
+  14 rules, which this study lists.
 - This study also sorted the 127 for one deployment, by its own judgment and under stated
   assumptions: 45 would not apply, 50 are faults of the library's own machinery, and 32 are cases to
   consider under either design.
@@ -39,9 +39,9 @@ the thin loop need that nixie does not have?
   package.
 - nixie has no limit on a step that kills its process, whichever design wins. An interrupted step
   adds neither an error nor a retry delay, and its task meets the base conditions of a claim again.
-  The library ends a task that 5 restarts in a row found running with no durable progress, by
-  default, and ends a model request sooner, when its retries run out: below the restart limit, it
-  charges each restart during a request as a failed attempt.
+  By default, the library ends a task that 5 restarts in a row found running with no durable
+  progress. It ends a model request sooner, when its retries run out, because below the restart
+  limit it charges each restart during a request as a failed attempt.
 
 This study picks neither design. The [pi-durable spike](https://linear.app/zgeoff/issue/GEO-2967)
 and the [thin-loop spike](https://linear.app/zgeoff/issue/GEO-2968) measure what decides it, on the

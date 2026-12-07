@@ -1,8 +1,8 @@
 # Spike results: pi-durable against nixie's durable core
 
 This study read the source of `@earendil-works/pi-durable`, a durable agent harness, beside nixie's
-own durable core, and the docs of 3 general durable execution engines. It ran no code. The study
-informs the choice between 2 designs for one harness
+own durable core, and the docs of 3 general durable execution engines. It ran no code. Read it
+before you choose between 2 designs for one harness
 ([GEO-2966](https://linear.app/zgeoff/issue/GEO-2966)).
 
 ## Setup
@@ -21,7 +21,8 @@ informs the choice between 2 designs for one harness
 Read each fact with its tag:
 
 - [code] means a reader read the fact in source.
-- [test] means a reader read it in the body of a test. A test known only by its title says so.
+- [test] means a reader read it in the body of a test. When a reader knew a test only by its title,
+  the text says so.
 - [docs] means a reader read it only in a README, a spec or a doc page.
 - [guess] means the fact is inferred, and nothing read states it.
 - [checked] means this study opened the cited lines again after the first reading and found the
@@ -93,9 +94,9 @@ Notes on the rows:
   meets all 3 again at once. [checked] The claim's other filters select by kind of task, by runner
   and by a named task, and its `task_claim` gate bars a task under a hold, so a claim can still skip
   the task. [code] `modules/tasks/src/gate/build-gate-filter.ts:17-33`
-- Row 2 needs its nuance. The log does hold a `tool_called` record and a `tool_result` record for
-  each call, written mid-turn, with the input and the result as erasable fields. The history builder
-  reads neither kind, and the records leave out what a model input needs.
+- Row 2 holds with a qualifier. The log does hold a `tool_called` record and a `tool_result` record
+  for each call, written mid-turn, with the input and the result as erasable fields. The history
+  builder reads neither kind, and the records leave out what a model input needs.
   [Section 6](#6-what-design-b-needs-that-nixie-does-not-have) lists what they leave out.
 - Row 3 has a doc that says the opposite. `docs/architecture/core/model-profiles.md:223-224` says a
   rebuild reads its block IDs from inputs of the step, "so the same log gives the same opening". The
@@ -245,8 +246,8 @@ The library:
 
 - A writable `Harness.open()` does the recovery. A read-only open loads the records and changes
   none. [checked] `src/harness/scheduler.ts:479-517`
-- A stored status is the whole distinction. `running` means in flight, and `waiting`, `sleeping` and
-  `completing` mean parked. [docs] `docs/spec.md:2595-2596`
+- The library tells in-flight work from parked work by its stored status alone. `running` means in
+  flight, and `waiting`, `sleeping` and `completing` mean parked. [docs] `docs/spec.md:2595-2596`
 - A clean `close()` is not a crash. It writes the tasks it stopped back as `pending` with no count.
   [code] `src/harness/scheduler.ts:621-636`
 - A crash counts every task that was running, "not only the one that killed it, so a long stream
@@ -318,7 +319,7 @@ nixie today:
   `modules/tasks/src/task/projection/claim-task.ts:99-150`. A claim's other filters, from line 109,
   select by kind of task, by runner and by a named task, and its gate bars a task under a hold.
   [code] `modules/tasks/src/gate/build-gate-filter.ts:17-33`
-- Each piece of that loop is read in code. Nobody reproduced the loop, so the loop itself is a
+- A reader read each piece of that loop in code. Nobody reproduced the loop, so the loop itself is a
   guess. [guess]
 - nixie has a bound for actions. An unknown outcome goes to the user by the third unknown in a row.
   It goes sooner when the connector declares no reconcile, when the retry schedule has no attempt
@@ -382,8 +383,8 @@ The library:
   `packages/ai/src/utils/retry.ts:198-202`
 - After a retry delay the task goes back to `prepare`, so the prompt renders again and settings
   changed meanwhile apply. [code] `src/harness/generation.ts:345-346`
-- Which errors retry comes from matching the provider's error text against 2 lists of patterns.
-  [code] `packages/ai/src/utils/retry.ts:7-177`
+- The library picks the errors to retry by matching the provider's error text against 2 lists of
+  patterns. [code] `packages/ai/src/utils/retry.ts:7-177`
 
 nixie today:
 
@@ -439,8 +440,8 @@ The library:
   `src/tool-search/tool-search.ts:75`
 - Each result is its own commit, so a tool call whose result committed survives a crash that
   interrupts a sibling. [code] `src/harness/tool.ts:1178-1225`
-- The spec is plain that this is not exactly-once: "a replay-safe tool with external effects still
-  needs its own idempotency". [docs] `docs/spec.md:4125-4128`
+- The spec says this is not exactly-once: "a replay-safe tool with external effects still needs its
+  own idempotency". [docs] `docs/spec.md:4125-4128`
 
 nixie today:
 
@@ -751,9 +752,9 @@ start.
 | The storage throws                                             | The Session fails, nothing retries, and the host reopens. A refused read and a cancelled read fail only their call. [docs] `docs/spec.md:6888-6894,6915-6920`                                                                                                                                                                                                              | A step error, or an exit of the server when the error is outside a step function.                                                                        |
 | Power loss                                                     | The newest commit can be lost under `synchronous = NORMAL`. [code] `packages/chord/src/sqlite/node.ts:220-221`                                                                                                                                                                                                                                                             | Every commit syncs in full, under WAL and `synchronous = full`. [checked] `libs/db/src/sqlite/sqlite-worker.ts:69-72,83-85`. Nobody tested a power loss. |
 
-The 2 designs exist for 4 of these rows: "tool running, intent stored", "tool finished, result
-commit not stored", "the result of one of several parallel tools committed" and "all results stored,
-next model call not started". The library keeps a tool call whose result committed, and applies its
+Both designs aim at 4 of these rows: "tool running, intent stored", "tool finished, result commit
+not stored", "the result of one of several parallel tools committed" and "all results stored, next
+model call not started". The library keeps a tool call whose result committed, and applies its
 replay rule to each other call whose intent is stored. A call with no stored intent starts from its
 validation. nixie runs the step again, and the model may call each tool again.
 
@@ -827,9 +828,8 @@ holds 16. The library's first release with its own changelog is dated 2026-10-01
 
 ### The 127 fixes sorted for one deployment, by this study's judgment
 
-This study sorted the 127 fixes by their row number in the [fixes catalogue](fixes.md), whose last
-column holds the sort. The sort is this study's judgment for one deployment, and it rests on these
-assumptions:
+The last column of the [fixes catalogue](fixes.md) holds this study's sort of each of the 127 fixes.
+The sort is a judgment for one deployment, and it rests on these assumptions:
 
 - nixie runs on Linux only, and never on a Cloudflare runtime.
 - The library's store is SQLite on the host, through the Node driver.
@@ -862,7 +862,7 @@ The other 82 fixes would or could apply. This study splits them in 2:
   37, 38, 41, 49, 50, 51, 52, 57, 64, 65, 66, 72, 73, 76, 77, 78, 79, 84, 85, 86, 92, 105, 106, 107
   and 124.
 
-Not each of the 32 would arise under design (b). Row 84, for example, depends on a record that an
+Some of the 32 would not arise under design (b). Row 84, for example, depends on a record that an
 earlier build of the library wrote.
 
 The 32 include these, each with its row:
@@ -930,7 +930,7 @@ library's wider reach: 3 operating systems, 5 stores, 4 runtimes and its own cod
 
 ## 5. nixie's core machinery by the reason each part exists
 
-The durability reader sorted each mechanism by its reason. A reason marked [guess] is the reader's
+One reader sorted each mechanism by the reason it exists. A reason marked [guess] is the reader's
 inference. The last 2 columns are this study's reading of each design, and each is a guess until a
 spike or a design checks it.
 
@@ -1050,8 +1050,8 @@ Design (b) needs a builder with 2 properties, and today's builder has neither:
 - **A longer transcript keeps the earlier bytes as its prefix.** Today the start line changes, the
   window slides, and the whole history sits in the first user message. [code]
 
-The first property must not cost the reason for the random ID: text written before a block must stay
-unable to guess the block's ID and close the block early. [checked]
+Keep the reason for the random ID while you build the first property: text written before a block
+must stay unable to guess the block's ID and close the block early. [checked]
 `libs/wire/src/backup/mint-block-id.ts:1-5`. How an ID stays unguessable and still renders the same
 on every build is an open question of the
 [thin-loop spike](https://linear.app/zgeoff/issue/GEO-2968).
@@ -1067,7 +1067,7 @@ Design (b) needs a stored key for each of the model's tool calls, with an intent
 that a resumed step returns the stored result. The key is scoped to one stored assistant message and
 one call in it.
 
-Today's tool-use ID does not serve as it is. It is optional, and on a rerun the model writes the
+Today's tool-use ID cannot serve as that key. It is optional, and on a rerun the model writes the
 call again. [code] `modules/tools/src/create-run-server.ts:128-136`. Once the assistant message is
 stored, each call in it keeps its ID across a resume.
 
@@ -1287,8 +1287,6 @@ one of the 10 written rules in
 [section 4](#4-how-much-of-the-librarys-reliability-is-rules-and-how-much-is-handled-cases).
 
 ## 8. Findings that stand whichever design wins
-
-None of these depends on the choice between the designs.
 
 1. nixie has no limit on a step that kills its process. An interrupted step adds neither an error
    nor a retry delay, and its task meets the base conditions of a claim again. The pieces are read
