@@ -1,16 +1,20 @@
+import { ORPCError } from '@orpc/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { ForgetBackupLine } from '../components/forget-backup-line';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
+import { describeLockSetupError } from '../lock/describe-lock-setup-error';
 import { LockCopyError } from '../lock/lock-copy-error';
 import { LockSetupNotice } from '../lock/lock-setup-notice';
+import { RecoveryCodeNotice } from '../lock/recovery-code-notice';
+import { writeLockKeySetup } from '../lock/write-lock-key-setup';
 import { askLockedPasskey } from '../passkey/ask-locked-passkey';
+import { askPasskey } from '../passkey/ask-passkey';
 import { writeAfterPasskey } from '../place/write-after-passkey';
 import { css } from '../styled-system/css';
 import type { VaultEntry } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
-import { describeVaultError } from './describe-vault-error';
 import { formatCardSecret } from './format-card-secret';
 import { VaultCardBudgetForm } from './vault-card-budget-form';
 
@@ -76,6 +80,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
   const isCard = entry.kind === 'card';
   const [revealed, setRevealed] = useState<string | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
   const [group, setGroup] = useState(entry.group);
   const groups = useQuery(nixie.queryUtils.vault.groups.list.queryOptions());
@@ -98,27 +103,36 @@ function EntryRow(props: EntryRowProps): ReactNode {
     },
   });
 
-  // A lock and an unlock each take one tap. What the tap opened goes out with the request and is
-  // dropped when it returns. A lock opens no entry, so it sends the tap and its PRF output alone.
+  // A lock takes no passkey. The first lock in a vault is the one exception: the vault has no lock
+  // key yet, so one tap makes it, and the page shows the recovery code that comes with it once. The
+  // code stays in this component's state alone, and never in the mutation or the query cache.
   const lock = useMutation({
     mutationFn: async () => {
-      const tap = await askLockedPasskey(nixie.client, {
-        kind: 'locked_answer',
-        account: entry.account,
-        op: 'lock',
-      });
+      try {
+        await nixie.client.vault.lock({ account: entry.account });
+      } catch (error) {
+        if (!(error instanceof ORPCError && error.code === 'NO_LOCK_KEY')) {
+          throw error;
+        }
 
-      await nixie.client.vault.lock({
-        account: entry.account,
-        passkey: tap.passkey,
-        ...(tap.prf === undefined ? {} : { prf: tap.prf }),
-      });
+        const made = await writeLockKeySetup(nixie.client);
+
+        setRecoveryCode(made);
+
+        await nixie.client.vault.lock({ account: entry.account });
+      }
 
       setRevealed(null);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
+        queryClient.invalidateQueries({ queryKey: nixie.queryUtils.passkeys.key() }),
+      ]),
   });
 
+  // An unlock takes one tap. What the tap opened goes out with the request and is dropped when it
+  // returns.
   const unlock = useMutation({
     mutationFn: async () => {
       const tap = await askLockedPasskey(nixie.client, {
@@ -134,28 +148,21 @@ function EntryRow(props: EntryRowProps): ReactNode {
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
   });
 
-  // Adding a passkey takes a tap from a passkey that holds a copy, then a tap from the passkey to
-  // add. Neither tap opens the entry, so the call sends each tap and its PRF output alone.
-  const addPasskey = useMutation({
-    mutationFn: async () => {
-      const binding = { kind: 'locked_answer', account: entry.account, op: 'add_passkey' } as const;
-
-      const holder = await askLockedPasskey(nixie.client, binding);
-      const added = await askLockedPasskey(nixie.client, binding);
-
-      await nixie.client.vault.addLockPasskey({
-        account: entry.account,
-        passkey: holder.passkey,
-        ...(holder.prf === undefined ? {} : { prf: holder.prf }),
-        newPasskey: added.passkey,
-        ...(added.prf === undefined ? {} : { newPRF: added.prf }),
-      });
-    },
-  });
-
+  // A forget of a locked entry always takes a tap for that entry, because nothing brings an erased
+  // secret back. Any other forget asks only when no earlier tap covers it.
   const forget = useMutation({
-    mutationFn: () =>
-      writeAfterPasskey(
+    mutationFn: async () => {
+      if (entry.isLocked) {
+        const passkey = await askPasskey(nixie.client, {
+          kind: 'locked_answer',
+          account: entry.account,
+          op: 'forget',
+        });
+
+        return nixie.client.vault.forget({ account: entry.account, passkey });
+      }
+
+      return writeAfterPasskey(
         nixie.client,
         { kind: 'vault_write', request: { op: 'forget', account: entry.account } },
         (passkey) =>
@@ -163,7 +170,8 @@ function EntryRow(props: EntryRowProps): ReactNode {
             account: entry.account,
             ...(passkey === undefined ? {} : { passkey }),
           }),
-      ),
+      );
+    },
     onSuccess: () => {
       setIsConfirming(false);
       setRevealed(null);
@@ -211,8 +219,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
   });
 
-  const error =
-    reveal.error ?? forget.error ?? save.error ?? lock.error ?? unlock.error ?? addPasskey.error;
+  const error = reveal.error ?? forget.error ?? save.error ?? lock.error ?? unlock.error;
 
   return (
     <li aria-label={entry.label ?? `Forgotten entry ${entry.account}`} className={row}>
@@ -250,26 +257,15 @@ function EntryRow(props: EntryRowProps): ReactNode {
             </>
           )}
           {entry.isLocked ? (
-            <>
-              <button
-                disabled={!isHydrated || unlock.isPending}
-                onClick={() => {
-                  unlock.mutate();
-                }}
-                type="button"
-              >
-                Unlock
-              </button>
-              <button
-                disabled={!isHydrated || addPasskey.isPending}
-                onClick={() => {
-                  addPasskey.mutate();
-                }}
-                type="button"
-              >
-                Add a passkey to open this entry
-              </button>
-            </>
+            <button
+              disabled={!isHydrated || unlock.isPending}
+              onClick={() => {
+                unlock.mutate();
+              }}
+              type="button"
+            >
+              Unlock
+            </button>
           ) : (
             <button
               disabled={!isHydrated || lock.isPending}
@@ -340,8 +336,17 @@ function EntryRow(props: EntryRowProps): ReactNode {
         </form>
       )}
       {isCard && !isForgotten ? <VaultCardBudgetForm entry={entry} /> : null}
+      {recoveryCode === null ? null : (
+        <RecoveryCodeNotice
+          code={recoveryCode}
+          onDone={() => {
+            setRecoveryCode(null);
+          }}
+          reason="This was the first lock in your vault, so nixie made the vault lock key and asked for one tap to give that passkey a copy. Locking asks for no tap from now on."
+        />
+      )}
       {error === null || error instanceof LockCopyError ? null : (
-        <p role="alert">{describeVaultError(error)}</p>
+        <p role="alert">{describeLockSetupError(error)}</p>
       )}
       {error instanceof LockCopyError ? (
         <LockSetupNotice credentialID={error.credentialID} reason={error.reason} />

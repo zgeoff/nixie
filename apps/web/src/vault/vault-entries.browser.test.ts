@@ -1,6 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { runInPage } from '@zgeoff/rig';
 import { z } from 'zod';
+import { deriveWrapKey } from '../lock/derive-wrap-key';
+import { openLockCopy } from '../lock/open-lock-copy';
+import { parseRecoveryCode } from '../lock/parse-recovery-code';
 import { store } from '../mocks/store';
 import { vaultStore } from '../mocks/vault-store';
 import { clickPageButton } from '../test-utils/click-page-button';
@@ -294,4 +297,82 @@ test('it sets a passkey up with the recovery code, and the passkey then opens a 
     shown: 'pw-not-real-41',
     holders: [desk.credentialID, phone.credentialID],
   });
+});
+
+test('it makes the vault lock key at the first lock with one tap, shows the recovery code once, and the tapped passkey then opens the entry', async () => {
+  const ctx = await setupTest();
+  const desk = await ctx.addPasskey('Desk key', 'internal');
+
+  await ctx.view.navigate(`${ctx.appURL}/vault`);
+  await ctx.tapWith(desk);
+
+  await clickPageButton(ctx.view, 'Lock');
+
+  const row = `document.querySelector('li[aria-label="Allotment forum"]')`;
+
+  await ctx.waitForPage(
+    `${row}?.querySelector('output[aria-label="Recovery code"]') != null && [...${row}.querySelectorAll('button')].some((button) => button.textContent === 'Unlock')`,
+  );
+
+  const shown: unknown = await ctx.view.evaluate(
+    `${row}.querySelector('output[aria-label="Recovery code"]').textContent`,
+  );
+
+  const code = z.string().parse(shown);
+  const lockKey = vaultStore.lockKeys.all().at(0);
+
+  const key = await deriveWrapKey(
+    parseRecoveryCode(code) ?? new Uint8Array(32),
+    lockKey?.salt ?? '',
+    'recovery',
+  );
+
+  const opened = await openLockCopy(lockKey?.recoveryCopy ?? '', key, 'recovery');
+
+  await clickPageButton(ctx.view, 'I saved the recovery code');
+
+  await ctx.waitForPage(`${row}.querySelector('output') === null`);
+
+  await clickPageButton(ctx.view, 'Reveal password');
+
+  await ctx.waitForPage(`${row}.querySelector('output') !== null`);
+
+  expect({
+    code,
+    opensRecoveryCopy: opened !== null,
+    shown: await ctx.readShown(),
+    holders: vaultStore.lockCopies.all().map((copy) => copy.credentialID),
+    setups: store.passkeyRows.all().map((passkey) => passkey.hasLockCopy),
+  }).toStrictEqual({
+    code: expect.stringMatching(/^(?:[A-Z2-7]{4} ){12}[A-Z2-7]{4}$/u),
+    opensRecoveryCopy: true,
+    shown: 'pw-not-real-41',
+    holders: [desk.credentialID],
+    setups: [true],
+  });
+});
+
+test('it locks an entry with no passkey prompt once the vault has a lock key', async () => {
+  const ctx = await setupTest();
+  const desk = await ctx.addPasskey('Desk key', 'internal');
+
+  await ctx.view.navigate(`${ctx.appURL}/vault`);
+
+  await seedMockLock({
+    salt: ctx.salt,
+    holders: [{ credentialID: desk.credentialID, prfOutput: await ctx.readPRFOutput(desk) }],
+    recoveryCode: ctx.recoveryCode,
+  });
+
+  // no authenticator answers, so a lock that asked for a passkey would never finish
+  await ctx.tapWith({ authenticatorID: '', credentialID: '' });
+  await ctx.view.navigate(`${ctx.appURL}/vault`);
+
+  await clickPageButton(ctx.view, 'Lock');
+
+  await ctx.waitForPage(
+    `[...document.querySelectorAll('li[aria-label="Allotment forum"] button')].some((button) => button.textContent === 'Unlock')`,
+  );
+
+  expect(vaultStore.entries.all().map((entry) => entry.isLocked)).toStrictEqual([true]);
 });

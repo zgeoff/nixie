@@ -88,7 +88,7 @@ test('it throws bad_copy for a tap whose PRF output does not open the lock copy 
   expect(ctx.ask()).rejects.toStrictEqual(new LockCopyError('bad_copy', 'cred-desk'));
 });
 
-test.each(['lock', 'add_passkey'] as const)(
+test.each(['forget'] as const)(
   'it opens no entry key for a %s check, even when the challenge carries a sealed one',
   async (op) => {
     const ctx = await setupTest();

@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { checkMockVaultPasskey } from './check-mock-vault-passkey';
 import { mockImplementer } from './mock-implementer';
+import { mockVaultSalt } from './mock-vault-salt';
 import { pickMockKeyRefusal } from './pick-mock-key-refusal';
 import { requireMockSession } from './require-mock-session';
 import { store } from './store';
@@ -115,14 +116,17 @@ export const mockVaultProcedures = {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
     const input = options.input;
+    const entry = findEntry(input.account);
 
+    // a forget of a locked entry takes a tap of its own, which no window covers
     await checkMockVaultPasskey(
-      { kind: 'vault_write', target: `forget:${input.account}` },
+      {
+        kind: entry?.isLocked === true ? 'locked_answer' : 'vault_write',
+        target: `forget:${input.account}`,
+      },
       input.passkey,
       options.errors,
     );
-
-    const entry = findEntry(input.account);
 
     if (entry === undefined || entry.state === 'forgotten') {
       throw options.errors.ACCOUNT_NOT_FOUND();
@@ -194,15 +198,7 @@ export const mockVaultProcedures = {
   lock: vault.lock.handler(async (options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-    const input = options.input;
-
-    await checkMockVaultPasskey(
-      { kind: 'locked_answer', target: input.account },
-      input.passkey,
-      options.errors,
-    );
-
-    const entry = findEntry(input.account);
+    const entry = findEntry(options.input.account);
 
     if (entry === undefined) {
       throw options.errors.ACCOUNT_NOT_FOUND();
@@ -212,13 +208,20 @@ export const mockVaultProcedures = {
       throw options.errors.ALREADY_LOCKED();
     }
 
-    if (input.prf === undefined) {
-      throw options.errors.NO_PRF();
+    const lockKey = vaultStore.lockKeys.all().at(0);
+
+    // a lock takes no passkey: it seals a new entry key to the lock public key, as the server does
+    if (lockKey === undefined || vaultStore.lockCopies.all().length === 0) {
+      throw options.errors.NO_LOCK_KEY();
     }
+
+    const sealed = await sealMockEntryKey(lockKey.publicKey);
 
     await vaultStore.entries.update(entry, {
       data: (draft) => {
         draft.isLocked = true;
+        draft.sealedEntryKey = sealed.sealedEntryKey;
+        draft.entryKey = sealed.entryKey;
       },
     });
 
@@ -267,41 +270,12 @@ export const mockVaultProcedures = {
     return { backup: { state: 'pending' as const } };
   }),
 
-  addLockPasskey: vault.addLockPasskey.handler(async (options) => {
-    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
-
-    const input = options.input;
-
-    await checkMockVaultPasskey(
-      { kind: 'locked_answer', target: input.account },
-      input.passkey,
-      options.errors,
-    );
-
-    const entry = findEntry(input.account);
-
-    if (entry === undefined) {
-      throw options.errors.ACCOUNT_NOT_FOUND();
-    }
-
-    if (!entry.isLocked) {
-      throw options.errors.NOT_LOCKED();
-    }
-
-    await vaultStore.entries.update(entry, {
-      data: (draft) => {
-        draft.copies += 1;
-      },
-    });
-
-    return {};
-  }),
-
   // The mock stores the copy that the web client wrapped and never opens it, as the server does
   setUpPasskey: vault.setUpPasskey.handler(async (options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-    const credentialID = options.input.passkey.id;
+    const input = options.input;
+    const credentialID = input.passkey.id;
 
     const row = store.passkeyRows.findFirst((query) =>
       query.where({ credentialID, revokedAt: null }),
@@ -309,6 +283,21 @@ export const mockVaultProcedures = {
 
     if (row === undefined) {
       throw options.errors.NO_PASSKEY();
+    }
+
+    const hasLockKey = vaultStore.lockKeys.all().length > 0;
+
+    // a public key comes only with the call that makes the vault's first lock key pair
+    if (hasLockKey === (input.publicKey !== undefined)) {
+      throw hasLockKey ? options.errors.LOCK_KEY_EXISTS() : options.errors.NO_LOCK_KEY();
+    }
+
+    if (input.publicKey !== undefined && input.recoveryCopy !== undefined) {
+      await vaultStore.lockKeys.create({
+        publicKey: input.publicKey,
+        salt: mockVaultSalt,
+        recoveryCopy: input.recoveryCopy,
+      });
     }
 
     vaultStore.lockCopies.delete((query) => query.where({ credentialID }));
@@ -324,7 +313,7 @@ export const mockVaultProcedures = {
     return {};
   }),
 
-  replaceRecoveryCode: vault.replaceRecoveryCode.handler((options) => {
+  replaceRecoveryCode: vault.replaceRecoveryCode.handler(async (options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
     const row = store.passkeyRows.findFirst((query) =>
@@ -338,6 +327,18 @@ export const mockVaultProcedures = {
     if (!row.hasLockCopy) {
       throw options.errors.NO_COPY();
     }
+
+    const lockKey = vaultStore.lockKeys.all().at(0);
+
+    if (lockKey === undefined) {
+      throw options.errors.NO_LOCK_KEY();
+    }
+
+    await vaultStore.lockKeys.update(lockKey, {
+      data: (draft) => {
+        draft.recoveryCopy = options.input.recoveryCopy;
+      },
+    });
 
     return {};
   }),
@@ -470,4 +471,25 @@ function pickBackup(state: 'pending' | 'complete' | undefined) {
   }
 
   return state === 'pending' ? { state: 'pending' as const } : { state: 'complete' as const };
+}
+
+// A new entry key, in the clear for the mock's own check and sealed to the lock public key under
+// RSA-OAEP with SHA-256, each as base64url
+async function sealMockEntryKey(publicKey: string) {
+  const sealer = await crypto.subtle.importKey(
+    'spki',
+    Uint8Array.fromBase64(publicKey, { alphabet: 'base64url' }),
+    { name: 'RSA-OAEP', hash: 'SHA-256' },
+    false,
+    ['encrypt'],
+  );
+
+  const entryKey = crypto.getRandomValues(new Uint8Array(32));
+
+  const sealed = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, sealer, entryKey);
+
+  return {
+    entryKey: entryKey.toBase64({ alphabet: 'base64url', omitPadding: true }),
+    sealedEntryKey: new Uint8Array(sealed).toBase64({ alphabet: 'base64url', omitPadding: true }),
+  };
 }

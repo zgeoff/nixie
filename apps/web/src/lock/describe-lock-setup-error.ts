@@ -19,9 +19,12 @@ const words: Readonly<Record<LockSetupReason, string>> = {
   bad_code:
     'That recovery code did not open the vault lock key. Check each letter and digit, and try again.',
   bad_wrap: 'The copy for this passkey failed its check, so it was not saved. Try again.',
+  unconfirmed:
+    'This page could not confirm that the vault kept the recovery code it made, so it shows you none. Make a new recovery code on the Passkeys page.',
 };
 
-// One sentence for a setup of a passkey that did not finish. Nothing changed in each case.
+// One sentence for a setup of a passkey that did not finish. Nothing changed in each case but the
+// last, where the vault may hold a recovery copy whose code nobody saw.
 export function describeLockSetupError(error: unknown): string {
   return error instanceof LockSetupError ? words[error.reason] : describeVaultError(error);
 }

@@ -1,6 +1,7 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { isMockPasskeyWindowOpen } from './is-mock-passkey-window-open';
 import { mockImplementer } from './mock-implementer';
+import { mockVaultSalt } from './mock-vault-salt';
 import { mockPasskeyCode } from './passkey-rows';
 import { requireMockSession } from './require-mock-session';
 import { store } from './store';
@@ -141,17 +142,14 @@ interface LockedBinding {
   readonly actionID?: string | undefined;
 }
 
-const entrySalt = 'bW9jay1zYWx0';
+const entrySalt = mockVaultSalt;
 
-// the checks that open no entry key, so their challenge carries an entry's own salt alone
-const closedOps = new Set(['lock', 'add_passkey']);
-
-// What a challenge on a locked check carries beside its options, as the server builds it: the vault
-// salt and the lock copies for a check on the lock key pair, or for one that opens an entry sealed
-// to the lock public key, and an entry's own salt for any other check.
+// What a challenge on a locked check carries beside its options: nothing for a forget, the vault
+// salt and the lock copies for a check on the lock key pair or on an entry sealed to the lock
+// public key, and an entry's own salt for any other check.
 function buildMockLockFields(binding: LockedBinding) {
-  if (closedOps.has(binding.op)) {
-    return { prfSalt: entrySalt };
+  if (binding.op === 'forget') {
+    return {};
   }
 
   const lockKey = vaultStore.lockKeys.all().at(0);

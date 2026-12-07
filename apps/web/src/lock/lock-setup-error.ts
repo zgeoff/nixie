@@ -20,7 +20,10 @@ export type LockSetupReason =
   | 'bad_code'
 
   // the wrapped copy failed its check, so it was not sent
-  | 'bad_wrap';
+  | 'bad_wrap'
+
+  // the read-back did not find the recovery copy that was sent, so its code is not shown
+  | 'unconfirmed';
 
 export class LockSetupError extends Error {
   readonly reason: LockSetupReason;
