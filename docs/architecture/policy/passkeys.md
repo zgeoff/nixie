@@ -65,12 +65,12 @@ beside the challenges, with the ID of the passkey that tapped, so a restart clos
 - Signing the session out, or revoking it, closes its window.
 - A window covers a check only while the passkey that opened it is live. Revoking that passkey, from
   a client or the host, therefore ends the window, even when another passkey stays live.
-- Adding a passkey, removing one and revealing a vault secret (`locked_answer`) always ask, and an
-  open window never covers them. The one list of these checks is `alwaysAskKinds` in
-  `modules/api/src/passkey/always-ask-kinds.ts`, and `findPasskeyWindow` in the same folder is the
-  one place that reads it. A check kind joins the list there and nowhere else. Registration and
-  revocation call `checkPasskey` with or without an assertion, so the list alone decides whether a
-  window could cover them.
+- Adding a passkey, removing one and using a locked vault entry or the vault's lock key
+  (`locked_answer`) always ask, and an open window never covers them. The one list of these checks
+  is `alwaysAskKinds` in `modules/api/src/passkey/always-ask-kinds.ts`, and `findPasskeyWindow` in
+  the same folder is the one place that reads it. A check kind joins the list there and nowhere
+  else. Registration and revocation call `checkPasskey` with or without an assertion, so the list
+  alone decides whether a window could cover them.
 - `passkeys.window` takes a check and tells whether the window covers it, and reports `false` for an
   always-ask check or a window whose passkey is revoked. The client calls it before it asks the
   passkey, and sends the check with no assertion when the window is open. When the window lapses
@@ -95,7 +95,8 @@ The passkey step is step 5 of the [answer checks](approvals.md#the-answer), afte
 and before the kind's handler, in the transaction that applies the answer. Every path that takes a
 passkey reaches `checkPasskey` in `modules/api/src/passkey/`: the answers, the retry of an unknown
 outcome, a change of the places page that takes the passkey, the registration options while a
-passkey is live, and the revoke. The answers reach it through the `checkPasskey` in
+passkey is live, the revoke, and the [vault's calls](../connectors/vault.md#the-calls) that take a
+`vault_write` or `locked_answer` check. The answers reach it through the `checkPasskey` in
 `modules/proposals/src/answer/`, which passes a choice that takes no passkey untouched. The
 `checkPasskey` in `modules/api` refuses in this order:
 
@@ -122,8 +123,9 @@ takes the passkey.
 `passkeys.challenge` takes the check it is for: an answer with its proposal ID, action hash, choice
 and, for Always allow, rule hash; an `unknown_outcome` check with an action ID and the choice
 `retry`; a `place` check with the action (`add`, `change` or `remove`), its target and the level it
-sets; a `register` check; or a `revoke` check for one passkey. It refuses with `NO_PASSKEY` when no
-passkey is live. Otherwise it returns options with the RP ID of the live passkeys, an empty
+sets; a `register` check; a `revoke` check for one passkey; or a `vault_write` or `locked_answer`
+check, which [the vault](../connectors/vault.md#the-calls) describes. It refuses with `NO_PASSKEY`
+when no passkey is live. Otherwise it returns options with the RP ID of the live passkeys, an empty
 `allowCredentials`, `userVerification: 'required'` and a timeout.
 
 - A challenge is the SHA-256 of 32 random bytes, the session's identity ID and the canonical form of

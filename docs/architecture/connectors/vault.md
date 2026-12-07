@@ -96,6 +96,9 @@ them.
 | `vault.groups.remove`       | removes an empty group that is not the default                 | `vault_write`   |
 | `vault.groups.setDefault`   | makes a group the default                                      | `vault_write`   |
 
+A `vault.update` that sets a new password on a locked entry takes the `locked_answer` check with the
+op `update` instead of `vault_write`, as [the checks](#the-checks) say.
+
 A forgotten entry lists with no label, and `vault.reveal` returns `[secret removed]` for it.
 
 ### The write check
@@ -164,9 +167,9 @@ in the decision point or a tricked assistant still reads nothing from a locked e
 its secret costs the user a tap, so the user locks only the entries that need it.
 
 The user can lock an entry, add a passkey's copy, unlock it, reveal and update a locked entry with a
-PRF output, and approve an `account.sign_in` or `account.rotate` on it with a fresh tap, as
-[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says. Whether the user's
-passkey returns a PRF output is an open question, which the
+PRF output, and approve an `account.sign_in`, an `account.rotate` or a `wallet.pay` on it with a
+fresh tap, as [Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says.
+Whether the user's passkey returns a PRF output is an open question, which the
 [locked vault entries issue](https://linear.app/zgeoff/issue/GEO-2814) tracks. On a passkey with no
 PRF output, `vault.lock` refuses with `NO_PRF`, and every other part of the vault works.
 
@@ -237,8 +240,9 @@ vault adds its check to the list of fresh-tap checks that the proposals module k
 module names the vault. For a row that the check matches:
 
 - No passkey window covers the answer, so `approvals.answerProposal` takes a passkey every time.
-- `approvals.answerProposals` refuses the row with `PASSKEY_REQUIRED`, and the host's route refuses
-  it too, because neither can carry a PRF output.
+- `approvals.answerProposals` refuses the row with `PASSKEY_REQUIRED`. An answer through a
+  [host command](../deployment/host-commands.md) refuses it too, though a host command takes no
+  passkey otherwise, because neither can carry a PRF output.
 - The answer carries `prf` beside the passkey. The `locked_answer` check with the op `answer` binds
   the proposal and its action hash, so a tap for one proposal approves no other.
 - The server unwraps the entry's secret key from `prf` only when all of these hold. It refuses with
@@ -317,7 +321,8 @@ The vault holds one RSA-OAEP key pair of 3072 bits, which the web client makes. 
 the public key and never sees the private key. It stores the private key only as the web client
 wrapped it: one copy for each passkey that was set up, which only that passkey's PRF output opens,
 and one recovery copy, which only the recovery code opens. No call seals an entry to the public key
-yet, and the [vault lock key issue](https://linear.app/zgeoff/issue/GEO-2959) tracks that work.
+yet, so no entry names an entry key and the `PASSKEY_NEEDED` refusal below cannot fire until one
+does. The [vault lock key issue](https://linear.app/zgeoff/issue/GEO-2959) tracks that work.
 
 | Table               | Holds                                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------------- |
