@@ -25,13 +25,16 @@ const killAt = process.env['KILL_AT'] ?? 'none';
 const replay = process.env['TOOL_REPLAY'] === 'safe' ? 'safe' : undefined;
 const context = BACKGROUND_CONTEXT;
 
-// Tells the runner the guest has reached the kill point, once per scenario, then holds the point
-// open long enough for the kill to land.
-async function reachKillPoint(point: string): Promise<void> {
+// Tells the runner the guest has reached the kill point, once per scenario. It returns whether it
+// told the runner.
+function markKillPoint(point: string): boolean {
   if (killAt === point && !existsSync(join(folder!, 'fired'))) {
     writeFileSync(join(folder!, 'fired'), point);
-    await Bun.sleep(3000);
+
+    return true;
   }
+
+  return false;
 }
 
 const note = defineTool({
@@ -41,19 +44,24 @@ const note = defineTool({
   ...(replay === undefined ? {} : { replay }),
   execute: async (args) => {
     appendFileSync(join(folder, 'tool-runs'), `${args.text}\n`);
-    await reachKillPoint('tool');
+
+    // holds the call open long enough for the kill to land inside it
+    if (markKillPoint('tool')) {
+      await Bun.sleep(3000);
+    }
 
     return { output: [{ type: 'text', text: 'noted' }] };
   },
 });
 
 const faux = fauxProvider({ tokensPerSecond: 40 });
-const answer = 'The note is written. '.repeat(12).trim();
+// about 180 tokens, so the answer streams for about 4 seconds
+const answer = 'The note is written. '.repeat(36).trim();
 const step = async (transcript: { messages: readonly { role: string }[] }) => {
   appendFileSync(join(folder, 'model-calls'), 'x\n');
 
   if (transcript.messages.some((message) => message.role === 'toolResult')) {
-    void reachKillPoint('model');
+    markKillPoint('model');
 
     return fauxAssistantMessage([fauxText(answer)]);
   }

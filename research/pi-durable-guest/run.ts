@@ -17,7 +17,9 @@ interface Outcome {
   readonly guestStarts: number;
   readonly toolRuns: number;
   readonly modelCalls: number;
+  readonly entriesAtKill: string;
   readonly entries: string;
+  readonly toolResult: string;
   readonly answers: number;
   readonly entryRows: number;
   readonly eventRows: number;
@@ -51,6 +53,7 @@ async function runScenario(scenario: Scenario): Promise<Outcome> {
   let settled = 'never';
   let guestStarts = 0;
   let hasKilled = scenario.target === 'none';
+  let entriesAtKill = '';
 
   while (settled === 'never' && guestStarts < 8) {
     guestStarts += 1;
@@ -64,15 +67,19 @@ async function runScenario(scenario: Scenario): Promise<Outcome> {
       const fired = await waitForFile(join(folder, 'fired'), guest.exited);
 
       if (fired) {
-        // the kill point holds for 3 s, and the model answer streams for about 2 s
-        await Bun.sleep(400);
+        // The tool holds its call open for 3 s, and the model answer streams for about 4 s. The
+        // library stores a streamed answer within 1 s, so the later kill finds a partial answer.
+        await Bun.sleep(scenario.killAt === 'model' ? 1500 : 400);
         hasKilled = true;
 
         if (scenario.target === 'guest') {
           guest.kill('SIGKILL');
+          await guest.exited;
+          entriesAtKill = describeEntries(readRecords(folder));
         } else {
           host.kill('SIGKILL');
           await host.exited;
+          entriesAtKill = describeEntries(readRecords(folder));
           await guest.exited;
           host = await startHost(folder);
         }
@@ -91,15 +98,12 @@ async function runScenario(scenario: Scenario): Promise<Outcome> {
   host.kill('SIGKILL');
   await host.exited;
 
-  const db = new Database(join(folder, 'store.db'), { readonly: true });
-  const records = db
-    .query<{ record: string }, []>('SELECT record FROM pi_entries ORDER BY id')
-    .all()
-    .map((row): { kind: string; model?: { role: string; stopReason?: string }[] } =>
-      JSON.parse(row.record),
-    );
-  const eventRows = db.query<{ n: number }, []>('SELECT count(*) AS n FROM events').get()?.n ?? 0;
+  const records = readRecords(folder);
+  const db = new Database(join(folder, 'nixie.db'), { readonly: true });
+  const eventRows =
+    db.query<{ n: number }, []>('SELECT count(*) AS n FROM spike_events').get()?.n ?? 0;
   db.close();
+  const toolResult = records.find((record) => record.kind === 'pi.tool-result')?.model?.[0];
 
   const outcome: Outcome = {
     scenario: scenario.name,
@@ -107,13 +111,9 @@ async function runScenario(scenario: Scenario): Promise<Outcome> {
     guestStarts,
     toolRuns: countLines(join(folder, 'tool-runs')),
     modelCalls: countLines(join(folder, 'model-calls')),
-    entries: records
-      .map((record) => {
-        const stop = record.model?.[0]?.stopReason;
-
-        return stop === undefined ? record.kind.replace('pi.', '') : `assistant(${stop})`;
-      })
-      .join(' '),
+    entriesAtKill,
+    entries: describeEntries(records),
+    toolResult: toolResult?.isError === true ? 'error' : 'ok',
     answers: records.filter((record) => record.model?.[0]?.stopReason === 'stop').length,
     entryRows: records.length,
     eventRows,
@@ -124,12 +124,38 @@ async function runScenario(scenario: Scenario): Promise<Outcome> {
   return outcome;
 }
 
+interface StoredRecord {
+  readonly kind: string;
+  readonly model?: readonly { readonly stopReason?: string; readonly isError?: boolean }[];
+}
+
+function readRecords(folder: string): StoredRecord[] {
+  const db = new Database(join(folder, 'nixie.db'), { readonly: true });
+  const records = db
+    .query<{ record: string }, []>('SELECT record FROM pi_entries ORDER BY id')
+    .all()
+    .map((row): StoredRecord => JSON.parse(row.record));
+  db.close();
+
+  return records;
+}
+
+function describeEntries(records: readonly StoredRecord[]): string {
+  return records
+    .map((record) => {
+      const stop = record.model?.[0]?.stopReason;
+
+      return stop === undefined ? record.kind.replace('pi.', '') : `assistant(${stop})`;
+    })
+    .join(' ');
+}
+
 async function startHost(folder: string): Promise<Bun.Subprocess<'ignore', 'pipe', 'inherit'>> {
   await rm(join(folder, 'store.sock'), { force: true });
-  const host = Bun.spawn(['bun', join(here, 'run-host.ts'), folder], {
-    stdout: 'pipe',
-    stderr: 'inherit',
-  });
+  const host = Bun.spawn(
+    ['bun', '--define', 'NIXIE_TEST_BUILD=false', join(here, 'run-host.ts'), folder],
+    { stdout: 'pipe', stderr: 'inherit' },
+  );
   const reader = host.stdout.getReader();
   await reader.read();
   reader.releaseLock();

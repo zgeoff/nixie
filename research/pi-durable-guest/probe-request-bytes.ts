@@ -35,7 +35,25 @@ for (const provider of providers) {
     continue;
   }
 
-  const model = { ...first, baseUrl: server.url.origin };
+  const variants = [
+    { label: provider.id, model: { ...first, baseUrl: server.url.origin } },
+    {
+      label: `${provider.id}, with no fallback models on the model`,
+      model: {
+        ...first,
+        baseUrl: server.url.origin,
+        compat: { ...first.compat, allowedFallbackModels: [] },
+      },
+    },
+  ];
+
+  for (const variant of variants) {
+    await probeModel(variant.label, variant.model as typeof first);
+  }
+}
+
+async function probeModel(label: string, model: Parameters<typeof models.complete>[0]): Promise<void> {
+  requests.length = 0;
   const reply = await models.complete(
     model,
     {
@@ -46,7 +64,8 @@ for (const provider of providers) {
   );
   const request = requests.at(-1);
 
-  console.log(provider.id, {
+  console.log(label, {
+    requestsSent: requests.length,
     api: model.api,
     model: model.id,
     stopReason: reply.stopReason,

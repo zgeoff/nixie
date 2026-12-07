@@ -17,23 +17,27 @@ harness? Do a model key and a ChatGPT plan login work behind a placeholder crede
 - Yes, it runs. The library's 32 storage conformance cases pass on `bun:sqlite`, through a socket,
   and on nixie's writer, and a whole turn with a tool call ends `done` across 2 processes.
 - Yes, a turn finishes once. In 6 scenarios that kill the guest or the host in a tool call or in a
-  model answer, every turn ended with one stored answer. A tool that was cut off ran again only when
-  it declared `replay: "safe"`.
+  model answer, with the store in `nixie.db` behind nixie's writer, every turn ended with one
+  finished answer. A tool that was cut off ran again only when it declared `replay: "safe"`. A model
+  answer that was cut off left an aborted entry before the finished one.
 - Yes, the host shares the transaction. The library's tables sit in `nixie.db` under a prefix, each
   commit runs through `withWriteTransaction`, and a row of the host's own landed or rolled back with
   the library's rows.
-- The library covers most of what the wire needs. A fork at an entry, a message injected mid-turn,
-  an interrupt that cut a model answer in 56 ms, and usage for each model call all worked. The
-  library reports a context overflow only as a model error with the provider's text.
-- The logins work only in part. A provider takes a base URL and a placeholder key as plain values.
-  The Anthropic request carried a `fallbacks` field, which a design must check against the model
-  gateway's rule, and the ChatGPT plan provider refused an explicit key.
+- The library covers most of what the wire needs. A fork at an entry, a message injected mid-turn
+  and an interrupt that cut a model answer in 56 ms all worked, and a stored answer holds its usage.
+  The library has no limit on model calls, and it reports a context overflow only as a model error
+  with the provider's text.
+- The logins work only in part. The Anthropic and the OpenAI provider take a base URL and a
+  placeholder key as plain values. The model gateway refuses the `fallbacks` field that the
+  Anthropic catalog model sends, and a model defined with no fallback models sends none. The ChatGPT
+  plan provider sent nothing for an explicit key.
 
 See the [verdict](results.md#verdict) for what a design still has to settle.
 
 ## Run it
 
-Run from this directory. No command calls a model.
+Run `bun install` at the repo root first, because 2 of the commands import nixie's writer by path.
+Then run from this directory. No command calls a model.
 
 ```bash
 bun install

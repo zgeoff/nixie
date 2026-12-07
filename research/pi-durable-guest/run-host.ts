@@ -1,41 +1,47 @@
 import { join } from 'node:path';
 import { SqliteStorage } from '@earendil-works/pi-durable/storage/sqlite';
-import { openBunSqliteDatabase } from './open-bun-sqlite-database.ts';
+import { CompiledQuery } from '../../modules/log/node_modules/kysely';
+import { startWriter } from '../../modules/log/src/writer/start-writer.ts';
+import { openWriterDatabase } from './open-writer-database.ts';
 import { serveStorage } from './serve-storage.ts';
 
-// The host process of the spike: it owns the database file, keeps the library's tables under the
-// `pi_` prefix, and copies each new entry into its own `events` table inside the same transaction
-// that stored the entry.
+// The host process of the spike: it starts nixie's writer on the folder, keeps the library's
+// tables in `nixie.db` under the `pi_` prefix, and copies each new entry into its own
+// `spike_events` table inside the write transaction that stored the entry. The copy reads entries
+// above the highest ID it holds, which is enough for one conversation whose IDs only grow.
 const folder = process.argv[2];
 
 if (folder === undefined) {
   throw new Error('pass the folder that holds the store');
 }
 
+const writer = await startWriter({ dataDir: folder });
 let hasEntriesTable = false;
 
-const database = openBunSqliteDatabase(join(folder, 'store.db'), {
-  beforeCommit: async (transaction) => {
+const database = openWriterDatabase(writer, {
+  beforeCommit: async (tx) => {
     if (!hasEntriesTable) {
-      const table = await transaction.get(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'pi_entries'",
+      const tables = await tx.executeQuery(
+        CompiledQuery.raw("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'pi_entries'"),
       );
-      hasEntriesTable = table !== undefined;
+      hasEntriesTable = tables.rows.length > 0;
     }
 
     if (hasEntriesTable) {
-      await transaction.run(
-        `INSERT INTO events (entry_id, conversation_id, record)
-         SELECT id, conversation_id, record FROM pi_entries
-         WHERE id > coalesce((SELECT max(entry_id) FROM events), 0)
-         ORDER BY id`,
+      await tx.executeQuery(
+        CompiledQuery.raw(
+          `INSERT INTO spike_events (entry_id, conversation_id, record)
+           SELECT id, conversation_id, record FROM pi_entries
+           WHERE id > coalesce((SELECT max(entry_id) FROM spike_events), 0)
+           ORDER BY id`,
+        ),
       );
     }
   },
 });
 
 await database.exec(
-  `CREATE TABLE IF NOT EXISTS events (
+  `CREATE TABLE IF NOT EXISTS spike_events (
      seq INTEGER PRIMARY KEY AUTOINCREMENT,
      entry_id INTEGER NOT NULL UNIQUE,
      conversation_id INTEGER NOT NULL,
