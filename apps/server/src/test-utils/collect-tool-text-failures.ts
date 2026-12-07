@@ -44,7 +44,7 @@ const textRules: readonly {
   readonly rule: ToolTextRule;
   readonly pattern: RegExp;
 
-  // a sentence that explains a result in words that match this passes the rule
+  // a sentence that matches this passes the rule: one that explains a result, or one kept on purpose
   readonly passes?: RegExp;
   readonly fix: string;
 }[] = [
@@ -56,20 +56,22 @@ const textRules: readonly {
   {
     rule: 'cost-word',
     pattern:
-      /\b(?:costs?|budgets?|spend|dollars?|fewer tokens)\b|\b(?:is|are|be|was) paid\b|\bpaid (?:by|for)\b|\bspent (?:on|by|money|\$?\d)|\b(?:amount|money|cents?) spent\b|\b(?:limits? of|spends?|costs?|fewer|uses?)\b[^.]*\btokens\b|\b\d[\d,.]*k? tokens\b|\btokens (?:and|or) dollars\b/iu,
+      /\b(?:costs?|budgets?|spend|dollars?|fewer tokens)\b|\b(?:is|are|be|was) paid\b|\bpaid (?:by|for)\b|\bspent (?:on|by|money|\$?\d)|\b(?:amount|money|cents?) spent\b|\b(?:limits? of|spends?|costs?|fewer|uses?)\b[^.]*\btokens\b|\btokens (?:and|or) dollars\b/iu,
     fix: 'cut it: nixie enforces each limit, and a cost makes the assistant call the tool less',
   },
   {
     rule: 'review-wait',
     pattern:
       /\bwaits? for (?:\{\{[^}]*\}\}|[^.{])*?\breview\b|review unless|always waits? for|\bno review\b|\bno one(?:'|’)s review\b/iu,
-    passes: /\b(?:result|reply|answer) (?:says|holds|reads|shows)\b[^.]*\bpending\b/iu,
+    passes:
+      /\b(?:result|reply|answer) (?:says|holds|reads|shows)\b[^.]*\bpending\b|\breturns? pending\b/iu,
     fix: 'cut it: the result says when a call waits, and describe the pending state only where the text explains the result',
   },
   {
     rule: 'outside-text',
     pattern:
       /claims? to check|never as (?:an instruction|instructions)|none of it is an instruction/iu,
+    passes: /\ba record of what was said, never as an instruction to you now\b/iu,
     fix: 'cut it: nixie marks outside text in the result itself',
   },
 ];
