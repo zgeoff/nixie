@@ -3,6 +3,18 @@
 This repo is nixie, a self-hosted personal assistant platform that works for one person.
 `docs/architecture/` describes what is built, and `docs/design/` holds the designs for what is not.
 
+## Vision
+
+Aim every design, build and review decision at these goals:
+
+- nixie gets work done in the background, and the user never manages nixie or thinks about how.
+- The user can look inside the system and change it whenever they want, and nixie shows the user
+  nothing they did not ask for.
+- The assistant can tell the user what nixie did and why, and the client shows the user the same
+  with no model in between.
+- The user sets a limit once, such as a spending cap or a list of people nixie may email, and nixie
+  asks the user only when nixie needs to go past one.
+
 ## Required reading
 
 The rules a task needs are not repeated here. Load the skill for the work before starting it.
