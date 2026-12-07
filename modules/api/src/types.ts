@@ -156,8 +156,58 @@ export interface RecordForgets {
   readonly image: ErasureHandle<ImageErasureRequest>;
 }
 
+interface StoredFileRow {
+  // the record that holds the file, and the file's place in it
+  readonly sequence: number;
+  readonly position: number;
+  readonly mediaType: string;
+}
+
+export type StoredFileEntry =
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'forgotten' }
+  | { readonly kind: 'ok'; readonly row: StoredFileRow; readonly name: string };
+
+export interface StoredFileListOptions {
+  // the cursor of an earlier page, as its nextCursor gave it
+  readonly cursor?: string | undefined;
+  readonly kind?: 'image' | 'other' | undefined;
+  readonly limit: number;
+}
+
+export interface ListedStoredFile {
+  readonly file: string;
+  readonly name: string;
+  readonly bytes: number;
+  readonly mediaType: string;
+  readonly recordedAt: Date;
+  readonly thread: string;
+  readonly sequence: number;
+  readonly position: number;
+  readonly isSent: boolean;
+  readonly runFileCount: number;
+}
+
+// The files that tool calls stored, which the files procedures serve.
+export interface StoredFilesPort {
+  readonly readEntry: (fileID: string) => Promise<StoredFileEntry>;
+
+  // undefined when a forget made the file's record unreadable
+  readonly readBytes: (
+    row: Pick<StoredFileRow, 'sequence' | 'position'>,
+  ) => Promise<Uint8Array<ArrayBuffer> | undefined>;
+
+  readonly list: (options: StoredFileListOptions) => Promise<{
+    readonly files: readonly ListedStoredFile[];
+    readonly nextCursor: string | null;
+  }>;
+}
+
 export interface APIContext extends TasksContext {
   readonly settings: APISettings;
+
+  // Absent, the server holds no stored files, so no file ID names one and the list is empty.
+  readonly files?: StoredFilesPort;
 
   // the features that are on in this deployment, which nixie.read reports
   readonly features: readonly FeatureID[];

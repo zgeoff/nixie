@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildProposalCoreDeps, readApprovalItems } from '@heynixie/api';
+import { seedCodeRunFiles } from '@heynixie/connectors/test-utils';
 import { createPathSource, runSeed, writeMandateProposal } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import {
@@ -246,6 +247,30 @@ async function setupTest() {
     },
   };
 }
+
+test('it gives the API the stored files of the log, with the bytes of each', async () => {
+  const ctx = await setupTest();
+
+  const seeded = await seedCodeRunFiles(ctx.context.log, {
+    thread: 'conversation',
+    writes: { 'out/orders.csv': 'a,b\n' },
+  });
+
+  const fileID = seeded.files[0]?.file ?? '';
+
+  const listed = await ctx.context.files?.list({ limit: 10 });
+  const entry = await ctx.context.files?.readEntry(fileID);
+
+  invariant(entry?.kind === 'ok', 'the file is stored');
+
+  const bytes = await ctx.context.files?.readBytes(entry.row);
+
+  expect({
+    listed: listed?.files.map((file) => [file.file, file.name]),
+    name: entry.name,
+    text: new TextDecoder().decode(bytes),
+  }).toStrictEqual({ listed: [[fileID, 'orders.csv']], name: 'orders.csv', text: 'a,b\n' });
+});
 
 test('it withdraws the open memory proposals of a task that the owner stops', async () => {
   const ctx = await setupTest();

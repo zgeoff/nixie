@@ -1,4 +1,4 @@
-import { CodeSandboxDestroyError } from '@heynixie/connectors/code';
+import { ErasureCleanupError } from '@heynixie/log/erasure';
 import { ORPCError } from '@orpc/server';
 import type { APIContext, Identity } from '../types';
 import { writeMemoryChange } from '../utils/write-memory-change';
@@ -52,13 +52,13 @@ export async function writeRecordForget(
   return runForgetFinish(context, input.sequence);
 }
 
-// A code sandbox that will not go fails the forget with the sentence that tells the owner to try
-// again, through the API's error path for an unexpected failure.
+// A cleanup that could not end fails the forget with the sentence that tells the user to try again,
+// through the API's error path for an unexpected failure.
 async function runForgetFinish(context: APIContext, sequence: number): Promise<RecordForgetResult> {
   try {
     return await finishRecordForget(context, sequence);
   } catch (error) {
-    if (error instanceof CodeSandboxDestroyError) {
+    if (error instanceof ErasureCleanupError) {
       throw new ORPCError('INTERNAL_SERVER_ERROR', { message: error.message, cause: error });
     }
 

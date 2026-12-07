@@ -27,6 +27,9 @@ the rules for ports, providers and adapters, and lists where the code departs fr
 - Listen has `AudioListener` and one real listener, so the config has no provider key for it, and
   its `listen` section turns the feature on. The `audio-gemini` adapter holds Gemini's API URL, its
   model and its two prices, and the config overrides each.
+- The export of the definitions has one repository adapter, so the config has no provider key for
+  it. The `definitions-repo-github` adapter holds GitHub's API URL, and the config's
+  `definitions.export.api_url` overrides it.
 - Each image adapter holds its provider's API URL and where the key goes. An image profile's
   `provider` is any string in the connectors module, and the composition root refuses an ID that no
   adapter has, at config load.
@@ -98,16 +101,16 @@ The code breaks a rule in these places. New code follows the rules.
 The wire lib's `harnessIDs` is a second list of the models module's `harnesses`, which rule 10
 allows: a test in the models module fails when the two lists differ.
 
-A core module never depends on a feature module. Beside `featureIDs`, the contract's one list of
-features, a core module or the contract holds a feature ID or the name of an outside service only in
-the 2 kinds of place that `apps/server/src/leak/leak-exceptions.ts` lists, and `chex.config.ts`
-passes both lists to `chex name-leaks`. A path under `owned` is a feature's own code that a core
-package holds, and may hold that feature's name. An entry under `names` is an ordinary word that
-matches a feature ID and means something else.
+Each row of this table is a place where a core module names a feature ID or an outside service, or
+depends on a feature module. In the middle column, a name in code font is a feature ID or an outside
+service that the place names, and a module's name in plain words is a feature module that the place
+imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`, which
+`chex.config.ts` passes to `chex name-leaks`. Remove a row and its entries together when the row's
+work item lands.
 
-The coding feature's own code holds its name in 2 core packages: its tool group in `modules/tools`,
-and `feature-chain-kinds.ts` in `libs/contract`, which lists the `coding` kind of step in an
-approval chain. The approval contract builds its list of kinds from that file.
+| Place           | Names or depends on | Work item                                            |
+| --------------- | ------------------- | ---------------------------------------------------- |
+| `libs/contract` | `coding`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
@@ -116,9 +119,12 @@ its OAuth consent, its setup steps and its scope check, and depends on the `goog
 
 The connectors module is a core module, though it holds the computer, code, search and images tools.
 Its `computer`, `code`, `search` and `image` folders hold their feature's own name, so the
-exceptions file lists them under `owned`. The computer feature's own code holds its name in 4
-packages: the computer tools in `modules/connectors`, the computer procedures in `modules/api`, the
-image keys in `modules/sandbox`, and the computer contract and live topic in `libs/contract`.
+exceptions file lists them under `owned`. The API module imports nothing from the `code` folder: the
+composition root passes it the stored files that `files.read` and `files.list` serve, and a cleanup
+of a forget that fails throws the log module's `ErasureCleanupError`. The computer feature's own
+code holds its name in 4 packages: the computer tools in `modules/connectors`, the computer
+procedures in `modules/api`, the image keys in `modules/sandbox`, and the computer contract and live
+topic in `libs/contract`.
 
 The images feature's own code holds its name in 3 core packages: the image tools in
 `modules/connectors`, the images procedures in `modules/api/src/image`, and the images contract, the
