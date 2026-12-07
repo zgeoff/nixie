@@ -34,8 +34,8 @@ Read each path this way:
 - A library path that starts with `src/`, `test/`, `docs/spec.md`, `docs/suspendable/`,
   `CHANGELOG.md` or `README.md` sits under `packages/durable/` in the library's repo. A path that
   starts with `packages/` is relative to that repo's root.
-- A path that starts with `modules/`, `apps/`, `guests/`, `libs/` or `docs/architecture/` sits in
-  this repo.
+- A path that starts with `modules/`, `apps/`, `guests/`, `libs/`, `research/` or
+  `docs/architecture/` sits in this repo.
 
 This doc uses 4 names throughout:
 
@@ -151,15 +151,14 @@ The library:
 - A writer groups the commits admitted while a storage call is in flight into the next call, and
   publishes them one by one in order. [code] `src/session/writer.ts:71-81`
 - A commit marked deferred is seen by watchers before it is stored. The library defers 2 kinds:
-  partial model output and running tool output. A crash loses 2 things: the output that still waits
-  for the throttle, which sends at most one partial every `partialIntervalMs`, 100 ms by default,
-  and the commits not yet stored, which `persistWithinMs` bounds at 1,000 ms by default. [docs]
+  partial model output and running tool output. A crash loses the output that still waits for the
+  throttle, which sends at most one partial every `partialIntervalMs`, 100 ms by default, and the
+  commits not yet stored, which `persistWithinMs` bounds at 1,000 ms by default. [docs]
   `docs/spec.md:5112-5119`; [code] `src/harness/generation.ts:755-769`, `src/harness/agent.ts:37-41`
 - An error that a storage method throws fails the Session, and nothing above the storage retries. A
   host reopens, and a call that threw may or may not have committed. [docs] `docs/spec.md:6888-6894`
-- 2 errors fail only their call, and both are reads: a read that the storage refuses as invalid, and
-  a read whose caller cancelled it. An error from a commit is never one of them. [docs]
-  `docs/spec.md:6915-6920`
+- A read that the storage refuses as invalid, and a read whose caller cancelled it, fail only their
+  call. An error from a commit always fails the Session. [docs] `docs/spec.md:6915-6920`
 - SQLite mints IDs from a counter in process memory and saves it at commit. A task or a submission
   written with an ID that its type already owns is an upsert. [code]
   `src/storage/sqlite/storage.ts:186-193,250-254`, `src/storage/sqlite/commit.ts:251-258`
@@ -275,13 +274,14 @@ The library:
 - `settings.restartLimit` is 5 by default. A value below 1 becomes 5, and `Infinity` turns the limit
   off. [code] `src/harness/agent.ts:60-66`
 - `restarts` counts the writable opens that found the same task `running` with no changed state
-  between them. 2 things reset it: a commit of a state that differs from the current one, and an
+  between them. A commit of a state that differs from the current one resets it, and so does an
   abort mark. Committing the same checkpoint again does not. [code]
   `src/harness/scheduler.ts:3214-3217,3303-3307`
 - The count of restarts is separate from the retry policy's count of attempts. A restart that finds
   a stored `request` checkpoint also charges a failed attempt and commits a new state, so a model
-  request that crashes its host every time ends its library run when the retries run out, which is
-  after 4 attempts by default. [checked] `src/harness/generation.ts:289-293,572-613`
+  request that crashes its host every time ends its library run when the retries run out. [checked]
+  `src/harness/generation.ts:289-293,572-613`. With the default of 3 retries, that is the fourth
+  attempt. [code] `src/harness/agent.ts:23-28`
 - At the restart limit a built-in task ends where a person can see it: a tool call ends with an
   error result that says it "was interrupted N times in a row", a model call ends its library run
   `restart_limit`, and a compaction records a failure. [code] `src/harness/tool.ts:384-401`,
@@ -352,6 +352,8 @@ The library:
 - The `request` checkpoint pins the model, the thinking level, the stream options and a `cutoff`
   entry ID. A request sent again after a clean close uses them unchanged. [code]
   `src/harness/generation.ts:270-287`; [test] `test/harness-generation-recovery.test.ts:75-123`
+- One commit classifies the answer: it appends the assistant entry with its usage, and sets the next
+  state. [code] `src/harness/generation.ts:829-924`
 - The partial message goes to `pi.live`, at most one commit every `partialIntervalMs`, 100 ms by
   default. [code] `src/harness/generation.ts:761-826`
 - A restart that finds a stored `request` checkpoint is a failed attempt, whether or not the request
@@ -404,8 +406,10 @@ The library:
   it runs the tool. [code] `src/harness/tool.ts:360-382`
 - The spec names the pattern: commit an intent phase, perform the effect, commit the outcome.
   "Reopening in an intent phase means the effect may have happened." [docs] `docs/spec.md:2431-2440`
-- A tool declares `replay: "safe"` or `"unsafe"`, and an omitted value is `unsafe`. [checked]
-  `src/harness/tool.ts:236-243`
+- A tool declares `replay: "safe"` or `"unsafe"`, and an omitted value is `unsafe`. [code]
+  `src/harness/tool.ts:229`
+- A call interrupted after its intent runs again only when the stored intent and the tool's current
+  declaration both say `safe`. [checked] `src/harness/tool.ts:236-243`
 - The error result holds the partial output, then "Tool X was interrupted and may have partially
   run". [test] `test/harness-tools-recovery.test.ts:109-134`
 - A call that finished but whose result commit was not stored follows the same rule. An unsafe call
@@ -450,15 +454,15 @@ The library:
 - The derivation puts each assistant message's tool results directly after it, in the order of the
   calls, whatever order they finished in. A missing result is made up as an error result, and a
   result with no call is dropped. [code] `src/harness/context.ts:344-382`
-- The first system message moves to the front in 2 cases: when only user messages precede it, and
-  when it is the baseline, which is the first `pi.system` entry after the head marker. Any other
-  system message stays where it was committed. A library run's input is committed before the prompt
-  renders, so without the move a request would start with the user message. [checked]
+- The first system message moves to the front when only user messages precede it, and when it is the
+  baseline, which is the first `pi.system` entry after the head marker. Any other system message
+  stays where it was committed. A library run's input is committed before the prompt renders, so
+  without the move a request would start with the user message. [checked]
   `src/harness/context.ts:263-280`
 - A change of prompt or tools appends a `pi.system` entry that holds only the change, and the
-  earlier prefix stays as it was. 2 cases write more. A new head marker with no later `pi.system`
-  entry gets one complete baseline. A change of section order removes every section and adds each
-  one again. [code] `src/harness/prompt.ts:54-93`
+  earlier prefix stays as it was. A new head marker with no later `pi.system` entry gets one
+  complete baseline. A change of section order removes every section and adds each one again. [code]
+  `src/harness/prompt.ts:54-93`
 - The host's prompt renderers have to be deterministic: "any change in rendered text, such as an
   embedded timestamp, appends a system delta and invalidates provider prompt caches". So the prefix
   stays the same only while the rendered context does, and it helps only with a provider that caches
@@ -586,8 +590,8 @@ The library:
 - The abort handler runs only after the task's owned work has ended, bottom-up. [docs]
   `docs/spec.md:2818-2822`
 - `abortTask()` waits for the running invocation to end, so a tool that ignores its signal keeps it
-  waiting. 2 things end the wait early: the Session fails, or the caller's own context is cancelled.
-  [code] `src/harness/scheduler.ts:668-672`
+  waiting. The wait ends early when the Session fails, or when the caller's own context is
+  cancelled. [code] `src/harness/scheduler.ts:668-672`
 - Tests cover a crash at each step of the abort. [test]
   `test/harness-tasks-recovery.test.ts:293-428`
 
@@ -608,8 +612,9 @@ The library:
   not compacted already, and there is history to compact. The request then goes out again on the
   same attempt number. [code] `src/harness/generation.ts:873-893`; [test]
   `test/harness-compaction.test.ts:1231-1259`
-- A second overflow fails the library run with a model error. [code]
-  `src/harness/generation.ts:211-216`; [test] `test/harness-compaction.test.ts:1261-1276`
+- A second overflow fails the library run with a model error: the attempt has compacted already, and
+  an overflow never retries. [code] `src/harness/generation.ts:873-921`; [test]
+  `test/harness-compaction.test.ts:1261-1276`
 - A compaction appends a summary entry that marks where the active transcript now starts. It deletes
   nothing. [docs] `docs/spec.md:307-309`
 - 2 thresholds start a compaction before an overflow: one in the background and one that blocks the
@@ -738,10 +743,10 @@ class of cases, or a case, which handles one situation. That sorting is the read
 | Edge cases that a test title names and no fix did | 312   | 112  | 197  | 3       |
 | Fixes to the test suite itself, counted apart     | 13    | 1    | 12   | 0       |
 
-The [fixes catalogue](fixes.md) lists each of the 127 fixes with its source, its release, its area
-and its tag, and says how the rows were found. This study recomputed each count of fixes in this
-section from that table with a script. The 312 edge cases and the 13 test-suite fixes are one
-reader's count, and no committed file lists them.
+Find each of the 127 fixes in the [fixes catalogue](fixes.md), with its source, its release, its
+area, its tag and how the rows were found. This study recomputed each count of fixes in this section
+from that table with a script. The 312 edge cases and the 13 test-suite fixes are one reader's
+count, and no committed file lists them.
 
 Read the row of edge cases with 3 cautions:
 
@@ -885,9 +890,9 @@ a different set from the 14 fixes that the reader tagged as rules.
 A rule does not bring its cases with it. Rule 4 exists because a host that died during a model
 request sent the request again on every open (row 76). Rule 10 exists because of 2 fixes: a cache
 that missed with no wrong answer (row 23), and requests that went out with no initial prompt and no
-tool set (row 41). The library's authors found each of the
-[32 cases](#the-127-fixes-sorted-for-one-deployment-by-this-studys-judgment) by running the library,
-and a new harness has to check each one for itself.
+tool set (row 41). The library's authors met each of the
+[32 cases](#the-127-fixes-sorted-for-one-deployment-by-this-studys-judgment) while they built,
+reviewed or ran the library, and a new harness has to check each one for itself.
 
 Under the same assumptions, 45 of the 127 fixes would not apply to nixie. They come with the
 library's wider reach: 3 operating systems, 5 stores, 4 runtimes and its own coding tools.
@@ -968,8 +973,8 @@ Design (b) gains:
 Design (b) costs:
 
 - nixie writes and owns what [section 6](#6-what-design-b-needs-that-nixie-does-not-have) lists: the
-  3 things nixie lacks, the recovery of an open tool round, a step for each model call with commits
-  inside it, and a crash-loop limit.
+  records, the builder, the key for a repeated tool call, the recovery of an open tool round, the
+  commits inside a step for each model call, and a crash-loop limit.
 - nixie checks each of the
   [32 cases](#the-127-fixes-sorted-for-one-deployment-by-this-studys-judgment) for itself.
 - The library's authors did not build their durable harness on the loop package. The library has its
@@ -1019,10 +1024,10 @@ unable to guess the block's ID and close the block early. [checked]
 on every build is an open question of the
 [thin-loop spike](https://linear.app/zgeoff/issue/GEO-2968).
 
-[Section 2.8](#28-building-the-model-input-and-the-prompt-cache) lists what the library's derivation
-does. 2 of its fixes show what a wrong order costs. In row 23 the cache missed, and no answer was
-wrong. In row 41 requests went out with no initial prompt and no tool set, which changed what the
-model received.
+See [section 2.8](#28-building-the-model-input-and-the-prompt-cache) for what the library's
+derivation does. A wrong order cost the library 2 fixes. In row 23 the cache missed, and no answer
+was wrong. In row 41 requests went out with no initial prompt and no tool set, which changed what
+the model received.
 
 ### Identifying a repeated tool call
 
@@ -1150,7 +1155,7 @@ against the design.
 
 One reader read the docs of Restate in depth, and of Temporal and DBOS in brief. The fetch tool
 returned an extract of each page, so a page that seems to leave a thing out may state it in a part
-the extract dropped. Each claim links the page it was read on.
+the extract dropped. Follow the links on each claim to the pages a reader read it on.
 
 ### Where the 3 agree
 
@@ -1239,8 +1244,10 @@ of it.
 
 It differs from all 3 in how a task recovers: the library replays no journal through a task's code.
 A phase runs again from its stored checkpoint, so a task has no determinism rule. The library does
-replay in 2 narrower places. A replay-safe tool reuses the committed result of each nested call it
-made, and code mode replays from its journal. [docs] `docs/spec.md:4123-4128`
+replay in narrower places. A replay-safe tool reuses the committed result of each nested call it
+made. [docs] `docs/spec.md:4123-4128`. Code mode replays from its journal, by one of the 10 written
+rules in
+[section 4](#4-how-much-of-the-librarys-reliability-is-rules-and-how-much-is-handled-cases).
 
 ## 8. Findings that stand whichever design wins
 
@@ -1309,8 +1316,8 @@ Docs that disagree with the code, with the code taken as true:
 2 spikes use the same kill scenarios. The
 [pi-durable spike](https://linear.app/zgeoff/issue/GEO-2967) builds design (a), with the library's
 own file and the guest in a sandbox. The [thin-loop spike](https://linear.app/zgeoff/issue/GEO-2968)
-builds design (b). Each issue holds the open questions of its design, and each open question below
-links its issue.
+builds design (b). Find each design's open questions in its issue, through the link on each one
+here.
 
 ### Both spikes, on the same scenarios
 
@@ -1409,8 +1416,7 @@ This study ran nothing. Every fact comes from reading.
 - The library's 2 live cache tests were read and never run.
 - The rule or case tag on each handled case is one reader's judgment, and the sorting of the 127
   fixes by nixie's deployment is this study's.
-- Some library tests are cited by title only, and their bodies were not read. What a crash below the
-  restart limit does to a compaction's summary request was not read.
+- What a crash below the restart limit does to a compaction's summary request was not read.
 - The library's spec was read in the sections a reader needed, and never in full.
   `docs/suspendable/index.html` was not read.
 - The provider package's adapters other than Anthropic's were searched and not read.
