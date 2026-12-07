@@ -196,19 +196,18 @@ async function writeRegistrationRows(
 ): Promise<RegistrationResult> {
   const caller = write.attempt.caller;
   const input = write.attempt.request.input;
+  const options = context.passkeys.registrations.get(caller.identityID);
 
-  const check = await readRegistrationCheck(
-    context,
-    tx,
-    write.attempt,
-    context.passkeys.registrations.get(caller.identityID),
-  );
+  const check = await readRegistrationCheck(context, tx, write.attempt, options);
 
   if (check.kind === 'answered') {
     return check.result;
   }
 
-  context.passkeys.registrations.delete(caller.identityID);
+  // options that the session asked for during the check belong to another registration
+  if (context.passkeys.registrations.get(caller.identityID) === options) {
+    context.passkeys.registrations.delete(caller.identityID);
+  }
 
   if (check.kind === 'refused') {
     return check.result;

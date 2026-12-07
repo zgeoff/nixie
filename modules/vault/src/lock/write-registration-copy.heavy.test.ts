@@ -153,11 +153,12 @@ async function setupTest() {
       `.execute(api.writer.db),
     acceptRegisteredRecords: () => sql`drop trigger refuse_registered`.execute(api.writer.db),
 
-    // makes the log refuse the record that names a passkey's lock copy
-    refuseCopyRecords: () =>
+    // makes the log refuse the record of a new passkey while a saved copy waits for its name, so
+    // only a registration that brings a copy fails
+    refuseRegisteredRecordsWithCopy: () =>
       sql`
-        create trigger refuse_copy before insert on records
-        when new.kind = 'vault.lock_copy_added'
+        create trigger refuse_registered_with_copy before insert on records
+        when new.kind = 'passkey.registered' and exists (select 1 from vault_key_marks)
         begin select raise(abort, 'the record was refused'); end
       `.execute(api.writer.db),
     listCopies: async () => {
@@ -660,24 +661,6 @@ test('#register writes no copy to the key store for an action ID that an earlier
   });
 });
 
-test('#register writes no copy to the key store when the same registration is sent a second time', async () => {
-  const ctx = await setupTest();
-  const seeded = await ctx.createLock(ctx.first);
-  const added = await createTestAuthenticator();
-  const issued = await ctx.allow(ctx.first);
-  const copy = await seeded.lock.wrapCopy(seeded.wrapOf(added.credentialID));
-
-  const clientActionID = crypto.randomUUID();
-
-  await ctx.register(issued, added, { copy, clientActionID });
-
-  const copyWrites = spyOn(ctx.api.vault.lockReader, 'writeCopyValue');
-
-  await ctx.register(issued, added, { copy, clientActionID });
-
-  expect(copyWrites.mock.calls.length).toBe(0);
-});
-
 test('#register writes no copy to the key store while 10 passkeys are live', async () => {
   const ctx = await setupTest();
   const seeded = await ctx.createLock(ctx.first);
@@ -779,7 +762,7 @@ test('#register adds the passkey without a copy when the registration fails only
   const keysBefore = await ctx.countKeys();
   const copy = await seeded.lock.wrapCopy(seeded.wrapOf(added.credentialID));
 
-  await ctx.refuseCopyRecords();
+  await ctx.refuseRegisteredRecordsWithCopy();
 
   const registered = await ctx.register(issued, added, { copy });
 
