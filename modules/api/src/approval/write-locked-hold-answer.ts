@@ -39,7 +39,12 @@ export async function writeLockedHoldAnswer(
   const opened: { drop: (() => void) | null } = { drop: null };
 
   try {
-    return await withEntryMove(context, answer.prf, (move) =>
+    const request = {
+      prf: answer.prf,
+      readStored: () => readClientAction(context.log.writer.db, answer.clientActionID),
+    };
+
+    return await withEntryMove(context, request, (move) =>
       withWriteTransaction(context.log.writer, async (tx): Promise<LockedHoldAnswerResult> => {
         if (!(await probeLiveIdentity(tx, context, caller.identityID))) {
           return { status: 'unauthorized' };

@@ -64,7 +64,20 @@ async function setupTest() {
 
   const api = await startTestVault(undefined, { writerClock: clock });
 
-  freshTapChecks.add('vault', api.vault.freshTap);
+  // what happens once a tap has opened an entry's key and before the rest of its answer, which a
+  // test sets to move the clock inside the answer's transaction
+  const answer: { afterOpen: () => void } = { afterOpen: () => {} };
+
+  freshTapChecks.add('vault', {
+    ...api.vault.freshTap,
+    open: async (tx, request) => {
+      const refusal = await api.vault.freshTap.open(tx, request);
+
+      answer.afterOpen();
+
+      return refusal;
+    },
+  });
 
   onTestFinished(() => {
     freshTapChecks.clear();
@@ -216,6 +229,7 @@ async function setupTest() {
     api,
     clock,
     attempt,
+    answer,
     runs,
     readAction: (actionID: string) => readTestAction(api.writer, actionID),
     runNext: async () => {
@@ -562,6 +576,57 @@ test('it moves an entry locked for its own passkeys onto the lock key pair when 
     runs: [action.actionID],
     status: 'done',
   });
+});
+
+test('it moves an entry locked for its own passkeys onto the lock key pair when the approval that opened its key reaches the move 2 minutes later', async () => {
+  const ctx = await setupTest();
+
+  const action = await ctx.seed.sealedAction((context, account, credentialID) =>
+    seedLegacyEntry(context, account, [credentialID]),
+  );
+
+  const proposal = await action.holdForAsk(action.version);
+  const tap = await action.tapLegacy({ kind: 'locked_answer', op: 'answer', ...proposal });
+
+  ctx.answer.afterOpen = () => {
+    ctx.clock.advance(120_000);
+  };
+
+  await action.approve(proposal, tap);
+
+  const isSealed = await action.probeSealed();
+
+  expect(isSealed).toBe(true);
+});
+
+test('it returns the stored approval to a replay of an approval that moved an entry, when no key can be reserved', async () => {
+  const ctx = await setupTest();
+
+  const action = await ctx.seed.sealedAction((context, account, credentialID) =>
+    seedLegacyEntry(context, account, [credentialID]),
+  );
+
+  const proposal = await action.holdForAsk(action.version);
+  const tap = await action.tapLegacy({ kind: 'locked_answer', op: 'answer', ...proposal });
+
+  const answer = {
+    ...proposal,
+    choice: 'approve' as const,
+    clientActionID: '0b6f1c52-7d3e-4a55-9c1e-2f8a4d6b9e10',
+    ...tap,
+  };
+
+  const approved = await action.client.approvals.answerProposal(answer);
+
+  // a reservation marks a key ID, so a refused insert fails every reservation after the approval
+  await sql`
+    create trigger refuse_key_mark before insert on vault_key_marks
+    begin select raise(abort, 'no key is marked'); end
+  `.execute(ctx.api.writer.db);
+
+  const replayed = await action.client.approvals.answerProposal(answer);
+
+  expect(replayed).toStrictEqual(approved);
 });
 
 test('it commits no approval, and leaves the entry locked for its own passkeys, when the move onto the lock key pair fails', async () => {

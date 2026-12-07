@@ -47,8 +47,9 @@ function setupTest() {
 
 test('it reserves a key before an answer that brings a PRF output, and settles it once the answer is over', async () => {
   const ctx = setupTest();
+  const request = { prf: { output: 'cHJm' }, readStored: () => Promise.resolve(null) };
 
-  const result = await withEntryMove(ctx.context, { output: 'cHJm' }, () => {
+  const result = await withEntryMove(ctx.context, request, () => {
     ctx.calls.push('answer');
 
     return Promise.resolve('answered');
@@ -62,16 +63,56 @@ test('it reserves a key before an answer that brings a PRF output, and settles i
 
 test('it reserves nothing for an answer that brings no PRF output', async () => {
   const ctx = setupTest();
+  const request = { prf: undefined, readStored: () => Promise.resolve(null) };
 
-  const result = await withEntryMove(ctx.context, undefined, () => Promise.resolve('answered'));
+  const result = await withEntryMove(ctx.context, request, () => Promise.resolve('answered'));
 
   expect({ result, calls: ctx.calls }).toStrictEqual({ result: 'answered', calls: [] });
 });
 
-test('it settles the reservation of an answer that throws, and rethrows', async () => {
+test('it reserves nothing for a replay of a stored answer, and runs it', async () => {
   const ctx = setupTest();
 
-  const failure = await withEntryMove(ctx.context, { output: 'cHJm' }, () => {
+  const request = {
+    prf: { output: 'cHJm' },
+    readStored: () => Promise.resolve({ procedure: 'approvals.answerProposal' }),
+  };
+
+  const result = await withEntryMove(ctx.context, request, () => {
+    ctx.calls.push('answer');
+
+    return Promise.resolve('stored');
+  });
+
+  expect({ result, calls: ctx.calls }).toStrictEqual({ result: 'stored', calls: ['answer'] });
+});
+
+test('it returns the stored answer to a replay when no key can be reserved', async () => {
+  const ctx = setupTest();
+
+  const result = await withEntryMove(
+    {
+      ...ctx.context,
+      readVaultLock: () => ({
+        ...ctx.reader,
+        writeKeyReservation: () => Promise.reject(new Error('the disk is full')),
+      }),
+    },
+    {
+      prf: { output: 'cHJm' },
+      readStored: () => Promise.resolve({ procedure: 'approvals.answerProposal' }),
+    },
+    () => Promise.resolve('stored'),
+  );
+
+  expect(result).toBe('stored');
+});
+
+test('it settles the reservation of an answer that throws, and rethrows', async () => {
+  const ctx = setupTest();
+  const request = { prf: { output: 'cHJm' }, readStored: () => Promise.resolve(null) };
+
+  const failure = await withEntryMove(ctx.context, request, () => {
     throw new Error('the disk is full');
   }).catch((error: unknown) => error);
 
@@ -92,7 +133,7 @@ test('it logs a settle that fails and returns the answer, which has committed by
         settleKeyReservation: () => Promise.reject(new Error('the disk is full')),
       }),
     },
-    { output: 'cHJm' },
+    { prf: { output: 'cHJm' }, readStored: () => Promise.resolve(null) },
     () => Promise.resolve('answered'),
   );
 

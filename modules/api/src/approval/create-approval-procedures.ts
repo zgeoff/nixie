@@ -9,6 +9,7 @@ import type { ProposalParts } from '../proposal/build-proposal-core-deps';
 import { readScreenPicture } from '../proposal/read-screen-picture';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
+import { readClientAction } from '../utils/read-client-action';
 import { dropUnapprovedTap } from './drop-unapproved-tap';
 import { readApprovalItems } from './read-approval-items';
 import { readApprovalProposals } from './read-approval-proposals';
@@ -87,7 +88,12 @@ export function createApprovalProcedures(context: APIContext, parts: ProposalPar
         entryKey: options.input.entryKey,
       });
 
-      const run = await withEntryMove(context, options.input.prf, (move) =>
+      const request = {
+        prf: options.input.prf,
+        readStored: () => readClientAction(context.log.writer.db, options.input.clientActionID),
+      };
+
+      const run = await withEntryMove(context, request, (move) =>
         runApprovalAnswer(context, deps, caller, {
           answer: options.input,
           passkey: gate,

@@ -41,7 +41,12 @@ export async function writeUnknownOutcomeAnswer(
   const opened: { drop: (() => void) | null } = { drop: null };
 
   try {
-    return await withEntryMove(context, answer.prf, (move) =>
+    const request = {
+      prf: answer.prf,
+      readStored: () => readClientAction(context.log.writer.db, answer.clientActionID),
+    };
+
+    return await withEntryMove(context, request, (move) =>
       runUnknownOutcomeAnswer(context, caller, { answer, opened, move }),
     );
   } catch (error) {
