@@ -672,12 +672,13 @@ the guest a fill frame, in the same transaction that checks the group is still t
 approved for. A group that changed since the approval refuses with `UNKNOWN_GROUP` and makes no
 entry. The frame fills the `username` role and every `new_password` field with the one password.
 When the computer never started the call, or the guest refused and says it filled no field, the page
-never saw the password, so the broker removes the entry and keeps the site's cookies. Any other
-outcome keeps the entry, because the page may hold the password and the site may have taken it: a
-refusal after the guest filled a field, a reply that never came, or a browser that threw. The result
-then names the entry, and the entry stays `pending`. The result of a fill that ran is the sign-in's,
-with the entry's `account` and its `state`. The state is `ready` for `signed_in` and `next_step`,
-and `pending` for `filled`, when the page stayed.
+never saw the password, so the broker removes the entry and keeps the site's cookies. The broker
+keeps an entry that the user locked in the meantime, because only a tap forgets a locked entry. Any
+other outcome keeps the entry, because the page may hold the password and the site may have taken
+it: a refusal after the guest filled a field, a reply that never came, or a browser that threw. The
+result then names the entry, and the entry stays `pending`. The result of a fill that ran is the
+sign-in's, with the entry's `account` and its `state`. The state is `ready` for `signed_in` and
+`next_step`, and `pending` for `filled`, when the page stayed.
 
 ### Rotating a password
 
