@@ -32,7 +32,7 @@ A later design can lift each layer of the spike from its files:
   arguments, and never SQL. A frame is a length and a structured-clone body.
 - [`run-host.ts`](run-host.ts) and [`run-guest.ts`](run-guest.ts) are the 2 processes, and
   [`run.ts`](run.ts) starts them, kills one mid-turn and starts it again. The host starts nixie's
-  writer and serves the store from `nixie.db`.
+  writer and serves the store from `nixie.db`. [read]
 
 The guest's turn is one input, one model call that asks for the `note` tool, the tool call, and a
 second model call that answers. The scripted model streams the answer at 40 tokens a second, so the
@@ -96,8 +96,8 @@ store held 1 finished answer, and the host's event rows matched the entries. [me
   and closes itself, and the guest exits. A stale guest therefore stops without a lease to tell it.
   [measured]
 - A host started after a kill claimed the writer again and served the same store. [measured]
-- The runner has no time limit of its own: a guest that never reaches its kill point hangs the run.
-  [read]
+- The runner has no time limit of its own: a guest that stays alive and never reaches its kill point
+  hangs the run. [read]
 
 ## 3. The host writes its own row in the library's transaction
 
@@ -139,10 +139,11 @@ an in-memory store.
 | a tool search for deferred tools    | the package exports `./tool-search`, which this spike did not run                                                                                                                                    | [read]            |
 
 The overflow signal and the limit on model calls are the weakest rows. The library gives an overflow
-no reason of its own, so a guest must tell one from the provider's error text; pi-ai ships a helper
-for that in `utils/overflow`, which this spike did not run. With compaction on, the same error did
-not start a compaction in this probe, where the conversation held one message. A guest would have to
-count model calls itself, as the Codex guest does. [measured] [read]
+no reason of its own, so a guest must tell one from the provider's error text; pi-ai ships the
+helper `isContextOverflow` for that, in `utils/overflow`. The library calls that helper itself: it
+never retries an overflow, and with compaction on it starts a compaction when the conversation has
+entries to cut. This probe's conversation held one message, so no compaction started. A guest would
+have to count model calls itself, as the Codex guest does. [measured] [read]
 
 ## 5. Logins behind a placeholder credential
 
@@ -157,7 +158,8 @@ answers 500, with the key `nixie-broker-placeholder`.
 - The Anthropic request for the catalog's first model also carried a `fallbacks` field and the
   `server-side-fallback-2026-07-01` beta header. The model gateway refuses a body that sets
   `fallbacks`, in `findBodyRefusal`. The same model with an empty `compat.allowedFallbackModels`
-  sent no `fallbacks` field, so a guest must define its models that way. [measured] [read]
+  sent no `fallbacks` field, so a guest must define its models with no fallback models. [measured]
+  [read]
 - The OpenAI provider sent `Authorization: Bearer` with the placeholder to `/responses`. [measured]
 - The `openai-codex` provider, which signs in with a ChatGPT plan, sent no request for an explicit
   key and failed with `Provider is not configured`. It takes its credential from an OAuth store, so

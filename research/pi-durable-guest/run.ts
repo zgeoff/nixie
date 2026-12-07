@@ -113,7 +113,7 @@ async function runScenario(scenario: Scenario): Promise<Outcome> {
     modelCalls: countLines(join(folder, 'model-calls')),
     entriesAtKill,
     entries: describeEntries(records),
-    toolResult: toolResult?.isError === true ? 'error' : 'ok',
+    toolResult: describeToolResult(toolResult),
     answers: records.filter((record) => record.model?.[0]?.stopReason === 'stop').length,
     entryRows: records.length,
     eventRows,
@@ -138,6 +138,14 @@ function readRecords(folder: string): StoredRecord[] {
   db.close();
 
   return records;
+}
+
+function describeToolResult(result: { readonly isError?: boolean } | undefined): string {
+  if (result === undefined) {
+    return 'missing';
+  }
+
+  return result.isError === true ? 'error' : 'ok';
 }
 
 function describeEntries(records: readonly StoredRecord[]): string {
