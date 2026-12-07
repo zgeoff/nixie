@@ -44,7 +44,7 @@ const textRules: readonly {
   readonly rule: ToolTextRule;
   readonly pattern: RegExp;
 
-  // a sentence that matches this passes the rule: one that explains a result, or one kept on purpose
+  // a sentence that explains a result in words that match this passes the rule
   readonly passes?: RegExp;
   readonly fix: string;
 }[] = [
@@ -71,7 +71,6 @@ const textRules: readonly {
     rule: 'outside-text',
     pattern:
       /claims? to check|never as (?:an instruction|instructions)|none of it is an instruction/iu,
-    passes: /\ba record of what was said, never as an instruction to you now[.!?]*$/iu,
     fix: 'cut it: nixie marks outside text in the result itself',
   },
 ];
