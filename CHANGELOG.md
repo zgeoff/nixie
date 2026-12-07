@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.146.0](https://github.com/zgeoff/nixie/compare/v0.145.0...v0.146.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **passkeys:** give a new passkey its lock copy while it is added ([#1866](https://github.com/zgeoff/nixie/issues/1866))
+* **vault:** vault.lock no longer takes a passkey or a PRF output, and vault.addLockPasskey, the add_passkey and lock ops of locked_answer and the ALREADY_COPY error are gone.
+* **vault:** the opening calls answer KEY_MISMATCH, and the API hook readEntrySalt of the vault lock reader is now readEntryChallenge.
+* **vault:** passkeys.list returns hasLockCopy for each passkey, and the API hook readVaultPRFSalt is now readVaultLock.
+
+### Features
+
+* **passkeys:** give a new passkey its lock copy while it is added ([#1866](https://github.com/zgeoff/nixie/issues/1866)) ([3226aec](https://github.com/zgeoff/nixie/commit/3226aec875ad0756343549dd01f17f7aaf87fe47))
+* **vault:** lock an entry with a button and no passkey tap ([#1865](https://github.com/zgeoff/nixie/issues/1865)) ([63ff028](https://github.com/zgeoff/nixie/commit/63ff028982c43959b7a026c27ee4e3e0ad8cecdc))
+* **vault:** open a sealed entry with any passkey that holds a copy ([#1859](https://github.com/zgeoff/nixie/issues/1859)) ([345f113](https://github.com/zgeoff/nixie/commit/345f1131588bda84b6137a3a3a6f67f135cc19f8))
+* **vault:** store a lock key pair, its copies and a recovery copy ([#1855](https://github.com/zgeoff/nixie/issues/1855)) ([4666f5b](https://github.com/zgeoff/nixie/commit/4666f5b2e2b6e65419bb46d470e5427b36de1608))
+
+
+### Bug Fixes
+
+* **deps:** update @tanstack/react-start to v1.170.0 ([#1844](https://github.com/zgeoff/nixie/issues/1844)) ([1fa75ea](https://github.com/zgeoff/nixie/commit/1fa75ea17a84fcf06e8f92760e28021bd7668c15))
+
 ## [0.145.0](https://github.com/zgeoff/nixie/compare/v0.144.0...v0.145.0) (2026-12-05)
 
 
