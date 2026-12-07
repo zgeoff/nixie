@@ -2,11 +2,14 @@
 
 - **Status:** draft
 
-Today you choose the passkeys for each locked entry, and nixie never says which ones can open it.
-This design gives the vault one lock key, and gives each of your passkeys one copy of it. A tap from
-any passkey with a copy locks, opens or unlocks any locked entry. A passkey gets its copy while you
-add it, in the 2 prompts that adding a passkey already takes. Your browser unwraps the lock key, so
-the server still sees only the key of the one entry a tap opens.
+Today a lock takes a passkey tap, and only the passkeys you chose for an entry open it. In this
+design, locking an entry is a button with no tap. A passkey comes up only when you open a locked
+entry: to reveal it, unlock it, change its secret or approve a call on it. Any of your passkeys
+opens any locked entry.
+
+The vault gets one key pair. The server holds the public key and seals each new lock to it. Each
+passkey holds a copy of the private key, which only that passkey's tap opens, and only in your
+browser. The server still sees only the key of the one entry a tap opens.
 
 The owner reads this design to sign it off, and a builder reads it to build
 [GEO-2959](https://linear.app/zgeoff/issue/GEO-2959). Read
@@ -17,29 +20,59 @@ design changes only what it names.
 
 ```mermaid
 flowchart LR
-  challenge["passkeys.challenge"] -->|"vault salt, wrapped copies, wrapped entry key"| browser
-  tap["passkey tap, PRF on the vault salt"] --> browser["web client"]
-  browser -->|"unwraps its copy, then the entry key"| entryKey["entry key"]
-  entryKey -->|"sent with the tap"| server["vault call"]
-  server --> secret["sealed secret"]
+  lockButton["vault.lock, no tap"] --> server["server"]
+  server -->|"seals a new entry key to the public key"| sealed["sealed entry key"]
+  challenge["passkeys.challenge"] -->|"vault salt, private key copies, sealed entry key"| browser["web client"]
+  sealed --> challenge
+  tap["passkey tap, PRF on the vault salt"] --> browser
+  browser -->|"opens its copy, then the entry key"| open["vault call with the entry key"]
+  open --> secret["sealed secret"]
 ```
 
 ## Terms
 
-- The **vault lock key** is one AES-256-GCM key for the whole vault. Only the web client holds it
-  unwrapped.
-- A **lock copy** is the vault lock key wrapped for one passkey, under a key derived from that
+- The **lock key pair** is one public and private key pair for the whole vault. The server holds the
+  **lock public key**. Only the web client holds the **lock private key** unwrapped.
+- A **lock copy** is the lock private key wrapped for one passkey, under a key derived from that
   passkey's PRF output.
 - The **vault salt** is one random 32-byte value per vault, the PRF input for every lock copy.
 - An **entry key** is the AES-256-GCM key that seals one locked entry's secret, as today's secret
-  key does.
-- A **legacy wrapper** is an entry key wrapped for one passkey under the entry's own salt, as built
-  before this design.
+  key does. The server stores it only sealed to the lock public key.
+- A **legacy entry** is an entry locked before this design, whose entry key is wrapped for each of
+  its passkeys under the entry's own salt.
 
 ## Contracts
 
-The challenge for a locked op carries what the web client needs to unwrap the entry key. Every field
-in it is ciphertext or a salt, so the server sends it before the tap:
+A lock takes no passkey and no tap. The server makes the entry key, seals the secret under it, seals
+the entry key to the lock public key, and drops the entry key:
+
+```ts
+await client.vault.lock({ account });
+// → { backup } as today, or { error: 'NO_LOCK_KEY' } while the vault has no lock key pair
+```
+
+The first lock in a vault makes the lock key pair, which takes 1 tap, once. On `NO_LOCK_KEY` the web
+client asks for a tap from any passkey, makes the key pair, and sends the public key with that
+passkey's copy. It then calls `vault.lock` again:
+
+```ts
+const challenge = await client.passkeys.challenge({
+  for: { kind: 'locked_answer', op: 'set_up' },
+});
+// → { options, prfSalt: 'q1Vf…', lock: { publicKey: null, copies: [] } }
+
+await client.vault.setUpPasskey({
+  passkey, // the tap; the server stores the copy for the passkey that answered
+  copy: 'Vx0…', // the lock private key wrapped for that passkey by the web client
+  publicKey: 'MIIB…', // only on the call that makes the lock key pair
+});
+// → {}; a second setup of a passkey replaces its copy, or { error: 'LAST_COPY' } when that
+//   copy is the vault's only one
+```
+
+The challenge for a call that opens a locked entry carries what the web client needs to open the
+entry key. Every field in it is ciphertext, a salt or a public key, so the server sends it before
+the tap:
 
 ```ts
 const challenge = await client.passkeys.challenge({
@@ -49,53 +82,46 @@ const challenge = await client.passkeys.challenge({
 //     options,
 //     prfSalt: 'q1Vf…', // …existing field: now the vault salt
 //     lock: {
+//       publicKey: 'MIIB…',
 //       copies: [{ credentialID: 'cr_9a', wrapped: 'Zk3…' }], // every live passkey's lock copy
-//       entryKey: 'Hd8…', // the entry key wrapped under the vault lock key; null for a lock op
-//       legacy: { salt: '7Qx…', wrappers: [{ credentialID: 'cr_4d', wrapped: 'p0L…' }] }, // or null
+//       entryKey: 'Hd8…', // the entry key sealed to the lock public key
 //     },
 //   }
 ```
 
-Each locked call sends the entry key in place of the PRF output:
+Each call that opens a locked entry sends the entry key in place of the PRF output:
 
 ```ts
 await client.vault.reveal({ account, passkey, entryKey: 'kR2…' });
 await client.vault.unlock({ account, passkey, entryKey: 'kR2…' });
 // …the same for vault.update, approvals.answerProposal, approvals.answerLockedHold and
 //   approvals.answerUnknownOutcome: `entryKey` replaces `prf`
-await client.vault.lock({ account, passkey, entryKey: 'nE7…', wrappedEntryKey: 'Wq1…' });
-// lock: the web client makes a new entry key and wraps it under the vault lock key
 ```
 
 ```ts
 // vault module
-interface LockedCall {
-  // …existing account and passkey; `prf` goes
-  entryKey: string; // the entry key's 32 raw bytes, base64url
-  // the entry key wrapped under the vault lock key: always on vault.lock, and on any other
-  // locked call that moves a legacy entry
-  wrappedEntryKey?: string;
-  // the tapping passkey's lock copy, only on a call that makes the vault lock key
-  copy?: string;
+interface OpeningCall {
+  // …existing account and passkey; `prf` stays only for a legacy entry
+  entryKey?: string; // the entry key's 32 raw bytes, base64url
 }
 
-const lockedErrors = {
-  // …existing NO_PRF, kept for the web client's message; PRF_MISMATCH goes
-  // …existing NO_COPY, kept for a legacy entry whose tapping passkey holds no legacy wrapper
+const lockErrors = {
+  // …existing errors; NO_PRF, PRF_MISMATCH and NO_COPY stay for a legacy entry
+  NO_LOCK_KEY: { message: 'The vault has no lock key pair yet', status: 409 },
+  LOCK_KEY_EXISTS: { message: 'The vault has a lock key pair already', status: 409 },
   KEY_MISMATCH: { message: 'This key does not open the entry', status: 403 },
-  LOCK_KEY_EXISTS: { message: 'The vault has a lock key already', status: 409 },
-  NOT_SET_UP: { message: 'This passkey is not set up for locked entries', status: 403 },
+  LAST_COPY: { message: 'This copy is the only one that opens the vault', status: 409 },
 };
 ```
 
-Adding a passkey gives it a lock copy in the same 2 prompts. The tap that allows the new passkey
-opens the vault lock key in the web client, and the prompt that makes the passkey returns its PRF
-output:
+Adding a passkey gives it a lock copy in the 2 prompts that adding a passkey already takes. The tap
+that allows the new passkey opens the lock private key in the web client, and the prompt that makes
+the passkey returns its PRF output:
 
 ```ts
 const challenge = await client.passkeys.challenge({ for: { kind: 'register' } });
-// → { options, prfSalt: 'q1Vf…', lock: { copies: […], entryKey: null, legacy: null } }
-//   `prfSalt` and `lock` are present when the vault has a lock copy
+// → { options, prfSalt: 'q1Vf…', lock: { publicKey: 'MIIB…', copies: […] } }
+//   `prfSalt` and `lock` are present when the vault has a lock key pair
 
 const issued = await client.passkeys.registrationOptions({ passkey });
 // → { options, prfSalt: 'q1Vf…' } // the web client asks the new passkey for PRF output on it
@@ -103,21 +129,8 @@ const issued = await client.passkeys.registrationOptions({ passkey });
 await client.passkeys.register({
   clientActionID,
   response,
-  copy: 'Vx0…', // the vault lock key wrapped for the new passkey; absent when the web client has none
+  copy: 'Vx0…', // the lock private key wrapped for the new passkey; absent when the web client has none
 });
-```
-
-A passkey that left registration without a copy gets one from `vault.setUpPasskey`. The challenge is
-`{ kind: 'locked_answer', op: 'set_up', credentialID }`, and it lists only that credential in
-`allowCredentials`:
-
-```ts
-await client.vault.setUpPasskey({
-  credentialID: 'cr_7e', // the passkey to set up
-  passkey, // tap from cr_7e
-  copy: 'Vx0…', // the vault lock key wrapped for cr_7e by the web client
-});
-// → {}; a second setup replaces cr_7e's copy
 ```
 
 A forget of a locked entry takes a fresh tap bound to that entry. The challenge is
@@ -138,133 +151,149 @@ interface ListedPasskey {
 }
 ```
 
-`vault.addLockPasskey`, its `add_passkey` op and `ALREADY_COPY` go. Events record the vault salt and
-each lock copy, and the projections hold them in these tables. The key store holds the wrapped bytes
-under each `key_id`:
+`vault.addLockPasskey`, its `add_passkey` op and `ALREADY_COPY` go, and so does the `lock` op of
+`locked_answer`. Events record the vault salt, the lock public key and each lock copy, and the
+projections hold them in these tables. The key store holds the wrapped bytes under each `key_id`:
 
 ```text
 vault_lock          one row per vault, from the event that makes the salt
   salt              blob     the vault salt, 32 random bytes
+  public_key        blob     the lock public key; null until the first setup
 vault_lock_copies   one row per passkey with a copy, from the copy's added and removed events
   credential_id     text     the passkey's credential, unique
-  key_id            text     random key store ID of the wrapped vault lock key
+  key_id            text     random key store ID of the wrapped lock private key
 vault entry         …existing fields
-  entry_key_id      text     random key store ID of the entry key wrapped under the vault lock key;
-                             null for an unlocked entry or one with legacy wrappers only
+  entry_key_id      text     random key store ID of the entry key sealed to the lock public key;
+                             null for an unlocked entry or a legacy entry
 ```
 
 ## Constraints
 
 The server:
 
+- Takes `vault.lock` from a signed-in session, with no passkey and no open passkey window.
+- Seals an entry key to the lock public key only while a live passkey holds a lock copy, checked in
+  the same transaction. `vault.lock` refuses `NO_LOCK_KEY` otherwise.
+- Never receives the lock private key or a PRF output on the vault salt.
 - Makes the vault salt in a write transaction the first time a challenge or `registrationOptions`
   returns it, and never changes it.
-- Checks the passkey assertion and its binding as it does today. On an approval answer it then
-  checks `ENTRY_CHANGED` as today, and then refuses `KEY_MISMATCH` when the entry key fails to open
-  the sealed secret. It changes nothing on any refusal.
+- Stores a `publicKey` only when the vault has none, with the copy, in the call's own transaction.
+  It refuses `LOCK_KEY_EXISTS` otherwise and changes nothing, and the web client fetches a new
+  challenge.
+- Stores the `copy` of `vault.setUpPasskey` for the credential whose assertion answered a `set_up`
+  challenge, and the `copy` of `passkeys.register` with the new passkey, in the registration's own
+  transaction.
+- Checks the passkey assertion and its binding on each opening call as it does today. On an approval
+  answer it then checks `ENTRY_CHANGED` as today. It then refuses `KEY_MISMATCH` when the entry key
+  fails to open the sealed secret, or when the call's key field does not fit the entry: `prf` for an
+  entry sealed to the lock public key, `entryKey` for a legacy entry, both, or neither. It changes
+  nothing in the vault on any refusal.
+- Stores a `copy` only while the lock public key is the one that the copy's challenge returned.
+  Otherwise `vault.setUpPasskey` refuses `LOCK_KEY_EXISTS`, and `passkeys.register` adds the passkey
+  without a copy.
+- Refuses `LAST_COPY` for a `vault.setUpPasskey` that replaces the vault's only lock copy, because
+  nothing could repair a replacement that fails to open.
+- Raises the oldest reader in the migration that adds these tables, as every declared break does, so
+  an older release refuses to start on the database.
 - Holds an approved action's entry key in memory only, for one attempt and at most 2 minutes, as
   today.
-- Stores the `copy` of a locked call only when the vault has no lock copy, in the call's own
-  transaction. It refuses `LOCK_KEY_EXISTS` when a copy appeared since the challenge, and the web
-  client fetches a new challenge and asks for a new tap.
-- Stores the `copy` of `passkeys.register` with the new passkey, in the registration's own
-  transaction.
-- Refuses `NOT_SET_UP` for a tap from a passkey with no copy, in a vault that has copies, except on
-  a legacy entry, which still opens through its legacy wrapper.
-- Refuses `vault.setUpPasskey` unless the assertion comes from the credential it names and answers a
-  `set_up` challenge for that credential.
-- Destroys the old key store rows of an unlock, a forget, a legacy move, a replaced copy and a
-  revoked copy through the [backup marks](../../architecture/connectors/vault.md#locked-entries)
+- Destroys the old key store rows of a lock, an unlock, a forget, a legacy move, a replaced copy and
+  a revoked copy through the [backup marks](../../architecture/connectors/vault.md#locked-entries)
   that today's lock and unlock use.
 
 The web client:
 
+- Never stores the lock private key or a PRF output. It holds the lock private key within one call,
+  or from the tap that allows a new passkey until that registration ends.
 - Derives a copy's wrapping key with HKDF-SHA256 from the PRF output and the vault salt.
-- Never stores the vault lock key or a PRF output. It holds the vault lock key within one call, or
-  from the tap that allows a new passkey until that registration ends.
-- Unwraps each `copy` and `wrappedEntryKey` it built and compares the result before it sends them,
-  so it never stores a value that fails to open.
-- Makes the vault lock key and sends `copy` on the first locked call in a vault with no copy.
+- Before it sends a `copy`, unwraps it and checks that the private key opens a value sealed to the
+  lock public key, so it never stores a copy that fails to open.
 - While it adds a passkey, asks for PRF output on the vault salt in both prompts. When the new
   passkey returns none at creation, it registers the passkey without a copy, asks that passkey for
   one more tap, and calls `vault.setUpPasskey`.
-- Offers setup on `NOT_SET_UP`: one tap from a passkey with a copy, which it uses only to unwrap the
-  vault lock key, then the tap that `vault.setUpPasskey` sends.
-- Names the passkeys with `hasLockCopy` in every `NO_PRF` and `NOT_SET_UP` message, with a link to
-  the passkeys page.
+- When the tapped passkey has no copy in the challenge, says so without calling the server. The
+  message names the passkeys with `hasLockCopy` and offers setup: one tap from a passkey with a
+  copy, which the web client uses only to open the lock private key, then the tap that
+  `vault.setUpPasskey` sends.
 
 Legacy entries:
 
-- A tap on an entry with legacy wrappers asks for PRF output on both salts, `first` on the vault
-  salt and `second` on the entry salt. The web client opens the legacy wrapper and sends the wrapped
-  entry key, with `copy` when the vault has no lock key yet. The server stores it and removes the
-  legacy wrappers in the call's own transaction.
-- A legacy entry tapped by a passkey with no lock copy, in a vault that has copies, opens through
-  its legacy wrapper and stays legacy.
+- A legacy entry keeps today's calls, with `prf` on the entry's own salt, and today's errors.
+- When a call opens a legacy entry, the vault has a lock key pair and the tapping passkey has a lock
+  copy, the server seals the entry key to the lock public key and removes the legacy wrappers, in
+  the call's own transaction. The move keeps the entry's version, so an approval that moves an entry
+  still matches it. Otherwise the entry stays legacy, and an unlock moves nothing.
+- The challenge for a legacy entry is today's challenge, with the entry's salt as `prfSalt` and no
+  `lock` field.
 
 Revoking a passkey, from the web client or the host:
 
-- Destroys its copy, and keeps the vault lock key.
+- Destroys its copy, and keeps the lock key pair while another passkey holds a copy.
+- Removes the lock public key with the vault's last copy, so the next lock makes a new lock key
+  pair.
 - Refuses with today's `PASSKEY_NEEDED` while the passkey holds the vault's last copy and an entry
-  that isn't forgotten is locked under the vault lock key. With no such entry, the revoke goes
-  ahead.
+  that isn't forgotten is sealed to the lock public key. With no such entry, the revoke goes ahead.
 - Keeps today's per-entry refusal for a passkey that holds the last legacy wrapper of an entry.
-- Keeps both refusals while the vault is off.
+- While the vault is off, refuses for any passkey that holds a lock copy or a legacy wrapper of an
+  entry that isn't forgotten, as today's guard does for a wrapper, because nothing runs then that
+  could destroy a copy's key.
 
 ## Designer's calls and assumptions
 
-- **The web client unwraps the vault lock key, and the server never sees it.** A server that sees
-  the vault lock key during a tap could read every locked entry, where today a tap gives it one
-  entry's key. Unwrapping on the server would need less client code.
-- **Each entry keeps its own key, wrapped under the vault lock key.** The server then needs only
-  that one key for a call, and unlocking one entry touches no other.
+- **A lock takes no tap.** Locking only takes access away, and a tap puts it back. A tap on every
+  lock would ask you to prove who you are in order to protect something.
+- **The first lock takes 1 tap, once.** Only a tap can make a lock copy, and a key pair with no copy
+  could never be opened. A server that made the key pair alone would see the private key.
+- **The server seals, and only the web client opens.** The server reads the secret of an unlocked
+  entry already, so sealing it adds nothing the server can see. A server that saw the lock private
+  key during a tap could read every locked entry, where today a tap gives it one entry's key.
+- **Each entry keeps its own key, sealed to the lock public key.** The server then needs only that
+  one key for a call, and unlocking one entry touches no other.
 - **Adding a passkey sets it up.** A passkey that can approve every other call in nixie gets vault
-  access without a choice of yours. A separate setup step after each registration would ask for 2
-  more taps and a decision.
-- **The server checks no second passkey before it stores a copy.** Only a client that holds the
-  vault lock key can build a copy that opens, so a tap from a passkey with a copy would prove
-  nothing more to the server. `vault.setUpPasskey` replaces a copy, so a passkey whose copy fails to
-  open is set up again.
-- **A revoke keeps the vault lock key.** A new key on each revoke would leave every other passkey
-  without a copy until you set each one up again.
+  access without a choice of yours.
+- **The server checks no second passkey before it stores a copy.** Only a client that holds the lock
+  private key can build a copy that opens. `vault.setUpPasskey` replaces a copy, so a passkey whose
+  copy fails to open is set up again.
+- **A revoke keeps the lock key pair.** A new key pair on each revoke would leave every other
+  passkey without a copy until you set each one up again.
 - **A forget of a locked entry takes a fresh tap.** An erased secret can't be brought back, and a
   forget in an open passkey window shows you no prompt.
-- **`hasLockCopy` replaces a richer lock state.** The server never sees a PRF output, so it cannot
-  tell a passkey with no PRF from one that was never set up.
-- **Legacy entries move on their next tap.** No migration can move them ahead of time, because only
-  a tap opens a legacy wrapper.
+- **A legacy entry moves only when the tapping passkey has a copy.** A move takes the entry away
+  from every passkey without a copy, and the passkey that opened it a moment ago must still open it.
 - **The contract change ships as a declared break.** The web client and the server change together
   in one release, as [Past a declared break](../../runbooks/upgrades.md#past-a-declared-break)
   describes.
+- **Assumes WebCrypto alone covers the key pair.** RSA-OAEP, ECDH on P-256, HKDF and AES-GCM are in
+  the Web Cryptography API, and Bun 1.4.3 runs each of them. Before building, the builder runs the
+  chosen scheme in Chrome, Safari and Firefox. The design adds no dependency.
 - **Assumes a passkey returns PRF output when it is created.** The WebAuthn PRF extension lets a
   registration carry `eval`, and an authenticator may answer with `enabled` alone. Before building
   the add flow, the builder creates a passkey in Chrome with `prf.eval.first` and checks
   `prf.results.first`. When it is absent, the web client asks the new passkey for one more tap, as
   the constraints say.
-- **Assumes a passkey returns PRF output for both `first` and `second` in one assertion.** The
-  WebAuthn PRF extension defines both inputs. Before building the legacy move, the builder taps a
-  passkey with both salts in Chrome and checks `prf.results.second`. When it is absent, the move
-  takes 2 taps, one per salt.
 
 ## Accepted risks
 
+- **Someone with a stolen session can lock your entries.** Each locked entry asks you for a tap the
+  next time nixie uses it, so you notice, and 1 tap unlocks it.
 - **A passkey without a copy can't open locked entries until you set it up.** This reaches you for a
-  passkey you added with a host code, a passkey that was live before the vault's first lock, and a
-  passkey you allowed with one that had no copy. You see `NOT_SET_UP` with the names of the passkeys
-  that work, and the setup it offers takes 2 taps.
+  passkey you added with a host code, a passkey that was live before the vault's first lock, a
+  passkey you allowed with one that had no copy, a passkey whose extra tap you cancelled, and a
+  passkey you were adding while the lock key pair changed. The web client names the passkeys that
+  work, and the setup it offers takes 2 taps. A passkey that returns no PRF output never opens a
+  locked entry, and the web client says so.
+- **A legacy entry opens only with the passkeys it was locked for, until one of them that has a copy
+  opens it.** A tap from any other passkey shows today's `NO_COPY` message.
 - **A revoked passkey's copy can survive in an old key store backup.** Someone who holds that
-  backup, its recovery key and the revoked passkey together can open the vault lock key, and with it
-  each entry key they also hold. You know the passkey is lost when you revoke it, and you put it
-  right by changing the secrets of your locked entries.
-- **An older release that starts on the migrated database can't open a locked entry.** You see each
-  locked call fail, and the upgrade to the release with this design puts it right.
-- **A wrapped key that the server returns for the wrong passkey or entry fails to open.** You see
-  `KEY_MISMATCH` or a failed unwrap, and nothing is stored or revealed.
+  backup, its recovery key and the revoked passkey together can open the lock private key, and with
+  it each entry key they also hold. You know the passkey is lost when you revoke it, and you put it
+  right by changing each locked entry's password at its site.
 
 ## Builder decides
 
 - The names of the tables, events and indexes, and the migration number.
-- The wire format of a wrapped value, the HKDF info string and the associated data of each wrap.
+- The key pair's algorithm and size, the wire format of each wrapped and sealed value, the HKDF info
+  string, and what each wrap binds.
 - How the passkeys page shows `hasLockCopy`, and the wording of each message.
 - Whether the first tap of a later setup answers a challenge of its own or shares one.
 
@@ -280,6 +309,6 @@ Revoking a passkey, from the web client or the host:
 
 ## Open questions
 
-- **For the owner: should the vault offer a recovery code that opens the vault lock key?** Losing
+- **For the owner: should the vault offer a recovery code that opens the lock private key?** Losing
   every passkey with a copy strands every locked entry, and you can't always save a lost secret
   again. Until then, there is none. [GEO-2959](https://linear.app/zgeoff/issue/GEO-2959)
