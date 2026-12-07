@@ -279,10 +279,7 @@ forget then waits only for a fill that already runs.
 `account.add_origin` and a group change on a locked entry read no secret, so the rules and the
 passkey window cover them as on any entry. The guard dots out a locked secret, and the proxy's URL
 scan refuses it, only while a running attempt holds its key open. Before the attempt opens the key
-and after the attempt ends, nixie holds no copy of the secret to look for. An attempt that still
-runs when its key's time is up reads no key from then on, and the guard opens nothing with that key
-either. Until that attempt ends, the guard keeps looking for each secret the attempt opened or
-sealed with the key before then, from a copy the server holds in memory for that attempt alone.
+and after the key drops, nixie holds no copy of the secret to look for.
 
 ### Revoking a passkey
 
