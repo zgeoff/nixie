@@ -7,7 +7,6 @@ import {
   requireCaller,
   throwAdminRefusal,
 } from '@heynixie/api';
-// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { ORPCError } from '@orpc/server';
 import invariant from 'tiny-invariant';
 import type { VaultService } from '../vault-service';
