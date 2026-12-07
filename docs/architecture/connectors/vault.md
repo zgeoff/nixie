@@ -198,7 +198,8 @@ secret key encrypted under a key that HKDF-SHA256 derives from the passkey's PRF
 salt and the entry's ID. Each ciphertext binds the entry, and a wrapper also binds its credential,
 so a copy moved to another entry or passkey fails to open. Every wrapper of an entry holds the same
 salt, which is also the PRF input that `passkeys.challenge` returns as `prfSalt` for a
-`locked_answer` check on that entry.
+`locked_answer` check on that entry. For an entry with no wrapper that is not sealed, the challenge
+carries a salt that an HMAC under the vault's binding key makes from the entry's account.
 
 ### The checks
 

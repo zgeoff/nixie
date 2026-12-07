@@ -613,6 +613,56 @@ test('it shows no recovery code, and says to make a new one, when the vault hold
   });
 });
 
+test('it shows no recovery code, and says to make a new one, when the read that confirms the stored recovery copy fails', async () => {
+  const ctx = await setupTest();
+
+  registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  // the setup's reply is lost, and so is every challenge that the page asks for after it
+  network.use(
+    http.post('https://nixie.test/rpc/vault/setUpPasskey', () => {
+      network.use(
+        http.post('https://nixie.test/rpc/passkeys/challenge', () => HttpResponse.error()),
+      );
+
+      return HttpResponse.error();
+    }),
+  );
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    alert: alert.textContent,
+    code: rendered.queryByLabelText('Recovery code'),
+    isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+  }).toStrictEqual({
+    alert:
+      'This page could not confirm that the vault kept the recovery code it made, so it shows you none. Make a new recovery code on the Passkeys page.',
+    code: null,
+    isLocked: [false],
+  });
+});
+
 test('it asks a tap to forget a locked entry while the passkey window is open', async () => {
   const ctx = await setupTest();
 
