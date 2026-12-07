@@ -412,6 +412,10 @@ each poll event, in batch order. Step 4 runs once, after the last event.
 - The triggers module holds `events.wait`, the filter match and `trigger_polled`. The tasks module
   holds the event waits and their table.
 - The design adds no config key. The 5 minutes, the 7 days and the 20 waits are constants.
+- The `google` section of the deployment config switches the calendar polls, as
+  [decision 0057](../../decisions/0057-every-optional-feature-has-a-switch.md) sets. With no
+  `google` section, no connector declares a poll, so the server app builds no poll source and
+  registers no `events.wait` tool.
 
 ### A rollback
 
