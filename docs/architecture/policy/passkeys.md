@@ -181,7 +181,8 @@ and lapses after the code lifetime, and a second code replaces the first.
   `Passkey` when it has none.
 
 A synced passkey and a passkey on one device are both accepted, and `passkeys.list` shows which from
-the BE flag.
+the BE flag. It also returns `hasLockCopy`, which says whether the passkey holds a copy of
+[the vault's lock key pair](../connectors/vault.md#the-lock-key-pair).
 
 ## Revoking
 

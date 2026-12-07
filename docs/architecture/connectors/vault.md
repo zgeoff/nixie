@@ -41,6 +41,8 @@ a write is about to remove:
 | `vault_entries`   | one row per entry: its IDs, kind, group, origins, username, version, state, removal counter, whether the assistant owns it |
 | `vault_key_marks` | the key IDs that a write made or is about to remove                                                                        |
 
+Two more projections hold [the lock key pair](#the-lock-key-pair).
+
 The label and the password each get a random key ID, and the entry's record names only the two key
 IDs. The key store holds each value itself: the server packs the value with its key ID and its
 column, wraps the bytes with the deployment key, and saves them under the key ID. A value copied
@@ -77,20 +79,22 @@ letters, digits and hyphens, unique among live groups. Each group has a short ID
 The calls are on the `vault` router of the API contract, and a signed-in client's full session makes
 them.
 
-| Call                      | Does                                                           | Passkey check   |
-| ------------------------- | -------------------------------------------------------------- | --------------- |
-| `vault.add`               | adds a password or card entry and returns its `account`        | `vault_write`   |
-| `vault.update`            | changes an entry's group, its password or a card's budget      | `vault_write`   |
-| `vault.forget`            | forgets an entry through the erasure runner                    | `vault_write`   |
-| `vault.list`              | lists each entry with its label, group and state               | none            |
-| `vault.reveal`            | returns a password or a card's secret, writes `vault.revealed` | `locked_answer` |
-| `vault.lock`              | locks an entry behind the answering passkey                    | `locked_answer` |
-| `vault.addLockPasskey`    | gives a second passkey a copy of a locked entry's key          | `locked_answer` |
-| `vault.unlock`            | takes the lock off an entry                                    | `locked_answer` |
-| `vault.groups.list`       | lists the groups with their entry counts                       | none            |
-| `vault.groups.add`        | adds a group                                                   | `vault_write`   |
-| `vault.groups.remove`     | removes an empty group that is not the default                 | `vault_write`   |
-| `vault.groups.setDefault` | makes a group the default                                      | `vault_write`   |
+| Call                        | Does                                                           | Passkey check   |
+| --------------------------- | -------------------------------------------------------------- | --------------- |
+| `vault.add`                 | adds a password or card entry and returns its `account`        | `vault_write`   |
+| `vault.update`              | changes an entry's group, its password or a card's budget      | `vault_write`   |
+| `vault.forget`              | forgets an entry through the erasure runner                    | `vault_write`   |
+| `vault.list`                | lists each entry with its label, group and state               | none            |
+| `vault.reveal`              | returns a password or a card's secret, writes `vault.revealed` | `locked_answer` |
+| `vault.lock`                | locks an entry behind the answering passkey                    | `locked_answer` |
+| `vault.addLockPasskey`      | gives a second passkey a copy of a locked entry's key          | `locked_answer` |
+| `vault.unlock`              | takes the lock off an entry                                    | `locked_answer` |
+| `vault.setUpPasskey`        | stores a passkey's copy of the lock private key                | `locked_answer` |
+| `vault.replaceRecoveryCode` | replaces the recovery copy of the lock private key             | `locked_answer` |
+| `vault.groups.list`         | lists the groups with their entry counts                       | none            |
+| `vault.groups.add`          | adds a group                                                   | `vault_write`   |
+| `vault.groups.remove`       | removes an empty group that is not the default                 | `vault_write`   |
+| `vault.groups.setDefault`   | makes a group the default                                      | `vault_write`   |
 
 A forgotten entry lists with no label, and `vault.reveal` returns `[secret removed]` for it.
 
@@ -191,7 +195,8 @@ binding key makes from its account.
 hash, and for `resume` the action, and never the PRF output, so the request that carries the
 assertion and its output answers the challenge with no loop. An `update` check names its fields, and
 the server binds the tap to the keyed digest of them, as a `vault_write` check does, so no new
-password sits in a challenge or in the record of a used tap.
+password sits in a challenge or in the record of a used tap. The ops `set_up` and `recovery_code`
+name no entry, as [the lock key pair](#the-lock-key-pair) says.
 
 The web client asks for the PRF extension with the salt on a `locked_answer` check, and sends
 `prf: { credentialID, output }` from the same assertion beside the passkey. It drops the output once
@@ -305,6 +310,90 @@ no longer locked, so a reveal of it returns `[secret removed]`.
 Each unlocked entry has a Lock button, and each locked entry has a Locked mark, an Unlock button and
 a button that adds a passkey. Reveal and a new password on a locked entry ask the passkey for its
 PRF output in the same tap.
+
+## The lock key pair
+
+The vault holds one RSA-OAEP key pair of 3072 bits, which the web client makes. The server stores
+the public key and never sees the private key. It stores the private key only as the web client
+wrapped it: one copy for each passkey that was set up, which only that passkey's PRF output opens,
+and one recovery copy, which only the recovery code opens. No call seals an entry to the public key
+yet, and the [vault lock key issue](https://linear.app/zgeoff/issue/GEO-2959) tracks that work.
+
+| Table               | Holds                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `vault_lock`        | one row: the vault salt, the public key and the key store ID of the recovery copy         |
+| `vault_lock_copies` | one row per passkey that holds a copy: its credential ID and the key store ID of its copy |
+| `vault_entries`     | `entry_key_id`, the key store ID of an entry key sealed to the public key, or null        |
+
+Both tables are projections of `vault.*` records, and a record names only key store IDs. Each
+wrapped value is a key store row, wrapped again under the deployment key, so no record, projection
+row or log line holds one. The server checks only a wrapped value's size and alphabet, and that the
+public key imports as an RSA-OAEP key of 3072 bits.
+
+### The challenge
+
+`passkeys.challenge` takes `{ kind: 'locked_answer', op: 'set_up' }` and the same with
+`op: 'recovery_code'`. It refuses `NO_PASSKEY` while no passkey is live, and `FEATURE_OFF` while the
+vault is off. Its reply carries:
+
+- `prfSalt`, the vault salt. The first such challenge makes the salt, 32 random bytes, and nothing
+  changes it afterwards.
+- `lock.publicKey`, or null while the vault has no key pair.
+- `lock.copies`, the wrapped copy of each live passkey that holds one, with its credential ID.
+- `lock.recoveryCopy`, only for `set_up`. The web client needs it to check a typed recovery code,
+  and a new recovery code needs only a passkey's copy.
+
+Each value is ciphertext or a public key, so it travels before the tap. The server reads all of them
+in one transaction and binds the challenge to that state: to a digest of the public key, and for
+`recovery_code` to the key store ID of the recovery copy as well. A client never supplies either
+bound value. The call that answers the challenge reads them from the pending challenge, and builds
+the kind and the op of the binding it checks itself, so a tap on any other challenge fails the check
+with the reason `binding`.
+
+### The calls
+
+`vault.setUpPasskey` takes a tap on a `set_up` challenge and that passkey's `copy`. The copy is
+stored for the credential that answered, whatever the client says.
+
+- The first setup also carries `publicKey` and `recoveryCopy`. The contract refuses one without the
+  other.
+- It refuses `LOCK_KEY_EXISTS` when the vault's public key is not the one its challenge returned.
+  That covers a second first setup, 2 first setups that race, and a copy made for a key pair that a
+  revoke has since removed or a new setup has replaced.
+- It refuses `NO_LOCK_KEY` for a copy with no public key while the vault has no key pair.
+- It refuses `LAST_COPY` when the passkey holds the only live copy. A passkey that holds one of
+  several copies replaces its own, and the old copy's key is destroyed.
+
+`vault.replaceRecoveryCode` takes a tap on a `recovery_code` challenge and the new `recoveryCopy`.
+It refuses `NO_LOCK_KEY` while the vault has no key pair, and `NO_COPY` for a passkey that holds no
+copy, because only a passkey that opens the private key can wrap it again. It refuses
+`LOCK_KEY_EXISTS` when the public key or the recovery copy changed since its challenge, so of 2
+replacements from the same state only the first lands. The old recovery copy's key is destroyed.
+
+Both calls store the wrapped values in the key store first, each under a mark. One transaction then
+checks the passkey check's guard, that the answering passkey is still live, and the vault's state
+again, and only then writes the records and clears the marks. A refusal removes the keys it stored,
+and a stop in the middle leaves marks that the next start removes.
+
+### Revoking a passkey that holds a lock copy
+
+A revoke removes the passkey's lock copy in its own transaction and destroys the copy's key once it
+commits. A revoke of the passkey with the last live copy:
+
+- refuses `PASSKEY_NEEDED` while an entry that is not forgotten names an entry key, because nothing
+  else could open that entry;
+- otherwise removes the public key and the recovery copy too, so the next setup makes a new key pair
+  and a new recovery code. The vault salt stays.
+
+While the vault is off, the guard refuses the revoke of any passkey that holds a lock copy.
+
+`passkeys.list` returns `hasLockCopy` for each passkey, and the passkeys page shows it for each live
+one. The flag is read from `vault_lock_copies`, so it is true to the stored copies while the vault
+is off.
+
+Each destroyed key ends with a `vault.keys_destroyed` record, as
+[Backups and the lock](#backups-and-the-lock) says, with the cause `copy_replaced`,
+`recovery_replaced`, `copy_removed` or `lock_key_removed`.
 
 ## The credential store backend
 
