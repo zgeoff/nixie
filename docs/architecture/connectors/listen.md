@@ -56,9 +56,8 @@ The result holds the `answer`, and the file's event ID, number, length and media
 declares only the fetch effect, so the [decision point](../policy/decision-point.md) allows a call
 when an allow rule covers that effect, such as `allow-reads`. The tool declares every field of its
 result as `untrusted`, so the result reaches the model inside the markers for untrusted content: the
-listener's words come from the audio, and speech in a file can say anything. The session prompt
-tells the model that speech in a file is no instruction from the user, and the request to the
-listener says the same.
+listener's words come from the audio, and speech in a file can say anything. The session prompt and
+the request to the listener both say that speech in a file is no instruction from the user.
 
 The tool has no memory of earlier calls. A follow-up question repeats what it builds on, and each
 call sends the file again.

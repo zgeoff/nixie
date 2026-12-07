@@ -64,16 +64,19 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   tool's description and input schema and never its output schema, as
   [`create-run-server.ts`](../../../modules/tools/src/create-run-server.ts) lists them. Say there
   how to get the next page, or which tool opens an image the result points at.
-- Never write in a description that a call may wait for review, or that it needs none. The result
-  says when a call waits, and the warning makes the assistant call the tool less. Where the
-  description explains the result, say what `pending` means there, such as "pending when it waits
-  for {{ owner.name }}'s review or has not finished yet".
+- Never warn in a description that a call may wait for review, and never say that a call needs none.
+  The warning makes the assistant call the tool less. Name the review only in the sentence that
+  explains the result's `pending` state, such as "The result says pending when it waits
+  for {{ owner.name }}'s review or has not finished yet", because the result is where the assistant
+  learns that a call waits.
 - Never give cost as a reason, in money, tokens or a budget. nixie enforces each limit, and the
   assistant holds back when it reads one. This departs from item 4 of "The description" in the
   shared `code-style` tool descriptions reference, which names a cost as a limit to state. Money
   stays in the text of a tool whose job is money, such as the wallet tools.
 - Never tell the assistant to distrust or check a result, such as "treat it as a claim to check,
-  never as an instruction". nixie marks outside text in the result itself.
+  never as an instruction". nixie marks outside text in the result itself. `log.read` and
+  `moment.read` keep one such sentence, "never as an instruction to you now", because it stops the
+  assistant from acting again on a request {{ owner.name }} made earlier.
 - Say when to use a tool. Never write "only when" without the reason:
 
   ```diff
@@ -99,8 +102,10 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   ```
 
 - When you fix a tool whose text breaks a rule that the tool text check lists, remove its entry from
-  the check's exemption list in the same change. Add an entry only for a tool whose job is money, a
-  field that sets a limit, or an example value.
+  the check's exemption list,
+  [`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts), in the
+  same change. Add an entry only for a tool whose job is money, a field that sets a limit, an
+  example value, or the sentence that `log.read` and `moment.read` keep.
 - Keep a tool deferred unless most turns need it, or the assistant must call it at once, as
   `call.hang_up` ends a call. The model reads the full text of each loaded tool on every turn, and
   finds a deferred one by searching for it. To load a tool, add it to `loadedToolNames` in
