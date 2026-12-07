@@ -14,7 +14,7 @@ bug or a tricked assistant then reads nothing from that entry. The
 ## Lock the first entry
 
 The first lock in a vault makes the vault's lock key, so it asks for one tap and shows a recovery
-code. Nothing shows the code a second time.
+code. The page shows the code only once.
 
 1. On the Vault page, click **Lock** on the entry.
 2. Tap your passkey at the browser's prompt.

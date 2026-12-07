@@ -158,8 +158,8 @@ number, the expiry and the code with a keyed hash.
 ## Locked entries
 
 The user can lock an entry, so that only a tap from one of the user's passkeys opens its secret,
-whatever a rule says. A second seal holds the secret: it is encrypted under a random secret key that
-the server cannot open. `vault.lock` seals that key to the vault's lock public key, as
+whatever a rule says. A second seal holds the secret, encrypted under a random secret key that the
+server cannot open. `vault.lock` seals that key to the vault's lock public key, as
 [Sealed entries](#sealed-entries) says, so locking needs no tap and any passkey that holds a lock
 copy opens the entry. The label, group, username and origins stay readable, so lists, `account.list`
 and approval cards show a locked entry with no unlock.
@@ -367,7 +367,7 @@ The Lock button calls `vault.lock` and asks for no passkey. Reveal, Unlock, a ne
 Forget on a locked entry each ask for a tap. For a [sealed entry](#sealed-entries), a tap from a
 passkey that cannot open it shows which passkeys can, and the setup of the tapped one.
 
-The first lock in a vault finds no lock key pair, so `vault.lock` refuses `NO_LOCK_KEY`. The web
+The vault has no lock key pair at the first lock, so `vault.lock` refuses `NO_LOCK_KEY`. The web
 client then reads a `set_up` challenge. When that challenge names a public key, another page made
 the key pair in the meantime, so the web client asks for no tap and calls `vault.lock` again.
 Otherwise it asks for one tap on that same challenge, makes the key pair and a recovery code, sends
@@ -470,10 +470,10 @@ and a stop in the middle leaves marks that the next start removes.
 A sealed entry is a locked entry whose secret key, the entry key, is sealed to the lock public key
 under RSA-OAEP with SHA-256. `vault_entries.entry_key_id` names the key store row that holds the
 sealed entry key, and the row reads as `entry_key`. The entry has no wrapper. `vault.lock` seals an
-entry with no passkey, so its write transaction checks what a tap would have: it commits only while
-a live passkey holds a lock copy and the public key is the one the entry key was sealed to. A lock
-prepared for a key pair that a revoke and a new setup replaced refuses, and the entry stays unlocked
-and readable.
+entry with no passkey, so its write transaction checks what a tap would have checked. It commits
+only while a live passkey holds a lock copy and the public key is the one the entry key was sealed
+to. A lock prepared for a key pair that a revoke and a new setup replaced refuses, and the entry
+stays unlocked and readable.
 
 Only the web client opens a sealed entry:
 
