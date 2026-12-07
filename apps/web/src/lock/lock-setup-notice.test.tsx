@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { server } from '../mocks/server';
@@ -66,4 +67,45 @@ test('it says that it is checking while the list of passkeys refreshes, and clai
     settledText:
       'The passkey you tapped holds no copy of the vault lock key, so it cannot open a locked entry. Nothing changed. Try again with a passkey that holds a copy: Desk key.',
   });
+});
+
+test('it says that the list of passkeys did not load while the device is offline and no list was read', async () => {
+  await setupTest();
+
+  onlineManager.setOnline(false);
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  const rendered = render(<LockSetupNotice credentialID="cred-hall" reason="no_copy" />);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    'The passkey you tapped holds no copy of the vault lock key, so it cannot open a locked entry. Nothing changed. The list of your passkeys did not load, so this page cannot say which ones hold a copy. Reload to see them.',
+  );
+});
+
+test('it claims nothing from the list it read before, while the device is offline and the refresh waits', async () => {
+  const ctx = await setupTest();
+
+  const rendered = render(<LockSetupNotice credentialID="cred-hall" reason="no_copy" />);
+
+  await rendered.findByText(/No passkey holds a copy now\./u);
+
+  onlineManager.setOnline(false);
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  // a setup with an empty recovery code fails before any call, and its end refreshes the list
+  await ctx.user.click(rendered.getByRole('button', { name: 'Set up with the recovery code' }));
+
+  const waiting = await rendered.findByText(/The list of your passkeys did not load/u);
+
+  expect(waiting.textContent).toBe(
+    'The passkey you tapped holds no copy of the vault lock key, so it cannot open a locked entry. Nothing changed. The list of your passkeys did not load, so this page cannot say which ones hold a copy. Reload to see them.',
+  );
 });

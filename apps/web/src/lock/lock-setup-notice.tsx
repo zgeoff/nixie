@@ -47,10 +47,10 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
     refetchOnMount: 'always',
   });
 
-  // null until the newest read of the list has ended well, so a slow or failed read, or a list from
-  // before a refresh, claims nothing about the passkeys
+  // null until the newest read of the list has ended well, so a slow or failed read, a read that
+  // waits for a connection, or a list from before a refresh, claims nothing about the passkeys
   const holders =
-    passkeys.isSuccess && !passkeys.isFetching
+    passkeys.isSuccess && passkeys.fetchStatus === 'idle'
       ? passkeys.data.passkeys
           .filter((passkey) => passkey.revokedAt === null && passkey.hasLockCopy)
           .map((passkey) => passkey.label)
@@ -86,7 +86,7 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
   return (
     <div className={frame}>
       <p role="alert">
-        {reasons[props.reason]} {describeHolders(holders, passkeys.isError)}
+        {reasons[props.reason]} {describeHolders(holders, passkeys.isError || passkeys.isPaused)}
       </p>
       {props.reason === 'no_prf' || setup.isSuccess ? null : (
         <>
