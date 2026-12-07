@@ -78,8 +78,8 @@ export type {
   CopyAllowance,
   EntryChallenge,
   LockChallenge,
+  LockReader,
   RegistrationCopy,
-  VaultLockReader,
 } from './passkey/types';
 
 export type { APIRecordKind } from './api/api-record-kind';

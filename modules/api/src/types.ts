@@ -41,7 +41,7 @@ import type { WatchTickets } from './computer/create-watch-tickets';
 import type { ImageErasureRequest } from './image/erasure/build-image-erasable';
 import type { ClientRegistry } from './live/create-client-registry';
 import type { PasskeyState } from './passkey/passkey-state';
-import type { VaultLockReader } from './passkey/types';
+import type { LockReader } from './passkey/types';
 import type { RecordErasureRequest } from './record/erasure/build-record-erasable';
 import type { FeatureProcedures } from './session/feature-procedures';
 
@@ -268,7 +268,7 @@ export interface APIContext extends TasksContext {
 
   // What a challenge on a locked vault entry or on the vault's lock key pair returns. Null before
   // the vault starts, and absent where it is off.
-  readonly readVaultLock?: () => VaultLockReader | null;
+  readonly readVaultLock?: () => LockReader | null;
 
   // The credential of each passkey that holds a copy of the vault's lock private key. It answers
   // while the vault is off too, because the copies stay stored. Absent, no passkey holds one.

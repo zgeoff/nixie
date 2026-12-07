@@ -1,4 +1,4 @@
-import type { RevokeGuard, VaultLockReader } from '@heynixie/api';
+import type { LockReader, RevokeGuard } from '@heynixie/api';
 import type { VaultWriteRequest } from '@heynixie/contract';
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
@@ -159,7 +159,7 @@ export interface VaultService {
 
   // What a passkey challenge returns for the vault: for a check on an entry, the PRF input and what
   // opens the key of an entry sealed to the lock public key, and the lock key pair for a check on it
-  readonly lockReader: VaultLockReader;
+  readonly lockReader: LockReader;
 
   // keeps a passkey live while it holds the last copy of a locked entry, and removes its other copies
   readonly revokeGuard: RevokeGuard;

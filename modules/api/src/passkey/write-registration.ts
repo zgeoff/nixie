@@ -6,10 +6,10 @@ import { writeClientAction } from '../utils/write-client-action';
 import { parseRegistrationOrigin } from './parse-registration-origin';
 import { readRegistrationCheck } from './read-registration-check';
 import type {
+  LockReader,
   RegistrationAttempt,
   RegistrationRequest,
   RegistrationResult,
-  VaultLockReader,
 } from './types';
 
 interface WrittenRegistration {
@@ -68,7 +68,7 @@ export async function writeRegistration(
 }
 
 interface SavedCopy {
-  readonly reader: VaultLockReader;
+  readonly reader: LockReader;
   readonly keyID: string;
 }
 

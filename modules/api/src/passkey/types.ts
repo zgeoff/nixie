@@ -59,7 +59,7 @@ export interface RegistrationCopy extends CopyAllowance {
   readonly keyID: string;
 }
 
-export interface VaultLockReader {
+export interface LockReader {
   // what a challenge of a call that opens a vault entry returns, by account
   readonly readEntryChallenge: (account: string) => Promise<EntryChallenge>;
 
