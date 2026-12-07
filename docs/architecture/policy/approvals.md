@@ -206,8 +206,8 @@ takes an assertion bound to that proposal and its action hash, and an optional `
 Core passes both to the feature unread and leaves them out of the idempotency hash, so neither a PRF
 output nor an entry key lands in a stored hash or record. `approvals.answerProposals` refuses such a
 row with `PASSKEY_REQUIRED`, and the host's route refuses it too, because neither carries one. The
-[vault](../connectors/vault.md#approving-a-call-on-a-locked-entry) is the one feature that adds such
-a check.
+[vault](../connectors/vault.md#approving-a-call-on-a-locked-entry) and the
+[wallet](../connectors/wallet.md#fresh-taps) each add such a check.
 
 Approving an action proposal queues the action once, under the proposal's ID, as
 [actions](../core/actions.md#approved-actions) describes. That holds for a call to a tool that runs

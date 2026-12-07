@@ -243,8 +243,9 @@ module names the vault. For a row that the check matches:
 - `approvals.answerProposals` refuses the row with `PASSKEY_REQUIRED`. An answer through a
   [host command](../deployment/host-commands.md) refuses it too, though a host command takes no
   passkey otherwise, because neither can carry a PRF output.
-- The answer carries `prf` beside the passkey. The `locked_answer` check with the op `answer` binds
-  the proposal and its action hash, so a tap for one proposal approves no other.
+- The answer carries `prf` beside the passkey, or `entryKey` for a [sealed entry](#sealed-entries).
+  The `locked_answer` check with the op `answer` binds the proposal and its action hash, so a tap
+  for one proposal approves no other.
 - The server unwraps the entry's secret key from `prf` only when all of these hold. It refuses with
   `NO_PRF`, `PRF_MISMATCH`, `NO_COPY` or `ENTRY_CHANGED` otherwise, and reads no secret.
   - The `prf` credential is the assertion's own credential.
@@ -401,9 +402,10 @@ and a stop in the middle leaves marks that the next start removes.
 
 A sealed entry is a locked entry whose secret key, the entry key, is sealed to the lock public key
 under RSA-OAEP with SHA-256. `vault_entries.entry_key_id` names the key store row that holds the
-sealed entry key, and the row reads as `entry_key`. The entry has no wrapper. The server seals an
-entry only while a live passkey holds a lock copy and the public key is the one it sealed to,
-checked in the transaction that names the sealed key.
+sealed entry key, and the row reads as `entry_key`. The entry has no wrapper. The writer that seals
+an entry commits only while a live passkey holds a lock copy and the public key is the one it sealed
+to, checked in the transaction that names the sealed key. No call uses that writer yet, as
+[The lock key pair](#the-lock-key-pair) says.
 
 Only the web client opens a sealed entry:
 
