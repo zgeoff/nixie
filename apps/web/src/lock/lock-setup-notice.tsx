@@ -39,14 +39,22 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
   const isHydrated = useIsHydrated();
   const codeInput = useRef<HTMLInputElement>(null);
   const typedCode = useRef<Uint8Array<ArrayBuffer> | null>(null);
-  const passkeys = useQuery(nixie.queryUtils.passkeys.list.queryOptions());
 
-  // null until the list of passkeys has loaded, so a slow or failed read claims nothing about them
-  const holders = passkeys.isSuccess
-    ? passkeys.data.passkeys
-        .filter((passkey) => passkey.revokedAt === null && passkey.hasLockCopy)
-        .map((passkey) => passkey.label)
-    : null;
+  // the notice reads the list again each time it shows, because a list read earlier may miss a copy
+  // that another session added since
+  const passkeys = useQuery({
+    ...nixie.queryUtils.passkeys.list.queryOptions(),
+    refetchOnMount: 'always',
+  });
+
+  // null until the newest read of the list has ended well, so a slow or failed read, or a list from
+  // before a refresh, claims nothing about the passkeys
+  const holders =
+    passkeys.isSuccess && !passkeys.isFetching
+      ? passkeys.data.passkeys
+          .filter((passkey) => passkey.revokedAt === null && passkey.hasLockCopy)
+          .map((passkey) => passkey.label)
+      : null;
 
   // The form hands the recovery code over as bytes in a ref when it is submitted, so the code sits
   // in no state and no cache. The setup runs at once whatever the network, because one that waited

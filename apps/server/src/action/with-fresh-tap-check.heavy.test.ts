@@ -54,15 +54,16 @@ async function setupTest() {
   const runs: string[] = [];
 
   // what an attempt does while it holds its key, which a test sets to read the key in mid-attempt
-  const attempt: { during: () => void } = { during: () => {} };
+  const attempt: { during: () => void | Promise<void> } = { during: () => {} };
 
   const connector: ActionConnector = {
     run: (call) =>
-      api.vault.holdTap(call.actionID, () => {
+      api.vault.holdTap(call.actionID, async () => {
         runs.push(call.actionID);
-        attempt.during();
 
-        return Promise.resolve({ kind: 'success', result: {} });
+        await attempt.during();
+
+        return { kind: 'success', result: {} };
       }),
   };
 
@@ -570,4 +571,64 @@ test('it gives a running attempt its key until 2 minutes after the tap, and none
   await ctx.runNext();
 
   expect(seen).toStrictEqual([true, false]);
+});
+
+test('it opens no locked secret for the guard from 2 minutes after the tap, while the attempt still runs', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.seed.sealedAction();
+
+  await ctx.runNext();
+
+  const tap = await action.openTap();
+
+  await action.answerHold(tap);
+
+  const result = { text: 'Your password is Qv8-plain-password-32.' };
+  const seen: unknown[] = [];
+
+  ctx.attempt.during = async () => {
+    ctx.clock.advance(119_999);
+
+    const early = await ctx.api.vault.guard.redactResult(result);
+
+    ctx.clock.advance(1);
+
+    const late = await ctx.api.vault.guard.redactResult(result);
+
+    seen.push(early, late);
+  };
+
+  await ctx.runNext();
+
+  expect(seen).toStrictEqual([{ text: 'Your password is ••••••••.' }, result]);
+});
+
+test('it still dots out a secret that the attempt read before 2 minutes passed, until the attempt ends', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.seed.sealedAction();
+
+  await ctx.runNext();
+
+  const tap = await action.openTap();
+
+  await action.answerHold(tap);
+
+  const result = { text: 'Your password is Qv8-plain-password-32.' };
+  const seen: unknown[] = [];
+
+  ctx.attempt.during = async () => {
+    await ctx.api.vault.backend.readSecret(action.entryID, { kind: 'fill' });
+
+    ctx.clock.advance(120_000);
+
+    const late = await ctx.api.vault.guard.redactResult(result);
+
+    seen.push(late);
+  };
+
+  await ctx.runNext();
+
+  const after = await ctx.api.vault.guard.redactResult(result);
+
+  expect([...seen, after]).toStrictEqual([{ text: 'Your password is ••••••••.' }, result]);
 });

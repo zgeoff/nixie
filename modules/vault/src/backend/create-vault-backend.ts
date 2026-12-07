@@ -49,7 +49,7 @@ interface SecretRow {
   readonly is_locked: number;
 }
 
-function readEntrySecret(
+async function readEntrySecret(
   context: VaultContext,
   openKeys: OpenKeys,
   row: SecretRow,
@@ -61,8 +61,18 @@ function readEntrySecret(
   const key = openKeys.readKey(row.entry_id);
 
   if (key === null) {
-    return Promise.resolve(null);
+    return null;
   }
 
-  return readLockedSecret(context, { entryID: row.entry_id, secretKeyID: row.secret_key_id }, key);
+  const secret = await readLockedSecret(
+    context,
+    { entryID: row.entry_id, secretKeyID: row.secret_key_id },
+    key,
+  );
+
+  if (secret !== null) {
+    openKeys.keepSecret(key, secret);
+  }
+
+  return secret;
 }

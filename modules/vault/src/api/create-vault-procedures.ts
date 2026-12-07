@@ -12,6 +12,7 @@ import { removedSecretText } from '@heynixie/credentials';
 import { cardSecretSchema } from '../card/card-secret-schema';
 import type { VaultService } from '../vault-service';
 import { checkOpeningPasskey } from './check-opening-passkey';
+import { checkUpdatePasskey } from './check-update-passkey';
 import { createLockKeyProcedures } from './create-lock-key-procedures';
 import { formatMonthlyBudget } from './format-monthly-budget';
 import { makeCardOffRefusal } from './make-card-off-refusal';
@@ -121,34 +122,25 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       // the key fields count only beside the assertion of a tap that was bound to this locked entry
       const keyAnswer = isLockedSecret ? readKeyAnswer(passkey, { prf, entryKey }) : undefined;
 
-      if (isLockedSecret) {
-        const digest = await service.bind({ op: 'update', fields });
+      const refusedState = await checkUpdatePasskey(
+        { context, service },
+        { caller, assertion: passkey, fields, keyAnswer, isLockedSecret },
+        options.errors,
+      );
 
-        const account = fields.account;
-        const binding = { kind: 'locked_answer', account, op: 'update', digest } as const;
-
-        await checkOpeningPasskey(
-          { context, service },
-          { caller, assertion: passkey, binding, account, keyAnswer },
-          options.errors,
-        );
-      } else {
-        const binding = await bindWrite({ op: 'update', fields });
-        const refusal = await checkAdminPasskey(context, { caller, assertion: passkey, binding });
-
-        if (refusal !== null) {
-          throwAdminRefusal(refusal, options.errors);
-        }
-      }
-
-      const result = await service.updateEntry({
-        account: fields.account,
-        group: fields.group,
-        password: fields.secret?.password,
-        ...(fields.monthlyBudget === undefined ? {} : { monthlyBudget: fields.monthlyBudget }),
-        ...(keyAnswer === undefined ? {} : { keyAnswer }),
-        guard: makeAdminGuard(context, caller),
-      });
+      const result =
+        refusedState === null
+          ? await service.updateEntry({
+              account: fields.account,
+              group: fields.group,
+              password: fields.secret?.password,
+              ...(fields.monthlyBudget === undefined
+                ? {}
+                : { monthlyBudget: fields.monthlyBudget }),
+              ...(keyAnswer === undefined ? {} : { keyAnswer }),
+              guard: makeAdminGuard(context, caller),
+            })
+          : { kind: refusedState };
 
       if (result.kind === 'refused' || result.kind === 'changed') {
         throw options.errors.UNAUTHORIZED();
@@ -273,17 +265,20 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       const keyAnswer = readKeyAnswer(passkey, options.input);
       const binding = { kind: 'locked_answer', account, op: 'reveal' } as const;
 
-      await checkOpeningPasskey(
+      const refusedState = await checkOpeningPasskey(
         { context, service },
-        { caller, assertion: passkey, binding, account, keyAnswer },
+        { caller, assertion: passkey, binding, account, keyAnswer, refusedStates: ['not_found'] },
         options.errors,
       );
 
-      const result = await service.revealEntry({
-        account: options.input.account,
-        device: caller.identityID,
-        ...(keyAnswer === undefined ? {} : { keyAnswer }),
-      });
+      const result =
+        refusedState === null
+          ? await service.revealEntry({
+              account: options.input.account,
+              device: caller.identityID,
+              ...(keyAnswer === undefined ? {} : { keyAnswer }),
+            })
+          : { kind: refusedState };
 
       if (result.kind === 'not_found') {
         throw options.errors.ACCOUNT_NOT_FOUND();
@@ -378,24 +373,27 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         options.errors.UNAUTHORIZED,
       );
 
-      const input = options.input;
+      const account = options.input.account;
+      const assertion = options.input.passkey;
 
-      await refuseCardWhileOff(input.account, options.errors.FEATURE_OFF);
+      await refuseCardWhileOff(account, options.errors.FEATURE_OFF);
 
-      const keyAnswer = readKeyAnswer(input.passkey, input);
-      const binding = { kind: 'locked_answer', account: input.account, op: 'unlock' } as const;
+      const keyAnswer = readKeyAnswer(assertion, options.input);
+      const binding = { kind: 'locked_answer', account, op: 'unlock' } as const;
+      const refusedStates = ['not_found', 'forgotten', 'not_locked'] as const;
 
-      await checkOpeningPasskey(
+      const refusedState = await checkOpeningPasskey(
         { context, service },
-        { caller, assertion: input.passkey, binding, account: input.account, keyAnswer },
+        { caller, assertion, binding, account, keyAnswer, refusedStates },
         options.errors,
       );
 
-      const result = await service.unlockEntry({
-        account: input.account,
-        keyAnswer,
-        guard: makeAdminGuard(context, caller),
-      });
+      const guard = makeAdminGuard(context, caller);
+
+      const result =
+        refusedState === null
+          ? await service.unlockEntry({ account, keyAnswer, guard })
+          : { kind: refusedState };
 
       if (result.kind === 'unlocked') {
         return { backup: await readBackup(context, result.destroyedSequence) };

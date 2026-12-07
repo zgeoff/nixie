@@ -35,9 +35,9 @@ type CommitResult =
   | Exclude<EntrySealResult, { readonly kind: 'locked' }>
   | { readonly kind: 'done'; readonly oldKeyID: string };
 
-// Locks an entry with no passkey: a new entry key seals the secret, and the lock public key seals
-// the entry key, so only a holder of the lock private key opens either. The old key goes after the
-// commit, as in a lock for a passkey, and the server drops the entry key when this returns.
+// Seals an entry to the lock public key: a new entry key seals the secret, and the lock public key
+// seals the entry key, so only a holder of the lock private key opens either. It checks no passkey:
+// the guard it is given decides who may seal. The server drops the entry key when this returns.
 export async function writeEntrySeal(
   context: VaultContext,
   request: EntrySealRequest,

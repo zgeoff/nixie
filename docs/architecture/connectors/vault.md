@@ -277,7 +277,10 @@ forget then waits only for a fill that already runs.
 `account.add_origin` and a group change on a locked entry read no secret, so the rules and the
 passkey window cover them as on any entry. The guard dots out a locked secret, and the proxy's URL
 scan refuses it, only while a running attempt holds its key open. Before the attempt opens the key
-and after the key drops, nixie holds no copy of the secret to look for.
+and after the attempt ends, nixie holds no copy of the secret to look for. An attempt that still
+runs when its key's time is up reads no key from then on, and the guard opens nothing with that key
+either. Until that attempt ends, the guard keeps looking for each secret the attempt opened or
+sealed with the key before then, from a copy the server holds in memory for that attempt alone.
 
 ### Revoking a passkey
 
@@ -424,14 +427,19 @@ salt alone, and the web client opens no entry key for either call and sends none
 The server checks in this order, and changes nothing when it refuses:
 
 1. The passkey assertion and its binding, as for any `locked_answer` check.
-2. On an approval answer, that the entry's version is the one the card hashed. It refuses
-   `ENTRY_CHANGED` otherwise.
+2. That the entry is in a state the call takes. On an approval answer, the entry's version is the
+   one the card hashed, and the server refuses `ENTRY_CHANGED` otherwise. `vault.unlock` refuses
+   `ACCOUNT_NOT_FOUND`, `ACCOUNT_FORGOTTEN` or `NOT_LOCKED`. `vault.reveal` refuses
+   `ACCOUNT_NOT_FOUND`, and `vault.update` with a new password refuses `ACCOUNT_NOT_FOUND` or
+   `ACCOUNT_FORGOTTEN`.
 3. That the call's key field fits the entry. A sealed entry refuses `KEY_MISMATCH` for a `prf`, for
    both fields and for neither. An entry locked for its own passkeys refuses `KEY_MISMATCH` for an
    `entryKey`, with or without a `prf`, and keeps `NO_PRF` for neither field.
 4. That the entry key opens the sealed secret. It refuses `KEY_MISMATCH` otherwise, and for an
-   `entryKey` that is not 32 bytes of base64url. The contract takes any text as an `entryKey`, so
-   the form of the key is never checked before the assertion.
+   `entryKey` that is not exactly the 43 characters that 32 bytes make as base64url with no padding.
+   Padding, white space or spare bits in the last character make the text another text, and the
+   server refuses it. The contract takes any text as an `entryKey`, so the form of the key is never
+   checked before the assertion.
 
 Steps 2 to 4 run in the transaction of step 1, before the server records the assertion. A call that
 one of them refuses writes no `passkey.used` record, leaves the passkey's counter and last use as

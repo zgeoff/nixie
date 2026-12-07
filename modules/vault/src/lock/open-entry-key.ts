@@ -79,6 +79,9 @@ export async function openEntryKey(
 
 const entryKeyBytes = 32;
 
+// The key of text that is exactly the base64url of 32 bytes with no padding, and null for any other
+// text. The decoder also takes white space, padding and spare bits in the last character, so the
+// text must equal what its own bytes encode to.
 async function importEntryKey(entryKey: string | undefined): Promise<CryptoKey | null> {
   if (entryKey === undefined) {
     return null;
@@ -86,8 +89,9 @@ async function importEntryKey(entryKey: string | undefined): Promise<CryptoKey |
 
   try {
     const raw = Uint8Array.fromBase64(entryKey, { alphabet: 'base64url' });
+    const canonical = raw.toBase64({ alphabet: 'base64url', omitPadding: true });
 
-    if (raw.length !== entryKeyBytes) {
+    if (raw.length !== entryKeyBytes || canonical !== entryKey) {
       return null;
     }
 

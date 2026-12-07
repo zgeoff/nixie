@@ -7,9 +7,9 @@ interface KeyFields {
 
 export type KeyFit = 'entry_key' | 'prf' | 'no_prf' | 'key_mismatch';
 
-// Which key field opens a locked entry. An entry sealed to the lock public key takes the entry key
-// alone, and any other locked entry takes the PRF output alone. A call that brings no field for such
-// an entry keeps the refusal it had before the lock key pair existed.
+// Which key field opens a locked entry: the entry key alone for an entry sealed to the lock public
+// key, and the PRF output alone for any other. With neither field, a sealed entry refuses the key,
+// and any other refuses for the PRF output that the web client had none of to send.
 export function pickKeyFit(fields: KeyFields): KeyFit {
   if (fields.isSealed) {
     return fields.hasEntryKey && !fields.hasPRF ? 'entry_key' : 'key_mismatch';

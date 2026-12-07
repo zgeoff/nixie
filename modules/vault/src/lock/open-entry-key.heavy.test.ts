@@ -367,6 +367,93 @@ test.each(['reveal', 'unlock', 'update'] as const)(
   },
 );
 
+test.each([
+  ['padding at its end', (key: string) => `${key}=`],
+  ['a space before it', (key: string) => ` ${key}`],
+  ['a line break at its end', (key: string) => `${key}\n`],
+  [
+    'spare bits set in its last character',
+    (key: string) => {
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+      return `${key.slice(0, -1)}${alphabet.charAt(alphabet.indexOf(key.slice(-1)) + 1)}`;
+    },
+  ],
+] as const)(
+  '#reveal refuses KEY_MISMATCH for the right entry key with %s',
+  async (_title, change) => {
+    const ctx = await setupTest();
+    const seeded = await ctx.lockSealed();
+    const key = await ctx.open(seeded, ctx.first, ctx.bindings.reveal);
+
+    const refusal = await ctx.refusalOf(
+      ctx.calls.reveal({ passkey: key.passkey, entryKey: change(key.entryKey) }),
+    );
+
+    expect(refusal).toMatchObject({ code: 'KEY_MISMATCH' });
+  },
+);
+
+test.each([
+  ['NOT_LOCKED', 'is not locked', () => Promise.resolve()],
+  [
+    'ACCOUNT_FORGOTTEN',
+    'is forgotten',
+    async (ctx: Awaited<ReturnType<typeof setupTest>>) => {
+      await ctx.api.vault.forgetEntry(ctx.account, () => Promise.resolve(true));
+    },
+  ],
+] as const)(
+  '#unlock refuses %s for an entry that %s, and records no use of the passkey',
+  async (code, _title, arrange) => {
+    const ctx = await setupTest();
+    const tapped = await ctx.tapLegacy(ctx.first, ctx.bindings.unlock);
+
+    await arrange(ctx);
+
+    const before = {
+      row: await ctx.readRow(),
+      keyIDs: await ctx.readKeyIDs(),
+      kinds: await ctx.readRecordKinds(),
+      passkey: await ctx.readPasskeyUse(ctx.first),
+    };
+
+    const refusal = await ctx.refusalOf(ctx.calls.unlock(tapped));
+
+    expect({
+      refusal,
+      row: await ctx.readRow(),
+      keyIDs: await ctx.readKeyIDs(),
+      kinds: await ctx.readRecordKinds(),
+      passkey: await ctx.readPasskeyUse(ctx.first),
+    }).toMatchObject({ refusal: { code }, ...before });
+  },
+);
+
+test.each(['reveal', 'unlock'] as const)(
+  'it refuses a %s with ACCOUNT_NOT_FOUND for an account that names no entry, and records no use of the passkey',
+  async (name) => {
+    const ctx = await setupTest();
+
+    const account = 'allotment-shed-lock';
+
+    const tapped = await ctx.tapLegacy(ctx.first, { kind: 'locked_answer', account, op: name });
+
+    const before = {
+      kinds: await ctx.readRecordKinds(),
+      passkey: await ctx.readPasskeyUse(ctx.first),
+    };
+
+    const refusal = await ctx.refusalOf(ctx.client.vault[name]({ account, ...tapped }));
+
+    expect({
+      refusal,
+      kinds: await ctx.readRecordKinds(),
+      passkey: await ctx.readPasskeyUse(ctx.first),
+    }).toMatchObject({ refusal: { code: 'ACCOUNT_NOT_FOUND' }, ...before });
+  },
+);
+
 test('#reveal checks the binding of the tap before the form of the key, and refuses text that is no entry key under a tap for another call as a failed tap', async () => {
   const ctx = await setupTest();
   const seeded = await ctx.lockSealed();

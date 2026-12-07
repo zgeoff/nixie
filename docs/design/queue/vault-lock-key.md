@@ -210,8 +210,9 @@ The server:
 - Checks the passkey assertion and its binding on each opening call as it does today. On an approval
   answer it then checks `ENTRY_CHANGED` as today. It then refuses `KEY_MISMATCH` when the entry key
   fails to open the sealed secret, or when the call's key field does not fit the entry: `prf` for an
-  entry sealed to the lock public key, `entryKey` for a legacy entry, both, or neither. It changes
-  nothing in the vault on any refusal.
+  entry sealed to the lock public key, `entryKey` for a legacy entry, both, or neither for an entry
+  sealed to the lock public key. A legacy entry asked with neither field keeps today's `NO_PRF`. It
+  changes nothing in the vault on any refusal.
 - Stores a `copy` only while the lock public key is the one that the copy's challenge returned.
   Otherwise `vault.setUpPasskey` refuses `LOCK_KEY_EXISTS`, and `passkeys.register` adds the passkey
   without a copy.

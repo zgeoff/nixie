@@ -115,7 +115,22 @@ test('it gives the running call no key from the deadline on', async () => {
   expect(seen).toBeNull();
 });
 
-test('it still lists a key past its deadline while its call runs', async () => {
+test('it lists the key of a running call until the deadline', async () => {
+  const ctx = await setupTest();
+
+  const listed = await ctx.keys.hold(
+    { entryID: 'entry-1', key: ctx.key, expiresAtMs: 1_120_000 },
+    () => {
+      ctx.clock.time = 1_119_999;
+
+      return Promise.resolve(ctx.keys.listOpen());
+    },
+  );
+
+  expect(listed).toStrictEqual([{ entryID: 'entry-1', key: ctx.key, secrets: [] }]);
+});
+
+test('it lists a running call with no key from the deadline on', async () => {
   const ctx = await setupTest();
 
   const listed = await ctx.keys.hold(
@@ -123,9 +138,49 @@ test('it still lists a key past its deadline while its call runs', async () => {
     () => {
       ctx.clock.time = 1_120_000;
 
-      return Promise.resolve(ctx.keys.listOpen().map((open) => open.entryID));
+      return Promise.resolve(ctx.keys.listOpen());
     },
   );
 
-  expect(listed).toStrictEqual(['entry-1']);
+  expect(listed).toStrictEqual([{ entryID: 'entry-1', key: null, secrets: [] }]);
+});
+
+test('it lists each secret that the running call kept, past the deadline too', async () => {
+  const ctx = await setupTest();
+
+  const listed = await ctx.keys.hold(
+    { entryID: 'entry-1', key: ctx.key, expiresAtMs: 1_120_000 },
+    () => {
+      ctx.keys.keepSecret(ctx.key, 'Qm2-plain-password-31');
+      ctx.keys.keepSecret(ctx.key, 'Qm2-other-password-32');
+
+      ctx.clock.time = 1_120_000;
+
+      return Promise.resolve(ctx.keys.listOpen());
+    },
+  );
+
+  expect(listed).toStrictEqual([
+    { entryID: 'entry-1', key: null, secrets: ['Qm2-plain-password-31', 'Qm2-other-password-32'] },
+  ]);
+});
+
+test('it keeps no secret for a call that holds another key', async () => {
+  const ctx = await setupTest();
+
+  const other = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
+    'encrypt',
+    'decrypt',
+  ]);
+
+  const listed = await ctx.keys.hold(
+    { entryID: 'entry-1', key: ctx.key, expiresAtMs: null },
+    () => {
+      ctx.keys.keepSecret(other, 'Qm2-plain-password-31');
+
+      return Promise.resolve(ctx.keys.listOpen());
+    },
+  );
+
+  expect(listed).toStrictEqual([{ entryID: 'entry-1', key: ctx.key, secrets: [] }]);
 });

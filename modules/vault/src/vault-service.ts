@@ -43,6 +43,7 @@ import { createOpenKeys } from './lock/create-open-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
 import { readEntryChallenge } from './lock/read-entry-challenge';
 import { readHeldSecrets } from './lock/read-held-secrets';
+import type { OpeningRefusal, OpeningRequest, RefusedState } from './lock/read-key-refusal';
 import { readKeyRefusal } from './lock/read-key-refusal';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readLockChallenge } from './lock/read-lock-challenge';
@@ -60,7 +61,7 @@ import { readEntryByAccount } from './store/read-entry-by-account';
 import { readEntryByID } from './store/read-entry-by-id';
 import { readUnsettledCount } from './sweep/read-unsettled-count';
 import { writePendingNotices } from './sweep/write-pending-notices';
-import type { VaultContext } from './types';
+import type { VaultContext, VaultRowReader } from './types';
 
 // What the vault's procedures and the server use: the calls of the user, the backend that the
 // credential store reads, and the binder of a passkey tap.
@@ -106,13 +107,13 @@ export interface VaultService {
     request: Parameters<typeof revealEntry>[3],
   ) => ReturnType<typeof revealEntry>;
 
-  // why what a call brings does not open a locked entry's key, read in the transaction of the
-  // call's passkey check; null when it opens it, or when the entry is not locked
-  readonly readKeyRefusal: (
-    tx: Parameters<typeof readKeyRefusal>[1],
-    account: string,
-    answer: Parameters<typeof readKeyRefusal>[3],
-  ) => ReturnType<typeof readKeyRefusal>;
+  // why a call that opens a locked entry's key goes no further, read in the transaction of the
+  // call's passkey check: the entry is in a state the call refuses, or what the call brings does
+  // not open the entry's key; null when the call goes ahead
+  readonly readKeyRefusal: <Refused extends RefusedState>(
+    tx: VaultRowReader,
+    request: OpeningRequest<Refused>,
+  ) => Promise<OpeningRefusal<Refused> | null>;
 
   // locks an entry under the answering passkey's PRF output, unlocks it, and gives a second passkey a
   // copy; each result says what it changed
@@ -304,7 +305,15 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       const { monthlyBudget, ...rest } = request;
 
       if (monthlyBudget === undefined) {
-        return writeEntryUpdate(context, rest);
+        const updated = await writeEntryUpdate(context, rest);
+
+        // the attempt that sealed a new secret under the key it holds has that text, so the guard
+        // dots it out until the attempt ends
+        if (updated.kind === 'updated' && rest.key !== undefined && rest.password !== undefined) {
+          openKeys.keepSecret(rest.key, rest.password);
+        }
+
+        return updated;
       }
 
       const micros = parseMonthlyBudget(monthlyBudget);
@@ -355,7 +364,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       return forgotten;
     },
     revealEntry: (request) => revealEntry(context, store, openKeys, request),
-    readKeyRefusal: (tx, account, answer) => readKeyRefusal(context, tx, account, answer),
+    readKeyRefusal: (tx, request) => readKeyRefusal(context, tx, request),
     lockEntry: (request) => writeEntryLock(context, request),
     unlockEntry: (request) => writeEntryUnlock(context, request),
     addLockPasskey: (request) => writeLockPasskeyAdd(context, request),

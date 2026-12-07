@@ -3,9 +3,9 @@ import { writeEntrySeal } from '../lock/write-entry-seal';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
 
-// Locks an entry the way a lock with no passkey does, because no call seals an entry key yet: a new
-// entry key seals the secret, and the lock public key seals the entry key. Give the vault a lock key
-// pair and a live passkey's copy first. It returns the key store ID of the sealed entry key.
+// Seals an entry to the lock public key with the vault's own writer: a new entry key seals the
+// secret, and the lock public key seals the entry key. Give the vault a lock key pair and a live
+// passkey's copy first. It returns the key store ID of the sealed entry key.
 export async function seedSealedEntry(context: VaultContext, account: string): Promise<string> {
   const sealed = await writeEntrySeal(context, { account, guard: () => Promise.resolve(true) });
 
