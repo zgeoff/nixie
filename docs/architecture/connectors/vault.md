@@ -349,11 +349,12 @@ vault is off. Its reply carries:
   and a new recovery code needs only a passkey's copy.
 
 Each value is ciphertext or a public key, so it travels before the tap. The server reads all of them
-in one transaction and binds the challenge to that state: to a digest of the public key, and for
-`recovery_code` to the key store ID of the recovery copy as well. A client never supplies either
-bound value. The call that answers the challenge reads them from the pending challenge, and builds
-the kind and the op of the binding it checks itself, so a tap on any other challenge fails the check
-with the reason `binding`.
+while it holds one write transaction, the wrapped values in the key store included, so a reply never
+pairs a public key with a copy that a later change has destroyed. It binds the challenge to that
+state: to a digest of the public key, and for `recovery_code` to the key store ID of the recovery
+copy as well. A client never supplies either bound value. The call that answers the challenge reads
+them from the pending challenge, and builds the kind and the op of the binding it checks itself, so
+a tap on any other challenge fails the check with the reason `binding`.
 
 ### The calls
 
@@ -392,9 +393,11 @@ commits. A revoke of the passkey with the last live copy:
 
 While the vault is off, the guard refuses the revoke of any passkey that holds a lock copy.
 
-`passkeys.list` returns `hasLockCopy` for each passkey, and the passkeys page shows it for each live
-one. The flag is read from `vault_lock_copies`, so it is true to the stored copies while the vault
-is off.
+`passkeys.list` returns `hasLockCopy` for each passkey. The API takes the flag from a reader of
+`vault_lock_copies` that the vault module gives the server whether the vault is on or off, so the
+flag is true to the stored copies while the vault is off. The passkeys page shows the flag for each
+live passkey while at least one listed passkey holds a copy, and says nothing about the lock key
+otherwise.
 
 Each destroyed key ends with a `vault.keys_destroyed` record, as
 [Backups and the lock](#backups-and-the-lock) says, with the cause `copy_replaced`,
