@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { createHostPasskeyProcedures } from '@heynixie/api';
+import { createHostPasskeyProcedures, readAllPasskeys } from '@heynixie/api';
 import { buildTestClient, createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import { readRecords } from '@heynixie/log/records';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
@@ -148,13 +148,26 @@ async function setupTest() {
       return rows.map((key) => key.key_id).toSorted();
     },
 
-    // the vault's own records, which a refused call adds none of; the passkey check keeps its audit
-    readVaultRecordKinds: async () => {
+    // every record of the log, the passkey check's audit records included
+    readRecordKinds: async () => {
       const records = await readRecords(api.context.log, { afterSequence: 0 });
 
-      return records
-        .map((record) => record.record.kind)
-        .filter((kind) => kind.startsWith('vault.'));
+      return records.map((record) => record.record.kind);
+    },
+
+    // what a passed check writes on the passkey's row, and the windows that passed taps opened
+    readPasskeyUse: async (who: Passkey) => {
+      const rows = await readAllPasskeys(api.writer.db);
+
+      const row = rows.find((candidate) => candidate.passkey_id === who.passkeyID);
+
+      invariant(row !== undefined, 'the passkey exists');
+
+      return {
+        signCount: row.sign_count,
+        lastUsedAt: row.last_used_at,
+        openWindows: api.context.passkeys.windows.size,
+      };
     },
     revoke: async (target: Passkey, by: Passkey) => {
       const issued = await client.passkeys.challenge({
@@ -309,7 +322,8 @@ test.each(['reveal', 'unlock', 'update'] as const)(
     const before = {
       row: await ctx.readRow(),
       keyIDs: await ctx.readKeyIDs(),
-      kinds: await ctx.readVaultRecordKinds(),
+      kinds: await ctx.readRecordKinds(),
+      passkey: await ctx.readPasskeyUse(ctx.first),
     };
 
     const refusal = await ctx.refusalOf(ctx.calls[name]({ ...key, entryKey: wrongKey }));
@@ -318,8 +332,71 @@ test.each(['reveal', 'unlock', 'update'] as const)(
       refusal,
       row: await ctx.readRow(),
       keyIDs: await ctx.readKeyIDs(),
-      kinds: await ctx.readVaultRecordKinds(),
+      kinds: await ctx.readRecordKinds(),
+      passkey: await ctx.readPasskeyUse(ctx.first),
     }).toMatchObject({ refusal: { code: 'KEY_MISMATCH' }, ...before });
+  },
+);
+
+test('#reveal records the use of the passkey and opens its window once the entry key opened the entry', async () => {
+  const ctx = await setupTest();
+  const seeded = await ctx.lockSealed();
+  const key = await ctx.open(seeded, ctx.first, ctx.bindings.reveal);
+  const kindsBefore = await ctx.readRecordKinds();
+
+  await ctx.calls.reveal(key);
+
+  const kinds = await ctx.readRecordKinds();
+  const use = await ctx.readPasskeyUse(ctx.first);
+
+  expect({ added: kinds.slice(kindsBefore.length), openWindows: use.openWindows }).toStrictEqual({
+    added: ['passkey.used', 'vault.revealed'],
+    openWindows: 1,
+  });
+});
+
+test.each(['reveal', 'unlock', 'update'] as const)(
+  'it refuses a %s with KEY_MISMATCH for text that is no entry key, once the tap passed',
+  async (name) => {
+    const ctx = await setupTest();
+    const seeded = await ctx.lockSealed();
+    const key = await ctx.open(seeded, ctx.first, ctx.bindings[name]);
+    const refusal = await ctx.refusalOf(ctx.calls[name]({ ...key, entryKey: 'not a key' }));
+
+    expect(refusal).toMatchObject({ code: 'KEY_MISMATCH' });
+  },
+);
+
+test('#reveal checks the binding of the tap before the form of the key, and refuses text that is no entry key under a tap for another call as a failed tap', async () => {
+  const ctx = await setupTest();
+  const seeded = await ctx.lockSealed();
+  const other = await ctx.open(seeded, ctx.first, ctx.bindings.unlock);
+
+  const refusal = await ctx.refusalOf(
+    ctx.calls.reveal({ passkey: other.passkey, entryKey: 'not a key' }),
+  );
+
+  expect(refusal).toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
+});
+
+test.each(['lock', 'add_passkey'] as const)(
+  '#challenge returns the salt of the entry and nothing that opens its key for a %s on a sealed entry',
+  async (op) => {
+    const ctx = await setupTest();
+
+    await ctx.lockSealed();
+
+    const issued = await ctx.client.passkeys.challenge({
+      for: { kind: 'locked_answer', account: ctx.account, op },
+    });
+
+    const lock = await readVaultLock(ctx.api.writer.db);
+
+    expect({
+      hasLock: 'lock' in issued,
+      isVaultSalt: issued.prfSalt === lock?.salt,
+      hasSalt: typeof issued.prfSalt === 'string',
+    }).toStrictEqual({ hasLock: false, isVaultSalt: false, hasSalt: true });
   },
 );
 
@@ -403,13 +480,13 @@ test('#reveal checks the binding of the tap before the key, and refuses the righ
   const seeded = await ctx.lockSealed();
   const key = await ctx.open(seeded, ctx.first, ctx.bindings.reveal);
   const other = await ctx.open(seeded, ctx.first, ctx.bindings.unlock);
-  const before = await ctx.readVaultRecordKinds();
+  const before = await ctx.readRecordKinds();
 
   const refusal = await ctx.refusalOf(
     ctx.calls.reveal({ passkey: other.passkey, entryKey: key.entryKey }),
   );
 
-  expect({ refusal, kinds: await ctx.readVaultRecordKinds() }).toMatchObject({
+  expect({ refusal, kinds: await ctx.readRecordKinds() }).toMatchObject({
     refusal: { code: 'PASSKEY_FAILED', data: { reason: 'binding' } },
     kinds: before,
   });

@@ -329,8 +329,12 @@ export interface EntryChallenge {
 }
 
 export interface VaultLockReader {
-  // what a challenge on a vault entry returns, by account
+  // what a challenge of a call that opens a vault entry returns, by account
   readonly readEntryChallenge: (account: string) => Promise<EntryChallenge>;
+
+  // The PRF input of a check on a vault entry that opens no entry key, by account: the entry's own
+  // salt. Such a challenge carries nothing of the lock key pair, so the web client opens no key.
+  readonly readEntrySalt: (account: string) => Promise<string>;
 
   // makes the vault salt when the vault has none, and writes nothing otherwise
   readonly writeVaultSalt: () => Promise<void>;

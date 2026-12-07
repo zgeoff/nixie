@@ -3,6 +3,9 @@ import { onTestFinished } from 'bun:test';
 export interface StubPasskeyPrompt {
   // how many times the page asked the passkey for a tap
   readonly taps: () => number;
+
+  // how many credentials each request allowed, in order; 0 for a request that takes any passkey
+  readonly allowedCounts: () => number[];
 }
 
 // happy-dom has no authenticator. The stub answers each request for an assertion with one tap that
@@ -14,6 +17,7 @@ export function registerStubPasskeyPrompt(
   const originalConstructor = Reflect.get(globalThis, 'PublicKeyCredential');
   const originalDescriptor = Object.getOwnPropertyDescriptor(navigator, 'credentials');
   const taps = { count: 0 };
+  const allowedCounts: number[] = [];
 
   Reflect.set(globalThis, 'PublicKeyCredential', () => null);
 
@@ -24,6 +28,8 @@ export function registerStubPasskeyPrompt(
         const id = credentialIDs[taps.count] ?? credentialIDs.at(-1) ?? credentialIDs[0];
 
         taps.count += 1;
+
+        allowedCounts.push(options.publicKey?.allowCredentials?.length ?? 0);
 
         return Promise.resolve(buildStubCredential(options, id, credentialIDs.indexOf(id)));
       },
@@ -40,7 +46,7 @@ export function registerStubPasskeyPrompt(
     }
   });
 
-  return { taps: () => taps.count };
+  return { taps: () => taps.count, allowedCounts: () => [...allowedCounts] };
 }
 
 const firstOutputByte = 7;

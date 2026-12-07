@@ -99,7 +99,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
   });
 
   // A lock and an unlock each take one tap. What the tap opened goes out with the request and is
-  // dropped when it returns.
+  // dropped when it returns. A lock opens no entry, so it sends the tap and its PRF output alone.
   const lock = useMutation({
     mutationFn: async () => {
       const tap = await askLockedPasskey(nixie.client, {
@@ -108,7 +108,11 @@ function EntryRow(props: EntryRowProps): ReactNode {
         op: 'lock',
       });
 
-      await nixie.client.vault.lock({ account: entry.account, ...tap });
+      await nixie.client.vault.lock({
+        account: entry.account,
+        passkey: tap.passkey,
+        ...(tap.prf === undefined ? {} : { prf: tap.prf }),
+      });
 
       setRevealed(null);
     },
@@ -130,7 +134,8 @@ function EntryRow(props: EntryRowProps): ReactNode {
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
   });
 
-  // Adding a passkey takes a tap from a passkey that holds a copy, then a tap from the passkey to add
+  // Adding a passkey takes a tap from a passkey that holds a copy, then a tap from the passkey to
+  // add. Neither tap opens the entry, so the call sends each tap and its PRF output alone.
   const addPasskey = useMutation({
     mutationFn: async () => {
       const binding = { kind: 'locked_answer', account: entry.account, op: 'add_passkey' } as const;
@@ -140,7 +145,8 @@ function EntryRow(props: EntryRowProps): ReactNode {
 
       await nixie.client.vault.addLockPasskey({
         account: entry.account,
-        ...holder,
+        passkey: holder.passkey,
+        ...(holder.prf === undefined ? {} : { prf: holder.prf }),
         newPasskey: added.passkey,
         ...(added.prf === undefined ? {} : { newPRF: added.prf }),
       });
@@ -337,7 +343,9 @@ function EntryRow(props: EntryRowProps): ReactNode {
       {error === null || error instanceof LockCopyError ? null : (
         <p role="alert">{describeVaultError(error)}</p>
       )}
-      {error instanceof LockCopyError ? <LockSetupNotice reason={error.reason} /> : null}
+      {error instanceof LockCopyError ? (
+        <LockSetupNotice credentialID={error.credentialID} reason={error.reason} />
+      ) : null}
     </li>
   );
 }

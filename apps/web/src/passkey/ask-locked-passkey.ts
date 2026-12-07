@@ -31,7 +31,8 @@ export async function askLockedPasskey(
 
   const lock = started.lock;
 
-  if (lock?.entryKey === undefined) {
+  // only a check that opens an entry opens its key, whatever the challenge carries
+  if (lock?.entryKey === undefined || !isOpeningCheck(binding)) {
     // a PRF output on the vault salt opens the lock private key, so it goes to no server
     return {
       passkey: started.assertion,
@@ -51,11 +52,19 @@ export async function askLockedPasskey(
     const entryKey = await openEntryKey(lock.entryKey, privateKey);
 
     if (entryKey === null) {
-      throw new LockCopyError('bad_copy');
+      throw new LockCopyError('bad_copy', started.assertion.id);
     }
 
     return { passkey: started.assertion, entryKey };
   } finally {
     privateKey.fill(0);
   }
+}
+
+const openingOps: ReadonlySet<string> = new Set(['reveal', 'unlock', 'update', 'answer', 'resume']);
+
+// Whether the check is for a call that takes an entry key. A lock and a passkey added to one entry
+// take none, so no entry key is opened for them and none can ride on their request.
+function isOpeningCheck(binding: ChallengeFor): boolean {
+  return binding.kind === 'locked_answer' && openingOps.has(binding.op);
 }

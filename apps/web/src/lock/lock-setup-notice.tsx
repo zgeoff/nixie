@@ -14,6 +14,9 @@ import { writePasskeySetup } from './write-passkey-setup';
 export interface LockSetupNoticeProps {
   // why the passkey that was tapped could not open the entry
   readonly reason: LockCopyReason;
+
+  // the credential of the passkey that was tapped, which is the one a setup gives a copy
+  readonly credentialID: string;
 }
 
 const reasons: Readonly<Record<LockCopyReason, string>> = {
@@ -35,32 +38,36 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
   const queryClient = useQueryClient();
   const isHydrated = useIsHydrated();
   const codeInput = useRef<HTMLInputElement>(null);
+  const typedCode = useRef<Uint8Array<ArrayBuffer> | null>(null);
   const passkeys = useQuery(nixie.queryUtils.passkeys.list.queryOptions());
 
-  const holders = (passkeys.data?.passkeys ?? [])
-    .filter((passkey) => passkey.revokedAt === null && passkey.hasLockCopy)
-    .map((passkey) => passkey.label);
+  // null until the list of passkeys has loaded, so a slow or failed read claims nothing about them
+  const holders = passkeys.isSuccess
+    ? passkeys.data.passkeys
+        .filter((passkey) => passkey.revokedAt === null && passkey.hasLockCopy)
+        .map((passkey) => passkey.label)
+    : null;
 
-  // The mutation reads the recovery code when it sends, so the code sits in no state and no cache,
-  // and the input is emptied before the first prompt.
+  // The form hands the recovery code over as bytes in a ref when it is submitted, so the code sits
+  // in no state and no cache. The setup runs at once whatever the network, because one that waited
+  // for a connection would keep those bytes until it ran.
   const setup = useMutation({
+    networkMode: 'always',
     mutationFn: async (kind: SetupSource['kind']) => {
       if (kind === 'passkey') {
-        return writePasskeySetup(nixie.client, { kind });
+        return writePasskeySetup(nixie.client, props.credentialID, { kind });
       }
 
-      const code = parseRecoveryCode(codeInput.current?.value ?? '');
+      const code = typedCode.current;
 
-      if (codeInput.current !== null) {
-        codeInput.current.value = '';
-      }
+      typedCode.current = null;
 
       if (code === null) {
         throw new LockSetupError('bad_code');
       }
 
       try {
-        return await writePasskeySetup(nixie.client, { kind, code });
+        return await writePasskeySetup(nixie.client, props.credentialID, { kind, code });
       } finally {
         code.fill(0);
       }
@@ -71,10 +78,7 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
   return (
     <div className={frame}>
       <p role="alert">
-        {reasons[props.reason]}{' '}
-        {holders.length === 0
-          ? 'No passkey holds a copy now.'
-          : `Try again with a passkey that holds a copy: ${holders.join(', ')}.`}
+        {reasons[props.reason]} {describeHolders(holders, passkeys.isError)}
       </p>
       {props.reason === 'no_prf' || setup.isSuccess ? null : (
         <>
@@ -84,7 +88,7 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
           </p>
           <div className={actions}>
             <button
-              disabled={!isHydrated || setup.isPending || holders.length === 0}
+              disabled={!isHydrated || setup.isPending || holders?.length === 0}
               onClick={() => {
                 setup.mutate('passkey');
               }}
@@ -98,6 +102,17 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
             className={actions}
             onSubmit={(event) => {
               event.preventDefault();
+
+              // the field is emptied as it is submitted, so the code shows no longer than you type it
+              const input = codeInput.current;
+
+              typedCode.current?.fill(0);
+              typedCode.current = parseRecoveryCode(input?.value ?? '');
+
+              if (input !== null) {
+                input.value = '';
+              }
+
               setup.mutate('recovery_code');
             }}
           >
@@ -127,4 +142,17 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
       {setup.isError ? <p role="alert">{describeLockSetupError(setup.error)}</p> : null}
     </div>
   );
+}
+
+// Which passkeys open a locked entry, said only once the list has loaded
+function describeHolders(holders: readonly string[] | null, isFailed: boolean): string {
+  if (holders === null) {
+    return isFailed
+      ? 'The list of your passkeys did not load, so this page cannot say which ones hold a copy. Reload to see them.'
+      : 'Checking which of your passkeys hold a copy…';
+  }
+
+  return holders.length === 0
+    ? 'No passkey holds a copy now.'
+    : `Try again with a passkey that holds a copy: ${holders.join(', ')}.`;
 }

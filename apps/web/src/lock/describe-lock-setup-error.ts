@@ -11,7 +11,9 @@ const words: Readonly<Record<LockSetupReason, string>> = {
   holder_bad_copy:
     'The copy on the first passkey you tapped did not open. Start again with another passkey that holds a copy, or use the recovery code.',
   same_passkey:
-    'Both taps came from the same passkey. Start again: tap a passkey that holds a copy first, then the passkey to set up.',
+    'The first tap came from the passkey you are setting up. Start again: tap a passkey that holds a copy first, then the passkey to set up.',
+  wrong_passkey:
+    'The last tap came from a different passkey than the one you are setting up, so nothing was saved. Start again, and finish with the passkey that could not open the entry.',
   no_prf:
     'The passkey to set up returned no PRF output, so it can never open a locked entry. Use another passkey.',
   bad_code:

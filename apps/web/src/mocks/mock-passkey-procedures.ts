@@ -143,10 +143,17 @@ interface LockedBinding {
 
 const entrySalt = 'bW9jay1zYWx0';
 
+// the checks that open no entry key, so their challenge carries an entry's own salt alone
+const closedOps = new Set(['lock', 'add_passkey']);
+
 // What a challenge on a locked check carries beside its options, as the server builds it: the vault
-// salt and the lock copies for a check on the lock key pair or on an entry sealed to the lock public
-// key, and an entry's own salt for any other entry.
+// salt and the lock copies for a check on the lock key pair, or for one that opens an entry sealed
+// to the lock public key, and an entry's own salt for any other check.
 function buildMockLockFields(binding: LockedBinding) {
+  if (closedOps.has(binding.op)) {
+    return { prfSalt: entrySalt };
+  }
+
   const lockKey = vaultStore.lockKeys.all().at(0);
 
   const copies = vaultStore.lockCopies

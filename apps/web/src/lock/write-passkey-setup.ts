@@ -16,17 +16,18 @@ export type SetupSource =
 
 const binding = { kind: 'locked_answer', op: 'set_up' } as const;
 
-// Gives a passkey its copy of the lock private key. The source opens the private key in this call
-// alone, the passkey to set up taps, and the web client wraps the key for that passkey, checks the
-// wrap and sends it. The private key and the PRF output it wraps under are overwritten on return.
+// Gives one passkey, named by its credential, its copy of the lock private key. The browser offers
+// that passkey alone for the last tap, and a tap from any other sends nothing, so no other
+// passkey's copy is replaced. The private key and the PRF output are overwritten on return.
 export async function writePasskeySetup(
   client: ContractClient,
+  credentialID: string,
   source: SetupSource,
 ): Promise<void> {
-  const held = source.kind === 'passkey' ? await openHolderCopy(client) : null;
+  const held = source.kind === 'passkey' ? await openHolderCopy(client, credentialID) : null;
 
   try {
-    const started = await startAssertion(client, binding);
+    const started = await startAssertion(client, binding, [credentialID]);
 
     const lock = started.lock;
 
@@ -34,8 +35,8 @@ export async function writePasskeySetup(
       throw new LockSetupError('no_lock_key');
     }
 
-    if (held?.credentialID === started.assertion.id) {
-      throw new LockSetupError('same_passkey');
+    if (started.assertion.id !== credentialID) {
+      throw new LockSetupError('wrong_passkey');
     }
 
     if (started.prfOutput === undefined) {
@@ -45,7 +46,7 @@ export async function writePasskeySetup(
     const privateKey =
       source.kind === 'recovery_code'
         ? await openRecoveryCopy(lock.recoveryCopy, source.code, started.prfSalt)
-        : held?.privateKey;
+        : (held ?? undefined);
 
     if (privateKey === undefined) {
       throw new LockSetupError('no_lock_key');
@@ -75,32 +76,33 @@ export async function writePasskeySetup(
       privateKey.fill(0);
     }
   } finally {
-    held?.privateKey.fill(0);
+    held?.fill(0);
   }
 }
 
-interface HeldKey {
-  readonly credentialID: string;
-  readonly privateKey: Uint8Array<ArrayBuffer>;
-}
-
 // The first tap answers a challenge of its own, and its assertion goes to no call: the tap only
-// returns the PRF output that opens the tapping passkey's lock copy.
-async function openHolderCopy(client: ContractClient): Promise<HeldKey> {
+// returns the PRF output that opens the tapping passkey's lock copy. A first tap from the passkey
+// to set up stops the setup before the second prompt.
+async function openHolderCopy(
+  client: ContractClient,
+  credentialID: string,
+): Promise<Uint8Array<ArrayBuffer>> {
   const started = await startAssertion(client, binding);
 
   if (started.lock === undefined || started.lock.publicKey === null) {
     throw new LockSetupError('no_lock_key');
   }
 
+  if (started.assertion.id === credentialID) {
+    throw new LockSetupError('same_passkey');
+  }
+
   try {
-    const privateKey = await openPasskeyCopy(started.lock, {
+    return await openPasskeyCopy(started.lock, {
       credentialID: started.assertion.id,
       prfOutput: started.prfOutput,
       salt: started.prfSalt,
     });
-
-    return { credentialID: started.assertion.id, privateKey };
   } catch (error) {
     if (error instanceof LockCopyError) {
       throw new LockSetupError(`holder_${error.reason}`);

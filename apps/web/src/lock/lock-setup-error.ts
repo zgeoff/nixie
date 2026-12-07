@@ -7,8 +7,11 @@ export type LockSetupReason =
   | 'holder_no_prf'
   | 'holder_bad_copy'
 
-  // both taps came from the same passkey
+  // the first tap came from the passkey to set up
   | 'same_passkey'
+
+  // the last tap came from a passkey other than the one to set up
+  | 'wrong_passkey'
 
   // the passkey to set up returned no PRF output
   | 'no_prf'

@@ -6,7 +6,6 @@ export { clientHeaderName } from './contract/client-header-name';
 export { forgettableKinds } from './contract/forgettable-kinds';
 export { approvalChainKinds } from './contract/approval-contract';
 export { forgetBackupSchema } from './contract/forget-backup-schema';
-export { entryKeySchema } from './contract/entry-key-schema';
 export type { PRFUnlock } from './contract/prf-unlock-schema';
 export { prfUnlockSchema } from './contract/prf-unlock-schema';
 export { contract } from './contract/contract';

@@ -72,3 +72,21 @@ test('it answers each tap from the next credential listed, with the same PRF out
     { id: 'cred-phone', byte: 7 },
   ]);
 });
+
+test('it counts the credentials that each request allowed', async () => {
+  const stub = registerStubPasskeyPrompt();
+
+  await startAuthentication({
+    optionsJSON: { challenge: 'Y2hhbGxlbmdl', rpId: 'localhost', allowCredentials: [] },
+  });
+
+  await startAuthentication({
+    optionsJSON: {
+      challenge: 'Y2hhbGxlbmdl',
+      rpId: 'localhost',
+      allowCredentials: [{ id: 'Y3JlZC1waG9uZQ', type: 'public-key' }],
+    },
+  });
+
+  expect(stub.allowedCounts()).toStrictEqual([0, 1]);
+});

@@ -3,7 +3,7 @@ import { ORPCError } from '@orpc/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { z } from 'zod';
-import type { LockCopyReason } from '../lock/lock-copy-error';
+import type { LockCopyFailure } from '../lock/lock-copy-error';
 import { LockCopyError } from '../lock/lock-copy-error';
 import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { writeWithPasskey } from '../passkey/write-with-passkey';
@@ -31,7 +31,7 @@ export type ApprovalOutcome =
   | { readonly status: 'passkey_failed' }
 
   // the tapped passkey cannot open the vault's lock private key, so no answer was sent
-  | { readonly status: 'lock_copy'; readonly reason: LockCopyReason };
+  | ({ readonly status: 'lock_copy' } & LockCopyFailure);
 
 export interface ApprovalAnswerer {
   readonly send: (input: ApprovalAnswerInput) => void;
@@ -147,7 +147,7 @@ const refusalSchema = z.object({ reason: z.string() });
 
 function toRefusal(error: unknown): ApprovalOutcome | null {
   if (error instanceof LockCopyError) {
-    return { status: 'lock_copy', reason: error.reason };
+    return { status: 'lock_copy', reason: error.reason, credentialID: error.credentialID };
   }
 
   // the browser rejects with a DOMException when the person cancels the passkey prompt

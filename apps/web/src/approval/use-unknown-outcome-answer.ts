@@ -2,7 +2,7 @@ import type { ContractInputs } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
-import type { LockCopyReason } from '../lock/lock-copy-error';
+import type { LockCopyFailure } from '../lock/lock-copy-error';
 import { LockCopyError } from '../lock/lock-copy-error';
 import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { writeWithPasskey } from '../passkey/write-with-passkey';
@@ -20,7 +20,7 @@ export type UnknownOutcomeAnswerResult =
   | { readonly status: 'passkey_failed' }
 
   // the tapped passkey cannot open the vault's lock private key, so no answer was sent
-  | { readonly status: 'lock_copy'; readonly reason: LockCopyReason };
+  | ({ readonly status: 'lock_copy' } & LockCopyFailure);
 
 export interface UnknownOutcomeAnswerer {
   readonly send: (choice: UnknownChoice) => void;
@@ -107,7 +107,7 @@ export function useUnknownOutcomeAnswer(
 
 function toRefusal(error: unknown): UnknownOutcomeAnswerResult {
   if (error instanceof LockCopyError) {
-    return { status: 'lock_copy', reason: error.reason };
+    return { status: 'lock_copy', reason: error.reason, credentialID: error.credentialID };
   }
 
   // the browser rejects with a DOMException when the person cancels the passkey prompt

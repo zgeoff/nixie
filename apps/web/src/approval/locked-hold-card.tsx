@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import type { LockCopyReason } from '../lock/lock-copy-error';
+import type { LockCopyFailure } from '../lock/lock-copy-error';
 import { LockSetupNotice } from '../lock/lock-setup-notice';
 import { css } from '../styled-system/css';
 import type { LockedHoldItem } from '../types';
@@ -28,7 +28,7 @@ const frame = css({
 export function LockedHoldCard(props: LockedHoldCardProps): ReactNode {
   const action = props.item.action;
   const [message, setMessage] = useState<string | null>(null);
-  const [lockCopy, setLockCopy] = useState<LockCopyReason | null>(null);
+  const [lockCopy, setLockCopy] = useState<LockCopyFailure | null>(null);
 
   const answerer = useLockedHoldAnswer({
     actionID: action.actionID,
@@ -38,10 +38,13 @@ export function LockedHoldCard(props: LockedHoldCardProps): ReactNode {
           ? 'The passkey check did not finish. Nothing changed.'
           : null;
 
-      const reason = result.status === 'lock_copy' ? result.reason : null;
+      const copyFailure =
+        result.status === 'lock_copy'
+          ? { reason: result.reason, credentialID: result.credentialID }
+          : null;
 
       setMessage(failure);
-      setLockCopy(reason);
+      setLockCopy(copyFailure);
 
       if (result.status !== 'passkey_failed' && result.status !== 'lock_copy') {
         props.onRefresh();
@@ -72,7 +75,9 @@ export function LockedHoldCard(props: LockedHoldCardProps): ReactNode {
         Tap and resume
       </button>
       {message === null ? null : <p role="alert">{message}</p>}
-      {lockCopy === null ? null : <LockSetupNotice reason={lockCopy} />}
+      {lockCopy === null ? null : (
+        <LockSetupNotice credentialID={lockCopy.credentialID} reason={lockCopy.reason} />
+      )}
     </li>
   );
 }

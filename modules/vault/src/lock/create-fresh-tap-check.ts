@@ -1,5 +1,5 @@
 import { readActionArguments } from '@heynixie/actions';
-import { entryKeySchema, prfUnlockSchema } from '@heynixie/contract';
+import { prfUnlockSchema } from '@heynixie/contract';
 import type { LogTables, WriteTransaction } from '@heynixie/log/records';
 import { queueCommitHook } from '@heynixie/log/records';
 import { readActionProposalCall } from '@heynixie/policy/action';
@@ -73,7 +73,10 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
       }
 
       const prf = prfUnlockSchema.safeParse(request.prf);
-      const entryKey = entryKeySchema.safeParse(request.entryKey);
+
+      // an entry key counts as brought whatever its form, so text that is no key refuses as a key
+      // that does not open the entry, and never passes as a call that brought none
+      const entryKey = typeof request.entryKey === 'string' ? request.entryKey : '';
 
       const opening = await openEntryKey(
         context,
@@ -81,7 +84,7 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
         {
           credentialID: request.credentialID,
           ...(prf.success ? { prf: prf.data } : {}),
-          ...(entryKey.success ? { entryKey: entryKey.data } : {}),
+          ...(request.entryKey === undefined ? {} : { entryKey }),
         },
         tx,
       );

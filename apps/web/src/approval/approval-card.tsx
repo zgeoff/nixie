@@ -337,7 +337,7 @@ function OutcomeLine(props: OutcomeLineProps): ReactNode {
   }
 
   if (outcome?.status === 'lock_copy') {
-    return <LockSetupNotice reason={outcome.reason} />;
+    return <LockSetupNotice credentialID={outcome.credentialID} reason={outcome.reason} />;
   }
 
   if (outcome?.status === 'passkey_failed') {

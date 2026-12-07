@@ -24062,8 +24062,7 @@
                         ]
                       },
                       "entryKey": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{43}$"
+                        "type": "string"
                       }
                     }
                   }
@@ -25552,8 +25551,7 @@
                     ]
                   },
                   "entryKey": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -28510,8 +28508,7 @@
                     ]
                   },
                   "entryKey": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -48538,8 +48535,7 @@
                     ]
                   },
                   "entryKey": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -49289,8 +49285,7 @@
                     ]
                   },
                   "entryKey": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -49858,8 +49853,7 @@
                     ]
                   },
                   "entryKey": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                    "type": "string"
                   }
                 },
                 "required": [

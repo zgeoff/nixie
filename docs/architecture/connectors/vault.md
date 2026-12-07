@@ -417,9 +417,11 @@ to no server call.
 
 `vault.reveal`, `vault.unlock`, `vault.update` with a new password, `approvals.answerProposal`,
 `approvals.answerLockedHold` and `approvals.answerUnknownOutcome` take `entryKey` for a sealed
-entry, and `prf` for an entry locked for its own passkeys. The contract accepts only 43 base64url
-characters as an `entryKey`. The server checks in this order, and changes nothing in the vault when
-it refuses:
+entry, and `prf` for an entry locked for its own passkeys. Only the challenge of one of those calls
+carries `lock`. The challenge of a `vault.lock` or a `vault.addLockPasskey` carries the entry's own
+salt alone, and the web client opens no entry key for either call and sends none.
+
+The server checks in this order, and changes nothing when it refuses:
 
 1. The passkey assertion and its binding, as for any `locked_answer` check.
 2. On an approval answer, that the entry's version is the one the card hashed. It refuses
@@ -427,13 +429,20 @@ it refuses:
 3. That the call's key field fits the entry. A sealed entry refuses `KEY_MISMATCH` for a `prf`, for
    both fields and for neither. An entry locked for its own passkeys refuses `KEY_MISMATCH` for an
    `entryKey`, with or without a `prf`, and keeps `NO_PRF` for neither field.
-4. That the entry key opens the sealed secret. It refuses `KEY_MISMATCH` otherwise.
+4. That the entry key opens the sealed secret. It refuses `KEY_MISMATCH` otherwise, and for an
+   `entryKey` that is not 32 bytes of base64url. The contract takes any text as an `entryKey`, so
+   the form of the key is never checked before the assertion.
+
+Steps 2 to 4 run in the transaction of step 1, before the server records the assertion. A call that
+one of them refuses writes no `passkey.used` record, leaves the passkey's counter and last use as
+they were, and opens no passkey window.
 
 The server uses an entry key only after it has opened the sealed secret, so it never seals a new
 password or holds a key for an approved action under a key that is not the entry's. An approved
 action holds the entry key in memory for one attempt, and drops it as
-[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says for a secret key. No
-record, table row or log line holds an entry key.
+[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says for a secret key. An
+attempt that is still running when the tap's key lapses reads no key from then on. No record, table
+row or log line holds an entry key.
 
 `vault.unlock` on a sealed entry makes a new secret key that the key store holds unwrapped, and the
 entry stops naming its sealed entry key. `vault.update` seals the new password under the same entry
@@ -445,16 +454,23 @@ the passkey with the last lock copy goes ahead.
 
 When the tapped passkey cannot open the entry, the web client says so and makes no call that opens
 the entry. That covers a passkey with no copy in the challenge, a passkey that returned no PRF
-output, and a copy that fails to open. The message names the live passkeys with `hasLockCopy`. For
-the first and the last case it offers to set the tapped passkey up, in 2 ways:
+output, and a copy that fails to open. The message names the live passkeys with `hasLockCopy` once
+`passkeys.list` has answered, and says so while the list loads or when it fails. For the first and
+the last case it offers to set the tapped passkey up, in 2 ways:
 
 - A tap from a passkey that holds a copy answers a `set_up` challenge of its own. The web client
   uses that tap only to open the private key, and sends its assertion to no call. The tap from the
-  passkey to set up answers a second `set_up` challenge, and `vault.setUpPasskey` carries it. The
-  web client refuses 2 taps from one passkey.
+  passkey to set up answers a second `set_up` challenge, and `vault.setUpPasskey` carries it.
 - The recovery code takes the place of the first tap. The web client reads the code as base32 with
   or without spaces, in either case, and refuses text that is not 32 bytes. It opens
-  `lock.recoveryCopy` with a key that HKDF-SHA256 derives from the code and the vault salt.
+  `lock.recoveryCopy` with a key that HKDF-SHA256 derives from the code and the vault salt. The web
+  client empties the field as the form is submitted, and runs the setup at once whether or not the
+  browser is online.
+
+The setup gives a copy only to the passkey whose tap could not open the entry. The web client asks
+the browser for that credential alone on the last tap, and sends nothing when the first tap came
+from that passkey or the last tap came from another one, so it never replaces another passkey's
+copy.
 
 Before it sends a copy, the web client opens the copy again and checks that the private key opens a
 value sealed to the lock public key. A passkey that returns no PRF output never opens a locked

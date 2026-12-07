@@ -48,6 +48,13 @@ export async function revealEntry(
 
   const entryKind = row.kind === 'card' ? 'card' : 'password';
 
+  // a refused key leaves the credential store as it was, so the entry is registered only past it
+  const opening = row.is_locked === 0 ? null : await openEntryKey(context, row, request.keyAnswer);
+
+  if (opening !== null && opening.kind !== 'opened') {
+    return opening;
+  }
+
   const binding: BindingRef<'vault'> = await store.registerVault(
     { backend: 'vault', entryID: row.entry_id },
     {
@@ -57,7 +64,7 @@ export async function revealEntry(
     },
   );
 
-  if (row.is_locked === 0) {
+  if (opening === null) {
     return {
       kind: 'revealed',
       password: await store.reveal(binding, request.device),
@@ -65,14 +72,9 @@ export async function revealEntry(
     };
   }
 
-  const opening = await openEntryKey(context, row, request.keyAnswer);
-
-  if (opening.kind !== 'opened') {
-    return opening;
-  }
-
-  const password = await openKeys.hold(row.entry_id, opening.key, () =>
-    store.reveal(binding, request.device),
+  const password = await openKeys.hold(
+    { entryID: row.entry_id, key: opening.key, expiresAtMs: null },
+    () => store.reveal(binding, request.device),
   );
 
   return { kind: 'revealed', password, entryKind };

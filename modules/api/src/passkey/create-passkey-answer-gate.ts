@@ -97,7 +97,9 @@ async function checkFreshTap(
 
   const assertion = fresh.request.assertion;
 
-  const outcome = await checkPasskey(context, tx, {
+  // The feature opens what the tap carries once the assertion and its binding passed, and before
+  // the check records the passkey's use, so a refused key leaves the passkey as it was.
+  const outcome = await checkPasskey<AnswerRefusal>(context, tx, {
     caller: fresh.request.caller,
     assertion,
     binding: {
@@ -106,6 +108,20 @@ async function checkFreshTap(
       proposalID: answer.proposalID,
       actionHash: answer.actionHash ?? '',
     },
+    ...(assertion === undefined
+      ? {}
+      : {
+          after: async () => {
+            const refusal = await fresh.tap.check.open(tx, {
+              target: fresh.tap.target,
+              credentialID: assertion.id,
+              prf: fresh.request.prf,
+              entryKey: fresh.request.entryKey,
+            });
+
+            return refusal === null ? null : refusals[refusal];
+          },
+        }),
   });
 
   if ('error' in outcome) {
@@ -115,17 +131,6 @@ async function checkFreshTap(
   // a verified assertion is present; the type alone leaves it optional
   if (assertion === undefined) {
     return refusals.no_prf;
-  }
-
-  const refusal = await fresh.tap.check.open(tx, {
-    target: fresh.tap.target,
-    credentialID: assertion.id,
-    prf: fresh.request.prf,
-    entryKey: fresh.request.entryKey,
-  });
-
-  if (refusal !== null) {
-    return refusals[refusal];
   }
 
   fresh.onOpened({ check: fresh.tap.check, actionID: fresh.tap.target.actionID });

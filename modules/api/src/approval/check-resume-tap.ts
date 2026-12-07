@@ -43,10 +43,28 @@ export async function checkResumeTap(
     return { kind: 'none' };
   }
 
-  const outcome = await checkPasskey(context, tx, {
+  const assertion = request.assertion;
+
+  // The feature opens what the tap carries once the assertion and its binding passed, and before
+  // the check records the passkey's use, so a refused key leaves the passkey as it was.
+  const outcome = await checkPasskey<AnswerRefusal>(context, tx, {
     caller: request.caller,
-    assertion: request.assertion,
+    assertion,
     binding: { kind: 'locked_answer', op: 'resume', actionID: request.actionID },
+    ...(assertion === undefined
+      ? {}
+      : {
+          after: async () => {
+            const refusal = await tap.check.open(tx, {
+              target: tap.target,
+              credentialID: assertion.id,
+              prf: request.prf,
+              entryKey: request.entryKey,
+            });
+
+            return refusal === null ? null : refusals[refusal];
+          },
+        }),
   });
 
   if ('error' in outcome) {
@@ -54,19 +72,8 @@ export async function checkResumeTap(
   }
 
   // a verified assertion is present; the type alone leaves it optional
-  if (request.assertion === undefined) {
+  if (assertion === undefined) {
     return { kind: 'refused', refusal: refusals.no_prf };
-  }
-
-  const refusal = await tap.check.open(tx, {
-    target: tap.target,
-    credentialID: request.assertion.id,
-    prf: request.prf,
-    entryKey: request.entryKey,
-  });
-
-  if (refusal !== null) {
-    return { kind: 'refused', refusal: refusals[refusal] };
   }
 
   return { kind: 'opened', opened: { check: tap.check, actionID: tap.target.actionID } };

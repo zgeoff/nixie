@@ -11,6 +11,7 @@ import {
 import { removedSecretText } from '@heynixie/credentials';
 import { cardSecretSchema } from '../card/card-secret-schema';
 import type { VaultService } from '../vault-service';
+import { checkOpeningPasskey } from './check-opening-passkey';
 import { createLockKeyProcedures } from './create-lock-key-procedures';
 import { formatMonthlyBudget } from './format-monthly-budget';
 import { makeCardOffRefusal } from './make-card-off-refusal';
@@ -19,7 +20,7 @@ import { readPRFAnswer } from './read-prf-answer';
 
 // The vault procedures of a nixie that has the vault section. Each change asks for a passkey tap
 // bound to its exact request, and a reveal asks for a fresh tap of its own. A call that opens a
-// locked entry checks that tap and its binding first, and only then hands the vault the key field.
+// locked entry checks that tap and its binding first, and only then the key field.
 export function createVaultProcedures(context: APIContext, service: VaultService) {
   const vault = apiImplementer.vault;
 
@@ -117,25 +118,28 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       const isLockedSecret = entry?.isLocked === true && fields.secret !== undefined;
 
-      const refusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: passkey,
-        binding: isLockedSecret
-          ? {
-              kind: 'locked_answer',
-              account: fields.account,
-              op: 'update',
-              digest: await service.bind({ op: 'update', fields }),
-            }
-          : await bindWrite({ op: 'update', fields }),
-      });
-
-      if (refusal !== null) {
-        throwAdminRefusal(refusal, options.errors);
-      }
-
       // the key fields count only beside the assertion of a tap that was bound to this locked entry
       const keyAnswer = isLockedSecret ? readKeyAnswer(passkey, { prf, entryKey }) : undefined;
+
+      if (isLockedSecret) {
+        const digest = await service.bind({ op: 'update', fields });
+
+        const account = fields.account;
+        const binding = { kind: 'locked_answer', account, op: 'update', digest } as const;
+
+        await checkOpeningPasskey(
+          { context, service },
+          { caller, assertion: passkey, binding, account, keyAnswer },
+          options.errors,
+        );
+      } else {
+        const binding = await bindWrite({ op: 'update', fields });
+        const refusal = await checkAdminPasskey(context, { caller, assertion: passkey, binding });
+
+        if (refusal !== null) {
+          throwAdminRefusal(refusal, options.errors);
+        }
+      }
 
       const result = await service.updateEntry({
         account: fields.account,
@@ -265,17 +269,15 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       await refuseCardWhileOff(options.input.account, options.errors.FEATURE_OFF);
 
-      const refusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: passkey,
-        binding: { kind: 'locked_answer', account: options.input.account, op: 'reveal' },
-      });
-
-      if (refusal !== null) {
-        throwAdminRefusal(refusal, options.errors);
-      }
-
+      const account = options.input.account;
       const keyAnswer = readKeyAnswer(passkey, options.input);
+      const binding = { kind: 'locked_answer', account, op: 'reveal' } as const;
+
+      await checkOpeningPasskey(
+        { context, service },
+        { caller, assertion: passkey, binding, account, keyAnswer },
+        options.errors,
+      );
 
       const result = await service.revealEntry({
         account: options.input.account,
@@ -380,19 +382,18 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       await refuseCardWhileOff(input.account, options.errors.FEATURE_OFF);
 
-      const refusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: input.passkey,
-        binding: { kind: 'locked_answer', account: input.account, op: 'unlock' },
-      });
+      const keyAnswer = readKeyAnswer(input.passkey, input);
+      const binding = { kind: 'locked_answer', account: input.account, op: 'unlock' } as const;
 
-      if (refusal !== null) {
-        throwAdminRefusal(refusal, options.errors);
-      }
+      await checkOpeningPasskey(
+        { context, service },
+        { caller, assertion: input.passkey, binding, account: input.account, keyAnswer },
+        options.errors,
+      );
 
       const result = await service.unlockEntry({
         account: input.account,
-        keyAnswer: readKeyAnswer(input.passkey, input),
+        keyAnswer,
         guard: makeAdminGuard(context, caller),
       });
 

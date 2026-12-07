@@ -25,11 +25,11 @@ export async function openPasskeyCopy(
   const copy = lock.copies.find((held) => held.credentialID === tap.credentialID);
 
   if (copy === undefined) {
-    throw new LockCopyError('no_copy');
+    throw new LockCopyError('no_copy', tap.credentialID);
   }
 
   if (tap.prfOutput === undefined || tap.salt === undefined) {
-    throw new LockCopyError('no_prf');
+    throw new LockCopyError('no_prf', tap.credentialID);
   }
 
   const output = Uint8Array.fromBase64(tap.prfOutput, { alphabet: 'base64url' });
@@ -39,7 +39,7 @@ export async function openPasskeyCopy(
     const privateKey = await openLockCopy(copy.wrapped, key, tap.credentialID);
 
     if (privateKey === null) {
-      throw new LockCopyError('bad_copy');
+      throw new LockCopyError('bad_copy', tap.credentialID);
     }
 
     return privateKey;

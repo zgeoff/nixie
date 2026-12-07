@@ -1,6 +1,6 @@
 import { probeActionWantingTap } from '@heynixie/actions';
 import type { VaultContext } from '../types';
-import type { HeldTap, HeldTaps } from './create-held-taps';
+import type { HeldTaps, LiveTap } from './create-held-taps';
 
 // The held key of an action that still has an attempt to open it for. It drops the key of one that
 // a pause, a stop or a close barred, even when the task has resumed since, so every reader of a tap
@@ -9,7 +9,7 @@ export async function readWantedTap(
   context: VaultContext,
   heldTaps: HeldTaps,
   actionID: string,
-): Promise<HeldTap | null> {
+): Promise<LiveTap | null> {
   const tap = heldTaps.read(actionID);
 
   if (tap === null) {

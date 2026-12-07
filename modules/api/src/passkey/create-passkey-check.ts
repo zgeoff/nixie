@@ -18,17 +18,24 @@ export type PasskeyVerdict =
   | { readonly passkeyID: string }
   | { readonly error: 'PASSKEY_FAILED'; readonly reason: PasskeyFailure };
 
+// What a caller checks about the rest of its request once the assertion and its binding passed. A
+// refusal comes back as the verdict, and the check then writes nothing about the passkey.
+export type AfterAssertion<Refusal> = () => Promise<Refusal | null>;
+
 // The one check every passkey-gated path calls, inside its write transaction.
-export interface PasskeyCheck {
+export interface PasskeyCheck<Refusal = never> {
   readonly verify: (
     tx: Transaction<unknown>,
     caller: Identity,
     binding: ChallengeFor,
     assertion: Assertion,
-  ) => Promise<PasskeyVerdict>;
+  ) => Promise<PasskeyVerdict | Refusal>;
 }
 
-export function createPasskeyCheck(context: APIContext): PasskeyCheck {
+export function createPasskeyCheck<Refusal = never>(
+  context: APIContext,
+  after: AfterAssertion<Refusal> = () => Promise.resolve(null),
+): PasskeyCheck<Refusal> {
   return {
     verify: async (tx, caller, binding, assertion) => {
       // The first verification of a challenge, passed or failed, removes it.
@@ -65,6 +72,12 @@ export function createPasskeyCheck(context: APIContext): PasskeyCheck {
 
       if (!isVerified) {
         return fail('signature');
+      }
+
+      const refused = await after();
+
+      if (refused !== null) {
+        return refused;
       }
 
       await tx

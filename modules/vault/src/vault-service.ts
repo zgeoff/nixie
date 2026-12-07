@@ -43,8 +43,10 @@ import { createOpenKeys } from './lock/create-open-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
 import { readEntryChallenge } from './lock/read-entry-challenge';
 import { readHeldSecrets } from './lock/read-held-secrets';
+import { readKeyRefusal } from './lock/read-key-refusal';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readLockChallenge } from './lock/read-lock-challenge';
+import { readPRFSalt } from './lock/read-prf-salt';
 import { readWantedTap } from './lock/read-wanted-tap';
 import { writeEntryLock } from './lock/write-entry-lock';
 import { writeEntryUnlock } from './lock/write-entry-unlock';
@@ -103,6 +105,14 @@ export interface VaultService {
   readonly revealEntry: (
     request: Parameters<typeof revealEntry>[3],
   ) => ReturnType<typeof revealEntry>;
+
+  // why what a call brings does not open a locked entry's key, read in the transaction of the
+  // call's passkey check; null when it opens it, or when the entry is not locked
+  readonly readKeyRefusal: (
+    tx: Parameters<typeof readKeyRefusal>[1],
+    account: string,
+    answer: Parameters<typeof readKeyRefusal>[3],
+  ) => ReturnType<typeof readKeyRefusal>;
 
   // locks an entry under the answering passkey's PRF output, unlocks it, and gives a second passkey a
   // copy; each result says what it changed
@@ -234,7 +244,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
 
   const keptSites = new Set<string>();
 
-  const openKeys = createOpenKeys();
+  const openKeys = createOpenKeys(context.clock);
   const heldTaps = createHeldTaps(context.clock);
   const swept: { keyIDs: readonly string[] } = { keyIDs: [] };
 
@@ -245,7 +255,9 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     holdTap: async (actionID, run) => {
       const tap = await readWantedTap(context, heldTaps, actionID);
 
-      return tap === null ? run() : openKeys.hold(tap.entryID, tap.key, run);
+      return tap === null
+        ? run()
+        : openKeys.hold({ entryID: tap.entryID, key: tap.key, expiresAtMs: tap.expiresAtMs }, run);
     },
     readHeldKey: (entryID) => openKeys.readKey(entryID),
     sweepTaps: async () => {
@@ -343,6 +355,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       return forgotten;
     },
     revealEntry: (request) => revealEntry(context, store, openKeys, request),
+    readKeyRefusal: (tx, account, answer) => readKeyRefusal(context, tx, account, answer),
     lockEntry: (request) => writeEntryLock(context, request),
     unlockEntry: (request) => writeEntryUnlock(context, request),
     addLockPasskey: (request) => writeLockPasskeyAdd(context, request),
@@ -350,6 +363,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     replaceRecoveryCopy: (request) => writeRecoveryCopy(context, request),
     lockReader: {
       readEntryChallenge: (account) => readEntryChallenge(context, account),
+      readEntrySalt: (account) => readPRFSalt(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
     },

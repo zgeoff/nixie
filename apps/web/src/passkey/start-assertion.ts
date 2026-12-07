@@ -22,10 +22,12 @@ export interface StartedAssertion {
 }
 
 // Asks the browser for one assertion on the check. A check that comes with a PRF salt also asks for
-// the passkey's PRF output on that salt, which the same tap returns.
+// the passkey's PRF output on that salt, which the same tap returns. Given credential IDs, the
+// browser offers only those passkeys, and with none it offers every passkey of the site.
 export async function startAssertion(
   client: ContractClient,
   binding: ChallengeFor,
+  credentialIDs: readonly string[] = [],
 ): Promise<StartedAssertion> {
   const challenge = await client.passkeys.challenge({ for: binding });
 
@@ -38,7 +40,7 @@ export async function startAssertion(
       rpId: options.rpId,
       userVerification: options.userVerification,
       timeout: options.timeout,
-      allowCredentials: [],
+      allowCredentials: credentialIDs.map((id) => ({ id, type: 'public-key' })),
       ...(salt === undefined
         ? {}
         : { extensions: { prf: { eval: { first: base64URLStringToBuffer(salt) } } } }),
