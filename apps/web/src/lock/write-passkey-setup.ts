@@ -18,7 +18,7 @@ const binding = { kind: 'locked_answer', op: 'set_up' } as const;
 
 // Gives a passkey its copy of the lock private key. The source opens the private key in this call
 // alone, the passkey to set up taps, and the web client wraps the key for that passkey, checks the
-// wrap and sends it. The private key, the code and each PRF output are overwritten when it returns.
+// wrap and sends it. The private key and the PRF output it wraps under are overwritten on return.
 export async function writePasskeySetup(
   client: ContractClient,
   source: SetupSource,
@@ -51,9 +51,11 @@ export async function writePasskeySetup(
       throw new LockSetupError('no_lock_key');
     }
 
-    const output = Uint8Array.fromBase64(started.prfOutput, { alphabet: 'base64url' });
+    const output = new Uint8Array(32);
 
     try {
+      output.setFromBase64(started.prfOutput, { alphabet: 'base64url' });
+
       const key = await deriveWrapKey(output, started.prfSalt, 'copy');
       const copy = await wrapLockCopy(privateKey, key, started.assertion.id);
       const opened = await openLockCopy(copy, key, started.assertion.id);
