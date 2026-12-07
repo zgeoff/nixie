@@ -49,6 +49,39 @@ passkeys that hold a copy, and offers to set up the one you tapped:
 - To set it up when no such passkey is at hand, type your recovery code and click **Set up with the
   recovery code**. Then tap the passkey to set up.
 
+## Add a passkey that opens locked entries
+
+Once the vault has a lock key, add each new passkey with a passkey that holds a copy of that key.
+The add then gives the new passkey its own copy where it can. The passkey is added either way, so
+check the list on the Passkeys page to see whether it got a copy. When it got none, set it up from
+the message on that page.
+
+A passkey that holds a copy opens each entry that you locked after the vault had its lock key. An
+entry that you locked before then still opens only with the passkeys it was locked for. Open it once
+with one of those passkeys that holds a copy of the vault lock key. After that, every passkey that
+holds a copy opens it.
+
+1. On the Passkeys page, leave the code field empty and click **Add with a passkey**.
+2. Tap a passkey that holds a copy of the vault lock key.
+3. Make the new passkey at the browser's prompt.
+4. If the browser asks for the new passkey once more, tap it.
+
+Expect: the list shows the new passkey with **Holds a copy of the vault lock key**, and the page
+shows no message about a copy.
+
+When the page says that the new passkey cannot open a locked entry yet, the new passkey holds no
+copy. You get a passkey without a copy when you add it with a code from `nixie passkey-code`, when
+the passkey you tapped in step 2 holds no copy, or when you cancel the tap in step 4. Set the new
+passkey up there:
+
+- To set it up with a passkey that holds a copy, click **Set up with 2 taps**. Tap the passkey that
+  holds a copy first, then the new passkey.
+- To set it up when no such passkey is at hand, type your recovery code and click **Set up with the
+  recovery code**. Then tap the new passkey.
+
+When you have left the page, tap the new passkey on a locked entry, and set it up from the message
+that [Open a locked entry](#open-a-locked-entry) describes.
+
 ## Forget a locked entry
 
 A forget destroys the entry's secret, and nothing brings it back.

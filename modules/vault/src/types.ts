@@ -98,8 +98,9 @@ interface LockedWrapperTable {
   readonly salt: string;
 }
 
-// The columns of a passkey that the vault reads: whether the credential is still live
+// The columns of a passkey that the vault reads: its ID, and whether the credential is still live
 interface VaultPasskeyView {
+  readonly passkey_id: string;
   readonly credential_id: string;
   readonly revoked_at: number | null;
 }

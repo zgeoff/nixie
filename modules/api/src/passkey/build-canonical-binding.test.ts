@@ -75,3 +75,13 @@ test('#buildCanonicalBinding gives a check on an entry the text it had before th
 
   expect(text).toBe('{"kind":"locked_answer","account":"acct-1","op":"reveal","digest":null}');
 });
+
+test('#buildCanonicalBinding differs between register checks bound to different lock key pairs', () => {
+  expect(buildCanonicalBinding({ kind: 'register', lockKey: 'digest-of-key-1' })).not.toBe(
+    buildCanonicalBinding({ kind: 'register', lockKey: 'digest-of-key-2' }),
+  );
+});
+
+test('#buildCanonicalBinding gives a register check with no lock key pair its kind alone', () => {
+  expect(buildCanonicalBinding({ kind: 'register' })).toBe('{"kind":"register"}');
+});

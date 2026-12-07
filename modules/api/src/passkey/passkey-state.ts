@@ -10,7 +10,7 @@ export interface PendingChallenge {
   readonly issuedAt: number;
 }
 
-interface PendingRegistration {
+export interface PendingRegistration {
   readonly challenge: string;
   readonly origin: string;
   readonly rpID: string;
@@ -18,6 +18,11 @@ interface PendingRegistration {
 
   // 'code', or the ID of the passkey whose assertion allowed the options
   readonly authorizedBy: string;
+
+  // The digest of the lock public key that the challenge of the allowing tap returned, so the new
+  // passkey gets a lock copy only for that lock key pair. Null unless the passkey that tapped held
+  // a lock copy of that pair when its tap was checked.
+  readonly lockKey: string | null;
   readonly issuedAt: number;
 }
 

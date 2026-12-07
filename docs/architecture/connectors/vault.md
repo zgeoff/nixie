@@ -440,6 +440,11 @@ write transaction too. The challenge binds what it binds for any locked entry, a
 [The checks](#the-checks) says. A challenge for an entry that is not sealed carries the entry's own
 salt and no `lock`.
 
+While the vault has a key pair, a `register` challenge carries `prfSalt`, `lock.publicKey` and
+`lock.copies` too, and binds the digest of the public key, so the tap that allows a new passkey also
+opens the private key in the web client. While the vault has no key pair or is off, a `register`
+challenge carries none of them, and makes no salt.
+
 ### The calls
 
 `vault.setUpPasskey` takes a tap on a `set_up` challenge and that passkey's `copy`. The copy is
@@ -464,6 +469,52 @@ Both calls store the wrapped values in the key store first, each under a mark. O
 checks the passkey check's guard, that the answering passkey is still live, and the vault's state
 again, and only then writes the records and clears the marks. A refusal removes the keys it stored,
 and a stop in the middle leaves marks that the next start removes.
+
+### A new passkey's copy
+
+[`passkeys.register`](../policy/passkeys.md#registering) takes an optional `copy`, the private key
+as the web client wrapped it for the passkey it adds. The API stores the copy through the vault, in
+the same order as the calls above: the wrapped value goes to the key store first, under a mark, and
+the registration's own transaction names it for the new passkey. Before that first write, the API
+runs every check that the transaction runs, and checks the conditions below. A registration that the
+API refuses, or that an earlier call with the same action ID answered, writes nothing to the key
+store. The transaction names the copy only when all of these hold:
+
+- A passkey's tap on a `register` challenge allowed the registration, and that challenge returned a
+  key pair. A registration that a host code allowed stores no copy.
+- When `passkeys.registrationOptions` checked that tap, the passkey that tapped held a copy whose
+  wrapped value the key store held. A passkey that gets its copy after its tap allows none.
+- The vault's public key is still the one that challenge returned.
+- The passkey that allowed the registration is still live, and the key store still holds the wrapped
+  value of its copy.
+
+The copy is stored for the credential that the registration verified, whatever the client says. In
+every other case the passkey is added without a copy and the saved value is removed. A registration
+whose transaction fails adds no passkey, and the API removes its saved value too.
+
+A second send of a registration that succeeded stores nothing. `passkeys.register` answers a
+registration the same with or without a stored copy, and `passkeys.list` returns whether the passkey
+holds one.
+
+The web client gives a new passkey its copy while it adds the passkey from the Passkeys page:
+
+1. The tap that allows the new passkey returns the tapping passkey's PRF output on the vault salt,
+   and the web client opens the private key with that passkey's copy.
+2. `passkeys.registrationOptions` returns `prfSalt` while the vault has a key pair, and the prompt
+   that makes the new passkey asks for PRF output on it, whether or not the first tap opened the
+   private key.
+3. When the new passkey returns PRF output, the web client wraps the private key for it, checks the
+   wrap, and sends it as `copy`.
+4. When the new passkey returns none, the web client registers it without a copy and asks it for one
+   more tap, on a `set_up` challenge, and `vault.setUpPasskey` carries the copy.
+
+The web client holds the private key from the first tap until the add ends, and overwrites it then,
+whether the add succeeded, failed or was cancelled. A new passkey ends up without a copy when the
+passkey that allowed it cannot open the private key, when the extra tap is cancelled or refused,
+when a host code allowed it, when the copy cannot be wrapped, or when the key pair changed during
+the add. The page then says that the new passkey cannot open a locked entry yet, and offers the
+setup that [Sealed entries](#sealed-entries) describes for it. The page makes no such offer for a
+new passkey that returns no PRF output at the extra tap.
 
 ### Sealed entries
 

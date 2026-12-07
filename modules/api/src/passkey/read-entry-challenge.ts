@@ -1,6 +1,7 @@
 import { readActionFreshTap, readFreshTap, readProposal } from '@heynixie/proposals';
-import type { APIContext, EntryChallenge } from '../types';
+import type { APIContext } from '../types';
 import type { ChallengeFor } from './challenge-for';
+import type { EntryChallenge } from './types';
 
 type LockedBinding = Extract<ChallengeFor, { kind: 'locked_answer' }>;
 

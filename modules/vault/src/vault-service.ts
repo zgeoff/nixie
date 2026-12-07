@@ -1,4 +1,4 @@
-import type { RevokeGuard, VaultLockReader } from '@heynixie/api';
+import type { LockReader, RevokeGuard } from '@heynixie/api';
 import type { VaultWriteRequest } from '@heynixie/contract';
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
@@ -41,20 +41,25 @@ import { createFreshTapCheck } from './lock/create-fresh-tap-check';
 import { createHeldTaps } from './lock/create-held-taps';
 import { createOpenKeys } from './lock/create-open-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
+import { probeCopyAllowance } from './lock/probe-copy-allowance';
 import { readEntryChallenge } from './lock/read-entry-challenge';
 import { readHeldSecrets } from './lock/read-held-secrets';
 import type { OpeningRefusal, OpeningRequest, RefusedState } from './lock/read-key-refusal';
 import { readKeyRefusal } from './lock/read-key-refusal';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readLockChallenge } from './lock/read-lock-challenge';
+import { readVaultLock } from './lock/read-vault-lock';
 import { readWantedTap } from './lock/read-wanted-tap';
 import { writeEntrySeal } from './lock/write-entry-seal';
 import { writeEntryUnlock } from './lock/write-entry-unlock';
 import { writeKeysDestroyed } from './lock/write-keys-destroyed';
 import { writePasskeySetup } from './lock/write-passkey-setup';
 import { writeRecoveryCopy } from './lock/write-recovery-copy';
+import { writeRegistrationCopy } from './lock/write-registration-copy';
 import { writeVaultSalt } from './lock/write-vault-salt';
+import { removeSealedKeys } from './seal/remove-sealed-keys';
 import { sweepVaultKeys } from './seal/sweep-vault-keys';
+import { writeSealedValue } from './seal/write-sealed-value';
 import { readEntryByAccount } from './store/read-entry-by-account';
 import { readEntryByID } from './store/read-entry-by-id';
 import { readUnsettledCount } from './sweep/read-unsettled-count';
@@ -154,7 +159,7 @@ export interface VaultService {
 
   // What a passkey challenge returns for the vault: for a check on an entry, the PRF input and what
   // opens the key of an entry sealed to the lock public key, and the lock key pair for a check on it
-  readonly lockReader: VaultLockReader;
+  readonly lockReader: LockReader;
 
   // keeps a passkey live while it holds the last copy of a locked entry, and removes its other copies
   readonly revokeGuard: RevokeGuard;
@@ -366,6 +371,15 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       readEntryChallenge: (account) => readEntryChallenge(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
+      readLockSalt: async () => {
+        const lock = await readVaultLock(context.log.writer.db);
+
+        return lock === null || lock.lockKey === null ? null : lock.salt;
+      },
+      probeCopyAllowance: (reader, allowance) => probeCopyAllowance(context, reader, allowance),
+      writeCopyValue: (copy) => writeSealedValue(context, 'lock_copy', copy),
+      writeRegistrationCopy: (tx, request) => writeRegistrationCopy(context, tx, request),
+      removeCopyValue: (keyID) => removeSealedKeys(context, [keyID]),
     },
     revokeGuard: makeRevokeGuard(context),
     readLastDestroyedSequence: () => readLastDestroyedSequence(context),

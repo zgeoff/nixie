@@ -181,6 +181,11 @@ and lapses after the code lifetime, and a second code replaces the first.
 - A registration writes the row and `passkey.registered`, whose `label` is an
   [erasable field](../core/erasable-fields.md). The label defaults to the session's label, or
   `Passkey` when it has none.
+- While the vault has a lock key pair, a `register` challenge and `passkeys.registrationOptions`
+  carry what the web client needs to give the new passkey a copy of it, and `passkeys.register`
+  takes that `copy`. See [A new passkey's copy](../connectors/vault.md#a-new-passkeys-copy) for when
+  the registration stores it. The API reaches the vault through a hook that the server fills, and
+  adds the passkey without a copy while the vault is off.
 
 A synced passkey and a passkey on one device are both accepted, and `passkeys.list` shows which from
 the BE flag. It also returns `hasLockCopy`, which says whether the passkey holds a copy of

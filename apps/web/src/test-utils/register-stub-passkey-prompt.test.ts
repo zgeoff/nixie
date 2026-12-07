@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { startAuthentication } from '@simplewebauthn/browser';
+import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { registerStubPasskeyPrompt } from './register-stub-passkey-prompt';
 
 function setupTest() {
@@ -43,6 +43,25 @@ test('it gives the page an assertion for each tap and counts the taps', async ()
   expect({ id: assertion.id, taps: stub.taps() }).toStrictEqual({
     id: 'stub-credential',
     taps: 1,
+  });
+});
+
+test('it gives the page a new credential with no PRF output for a request to make a passkey', async () => {
+  registerStubPasskeyPrompt();
+
+  const made = await startRegistration({
+    optionsJSON: {
+      rp: { id: 'localhost', name: 'nixie' },
+      user: { id: 'dXNlcg', name: 'nixie', displayName: 'nixie' },
+      challenge: 'Y2hhbGxlbmdl',
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      extensions: { prf: { eval: { first: new Uint8Array(4) } } },
+    },
+  });
+
+  expect({ id: made.id, prf: made.clientExtensionResults.prf }).toStrictEqual({
+    id: 'stub-new-credential',
+    prf: undefined,
   });
 });
 

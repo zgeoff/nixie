@@ -12,6 +12,7 @@ import { parseRegistrationOrigin } from './parse-registration-origin';
 import { challengeLifetimeMs, codeLifetimeMs, maxLivePasskeys } from './passkey-state';
 import { readAllPasskeys } from './read-all-passkeys';
 import { readLivePasskeys } from './read-live-passkeys';
+import { readPendingBinding } from './read-pending-binding';
 
 type RegistrationOptions = ContractOutputs['passkeys']['registrationOptions']['options'];
 
@@ -61,6 +62,7 @@ export function createRegistrationOptions(
 
       const now = context.clock.now();
       let authorizedBy = 'code';
+      let lockKey: string | null = null;
 
       if (request.code !== undefined) {
         const pending = context.passkeys.code.current;
@@ -76,9 +78,21 @@ export function createRegistrationOptions(
 
         context.passkeys.code.current = null;
       } else if (live.length > 0) {
+        // the kind is the call's own, and only the digest that the server bound comes from the
+        // pending challenge
+        const pending =
+          request.assertion === undefined
+            ? null
+            : readPendingBinding(context, request.caller, request.assertion);
+
+        const boundLockKey = pending?.kind === 'register' ? pending.lockKey : undefined;
+
         const outcome = await checkPasskey(context, tx, {
           caller: request.caller,
-          binding: { kind: 'register' },
+          binding: {
+            kind: 'register',
+            ...(boundLockKey === undefined ? {} : { lockKey: boundLockKey }),
+          },
           assertion: request.assertion,
         });
 
@@ -94,6 +108,16 @@ export function createRegistrationOptions(
         }
 
         authorizedBy = outcome.passkeyID;
+
+        // The passkey must hold its lock copy at this tap. One that gets a copy later allowed the
+        // new passkey without one, so the registration stores none.
+        const isCopyAllowed =
+          boundLockKey !== undefined &&
+          (await context
+            .readVaultLock?.()
+            ?.probeCopyAllowance(tx, { authorizedBy, boundLockKey })) === true;
+
+        lockKey = isCopyAllowed ? boundLockKey : null;
       } else {
         return { status: 'code_required' };
       }
@@ -125,6 +149,7 @@ export function createRegistrationOptions(
         rpID: parsed.rpID,
         userHandle,
         authorizedBy,
+        lockKey,
         issuedAt: now,
       });
 

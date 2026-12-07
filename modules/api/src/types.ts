@@ -41,6 +41,7 @@ import type { WatchTickets } from './computer/create-watch-tickets';
 import type { ImageErasureRequest } from './image/erasure/build-image-erasable';
 import type { ClientRegistry } from './live/create-client-registry';
 import type { PasskeyState } from './passkey/passkey-state';
+import type { LockReader } from './passkey/types';
 import type { RecordErasureRequest } from './record/erasure/build-record-erasable';
 import type { FeatureProcedures } from './session/feature-procedures';
 
@@ -267,7 +268,7 @@ export interface APIContext extends TasksContext {
 
   // What a challenge on a locked vault entry or on the vault's lock key pair returns. Null before
   // the vault starts, and absent where it is off.
-  readonly readVaultLock?: () => VaultLockReader | null;
+  readonly readVaultLock?: () => LockReader | null;
 
   // The credential of each passkey that holds a copy of the vault's lock private key. It answers
   // while the vault is off too, because the copies stay stored. Absent, no passkey holds one.
@@ -290,53 +291,6 @@ export interface APIContext extends TasksContext {
     db: Kysely<unknown>,
     changeIDs: readonly string[],
   ) => Promise<ReadonlyMap<string, DefinitionNotice>>;
-}
-
-// The lock key pair as one challenge returns it. Each value is ciphertext, a salt or a public key.
-export interface LockChallenge {
-  // the vault salt, as base64url
-  readonly prfSalt: string;
-
-  // the lock public key, or null while the vault has none
-  readonly publicKey: string | null;
-
-  // the lock copy of each live passkey that holds one
-  readonly copies: readonly { readonly credentialID: string; readonly wrapped: string }[];
-
-  // the lock private key wrapped under the recovery code, or null while the vault has none
-  readonly recoveryCopy: string | null;
-
-  // The digest of the public key and the key store ID of the recovery copy, which the challenge
-  // binds, so a call that answers it stores nothing for a lock key pair that has since changed.
-  readonly lockKey: string | null;
-  readonly recoveryKeyID: string | null;
-}
-
-// What a challenge that opens a vault entry returns, by the entry's account
-export interface EntryChallenge {
-  // the PRF input of the check: the vault salt for an entry sealed to the lock public key, or the
-  // entry's own salt for any other entry
-  readonly prfSalt: string;
-
-  // What the web client opens the entry key with, for an entry sealed to the lock public key: the
-  // lock public key, the lock copy of each live passkey that holds one, and the sealed entry key.
-  // Null for any other entry. Each value is ciphertext or a public key.
-  readonly lock: {
-    readonly publicKey: string;
-    readonly copies: LockChallenge['copies'];
-    readonly entryKey: string;
-  } | null;
-}
-
-export interface VaultLockReader {
-  // what a challenge of a call that opens a vault entry returns, by account
-  readonly readEntryChallenge: (account: string) => Promise<EntryChallenge>;
-
-  // makes the vault salt when the vault has none, and writes nothing otherwise
-  readonly writeVaultSalt: () => Promise<void>;
-
-  // The lock key pair for a check on it, as one state of the vault. Write the vault salt first.
-  readonly readLockChallenge: () => Promise<LockChallenge>;
 }
 
 // A feature's claim on a passkey. A revoke asks each guard inside its transaction, and refuses while

@@ -55,7 +55,10 @@ export function toBindingPayload(binding: ChallengeFor): JSONObject {
     return { kind: binding.kind, passkeyID: binding.passkeyID };
   }
 
-  return { kind: binding.kind };
+  return {
+    kind: binding.kind,
+    ...(binding.lockKey === undefined ? {} : { lockKey: binding.lockKey }),
+  };
 }
 
 // A binding as the permanent audit payload. The text of a place that an add submits is personal data

@@ -51552,6 +51552,9 @@
                         "authenticatorSelection",
                         "attestation"
                       ]
+                    },
+                    "prfSalt": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -51994,6 +51997,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
+                  },
+                  "copy": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{64,4096}$"
                   }
                 },
                 "required": [

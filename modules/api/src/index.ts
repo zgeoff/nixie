@@ -70,12 +70,17 @@ export type {
   Identity,
   RevokeGuard,
   VaultBinder,
-  EntryChallenge,
-  LockChallenge,
-  VaultLockReader,
   ReadViewMemory,
   StuckForget,
 } from './types';
+
+export type {
+  CopyAllowance,
+  EntryChallenge,
+  LockChallenge,
+  LockReader,
+  RegistrationCopy,
+} from './passkey/types';
 
 export type { APIRecordKind } from './api/api-record-kind';
 export type { ProposalParts } from './proposal/build-proposal-core-deps';

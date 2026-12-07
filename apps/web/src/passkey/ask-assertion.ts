@@ -1,5 +1,6 @@
 import type { ContractOutputs } from '@heynixie/contract';
 import { base64URLStringToBuffer, startAuthentication } from '@simplewebauthn/browser';
+import { toPRFOutput } from './to-prf-output';
 import type { StartedAssertion } from './types';
 
 type Challenge = ContractOutputs['passkeys']['challenge'];
@@ -48,16 +49,8 @@ export async function askAssertion(
         ? {}
         : { authenticatorAttachment: response.authenticatorAttachment }),
     },
-    prfOutput: first === undefined ? undefined : toBase64URL(first),
+    prfOutput: toPRFOutput(first),
     prfSalt: salt,
     lock: challenge.lock,
   };
-}
-
-function toBase64URL(source: ArrayBuffer | ArrayBufferView): string {
-  const bytes = ArrayBuffer.isView(source)
-    ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
-    : new Uint8Array(source);
-
-  return bytes.toBase64({ alphabet: 'base64url' });
 }

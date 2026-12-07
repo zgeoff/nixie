@@ -1,30 +1,25 @@
-import type { ContractClient } from '@heynixie/contract';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNixieClient } from '../utils/use-nixie-client';
-import { askPasskey } from './ask-passkey';
-import { askRegistration } from './ask-registration';
 import { describePasskeyError } from './describe-passkey-error';
-
-interface AddPasskeyInput {
-  // a host code, or null to allow the new passkey with a live one
-  readonly code: string | null;
-  readonly label: string;
-}
+import type { AddedPasskey, PasskeyAddInput } from './write-passkey-add';
+import { writePasskeyAdd } from './write-passkey-add';
 
 export interface PasskeyAdder {
-  readonly add: (input: AddPasskeyInput) => void;
+  readonly add: (input: PasskeyAddInput) => void;
   readonly isPending: boolean;
   readonly message: string | null;
-  readonly isAdded: boolean;
+
+  // the passkey that the last add made, or null before one succeeds
+  readonly added: AddedPasskey | null;
 }
 
-// Adds one passkey: a host code or a live passkey allows it, then the browser's prompt makes it.
+// Adds one passkey, and with it the passkey's copy of the vault lock key where the add can give one.
 export function useAddPasskey(): PasskeyAdder {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
-    mutationFn: (input: AddPasskeyInput) => runAdd(nixie.client, input),
+    mutationFn: (input: PasskeyAddInput) => writePasskeyAdd(nixie.client, input),
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.passkeys.key() }),
   });
 
@@ -33,28 +28,7 @@ export function useAddPasskey(): PasskeyAdder {
       mutation.mutate(input);
     },
     isPending: mutation.isPending,
-    isAdded: mutation.isSuccess,
+    added: mutation.data ?? null,
     message: mutation.isError ? describePasskeyError(mutation.error) : null,
   };
-}
-
-async function runAdd(client: ContractClient, input: AddPasskeyInput): Promise<void> {
-  const allowance =
-    input.code === null
-      ? { passkey: await askPasskey(client, { kind: 'register' }) }
-      : { code: input.code };
-
-  const issued = await client.passkeys.registrationOptions(allowance);
-
-  const options = issued.options;
-
-  const response = await askRegistration(options);
-
-  const label = input.label.trim();
-
-  await client.passkeys.register({
-    clientActionID: crypto.randomUUID(),
-    response,
-    ...(label === '' ? {} : { label }),
-  });
 }
