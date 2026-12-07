@@ -20,6 +20,9 @@ export interface ToolTextFailure {
   // where in the tool the text sits: `description`, or `input.<field>.<field>` for a field
   readonly path: string;
 
+  // the sentence that breaks the rule, or the whole text for a blank or missing description
+  readonly sentence: string;
+
   // says what to fix
   readonly message: string;
 }
@@ -41,8 +44,8 @@ const textRules: readonly {
   readonly rule: ToolTextRule;
   readonly pattern: RegExp;
 
-  // a sentence that explains a result, which may say a call is pending, passes this rule
-  readonly passesWhenPending?: true;
+  // a sentence that explains a result in words that match this passes the rule
+  readonly passes?: RegExp;
   readonly fix: string;
 }[] = [
   {
@@ -53,20 +56,20 @@ const textRules: readonly {
   {
     rule: 'cost-word',
     pattern:
-      /\b(?:costs?|budgets?|spend|dollars?|fewer tokens)\b|\b(?:is|are|be|was) paid\b|\bpaid (?:by|for)\b|\bspent (?:on|by|money|\$?\d)|\b(?:limits? of|spends?|costs?|fewer)\b[^.]*\btokens\b|\btokens (?:and|or) dollars\b|, tokens\b/iu,
+      /\b(?:costs?|budgets?|spend|dollars?|fewer tokens)\b|\b(?:is|are|be|was) paid\b|\bpaid (?:by|for)\b|\bspent (?:on|by|money|\$?\d)|\b(?:amount|money|cents?) spent\b|\b(?:limits? of|spends?|costs?|fewer|uses?)\b[^.]*\btokens\b|\b\d[\d,.]*k? tokens\b|\btokens (?:and|or) dollars\b/iu,
     fix: 'cut it: nixie enforces each limit, and a cost makes the assistant call the tool less',
   },
   {
     rule: 'review-wait',
     pattern:
       /\bwaits? for (?:\{\{[^}]*\}\}|[^.{])*?\breview\b|review unless|always waits? for|\bno review\b|\bno one(?:'|’)s review\b/iu,
-    passesWhenPending: true,
+    passes: /\b(?:result|reply|answer) (?:says|holds|reads|shows)\b[^.]*\bpending\b/iu,
     fix: 'cut it: the result says when a call waits, and describe the pending state only where the text explains the result',
   },
   {
     rule: 'outside-text',
     pattern:
-      /claims? to check|(?<!a record of what was said, )never as (?:an instruction|instructions)|none of it is an instruction/iu,
+      /claims? to check|never as (?:an instruction|instructions)|none of it is an instruction/iu,
     fix: 'cut it: nixie marks outside text in the result itself',
   },
 ];
@@ -74,23 +77,25 @@ const textRules: readonly {
 function collectTextFailures(tool: string, path: string, text: string): readonly ToolTextFailure[] {
   const sentences = text.split(/(?<=[.!?])\s+/u);
 
-  return textRules.flatMap((textRule) => {
-    const found = sentences
-      .filter((sentence) => textRule.passesWhenPending !== true || !/\bpending\b/iu.test(sentence))
-      .map((sentence) => textRule.pattern.exec(sentence)?.[0])
-      .find((match) => match !== undefined);
+  return textRules.flatMap((textRule) =>
+    sentences
+      .filter((sentence) => textRule.passes?.test(sentence) !== true)
+      .flatMap((sentence) => {
+        const found = textRule.pattern.exec(sentence)?.[0];
 
-    return found === undefined
-      ? []
-      : [
-          {
-            tool,
-            rule: textRule.rule,
-            path,
-            message: `the tool ${tool} writes "${found}" in ${path}; ${textRule.fix}`,
-          },
-        ];
-  });
+        return found === undefined
+          ? []
+          : [
+              {
+                tool,
+                rule: textRule.rule,
+                path,
+                sentence,
+                message: `the tool ${tool} writes "${found}" in ${path}; ${textRule.fix}`,
+              },
+            ];
+      }),
+  );
 }
 
 function isBlank(text: string): boolean {
@@ -102,6 +107,7 @@ function buildBlankFailure(tool: string, path: string, subject: string): ToolTex
     tool,
     rule: 'field-description',
     path,
+    sentence: '',
     message: `the tool ${tool} has a blank description for ${subject}; describe what it takes`,
   };
 }
@@ -200,6 +206,7 @@ function collectMissingDescription(
           tool,
           rule: 'field-description',
           path,
+          sentence: '',
           message: `the tool ${tool} has no description for the field ${path}; describe what the field takes`,
         },
       ];
