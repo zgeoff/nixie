@@ -1,6 +1,6 @@
 import type { ChallengeFor } from '@heynixie/api';
 
-export interface BoundLock {
+interface BoundLock {
   // the digest of the lock public key that the challenge returned, or null for none
   readonly lockKey: string | null;
 
