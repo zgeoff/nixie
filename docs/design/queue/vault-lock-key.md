@@ -11,6 +11,9 @@ The vault gets one key pair. The server holds the public key and seals each new 
 passkey holds a copy of the private key, which only that passkey's tap opens, and only in your
 browser. The server still sees only the key of the one entry a tap opens.
 
+At the first lock, nixie shows you a recovery code once. When no passkey with a copy is left, you
+type the code to set up a passkey again.
+
 The owner reads this design to sign it off, and a builder reads it to build
 [GEO-2959](https://linear.app/zgeoff/issue/GEO-2959). Read
 [Locked entries](../../architecture/connectors/vault.md#locked-entries) for what is built. This
@@ -36,6 +39,8 @@ flowchart LR
 - A **lock copy** is the lock private key wrapped for one passkey, under a key derived from that
   passkey's PRF output.
 - The **vault salt** is one random 32-byte value per vault, the PRF input for every lock copy.
+- The **recovery code** is 32 random bytes that the web client makes and shows you once, as text.
+  The **recovery copy** is the lock private key wrapped under a key derived from the code.
 - An **entry key** is the AES-256-GCM key that seals one locked entry's secret, as today's secret
   key does. The server stores it only sealed to the lock public key.
 - A **legacy entry** is an entry locked before this design, whose entry key is wrapped for each of
@@ -52,22 +57,36 @@ await client.vault.lock({ account });
 ```
 
 The first lock in a vault makes the lock key pair, which takes 1 tap, once. On `NO_LOCK_KEY` the web
-client asks for a tap from any passkey, makes the key pair, and sends the public key with that
-passkey's copy. It then calls `vault.lock` again:
+client asks for a tap from any passkey, makes the key pair and the recovery code, and sends the
+public key with that passkey's copy and the recovery copy. It then shows you the recovery code and
+calls `vault.lock` again:
 
 ```ts
 const challenge = await client.passkeys.challenge({
   for: { kind: 'locked_answer', op: 'set_up' },
 });
-// → { options, prfSalt: 'q1Vf…', lock: { publicKey: null, copies: [] } }
+// → { options, prfSalt: 'q1Vf…', lock: { publicKey: null, copies: [], recoveryCopy: null } }
 
 await client.vault.setUpPasskey({
   passkey, // the tap; the server stores the copy for the passkey that answered
   copy: 'Vx0…', // the lock private key wrapped for that passkey by the web client
   publicKey: 'MIIB…', // only on the call that makes the lock key pair
+  recoveryCopy: 'Rb4…', // with `publicKey`, always: the lock private key wrapped under the code
 });
 // → {}; a second setup of a passkey replaces its copy, or { error: 'LAST_COPY' } when that
 //   copy is the vault's only one
+```
+
+A `set_up` challenge carries the recovery copy, and no other challenge does. To set up a passkey
+when no passkey with a copy is at hand, you type the recovery code. The web client opens the
+recovery copy with it, and the passkey's tap sends `vault.setUpPasskey` as above.
+
+A tap from a passkey with a copy makes a new recovery code, which replaces the old one:
+
+```ts
+// the challenge is { kind: 'locked_answer', op: 'recovery_code' }
+await client.vault.replaceRecoveryCode({ passkey, recoveryCopy: 'Tm9…' });
+// → {}
 ```
 
 The challenge for a call that opens a locked entry carries what the web client needs to open the
@@ -159,6 +178,7 @@ projections hold them in these tables. The key store holds the wrapped bytes und
 vault_lock          one row per vault, from the event that makes the salt
   salt              blob     the vault salt, 32 random bytes
   public_key        blob     the lock public key; null until the first setup
+  recovery_key_id   text     random key store ID of the recovery copy; null with the public key
 vault_lock_copies   one row per passkey with a copy, from the copy's added and removed events
   credential_id     text     the passkey's credential, unique
   key_id            text     random key store ID of the wrapped lock private key
@@ -174,7 +194,11 @@ The server:
 - Takes `vault.lock` from a signed-in session, with no passkey and no open passkey window.
 - Seals an entry key to the lock public key only while a live passkey holds a lock copy, checked in
   the same transaction. `vault.lock` refuses `NO_LOCK_KEY` otherwise.
-- Never receives the lock private key or a PRF output on the vault salt.
+- Never receives the lock private key, the recovery code or a PRF output on the vault salt.
+- Stores a `recoveryCopy` with the `publicKey` of the first setup, and refuses a `publicKey` that
+  comes without one.
+- Takes `vault.replaceRecoveryCode` only with an assertion from a passkey that holds a lock copy, on
+  a `recovery_code` challenge, while the lock public key is the one that challenge returned.
 - Makes the vault salt in a write transaction the first time a challenge or `registrationOptions`
   returns it, and never changes it.
 - Stores a `publicKey` only when the vault has none, with the copy, in the call's own transaction.
@@ -197,24 +221,30 @@ The server:
   an older release refuses to start on the database.
 - Holds an approved action's entry key in memory only, for one attempt and at most 2 minutes, as
   today.
-- Destroys the old key store rows of a lock, an unlock, a forget, a legacy move, a replaced copy and
-  a revoked copy through the [backup marks](../../architecture/connectors/vault.md#locked-entries)
-  that today's lock and unlock use.
+- Destroys the old key store rows of a lock, an unlock, a forget, a legacy move, a replaced copy, a
+  replaced recovery copy and a revoked copy through the
+  [backup marks](../../architecture/connectors/vault.md#locked-entries) that today's lock and unlock
+  use.
 
 The web client:
 
-- Never stores the lock private key or a PRF output. It holds the lock private key within one call,
-  or from the tap that allows a new passkey until that registration ends.
+- Never stores the lock private key, the recovery code or a PRF output. It holds the lock private
+  key within one call, or from the tap that allows a new passkey until that registration ends.
 - Derives a copy's wrapping key with HKDF-SHA256 from the PRF output and the vault salt.
 - Before it sends a `copy`, unwraps it and checks that the private key opens a value sealed to the
-  lock public key, so it never stores a copy that fails to open.
+  lock public key, so it never stores a copy that fails to open. It checks a `recoveryCopy` the same
+  way.
+- Makes the recovery code from 32 random bytes, and derives the recovery copy's wrapping key with
+  HKDF-SHA256 from the code and the vault salt.
+- Shows the recovery code once, after the server stored its recovery copy, and tells you to keep it
+  outside your passkey manager.
 - While it adds a passkey, asks for PRF output on the vault salt in both prompts. When the new
   passkey returns none at creation, it registers the passkey without a copy, asks that passkey for
   one more tap, and calls `vault.setUpPasskey`.
 - When the tapped passkey has no copy in the challenge, says so without calling the server. The
   message names the passkeys with `hasLockCopy` and offers setup: one tap from a passkey with a
   copy, which the web client uses only to open the lock private key, then the tap that
-  `vault.setUpPasskey` sends.
+  `vault.setUpPasskey` sends. The setup takes the recovery code in place of the first tap.
 
 Legacy entries:
 
@@ -229,8 +259,8 @@ Legacy entries:
 Revoking a passkey, from the web client or the host:
 
 - Destroys its copy, and keeps the lock key pair while another passkey holds a copy.
-- Removes the lock public key with the vault's last copy, so the next lock makes a new lock key
-  pair.
+- Removes the lock public key and the recovery copy with the vault's last copy, so the next lock
+  makes a new lock key pair and a new recovery code.
 - Refuses with today's `PASSKEY_NEEDED` while the passkey holds the vault's last copy and an entry
   that isn't forgotten is sealed to the lock public key. With no such entry, the revoke goes ahead.
 - Keeps today's per-entry refusal for a passkey that holds the last legacy wrapper of an entry.
@@ -238,7 +268,23 @@ Revoking a passkey, from the web client or the host:
   entry that isn't forgotten, as today's guard does for a wrapper, because nothing runs then that
   could destroy a copy's key.
 
+## Decisions
+
+- **The vault has a recovery code.** Without one, losing every passkey with a copy strands every
+  locked entry, and you can't always save a lost secret again.
+
 ## Designer's calls and assumptions
+
+- **The recovery code only sets up a passkey.** With every passkey lost, you add a passkey with the
+  host's one-time code, as today, and the recovery code gives that passkey its lock copy. A second
+  way to open an entry would need its own checks on every opening call.
+- **The recovery code is random, and nothing stretches it.** A slow key derivation protects a
+  password that someone could guess. Nobody can guess 32 random bytes, so HKDF is enough.
+- **A tap makes a new recovery code.** A code you lost or showed to someone is replaced with 1 tap,
+  and the old code then opens nothing the server holds.
+- **A revoke of the last lock copy still refuses while an entry is locked.** The recovery code could
+  set up a passkey afterwards, but a vault that opens only with a code you may have lost is a worse
+  place to leave you than a refusal you answer by adding a passkey first.
 
 - **A lock takes no tap.** Locking only takes access away, and a tap puts it back. A tap on every
   lock would ask you to prove who you are in order to protect something.
@@ -288,6 +334,13 @@ Revoking a passkey, from the web client or the host:
   backup, its recovery key and the revoked passkey together can open the lock private key, and with
   it each entry key they also hold. You know the passkey is lost when you revoke it, and you put it
   right by changing each locked entry's password at its site.
+- **You lose the recovery code while a passkey still works.** Nothing shows the loss until you look
+  for the code. You put it right with 1 tap, which makes a new code.
+- **Someone reads your recovery code.** The code opens nothing without a signed-in session, and no
+  entry's secret without a passkey tap. You put it right by making a new code. An old key store
+  backup still holds the old recovery copy, as it holds a revoked passkey's copy.
+- **You lose the recovery code and every passkey with a copy.** Every locked entry is stranded. You
+  see each one fail to open, forget it, and save its secret again where its site lets you reset it.
 
 ## Builder decides
 
@@ -295,6 +348,7 @@ Revoking a passkey, from the web client or the host:
 - The key pair's algorithm and size, the wire format of each wrapped and sealed value, the HKDF info
   string, and what each wrap binds.
 - How the passkeys page shows `hasLockCopy`, and the wording of each message.
+- How the recovery code reads as text, and where the web client offers a new one.
 - Whether the first tap of a later setup answers a challenge of its own or shares one.
 
 ## Out of scope
@@ -306,9 +360,3 @@ Revoking a passkey, from the web client or the host:
 - A backup taken before an entry was locked. It holds the entry's secret under the deployment key,
   as [locked entries](../../architecture/connectors/vault.md#locked-entries) describes, and this
   design changes nothing about it.
-
-## Open questions
-
-- **For the owner: should the vault offer a recovery code that opens the lock private key?** Losing
-  every passkey with a copy strands every locked entry, and you can't always save a lost secret
-  again. Until then, there is none. [GEO-2959](https://linear.app/zgeoff/issue/GEO-2959)
