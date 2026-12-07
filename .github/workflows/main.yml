@@ -834,7 +834,7 @@ jobs:
       pull-requests: write
     uses: zgeoff/tools/.github/workflows/release-please.yml@e644b2ffda4e1f21e6e967935107a15647d46ad0 # main
     with:
-      app-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+      app-id: ${{ vars.RELEASE_APP_ID }}
       merge: false
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

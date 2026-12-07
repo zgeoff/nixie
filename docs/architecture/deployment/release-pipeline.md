@@ -37,7 +37,8 @@ the pins of the shared workflows.
 release-please runs with a GitHub App installation token rather than the workflow's own token. A
 pull request that the workflow token opens runs no workflow, so the release pull request would never
 run the checks that `main` requires. The App's client ID is the repository variable
-`RELEASE_APP_CLIENT_ID`, and its private key is the secret `RELEASE_APP_PRIVATE_KEY`.
+`RELEASE_APP_ID`, and its private key is the secret `RELEASE_APP_PRIVATE_KEY` of the `release`
+environment.
 
 ### Writing an image
 
