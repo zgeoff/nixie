@@ -1,4 +1,5 @@
 import type { WriteTransaction } from '@heynixie/log/records';
+import type { Kysely } from 'kysely';
 
 // The lock key pair as one challenge returns it. Each value is ciphertext, a salt or a public key.
 export interface LockChallenge {
@@ -36,19 +37,22 @@ export interface EntryChallenge {
   } | null;
 }
 
+// What lets a registration give its new passkey a lock copy
+export interface CopyAllowance {
+  // the ID of the passkey whose tap allowed the registration
+  readonly authorizedBy: string;
+
+  // the digest of the lock public key that the challenge of the allowing tap returned
+  readonly boundLockKey: string;
+}
+
 // The lock copy that a registration brings for the passkey it adds
-export interface RegistrationCopy {
+export interface RegistrationCopy extends CopyAllowance {
   // the credential that the registration verified
   readonly credentialID: string;
 
   // the key store ID of the saved copy
   readonly keyID: string;
-
-  // the digest of the lock public key that the challenge of the allowing tap returned
-  readonly boundLockKey: string;
-
-  // the ID of the passkey whose tap allowed the registration
-  readonly authorizedBy: string;
 }
 
 export interface VaultLockReader {
@@ -61,6 +65,13 @@ export interface VaultLockReader {
   // The lock key pair for a check on it, as one state of the vault, or null before the vault has a
   // salt.
   readonly readLockChallenge: () => Promise<LockChallenge | null>;
+
+  // True while the vault's lock public key is the bound one, and the allowing passkey is live and
+  // holds a lock copy that the key store still holds.
+  readonly probeCopyAllowance: (
+    reader: Kysely<unknown>,
+    allowance: CopyAllowance,
+  ) => Promise<boolean>;
 
   // Saves a new passkey's lock copy in the key store under a random ID, marked until a registration
   // names it, and returns the ID. It opens a write transaction of its own.

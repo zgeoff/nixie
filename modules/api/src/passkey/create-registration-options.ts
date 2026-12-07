@@ -108,7 +108,16 @@ export function createRegistrationOptions(
         }
 
         authorizedBy = outcome.passkeyID;
-        lockKey = boundLockKey ?? null;
+
+        // The passkey must hold its lock copy at this tap. One that gets a copy later allowed the
+        // new passkey without one, so the registration stores none.
+        const isCopyAllowed =
+          boundLockKey !== undefined &&
+          (await context
+            .readVaultLock?.()
+            ?.probeCopyAllowance(tx, { authorizedBy, boundLockKey })) === true;
+
+        lockKey = isCopyAllowed ? boundLockKey : null;
       } else {
         return { status: 'code_required' };
       }

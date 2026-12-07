@@ -75,6 +75,7 @@ export type {
 } from './types';
 
 export type {
+  CopyAllowance,
   EntryChallenge,
   LockChallenge,
   RegistrationCopy,

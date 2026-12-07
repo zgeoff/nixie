@@ -41,6 +41,7 @@ import { createFreshTapCheck } from './lock/create-fresh-tap-check';
 import { createHeldTaps } from './lock/create-held-taps';
 import { createOpenKeys } from './lock/create-open-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
+import { probeCopyAllowance } from './lock/probe-copy-allowance';
 import { readEntryChallenge } from './lock/read-entry-challenge';
 import { readHeldSecrets } from './lock/read-held-secrets';
 import type { OpeningRefusal, OpeningRequest, RefusedState } from './lock/read-key-refusal';
@@ -369,6 +370,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       readEntryChallenge: (account) => readEntryChallenge(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
+      probeCopyAllowance: (reader, allowance) => probeCopyAllowance(context, reader, allowance),
       writeCopyValue: (copy) => writeSealedValue(context, 'lock_copy', copy),
       writeRegistrationCopy: (tx, request) => writeRegistrationCopy(context, tx, request),
       removeCopyValue: (keyID) => removeSealedKeys(context, [keyID]),
