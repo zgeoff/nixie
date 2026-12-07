@@ -20,7 +20,7 @@ export interface MockLockInput {
 }
 
 export interface SeededMockLock {
-  // locks the entry the way the server does with no tap: a new entry key, sealed to the public key
+  // seals the entry as the server seals one: a new entry key, sealed to the lock public key
   readonly sealEntry: (account: string) => Promise<void>;
 }
 
