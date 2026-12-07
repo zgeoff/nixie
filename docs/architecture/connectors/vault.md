@@ -255,13 +255,14 @@ The entry keeps its secret key, its sealed secret and its version, so an approva
 the version still matches. Any passkey with a lock copy then opens the entry, including one that
 held no wrapper.
 
-The move runs in the transaction of the call that opened the entry: the one that stores the new
-password, or the one that records the approval answer. A reveal writes nothing else, so its move has
-a transaction of its own. The move reads the entry, the lock key pair, the lock copies and the
-wrappers in that transaction, and leaves the entry as it was when the vault has no lock key pair, or
-when the tapping passkey holds no lock copy or no wrapper. A move that fails rolls the call back
-with it, so the vault never holds a new password or an approval that committed before a move that
-failed.
+The move runs inside the call, in a transaction of its own, once the call's own work has committed:
+the secret is read, the new password is stored, or the approval answer is recorded. That transaction
+names the sealed entry key and removes the wrappers together. It reads the entry, the lock key pair,
+the lock copies and the wrappers first, and leaves the entry as it was when the vault has no lock
+key pair, when the tapping passkey holds no lock copy or no wrapper, or when any of them changed
+since the server sealed the key. A move that fails changes nothing: the call still succeeds, the
+entry stays locked for its own passkeys, and the next call that opens it moves it. The server logs a
+move that fails after an approval answer.
 
 The tapping passkey opened the entry before the move and opens it afterwards, so a move never leaves
 an entry that nothing opens. A `vault.unlock` moves nothing, because the entry stops being locked.

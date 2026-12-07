@@ -1,12 +1,8 @@
 import type { BindingRef, CredentialStore } from '@heynixie/credentials';
-import { withWriteTransaction } from '@heynixie/log/records';
 import type { OpenKeys } from '../lock/create-open-keys';
 import type { KeyAnswer } from '../lock/open-entry-key';
 import { openEntryKey } from '../lock/open-entry-key';
-import { settleLegacyMove } from '../lock/settle-legacy-move';
-import type { LegacyMoveRequest } from '../lock/write-legacy-move';
 import { writeLegacyMove } from '../lock/write-legacy-move';
-import { writeKeyReservation } from '../seal/write-key-reservation';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
 import { parseOrigins } from './parse-origins';
@@ -81,39 +77,15 @@ export async function revealEntry(
     store.reveal(binding, request.device),
   );
 
-  // an entry locked for its own passkeys moves onto the lock key pair once one of them opened it
+  // An entry locked for its own passkeys moves onto the lock key pair once one of them opened it. The
+  // secret is read by now, so a move that fails leaves the entry as it was for the next call.
   if (row.entry_key_id === null && request.keyAnswer !== undefined) {
-    await writeRevealMove(context, {
+    await writeLegacyMove(context, {
       entryID: row.entry_id,
       credentialID: request.keyAnswer.credentialID,
       key: opening.key,
-    });
+    }).catch(() => null);
   }
 
   return { kind: 'revealed', password, entryKind };
-}
-
-// A reveal writes nothing else, so its move runs in a transaction of its own. A key that the last
-// step fails to remove keeps its mark, and the next start removes it.
-async function writeRevealMove(
-  context: VaultContext,
-  move: Omit<LegacyMoveRequest, 'entryKeyID'>,
-): Promise<void> {
-  const entryKeyID = await writeKeyReservation(context);
-
-  let wrapperKeyIDs: readonly string[] | null;
-
-  try {
-    wrapperKeyIDs = await withWriteTransaction(context.log.writer, (tx) =>
-      writeLegacyMove(tx, context, { ...move, entryKeyID }),
-    );
-  } catch (error) {
-    await settleLegacyMove(context, entryKeyID, null).catch(() => null);
-
-    throw error;
-  }
-
-  const moved = wrapperKeyIDs === null ? null : { entryID: move.entryID, wrapperKeyIDs };
-
-  await settleLegacyMove(context, entryKeyID, moved).catch(() => null);
 }

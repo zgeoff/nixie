@@ -37,11 +37,9 @@ import { writeGroupDefault } from './group/write-group-default';
 import { writeGroupRemove } from './group/write-group-remove';
 import { createVaultGuard } from './guard/create-vault-guard';
 import { makeSecretHolderReader } from './guard/make-secret-holder-reader';
-import { createEntryMoves } from './lock/create-entry-moves';
 import { createFreshTapCheck } from './lock/create-fresh-tap-check';
 import { createHeldTaps } from './lock/create-held-taps';
 import { createOpenKeys } from './lock/create-open-keys';
-import { createWrapperKeys } from './lock/create-wrapper-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
 import { readEntryChallenge } from './lock/read-entry-challenge';
 import { readHeldSecrets } from './lock/read-held-secrets';
@@ -250,13 +248,12 @@ export function createVaultService(context: VaultContext, store: VaultCredential
 
   const openKeys = createOpenKeys();
   const heldTaps = createHeldTaps(context.clock);
-  const wrapperKeys = createWrapperKeys();
   const swept: { keyIDs: readonly string[] } = { keyIDs: [] };
 
   return {
     context,
     backend: createVaultBackend(context, openKeys),
-    freshTap: createFreshTapCheck(context, heldTaps, wrapperKeys),
+    freshTap: createFreshTapCheck(context, heldTaps),
     holdTap: async (actionID, run) => {
       const tap = await readWantedTap(context, heldTaps, actionID);
 
@@ -369,7 +366,6 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       readEntryChallenge: (account) => readEntryChallenge(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
-      ...createEntryMoves(context, wrapperKeys),
     },
     revokeGuard: makeRevokeGuard(context),
     readLastDestroyedSequence: () => readLastDestroyedSequence(context),

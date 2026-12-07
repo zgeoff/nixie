@@ -12,18 +12,14 @@ import { readExpectedWindow } from '../tool/read-expected-window';
 import { readSecretAccount } from '../tool/read-secret-account';
 import type { VaultContext } from '../types';
 import type { HeldTaps } from './create-held-taps';
-import type { WrapperKeys } from './create-wrapper-keys';
 import { openEntryKey } from './open-entry-key';
 import { readWantedTap } from './read-wanted-tap';
+import { writeLegacyMove } from './write-legacy-move';
 
 // The vault's check of a call that needs a fresh tap: a sign_in or a rotate on a locked entry. The
 // call reads its secret only inside an action whose answer carried what opens the entry's key, beside
 // an assertion that the server verified for that action. The opened key waits in the held taps.
-export function createFreshTapCheck(
-  context: VaultContext,
-  heldTaps: HeldTaps,
-  wrapperKeys: WrapperKeys,
-): FreshTapCheck {
+export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): FreshTapCheck {
   return {
     probeRow: async (db, row) => {
       const call = await readActionProposalCall(context.log, db, row);
@@ -105,16 +101,8 @@ export function createFreshTapCheck(
         entryID: entry.entry_id,
         key: opening.key,
         sequence,
+        ...(entry.entry_key_id === null ? { openedBy: request.credentialID } : {}),
       });
-
-      // an entry locked for its own passkeys: the move in this transaction takes the key from here
-      if (entry.entry_key_id === null) {
-        wrapperKeys.hold(tx, request.target.actionID, {
-          entryID: entry.entry_id,
-          credentialID: request.credentialID,
-          key: opening.key,
-        });
-      }
 
       // the answer may roll back, so the key counts for the sweep only once it committed
       queueCommitHook(tx, () => {
@@ -122,6 +110,20 @@ export function createFreshTapCheck(
       });
 
       return null;
+    },
+
+    // An entry locked for its own passkeys moves onto the lock key pair once one of them opened it.
+    // A key that its attempt or its 2 minutes took first moves nothing, and the next opening does.
+    settle: async (actionID) => {
+      const tap = heldTaps.read(actionID);
+
+      if (tap?.openedBy !== undefined) {
+        await writeLegacyMove(context, {
+          entryID: tap.entryID,
+          credentialID: tap.openedBy,
+          key: tap.key,
+        });
+      }
     },
     probeWanted: async (actionID) => (await readWantedTap(context, heldTaps, actionID)) !== null,
     isHeld: (actionID) => heldTaps.read(actionID) !== null,

@@ -64,20 +64,7 @@ async function setupTest() {
 
   const api = await startTestVault(undefined, { writerClock: clock });
 
-  // what happens once a tap has opened an entry's key and before the rest of its answer, which a
-  // test sets to move the clock inside the answer's transaction
-  const answer: { afterOpen: () => void } = { afterOpen: () => {} };
-
-  freshTapChecks.add('vault', {
-    ...api.vault.freshTap,
-    open: async (tx, request) => {
-      const refusal = await api.vault.freshTap.open(tx, request);
-
-      answer.afterOpen();
-
-      return refusal;
-    },
-  });
+  freshTapChecks.add('vault', api.vault.freshTap);
 
   onTestFinished(() => {
     freshTapChecks.clear();
@@ -229,7 +216,6 @@ async function setupTest() {
     api,
     clock,
     attempt,
-    answer,
     runs,
     readAction: (actionID: string) => readTestAction(api.writer, actionID),
     runNext: async () => {
@@ -578,58 +564,7 @@ test('it moves an entry locked for its own passkeys onto the lock key pair when 
   });
 });
 
-test('it moves an entry locked for its own passkeys onto the lock key pair when the approval that opened its key reaches the move 2 minutes later', async () => {
-  const ctx = await setupTest();
-
-  const action = await ctx.seed.sealedAction((context, account, credentialID) =>
-    seedLegacyEntry(context, account, [credentialID]),
-  );
-
-  const proposal = await action.holdForAsk(action.version);
-  const tap = await action.tapLegacy({ kind: 'locked_answer', op: 'answer', ...proposal });
-
-  ctx.answer.afterOpen = () => {
-    ctx.clock.advance(120_000);
-  };
-
-  await action.approve(proposal, tap);
-
-  const isSealed = await action.probeSealed();
-
-  expect(isSealed).toBe(true);
-});
-
-test('it returns the stored approval to a replay of an approval that moved an entry, when no key can be reserved', async () => {
-  const ctx = await setupTest();
-
-  const action = await ctx.seed.sealedAction((context, account, credentialID) =>
-    seedLegacyEntry(context, account, [credentialID]),
-  );
-
-  const proposal = await action.holdForAsk(action.version);
-  const tap = await action.tapLegacy({ kind: 'locked_answer', op: 'answer', ...proposal });
-
-  const answer = {
-    ...proposal,
-    choice: 'approve' as const,
-    clientActionID: '0b6f1c52-7d3e-4a55-9c1e-2f8a4d6b9e10',
-    ...tap,
-  };
-
-  const approved = await action.client.approvals.answerProposal(answer);
-
-  // a reservation marks a key ID, so a refused insert fails every reservation after the approval
-  await sql`
-    create trigger refuse_key_mark before insert on vault_key_marks
-    begin select raise(abort, 'no key is marked'); end
-  `.execute(ctx.api.writer.db);
-
-  const replayed = await action.client.approvals.answerProposal(answer);
-
-  expect(replayed).toStrictEqual(approved);
-});
-
-test('it commits no approval, and leaves the entry locked for its own passkeys, when the move onto the lock key pair fails', async () => {
+test('it keeps the approval and runs its action once, with the entry still locked for its own passkeys, when the move onto the lock key pair fails', async () => {
   const ctx = await setupTest();
 
   const action = await ctx.seed.sealedAction((context, account, credentialID) =>
@@ -645,19 +580,18 @@ test('it commits no approval, and leaves the entry locked for its own passkeys, 
     begin select raise(abort, 'the wrappers stay'); end
   `.execute(ctx.api.writer.db);
 
-  const failure = await action.approve(proposal, tap).catch((error: unknown) => error);
-  const listed = await action.client.approvals.listItems();
+  await action.approve(proposal, tap);
 
-  expect({
-    failure,
-    waiting: listed.items.map((item) => item.proposal.proposalID),
-    isSealed: await action.probeSealed(),
-    next: await ctx.claimNext(),
-  }).toMatchObject({
-    failure: { code: 'INTERNAL_SERVER_ERROR' },
-    waiting: [proposal.proposalID],
+  const isSealed = await action.probeSealed();
+
+  await ctx.runNext();
+
+  const done = await ctx.readAction(action.actionID);
+
+  expect({ isSealed, runs: ctx.runs, status: done.status }).toStrictEqual({
     isSealed: false,
-    next: null,
+    runs: [action.actionID],
+    status: 'done',
   });
 });
 

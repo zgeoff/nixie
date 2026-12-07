@@ -337,15 +337,6 @@ export interface VaultLockReader {
 
   // The lock key pair for a check on it, as one state of the vault. Write the vault salt first.
   readonly readLockChallenge: () => Promise<LockChallenge>;
-
-  // marks a new key store ID before an answer's transaction, because a mark commits before its key
-  readonly writeKeyReservation: () => Promise<string>;
-
-  // moves the entry that the answer's tap opened for the action, under the reserved key store ID
-  readonly writeMove: (tx: Transaction<unknown>, actionID: string, keyID: string) => Promise<void>;
-
-  // destroys the keys that a committed move replaced, or removes a reserved key that no move took
-  readonly settleKeyReservation: (keyID: string) => Promise<void>;
 }
 
 // A feature's claim on a passkey. A revoke asks each guard inside its transaction, and refuses while

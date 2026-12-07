@@ -603,15 +603,14 @@ test('#update seals an entry locked for its own passkeys to the lock public key,
   }).toStrictEqual({ isSealed: true, wrappers: [], revealed: { password: ctx.newPassword } });
 });
 
-test('#update keeps the old secret and every wrapper, and leaves no key marked, when the move onto the lock key pair fails', async () => {
+test('#update saves the new secret, keeps every wrapper and leaves no key marked when the move onto the lock key pair fails, and the same passkey then reveals the new secret', async () => {
   const ctx = await setupTest();
 
   await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
 
   await ctx.lockLegacy();
 
-  const before = { row: await ctx.readRow(), wrappers: await ctx.readWrapperRows() };
-
+  const wrappers = await ctx.readWrapperRows();
   const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.update);
 
   // the move removes the entry's wrappers, so a refused delete fails the move inside its transaction
@@ -620,19 +619,22 @@ test('#update keeps the old secret and every wrapper, and leaves no key marked, 
     begin select raise(abort, 'the wrappers stay'); end
   `.execute(ctx.api.writer.db);
 
-  const failure = await ctx.refusalOf(ctx.calls.update(legacyTap));
+  await ctx.calls.update(legacyTap);
+
+  const row = await ctx.readRow();
   const marks = await sql`select key_id from vault_key_marks`.execute(ctx.api.writer.db);
+  const revealTap = await ctx.tapLegacy(ctx.first, ctx.bindings.reveal);
 
   expect({
-    failure,
-    row: await ctx.readRow(),
+    entryKeyID: row.entry_key_id,
     wrappers: await ctx.readWrapperRows(),
     marks: marks.rows,
-  }).toMatchObject({
-    failure: { code: 'INTERNAL_SERVER_ERROR' },
-    row: before.row,
-    wrappers: before.wrappers,
+    revealed: await ctx.calls.reveal(revealTap),
+  }).toStrictEqual({
+    entryKeyID: null,
+    wrappers,
     marks: [],
+    revealed: { password: ctx.newPassword },
   });
 });
 
