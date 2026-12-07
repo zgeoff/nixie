@@ -1287,7 +1287,7 @@ test('it refuses a model that is not offered, and starts no sandbox and writes n
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: expect.stringContaining('There is no model huge'),
+    message: 'data/model must be equal to one of the allowed values',
   });
 
   const owners = await ctx.readOwners();
@@ -1303,8 +1303,7 @@ test('it refuses a model whose entry asks, because no worker runs on it', async 
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message:
-      'There is no model careful to run a worker on; choose one of big, so nixie started none.',
+    message: 'data/model must be equal to one of the allowed values',
   });
 });
 
