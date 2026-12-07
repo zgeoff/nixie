@@ -22,9 +22,8 @@ export function buildDeviceAddPackageTool(options: DeviceToolOptions): ToolDefin
     description:
       'Asks {{ owner.name }} to approve one npm package at an exact version, so a page in a ' +
       'device region can load it, and once approved, downloads it and returns the list of ' +
-      'its files. Use it when a page needs a library, such as a chart library. Each ' +
-      'version needs its own approval. Then name it as name@version in the packages of ' +
-      'device.region. It refuses a package over 5 MiB once unpacked.',
+      'its files. Use it when a page needs a library, such as a chart library. ' +
+      'Then name it as name@version in the packages of device.region. It refuses a package over 5 MiB once unpacked.',
     input: z.strictObject({
       name: z.string().min(1).describe('The npm package name, such as chart.js or @scope/name.'),
       version: z

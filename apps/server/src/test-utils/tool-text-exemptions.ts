@@ -1,14 +1,13 @@
 import type { ToolTextRule } from './collect-tool-text-failures';
 
 // The places where a tool's text holds a word that a rule matches, one entry for each tool, rule and
-// path. Each is a tool whose job is money, such as the wallet tools, a field that sets a limit, or
-// an example value. A new tool or field never joins the list for text that gives a cost as a reason.
+// path. Each is a tool whose job is money, such as the wallet tools, a field that sets a limit, an
+// example value, or a tool whose subject is review. A new tool or field never joins the list for text that gives a cost as a reason.
 export const toolTextExemptions: readonly {
   readonly tool: string;
   readonly rule: ToolTextRule;
   readonly path: string;
 }[] = [
-  { tool: 'wallet.pay', rule: 'cost-word', path: 'description' },
   { tool: 'wallet.read', rule: 'cost-word', path: 'description' },
   { tool: 'task.start', rule: 'cost-word', path: 'input.limits.description' },
   { tool: 'task.start', rule: 'cost-word', path: 'input.limits.dollars.description' },
@@ -21,4 +20,7 @@ export const toolTextExemptions: readonly {
   },
   { tool: 'moment.keep', rule: 'cost-word', path: 'input.title.description' },
   { tool: 'moment.find', rule: 'cost-word', path: 'input.query.description' },
+  { tool: 'proposal.list_pending', rule: 'review-wait', path: 'description' },
+  { tool: 'mcp.list_servers', rule: 'review-wait', path: 'description' },
+  { tool: 'rule.propose_mandate', rule: 'review-wait', path: 'description' },
 ];

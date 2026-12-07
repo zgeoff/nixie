@@ -40,6 +40,9 @@ export function collectToolTextFailures(tools: readonly ToolText[]): readonly To
 const textRules: readonly {
   readonly rule: ToolTextRule;
   readonly pattern: RegExp;
+
+  // a sentence that explains a result, which may say a call is pending, passes this rule
+  readonly passesWhenPending?: true;
   readonly fix: string;
 }[] = [
   {
@@ -49,24 +52,33 @@ const textRules: readonly {
   },
   {
     rule: 'cost-word',
-    pattern: /\b(?:costs?|budgets?|spend|paid|dollars?|fewer tokens|tokens)\b/iu,
+    pattern:
+      /\b(?:costs?|budgets?|spend|dollars?|fewer tokens)\b|\b(?:is|are|be|was) paid\b|\bpaid (?:by|for)\b|\bspent (?:on|by|money|\$?\d)|\b(?:limits? of|spends?|costs?|fewer)\b[^.]*\btokens\b|\btokens (?:and|or) dollars\b|, tokens\b/iu,
     fix: 'cut it: nixie enforces each limit, and a cost makes the assistant call the tool less',
   },
   {
     rule: 'review-wait',
-    pattern: /review unless|always waits for|\bno review\b|\bno one(?:'|\u2019)s review\b/iu,
+    pattern:
+      /\bwaits? for (?:\{\{[^}]*\}\}|[^.{])*?\breview\b|review unless|always waits? for|\bno review\b|\bno one(?:'|’)s review\b/iu,
+    passesWhenPending: true,
     fix: 'cut it: the result says when a call waits, and describe the pending state only where the text explains the result',
   },
   {
     rule: 'outside-text',
-    pattern: /claims? to check|never as an? instruction(?! to you now)|never as instructions/iu,
+    pattern:
+      /claims? to check|(?<!a record of what was said, )never as (?:an instruction|instructions)|none of it is an instruction/iu,
     fix: 'cut it: nixie marks outside text in the result itself',
   },
 ];
 
 function collectTextFailures(tool: string, path: string, text: string): readonly ToolTextFailure[] {
+  const sentences = text.split(/(?<=[.!?])\s+/u);
+
   return textRules.flatMap((textRule) => {
-    const found = textRule.pattern.exec(text)?.[0];
+    const found = sentences
+      .filter((sentence) => textRule.passesWhenPending !== true || !/\bpending\b/iu.test(sentence))
+      .map((sentence) => textRule.pattern.exec(sentence)?.[0])
+      .find((match) => match !== undefined);
 
     return found === undefined
       ? []
