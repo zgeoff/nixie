@@ -255,13 +255,18 @@ The entry keeps its secret key, its sealed secret and its version, so an approva
 the version still matches. Any passkey with a lock copy then opens the entry, including one that
 held no wrapper.
 
-The move runs after the call's own work commits, in one transaction of its own that reads the entry,
-the lock key pair, the lock copies and the wrappers again. It leaves the entry as it was when the
-lock key pair changed since the key was sealed, or when the tapping passkey lost its lock copy or
-its wrapper. A move that throws after an approval answer is logged, and the answer stands. The
-tapping passkey opened the entry before the move and opens it afterwards, so a move never leaves an
-entry that nothing opens. A `vault.unlock` moves nothing, because the entry stops being locked. The
-removed wrappers end with a `vault.keys_destroyed` record with the cause `copy_removed`.
+The move runs in the transaction of the call that opened the entry: the one that stores the new
+password, or the one that records the approval answer. A reveal writes nothing else, so its move has
+a transaction of its own. The move reads the entry, the lock key pair, the lock copies and the
+wrappers in that transaction, and leaves the entry as it was when the vault has no lock key pair, or
+when the tapping passkey holds no lock copy or no wrapper. A move that fails rolls the call back
+with it, so the vault never holds a new password or an approval that committed before a move that
+failed.
+
+The tapping passkey opened the entry before the move and opens it afterwards, so a move never leaves
+an entry that nothing opens. A `vault.unlock` moves nothing, because the entry stops being locked.
+After the transaction, the server destroys the removed wrappers' keys, which end with a
+`vault.keys_destroyed` record with the cause `copy_removed`.
 
 The unwrapped secret key and the PRF output live in memory for the one call. The backend reads a
 locked entry's secret only through a key that the running call holds open. A reveal holds the key
@@ -311,8 +316,9 @@ approved proposal stays closed. A retry of an unknown outcome on such an action 
 
 `account.rotate` on a locked entry seals the new password under the same secret key, so every
 passkey's wrapper stays valid. A forget of the entry drops the keys that wait for an attempt, and
-ends the access of each running attempt that holds one open, before it takes the entry's lock. The
-forget then waits only for a fill that already runs.
+ends the access of each running attempt that holds one open, once its start commits. A forget that
+refuses, such as one with no fresh tap, drops no key. The forget then waits only for a fill that
+already runs.
 
 `account.add_origin` and a group change on a locked entry read no secret, so the rules and the
 passkey window cover them as on any entry. The guard dots out a locked secret, and the proxy's URL
@@ -323,11 +329,12 @@ and after the key drops, nixie holds no copy of the secret to look for.
 
 The vault fills the revoke guards that `modules/api` keeps. A revoke refuses `PASSKEY_NEEDED` while
 the passkey holds the last copy of a locked entry that is not forgotten, from the client's
-`passkeys.revoke` and from the server's command line alike. Unlock or forget that entry first. A
-revoke of a passkey that holds a copy that is not the last removes its wrappers once the revoke
-commits. Only a live passkey counts as a copy. While the vault is off, the locked entries stay on
-disk, so the server fills the guard with one that refuses the revoke of a passkey that holds any
-copy of an entry that is not forgotten.
+`passkeys.revoke` and from the server's command line alike. Unlock or forget that entry first. An
+entry that is unlocked and locked again is sealed to the lock public key, so it stays locked through
+the revoke once another passkey holds a lock copy. A revoke of a passkey that holds a copy that is
+not the last removes its wrappers once the revoke commits. Only a live passkey counts as a copy.
+While the vault is off, the locked entries stay on disk, so the server fills the guard with one that
+refuses the revoke of a passkey that holds any copy of an entry that is not forgotten.
 
 ### Backups and the lock
 
@@ -357,23 +364,27 @@ Forget on a locked entry each ask for a tap. For a [sealed entry](#sealed-entrie
 passkey that cannot open it shows which passkeys can, and the setup of the tapped one.
 
 The first lock in a vault finds no lock key pair, so `vault.lock` refuses `NO_LOCK_KEY`. The web
-client then asks for one tap on a `set_up` challenge, makes the key pair and a recovery code, sends
+client then reads a `set_up` challenge. When that challenge names a public key, another page made
+the key pair in the meantime, so the web client asks for no tap and calls `vault.lock` again.
+Otherwise it asks for one tap on a `set_up` challenge, makes the key pair and a recovery code, sends
 `vault.setUpPasskey` with the tapped passkey's copy, the public key and the recovery copy, and calls
 `vault.lock` again. The recovery code is 32 random bytes, shown once as base32 in groups of 4, with
 a line that says to keep it outside the passkey manager. The web client keeps it in the page's
 memory only until the user says it is saved, and it reaches no server call, log or store.
 
-The web client shows a recovery code only after it has read a new `set_up` challenge whose
-`lock.recoveryCopy` is the copy it sent. A lost reply therefore shows the code only when the vault
-stored that copy. When the read fails or returns another copy, the web client shows no code and says
-to make a new one, because a shown code that opens nothing would fail the user at the moment they
-need it. A refused setup stored nothing, so the entry stays unlocked and readable.
+The web client shows a recovery code only after the vault answered that it stored the setup, and a
+new `set_up` challenge then returned the `lock.recoveryCopy` that the web client sent. When the
+reply is lost, or the read fails or returns another copy, the web client shows no code and says to
+make a new one, because a shown code that opens nothing would fail the user at the moment they need
+it. After a lost reply the entry stays unlocked, and the next click on Lock locks it with no tap
+when the vault did store the setup. A refused setup stored nothing, so the entry stays unlocked and
+readable.
 
 The passkeys page has a "New recovery code" action while a listed passkey holds a lock copy. It
 takes one tap from such a passkey, wraps the private key under a new code, sends
-`vault.replaceRecoveryCode`, and shows the new code after the same read. When the server refuses
-`LOCK_KEY_EXISTS`, another replacement landed first, and the web client says that a newer code
-exists and shows none.
+`vault.replaceRecoveryCode`, and shows the new code after the same answer and the same read. When
+the server refuses `LOCK_KEY_EXISTS`, another replacement landed first, and the web client says that
+a newer code exists and shows none.
 
 ## The lock key pair
 

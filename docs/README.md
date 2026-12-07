@@ -205,6 +205,8 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
   connect an account, and forget it
 - [Connect an MCP server](guides/mcp-servers.md) — add a server to the config, register nixie on it,
   sign in, and allow its tools
+- [Lock a vault entry](guides/vault.md) — lock an entry so only a passkey tap opens it, keep the
+  recovery code, set another passkey up, and forget a locked entry
 - [Run nixie with Docker Compose](guides/compose.md) — the reference recipe, its placeholders and
   secrets, signing in, and how CI checks it
 - [Run nixie on Kubernetes](guides/kubernetes.md) — the reference manifests, their placeholders and
