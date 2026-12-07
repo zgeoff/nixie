@@ -26,8 +26,9 @@ open a release pull request.
    gh secret set RELEASE_APP_PRIVATE_KEY --repo <owner>/nixie --env release < <private_key_file>
    ```
 
-Until the variable and the secret exist, the `release` job of every `main.yml` push run fails at the
-token step, and no release pull request opens.
+Set both before the first push. With the variable and no secret, the `release` job of every
+`main.yml` push run fails at the token step, and no release pull request opens. With no variable,
+the job skips the token step and runs release-please with the workflow's own token.
 
 ## Cut a release
 
