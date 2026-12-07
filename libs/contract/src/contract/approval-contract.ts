@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { authenticationResponseSchema } from './authentication-response-schema';
 import { choiceSchema } from './choice-schema';
+import { featureChainKinds } from './feature-chain-kinds';
 import { imageNotFoundError } from './image-not-found-error';
 import { lockedTapErrors } from './locked-tap-errors';
 import { memoryProposalSchema } from './memory-view-contract';
@@ -12,7 +13,7 @@ import { conditionErrorSchema, ruleConditionSchema } from './rule-condition-sche
 import { signedIn } from './signed-in';
 import { tickedPlacesSchema } from './ticked-places-schema';
 
-export const approvalChainKinds = ['message', 'task', 'coding'] as const;
+export const approvalChainKinds = ['message', 'task', ...featureChainKinds] as const;
 const stateSchema = z.enum(['pending', 'deferred', 'approved', 'declined', 'lapsed', 'withdrawn']);
 const hashesSchema = z.object({ actionHash: z.string(), ruleHash: z.string().nullable() });
 const versionSchema = z.int().positive();

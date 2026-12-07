@@ -173,6 +173,7 @@ async function setupTest(
         agentNames: [],
       },
       memoryReadTools: ['memory.recall', 'moment.find'],
+      skillMountTools: ['code.run'],
       compaction: { threshold: 0.8, headsUp: 0.7, summaryTokens: 2000 },
       defaultZone: 'UTC',
       messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: 'Robin', agentName: null },

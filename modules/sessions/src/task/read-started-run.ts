@@ -1,4 +1,3 @@
-import { codeRunToolName } from '@heynixie/connectors/code';
 import type { Harness, ResolvedProfile } from '@heynixie/models';
 import { bindHarness, buildTaskRunLimits } from '@heynixie/models';
 import type { GuestCommand } from '@heynixie/sandbox';
@@ -160,10 +159,10 @@ function buildRunParts(runner: RunReader, parts: RunParts): StartedRun {
 // the 4 self-note write tools. Each tool its list names stays, as it does at memory read.
 function pickRunTools(
   version: Pick<DefinitionVersion, 'memory' | 'tools' | 'skills'>,
-  options: Pick<SandboxRunnerOptions, 'memoryReadTools'>,
+  options: Pick<SandboxRunnerOptions, 'memoryReadTools' | 'skillMountTools'>,
 ): readonly string[] {
-  // The code tool mounts the listed skills under /skills/<name>/, so a run with skills holds it too.
-  const skillTools = version.skills.length === 0 ? [] : [...jobSkillToolNames, codeRunToolName];
+  const skillTools =
+    version.skills.length === 0 ? [] : [...jobSkillToolNames, ...options.skillMountTools];
 
   return match(version.memory)
     .with('none', () => [...new Set([...version.tools, ...skillTools])])

@@ -46,7 +46,10 @@ export const leakExceptions: LeakExceptions = {
     ],
     wallet: ['libs/contract/src/contract/vault-contract.ts'],
     phone: ['modules/tools/src/deferral/tool-groups.ts'],
-    coding: ['modules/tools/src/deferral/tool-groups.ts'],
+    coding: [
+      'modules/tools/src/deferral/tool-groups.ts',
+      'libs/contract/src/contract/feature-chain-kinds.ts',
+    ],
     voice: [
       'libs/contract/src/contract/calls-contract.ts',
       'modules/api/src/session/create-calls-off-procedures.ts',
@@ -269,11 +272,6 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the search mode of the memory view, and not the web search feature',
     },
     {
-      where: 'libs/contract/src/contract/approval-contract.ts',
-      names: ['coding'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/api/src/kept/write-owner-message.ts',
       names: ['images'],
       removedBy: 'never',
@@ -350,11 +348,6 @@ export const leakExceptions: LeakExceptions = {
       removedBy: 'never',
       reason:
         'the word that a wake of a connection mailbox or a mailbox of the assistant shows the model, and not the mail feature',
-    },
-    {
-      where: 'modules/sessions/src/task/read-started-run.ts',
-      names: ['code'],
-      removedBy: 'GEO-2881',
     },
     {
       where: 'modules/sessions/src/turn/run-resumed-turn.ts',

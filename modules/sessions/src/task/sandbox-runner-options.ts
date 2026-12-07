@@ -26,6 +26,10 @@ export interface SandboxRunnerOptions extends SystemTaskOptions {
   // the memory tools that only read, which task.start gives a task with memory read, so the task
   // run of a definition with memory read gets them too
   readonly memoryReadTools: readonly string[];
+
+  // the tools that mount a run's listed skills under /skills/<name>/, so the task run of a
+  // definition that lists skills holds them beside its skill tools
+  readonly skillMountTools: readonly string[];
   readonly compaction: CompactionSettings;
   readonly defaultZone: string;
 

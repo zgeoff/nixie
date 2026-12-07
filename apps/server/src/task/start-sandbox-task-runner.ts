@@ -1,5 +1,6 @@
 import { buildCallStepHooks } from '@heynixie/calls';
 import type { Connections } from '@heynixie/connections/runtime';
+import { codeRunToolName } from '@heynixie/connectors/code';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import { startSandboxRunner } from '@heynixie/sessions/runner';
@@ -35,6 +36,7 @@ export async function startSandboxTaskRunner(
       agentNames: parts.config.agent.names,
     },
     memoryReadTools: parts.tools.taskBounds.memoryTools.read,
+    skillMountTools: [codeRunToolName],
     compaction: parts.config.compaction,
     defaultZone: parts.config.time.default_zone,
     ...(connections === null

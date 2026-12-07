@@ -181,6 +181,7 @@ function setupTest() {
         }),
         memorySettings: { rebuildTokens: 30_000, ownerName: 'Robin', agentNames: [] },
         memoryReadTools: [],
+        skillMountTools: [],
         compaction: { threshold: 0.8, headsUp: 0.7, summaryTokens: 2000 },
         defaultZone: 'Australia/Sydney',
         readConnectionStatus: (pinned, timeZone) =>
