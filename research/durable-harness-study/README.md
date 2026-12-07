@@ -17,9 +17,9 @@ the thin loop need that nixie does not have?
 
 - The library keeps a tool call whose result committed when a turn is interrupted, and nixie runs
   the whole step again. The library commits an intent before each tool and a result after it. It
-  runs an interrupted tool again only when the stored intent and the current declaration both say
-  `safe`. nixie gives each tool request a random ID, so a direct tool that the model calls again
-  runs again.
+  runs a tool interrupted after its intent again only when the stored intent and the current
+  declaration both say `safe`, and a tool interrupted before its intent starts from its validation.
+  nixie gives each tool request a random ID, so a direct tool that the model calls again runs again.
 - The library's reliability is mostly handled cases by count, and 14 rules, listed by this study, by
   what a design can copy. Of its 127 fixes, a reader tagged 111 as one case each. The
   [fixes catalogue](fixes.md) lists them.
@@ -38,9 +38,10 @@ the thin loop need that nixie does not have?
   package never runs a tool call from a stored list, and the library itself does not use the loop
   package.
 - nixie has no limit on a step that kills its process, whichever design wins. An interrupted step
-  adds neither an error nor a retry delay, and its task stays eligible to be claimed again. The
-  library ends a task that 5 restarts in a row found running with no durable progress, by default,
-  and ends a model request sooner, when its retries run out.
+  adds neither an error nor a retry delay, and its task meets the base conditions of a claim again.
+  The library ends a task that 5 restarts in a row found running with no durable progress, by
+  default, and ends a model request sooner, when its retries run out: below the restart limit, it
+  charges each restart during a request as a failed attempt.
 
 This study picks neither design. The [pi-durable spike](https://linear.app/zgeoff/issue/GEO-2967)
 and the [thin-loop spike](https://linear.app/zgeoff/issue/GEO-2968) measure what decides it, on the

@@ -1,9 +1,9 @@
 # Spike results: pi-durable against nixie's durable core
 
 This study read the source of `@earendil-works/pi-durable`, a durable agent harness, beside nixie's
-own durable core, and the docs of 3 general durable execution engines. It ran no code. It gives the
-evidence for each answer in the [README](README.md), for the choice between 2 designs for one
-harness ([GEO-2966](https://linear.app/zgeoff/issue/GEO-2966)).
+own durable core, and the docs of 3 general durable execution engines. It ran no code. The study
+informs the choice between 2 designs for one harness
+([GEO-2966](https://linear.app/zgeoff/issue/GEO-2966)).
 
 ## Setup
 
@@ -64,22 +64,22 @@ To count them again at the tag:
 
 This study opened the lines of each claim again and read them.
 
-| #   | Claim                                                                                                                                                                                         | Lines opened                                                                                                                                                                                                                                         | Result    |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| 1   | In nixie, an interrupted step adds no error and no retry delay, and no count limits how often the step is claimed again                                                                       | `modules/tasks/src/task/projection/tasks-projection.ts:134-139,176-212`, `modules/tasks/src/step/build-step-failure-plan.ts:32-67`, `modules/tasks/src/task/projection/claim-task.ts:99-108,186-202`, and a search for every writer of `step_errors` | Confirmed |
-| 2   | The event log holds no tool calls or results in a form that rebuilds a model input                                                                                                            | `modules/tools/src/tool-called-codec.ts:5-23`, `modules/tools/src/tool-result-codec.ts:7-18`, `modules/sessions/src/turn/read-recent-turns.ts:54-61`, and a search for every reader of `toolUses`                                                    | Confirmed |
-| 3   | The history builder that Codex uses does not give equal bytes for equal input, because each block ID is random, and the ID is random so that text before the block cannot guess it            | `libs/wire/src/backup/mint-block-id.ts:1-5`, `modules/sessions/src/session/read-session-opening.ts:146,231`, `modules/sessions/src/turn/run-planned-turn.ts:103-125`                                                                                 | Confirmed |
-| 4   | Nothing identifies a repeated direct tool call                                                                                                                                                | `modules/tools/src/run-tool-call.ts:72-78`, `modules/actions/src/action/create-allowed-action.ts:116-139`                                                                                                                                            | Confirmed |
-| 5   | The library has no lease and refuses no stale writer, and requires the host to ensure one owner                                                                                               | `src/types.ts:696-704`, `README.md:1054`, `docs/spec.md:4957-4960`, and a search of `src/storage` and `src/session` for a lease or an epoch                                                                                                          | Confirmed |
-| 6   | Once the `request` checkpoint is stored, the library charges a restart as a failed retry attempt, whether or not the request went out                                                         | `src/harness/generation.ts:289-293,572-613`                                                                                                                                                                                                          | Confirmed |
-| 7   | An interrupted tool call runs again only when the stored intent and the current declaration both say `safe`                                                                                   | `src/harness/tool.ts:236-243`                                                                                                                                                                                                                        | Confirmed |
-| 8   | The library moves the first system message to the front when it is the baseline or only user messages precede it, and a live test measures the cache                                          | `src/harness/context.ts:263-280`, `test/system-order-cache-e2e.test.ts:133-145`                                                                                                                                                                      | Confirmed |
-| 9   | The library does not import the loop package                                                                                                                                                  | `packages/durable/package.json:185-194`, `src/harness/generation.ts:811,839`, and a search of `packages/durable` for the package name                                                                                                                | Confirmed |
-| 10  | The provider package's Anthropic adapter keeps thread state for each session in process memory, and continues a thread only when new messages follow an unchanged prefix, once for each reply | `packages/ai/src/api/anthropic-messages.ts:246-250,263-276,362-387,727-733`                                                                                                                                                                          | Confirmed |
-| 11  | nixie's lease check guards only a write that calls it, and the step run ID check guards the action queue                                                                                      | `modules/tasks/src/lease/require-lease.ts:7-26`, `modules/actions/src/action/build-action-queue.ts:34-44`                                                                                                                                            | Confirmed |
-| 12  | A writable open of the library counts a restart for a `running` record only                                                                                                                   | `src/harness/scheduler.ts:479-517`                                                                                                                                                                                                                   | Confirmed |
-| 13  | The loop package refuses to continue from a list that ends in an assistant message, and runs only the tool calls of the message it has just streamed                                          | `packages/agent/src/agent-loop.ts:86-92,144-150,268-279`                                                                                                                                                                                             | Confirmed |
-| 14  | nixie's database writer sets WAL and `synchronous = full`                                                                                                                                     | `libs/db/src/sqlite/sqlite-worker.ts:69-72,83-85`                                                                                                                                                                                                    | Confirmed |
+| #   | Claim                                                                                                                                                                                                                                                                      | Lines opened                                                                                                                                                                                                                                         | Result    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 1   | In nixie, an interrupted step adds no error and no retry delay, and no count limits how often the step is claimed again                                                                                                                                                    | `modules/tasks/src/task/projection/tasks-projection.ts:134-139,176-212`, `modules/tasks/src/step/build-step-failure-plan.ts:32-67`, `modules/tasks/src/task/projection/claim-task.ts:99-150,186-202`, and a search for every writer of `step_errors` | Confirmed |
+| 2   | The event log holds no tool calls or results in a form that rebuilds a model input                                                                                                                                                                                         | `modules/tools/src/tool-called-codec.ts:5-23`, `modules/tools/src/tool-result-codec.ts:7-18`, `modules/sessions/src/turn/read-recent-turns.ts:54-61`, and a search for every reader of `toolUses`                                                    | Confirmed |
+| 3   | The history builder that Codex uses does not give equal bytes for equal input, because each block ID is random, and the ID is random so that text before the block cannot guess it                                                                                         | `libs/wire/src/backup/mint-block-id.ts:1-5`, `modules/sessions/src/session/read-session-opening.ts:146,231`, `modules/sessions/src/turn/run-planned-turn.ts:103-125`                                                                                 | Confirmed |
+| 4   | Nothing identifies a repeated direct tool call                                                                                                                                                                                                                             | `modules/tools/src/run-tool-call.ts:72-78`, `modules/actions/src/action/create-allowed-action.ts:116-139`                                                                                                                                            | Confirmed |
+| 5   | The library has no lease and refuses no stale writer, and requires the host to ensure one owner                                                                                                                                                                            | `src/types.ts:696-704`, `README.md:1054`, `docs/spec.md:4957-4960`, and a search of `src/storage` and `src/session` for a lease or an epoch                                                                                                          | Confirmed |
+| 6   | Once the `request` checkpoint is stored, the library charges a restart below the restart limit as a failed retry attempt, whether or not the request went out, and at the limit it ends the library run first                                                              | `src/harness/generation.ts:289-293,572-642`, `src/harness/live.ts:257-263`                                                                                                                                                                           | Confirmed |
+| 7   | A tool call interrupted after its intent is stored runs again only when the stored intent and the current declaration both say `safe`                                                                                                                                      | `src/harness/tool.ts:236-243`                                                                                                                                                                                                                        | Confirmed |
+| 8   | The library moves the first system message to the front when it is the baseline or only user messages precede it, and a live test measures the cache                                                                                                                       | `src/harness/context.ts:263-280`, `test/system-order-cache-e2e.test.ts:133-145`                                                                                                                                                                      | Confirmed |
+| 9   | The library does not import the loop package                                                                                                                                                                                                                               | `packages/durable/package.json:185-194`, `src/harness/generation.ts:811,839`, and a search of `packages/durable` for the package name                                                                                                                | Confirmed |
+| 10  | The provider package's Anthropic adapter keeps thread state for each session in process memory. It continues a thread only when the request carries a session ID and new messages follow a prefix that hashes the same with the same request settings, once for each reply | `packages/ai/src/api/anthropic-messages.ts:246-250,263-276,322-350,362-387,727-733`                                                                                                                                                                  | Confirmed |
+| 11  | nixie's lease check guards only a write that calls it, and the step run ID check guards the action queue                                                                                                                                                                   | `modules/tasks/src/lease/require-lease.ts:7-26`, `modules/actions/src/action/build-action-queue.ts:34-44`                                                                                                                                            | Confirmed |
+| 12  | A writable open of the library counts a restart for a `running` record only                                                                                                                                                                                                | `src/harness/scheduler.ts:479-517`                                                                                                                                                                                                                   | Confirmed |
+| 13  | The loop package refuses to continue from an empty list or one that ends in an assistant message, and runs only the tool calls of the message it has just streamed                                                                                                         | `packages/agent/src/agent-loop.ts:86-92,144-150,268-279`                                                                                                                                                                                             | Confirmed |
+| 14  | nixie's database writer sets WAL and `synchronous = full`                                                                                                                                                                                                                  | `libs/db/src/sqlite/sqlite-worker.ts:69-72,83-85`                                                                                                                                                                                                    | Confirmed |
 
 Notes on the rows:
 
@@ -88,9 +88,11 @@ Notes on the rows:
   request. Neither writes `step_errors` or `claimable_at`. The projection writes `step_errors` in 5
   places: 0 when the task is created, 0 at a step commit, 0 at a revival, 0 at a restart of the
   task, and the new count at `task.step_errored`. Only `buildStepFailurePlan` produces that last
-  record, after a step function throws in a live process. A claim needs `claimable_at` in the past,
-  a `ready` or `running` state and no live lease, so an interrupted step is eligible again at once.
-  [checked]
+  record, after a step function throws in a live process. A claim has 3 base conditions:
+  `claimable_at` in the past, a `ready` or `running` state and no live lease. An interrupted step
+  meets all 3 again at once. [checked] The claim's other filters select by kind of task, by runner
+  and by a named task, and its `task_claim` gate bars a task under a hold, so a claim can still skip
+  the task. [code] `modules/tasks/src/gate/build-gate-filter.ts:17-33`
 - Row 2 needs its nuance. The log does hold a `tool_called` record and a `tool_result` record for
   each call, written mid-turn, with the input and the result as erasable fields. The history builder
   reads neither kind, and the records leave out what a model input needs.
@@ -151,10 +153,12 @@ The library:
 - A writer groups the commits admitted while a storage call is in flight into the next call, and
   publishes them one by one in order. [code] `src/session/writer.ts:71-81`
 - A commit marked deferred is seen by watchers before it is stored. The library defers 2 kinds:
-  partial model output and running tool output. A crash loses the output that still waits for the
-  throttle, which sends at most one partial every `partialIntervalMs`, 100 ms by default, and the
-  commits not yet stored, which `persistWithinMs` bounds at 1,000 ms by default. [docs]
-  `docs/spec.md:5112-5119`; [code] `src/harness/generation.ts:755-769`, `src/harness/agent.ts:37-41`
+  partial model output and running tool output. A crash loses the output that still waits for a
+  throttle, and the commits not yet stored. Model output has one throttle, at most one partial every
+  `partialIntervalMs`, and tool output has another, `outputIntervalMs`. Each is 100 ms by default.
+  `persistWithinMs` bounds the commits not yet stored at 1,000 ms by default. [docs]
+  `docs/spec.md:5112-5119`; [code] `src/harness/generation.ts:755-769`,
+  `src/harness/tool.ts:689,1004`, `src/harness/agent.ts:37-41`
 - An error that a storage method throws fails the Session, and nothing above the storage retries. A
   host reopens, and a call that threw may or may not have committed. [docs] `docs/spec.md:6888-6894`
 - A read that the storage refuses as invalid, and a read whose caller cancelled it, fail only their
@@ -277,11 +281,13 @@ The library:
   between them. A commit of a state that differs from the current one resets it, and so does an
   abort mark. Committing the same checkpoint again does not. [code]
   `src/harness/scheduler.ts:3214-3217,3303-3307`
-- The count of restarts is separate from the retry policy's count of attempts. A restart that finds
-  a stored `request` checkpoint also charges a failed attempt and commits a new state, so a model
-  request that crashes its host every time ends its library run when the retries run out. [checked]
-  `src/harness/generation.ts:289-293,572-613`. With the default of 3 retries, that is the fourth
-  attempt. [code] `src/harness/agent.ts:23-28`
+- The count of restarts is separate from the retry policy's count of attempts. The `request` phase
+  checks the restart limit first. Below the limit, a restart that finds a stored `request`
+  checkpoint charges a failed attempt and commits a new state, so a model request that crashes its
+  host every time ends its library run when the retries run out. At the limit, as on the first crash
+  with a `restartLimit` of 1, the library run ends `restart_limit` and no attempt is charged.
+  [checked] `src/harness/generation.ts:289-293,572-642`, `src/harness/live.ts:257-263`. With the
+  default of 3 retries, that is the fourth attempt. [code] `src/harness/agent.ts:23-28`
 - At the restart limit a built-in task ends where a person can see it: a tool call ends with an
   error result that says it "was interrupted N times in a row", a model call ends its library run
   `restart_limit`, and a compaction records a failure. [code] `src/harness/tool.ts:384-401`,
@@ -307,9 +313,11 @@ nixie today:
   revival and a restart of the task set it back to 0. [checked]
   `modules/tasks/src/step/build-step-failure-plan.ts:37`
 - So a step that exhausts memory, or that the container runtime kills, is marked interrupted, and
-  its task stays eligible to be claimed again: a claim needs only `claimable_at` in the past, a
-  `ready` or `running` state and no live lease. [checked]
-  `modules/tasks/src/task/projection/claim-task.ts:99-108`
+  its task meets the 3 base conditions of a claim again: `claimable_at` in the past, a `ready` or
+  `running` state and no live lease. [checked]
+  `modules/tasks/src/task/projection/claim-task.ts:99-150`. A claim's other filters, from line 109,
+  select by kind of task, by runner and by a named task, and its gate bars a task under a hold.
+  [code] `modules/tasks/src/gate/build-gate-filter.ts:17-33`
 - Each piece of that loop is read in code. Nobody reproduced the loop, so the loop itself is a
   guess. [guess]
 - nixie has a bound for actions. An unknown outcome goes to the user by the third unknown in a row.
@@ -321,9 +329,11 @@ nixie today:
 - The turn limit counts `model.turn_ended` records. [code]
   `modules/sessions/src/task/build-turns-meter.ts:7-12`. A turn interrupted before that record is
   written would not count toward it. [guess]
-- The dollar limit also reads failed-turn spend, summaries and worker charges. [code]
-  `modules/sessions/src/task/build-dollars-meter.ts:40-61`. An interrupted turn would escape it only
-  for the charges still held in memory at the crash. [guess]
+- The dollar limit reads one of 2 sources. A task run that has a meter or a saved meter read counts
+  the meter reads of its sandboxes and the dollars of its worker runs. A task run with neither
+  prices its records, which include failed-turn spend, summaries and worker charges. [code]
+  `modules/sessions/src/task/build-dollars-meter.ts:26-61`. From either source, an interrupted turn
+  would escape the limit for the charges not yet written at the crash. [guess]
 
 ### 2.6 The model call
 
@@ -333,14 +343,16 @@ flowchart TD
   request -.->|"deferred commits: partial output"| request
   request -->|"commit: the assistant entry with its usage, and the next state"| next{"Next state"}
   next -->|"an answer"| finish["finish"]
-  next -->|"tool calls: the same commit creates one tool task for each call"| tools["tools: wait for every call of the round"]
+  next -->|"tool calls: the same commit creates a tool task for each call, or for the first call only in a sequential round"| tools["tools: wait for every call of the round"]
   next -->|"an error that retries"| retry["retry: a stored sleep"]
-  next -->|"an overflow, with compaction on"| compaction["Wait for one compaction"]
+  next -->|"a first overflow, with compaction on and an eligible cut"| compaction["Wait for one compaction"]
   retry -->|"commit: attempt one higher"| prepare
-  compaction --> prepare
-  request -->|"restart with the request checkpoint stored"| interrupted["commit: the stored partial becomes an aborted entry, and the attempt fails"]
+  compaction -->|"the compaction stored a summary"| prepare
+  compaction -->|"the compaction failed or stored no summary"| failed
+  request -->|"restart below the restart limit, with the request checkpoint stored"| interrupted["commit: a stored partial, when there is one, becomes an aborted entry, and the attempt fails"]
+  request -->|"restart at the restart limit"| cutoff["The library run ends restart_limit, and no attempt is charged"]
   interrupted -->|"a retry is left"| retry
-  interrupted -->|"no retry is left"| failed["The library run ends interrupted"]
+  interrupted -->|"no retry is left"| failed["The library run ends with a failure"]
 ```
 
 The library:
@@ -354,11 +366,15 @@ The library:
   `src/harness/generation.ts:270-287`; [test] `test/harness-generation-recovery.test.ts:75-123`
 - One commit classifies the answer: it appends the assistant entry with its usage, and sets the next
   state. [code] `src/harness/generation.ts:829-924`
-- The partial message goes to `pi.live`, at most one commit every `partialIntervalMs`, 100 ms by
-  default. [code] `src/harness/generation.ts:761-826`
-- A restart that finds a stored `request` checkpoint is a failed attempt, whether or not the request
-  went out, and the library never sends the same attempt again. With a retry left, the next attempt
-  sends a new request after the retry delay. [checked] `src/harness/generation.ts:289-293,572-613`
+- The partial message of a model call goes to `pi.live`, at most one commit every
+  `partialIntervalMs`, 100 ms by default. A tool's running output has its own setting,
+  `outputIntervalMs`. [code] `src/harness/generation.ts:761-826`, `src/harness/tool.ts:689,1004`
+- Below the restart limit, a restart that finds a stored `request` checkpoint is a failed attempt,
+  whether or not the request went out, and the library never sends the same attempt again. With a
+  retry left, the next attempt sends a new request after the retry delay. At the restart limit, the
+  library run ends `restart_limit` before any attempt is charged. A stored partial becomes an
+  aborted entry, and with no stored partial no entry is appended. [checked]
+  `src/harness/generation.ts:289-293,572-642`; [code] `src/harness/generation.ts:732-736`
 - Later requests leave out every assistant message whose stop reason is `aborted`, `error` or
   `deferred`. [code] `src/harness/context.ts:10,283-289`
 - The retry policy defaults to 3 retries with waits of 2, 4 and 8 seconds, and no jitter. The retry
@@ -388,10 +404,11 @@ nixie today:
 
 ```mermaid
 flowchart TD
-  round["The model call's commit: the assistant entry and one tool task for each call"] --> validate["call: validate, and run the beforeTool hooks"]
+  round["The model call's commit: the assistant entry and a tool task for each call, or for the first call only in a sequential round"] --> validate["call: validate, and run the beforeTool hooks"]
   validate -->|"commit: the intent, with the arguments and the replay flag"| execute["execute: the tool runs"]
   execute -.->|"deferred commits: running output"| execute
   execute -->|"commit: the result entry and the task's outcome"| committed["The result committed"]
+  validate -->|"restart before the intent commit"| validate
   execute -->|"restart before the result commit"| safe{"Do the stored intent and the current declaration both say safe?"}
   safe -->|"yes"| execute
   safe -->|"no: commit an error result that says the tool may have partially run"| committed
@@ -400,8 +417,9 @@ flowchart TD
 
 The library:
 
-- One commit appends the assistant entry and creates the tool tasks. [code]
-  `src/harness/generation.ts:1178-1205`
+- One commit appends the assistant entry and creates a tool task for each call. In a sequential
+  round it creates only the first call's task, and each later call gets its task when the call
+  before it ends. [code] `src/harness/generation.ts:1178-1205,364-385`
 - A tool task commits its intent, the checkpoint `{ phase: "execute", arguments, replay }`, before
   it runs the tool. [code] `src/harness/tool.ts:360-382`
 - The spec names the pattern: commit an intent phase, perform the effect, commit the outcome.
@@ -461,15 +479,17 @@ The library:
   `src/harness/context.ts:263-280`
 - A change of prompt or tools appends a `pi.system` entry that holds only the change, and the
   earlier prefix stays as it was. A new head marker with no later `pi.system` entry gets one
-  complete baseline. A change of section order removes every section and adds each one again. [code]
+  complete baseline, which omits every retained earlier `pi.system` entry from the context. A change
+  of section order removes every section and adds each one again. [code]
   `src/harness/prompt.ts:54-93`
 - The host's prompt renderers have to be deterministic: "any change in rendered text, such as an
   embedded timestamp, appends a system delta and invalidates provider prompt caches". So the prefix
   stays the same only while the rendered context does, and it helps only with a provider that caches
   a leading prefix. [docs] `docs/spec.md:4875-4890`
 - The library fits no image by itself. A host fits its input with `fitImage` or `fitImages` before
-  it submits the input, and the `fit-images` extension fits the images of each tool result before
-  the result is stored. No stored byte changes later. [docs] `docs/spec.md:4760-4778`
+  it submits the input, and the `fit-images` extension fits the images of each result that a
+  model-issued call writes, before the result is stored. The extension leaves the result of a nested
+  call as it is. No stored byte changes later. [docs] `docs/spec.md:4760-4778`
 - Each conversation keeps a provider session ID, a UUIDv7 in the `pi.provider` document, sent with
   every request. A reset, a compaction, a model change and a reopen keep it. [code]
   `src/harness/provider.ts:6-20`
@@ -504,11 +524,14 @@ Both designs call models through the provider package, so each fact here holds f
 
 - The Anthropic adapter keeps, for each session ID, where the next request can continue: a map at
   module level, capped at 10,000 sessions. When new messages follow a prefix that still hashes the
-  same, the next request sends only the new messages and leaves out `system` and `tools`. Each reply
-  can be continued once: the adapter deletes the stored state as it uses it. [checked]
-  `packages/ai/src/api/anthropic-messages.ts:263-276,362-387`
-- That map is on by default only when the base URL contains `api.anthropic.com` and caching is on. A
-  model's `compat.supportsMessageThreads` setting replaces the URL default. [checked]
+  same, the next request sends only the new messages and leaves out `system` and `tools`. The hash
+  covers the prefix messages and the request settings: the provider, the base URL, the model,
+  `system`, `tools`, the thinking setting, the output config, the tool choice, the betas and the
+  fallbacks. Each reply can be continued once: the adapter deletes the stored state as it uses it.
+  [checked] `packages/ai/src/api/anthropic-messages.ts:263-276,322-350,362-387`
+- That map is in use only for a request that carries `options.sessionId` with caching on, and by
+  default only when the base URL contains `api.anthropic.com`. A model's
+  `compat.supportsMessageThreads` setting replaces the URL default. [checked]
   `packages/ai/src/api/anthropic-messages.ts:246-250,727-733`
 - A new process starts with an empty map, so its first request sends everything. [guess]
 - The adapter remembers in process memory, for each session ID, that Anthropic refused strict tools.
@@ -535,7 +558,9 @@ The library:
 - A steer is placed only at a boundary, and never into a model call or a tool in flight. There are 2
   boundaries. After a tool round, the steer is placed once every tool of the round has ended, and it
   joins the library run. After a final answer, the library run settles with its answer, and the
-  steer starts a new library run. [code] `src/harness/generation.ts:989-1001,1307-1320`
+  steer starts a new library run. A queued reset turns the boundary after a tool round into a final
+  one: the library run ends `reset`, and the steer starts a new library run. [code]
+  `src/harness/generation.ts:989-1001,1307-1320`, `src/harness/inbox.ts:74-95`
 - A parked tool call keeps its library run busy, so new messages queue behind it. [docs]
   `docs/spec.md:7247-7248`
 
@@ -609,8 +634,10 @@ The library:
 - An overflow is identified from the provider's error text, and the retry policy never retries one.
   [code] `src/harness/generation.ts:873-900`
 - An overflow starts one compaction for that model call when compaction is enabled, the attempt has
-  not compacted already, and there is history to compact. The request then goes out again on the
-  same attempt number. [code] `src/harness/generation.ts:873-893`; [test]
+  not compacted already, and the history has an eligible cut. When the compaction completes with a
+  summary entry, the request goes out again on the same attempt number. With no eligible cut, or
+  when the compaction fails or returns no entry, the library run fails with a model error and
+  nothing is sent again. [code] `src/harness/generation.ts:210-215,873-900`; [test]
   `test/harness-compaction.test.ts:1231-1259`
 - A second overflow fails the library run with a model error: the attempt has compacted already, and
   an overflow never retries. [code] `src/harness/generation.ts:873-921`; [test]
@@ -703,31 +730,32 @@ API for it.
 Each row is one point where a process dies. "Whole step" means nixie runs the step again from its
 start.
 
-| Crash point                                                    | The library                                                                                                                                                                                                                                                                                                                        | nixie today                                                                                                                                              |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Input admitted, model-call task still `pending`                | No count: open leaves a `pending` record as it is, and `prepare` runs. [checked] `src/harness/scheduler.ts:479-517`                                                                                                                                                                                                                | The inbox record is durable, and the next claim starts the step.                                                                                         |
-| Rendering the prompt in `prepare`, before the `request` commit | `restarts` rises by one, and `prepare` runs again from the top. No attempt is charged. [code] `src/harness/generation.ts:202-203`                                                                                                                                                                                                  | Whole step.                                                                                                                                              |
-| Request pinned, no partial stored yet                          | Charged as a failed attempt, even when the request never went out. No aborted entry, and the attempt's usage is lost. [docs] `docs/spec.md:5115-5118`                                                                                                                                                                              | Whole step. No reply was written, so nothing is voided.                                                                                                  |
-| Mid-stream, a partial stored                                   | Charged. The partial becomes an `aborted` entry. With a retry left, the task sleeps the retry delay, and the next request leaves the partial out. With none left, the library run ends `interrupted`. [test] `test/harness-restart-failure.test.ts:141-178`; [checked] `src/harness/generation.ts:572-613`                         | Whole step. Live replies of the lost attempt are voided `attempt_lost`.                                                                                  |
-| Stream done, classify commit not stored                        | Same as mid-stream: the answer is lost apart from the last stored partial. [code] `src/harness/generation.ts:324-326`                                                                                                                                                                                                              | Whole step.                                                                                                                                              |
-| Tool call validated, intent not stored                         | The `call` phase runs again from the top, hooks included, and the tool runs once. [test] `test/harness-tools-recovery.test.ts:277-314`                                                                                                                                                                                             | Whole step. A direct tool the model calls again runs again.                                                                                              |
-| Tool running, intent stored                                    | Runs again only when both sides say `safe`. Otherwise an error result says it may have partly run. [checked] `src/harness/tool.ts:236-243`                                                                                                                                                                                         | Whole step. A direct tool runs again. An action with an open attempt becomes an unknown outcome.                                                         |
-| Tool finished, result commit not stored                        | The same rule: an unsafe call ends `interrupted` though it finished. [docs] `docs/spec.md:4145-4148`                                                                                                                                                                                                                               | Whole step, as in the row before.                                                                                                                        |
-| The result of one of several parallel tools committed          | The committed result stays. Each other call follows the rule for a tool with its intent stored.                                                                                                                                                                                                                                    | Whole step. That call's `tool_result` record stays in the log, and nothing reads it for the rerun.                                                       |
-| All results stored, next model call not started                | The model-call task wakes and starts the next call. No tool runs again. [test] `test/harness-tools-recovery.test.ts:316-351`                                                                                                                                                                                                       | Whole step.                                                                                                                                              |
-| During a retry delay                                           | The task is `sleeping`, gains no restart, and wakes at its stored time. [test] `test/harness-restart-failure.test.ts:275-328`                                                                                                                                                                                                      | The retry delay is `claimable_at` on the task, which is stored.                                                                                          |
-| Tool call parked on a deadline or a signal                     | Nothing runs at restart, and the wake runs the tool again with its stored checkpoint. [docs] `docs/spec.md:4159-4175`                                                                                                                                                                                                              | nixie has no parked tool call. An approval wait is an action hold or a proposal wait across steps.                                                       |
-| The same point 5 times in a row                                | With the default `restartLimit` of 5 and no changed state between the crashes, the task ends with a visible failure. A crash during a model request ends sooner, when the retries run out. [code] `src/harness/live.ts:250-263`                                                                                                    | No limit. The task stays eligible to be claimed each time. [checked]                                                                                     |
-| During an abort                                                | The mark is stored, and the abort handler runs again after a restart. [test] `test/harness-tasks-recovery.test.ts:293-428`                                                                                                                                                                                                         | The step is interrupted. Stop and cancel are projections over records.                                                                                   |
-| During a compaction's summary request                          | After a clean close, the summary request is sent again once, and only the answered attempt's usage counts. [test] `test/harness-compaction.test.ts:1707-1728`. After a crash at the restart limit, the compaction fails into `compactionFailure`, and nothing is sent again. [test] `test/harness-restart-failure.test.ts:438-475` | nixie's compaction is its own task. The summary path lacks the probes of a normal turn. [code] `guests/conversation/src/turn/run-summary.ts:41-47`       |
-| A second process opens the same store                          | Nothing stops it. A colliding task ID overwrites without an error. [guess]                                                                                                                                                                                                                                                         | The writer epoch refuses the older process's writes.                                                                                                     |
-| The storage throws                                             | The Session fails, nothing retries, and the host reopens. A refused read and a cancelled read fail only their call. [docs] `docs/spec.md:6888-6894,6915-6920`                                                                                                                                                                      | A step error, or an exit of the server when the error is outside a step function.                                                                        |
-| Power loss                                                     | The newest commit can be lost under `synchronous = NORMAL`. [code] `packages/chord/src/sqlite/node.ts:220-221`                                                                                                                                                                                                                     | Every commit syncs in full, under WAL and `synchronous = full`. [checked] `libs/db/src/sqlite/sqlite-worker.ts:69-72,83-85`. Nobody tested a power loss. |
+| Crash point                                                    | The library                                                                                                                                                                                                                                                                                                                                                                | nixie today                                                                                                                                              |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input admitted, model-call task still `pending`                | No count: open leaves a `pending` record as it is, and `prepare` runs. [checked] `src/harness/scheduler.ts:479-517`                                                                                                                                                                                                                                                        | The inbox record is durable, and the next claim starts the step.                                                                                         |
+| Rendering the prompt in `prepare`, before the `request` commit | `restarts` rises by one. Below the restart limit, `prepare` runs again from the top. At the limit, it ends the library run `restart_limit` before it renders. No attempt is charged. [code] `src/harness/generation.ts:202-203`                                                                                                                                            | Whole step.                                                                                                                                              |
+| Request pinned, no partial stored yet                          | Below the restart limit, charged as a failed attempt, even when the request never went out. No aborted entry, and the attempt's usage is lost. [docs] `docs/spec.md:5115-5118`                                                                                                                                                                                             | Whole step. No reply was written, so nothing is voided.                                                                                                  |
+| Mid-stream, a partial stored                                   | Charged, below the restart limit. The partial becomes an `aborted` entry. With a retry left, the task sleeps the retry delay, and the next request leaves the partial out. With none left, the library run ends `interrupted`. [test] `test/harness-restart-failure.test.ts:141-178`; [checked] `src/harness/generation.ts:572-613`                                        | Whole step. Live replies of the lost attempt are voided `attempt_lost`.                                                                                  |
+| Stream done, classify commit not stored                        | Same as mid-stream: the answer is lost apart from the last stored partial. [code] `src/harness/generation.ts:324-326`                                                                                                                                                                                                                                                      | Whole step.                                                                                                                                              |
+| Tool call validated, intent not stored                         | The `call` phase runs again from the top, hooks included, and the tool runs once. [test] `test/harness-tools-recovery.test.ts:277-314`                                                                                                                                                                                                                                     | Whole step. A direct tool the model calls again runs again.                                                                                              |
+| Tool running, intent stored                                    | Runs again only when both sides say `safe`. Otherwise an error result says it may have partly run. [checked] `src/harness/tool.ts:236-243`                                                                                                                                                                                                                                 | Whole step. A direct tool runs again. An action with an open attempt becomes an unknown outcome.                                                         |
+| Tool finished, result commit not stored                        | The same rule: an unsafe call ends `interrupted` though it finished. [docs] `docs/spec.md:4145-4148`                                                                                                                                                                                                                                                                       | Whole step. A direct tool that the model calls again runs again.                                                                                         |
+| The result of one of several parallel tools committed          | The committed result stays. A sibling with its intent stored follows the rule for a tool with its intent stored. A sibling with a task and no stored intent runs its `call` phase again, hooks included. A later call of a sequential round has no task until the call before it ends. [code] `src/harness/tool.ts:156-185,225-234`, `src/harness/generation.ts:1184-1193` | Whole step. That call's `tool_result` record stays in the log, and nothing reads it for the rerun.                                                       |
+| All results stored, next model call not started                | The model-call task wakes and starts the next call. No tool runs again. [test] `test/harness-tools-recovery.test.ts:316-351`                                                                                                                                                                                                                                               | Whole step.                                                                                                                                              |
+| During a retry delay                                           | The task is `sleeping`, gains no restart, and wakes at its stored time. [test] `test/harness-restart-failure.test.ts:275-328`                                                                                                                                                                                                                                              | The retry delay is `claimable_at` on the task, which is stored.                                                                                          |
+| Tool call parked on a deadline or a signal                     | Nothing runs at restart, and the wake runs the tool again with its stored checkpoint. [docs] `docs/spec.md:4159-4175`                                                                                                                                                                                                                                                      | nixie has no parked tool call. An approval wait is an action hold or a proposal wait across steps.                                                       |
+| The same point 5 times in a row                                | With the default `restartLimit` of 5 and no changed state between the crashes, the task ends with a visible failure. A crash during a model request ends sooner, when the retries run out. [code] `src/harness/live.ts:250-263`                                                                                                                                            | No limit. The task meets the base conditions of a claim each time. [checked]                                                                             |
+| During an abort                                                | The mark is stored, and the abort handler runs again after a restart. [test] `test/harness-tasks-recovery.test.ts:293-428`                                                                                                                                                                                                                                                 | The step is interrupted. Stop and cancel are projections over records.                                                                                   |
+| During a compaction's summary request                          | After a clean close, the summary request is sent again once, and only the answered attempt's usage counts. [test] `test/harness-compaction.test.ts:1707-1728`. After a crash at the restart limit, the compaction fails into `compactionFailure`, and nothing is sent again. [test] `test/harness-restart-failure.test.ts:438-475`                                         | nixie's compaction is its own task. The summary path lacks the probes of a normal turn. [code] `guests/conversation/src/turn/run-summary.ts:41-47`       |
+| A second process opens the same store                          | Nothing stops it. A colliding task ID overwrites without an error. [guess]                                                                                                                                                                                                                                                                                                 | The writer epoch refuses the older process's writes.                                                                                                     |
+| The storage throws                                             | The Session fails, nothing retries, and the host reopens. A refused read and a cancelled read fail only their call. [docs] `docs/spec.md:6888-6894,6915-6920`                                                                                                                                                                                                              | A step error, or an exit of the server when the error is outside a step function.                                                                        |
+| Power loss                                                     | The newest commit can be lost under `synchronous = NORMAL`. [code] `packages/chord/src/sqlite/node.ts:220-221`                                                                                                                                                                                                                                                             | Every commit syncs in full, under WAL and `synchronous = full`. [checked] `libs/db/src/sqlite/sqlite-worker.ts:69-72,83-85`. Nobody tested a power loss. |
 
 The 2 designs exist for 4 of these rows: "tool running, intent stored", "tool finished, result
 commit not stored", "the result of one of several parallel tools committed" and "all results stored,
 next model call not started". The library keeps a tool call whose result committed, and applies its
-replay rule to each other call. nixie runs the step again, and the model may call each tool again.
+replay rule to each other call whose intent is stored. A call with no stored intent starts from its
+validation. nixie runs the step again, and the model may call each tool again.
 
 ## 4. How much of the library's reliability is rules, and how much is handled cases
 
@@ -870,21 +898,24 @@ a different set from the 14 fixes that the reader tagged as rules.
    clean stop.
 3. Reset the count only on a changed state or an abort, and at the limit end the work where a person
    can see it.
-4. Once a request is pinned, charge a restart as a failed attempt under the retry policy. Never send
-   the same attempt again, and end the work when no retry is left.
+4. Once a request is pinned, charge a restart below the restart limit as a failed attempt under the
+   retry policy. Never send the same attempt again, and end the work when no retry is left or the
+   restart limit is reached.
 5. Store a retry delay as a sleep that holds no process.
-6. Run an interrupted tool again only when its stored intent and its current declaration both say it
-   is safe. Otherwise tell the model the tool may have partly run.
+6. Run a tool interrupted after its intent again only when its stored intent and its current
+   declaration both say it is safe. Otherwise tell the model the tool may have partly run. Start a
+   tool interrupted before its intent from its validation.
 7. Build each model input from committed records only, and never from a stored message array.
 8. Keep failed attempts out of every later request.
 9. Put tool results after their call, in the order of the calls.
 10. Lead with the system message when it is the baseline or only user messages precede it, and
-    append a change of prompt or tools instead of rewriting the start.
+    append a change of prompt or tools instead of rewriting the start. After a new head marker with
+    no later system entry, write one complete baseline in place of the earlier system entries.
 11. Pin a request's settings before sending it.
 12. Bound the loss of partial output with a throttle and a deadline for storing it, and write each
     outcome at once.
-13. Never retry an overflow. With compaction on, compact once and send again, and fail on a second
-    overflow.
+13. Never retry an overflow. With compaction on and history to cut, compact once, and send again
+    only when the compaction stored a summary. Otherwise fail, and fail on a second overflow.
 14. End a phase that makes no durable progress.
 
 A rule does not bring its cases with it. Rule 4 exists because a host that died during a model
@@ -925,7 +956,7 @@ spike or a design checks it.
 | The capability table of 14, and the host code that branches on it                                           | 2 harnesses that differ                          | Collapses to one harness                                                                                                                                                                                         | Collapses to one harness                                                                                                                                                                                                   |
 | The request rewriter, the copied context-window logic, the SDK contract suite, the merge rule for SDK bumps | The Agent SDK's own behaviour                    | Goes                                                                                                                                                                                                             | Goes                                                                                                                                                                                                                       |
 | Step errors, retry delay, fail after 3                                                                      | Any runner's thrown error                        | Stays. The library's retry policy and restart limit sit inside a step and need a mapping to a step error.                                                                                                        | Stays                                                                                                                                                                                                                      |
-| Own compaction, decision 0015                                                                               | Session, erasure                                 | Open: the library compacts for itself, and nixie's decision says nixie does                                                                                                                                      | Stays, on the log                                                                                                                                                                                                          |
+| Own compaction, decision 0015                                                                               | Session, erasure                                 | Open: the library compacts for itself, and nixie's decision says nixie does. Which side compacts is a [question for the pi-durable spike](https://linear.app/zgeoff/issue/GEO-2967).                             | Stays, on the log                                                                                                                                                                                                          |
 | Action queue, attempts, unknown outcome, reconcile, idempotency key                                         | Actions toward outside systems                   | Stays. The library's `replay` flag covers less.                                                                                                                                                                  | Stays                                                                                                                                                                                                                      |
 | Policy at each tool call, holds, tap holds                                                                  | Policy                                           | Stays. A safe rerun skips the library's `beforeTool` hooks, so a hook there would not see the rerun.                                                                                                             | Stays                                                                                                                                                                                                                      |
 | Inbox, wake rules, triggers, reminders, proposal and message waits                                          | What starts a step, and what a task waits on     | Stays. The library's inbox and parks would sit inside a step, beside them.                                                                                                                                       | Stays                                                                                                                                                                                                                      |
@@ -943,7 +974,8 @@ Design (a) gains:
   own mechanism.
 - A crash-loop limit, a leading prompt prefix that stays the same while the rendered context does,
   stored retry delays and parked tool calls, each with tests.
-- The library's handling of the 82 fixes that apply, and whatever later releases fix.
+- The library's handling of the 82 fixes that this study judged would or could apply under its
+  stated assumptions, and whatever later releases fix.
 
 Design (a) costs:
 
@@ -1053,10 +1085,11 @@ The loop package runs only the tool calls of the assistant message it has just s
 call from the stored list. Both of its entry points for continuing refuse a list that ends in an
 assistant message. [checked] `packages/agent/src/agent-loop.ts:86-92,144-150,268-279`
 
-A list that ends with the result of 1 call of 3 passes that check. The 2 other calls never run, and
-the provider package fills each with an error result. [code]
-`packages/ai/src/api/transform-messages.ts:188-207`; the combination is a [guess], because no test
-covers it.
+A list that ends with the result of 1 call of 3 passes that check. The 2 other calls never run. An
+adapter that converts messages with `transformMessages` fills each with an error result in its
+request, and the `pi-messages` adapter sends the list to its backend with both results missing.
+[code] `packages/ai/src/api/transform-messages.ts:188-207`,
+`packages/ai/src/api/pi-messages.ts:2-9`; the combination is a [guess], because no test covers it.
 
 So the host has to recover an open round before the loop continues. It finds each call of the stored
 assistant message that has no stored outcome, runs the call or settles it by the rule for an
@@ -1104,7 +1137,7 @@ against the design.
   `packages/agent/src/agent-loop.ts:111-160`; [test] `packages/agent/test/agent.test.ts:400-433`
 - A hook before every request, `prepareRequest`, which the package's README offers as the place to
   "install canonical persisted context". [docs] `packages/agent/README.md:126-131`
-- A start from a stored list that ends in a user message or a tool result. [checked]
+- A start from a stored list that is not empty and does not end in an assistant message. [checked]
   `packages/agent/src/agent-loop.ts:86-92`
 - Message types that are plain JSON, with provider signatures as strings. [code]
   `packages/ai/src/types.ts:438-685`
@@ -1126,13 +1159,16 @@ against the design.
 
 ### Where the loop package would work against design (b)
 
-- 7 of the provider package's adapters convert messages with `transformMessages`, which fills a
-  missing tool result: Anthropic, OpenAI Responses, Codex, OpenAI Completions, Google, Mistral and
-  Bedrock. When a list holds a tool call with no result, the conversion inserts an error result with
-  the text "No result provided", only in the request, and tells nobody. A resumed step that left an
-  interrupted call unanswered would tell the model that, and the log would not show it. The
-  `pi-messages` adapter passes the context to its backend unchanged. [code]
-  `packages/ai/src/api/transform-messages.ts:188-207`, `packages/ai/src/api/pi-messages.ts:2-9`
+- These adapters of the provider package convert messages with `transformMessages`, which fills a
+  missing tool result: Anthropic, OpenAI Responses, Azure OpenAI Responses, Codex, OpenAI
+  Completions, Google Generative AI, Google Vertex, Mistral and Bedrock. This study did not check
+  the package's other adapters. When a list holds a tool call with no result, the conversion inserts
+  an error result with the text "No result provided", only in the request, and tells nobody. A
+  resumed step that left an interrupted call unanswered would tell the model that, and the log would
+  not show it. The `pi-messages` adapter passes the context to its backend unchanged. [code]
+  `packages/ai/src/api/transform-messages.ts:188-207`, `packages/ai/src/api/pi-messages.ts:2-9`,
+  `packages/ai/src/api/openai-responses-shared.ts:253`,
+  `packages/ai/src/api/azure-openai-responses.ts:181`
 - The same conversion drops every assistant message whose stop reason is `error` or `aborted`, with
   its tool calls. [code] `packages/ai/src/api/transform-messages.ts:216-224`
 - In a parallel round, the finished result message of a call does not exist until every call of the
@@ -1244,9 +1280,10 @@ of it.
 
 It differs from all 3 in how a task recovers: the library replays no journal through a task's code.
 A phase runs again from its stored checkpoint, so a task has no determinism rule. The library does
-replay in narrower places. A replay-safe tool reuses the committed result of each nested call it
-made. [docs] `docs/spec.md:4123-4128`. Code mode replays from its journal, by one of the 10 written
-rules in
+replay in narrower places. A replay-safe tool that runs again reuses the committed result of a
+nested call when it makes the call again with the same key, which it passes itself or gets by
+calling in the same order. [docs] `docs/spec.md:4120-4126`. Code mode replays from its journal, by
+one of the 10 written rules in
 [section 4](#4-how-much-of-the-librarys-reliability-is-rules-and-how-much-is-handled-cases).
 
 ## 8. Findings that stand whichever design wins
@@ -1254,11 +1291,11 @@ rules in
 None of these depends on the choice between the designs.
 
 1. nixie has no limit on a step that kills its process. An interrupted step adds neither an error
-   nor a retry delay, and its task stays eligible to be claimed again. The pieces are read in code,
-   and nobody reproduced the loop. [checked]
+   nor a retry delay, and its task meets the base conditions of a claim again. The pieces are read
+   in code, and nobody reproduced the loop. [checked]
    `modules/tasks/src/task/projection/tasks-projection.ts:188-197`
-2. A rerun of a step runs each direct tool again when the model calls it again, and no doc that the
-   readers opened says so. [checked] `modules/tools/src/run-tool-call.ts:78`
+2. A rerun of a step runs each direct tool again when the model calls it again. [checked]
+   `modules/tools/src/run-tool-call.ts:78`. The readers found no doc that says so.
 3. The log cannot rebuild a model input. [checked] The only exact copy of a request is optional, is
    kept 7 days by default or less at its byte cap, and is never made for the Codex harness. [docs]
    `docs/architecture/policy/turn-input-log.md:21-43`
@@ -1268,9 +1305,10 @@ None of these depends on the choice between the designs.
 5. A conversation turn or a task turn has no record of one model call's usage, and a turn
    interrupted by a crash writes no usage at all. The second half is a guess.
 6. A started task's turn limit counts `model.turn_ended` records, so a turn interrupted before that
-   record would not count. Its dollar limit also reads failed-turn spend, summaries and worker
-   charges, so it would miss only the charges still held in memory at a crash. Both crash outcomes
-   are a [guess].
+   record would not count. Its dollar limit reads sandbox meter reads and worker dollars for a task
+   run that has a meter or a saved meter read, and for any other task run it prices records that
+   include failed-turn spend, summaries and worker charges. From either source it would miss the
+   charges not yet written at a crash. Both crash outcomes are a [guess].
 7. An error outside a step function stops its pool and exits the server. One that repeats for one
    task would exit the server at each start. [guess]
 8. Step timers have machinery and no producer outside a test: the timers projection, the timer pool
@@ -1374,6 +1412,8 @@ At each point, measure:
   ([open question](https://linear.app/zgeoff/issue/GEO-2967)).
 - Show what stands in for a message from the user that interrupts the model call in flight
   ([open question](https://linear.app/zgeoff/issue/GEO-2967)).
+- Show which side compacts under design (a): the library, or nixie as decision 0015 says
+  ([open question](https://linear.app/zgeoff/issue/GEO-2967)).
 - Sign in with a ChatGPT plan through the library
   ([open question](https://linear.app/zgeoff/issue/GEO-2967)).
 
@@ -1391,13 +1431,17 @@ At each point, measure:
 - Count the write transactions for one turn of 10 model calls, and measure the time they add.
 - Kill at each commit boundary inside a step: after the call list, after an intent and after an
   outcome ([open question](https://linear.app/zgeoff/issue/GEO-2968)).
+- Kill on each side of the final step commit: after the last outcome is stored and before the step
+  commit, and after the step commit and before the next step starts. Each time, show that the read
+  cursor and the step key agree with the outcomes the log holds, and that no tool runs again.
 - Resume a step whose tool result committed, and show that the tool does not run again, by a key
   scoped to the stored assistant message and the call. Show that 2 parallel calls never share a key.
 - Interrupt a round of 3 parallel tools twice: once with no result stored, and once with 1 stored.
   Each time, recover the open round, commit an outcome for every call, and only then continue the
   loop. Show that the stored result is kept
   ([open question](https://linear.app/zgeoff/issue/GEO-2968)).
-- Show that the text "No result provided" never reaches a model.
+- Show that the text "No result provided" never reaches a model, and that no request goes out with a
+  tool call that has no result.
 - Run the loop under `runAgentLoop()` with the write awaited in `message_end`, and kill between the
   write and the next request.
 - Put a live message and an interrupting message through the loop.
