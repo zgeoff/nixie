@@ -52,8 +52,9 @@ passkeys that hold a copy, and offers to set up the one you tapped:
 ## Add a passkey that opens locked entries
 
 Once the vault has a lock key, add each new passkey with a passkey that holds a copy of that key.
-The same steps then give the new passkey its own copy. Check the list on the Passkeys page to see
-whether the new passkey got one. When it got none, set it up from the message on that page.
+The add then gives the new passkey its own copy where it can. The passkey is added either way, so
+check the list on the Passkeys page to see whether it got a copy. When it got none, set it up from
+the message on that page.
 
 A passkey that holds a copy opens each entry that you locked after the vault had its lock key. An
 entry that you locked before then still opens only with the passkeys it was locked for. Open it once
@@ -68,10 +69,10 @@ holds a copy opens it.
 Expect: the list shows the new passkey with **Holds a copy of the vault lock key**, and the page
 shows no message about a copy.
 
-When the page says that the new passkey cannot open a locked entry yet, or that it could not check
-for a copy, the new passkey may hold none. You get a passkey without a copy when you add it with a
-code from `nixie passkey-code`, when the passkey you tapped in step 2 holds no copy, when you cancel
-the tap in step 4, or when nixie could not store the copy. Set the new passkey up there:
+When the page says that the new passkey cannot open a locked entry yet, the new passkey holds no
+copy. You get a passkey without a copy when you add it with a code from `nixie passkey-code`, when
+the passkey you tapped in step 2 holds no copy, or when you cancel the tap in step 4. Set the new
+passkey up there:
 
 - To set it up with a passkey that holds a copy, click **Set up with 2 taps**. Tap the passkey that
   holds a copy first, then the new passkey.

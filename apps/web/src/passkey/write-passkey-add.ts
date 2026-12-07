@@ -1,5 +1,4 @@
-import type { ContractClient, ContractInputs, ContractOutputs } from '@heynixie/contract';
-import { ORPCError } from '@orpc/client';
+import type { ContractClient } from '@heynixie/contract';
 import { LockCopyError } from '../lock/lock-copy-error';
 import { LockSetupError } from '../lock/lock-setup-error';
 import { openPasskeyCopy } from '../lock/open-passkey-copy';
@@ -23,10 +22,9 @@ export interface AddedPasskey {
   // can never open a lock copy
   readonly isPRFMissing: boolean;
 
-  // What the add knows of the new passkey's lock copy: 'missing' when the vault has a lock key pair
-  // and the add gave the passkey no copy, 'sent' when the registration carried one, which the
-  // server can drop, and 'settled' when nothing is left to give or to check.
-  readonly copy: 'missing' | 'sent' | 'settled';
+  // True when the vault has a lock key pair and the add gave the passkey no copy. The server can
+  // drop a copy that the registration carried, and only the list of passkeys says whether it did.
+  readonly isCopyMissing: boolean;
 }
 
 // Adds one passkey: a host code or a live passkey allows it, then the browser's prompt makes it.
@@ -60,7 +58,7 @@ export async function writePasskeyAdd(
 
     const label = input.label.trim();
 
-    const registered = await writeNewPasskey(client, {
+    const registered = await client.passkeys.register({
       clientActionID: crypto.randomUUID(),
       response: started.registration,
       ...(label === '' ? {} : { label }),
@@ -76,7 +74,7 @@ export async function writePasskeyAdd(
       passkeyID: registered.passkeyID,
       credentialID,
       isPRFMissing: later === 'no_prf',
-      copy: pickCopyState({ hasLockKey: salt !== undefined, isSent: copy !== null, later }),
+      isCopyMissing: salt !== undefined && copy === null && later !== 'set_up',
     };
   } finally {
     privateKey?.fill(0);
@@ -140,23 +138,6 @@ async function wrapNewCopy(
   }
 }
 
-// The browser has made the passkey by now, so a registration that the host did not refuse is sent
-// once more. Both sends carry one action ID, so the host adds the passkey once.
-async function writeNewPasskey(
-  client: ContractClient,
-  registration: ContractInputs['passkeys']['register'],
-): Promise<ContractOutputs['passkeys']['register']> {
-  try {
-    return await client.passkeys.register(registration);
-  } catch (error) {
-    if (error instanceof ORPCError && error.defined) {
-      throw error;
-    }
-
-    return client.passkeys.register(registration);
-  }
-}
-
 type LaterCopy = 'set_up' | 'no_prf' | 'left';
 
 // One more tap of the new passkey, which returns the PRF output that the prompt that made it did
@@ -174,20 +155,4 @@ async function writeLaterCopy(
   } catch (error) {
     return error instanceof LockSetupError && error.reason === 'no_prf' ? 'no_prf' : 'left';
   }
-}
-
-interface CopyFacts {
-  readonly hasLockKey: boolean;
-
-  // true when the registration carried a copy
-  readonly isSent: boolean;
-  readonly later: LaterCopy | 'not_asked';
-}
-
-function pickCopyState(facts: CopyFacts): AddedPasskey['copy'] {
-  if (!facts.hasLockKey || facts.later === 'set_up') {
-    return 'settled';
-  }
-
-  return facts.isSent ? 'sent' : 'missing';
 }

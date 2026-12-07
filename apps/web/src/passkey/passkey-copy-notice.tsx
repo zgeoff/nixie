@@ -13,13 +13,13 @@ export interface PasskeyCopyNoticeProps {
 }
 
 const frame = css({ display: 'flex', flexDirection: 'column', gap: '2', maxWidth: 'md' });
+const done = 'The new passkey now holds a copy of the vault lock key, so it opens locked entries.';
 
 // Says that the passkey just added cannot open locked vault entries yet, and offers to set it up.
 // The list says whether the new passkey holds a copy. While the list has no row for the new
 // passkey, the notice goes by what the add itself knows.
 export function PasskeyCopyNotice(props: PasskeyCopyNoticeProps): ReactNode {
   const nixie = useNixieClient();
-  const [hasBeenMissing, setHasBeenMissing] = useState(false);
   const [isSetUp, setIsSetUp] = useState(false);
 
   const list = useQuery({
@@ -31,20 +31,10 @@ export function PasskeyCopyNotice(props: PasskeyCopyNoticeProps): ReactNode {
   const row = live.find((passkey) => passkey.passkeyID === props.added.passkeyID);
 
   // a lock key pair exists exactly while a live passkey holds a copy of it
-  const isListedMissing =
+  const isMissing =
     row === undefined
-      ? props.added.copy === 'missing'
+      ? props.added.isCopyMissing
       : !row.hasLockCopy && live.some((passkey) => passkey.hasLockCopy);
-
-  const isMissing = isListedMissing && !isSetUp;
-
-  // the server can drop a copy that the add sent, and only the list says whether it did
-  const isUnchecked = row === undefined && props.added.copy === 'sent' && list.isError && !isSetUp;
-
-  // the setup stays on the page once it has shown, so it can say that it worked
-  if ((isMissing || isUnchecked) && !hasBeenMissing) {
-    setHasBeenMissing(true);
-  }
 
   if (props.added.isPRFMissing) {
     return (
@@ -56,28 +46,30 @@ export function PasskeyCopyNotice(props: PasskeyCopyNoticeProps): ReactNode {
     );
   }
 
-  if (!hasBeenMissing) {
+  // the list shows the copy as saved, so the setup has nothing left to offer
+  if (row?.hasLockCopy === true) {
+    return isSetUp ? (
+      <p className={frame} role="status">
+        {done}
+      </p>
+    ) : null;
+  }
+
+  if (!isMissing && !isSetUp) {
     return null;
   }
 
   return (
     <div className={frame}>
-      {isMissing ? (
+      {isSetUp ? null : (
         <p role="alert">
           The new passkey holds no copy of the vault lock key yet, so it cannot open a locked vault
           entry. It approves everything else.
         </p>
-      ) : null}
-      {isUnchecked ? (
-        <p role="alert">
-          nixie could not check whether the new passkey holds a copy of the vault lock key. Without
-          a copy, it cannot open a locked vault entry. Reload the page to see the list of passkeys,
-          or set the new passkey up here.
-        </p>
-      ) : null}
+      )}
       <LockSetupActions
         credentialID={props.added.credentialID}
-        done="The new passkey now holds a copy of the vault lock key, so it opens locked entries."
+        done={done}
         hasNoHolder={false}
         onSetUp={() => {
           setIsSetUp(true);
