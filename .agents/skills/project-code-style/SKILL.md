@@ -104,8 +104,7 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 - When you fix a tool whose text breaks a rule that the tool text check lists, remove its entry from
   the check's exemption list,
   [`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts), in the
-  same change. Add an entry only for a tool whose job is money, a field that sets a limit, an
-  example value, or the sentence that `log.read` and `moment.read` keep.
+  same change. The list only shrinks.
 - Keep a tool deferred unless most turns need it, or the assistant must call it at once, as
   `call.hang_up` ends a call. The model reads the full text of each loaded tool on every turn, and
   finds a deferred one by searching for it. To load a tool, add it to `loadedToolNames` in

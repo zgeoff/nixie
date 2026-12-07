@@ -3,7 +3,7 @@ import { featureIDs } from '@heynixie/contract';
 import { loadedToolNames } from '@heynixie/tools/groups';
 import { collectToolTextFailures } from './collect-tool-text-failures';
 import { readToolText } from './read-tool-text';
-import { isExemptFailure, toolTextExemptions } from './tool-text-exemptions';
+import { toolTextExemptions } from './tool-text-exemptions';
 
 async function setupTest() {
   const text = await readToolText();
@@ -40,8 +40,12 @@ test('it reads the tools that only a definitions export or a worker role adds', 
 test('it finds no tool text that breaks a rule, beyond the fields in the exemption list', async () => {
   const ctx = await setupTest();
 
+  const exempt = new Set(
+    toolTextExemptions.map((entry) => `${entry.tool} ${entry.rule} ${entry.path}`),
+  );
+
   const unexpected = ctx.failures.filter(
-    (failure) => !toolTextExemptions.some((entry) => isExemptFailure(entry, failure)),
+    (failure) => !exempt.has(`${failure.tool} ${failure.rule} ${failure.path}`),
   );
 
   expect(unexpected.map((failure) => failure.message)).toStrictEqual([]);
@@ -50,8 +54,12 @@ test('it finds no tool text that breaks a rule, beyond the fields in the exempti
 test('it keeps no entry in the exemption list that has stopped breaking its rule', async () => {
   const ctx = await setupTest();
 
+  const failing = new Set(
+    ctx.failures.map((failure) => `${failure.tool} ${failure.rule} ${failure.path}`),
+  );
+
   const fixed = toolTextExemptions.filter(
-    (entry) => !ctx.failures.some((failure) => isExemptFailure(entry, failure)),
+    (entry) => !failing.has(`${entry.tool} ${entry.rule} ${entry.path}`),
   );
 
   expect(
