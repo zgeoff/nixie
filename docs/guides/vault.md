@@ -49,6 +49,30 @@ passkeys that hold a copy, and offers to set up the one you tapped:
 - To set it up when no such passkey is at hand, type your recovery code and click **Set up with the
   recovery code**. Then tap the passkey to set up.
 
+## Add a passkey that opens locked entries
+
+Once the vault has a lock key, a passkey you add with another passkey opens every locked entry from
+the start.
+
+1. On the Passkeys page, leave the code field empty and click **Add with a passkey**.
+2. Tap a passkey that holds a copy of the vault lock key.
+3. Make the new passkey at the browser's prompt.
+4. If the browser asks for the new passkey once more, tap it.
+
+Expect: the list shows the new passkey with **Holds a copy of the vault lock key**.
+
+The new passkey is added without a copy when you add it with a code from `nixie passkey-code`, when
+the passkey you tapped in step 2 holds no copy, or when you cancel the tap in step 4. The page then
+says that the new passkey cannot open a locked entry yet. Set it up there:
+
+- To set it up with a passkey that holds a copy, click **Set up with 2 taps**. Tap the passkey that
+  holds a copy first, then the new passkey.
+- To set it up when no such passkey is at hand, type your recovery code and click **Set up with the
+  recovery code**. Then tap the new passkey.
+
+When you have left the page, tap the new passkey on a locked entry, and set it up from the message
+that [Open a locked entry](#open-a-locked-entry) describes.
+
 ## Forget a locked entry
 
 A forget destroys the entry's secret, and nothing brings it back.
