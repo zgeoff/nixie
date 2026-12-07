@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { ErasureCleanupError } from '@heynixie/log/erasure';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxAdapter } from '../test-utils/build-stub-sandbox-adapter';
 import { CodeSandboxDestroyError, destroyCodeRunSandboxes } from './destroy-code-run-sandboxes';
@@ -57,5 +58,18 @@ test('it fails the same way when the list of a call fails', async () => {
   expect(outcome).toMatchObject({
     status: 'rejected',
     reason: expect.any(CodeSandboxDestroyError),
+  });
+});
+
+test('it fails as an erasure cleanup error, whose sentence a forget shows', async () => {
+  const adapter = buildStubSandboxAdapter(() => Promise.resolve(0), {
+    listFailures: [{ kind: 'reject', message: 'impd is down' }],
+  });
+
+  const [outcome] = await Promise.allSettled([destroyCodeRunSandboxes(adapter, ['call-1'])]);
+
+  expect(outcome).toMatchObject({
+    status: 'rejected',
+    reason: expect.any(ErasureCleanupError),
   });
 });

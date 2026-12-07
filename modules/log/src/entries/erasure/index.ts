@@ -2,6 +2,7 @@ export type { ErasableKind } from '../../erasure/erasable-kind';
 export { erasableKindSchema } from '../../erasure/erasable-kind';
 export type { ErasureCapture } from '../../erasure/erasure-capture-schema';
 export { erasureCaptureSchema } from '../../erasure/erasure-capture-schema';
+export { ErasureCleanupError } from '../../erasure/erasure-cleanup-error';
 export { erasureFinishedCodec } from '../../erasure/erasure-finished-codec';
 export type { ErasureRefusal } from '../../erasure/erasure-refused-error';
 export { ErasureRefusedError } from '../../erasure/erasure-refused-error';

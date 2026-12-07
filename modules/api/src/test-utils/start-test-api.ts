@@ -159,6 +159,7 @@ interface TestAPIOptions {
     | 'readChainSessions'
     | 'gateway'
     | 'modelKeys'
+    | 'files'
   >;
 
   // the features that nixie.read reports as on, none when unset

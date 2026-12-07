@@ -8,6 +8,7 @@ import {
 } from '@heynixie/api';
 import { buildBuiltInBudgets } from '@heynixie/budgets';
 import { callBudgetName } from '@heynixie/calls';
+import { listCodeFiles, readCodeFileBytes, readCodeFileEntry } from '@heynixie/connectors/code';
 import type { FeatureID } from '@heynixie/contract';
 import {
   checkPromptProposal,
@@ -123,6 +124,11 @@ export async function createServerContext(
       }),
     settings: options.settings ?? defaultAPISettings,
     features: options.features,
+    files: {
+      readEntry: (fileID) => readCodeFileEntry(log, fileID),
+      readBytes: (row) => readCodeFileBytes(log, row),
+      list: (listOptions) => listCodeFiles(log, listOptions),
+    },
     passkeys: createPasskeyState(),
     clients: createClientRegistry({ clock: writer.clock }),
     readZone: makeReadZone(writer, writer.db, options.defaultZone),

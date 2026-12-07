@@ -1,6 +1,9 @@
-import { CodeSandboxDestroyError } from '@heynixie/connectors/code';
 import { readImageForgetTargets } from '@heynixie/connectors/image';
-import { readErasureFinishedSequence, readErasures } from '@heynixie/log/erasure';
+import {
+  ErasureCleanupError,
+  readErasureFinishedSequence,
+  readErasures,
+} from '@heynixie/log/erasure';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { ORPCError } from '@orpc/server';
 import { readRecordForgets } from '../record/begin-record-forget';
@@ -99,8 +102,8 @@ export async function writeImageForget(
   };
 }
 
-// A code sandbox that will not go fails the forget with the sentence that tells the owner to try
-// again, through the API's error path for an unexpected failure.
+// A cleanup that could not end fails the forget with the sentence that tells the user to try again,
+// through the API's error path for an unexpected failure.
 async function finishImageForget(
   finish: (targetID: string) => Promise<void>,
   imageUUID: string,
@@ -108,7 +111,7 @@ async function finishImageForget(
   try {
     await finish(imageUUID);
   } catch (error) {
-    if (error instanceof CodeSandboxDestroyError) {
+    if (error instanceof ErasureCleanupError) {
       throw new ORPCError('INTERNAL_SERVER_ERROR', { message: error.message, cause: error });
     }
 

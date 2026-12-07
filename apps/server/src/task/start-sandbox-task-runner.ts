@@ -1,5 +1,6 @@
 import { buildCallStepHooks } from '@heynixie/calls';
 import type { Connections } from '@heynixie/connections/runtime';
+import { codeRunToolName } from '@heynixie/connectors/code';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import { startSandboxRunner } from '@heynixie/sessions/runner';
@@ -20,6 +21,9 @@ export async function startSandboxTaskRunner(
   calls: CallsPart | null,
   connections: Connections | null,
 ): Promise<SandboxRunner> {
+  const toolNames = parts.tools.definitions.map((definition) => definition.name);
+  const isCodeOn = toolNames.includes(codeRunToolName);
+
   const runner = await startSandboxRunner({
     context: parts.context,
     models: parts.config.models,
@@ -35,6 +39,8 @@ export async function startSandboxTaskRunner(
       agentNames: parts.config.agent.names,
     },
     memoryReadTools: parts.tools.taskBounds.memoryTools.read,
+    skillMountTools: isCodeOn ? [codeRunToolName] : [],
+    skillMountToolsOff: isCodeOn ? [] : [codeRunToolName],
     compaction: parts.config.compaction,
     defaultZone: parts.config.time.default_zone,
     ...(connections === null
@@ -70,10 +76,7 @@ export async function startSandboxTaskRunner(
     ...(calls === null
       ? {}
       : {
-          calls: buildCallStepHooks(
-            calls.context,
-            parts.tools.definitions.map((definition) => definition.name),
-          ),
+          calls: buildCallStepHooks(calls.context, toolNames),
         }),
   });
 

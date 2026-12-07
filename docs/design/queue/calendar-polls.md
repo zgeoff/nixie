@@ -18,6 +18,9 @@ When Calendar refuses the cursor, the poll resyncs, and the [resync](#the-first-
 can miss a change. A task waits on one calendar event through a tool, and the wait also sees a
 change that arrived before it opened.
 
+A builder builds the poll source, the changes to the triggers and tasks modules, and `events.wait`
+from this design. The owner settles the [open questions](#open-questions).
+
 This design uses the terms below. The linked docs define each one in full.
 
 | Term             | Meaning                                                                                                                                                              |
@@ -109,9 +112,12 @@ interface PollEvent {
   kind: 'poll';
   connectionID: string;
   dedupeKey: string;
-  // '<connectionID>|<eventID>|<etag>', or, for a cancellation that Google sends without an etag,
-  // '<connectionID>|<eventID>|cancelled'. To that cancellation key, the core appends '|<sequence>':
-  // the sequence of the event's newest trigger_polled row with an etag, or 0 when it has none.
+  // The connector builds it. The Google connector builds '<connectionID>|<eventID>|<etag>', or,
+  // for a cancellation that Google sends without an etag, '<connectionID>|<eventID>|cancelled'.
+  isKeyPartial?: true;
+  // The connector sets it when the service gave the event no version to end the key with, as the
+  // Google connector does for that cancellation. To a partial key, the core appends '|<sequence>':
+  // the sequence of the event's newest trigger_polled row with a whole key, or 0 when it has none.
   occurredAt: string; // ISO: the start of the poll that found it
   payload: PolledPayload;
 }
@@ -244,6 +250,7 @@ interface TriggerPolled {
   source: string; // a source ID that a connector's PollSpec declares
   connectionID: string;
   dedupeKey: string;
+  isKeyPartial?: true; // as on the PollEvent; the fold sets has_whole_key to 0 with it, and to 1 without
   polledAt: string;
   event: PolledPayload;
 }
@@ -267,7 +274,7 @@ field of its own for a poll.
 ```text
 2 projections, one appended migration:
 trigger_polled     triggers module. key sequence. source_id, connection_id, match (the event ID),
-                   recurring_id, has_etag, polled_at (epoch ms: the start of the poll that found it).
+                   recurring_id, has_whole_key, polled_at (epoch ms: the start of the poll that found it).
                    From trigger.polled. Never deleted.
 task_event_waits   tasks module. key wait_id. short_id, task_id, source_id, connection_id, match,
                    state (open | met | released), updated_sequence.
@@ -321,8 +328,8 @@ The core runs these steps inside the transaction of
 [one `deliver` call](../../architecture/core/triggers.md#one-deliver-call). Steps 1 to 3 run for
 each poll event, in batch order. Step 4 runs once, after the last event.
 
-1. For a cancellation without an `etag`, the core first completes the dedupe key with the sequence
-   of the event's newest `trigger_polled` row that has an `etag`. A replay finds the same row, and a
+1. For an event whose dedupe key is partial, the core first completes the key with the sequence of
+   the event's newest `trigger_polled` row that has a whole key. A replay finds the same row, and a
    restore of the event adds a newer one. When `trigger_keys` holds the event's dedupe key, or an
    earlier event of the batch claimed it, the core skips the event.
 2. The core writes `trigger.polled`. Its fold claims the dedupe key and adds the `trigger_polled`
@@ -412,6 +419,10 @@ each poll event, in batch order. Step 4 runs once, after the last event.
 - The triggers module holds `events.wait`, the filter match and `trigger_polled`. The tasks module
   holds the event waits and their table.
 - The design adds no config key. The 5 minutes, the 7 days and the 20 waits are constants.
+- The `google` section of the deployment config switches the calendar polls, as
+  [decision 0057](../../decisions/0057-every-optional-feature-has-a-switch.md) sets. With no
+  `google` section, no connector declares a poll, so the server app builds no poll source and
+  registers no `events.wait` tool.
 
 ### A rollback
 
@@ -467,8 +478,9 @@ while paused, and its task run opens after the resume.
 - **Only the `primary` calendar.** Another calendar is one more spec entry later.
 - **The dedupe key holds the event's `etag`.** Google keeps `updated` for a reminder edit. The
   design takes the `etag` to change with each change of the event, as an HTTP entity tag does;
-  Google's reference calls it only the resource's ETag. A cancellation without an `etag` takes the
-  sequence of the event's newest change with one, so a replay repeats the key, and a cancellation
+  Google's reference calls it only the resource's ETag. The Google connector marks the key of a
+  cancellation without an `etag` as partial, and the core ends a partial key with the sequence of
+  the event's newest change that has a whole key. A replay then repeats the key, and a cancellation
   after a restore gets a new key.
 - **One batch gives a definition at most one fire, for all its matching events.** A second fire in
   the batch would skip as `still_running`, and its change would open no task run.

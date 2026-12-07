@@ -6,6 +6,7 @@ import {
   startTestImages,
 } from '@heynixie/connectors/test-utils';
 import type { ErasureFaultPoint } from '@heynixie/log/erasure';
+import { ErasureCleanupError } from '@heynixie/log/erasure';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { recordForgetStartedCodec, recordForgottenCodec } from '@heynixie/memory';
 import invariant from 'tiny-invariant';
@@ -137,6 +138,32 @@ test('it hides an image from the gallery and the image reader once its forget ha
   expect({ listed: page.images.length, entry: entry.kind }).toStrictEqual({
     listed: 0,
     entry: 'forgotten',
+  });
+});
+
+test("it fails the forget of an image with the cleanup's sentence when a cleanup could not end", async () => {
+  const ctx = await setupTest();
+  const drawn = await ctx.images.read('image.draw', { prompt: 'a harbour at dusk' });
+
+  ctx.setSandboxDestroy(() =>
+    Promise.reject(
+      new ErasureCleanupError('nixie could not empty the potting shed. Try the forget again.'),
+    ),
+  );
+
+  const [failed] = await Promise.allSettled([
+    writeImageForget(ctx.context, ctx.laptop.caller, {
+      clientActionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
+      image: readImageID(drawn),
+    }),
+  ]);
+
+  expect(failed).toMatchObject({
+    status: 'rejected',
+    reason: {
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'nixie could not empty the potting shed. Try the forget again.',
+    },
   });
 });
 

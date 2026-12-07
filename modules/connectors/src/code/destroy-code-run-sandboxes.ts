@@ -1,3 +1,4 @@
+import { ErasureCleanupError } from '@heynixie/log/erasure';
 import type { Sandbox } from '@heynixie/sandbox';
 import { getCodeRunTracker } from './get-code-run-tracker';
 
@@ -8,11 +9,11 @@ export interface CodeSandboxLister {
 const destroyFailedMessage =
   'nixie could not destroy a code sandbox that holds this text. Try the forget again.';
 
-export class CodeSandboxDestroyError extends Error {
+export class CodeSandboxDestroyError extends ErasureCleanupError {
+  override readonly name = 'CodeSandboxDestroyError';
+
   constructor() {
     super(destroyFailedMessage);
-
-    this.name = 'CodeSandboxDestroyError';
   }
 }
 

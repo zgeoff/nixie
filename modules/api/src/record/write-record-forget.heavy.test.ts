@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { claimAction, runActionAttempt } from '@heynixie/actions';
-import { CodeSandboxDestroyError } from '@heynixie/connectors/code';
+import { ErasureCleanupError } from '@heynixie/log/erasure';
 import {
   readRecordAttachments,
   readRecords,
@@ -850,7 +850,7 @@ test('it forgets the request and the end of a report with its delivered message,
   ]);
 });
 
-test('it fails the forget with the destroy sentence when a code sandbox will not go, and a retry with the same action ID finishes it', async () => {
+test("it fails the forget with the cleanup's sentence when a cleanup could not end, and a retry with the same action ID finishes it", async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.context);
@@ -872,7 +872,11 @@ test('it fails the forget with the destroy sentence when a code sandbox will not
     sequence: sent.sequence,
   };
 
-  ctx.setSandboxDestroy(() => Promise.reject(new CodeSandboxDestroyError()));
+  ctx.setSandboxDestroy(() =>
+    Promise.reject(
+      new ErasureCleanupError('nixie could not empty the potting shed. Try the forget again.'),
+    ),
+  );
 
   const [failed] = await Promise.allSettled([writeRecordForget(ctx.context, laptop.caller, input)]);
   const keysAfterFailure = await ctx.readRecordsAfter(sent.sequence);
@@ -887,7 +891,7 @@ test('it fails the forget with the destroy sentence when a code sandbox will not
   expect(failed).toMatchObject({
     status: 'rejected',
     reason: {
-      message: 'nixie could not destroy a code sandbox that holds this text. Try the forget again.',
+      message: 'nixie could not empty the potting shed. Try the forget again.',
     },
   });
 

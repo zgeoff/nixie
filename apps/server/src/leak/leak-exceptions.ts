@@ -131,8 +131,6 @@ export const leakExceptions: LeakExceptions = {
       'modules/connectors/src/computer/build-shell-tools.ts',
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/file/code-file-schema.ts',
-      'modules/api/src/image/write-image-forget.ts',
-      'modules/api/src/record/write-record-forget.ts',
       'modules/api/src/types.ts',
       'modules/sandbox/src/sandbox/sandbox-image-keys.ts',
       'modules/sandbox/src/sandbox/sandbox-kinds.ts',
@@ -350,11 +348,6 @@ export const leakExceptions: LeakExceptions = {
       removedBy: 'never',
       reason:
         'the word that a wake of a connection mailbox or a mailbox of the assistant shows the model, and not the mail feature',
-    },
-    {
-      where: 'modules/sessions/src/task/read-started-run.ts',
-      names: ['code'],
-      removedBy: 'GEO-2881',
     },
     {
       where: 'modules/sessions/src/turn/run-resumed-turn.ts',

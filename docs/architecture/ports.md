@@ -52,10 +52,10 @@ the rules for ports, providers and adapters, and lists where the code departs fr
 3. An adapter imports only the module that owns its interface, plus libs, and review enforces it,
    because the boundary tags allow any module. An adapter that imports a second module ties 2
    domains together through an outside system.
-4. Only the composition root constructs an adapter and passes a provider between packages, and a
-   module never imports an adapter. A test suite may build an adapter, and a provider that lives in
-   its interface's package sits in a table there, as the harness records and the usage dialects do.
-   One place then wires the providers.
+4. The composition root constructs each adapter and passes each provider between packages, and a
+   module never imports an adapter. One place then wires the providers. A test suite may build an
+   adapter, and a provider that lives in its interface's package sits in a table there, as the
+   harness records and the usage dialects do.
 5. One package imports each outside system's client, and the `import-zones` lint rule enforces it.
    An adapter that brings a client adds its zone. A second importer would bypass the adapter and its
    tests.
@@ -116,9 +116,12 @@ its OAuth consent, its setup steps and its scope check, and depends on the `goog
 
 The connectors module is a core module, though it holds the computer, code, search and images tools.
 Its `computer`, `code`, `search` and `image` folders hold their feature's own name, so the
-exceptions file lists them under `owned`. The computer feature's own code holds its name in 4
-packages: the computer tools in `modules/connectors`, the computer procedures in `modules/api`, the
-image keys in `modules/sandbox`, and the computer contract and live topic in `libs/contract`.
+exceptions file lists them under `owned`. The API module imports nothing from the `code` folder: the
+composition root passes it the stored files that `files.read` and `files.list` serve, and a cleanup
+of a forget that fails throws the log module's `ErasureCleanupError`. The computer feature's own
+code holds its name in 4 packages: the computer tools in `modules/connectors`, the computer
+procedures in `modules/api`, the image keys in `modules/sandbox`, and the computer contract and live
+topic in `libs/contract`.
 
 The images feature's own code holds its name in 3 core packages: the image tools in
 `modules/connectors`, the images procedures in `modules/api/src/image`, and the images contract, the

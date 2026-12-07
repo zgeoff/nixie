@@ -39,6 +39,10 @@ export interface InProcessNixieOptions {
 
   readonly extraDefinitions?: readonly string[];
 
+  // task definitions and skills that the first seed reads
+  readonly taskDefinitions?: NonNullable<BootFileExtras['taskDefinitions']>;
+  readonly skills?: NonNullable<BootFileExtras['skills']>;
+
   readonly logLevel?: NonNullable<BootFileExtras['logLevel']>;
 
   readonly roleModelURLs?: NonNullable<BootFileExtras['roleModelURLs']>;
@@ -197,6 +201,8 @@ async function startFirstRun(
     secrets: options.extraSecrets ?? [],
     definitions: options.extraDefinitions ?? [],
     hasStarterRules: options.hasStarterRules ?? true,
+    ...(options.taskDefinitions === undefined ? {} : { taskDefinitions: options.taskDefinitions }),
+    ...(options.skills === undefined ? {} : { skills: options.skills }),
     ...(options.isComputerOff === true ? { isComputerOff: true } : {}),
     ...(options.isCodeOff === true ? { isCodeOff: true } : {}),
     ...(options.isGoogleOff === true ? { isGoogleOff: true } : {}),

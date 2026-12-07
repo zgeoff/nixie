@@ -1,8 +1,14 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { seedConnectionStatus, startGoogleConnections } from '@heynixie/connections/test-utils';
 import type { LogRecord } from '@heynixie/contract';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
+import {
+  createPathSource,
+  makeCheckTaskStart,
+  readListedDefinitions,
+  runSeed,
+} from '@heynixie/definitions';
 import { startGmailTools } from '@heynixie/google/test-utils';
 import { modelsConfigSchema } from '@heynixie/models';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
@@ -14,7 +20,12 @@ import {
   runNextStep,
   startTestSessionHost,
 } from '@heynixie/sessions/test-utils';
-import { seedDefinitionTask, writeTestTriggerFire } from '@heynixie/tasks/test-utils';
+import {
+  buildMockTaskStartBounds,
+  readTestTasks,
+  seedDefinitionTask,
+  writeTestTriggerFire,
+} from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
@@ -31,6 +42,8 @@ import { runJobConnectionStatus } from '../connection/run-job-connection-status'
 import { createApprovedItems } from '../test-utils/create-approved-items';
 import { createTestClient } from '../test-utils/create-test-client';
 import { sendClientMessage } from '../test-utils/send-client-message';
+import { startDataLog } from '../test-utils/start-data-log';
+import type { InProcessNixieOptions } from '../test-utils/start-in-process-nixie';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 function setupTest() {
@@ -63,6 +76,124 @@ function setupTest() {
             .object({ structuredContent: z.object({ taskID: z.string() }) })
             .parse(JSON.parse(started.result)).structuredContent.taskID;
         },
+      };
+    },
+
+    // a nixie whose definitions hold one job that lists a skill and fires every 5 minutes
+    startSkillJob: async (config: Pick<InProcessNixieOptions, 'isCodeOff'>) => {
+      const clock = createFakeClock({ startMs: Date.parse('2027-03-08T21:15:00.000Z') });
+
+      const nixie = await startInProcessNixie({
+        ...config,
+        clock,
+        skills: [
+          { name: 'tide-tables', description: 'Reads a tide table.', body: '# Tides\nRead it.' },
+        ],
+        taskDefinitions: [
+          {
+            id: 'water-the-tomatoes',
+            yaml: [
+              'name: Water the tomatoes',
+              'brief: Water the tomatoes in the greenhouse and report when done.',
+              'skills:',
+              '  - tide-tables',
+              'trigger:',
+              '  schedule:',
+              '    every:',
+              '      minutes: 5',
+              '',
+            ].join('\n'),
+            instructions: 'Keep the report to one line.\n',
+          },
+        ],
+      });
+
+      await nixie.waitForLogEvent('ready');
+
+      return {
+        nixie,
+        clock,
+        readJobTurns: () =>
+          nixie.guest.received.filter(
+            (received) => received.frame.type === 'turn' && received.owner !== 'conversation',
+          ),
+      };
+    },
+
+    // a nixie with no code section, whose data holds a fire of one job. The fire pins the version
+    // that a seed stored while the code tool was registered, which lists the tool and a skill.
+    startPinnedCodeJob: async () => {
+      const clock = createFakeClock({ startMs: Date.parse('2027-03-08T21:15:00.000Z') });
+      const toolNames = ['task.list', 'task.message', 'task.report', 'code.run'];
+
+      const nixie = await startInProcessNixie({
+        isCodeOff: true,
+        clock,
+        skills: [
+          { name: 'tide-tables', description: 'Reads a tide table.', body: '# Tides\nRead it.' },
+        ],
+        taskDefinitions: [
+          {
+            id: 'water-the-tomatoes',
+            yaml: [
+              'name: Water the tomatoes',
+              'brief: Water the tomatoes in the greenhouse and report when done.',
+              'skills:',
+              '  - tide-tables',
+              'tools:',
+              '  - code.run',
+              'trigger:',
+              '  schedule:',
+              '    every:',
+              '      minutes: 5',
+              '',
+            ].join('\n'),
+            instructions: 'Keep the report to one line.\n',
+          },
+        ],
+        beforeStart: async (files) => {
+          const stopped = await startDataLog({ ...files, clock });
+
+          const directory = join(dirname(files.configPath), 'definitions');
+
+          try {
+            await runSeed({
+              log: stopped.context.log,
+              source: createPathSource({ directory }),
+              tasks: {
+                toolNames,
+                checkTaskStart: makeCheckTaskStart({
+                  bounds: buildMockTaskStartBounds(),
+                  toolNames,
+                  conversationTools: toolNames,
+                }),
+              },
+              buildPolicy: () => ({ rules: [], tools: [] }),
+            });
+
+            const [task] = await readTestTasks(stopped.writer);
+            const [listed] = await readListedDefinitions(stopped.writer.db);
+
+            invariant(task && listed, 'the seed stored the job and its version');
+
+            await writeTestTriggerFire(stopped.context, task.id, {
+              definitionHash: listed.definitionHash,
+              dedupeKey: 'water-the-tomatoes:fire-1',
+            });
+          } finally {
+            await stopped.writer.stop();
+          }
+        },
+      });
+
+      await nixie.waitForLogEvent('ready');
+
+      return {
+        nixie,
+        readJobTurns: () =>
+          nixie.guest.received.filter(
+            (received) => received.frame.type === 'turn' && received.owner !== 'conversation',
+          ),
       };
     },
 
@@ -181,6 +312,8 @@ function setupTest() {
         }),
         memorySettings: { rebuildTokens: 30_000, ownerName: 'Robin', agentNames: [] },
         memoryReadTools: [],
+        skillMountTools: [],
+        skillMountToolsOff: [],
         compaction: { threshold: 0.8, headsUp: 0.7, summaryTokens: 2000 },
         defaultZone: 'Australia/Sydney',
         readConnectionStatus: (pinned, timeZone) =>
@@ -850,6 +983,106 @@ test("it refuses a whole read of the conversation's entry to a task with no log 
 
   expect(read?.result).toInclude('no such entry');
   expect(read?.result).not.toInclude('lantern walk');
+});
+
+test('it gives a job run that lists a skill the skill tools alone, and names no tool the registry lacks, when the code section is absent', async () => {
+  const held = Promise.withResolvers<void>();
+
+  onTestFinished(() => {
+    held.resolve();
+  });
+
+  const base = setupTest();
+
+  const ctx = await base.startSkillJob({ isCodeOff: true });
+
+  // The step's token lists the run's tools only while the step runs, so the reply holds it open.
+  ctx.nixie.guest.addKindReplies('worker', { text: 'Watering.', gate: () => held.promise });
+  ctx.clock.advance(300_000);
+
+  await waitForCondition(() => ctx.readJobTurns().length === 1);
+
+  const [jobTurn] = ctx.readJobTurns();
+
+  invariant(jobTurn, 'the job ran a turn');
+
+  const tools = await ctx.nixie.readToolNames(jobTurn);
+
+  expect({
+    skillTools: tools.filter((name) => /^(?:skill|code)\./u.test(name)).toSorted(),
+    unknownTools: ctx.nixie
+      .readLogEvents()
+      .filter((event) => event.event === 'tools.run_tool_unknown')
+      .map((event) => event['tool']),
+  }).toStrictEqual({
+    skillTools: ['skill.read', 'skill.reload', 'skill.reload_all'],
+    unknownTools: [],
+  });
+});
+
+test('it leaves the code tool out of a job run pinned to a version that lists it and a skill, and names no tool the registry lacks, when the code section is absent', async () => {
+  const held = Promise.withResolvers<void>();
+
+  onTestFinished(() => {
+    held.resolve();
+  });
+
+  const base = setupTest();
+
+  const ctx = await base.startPinnedCodeJob();
+
+  // The step's token lists the run's tools only while the step runs, so the reply holds it open.
+  ctx.nixie.guest.addKindReplies('worker', { text: 'Watering.', gate: () => held.promise });
+
+  await waitForCondition(() => ctx.readJobTurns().length === 1);
+
+  const [jobTurn] = ctx.readJobTurns();
+
+  invariant(jobTurn, 'the job ran a turn');
+
+  const tools = await ctx.nixie.readToolNames(jobTurn);
+
+  expect({
+    skillTools: tools.filter((name) => /^(?:skill|code)\./u.test(name)).toSorted(),
+    unknownTools: ctx.nixie
+      .readLogEvents()
+      .filter((event) => event.event === 'tools.run_tool_unknown')
+      .map((event) => event['tool']),
+  }).toStrictEqual({
+    skillTools: ['skill.read', 'skill.reload', 'skill.reload_all'],
+    unknownTools: [],
+  });
+});
+
+test('it gives a job run that lists a skill the code tool beside the skill tools when the code section is there', async () => {
+  const held = Promise.withResolvers<void>();
+
+  onTestFinished(() => {
+    held.resolve();
+  });
+
+  const base = setupTest();
+
+  const ctx = await base.startSkillJob({});
+
+  // The step's token lists the run's tools only while the step runs, so the reply holds it open.
+  ctx.nixie.guest.addKindReplies('worker', { text: 'Watering.', gate: () => held.promise });
+  ctx.clock.advance(300_000);
+
+  await waitForCondition(() => ctx.readJobTurns().length === 1);
+
+  const [jobTurn] = ctx.readJobTurns();
+
+  invariant(jobTurn, 'the job ran a turn');
+
+  const tools = await ctx.nixie.readToolNames(jobTurn);
+
+  expect(tools.filter((name) => /^(?:skill|code)\./u.test(name)).toSorted()).toStrictEqual([
+    'code.run',
+    'skill.read',
+    'skill.reload',
+    'skill.reload_all',
+  ]);
 });
 
 test('it denies at stage 2 a call of a job run to a connection outside the pins its saved definition handed the run', async () => {

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { listCodeFiles, readCodeFileBytes, readCodeFileEntry } from '@heynixie/connectors/code';
 import { seedCodeRunFiles, seedImage } from '@heynixie/connectors/test-utils';
 import { clientHeaderName } from '@heynixie/contract';
 import type { LogTables } from '@heynixie/log/records';
@@ -10,10 +11,31 @@ import { createDeviceSession } from '../test-utils/create-device-session';
 import { startTestAPI } from '../test-utils/start-test-api';
 
 async function setupTest() {
-  const api = await startTestAPI();
+  const api = await startTestAPI(undefined, {
+    extend: (base) => ({
+      files: {
+        readEntry: (fileID) => readCodeFileEntry(base.log, fileID),
+        readBytes: (row) => readCodeFileBytes(base.log, row),
+        list: (options) => listCodeFiles(base.log, options),
+      },
+    }),
+  });
+
   const laptop = await createDeviceSession(api.context, 'laptop');
 
-  return { ...api, token: laptop.token, client: buildTestClient(api.url, laptop.token) };
+  return {
+    ...api,
+    token: laptop.token,
+    client: buildTestClient(api.url, laptop.token),
+
+    // an API whose server holds no stored files
+    startBareClient: async () => {
+      const bare = await startTestAPI();
+      const tablet = await createDeviceSession(bare.context, 'tablet');
+
+      return { log: bare.context.log, client: buildTestClient(bare.url, tablet.token) };
+    },
+  };
 }
 
 test('#files.read returns the bytes of a file with its name and image type', async () => {
@@ -129,6 +151,38 @@ test('#files.read answers FILE_NOT_FOUND for an unknown ID', async () => {
   expect(refused).rejects.toMatchObject({
     code: 'FILE_NOT_FOUND',
   });
+});
+
+test('#files.read answers FILE_NOT_FOUND for a file ID where the server holds no stored files', async () => {
+  const ctx = await setupTest();
+  const bare = await ctx.startBareClient();
+
+  const seeded = await seedCodeRunFiles(bare.log, {
+    thread: 'conversation',
+    writes: { 'out/orders.csv': 'a,b\n' },
+  });
+
+  const refused = bare.client.files.read({ file: seeded.files[0]?.file ?? '' });
+
+  await refused.catch(() => {});
+
+  expect(refused).rejects.toMatchObject({
+    code: 'FILE_NOT_FOUND',
+  });
+});
+
+test('#files.list returns no file where the server holds no stored files', async () => {
+  const ctx = await setupTest();
+  const bare = await ctx.startBareClient();
+
+  await seedCodeRunFiles(bare.log, {
+    thread: 'conversation',
+    writes: { 'out/orders.csv': 'a,b\n' },
+  });
+
+  const listed = await bare.client.files.list({});
+
+  expect(listed).toStrictEqual({ files: [], nextCursor: null });
 });
 
 test('#files.read answers FILE_FORGOTTEN after a forget of the run record', async () => {
