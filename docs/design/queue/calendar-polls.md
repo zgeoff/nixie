@@ -247,6 +247,7 @@ interface TriggerPolled {
   source: string; // a source ID that a connector's PollSpec declares
   connectionID: string;
   dedupeKey: string;
+  isKeyPartial?: true; // as on the PollEvent; the fold sets has_whole_key to 0 with it, and to 1 without
   polledAt: string;
   event: PolledPayload;
 }

@@ -99,9 +99,9 @@ await tools.call.ring({ reason: 'Your 3pm moved to 4pm and the venue changed' })
   Opening it shows the answer screen for the ringing call, and the screen answers with
   `calls.answer`. The web client registers a service worker, and each device session saves its
   subscription with `nixie.push.subscribe({ subscription, clientActionID })`.
-- With no `channels.push` section in the deployment config, no device session holds a push
-  subscription and nixie sends no web push, so a ring is refused as `no_device`. The `voice` section
-  never turns web push on, as
+- With no `channels.push` section in the deployment config, nixie sends no web push, so a ring is
+  refused as `no_device`, even when a device session holds a push subscription that it saved while
+  the section was there. The `voice` section never turns web push on, as
   [decision 0057](../../../decisions/0057-every-optional-feature-has-a-switch.md) sets.
 - A refused ring tells the model why, so it sends a message instead.
 - An unanswered ring ends after `ring_seconds` as `missed`. The outcome reaches the ringing thread
