@@ -930,6 +930,37 @@ test('it gives a job run that lists a skill the skill tools alone, and names no 
   });
 });
 
+test('it gives a job run that lists a skill the code tool beside the skill tools when the code section is there', async () => {
+  const held = Promise.withResolvers<void>();
+
+  onTestFinished(() => {
+    held.resolve();
+  });
+
+  const base = setupTest();
+
+  const ctx = await base.startSkillJob({});
+
+  // The step's token lists the run's tools only while the step runs, so the reply holds it open.
+  ctx.nixie.guest.addKindReplies('worker', { text: 'Watering.', gate: () => held.promise });
+  ctx.clock.advance(300_000);
+
+  await waitForCondition(() => ctx.readJobTurns().length === 1);
+
+  const [jobTurn] = ctx.readJobTurns();
+
+  invariant(jobTurn, 'the job ran a turn');
+
+  const tools = await ctx.nixie.readToolNames(jobTurn);
+
+  expect(tools.filter((name) => /^(?:skill|code)\./u.test(name)).toSorted()).toStrictEqual([
+    'code.run',
+    'skill.read',
+    'skill.reload',
+    'skill.reload_all',
+  ]);
+});
+
 test('it denies at stage 2 a call of a job run to a connection outside the pins its saved definition handed the run', async () => {
   const base = setupTest();
 

@@ -168,14 +168,14 @@ export type StoredFileEntry =
   | { readonly kind: 'forgotten' }
   | { readonly kind: 'ok'; readonly row: StoredFileRow; readonly name: string };
 
-export interface StoredFileListOptions {
+interface StoredFileListOptions {
   // the cursor of an earlier page, as its nextCursor gave it
   readonly cursor?: string | undefined;
   readonly kind?: 'image' | 'other' | undefined;
   readonly limit: number;
 }
 
-export interface ListedStoredFile {
+interface ListedStoredFile {
   readonly file: string;
   readonly name: string;
   readonly bytes: number;
@@ -189,7 +189,7 @@ export interface ListedStoredFile {
 }
 
 // The files that tool calls stored, which the files procedures serve.
-export interface StoredFilesPort {
+interface StoredFilesPort {
   readonly readEntry: (fileID: string) => Promise<StoredFileEntry>;
 
   // undefined when a forget made the file's record unreadable
