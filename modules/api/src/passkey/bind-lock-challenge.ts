@@ -1,5 +1,5 @@
-import type { LockChallenge } from '../types';
 import type { ChallengeFor } from './challenge-for';
+import type { LockChallenge } from './types';
 
 type LockedBinding = Extract<ChallengeFor, { kind: 'locked_answer' }>;
 

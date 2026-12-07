@@ -69,13 +69,13 @@ export const passkeyContract = {
       z.object({
         options: requestOptionsSchema,
 
-        // the PRF input of a check that opens a secret that only a passkey's PRF output opens: the
-        // vault salt for a check on the lock key pair or on an entry sealed to the lock public key,
-        // or an entry's own salt for any other entry
+        // The PRF input of a check whose tap opens a secret: an entry's own salt for an entry that
+        // is not sealed to the lock public key, and the vault salt for every other such check. A
+        // register check carries it while the vault has a lock key pair.
         prfSalt: z.string().optional(),
 
-        // present for a check on the lock key pair, and for one that opens an entry sealed to the
-        // lock public key
+        // present for a check on the lock key pair, for one that opens an entry sealed to the lock
+        // public key, and for a register check while the vault has a lock key pair
         lock: lockChallengeSchema.optional(),
       }),
     ),
@@ -97,7 +97,15 @@ export const passkeyContract = {
         passkey: authenticationResponseSchema.optional(),
       }),
     )
-    .output(z.object({ options: creationOptionsSchema })),
+    .output(
+      z.object({
+        options: creationOptionsSchema,
+
+        // the vault salt, which the web client asks the new passkey for PRF output on; present
+        // while the vault has a lock key pair
+        prfSalt: z.string().optional(),
+      }),
+    ),
 
   register: signedIn
     .errors(reusedIDErrors)
@@ -115,6 +123,11 @@ export const passkeyContract = {
         clientActionID: clientActionIDSchema,
         response: registrationResponseSchema,
         label: z.string().min(1).max(64).optional(),
+
+        // The lock private key wrapped for the new passkey. The server stores it with the passkey
+        // only while the lock public key is the one that the challenge of the allowing tap
+        // returned, and adds the passkey without a copy otherwise.
+        copy: lockCopySchema.optional(),
       }),
     )
     .output(z.object({ passkeyID: z.string() })),

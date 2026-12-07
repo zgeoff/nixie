@@ -18,6 +18,11 @@ interface PendingRegistration {
 
   // 'code', or the ID of the passkey whose assertion allowed the options
   readonly authorizedBy: string;
+
+  // The digest of the lock public key that the challenge of the allowing tap returned, so the new
+  // passkey gets a lock copy only for that lock key pair. Null for a host code, for a check that an
+  // open window covered, and where the challenge returned no lock key pair.
+  readonly lockKey: string | null;
   readonly issuedAt: number;
 }
 

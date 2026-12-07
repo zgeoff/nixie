@@ -53,8 +53,11 @@ import { writeEntryUnlock } from './lock/write-entry-unlock';
 import { writeKeysDestroyed } from './lock/write-keys-destroyed';
 import { writePasskeySetup } from './lock/write-passkey-setup';
 import { writeRecoveryCopy } from './lock/write-recovery-copy';
+import { writeRegistrationCopy } from './lock/write-registration-copy';
 import { writeVaultSalt } from './lock/write-vault-salt';
+import { removeSealedKeys } from './seal/remove-sealed-keys';
 import { sweepVaultKeys } from './seal/sweep-vault-keys';
+import { writeSealedValue } from './seal/write-sealed-value';
 import { readEntryByAccount } from './store/read-entry-by-account';
 import { readEntryByID } from './store/read-entry-by-id';
 import { readUnsettledCount } from './sweep/read-unsettled-count';
@@ -366,6 +369,9 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       readEntryChallenge: (account) => readEntryChallenge(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
+      writeCopyValue: (copy) => writeSealedValue(context, 'lock_copy', copy),
+      writeRegistrationCopy: (tx, request) => writeRegistrationCopy(context, tx, request),
+      removeCopyValue: (keyID) => removeSealedKeys(context, [keyID]),
     },
     revokeGuard: makeRevokeGuard(context),
     readLastDestroyedSequence: () => readLastDestroyedSequence(context),

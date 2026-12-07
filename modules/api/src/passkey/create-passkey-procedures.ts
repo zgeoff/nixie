@@ -1,4 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
+import invariant from 'tiny-invariant';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
@@ -11,6 +12,7 @@ import { findPasskeyWindow } from './find-passkey-window';
 import { readAllPasskeys } from './read-all-passkeys';
 import { readEntryChallenge } from './read-entry-challenge';
 import { readLivePasskeys } from './read-live-passkeys';
+import { readRegisterLock } from './read-register-lock';
 import { writePasskeyRevocation } from './write-passkey-revocation';
 import { writeRegistration } from './write-registration';
 
@@ -52,6 +54,8 @@ export function createPasskeyProcedures(context: APIContext) {
 
         const lockChallenge = await reader.readLockChallenge();
 
+        invariant(lockChallenge !== null, 'the vault salt is written before the lock is read');
+
         const bound = bindLockChallenge(binding, lockChallenge);
 
         const lockIssued = await createPasskeyChallenge(context, {
@@ -70,10 +74,25 @@ export function createPasskeyProcedures(context: APIContext) {
         };
       }
 
-      const issued = await createPasskeyChallenge(context, { caller, binding });
+      // the tap that allows a new passkey also opens the lock private key, for the new passkey's copy
+      const registerLock = binding.kind === 'register' ? await readRegisterLock(context) : null;
+
+      const issued = await createPasskeyChallenge(context, {
+        caller,
+        binding:
+          registerLock === null ? binding : { kind: 'register', lockKey: registerLock.lockKey },
+      });
 
       if (issued === null) {
         throw options.errors.NO_PASSKEY();
+      }
+
+      if (registerLock !== null) {
+        return {
+          options: { ...issued, allowCredentials: [] },
+          prfSalt: registerLock.prfSalt,
+          lock: { publicKey: registerLock.publicKey, copies: [...registerLock.copies] },
+        };
       }
 
       const entry =
@@ -126,7 +145,13 @@ export function createPasskeyProcedures(context: APIContext) {
       });
 
       if (result.status === 'issued') {
-        return { options: result.options };
+        // the salt never changes, so a read after the options are issued returns the same one
+        const lock = await readRegisterLock(context);
+
+        return {
+          options: result.options,
+          ...(lock === null ? {} : { prfSalt: lock.prfSalt }),
+        };
       }
 
       if (result.status === 'failed') {

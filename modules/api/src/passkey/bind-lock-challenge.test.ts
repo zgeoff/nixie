@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { LockChallenge } from '../types';
 import { bindLockChallenge } from './bind-lock-challenge';
+import type { LockChallenge } from './types';
 
 function setupTest() {
   const challenge: LockChallenge = {

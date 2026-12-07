@@ -1,4 +1,5 @@
 import type { ContractInputs } from '@heynixie/contract';
+import type { WriteTransaction } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { verifyRegistrationResponse } from '@simplewebauthn/server';
 import type { RegistrationResponseJSON } from '@simplewebauthn/server';
@@ -10,6 +11,7 @@ import { writeClientAction } from '../utils/write-client-action';
 import { parseRegistrationOrigin } from './parse-registration-origin';
 import { challengeLifetimeMs, maxLivePasskeys } from './passkey-state';
 import { readAllPasskeys } from './read-all-passkeys';
+import type { RegistrationCopy, VaultLockReader } from './types';
 
 type RegistrationInput = ContractInputs['passkeys']['register'];
 
@@ -21,8 +23,6 @@ export type RegistrationResult =
   | { readonly status: 'origin_unsupported' }
   | { readonly status: 'unauthorized' };
 
-const maxLabelLength = 64;
-
 interface RegistrationRequest {
   readonly input: RegistrationInput;
   readonly origin: string | undefined;
@@ -31,17 +31,83 @@ interface RegistrationRequest {
 // Adds the passkey that the asking session's options allowed. The options work once, so a failed
 // verification removes them. The client action lookup and the insert share one write transaction,
 // so a concurrent duplicate sees the first row.
-export function writeRegistration(
+export async function writeRegistration(
   context: APIContext,
   caller: Identity,
   request: RegistrationRequest,
 ): Promise<RegistrationResult> {
-  const input = request.input;
-
   if (parseRegistrationOrigin(request.origin) === null) {
-    return Promise.resolve({ status: 'origin_unsupported' });
+    return { status: 'origin_unsupported' };
   }
 
+  const saved = await writeSavedCopy(context, caller, request.input.copy);
+
+  if (saved === null) {
+    return commitRegistration(context, caller, request, () => Promise.resolve());
+  }
+
+  const named = { current: false };
+
+  try {
+    const result = await commitRegistration(context, caller, request, async (tx, copy) => {
+      named.current = await saved.reader.writeRegistrationCopy(tx, {
+        ...copy,
+        keyID: saved.keyID,
+      });
+    });
+
+    if (!named.current) {
+      await removeSavedCopy(context, saved);
+    }
+
+    return result;
+  } catch (error) {
+    await removeSavedCopy(context, saved);
+
+    throw error;
+  }
+}
+
+interface SavedCopy {
+  readonly reader: VaultLockReader;
+  readonly keyID: string;
+}
+
+// The copy goes to the key store before the registration's transaction, which names it. It is saved
+// only for a registration that could name it: one that a passkey's tap allowed, on a challenge that
+// returned a lock key pair.
+async function writeSavedCopy(
+  context: APIContext,
+  caller: Identity,
+  copy: string | undefined,
+): Promise<SavedCopy | null> {
+  const reader = context.readVaultLock?.() ?? null;
+  const pending = context.passkeys.registrations.get(caller.identityID);
+
+  if (
+    copy === undefined ||
+    reader === null ||
+    pending === undefined ||
+    pending.lockKey === null ||
+    pending.authorizedBy === 'code'
+  ) {
+    return null;
+  }
+
+  return { reader, keyID: await reader.writeCopyValue(copy) };
+}
+
+type NameCopy = (tx: WriteTransaction, copy: Omit<RegistrationCopy, 'keyID'>) => Promise<void>;
+
+const maxLabelLength = 64;
+
+function commitRegistration(
+  context: APIContext,
+  caller: Identity,
+  request: RegistrationRequest,
+  nameCopy: NameCopy,
+): Promise<RegistrationResult> {
+  const input = request.input;
   const inputHash = buildInputHash({ credentialID: input.response.id, label: input.label ?? null });
 
   return withWriteTransaction(context.log.writer, async (tx): Promise<RegistrationResult> => {
@@ -151,6 +217,16 @@ export function writeRegistration(
       },
     ]);
 
+    // the copy is named for the credential that the registration verified, never for one the
+    // client names
+    if (pending.lockKey !== null && pending.authorizedBy !== 'code') {
+      await nameCopy(tx, {
+        credentialID: verified.credential.id,
+        boundLockKey: pending.lockKey,
+        authorizedBy: pending.authorizedBy,
+      });
+    }
+
     await writeClientAction(tx, {
       clientActionID: input.clientActionID,
       procedure: 'passkeys.register',
@@ -216,4 +292,18 @@ function toRegistrationResponse(response: RegistrationInput['response']): Regist
 
 function isSameHandle(left: Uint8Array, right: Uint8Array): boolean {
   return left.length === right.length && left.every((byte, index) => byte === right[index]);
+}
+
+// The mark of a saved value stays until the value is gone, so the next start removes one that this
+// removal leaves behind.
+async function removeSavedCopy(context: APIContext, saved: SavedCopy): Promise<void> {
+  try {
+    await saved.reader.removeCopyValue(saved.keyID);
+  } catch (error) {
+    context.logger?.(
+      'passkeys.lock_copy_left',
+      { keyID: saved.keyID, error: error instanceof Error ? error.message : String(error) },
+      'warn',
+    );
+  }
 }

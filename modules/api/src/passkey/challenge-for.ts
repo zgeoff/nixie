@@ -9,7 +9,15 @@ export type RequestedChallengeFor = RequestedCheck;
 // the vault is bound by a keyed digest of its request, so no secret and no label sits in memory or
 // in a record.
 export type ChallengeFor =
-  | Exclude<RequestedCheck, { kind: 'vault_write' | 'locked_answer' }>
+  | Exclude<RequestedCheck, { kind: 'vault_write' | 'locked_answer' | 'register' }>
+  | {
+      readonly kind: 'register';
+
+      // The digest of the lock public key that the challenge returned, so the passkey that the tap
+      // allows gets a lock copy only for that lock key pair. Absent where the challenge returned
+      // none. The server sets it, never the client.
+      readonly lockKey?: string;
+    }
   | { readonly kind: 'vault_write'; readonly op: string; readonly digest: string }
   | {
       readonly kind: 'locked_answer';
