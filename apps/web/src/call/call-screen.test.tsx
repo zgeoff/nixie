@@ -31,17 +31,179 @@ function setupTest() {
     ),
   });
 
-  const routeTree = rootRoute.addChildren([
-    createRoute({ getParentRoute: () => rootRoute, path: '/call', component: CallScreen }),
-  ]);
-
-  const router = createRouter({
-    history: createMemoryHistory({ initialEntries: ['/call'] }),
-    routeTree,
+  const callRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/call',
+    validateSearch: (search: Record<string, unknown>): { ring?: string } =>
+      typeof search['ring'] === 'string' ? { ring: search['ring'] } : {},
+    component: () => <CallScreen {...callRoute.useSearch()} />,
   });
 
-  return { mount: () => render(<RouterProvider router={router} />) };
+  const routeTree = rootRoute.addChildren([callRoute]);
+
+  return {
+    ...stub,
+    mount: (entry = '/call') =>
+      render(
+        <RouterProvider
+          router={createRouter({
+            history: createMemoryHistory({ initialEntries: [entry] }),
+            routeTree,
+          })}
+        />,
+      ),
+  };
 }
+
+test('it shows a ringing call from its link, with Answer and Decline and no start button', async () => {
+  await createDeviceSession();
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null },
+        meta: [],
+      }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const ringing = await rendered.findByRole('region', { name: 'Incoming call' });
+
+  expect({
+    buttons: within(ringing)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+    start: rendered.queryByRole('button', { name: 'Start a call' }),
+  }).toStrictEqual({ buttons: ['Answer', 'Decline'], start: null });
+});
+
+test('it answers the ringing call and connects it when the user presses Answer', async () => {
+  await createDeviceSession();
+
+  const answered: unknown[] = [];
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: {
+          callID: 'r1',
+          state: answered.length === 0 ? 'ringing' : 'live',
+          endedBy: null,
+          reconnect: null,
+        },
+        meta: [],
+      }),
+    ),
+    http.post('https://nixie.test/rpc/calls/answer', async (options) => {
+      const body = await options.request.json();
+
+      answered.push(body);
+
+      return HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
+    }),
+    http.post('https://nixie.test/rpc/calls/connect', () =>
+      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  fireEvent.click(answer);
+
+  await rendered.findByRole('button', { name: /hang up/iu });
+
+  expect({
+    answered: answered.length,
+    offers: ctx.peers[0]?.offers.length,
+  }).toStrictEqual({ answered: 1, offers: 1 });
+});
+
+test('it declines the ringing call when the user presses Decline, and opens no microphone', async () => {
+  await createDeviceSession();
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null },
+        meta: [],
+      }),
+    ),
+    http.post('https://nixie.test/rpc/calls/hangUp', () =>
+      HttpResponse.json({ json: { callID: 'r1', state: 'ended', endedBy: 'declined' }, meta: [] }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const decline = await rendered.findByRole('button', { name: 'Decline' });
+
+  fireEvent.click(decline);
+
+  const declined = await rendered.findByText('You declined the call.');
+
+  expect([declined.textContent, ctx.microphoneRequests()]).toStrictEqual([
+    'You declined the call.',
+    0,
+  ]);
+});
+
+test('it says another device answered a call that no longer rings, and offers no Answer', async () => {
+  await createDeviceSession();
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: { callID: 'r1', state: 'connecting', endedBy: null, reconnect: null },
+        meta: [],
+      }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const over = await rendered.findByText('Another device answered this call.');
+
+  expect([over.textContent, rendered.queryByRole('button', { name: 'Answer' })]).toStrictEqual([
+    'Another device answered this call.',
+    null,
+  ]);
+});
+
+test('it turns do not disturb on from the call screen', async () => {
+  await createDeviceSession();
+
+  const setting = { on: false };
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/getDoNotDisturb', () =>
+      HttpResponse.json({ json: { on: setting.on }, meta: [] }),
+    ),
+    http.post('https://nixie.test/rpc/calls/setDoNotDisturb', () => {
+      setting.on = true;
+
+      return HttpResponse.json({ json: { on: true }, meta: [] });
+    }),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount();
+
+  const toggle = await rendered.findByRole('checkbox', { name: 'Do not disturb' });
+
+  fireEvent.click(toggle);
+
+  const checked = await rendered.findByRole('checkbox', { name: 'Do not disturb', checked: true });
+
+  expect([checked.isSameNode(toggle), setting.on]).toStrictEqual([true, true]);
+});
 
 test('it says the budget ran out when the hang-up reply names the budget before any live read says so', async () => {
   await createDeviceSession();

@@ -1,14 +1,17 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { ApprovalCard } from '../approval/approval-card';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { useNow } from '../device/use-now';
 import { css } from '../styled-system/css';
 import { useCall } from './call-context';
 import { CallControls } from './call-controls';
+import { DoNotDisturbToggle } from './do-not-disturb-toggle';
 import { formatCallEnd } from './format-call-end';
 import { formatCallRefusal } from './format-call-refusal';
 import { formatCallStatus } from './format-call-status';
 import { formatCallTime } from './format-call-time';
+import { RingingCall } from './ringing-call';
 import { useCallApprovals } from './use-call-approvals';
 
 const layout = css({
@@ -31,13 +34,22 @@ const primary = css({
   _disabled: { cursor: 'default', opacity: 0.5 },
 });
 
-// The call screen: start a call, see its connection state and time, mute, hang up, and approve the
-// proposals that the call made. The call itself lives above the router, so leaving this page keeps
-// it live.
-export function CallScreen(): ReactNode {
+export interface CallScreenProps {
+  // the call that the page's link names as ringing
+  readonly ring?: string;
+}
+
+// The call screen: start a call or answer one that rings, see its connection state and time, mute,
+// hang up, and approve the proposals that the call made. The call itself lives above the router,
+// so leaving this page keeps it live.
+export function CallScreen(props: CallScreenProps): ReactNode {
   const call = useCall();
   const phase = call.snapshot.phase;
   const isHydrated = useIsHydrated();
+  const [handledRing, setHandledRing] = useState<string | null>(null);
+
+  const ring =
+    phase === 'idle' && props.ring !== undefined && props.ring !== handledRing ? props.ring : null;
 
   return (
     <main className={layout}>
@@ -45,7 +57,19 @@ export function CallScreen(): ReactNode {
       <p aria-live="polite" className={status} role="status">
         {formatCallStatus(call.snapshot)}
       </p>
-      {phase === 'idle' ? (
+      {ring === null ? null : (
+        <RingingCall
+          callID={ring}
+          onAnswer={() => {
+            setHandledRing(ring);
+            void call.session.answer(ring);
+          }}
+          onDismiss={() => {
+            setHandledRing(ring);
+          }}
+        />
+      )}
+      {phase === 'idle' && ring === null ? (
         <button
           className={primary}
           disabled={!isHydrated}
@@ -75,6 +99,7 @@ export function CallScreen(): ReactNode {
         </>
       ) : null}
       {phase === 'connecting' || phase === 'live' || phase === 'reconnecting' ? <LiveCall /> : null}
+      <DoNotDisturbToggle />
     </main>
   );
 }

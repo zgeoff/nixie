@@ -17,6 +17,10 @@ export function formatCallRefusal(refusal: CallRefusal): string {
     .with('call-running', () => 'A call is already running.')
     .with('budget-reached', () => 'The call budget has no room for another minute.')
     .with('credential-refused', () => 'The speech service refused nixie. Check its key.')
+    .with(
+      'ring-over',
+      () => 'This call is no longer ringing. Another device answered it, or it ended.',
+    )
     .with('failed', () => 'The call did not start. Try again.')
     .exhaustive();
 }

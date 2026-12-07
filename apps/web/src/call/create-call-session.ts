@@ -24,6 +24,9 @@ export interface CallSession {
   readonly subscribe: (onChange: () => void) => () => void;
   readonly getSnapshot: () => CallSnapshot;
   readonly start: () => Promise<void>;
+
+  // answers a ringing call and connects it, as `start` does for a new call
+  readonly answer: (callID: string) => Promise<void>;
   readonly hangUp: () => Promise<void>;
   readonly toggleMute: () => void;
 
@@ -35,6 +38,12 @@ export interface CallSession {
 
   // stops the microphone and the peer, for a page that goes away with the call still open
   readonly dispose: () => void;
+}
+
+// the call that a start or an answer opened on the server
+interface OpenedCall {
+  readonly callID: string;
+  readonly thread: string | null;
 }
 
 const idleSnapshot: CallSnapshot = {
@@ -257,14 +266,36 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       return Promise.resolve();
     }
 
-    const running = runStart();
+    const running = runStart(() =>
+      dependencies.calls.start({ clientActionID: crypto.randomUUID() }),
+    );
 
     pendingStart = running;
 
     return running;
   };
 
-  const runStart = async (): Promise<void> => {
+  // Answering a ring is a start whose call exists already. The answer names no thread, so the
+  // call screen shows no proposals of an answered call.
+  const answerRing = (callID: string): Promise<void> => {
+    if (snapshot.phase !== 'idle') {
+      return Promise.resolve();
+    }
+
+    const clientActionID = crypto.randomUUID();
+
+    const running = runStart(async () => {
+      const answered = await dependencies.calls.answer({ callID, clientActionID });
+
+      return { callID: answered.callID, thread: null };
+    });
+
+    pendingStart = running;
+
+    return running;
+  };
+
+  const runStart = async (open: () => Promise<OpenedCall>): Promise<void> => {
     change({ phase: 'asking' });
 
     const mine = epoch;
@@ -290,10 +321,10 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
 
     change({ phase: 'starting' });
 
-    let started: Awaited<ReturnType<typeof dependencies.calls.start>>;
+    let started: OpenedCall;
 
     try {
-      started = await dependencies.calls.start({ clientActionID: crypto.randomUUID() });
+      started = await open();
     } catch (error) {
       if (epoch === mine) {
         release();
@@ -412,6 +443,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     },
     getSnapshot: () => snapshot,
     start,
+    answer: answerRing,
     hangUp,
     toggleMute: () => {
       const isMuted = !snapshot.isMuted;

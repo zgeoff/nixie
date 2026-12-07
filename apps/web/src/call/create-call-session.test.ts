@@ -9,6 +9,7 @@ interface Calls {
   readonly started: number;
   readonly connects: string[];
   readonly hangUps: string[];
+  readonly answers: string[];
 }
 
 interface SetupOptions {
@@ -28,16 +29,20 @@ interface SetupOptions {
 
   // who the server says ended the call in its hang-up reply; the default is the hang-up itself
   readonly hangUpEndedBy?: 'you' | 'budget';
+
+  // the code the answer of a ring fails with
+  readonly answerError?: string;
 }
 
 function setupTest(options: SetupOptions = {}) {
   const stub = buildStubCallEnvironment({ microphoneError: options.microphoneError ?? null });
   const timer = buildStubTimer();
 
-  const record: { started: number; connects: string[]; hangUps: string[] } = {
+  const record: { started: number; connects: string[]; hangUps: string[]; answers: string[] } = {
     started: 0,
     connects: [],
     hangUps: [],
+    answers: [],
   };
 
   const connectErrors = [...(options.connectErrors ?? [])];
@@ -77,6 +82,17 @@ function setupTest(options: SetupOptions = {}) {
       }));
     },
     get: () => Promise.resolve({ callID: 'c1', state: 'live', endedBy: null, reconnect: null }),
+    answer: (input) => {
+      record.answers.push(input.callID);
+
+      return options.answerError === undefined
+        ? Promise.resolve({ callID: input.callID, state: 'connecting' })
+        : Promise.reject(
+            Object.assign(new Error(options.answerError), { code: options.answerError }),
+          );
+    },
+    getDoNotDisturb: () => Promise.resolve({ on: false }),
+    setDoNotDisturb: (input) => Promise.resolve({ on: input.on }),
   };
 
   const session = createCallSession({
@@ -111,6 +127,43 @@ test('#start asks for the microphone, starts the call, connects it and goes live
     offers: ['offer-1'],
     answers: ['answer-1'],
   });
+});
+
+test('#answer asks for the microphone, answers the ringing call, connects it and goes live', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.answer('ring-1');
+
+  expect({
+    phase: ctx.session.getSnapshot().phase,
+    callID: ctx.session.getSnapshot().callID,
+    thread: ctx.session.getSnapshot().thread,
+    microphoneRequests: ctx.microphoneRequests(),
+    answers: ctx.readCalls().answers,
+    started: ctx.readCalls().started,
+    offers: ctx.readCalls().connects,
+  }).toStrictEqual({
+    phase: 'live',
+    callID: 'ring-1',
+    thread: null,
+    microphoneRequests: 1,
+    answers: ['ring-1'],
+    started: 0,
+    offers: ['offer-1'],
+  });
+});
+
+test('#answer refuses a ring that is over, releases the microphone and hangs nothing up', async () => {
+  const ctx = setupTest({ answerError: 'WRONG_STATE' });
+
+  await ctx.session.answer('ring-1');
+
+  expect({
+    phase: ctx.session.getSnapshot().phase,
+    refusal: ctx.session.getSnapshot().refusal,
+    stoppedTracks: ctx.stoppedTracks(),
+    hangUps: ctx.readCalls().hangUps,
+  }).toStrictEqual({ phase: 'refused', refusal: 'ring-over', stoppedTracks: 1, hangUps: [] });
 });
 
 test.each([

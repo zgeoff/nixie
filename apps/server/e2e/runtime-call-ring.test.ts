@@ -34,6 +34,7 @@ async function setupTest() {
       nixie.model.requests.filter(
         (request) =>
           request.body !== undefined &&
+          request.body !== null &&
           !isConversationTurn(request.body) &&
           (request.body.tools?.length ?? 0) > 0,
       ).length,
