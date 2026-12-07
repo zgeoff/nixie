@@ -51,8 +51,12 @@ passkeys that hold a copy, and offers to set up the one you tapped:
 
 ## Add a passkey that opens locked entries
 
-Once the vault has a lock key, a passkey you add with another passkey opens every locked entry from
-the start.
+Once the vault has a lock key, a passkey you add with another passkey holds a copy of that key from
+the start. It opens each entry that you locked after the vault had its lock key.
+
+An entry that you locked before then still opens only with the passkeys it was locked for. Open it
+once with one of those passkeys that holds a copy of the vault lock key. After that, every passkey
+that holds a copy opens it.
 
 1. On the Passkeys page, leave the code field empty and click **Add with a passkey**.
 2. Tap a passkey that holds a copy of the vault lock key.
