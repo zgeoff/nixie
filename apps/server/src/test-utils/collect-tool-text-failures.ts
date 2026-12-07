@@ -56,7 +56,7 @@ const textRules: readonly {
   {
     rule: 'cost-word',
     pattern:
-      /\b(?:costs?|budgets?|spend|dollars?|fewer tokens)\b|\b(?:is|are|be|was) paid\b|\bpaid (?:by|for)\b|\bspent (?:on|by|money|\$?\d)|\b(?:amount|money|cents?) spent\b|\b(?:limits? of|spends?|costs?|fewer|uses?)\b[^.]*\btokens\b|\btokens (?:and|or) dollars\b/iu,
+      /\b(?:costs?|budgets?|spend|dollars?|fewer tokens)\b|\b(?:is|are|be|was) paid\b|\bpaid (?:by|for)\b|\bspent (?:on|by|money|\$?\d)|\b(?:amount|money|cents?) spent\b|\b(?:limits? of|spends?|costs?|fewer|uses?|consum(?:es?|ing))\b[^.]*\btokens\b|\btokens (?:and|or) dollars\b/iu,
     fix: 'cut it: nixie enforces each limit, and a cost makes the assistant call the tool less',
   },
   {
@@ -64,7 +64,7 @@ const textRules: readonly {
     pattern:
       /\bwaits? for (?:\{\{[^}]*\}\}|[^.{])*?\breview\b|review unless|always waits? for|\bno review\b|\bno one(?:'|’)s review\b/iu,
     passes:
-      /\b(?:result|reply|answer) (?:says|holds|reads|shows)\b[^.]*\bpending\b|^(?!.*\balways waits? for\b).*(?<!never )\breturns? pending\b/iu,
+      /\b(?:result|reply|answer) (?:says|holds|reads|shows)\b[^.]*\bpending\b|^(?:it )?returns? pending (?:when|if|while)\b(?!.*\balways waits? for\b)/iu,
     fix: 'cut it: the result says when a call waits, and describe the pending state only where the text explains the result',
   },
   {

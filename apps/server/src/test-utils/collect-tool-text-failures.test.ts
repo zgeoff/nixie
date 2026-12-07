@@ -148,6 +148,7 @@ test.each([
   ['tokens', 'It stops at its limit of tokens.'],
   ['amount spent', 'The amount spent counts toward this task.'],
   ['uses tokens', 'Each call uses up to 500 tokens.'],
+  ['consumes tokens', 'Each call consumes 500 tokens.'],
 ])('it finds the cost word %s in a description and in a field description', (_word, text) => {
   const failures = collectToolTextFailures([
     {
@@ -182,6 +183,8 @@ test.each([
     'always waits for beside never returns pending',
     'It always waits for review and never returns pending.',
   ],
+  ['waits for review, then returns pending', 'It waits for review, then returns pending.'],
+  ['always waits for beside returns pending', 'It always waits for review and returns pending.'],
   ['with no review', 'It applies at once with no review.'],
   ['needs no one’s review', 'It needs no one’s review.'],
   ["no one's review", "It needs no one's review."],
