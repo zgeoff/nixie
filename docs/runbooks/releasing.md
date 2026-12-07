@@ -35,8 +35,8 @@ the job skips the token step and runs release-please with the workflow's own tok
 1. Wait for the `release` job to merge the release pull request, titled
    `chore(main): release <version>`, once its checks pass. When the pull request stays open, read
    the end of the job's "Auto-merge release PRs" step. For a failed check or a conflict, fix what
-   the step names, and the next push to `main` merges the pull request. For checks that outlasted
-   the wait, the step turned on GitHub's auto-merge or left the merge to the next push. To release
+   the step names, and the next push to `main` tries the merge again. For checks that outlasted the
+   wait, the step turned on GitHub's auto-merge or left the merge to the next push. To release
    sooner, merge the pull request yourself once every check on it has passed.
 2. Watch the newest Main run on `main` once the merge lands. The merge may get no run of its own,
    because a third push replaces a run that waits its turn. The first passed run that holds the
