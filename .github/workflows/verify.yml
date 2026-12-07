@@ -11,7 +11,10 @@ on:
     types: [opened, synchronize, reopened, edited]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # an edit of the pull request gets a group of its own, so it never cancels the run of a push
+  group:
+    ${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'edited' && 'edit' || 'push'
+    }}
   cancel-in-progress: true
 
 permissions:
