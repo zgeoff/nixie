@@ -88,8 +88,9 @@ store held 1 finished answer, and the host's event rows matched the entries. [me
   The restarted guest first stores the cut-off answer as an entry with the stop reason `aborted`,
   then stores the full answer. A reader of the entries must skip the aborted one, or it shows the
   answer twice. [measured]
-- The partial answer was not among the entries at the kill. The library keeps a streaming answer in
-  a document of its own until the answer ends, and this spike did not read that document. [measured]
+- The partial answer was not among the entries at the kill. The library's README says a streaming
+  answer sits in the `pi.live` document, which reaches storage within 1 second by default, and that
+  the next attempt keeps it as an aborted entry. This spike did not read that document. [measured]
   [read]
 - When the host dies, the guest's next storage call rejects, the harness reports `storage_failed`
   and closes itself, and the guest exits. A stale guest therefore stops without a lease to tell it.
