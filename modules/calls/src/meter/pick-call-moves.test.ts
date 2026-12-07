@@ -50,6 +50,7 @@ test.each([
     startedBy: 'you',
     carryingSession: 'identity-1',
     startedAtMs: 0,
+    answeredAtMs: 0,
     connectedAtMs: row.connectedAtMs,
     endedAtMs: null,
     endedBy: null,
@@ -63,6 +64,61 @@ test.each([
   });
 
   expect(moves).toStrictEqual(row.moves);
+});
+
+test.each([
+  { name: 'is left alone 29 s after its answer', nowMs: 69_999, moves: [] },
+  {
+    name: 'ends as dropped 30 s after its answer',
+    nowMs: 70_000,
+    moves: [{ kind: 'end', callID: 'c1', endedBy: 'dropped' }],
+  },
+] as const)('#pickCallMoves for a ring answered 40 s after it started $name', (row) => {
+  const call = {
+    callID: 'c1',
+    taskID: 't1',
+    state: 'connecting',
+    startedBy: 'nixie',
+    carryingSession: 'identity-1',
+    startedAtMs: 0,
+    answeredAtMs: 40_000,
+    connectedAtMs: null,
+    endedAtMs: null,
+    endedBy: null,
+    minutes: 0,
+  } as const;
+
+  const moves = pickCallMoves([call], {
+    nowMs: row.nowMs,
+    sessionCallIDs: new Set(),
+    reconnectSinceMs: new Map(),
+  });
+
+  expect(moves).toStrictEqual(row.moves);
+});
+
+test('#pickCallMoves leaves a ringing call alone', () => {
+  const call = {
+    callID: 'c1',
+    taskID: 't1',
+    state: 'ringing',
+    startedBy: 'nixie',
+    carryingSession: '',
+    startedAtMs: 0,
+    answeredAtMs: null,
+    connectedAtMs: null,
+    endedAtMs: null,
+    endedBy: null,
+    minutes: 0,
+  } as const;
+
+  const moves = pickCallMoves([call], {
+    nowMs: 600_000,
+    sessionCallIDs: new Set(),
+    reconnectSinceMs: new Map(),
+  });
+
+  expect(moves).toStrictEqual([]);
 });
 
 test.each([
@@ -87,6 +143,7 @@ test.each([
     startedBy: 'you',
     carryingSession: 'identity-1',
     startedAtMs: 0,
+    answeredAtMs: 0,
     connectedAtMs: 0,
     endedAtMs: null,
     endedBy: null,

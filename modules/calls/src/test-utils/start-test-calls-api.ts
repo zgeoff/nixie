@@ -1,8 +1,10 @@
 import { onTestFinished } from 'bun:test';
+import type { APIContext } from '@heynixie/api';
 import { defaultAPISettings, sessionHooks } from '@heynixie/api';
 import { startTestAPI } from '@heynixie/api/test-utils';
 import invariant from 'tiny-invariant';
 import { createCallsProcedures } from '../api/create-calls-procedures';
+import { doNotDisturbProjection } from '../do-not-disturb/do-not-disturb-projection';
 import { callsProjection } from '../projection/calls-projection';
 import { buildCallSessionHook } from '../session/build-call-session-hook';
 import type { TestCallsContext, TestCallsOptions } from './start-test-calls';
@@ -11,11 +13,17 @@ import { buildTestCallsContext } from './start-test-calls';
 // The API of a nixie whose config has the voice section: the calls procedures run over a calls
 // context on the fake speech layer, the call follows its session out, and the log folds the call
 // records. The session hooks empty when the test ends.
-export async function startTestCallsAPI(options: TestCallsOptions) {
+export async function startTestCallsAPI(
+  options: TestCallsOptions,
+
+  // a session of the device scope exists only with the devices feature on
+  features: APIContext['features'] = [],
+) {
   const built: TestCallsContext[] = [];
 
   const api = await startTestAPI(defaultAPISettings, {
-    projections: [callsProjection],
+    features,
+    projections: [callsProjection, doNotDisturbProjection],
     extend: (base) => {
       const calls = buildTestCallsContext(base, options);
 

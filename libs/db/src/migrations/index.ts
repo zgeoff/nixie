@@ -118,6 +118,7 @@ import { lockedWrappersMigration } from './0116-locked-wrappers-migration';
 import { actionTapHoldMigration } from './0117-action-tap-hold-migration';
 import { walletTablesMigration } from './0118-wallet-tables-migration';
 import { vaultLockMigration } from './0119-vault-lock-migration';
+import { callDoNotDisturbMigration } from './0120-call-do-not-disturb-migration';
 
 // Every migration file in number order. A new migration file adds its import and its line here.
 export const migrationFiles: readonly MigrationFile[] = [
@@ -285,4 +286,8 @@ export const migrationFiles: readonly MigrationFile[] = [
   { fileName: '0117-action-tap-hold-migration.ts', module: { actionTapHoldMigration } },
   { fileName: '0118-wallet-tables-migration.ts', module: { walletTablesMigration } },
   { fileName: '0119-vault-lock-migration.ts', module: { vaultLockMigration } },
+  {
+    fileName: '0120-call-do-not-disturb-migration.ts',
+    module: { callDoNotDisturbMigration },
+  },
 ];

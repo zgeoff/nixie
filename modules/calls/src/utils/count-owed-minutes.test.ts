@@ -11,6 +11,7 @@ function setupTest() {
       startedBy: 'you',
       carryingSession: 'identity-1',
       startedAtMs: 0,
+      answeredAtMs: 0,
       connectedAtMs: 0,
       endedAtMs: null,
       endedBy: null,

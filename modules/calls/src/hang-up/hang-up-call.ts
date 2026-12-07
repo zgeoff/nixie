@@ -7,9 +7,9 @@ export type HangUpResult =
   | { readonly status: 'done'; readonly state: CallState; readonly endedBy: CallEndedBy }
   | { readonly status: 'refused'; readonly error: 'CALL_NOT_FOUND' };
 
-// Ends the call as the user's act. A call that is already over answers the same way, so a retry
-// of the hang-up is safe. The result says who ended the call, which is `you` only when this
-// request did, because a call the server ended first keeps its own reason.
+// Ends the call as the user's act, and a retry answers the same way. The result says who ended
+// the call: `you` only when this request did, `declined` when the call was still ringing, and the
+// server's own reason when the server ended it first.
 export async function hangUpCall(context: CallsContext, callID: string): Promise<HangUpResult> {
   const call = await readCall(context.log.writer.db, callID);
 

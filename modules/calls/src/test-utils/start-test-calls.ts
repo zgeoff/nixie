@@ -5,6 +5,7 @@ import { logProjections } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import type { FakeClock } from '@zgeoff/testing/clock';
+import { doNotDisturbProjection } from '../do-not-disturb/do-not-disturb-projection';
 import { callsProjection } from '../projection/calls-projection';
 import type { CallsContext, CreateCallTask, VoiceDefinitions } from '../types';
 import { buildCallRuntime } from '../utils/build-call-runtime';
@@ -40,6 +41,9 @@ export interface TestCallsContext {
   // each call that the module reported in the transaction that ended it
   readonly strandedReports: readonly string[];
 
+  // each task that the module closed in the transaction that ended its call
+  readonly closedTasks: readonly string[];
+
   // Makes the call task the seam created run no more turns, as a failed or closed task does.
   readonly endTask: (taskID: string) => void;
 }
@@ -67,6 +71,7 @@ export function buildTestCallsContext(
   const logged: { event: string; fields: unknown }[] = [];
   const interrupted: string[] = [];
   const strandedReports: string[] = [];
+  const closedTasks: string[] = [];
 
   const endedTasks = new Set<string>();
 
@@ -118,6 +123,11 @@ export function buildTestCallsContext(
 
       return Promise.resolve(true);
     },
+    closeTask: (_tx, taskID) => {
+      closedTasks.push(taskID);
+
+      return Promise.resolve();
+    },
     runtime: buildCallRuntime(),
     sessions: new Map(),
     openings: new Set(),
@@ -130,6 +140,7 @@ export function buildTestCallsContext(
     logged,
     interrupted,
     strandedReports,
+    closedTasks,
     endTask: (taskID) => {
       endedTasks.add(taskID);
     },
@@ -143,7 +154,7 @@ export async function startTestCalls(options: TestCallsOptions = {}): Promise<Te
 
   const log: Log = {
     ...started.log,
-    projections: [...logProjections, ...budgetProjections, callsProjection],
+    projections: [...logProjections, ...budgetProjections, callsProjection, doNotDisturbProjection],
   };
 
   return {

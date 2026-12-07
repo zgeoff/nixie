@@ -187,6 +187,10 @@ export interface CallsContext {
     tx: Transaction<unknown>,
     call: Pick<Call, 'callID' | 'taskID'>,
   ) => Promise<boolean>;
+
+  // Closes the task of a ring that nobody answered, in the transaction that ends the call, so the
+  // task runs no turn.
+  readonly closeTask: (tx: Transaction<unknown>, taskID: string) => Promise<void>;
   readonly runtime: CallRuntime;
 
   // the speech sessions of the calls that run in this process, by call ID
@@ -208,9 +212,18 @@ export interface CallRow {
   readonly ended_by: string | null;
   readonly minutes: number;
   readonly updated_sequence: number;
+  readonly answered_at: number | null;
 }
 
-export type CallsTables = CheckedTables<Readonly<{ calls: CallRow }>>;
+export interface DoNotDisturbRow {
+  readonly id: number;
+  readonly is_on: number;
+  readonly updated_sequence: number;
+}
+
+export type CallsTables = CheckedTables<
+  Readonly<{ calls: CallRow; call_do_not_disturb: DoNotDisturbRow }>
+>;
 
 export interface Call {
   readonly callID: string;
@@ -219,6 +232,9 @@ export interface Call {
   readonly startedBy: CallStartedBy;
   readonly carryingSession: string;
   readonly startedAtMs: number;
+
+  // when a device answered the call, which for a ring is later than its start
+  readonly answeredAtMs: number | null;
   readonly connectedAtMs: number | null;
   readonly endedAtMs: number | null;
   readonly endedBy: CallEndedBy | null;

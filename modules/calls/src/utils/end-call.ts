@@ -8,9 +8,9 @@ import { chargeOwedMinutes } from './charge-owed-minutes';
 import { closeSpeechSession } from './close-speech-session';
 import { readCall } from './read-call';
 
-// Ends the call once, or null when it was over. The ended record goes on the conversation's thread
-// and the speech session closes after it commits. The transaction first charges each unpaid
-// started minute, and a budget with no room for one makes the call end as budget.
+// Ends the call once and returns the reason it ended with, or null when it was over. The ended
+// record goes on the conversation's thread and the speech session closes after it commits. The
+// transaction first charges each unpaid minute, and a budget with no room ends the call as budget.
 export async function endCall(
   context: CallsContext,
   callID: string,
@@ -21,6 +21,25 @@ export async function endCall(
 
     if (call === null || call.state === 'ended') {
       return null;
+    }
+
+    // A ring that nobody answered charged nothing and has nothing to sum up. Its task closes here,
+    // with no closing marker, so it runs no turn. The user's hang-up of a ring is a decline.
+    if (call.state === 'ringing') {
+      const ringEndedBy = endedBy === 'you' ? 'declined' : endedBy;
+
+      await context.closeTask(tx, call.taskID);
+
+      await writeRecordsInTransaction(tx, context.log, [
+        {
+          kind: callEndedCodec.kind,
+          definitions: context.definitions(),
+          thread: conversationTaskID,
+          payload: callEndedCodec.encode({ callID, endedBy: ringEndedBy, minutes: 0 }),
+        },
+      ]);
+
+      return ringEndedBy;
     }
 
     const price = context.readVoiceDefinitions().pricePerMinuteMicros;

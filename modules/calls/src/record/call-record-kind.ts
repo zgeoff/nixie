@@ -8,7 +8,8 @@ export type CallRecordKind =
   | 'call.handed_off'
   | 'call.heard_cut'
   | 'call.turn_timed'
-  | 'call.closing';
+  | 'call.closing'
+  | 'call.do_not_disturb_set';
 
 type CallErasableRecordKind = 'call.rang' | 'call.spoke' | 'call.handed_off';
 

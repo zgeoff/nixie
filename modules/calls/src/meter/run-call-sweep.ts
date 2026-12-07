@@ -12,7 +12,7 @@ const strandedReportWindowMs = 24 * 60 * 60 * 1000;
 
 // One pass over the open calls: each charge a call has come due, and each end that the pick
 // names. Then a call that ended in the last day, whose task stopped before its last turn, gets
-// its report.
+// its report. A ring that nobody answered gets none, because its end closed its task on purpose.
 export async function runCallSweep(context: CallsContext): Promise<void> {
   const calls = await readOpenCalls(context.log.writer.db);
 
@@ -34,6 +34,10 @@ export async function runCallSweep(context: CallsContext): Promise<void> {
   );
 
   for (const call of ended) {
+    if (call.endedBy === 'missed' || call.endedBy === 'declined') {
+      continue;
+    }
+
     await withWriteTransaction(context.log.writer, (tx) => context.writeStrandedReport(tx, call));
   }
 }
