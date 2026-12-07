@@ -1,11 +1,12 @@
 # The vault
 
 The vault holds the passwords of the accounts that the assistant signs in to, each sealed so that
-only the server can open it. The user adds, changes, lists, reveals and forgets entries from the web
-client, and sorts entries into groups that [rules](../policy/rules.md) can name. The assistant signs
-in to an entry's site in its browser without seeing the password. The vault module owns the entries,
-the groups, their API calls and the `account.*` tools. The credential store reads an entry's secret
-through the vault's backend, and the erasure runner forgets an entry.
+only the server can open it. The server cannot open a [locked entry](#locked-entries) without a tap
+from one of the user's passkeys. The user adds, changes, lists, reveals and forgets entries from the
+web client, and sorts entries into groups that [rules](../policy/rules.md) can name. The assistant
+signs in to an entry's site in its browser without seeing the password. The vault module owns the
+entries, the groups, their API calls and the `account.*` tools. The credential store reads an
+entry's secret through the vault's backend, and the erasure runner forgets an entry.
 
 Read this doc before you change the vault module, its API calls or the vault screen. Read
 [the credential store](credentials.md) for the store that holds the backend, and
@@ -173,10 +174,11 @@ pair, as [Moving an entry onto the lock key pair](#moving-an-entry-onto-the-lock
 in the decision point or a tricked assistant still reads nothing from a locked entry. Each use of
 its secret costs the user a tap, so the user locks only the entries that need it.
 
-The user can lock an entry with no tap, and with a fresh tap unlock it, reveal it, update it, forget
-it, and approve an `account.sign_in`, an `account.rotate` or a `wallet.pay` on it, as
-[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says. Whether the user's
-passkey returns a PRF output is an open question, which the
+The user can lock an entry with no tap once the vault has a lock key pair, which the first lock
+makes with one tap, as [The vault screen](#the-vault-screen) says. With a fresh tap, the user can
+unlock it, reveal it, update it, forget it, and approve an `account.sign_in`, an `account.rotate` or
+a `wallet.pay` on it, as [Approving a call on a locked entry](#approving-a-call-on-a-locked-entry)
+says. Whether the user's passkey returns a PRF output is an open question, which the
 [locked vault entries issue](https://linear.app/zgeoff/issue/GEO-2814) tracks. A passkey with no PRF
 output can hold no lock copy, so it makes no lock key pair and opens no locked entry, and every
 other part of the vault works.
@@ -242,8 +244,9 @@ too few values. A sealed entry takes `entryKey` in place of `prf`, as
   holds no wrapper for the entry.
 
 **Why:** a lock asks for no tap because it only takes access away from the server, and the user can
-undo it with a tap. A forget of a locked entry asks for one because it cannot be undone, and an open
-passkey window must not be enough to destroy a secret that the user chose to guard with a tap.
+undo it with a tap. Only the first lock in a vault asks for one, to make the lock key pair. A forget
+of a locked entry asks for one because it cannot be undone, and an open passkey window must not be
+enough to destroy a secret that the user chose to guard with a tap.
 
 ### Moving an entry onto the lock key pair
 
