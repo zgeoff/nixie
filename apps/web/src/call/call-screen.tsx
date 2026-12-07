@@ -51,6 +51,16 @@ export function CallScreen(props: CallScreenProps): ReactNode {
   const ring =
     phase === 'idle' && props.ring !== undefined && props.ring !== handledRing ? props.ring : null;
 
+  // A ring that was answered, or that is over, is done with. One whose answer failed another way,
+  // such as a blocked microphone, still rings, so the answer screen comes back.
+  const dismiss = () => {
+    if (phase === 'ended' || call.snapshot.refusal === 'ring-over') {
+      setHandledRing(props.ring ?? null);
+    }
+
+    call.session.dismiss();
+  };
+
   return (
     <main className={layout}>
       <h1 className={heading}>Call</h1>
@@ -61,7 +71,6 @@ export function CallScreen(props: CallScreenProps): ReactNode {
         <RingingCall
           callID={ring}
           onAnswer={() => {
-            setHandledRing(ring);
             void call.session.answer(ring);
           }}
           onDismiss={() => {
@@ -85,7 +94,7 @@ export function CallScreen(props: CallScreenProps): ReactNode {
       {phase === 'refused' && call.snapshot.refusal !== null ? (
         <>
           <p role="alert">{formatCallRefusal(call.snapshot.refusal)}</p>
-          <button className={primary} name="try-again" onClick={call.session.dismiss} type="button">
+          <button className={primary} name="try-again" onClick={dismiss} type="button">
             Try again
           </button>
         </>
@@ -93,7 +102,7 @@ export function CallScreen(props: CallScreenProps): ReactNode {
       {phase === 'ended' ? (
         <>
           <p>{formatCallEnd(call.snapshot.endedBy)}</p>
-          <button className={primary} name="new-call" onClick={call.session.dismiss} type="button">
+          <button className={primary} name="new-call" onClick={dismiss} type="button">
             Start another call
           </button>
         </>

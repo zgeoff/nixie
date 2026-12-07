@@ -124,6 +124,44 @@ test('it answers the ringing call and connects it when the user presses Answer',
   }).toStrictEqual({ answered: 1, offers: 1 });
 });
 
+test('it shows Answer and Decline again after an answer that failed while the call still rings', async () => {
+  await createDeviceSession();
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null },
+        meta: [],
+      }),
+    ),
+    http.post('https://nixie.test/rpc/calls/answer', () =>
+      HttpResponse.json(
+        { json: { defined: false, code: 'INTERNAL_SERVER_ERROR', status: 500, message: 'no' } },
+        { status: 500 },
+      ),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  fireEvent.click(answer);
+
+  const again = await rendered.findByRole('button', { name: 'Try again' });
+
+  fireEvent.click(again);
+
+  const ringing = await rendered.findByRole('region', { name: 'Incoming call' });
+
+  expect(
+    within(ringing)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toStrictEqual(['Answer', 'Decline']);
+});
+
 test('it declines the ringing call when the user presses Decline, and opens no microphone', async () => {
   await createDeviceSession();
 
