@@ -456,15 +456,17 @@ row or log line holds an entry key.
 entry stops naming its sealed entry key. `vault.update` seals the new password under the same entry
 key, so the sealed entry key stays. A forget captures the sealed entry key with the entry's other
 keys, and the entry stops naming it at the forget's start. An unlock and a forget both destroy the
-sealed entry key's row, and the `vault.keys_destroyed` record that follows makes a backup due, as
-[Backups and the lock](#backups-and-the-lock) says. Once no entry names an entry key, a revoke of
-the passkey with the last lock copy goes ahead.
+sealed entry key's row, and each ends with a record that makes a backup due. An unlock writes
+`vault.keys_destroyed` with the cause `unlock`, as [Backups and the lock](#backups-and-the-lock)
+says, and a forget writes the `erasure.finished` record of its erasure. Once no entry names an entry
+key, a revoke of the passkey with the last lock copy goes ahead.
 
 When the tapped passkey cannot open the entry, the web client says so and makes no call that opens
 the entry. That covers a passkey with no copy in the challenge, a passkey that returned no PRF
 output, and a copy that fails to open. The message names the live passkeys with `hasLockCopy` once
-`passkeys.list` has answered, and says so while the list loads or when it fails. For the first and
-the last case it offers to set the tapped passkey up, in 2 ways:
+`passkeys.list` has answered. While the list loads, it says that it is checking. When the read fails
+or waits for a connection, it says that the list did not load. For the first and the last case it
+offers to set the tapped passkey up, in 2 ways:
 
 - A tap from a passkey that holds a copy answers a `set_up` challenge of its own. The web client
   uses that tap only to open the private key, and sends its assertion to no call. The tap from the
