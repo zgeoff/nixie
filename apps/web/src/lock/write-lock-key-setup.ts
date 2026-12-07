@@ -1,6 +1,6 @@
 import type { ContractClient } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
-import { startAssertion } from '../passkey/start-assertion';
+import { askAssertion } from '../passkey/ask-assertion';
 import { deriveWrapKey } from './derive-wrap-key';
 import { formatRecoveryCode } from './format-recovery-code';
 import { LockSetupError } from './lock-setup-error';
@@ -12,27 +12,23 @@ import { wrapRecoveryCopy } from './wrap-recovery-copy';
 
 // Makes the vault's lock key pair from one tap, and returns the new recovery code only after the
 // vault answered that it stored the setup and a read-back found the code's copy. It returns null,
-// with no tap when it can, for a vault that got a lock key pair in the meantime.
+// with no tap, when the challenge that the tap would answer names a lock key pair already.
 export async function writeLockKeySetup(client: ContractClient): Promise<string | null> {
-  const binding = { kind: 'locked_answer', op: 'set_up' } as const;
+  const challenge = await client.passkeys.challenge({
+    for: { kind: 'locked_answer', op: 'set_up' },
+  });
 
-  const current = await client.passkeys.challenge({ for: binding });
+  const salt = challenge.prfSalt;
 
-  if (current.lock !== undefined && current.lock.publicKey !== null) {
-    return null;
-  }
-
-  const started = await startAssertion(client, binding);
-
-  const salt = started.prfSalt;
-
-  if (started.lock === undefined || salt === undefined) {
+  if (challenge.lock === undefined || salt === undefined) {
     throw new LockSetupError('no_lock_key');
   }
 
-  if (started.lock.publicKey !== null) {
+  if (challenge.lock.publicKey !== null) {
     return null;
   }
+
+  const started = await askAssertion(challenge);
 
   if (started.prfOutput === undefined) {
     throw new LockSetupError('no_prf');

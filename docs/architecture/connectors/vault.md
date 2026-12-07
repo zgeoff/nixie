@@ -366,7 +366,7 @@ passkey that cannot open it shows which passkeys can, and the setup of the tappe
 The first lock in a vault finds no lock key pair, so `vault.lock` refuses `NO_LOCK_KEY`. The web
 client then reads a `set_up` challenge. When that challenge names a public key, another page made
 the key pair in the meantime, so the web client asks for no tap and calls `vault.lock` again.
-Otherwise it asks for one tap on a `set_up` challenge, makes the key pair and a recovery code, sends
+Otherwise it asks for one tap on that same challenge, makes the key pair and a recovery code, sends
 `vault.setUpPasskey` with the tapped passkey's copy, the public key and the recovery copy, and calls
 `vault.lock` again. The recovery code is 32 random bytes, shown once as base32 in groups of 4, with
 a line that says to keep it outside the passkey manager. The web client keeps it in the page's

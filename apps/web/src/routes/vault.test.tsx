@@ -778,6 +778,45 @@ test('it asks for no tap and shows no recovery code at a lock that finds the loc
   }).toStrictEqual({ taps: 0, code: null, isLocked: [true] });
 });
 
+test('it asks the tap of the first lock on the one challenge it read, and reads no other challenge before the tap', async () => {
+  const ctx = await setupTest();
+
+  const prompt = registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  // how many taps the page had asked for when it read each challenge; the mock vault answers each
+  const tapsAtChallenge: number[] = [];
+
+  network.use(
+    http.post('https://nixie.test/rpc/passkeys/challenge', () => {
+      tapsAtChallenge.push(prompt.taps());
+    }),
+  );
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+  await rendered.findByRole('button', { name: 'Unlock' });
+
+  // one challenge before the tap, and the read that confirms the stored recovery copy after it
+  expect(tapsAtChallenge).toStrictEqual([0, 1]);
+});
+
 test('it asks a tap to forget a locked entry while the passkey window is open', async () => {
   const ctx = await setupTest();
 
