@@ -30,7 +30,7 @@ export async function readHeldSecrets(
         : await readLockedSecret(
             context,
             { entryID: row.entry_id, secretKeyID: row.secret_key_id },
-            () => (openKeys.listOpen().some((open) => open.key === held) ? held : null),
+            () => openKeys.readLive(held),
           );
 
     const texts = current === null ? call.secrets : [...call.secrets, current.secret];

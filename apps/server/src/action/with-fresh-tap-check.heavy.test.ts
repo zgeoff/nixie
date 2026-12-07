@@ -670,3 +670,40 @@ test('it still dots out a new password that the attempt sealed with its key, aft
 
   expect(seen).toStrictEqual([{ text: 'Your new password is ••••••••.' }]);
 });
+
+test('it seals no new password with a key whose 2 minutes pass while the update reads the entry', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.seed.sealedAction();
+
+  await ctx.runNext();
+
+  const tap = await action.openTap();
+
+  await action.answerHold(tap);
+
+  const seen: unknown[] = [];
+
+  ctx.attempt.during = async () => {
+    const key = ctx.api.vault.readHeldKey(action.entryID);
+
+    invariant(key !== null, 'the attempt holds the key');
+
+    const updating = ctx.api.vault.updateEntry({
+      account: action.account,
+      group: undefined,
+      password: 'Qv8-fresh-password-34',
+      key,
+      guard: () => Promise.resolve(true),
+    });
+
+    ctx.clock.advance(120_000);
+
+    const updated = await updating;
+
+    seen.push(updated);
+  };
+
+  await ctx.runNext();
+
+  expect(seen).toStrictEqual([{ kind: 'key_mismatch' }]);
+});

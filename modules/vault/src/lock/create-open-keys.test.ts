@@ -184,3 +184,55 @@ test('it keeps no secret for a call that holds another key', async () => {
 
   expect(listed).toStrictEqual([{ entryID: 'entry-1', key: ctx.key, secrets: [] }]);
 });
+
+test('it reads a key as live while a running call holds it before the deadline', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.keys.hold(
+    { entryID: 'entry-1', key: ctx.key, expiresAtMs: 1_120_000 },
+    () => {
+      ctx.clock.time = 1_119_999;
+
+      return Promise.resolve(ctx.keys.readLive(ctx.key));
+    },
+  );
+
+  expect(live).toBe(ctx.key);
+});
+
+test('it reads a key as no longer live from the deadline on', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.keys.hold(
+    { entryID: 'entry-1', key: ctx.key, expiresAtMs: 1_120_000 },
+    () => {
+      ctx.clock.time = 1_120_000;
+
+      return Promise.resolve(ctx.keys.readLive(ctx.key));
+    },
+  );
+
+  expect(live).toBeNull();
+});
+
+test('it reads a key as no longer live once a forget revoked its entry', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.keys.hold({ entryID: 'entry-1', key: ctx.key, expiresAtMs: null }, () => {
+    ctx.keys.revokeEntry('entry-1');
+
+    return Promise.resolve(ctx.keys.readLive(ctx.key));
+  });
+
+  expect(live).toBeNull();
+});
+
+test('it reads a key as not live once the call that held it has ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.keys.hold({ entryID: 'entry-1', key: ctx.key, expiresAtMs: null }, () =>
+    Promise.resolve(null),
+  );
+
+  expect(ctx.keys.readLive(ctx.key)).toBeNull();
+});

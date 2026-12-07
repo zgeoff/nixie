@@ -33,6 +33,10 @@ export interface OpenKeys {
   readonly hold: <Result>(held: HeldKey, run: () => Promise<Result>) => Promise<Result>;
   readonly readKey: (entryID: string) => CryptoKey | null;
 
+  // The key itself while a running call still holds it before its deadline, and null from then on
+  // or once a forget revoked it. Code that waits between taking a key and using it asks at the use.
+  readonly readLive: (key: CryptoKey) => CryptoKey | null;
+
   // Remembers a secret that the running call opened or sealed with the key it holds, until the call
   // ends. The guard dots that text out past the key's deadline, when nothing opens it again.
   readonly keepSecret: (key: CryptoKey, secret: string) => void;
@@ -73,6 +77,10 @@ export function createOpenKeys(clock: Pick<Clock, 'now'>): OpenKeys {
 
       return readLiveKey(held);
     },
+    readLive: (key) =>
+      [...open].some((held) => held.key === key && !held.isRevoked && readLiveKey(held) !== null)
+        ? key
+        : null,
     keepSecret: (key, secret) => {
       const held = scope.getStore();
 

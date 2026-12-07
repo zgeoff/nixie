@@ -85,9 +85,13 @@ export interface VaultService {
   ) => ReturnType<typeof writeEntryAdd>;
   readonly addCard: (request: CardAddRequest) => ReturnType<typeof writeCardAdd>;
   readonly updateEntry: (
-    request: Omit<Parameters<typeof writeEntryUpdate>[1], 'monthlyBudget'> & {
+    request: Omit<Parameters<typeof writeEntryUpdate>[1], 'monthlyBudget' | 'takeKey'> & {
       // a card's new monthly limit in dollars, as text
       readonly monthlyBudget?: string;
+
+      // the entry's secret key that the running attempt holds, which seals a new secret only while
+      // the attempt still holds it inside its limit
+      readonly key?: CryptoKey;
     },
   ) => Promise<
     | Awaited<ReturnType<typeof writeEntryUpdate>>
@@ -302,15 +306,18 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       return result;
     },
     updateEntry: async (request) => {
-      const { monthlyBudget, ...rest } = request;
+      const { monthlyBudget, key, ...fields } = request;
+
+      const rest =
+        key === undefined ? fields : { ...fields, takeKey: () => openKeys.readLive(key) };
 
       if (monthlyBudget === undefined) {
         const updated = await writeEntryUpdate(context, rest);
 
         // the attempt that sealed a new secret under the key it holds has that text, so the guard
         // dots it out until the attempt ends
-        if (updated.kind === 'updated' && rest.key !== undefined && rest.password !== undefined) {
-          openKeys.keepSecret(rest.key, rest.password);
+        if (updated.kind === 'updated' && key !== undefined && rest.password !== undefined) {
+          openKeys.keepSecret(key, rest.password);
         }
 
         return updated;
