@@ -36,7 +36,7 @@ test('it reads the export repo with the main branch and GitHub API by default', 
     export: {
       repository: 'harbour/definitions',
       base: 'main',
-      apiURL: 'https://api.github.com',
+      apiURL: null,
       app: null,
       title: null,
       message: null,
@@ -60,7 +60,7 @@ test('it reads the title and message templates of the export', () => {
     export: {
       repository: 'harbour/definitions',
       base: 'main',
-      apiURL: 'https://api.github.com',
+      apiURL: null,
       app: null,
       title: 'skills: {operation} {skill}',
       message: '{agent} for {owner}: approval {approval}, proposal {proposal}.\n\n{notes}',

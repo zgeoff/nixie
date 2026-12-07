@@ -683,7 +683,6 @@
               "minLength": 1
             },
             "api_url": {
-              "default": "https://api.github.com",
               "type": "string",
               "format": "uri"
             },

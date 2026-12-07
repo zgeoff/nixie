@@ -13,7 +13,7 @@ const appSchema = z.strictObject({
 const exportSchema = z.strictObject({
   repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/u, 'use owner/name'),
   base: z.string().min(1).default('main'),
-  api_url: z.url({ protocol: /^https$/u }).default('https://api.github.com'),
+  api_url: z.url({ protocol: /^https$/u }).optional(),
   app: appSchema.optional(),
   title: buildTemplateSchema(skillExportTitlePlaceholders).optional(),
   message: buildTemplateSchema(skillExportMessagePlaceholders).optional(),
@@ -22,7 +22,9 @@ const exportSchema = z.strictObject({
 export interface DefinitionsExportConfig {
   readonly repository: string;
   readonly base: string;
-  readonly apiURL: string;
+
+  // null takes the address that the repository's adapter holds
+  readonly apiURL: string | null;
 
   readonly app: { readonly clientID: string; readonly installationID: number } | null;
 
@@ -51,7 +53,7 @@ export const definitionsConfigSchema = z
           export: {
             repository: config.export.repository,
             base: config.export.base,
-            apiURL: config.export.api_url,
+            apiURL: config.export.api_url ?? null,
             app:
               config.export.app === undefined
                 ? null

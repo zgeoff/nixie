@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { buildSkillVendorChange } from './build-skill-vendor-change';
 
 test('it adds the skill and its lock entry, and puts the report under the notes', () => {
@@ -136,6 +137,45 @@ test('it removes the files of the version it replaces and names that version', (
       ]),
     },
   });
+});
+
+test.each([
+  { source: 'https://code.example.test/harbour/skills', named: 'harbour/skills' },
+  { source: 'harbour skills', named: 'harbour skills' },
+])('it names the repository $source as $named in the title', (row) => {
+  const vendored = buildSkillVendorChange({
+    version: {
+      name: 'tide-tables',
+      skillHash: 'b'.repeat(64),
+      frontmatter: {
+        name: 'tide-tables',
+        description: 'Reads a tide table.',
+        license: null,
+        compatibility: null,
+        allowedTools: null,
+        metadata: {},
+      },
+      files: new Map([
+        ['SKILL.md', '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n'],
+      ]),
+    },
+    entry: {
+      source: row.source,
+      path: 'skills/tide-tables',
+      commit: '3f6c1a528e0b4d7a9c215b7e4f0d9a133f6c1a52',
+    },
+    report: '## Review report',
+    existing: [],
+    sizes: new Map(),
+    lock: null,
+    manifest: 'format: 2\n',
+  });
+
+  invariant(vendored.status === 'ok', 'the change is built');
+
+  expect(vendored.change.title).toBe(
+    `Vendor the tide-tables skill from ${row.named} at 3f6c1a528e0b`,
+  );
 });
 
 test('it refuses to replace a skill of the owner that has no lock entry', () => {
