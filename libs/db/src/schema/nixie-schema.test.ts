@@ -100,8 +100,8 @@ test('it loads the released migrations from their files in released order, each 
   ).toStrictEqual(released.map(([fileName, name]) => [fileName, name, true]));
 });
 
-test('it holds the rewrite of stored tool names as the oldest reader', () => {
-  expect(nixieSchema.oldestReader).toBe(113);
+test('it holds the tables of the vault lock key pair as the oldest reader', () => {
+  expect(nixieSchema.oldestReader).toBe(119);
 });
 
 test('it lists each numbered migration file of the folder', async () => {

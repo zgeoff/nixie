@@ -5,9 +5,12 @@ import { createShortID } from '@heynixie/db/database';
 import { buildVaultFeatureProcedures } from '../api/build-vault-feature-procedures';
 import { buildVaultErasable } from '../erasure/build-vault-erasable';
 import { vaultEntryErasableDescriptor } from '../erasure/vault-entry-erasable-descriptor';
+import { readLockCopyHolders } from '../lock/read-lock-copy-holders';
 import { vaultRecordTopics } from '../record/vault-record-topics';
 import { vaultEntriesProjection } from '../store/vault-entries-projection';
 import { vaultGroupsProjection } from '../store/vault-groups-projection';
+import { vaultLockCopiesProjection } from '../store/vault-lock-copies-projection';
+import { vaultLockProjection } from '../store/vault-lock-projection';
 import type { VaultContext } from '../types';
 import type { VaultService } from '../vault-service';
 import { createVaultService } from '../vault-service';
@@ -40,7 +43,13 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
   const api = await startTestAPI(settings, {
     ...options,
     features: [...(options?.features ?? []), 'vault'],
-    projections: [vaultGroupsProjection, vaultEntriesProjection, ...(options?.projections ?? [])],
+    projections: [
+      vaultGroupsProjection,
+      vaultEntriesProjection,
+      vaultLockProjection,
+      vaultLockCopiesProjection,
+      ...(options?.projections ?? []),
+    ],
     recordTopics: [vaultRecordTopics, ...(options?.recordTopics ?? [])],
     extend: (base) => {
       const context: VaultContext = {
@@ -62,7 +71,8 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
       return {
         ...added,
         readVaultBinder: () => service.bind,
-        readVaultPRFSalt: () => service.readPRFSalt,
+        readVaultLock: () => service.lockReader,
+        readLockCopyHolders,
         readRevokeGuards: () => [service.revokeGuard],
         readVaultGroupShortIDs: service.readGroupShortIDs,
         readFeatureProcedures: () => ({

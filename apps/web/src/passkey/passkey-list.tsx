@@ -37,6 +37,9 @@ export function PasskeyList(): ReactNode {
     return <p>No passkey is set up yet.</p>;
   }
 
+  // a lock key pair exists exactly while a passkey holds a copy of it
+  const hasLockKey = passkeys.some((passkey) => passkey.hasLockCopy);
+
   return (
     <>
       <ul aria-label="Passkeys">
@@ -51,6 +54,13 @@ export function PasskeyList(): ReactNode {
               {' · last used '}
               {formatDate(passkey.lastUsedAt)}
             </span>
+            {hasLockKey && passkey.revokedAt === null ? (
+              <span className={meta}>
+                {passkey.hasLockCopy
+                  ? 'Holds a copy of the vault lock key'
+                  : 'Holds no copy of the vault lock key'}
+              </span>
+            ) : null}
             {passkey.revokedAt === null ? (
               <button
                 disabled={revoker.isPending || !isHydrated}

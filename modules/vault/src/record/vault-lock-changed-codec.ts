@@ -9,5 +9,9 @@ export const vaultLockChangedCodec = defineRecordCodec(
     isLocked: z.boolean(),
     secretKeyID: z.string(),
     version: z.int(),
+
+    // the key store ID of the entry key sealed to the lock public key; absent for an unlock, and for
+    // a lock whose secret key is wrapped for each of the entry's own passkeys
+    entryKeyID: z.string().exactOptional(),
   }),
 );

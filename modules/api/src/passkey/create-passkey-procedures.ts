@@ -4,6 +4,7 @@ import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
 import { refuseFeature } from '../utils/require-feature';
 import { bindChallenge } from './bind-challenge';
+import { bindLockChallenge } from './bind-lock-challenge';
 import { createPasskeyChallenge } from './create-passkey-challenge';
 import { createRegistrationOptions } from './create-registration-options';
 import { findPasskeyWindow } from './find-passkey-window';
@@ -28,6 +29,45 @@ export function createPasskeyProcedures(context: APIContext) {
 
       if (binding === null) {
         refuseFeature('vault', options.errors.FEATURE_OFF);
+      }
+
+      if (
+        binding.kind === 'locked_answer' &&
+        (binding.op === 'set_up' || binding.op === 'recovery_code')
+      ) {
+        const reader = context.readVaultLock?.() ?? null;
+
+        if (reader === null) {
+          refuseFeature('vault', options.errors.FEATURE_OFF);
+        }
+
+        // no passkey could answer, so the vault makes no salt for the challenge
+        const live = await readLivePasskeys(context.log.writer.db);
+
+        if (live.length === 0) {
+          throw options.errors.NO_PASSKEY();
+        }
+
+        await reader.writeVaultSalt();
+
+        const lockChallenge = await reader.readLockChallenge();
+
+        const bound = bindLockChallenge(binding, lockChallenge);
+
+        const lockIssued = await createPasskeyChallenge(context, {
+          caller,
+          binding: bound.binding,
+        });
+
+        if (lockIssued === null) {
+          throw options.errors.NO_PASSKEY();
+        }
+
+        return {
+          options: { ...lockIssued, allowCredentials: [] },
+          prfSalt: bound.prfSalt,
+          lock: { ...bound.lock, copies: [...bound.lock.copies] },
+        };
       }
 
       const issued = await createPasskeyChallenge(context, { caller, binding });
@@ -130,6 +170,9 @@ export function createPasskeyProcedures(context: APIContext) {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const rows = await readAllPasskeys(context.log.writer.db);
+      const held = await context.readLockCopyHolders?.(context.log.writer.db);
+
+      const holders = held ?? new Set<string>();
 
       return {
         passkeys: rows.map((row) => ({
@@ -140,6 +183,7 @@ export function createPasskeyProcedures(context: APIContext) {
           registeredAt: new Date(row.registered_at),
           lastUsedAt: row.last_used_at === null ? null : new Date(row.last_used_at),
           revokedAt: row.revoked_at === null ? null : new Date(row.revoked_at),
+          hasLockCopy: holders.has(row.credential_id),
         })),
       };
     }),

@@ -3,10 +3,7 @@ import { vaultKeysDestroyedCodec } from '../record/vault-keys-destroyed-codec';
 import { removeKeyMarks } from '../seal/remove-key-marks';
 import type { VaultContext } from '../types';
 
-interface KeysDestroyed {
-  readonly entryID: string | null;
-  readonly cause: 'lock' | 'unlock' | 'copy_removed' | 'swept';
-}
+type KeysDestroyed = Parameters<typeof vaultKeysDestroyedCodec.encode>[0];
 
 // Writes the record that makes a backup due, once the keys are out of the key store, and returns its
 // sequence. Write it after the removal: a set that started in between would read as covering keys

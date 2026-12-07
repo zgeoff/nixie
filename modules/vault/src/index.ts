@@ -1,6 +1,7 @@
 export type { VaultConfig } from './config/vault-config-schema';
 export { vaultConfigSchema } from './config/vault-config-schema';
 export { makeVaultOffRevokeGuard } from './lock/make-vault-off-revoke-guard';
+export { readLockCopyHolders } from './lock/read-lock-copy-holders';
 export type { ListedEntry } from './entry/read-entries';
 export { createVaultService } from './vault-service';
 export type { VaultService } from './vault-service';
@@ -11,6 +12,8 @@ export type { VaultContext, VaultSettings, VaultTables } from './types';
 export { toVaultSettings } from './types';
 export { vaultEntriesProjection } from './store/vault-entries-projection';
 export { vaultGroupsProjection } from './store/vault-groups-projection';
+export { vaultLockProjection } from './store/vault-lock-projection';
+export { vaultLockCopiesProjection } from './store/vault-lock-copies-projection';
 export { vaultRecordTopics } from './record/vault-record-topics';
 export type { VaultRecordKind } from './record/vault-record-kind';
 export { vaultEntryErasableDescriptor } from './erasure/vault-entry-erasable-descriptor';

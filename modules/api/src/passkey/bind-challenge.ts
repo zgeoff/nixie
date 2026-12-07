@@ -18,6 +18,11 @@ export async function bindChallenge(
   }
 
   if (requested.kind === 'locked_answer') {
+    // a check on the lock key pair names no entry, so nothing else of the request is bound
+    if (requested.op === 'set_up' || requested.op === 'recovery_code') {
+      return { kind: 'locked_answer', op: requested.op };
+    }
+
     return {
       kind: 'locked_answer',
       ...(requested.account === undefined ? {} : { account: requested.account }),

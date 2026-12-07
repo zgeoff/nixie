@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { authenticationResponseSchema } from './authentication-response-schema';
 import { featureOffErrors } from './feature-off-errors';
 import { forgetBackupSchema } from './forget-backup-schema';
+import { lockCopySchema } from './lock-copy-schema';
+import { lockPublicKeySchema } from './lock-public-key-schema';
 import { noPasskeyError } from './no-passkey-error';
 import { passkeyFailedError } from './passkey-failed-error';
 import { passkeyRequiredError } from './passkey-required-error';
@@ -35,8 +37,21 @@ const lockedErrors = {
     status: 409,
   },
   PRF_MISMATCH: { message: 'The PRF output is not from the passkey that answered', status: 400 },
-  NO_COPY: { message: 'This passkey holds no copy of the entry', status: 403 },
+  NO_COPY: { message: 'This passkey holds no copy', status: 403 },
 } as const;
+
+// What a call on the vault's lock key pair refuses with. A refusal changes nothing.
+const lockKeyErrors = {
+  NO_LOCK_KEY: { message: 'The vault has no lock key pair yet', status: 409 },
+  LOCK_KEY_EXISTS: { message: 'The vault has a lock key pair already', status: 409 },
+  LAST_COPY: { message: 'This copy is the only one that opens the vault', status: 409 },
+} as const;
+
+// A call on the lock key pair always takes a tap, which no passkey window covers
+const lockKeyProcedure = vaultProcedure
+  .errors(noPasskeyError)
+  .errors(passkeyFailedError)
+  .errors(passkeyRequiredError);
 
 const prfSchema = prfUnlockSchema.optional();
 
@@ -186,6 +201,36 @@ export const vaultContract = {
         newPRF: prfSchema,
       }),
     )
+    .output(z.object({})),
+
+  // Stores the answering passkey's copy of the lock private key, which the web client wrapped. The
+  // call that makes the lock key pair also brings the public key and the recovery copy. A second
+  // setup of a passkey replaces its copy.
+  setUpPasskey: lockKeyProcedure
+    .errors(lockKeyErrors)
+    .input(
+      z
+        .object({
+          passkey: authenticationResponseSchema,
+          copy: lockCopySchema,
+          publicKey: lockPublicKeySchema.optional(),
+          recoveryCopy: lockCopySchema.optional(),
+        })
+        .refine((input) => (input.publicKey === undefined) === (input.recoveryCopy === undefined), {
+          message: 'A public key and a recovery copy come together',
+        }),
+    )
+    .output(z.object({})),
+
+  // Replaces the recovery copy with one that the web client wrapped under a new recovery code,
+  // after a tap from a passkey that holds a lock copy
+  replaceRecoveryCode: lockKeyProcedure
+    .errors({
+      NO_LOCK_KEY: lockKeyErrors.NO_LOCK_KEY,
+      LOCK_KEY_EXISTS: lockKeyErrors.LOCK_KEY_EXISTS,
+      NO_COPY: lockedErrors.NO_COPY,
+    })
+    .input(z.object({ passkey: authenticationResponseSchema, recoveryCopy: lockCopySchema }))
     .output(z.object({})),
 
   // Takes the lock off, so the key store holds the secret unwrapped again

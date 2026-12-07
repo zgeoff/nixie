@@ -11,6 +11,13 @@ export type VaultRecordKind =
   | 'vault.revealed'
   | 'vault.lock_changed'
   | 'vault.keys_destroyed'
+  | 'vault.lock_salt_made'
+  | 'vault.lock_key_set'
+  | 'vault.lock_key_removed'
+  | 'vault.lock_copy_added'
+  | 'vault.lock_copy_replaced'
+  | 'vault.lock_copy_removed'
+  | 'vault.recovery_copy_replaced'
   | 'account.fill_failed';
 
 type VaultErasableRecordKind = 'account.fill_failed';

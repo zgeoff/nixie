@@ -8,6 +8,7 @@ export const passkeyRows = new Collection({
   schema: z.object({
     authorizedBy: z.string().default('code'),
     credentialID: z.string().default(() => faker.string.alphanumeric(22)),
+    hasLockCopy: z.boolean().default(false),
     isSynced: z.boolean().default(false),
     label: z.string().default('Passkey'),
     lastUsedAt: z.date().nullable().default(null),

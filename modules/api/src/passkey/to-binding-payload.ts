@@ -46,6 +46,8 @@ export function toBindingPayload(binding: ChallengeFor): JSONObject {
       ...(binding.proposalID === undefined ? {} : { proposalID: binding.proposalID }),
       ...(binding.actionHash === undefined ? {} : { actionHash: binding.actionHash }),
       ...(binding.actionID === undefined ? {} : { actionID: binding.actionID }),
+      ...(binding.lockKey === undefined ? {} : { lockKey: binding.lockKey }),
+      ...(binding.recoveryKeyID === undefined ? {} : { recoveryKeyID: binding.recoveryKeyID }),
     };
   }
 

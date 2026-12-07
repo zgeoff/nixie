@@ -24,13 +24,13 @@
     "@heynixie/proposals": "workspace:*",
     "@heynixie/tools": "workspace:*",
     "@heynixie/wire": "workspace:*",
+    "@orpc/server": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@orpc/server": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }

@@ -25,6 +25,10 @@ export const mockPasskeyProcedures = {
         timeout: 300_000,
       },
       ...(options.input.for.kind === 'locked_answer' ? { prfSalt: 'bW9jay1zYWx0' } : {}),
+      ...(options.input.for.kind === 'locked_answer' &&
+      (options.input.for.op === 'set_up' || options.input.for.op === 'recovery_code')
+        ? { lock: { publicKey: null, copies: [] } }
+        : {}),
     };
   }),
 
@@ -97,6 +101,7 @@ export const mockPasskeyProcedures = {
           registeredAt: row.registeredAt,
           lastUsedAt: row.lastUsedAt,
           revokedAt: row.revokedAt,
+          hasLockCopy: row.hasLockCopy,
         })),
     };
   }),

@@ -11,6 +11,7 @@ import {
 import { removedSecretText } from '@heynixie/credentials';
 import { cardSecretSchema } from '../card/card-secret-schema';
 import type { VaultService } from '../vault-service';
+import { createLockKeyProcedures } from './create-lock-key-procedures';
 import { formatMonthlyBudget } from './format-monthly-budget';
 import { makeCardOffRefusal } from './make-card-off-refusal';
 import { readPRFAnswer } from './read-prf-answer';
@@ -503,6 +504,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       throw options.errors.UNAUTHORIZED();
     }),
+
+    ...createLockKeyProcedures(context, service),
 
     groups: {
       list: vault.groups.list.handler(async (options) => {

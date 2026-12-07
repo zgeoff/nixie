@@ -11,7 +11,11 @@ import { writeChatChannels } from '@heynixie/policy/place';
 import { makeFaultSafeDecisionPoint } from '@heynixie/policy/rules';
 import { buildRunSettings } from '@heynixie/sessions/runner';
 import { buildSpendFeatureProcedures } from '@heynixie/spend';
-import { buildVaultFeatureProcedures, makeVaultOffRevokeGuard } from '@heynixie/vault';
+import {
+  buildVaultFeatureProcedures,
+  makeVaultOffRevokeGuard,
+  readLockCopyHolders,
+} from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildModelKeysPort } from '../admin/build-model-keys-port';
 import { createServerCoding } from '../coding/create-server-coding';
@@ -140,7 +144,8 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           readNotebook: () => parts.find('notebook') ?? null,
           readConnections: () => parts.find('connections') ?? null,
           readVaultBinder: () => parts.find('vault')?.service.bind ?? null,
-          readVaultPRFSalt: () => parts.find('vault')?.service.readPRFSalt ?? null,
+          readVaultLock: () => parts.find('vault')?.service.lockReader ?? null,
+          readLockCopyHolders,
           readRevokeGuards: () => {
             const vault = parts.find('vault');
 

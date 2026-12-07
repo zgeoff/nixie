@@ -1,4 +1,4 @@
-import type { RevokeGuard } from '@heynixie/api';
+import type { RevokeGuard, VaultLockReader } from '@heynixie/api';
 import type { VaultWriteRequest } from '@heynixie/contract';
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
@@ -43,12 +43,16 @@ import { createOpenKeys } from './lock/create-open-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
 import { readHeldSecrets } from './lock/read-held-secrets';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
+import { readLockChallenge } from './lock/read-lock-challenge';
 import { readPRFSalt } from './lock/read-prf-salt';
 import { readWantedTap } from './lock/read-wanted-tap';
 import { writeEntryLock } from './lock/write-entry-lock';
 import { writeEntryUnlock } from './lock/write-entry-unlock';
 import { writeKeysDestroyed } from './lock/write-keys-destroyed';
 import { writeLockPasskeyAdd } from './lock/write-lock-passkey-add';
+import { writePasskeySetup } from './lock/write-passkey-setup';
+import { writeRecoveryCopy } from './lock/write-recovery-copy';
+import { writeVaultSalt } from './lock/write-vault-salt';
 import { sweepVaultKeys } from './seal/sweep-vault-keys';
 import { readEntryByAccount } from './store/read-entry-by-account';
 import { readEntryByID } from './store/read-entry-by-id';
@@ -112,6 +116,15 @@ export interface VaultService {
     request: Parameters<typeof writeLockPasskeyAdd>[1],
   ) => ReturnType<typeof writeLockPasskeyAdd>;
 
+  // stores a passkey's copy of the lock private key, with the public key and the recovery copy on
+  // the setup that makes the lock key pair, and replaces the recovery copy
+  readonly setUpPasskey: (
+    request: Parameters<typeof writePasskeySetup>[1],
+  ) => ReturnType<typeof writePasskeySetup>;
+  readonly replaceRecoveryCopy: (
+    request: Parameters<typeof writeRecoveryCopy>[1],
+  ) => ReturnType<typeof writeRecoveryCopy>;
+
   // the check of a call that reads a locked secret, which the server adds to the list of fresh-tap
   // checks; it holds the key a tap opened for one attempt of one action
   readonly freshTap: FreshTapCheck;
@@ -127,8 +140,9 @@ export interface VaultService {
   // commit, so a cancel, a lapse or a failed action leaves no key behind.
   readonly sweepTaps: () => Promise<void>;
 
-  // the PRF input of a check on an entry, which is the same for every passkey that holds a copy
-  readonly readPRFSalt: (account: string) => Promise<string>;
+  // What a passkey challenge returns for the vault: the PRF input of a check on an entry, which is
+  // the same for every passkey that holds a copy, and the lock key pair for a check on it
+  readonly lockReader: VaultLockReader;
 
   // keeps a passkey live while it holds the last copy of a locked entry, and removes its other copies
   readonly revokeGuard: RevokeGuard;
@@ -332,7 +346,13 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     lockEntry: (request) => writeEntryLock(context, request),
     unlockEntry: (request) => writeEntryUnlock(context, request),
     addLockPasskey: (request) => writeLockPasskeyAdd(context, request),
-    readPRFSalt: (account) => readPRFSalt(context, account),
+    setUpPasskey: (request) => writePasskeySetup(context, request),
+    replaceRecoveryCopy: (request) => writeRecoveryCopy(context, request),
+    lockReader: {
+      readEntrySalt: (account) => readPRFSalt(context, account),
+      writeVaultSalt: () => writeVaultSalt(context),
+      readLockChallenge: () => readLockChallenge(context),
+    },
     revokeGuard: makeRevokeGuard(context),
     readLastDestroyedSequence: () => readLastDestroyedSequence(context),
     addGroup: (request) => writeGroupAdd(context, request),

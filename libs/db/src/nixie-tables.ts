@@ -1130,6 +1130,7 @@ export interface NixieTables {
     readonly frame_origins: string;
     readonly currency: string | null;
     readonly budget: string | null;
+    readonly entry_key_id: string | null;
   };
   readonly vault_groups: {
     readonly group_id: string;
@@ -1141,6 +1142,16 @@ export interface NixieTables {
   readonly vault_key_marks: {
     readonly key_id: string;
     readonly marked_at: number;
+  };
+  readonly vault_lock: {
+    readonly id: number;
+    readonly salt: Uint8Array<ArrayBuffer>;
+    readonly public_key: Uint8Array<ArrayBuffer> | null;
+    readonly recovery_key_id: string | null;
+  };
+  readonly vault_lock_copies: {
+    readonly credential_id: string;
+    readonly key_id: string;
   };
   readonly wake_arrival_cleanup: {
     readonly arrived_seq: number;
