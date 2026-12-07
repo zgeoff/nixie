@@ -5,14 +5,14 @@ import { LockCopyError } from './lock-copy-error';
 import { LockSetupError } from './lock-setup-error';
 import { openLockCopy } from './open-lock-copy';
 import { openPasskeyCopy } from './open-passkey-copy';
-import { probeLockKeyPair } from './probe-lock-key-pair';
-import { wrapLockCopy } from './wrap-lock-copy';
+import { wrapPasskeyCopy } from './wrap-passkey-copy';
 
-// Where the lock private key comes from: a tap from a passkey that holds a copy, or the 32 bytes of
-// the recovery code
+// Where the lock private key comes from: a tap from a passkey that holds a copy, the 32 bytes of
+// the recovery code, or the PKCS8 bytes that the caller holds from a tap it asked for itself
 export type SetupSource =
   | { readonly kind: 'passkey' }
-  | { readonly kind: 'recovery_code'; readonly code: Uint8Array<ArrayBuffer> };
+  | { readonly kind: 'recovery_code'; readonly code: Uint8Array<ArrayBuffer> }
+  | { readonly kind: 'held'; readonly privateKey: Uint8Array<ArrayBuffer> };
 
 const binding = { kind: 'locked_answer', op: 'set_up' } as const;
 
@@ -24,7 +24,7 @@ export async function writePasskeySetup(
   credentialID: string,
   source: SetupSource,
 ): Promise<void> {
-  const held = source.kind === 'passkey' ? await openHolderCopy(client, credentialID) : null;
+  const held = await readHeldKey(client, credentialID, source);
 
   try {
     const started = await startAssertion(client, binding, [credentialID]);
@@ -52,32 +52,39 @@ export async function writePasskeySetup(
       throw new LockSetupError('no_lock_key');
     }
 
-    const output = new Uint8Array(32);
-
     try {
-      output.setFromBase64(started.prfOutput, { alphabet: 'base64url' });
+      const copy = await wrapPasskeyCopy(privateKey, {
+        credentialID: started.assertion.id,
+        prfOutput: started.prfOutput,
+        salt: started.prfSalt,
+        publicKey: lock.publicKey,
+      });
 
-      const key = await deriveWrapKey(output, started.prfSalt, 'copy');
-      const copy = await wrapLockCopy(privateKey, key, started.assertion.id);
-      const opened = await openLockCopy(copy, key, started.assertion.id);
-      const isPair = await probeLockKeyPair(opened ?? new Uint8Array(0), lock.publicKey);
-
-      const isSound = opened !== null && isPair;
-
-      opened?.fill(0);
-
-      if (!isSound) {
+      if (copy === null) {
         throw new LockSetupError('bad_wrap');
       }
 
       await client.vault.setUpPasskey({ passkey: started.assertion, copy });
     } finally {
-      output.fill(0);
       privateKey.fill(0);
     }
   } finally {
     held?.fill(0);
   }
+}
+
+function readHeldKey(
+  client: ContractClient,
+  credentialID: string,
+  source: SetupSource,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (source.kind === 'passkey') {
+    return openHolderCopy(client, credentialID);
+  }
+
+  const held = source.kind === 'held' ? source.privateKey : null;
+
+  return Promise.resolve(held);
 }
 
 // The first tap answers a challenge of its own, and its assertion goes to no call: the tap only

@@ -27,6 +27,7 @@ export const mockPasskeyProcedures = {
         timeout: 300_000,
       },
       ...(options.input.for.kind === 'locked_answer' ? buildMockLockFields(options.input.for) : {}),
+      ...(options.input.for.kind === 'register' ? buildMockRegisterFields() : {}),
     };
   }),
 
@@ -49,7 +50,10 @@ export const mockPasskeyProcedures = {
       throw options.errors.CODE_INVALID();
     }
 
+    const lockKey = vaultStore.lockKeys.all().at(0);
+
     return {
+      ...(lockKey === undefined ? {} : { prfSalt: lockKey.salt }),
       options: {
         rp: { id: rpId, name: 'nixie' },
         user: {
@@ -76,11 +80,20 @@ export const mockPasskeyProcedures = {
 
   register: passkeys.register.handler(async (options) => {
     const session = requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+    const input = options.input;
+
+    // the mock stores the copy that the web client wrapped and never opens it, as the server does
+    const copy = vaultStore.lockKeys.all().length === 0 ? undefined : input.copy;
 
     const created = await store.passkeyRows.create({
-      credentialID: options.input.response.id,
-      label: options.input.label ?? session.deviceName,
+      credentialID: input.response.id,
+      label: input.label ?? session.deviceName,
+      hasLockCopy: copy !== undefined,
     });
+
+    if (copy !== undefined) {
+      await vaultStore.lockCopies.create({ credentialID: input.response.id, wrapped: copy });
+    }
 
     return { passkeyID: created.passkeyID };
   }),
@@ -184,5 +197,25 @@ function buildMockLockFields(binding: LockedBinding) {
   return {
     prfSalt: lockKey.salt,
     lock: { publicKey: lockKey.publicKey, copies, entryKey: entry.sealedEntryKey },
+  };
+}
+
+// What a register challenge carries beside its options while the vault has a lock key pair: the
+// vault salt, the public key and the lock copies
+function buildMockRegisterFields() {
+  const lockKey = vaultStore.lockKeys.all().at(0);
+
+  if (lockKey === undefined) {
+    return {};
+  }
+
+  return {
+    prfSalt: lockKey.salt,
+    lock: {
+      publicKey: lockKey.publicKey,
+      copies: vaultStore.lockCopies
+        .all()
+        .map((copy) => ({ credentialID: copy.credentialID, wrapped: copy.wrapped })),
+    },
   };
 }

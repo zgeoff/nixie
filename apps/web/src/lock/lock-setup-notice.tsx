@@ -1,15 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useRef } from 'react';
-import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
-import { describeLockSetupError } from './describe-lock-setup-error';
 import type { LockCopyReason } from './lock-copy-error';
-import { LockSetupError } from './lock-setup-error';
-import { parseRecoveryCode } from './parse-recovery-code';
-import type { SetupSource } from './write-passkey-setup';
-import { writePasskeySetup } from './write-passkey-setup';
+import { LockSetupActions } from './lock-setup-actions';
 
 export interface LockSetupNoticeProps {
   // why the passkey that was tapped could not open the entry
@@ -29,16 +23,11 @@ const reasons: Readonly<Record<LockCopyReason, string>> = {
 };
 
 const frame = css({ display: 'flex', flexDirection: 'column', gap: '2' });
-const actions = css({ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '2' });
 
 // Says that the tapped passkey cannot open a locked entry, names the passkeys that can, and offers
 // to set the tapped one up: with a tap from a passkey that holds a copy, or with the recovery code.
 export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
   const nixie = useNixieClient();
-  const queryClient = useQueryClient();
-  const isHydrated = useIsHydrated();
-  const codeInput = useRef<HTMLInputElement>(null);
-  const typedCode = useRef<Uint8Array<ArrayBuffer> | null>(null);
 
   // the notice reads the list again each time it shows, because a list read earlier may miss a copy
   // that another session added since
@@ -56,100 +45,19 @@ export function LockSetupNotice(props: LockSetupNoticeProps): ReactNode {
           .map((passkey) => passkey.label)
       : null;
 
-  // The form hands the recovery code over as bytes in a ref when it is submitted, so the code sits
-  // in no state and no cache. The setup runs at once whatever the network, because one that waited
-  // for a connection would keep those bytes until it ran.
-  const setup = useMutation({
-    networkMode: 'always',
-    mutationFn: async (kind: SetupSource['kind']) => {
-      if (kind === 'passkey') {
-        await writePasskeySetup(nixie.client, props.credentialID, { kind });
-
-        return;
-      }
-
-      const code = typedCode.current;
-
-      typedCode.current = null;
-
-      if (code === null) {
-        throw new LockSetupError('bad_code');
-      }
-
-      try {
-        await writePasskeySetup(nixie.client, props.credentialID, { kind, code });
-      } finally {
-        code.fill(0);
-      }
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.passkeys.key() }),
-  });
-
   return (
     <div className={frame}>
       <p role="alert">
         {reasons[props.reason]} {describeHolders(holders, passkeys.isError || passkeys.isPaused)}
       </p>
-      {props.reason === 'no_prf' || setup.isSuccess ? null : (
-        <>
-          <p>
-            To open locked entries with the passkey you tapped, set it up. You tap a passkey that
-            holds a copy first, then the passkey to set up.
-          </p>
-          <div className={actions}>
-            <button
-              disabled={!isHydrated || setup.isPending || holders?.length === 0}
-              onClick={() => {
-                setup.mutate('passkey');
-              }}
-              type="button"
-            >
-              Set up with 2 taps
-            </button>
-          </div>
-          <form
-            aria-label="Set up with the recovery code"
-            className={actions}
-            onSubmit={(event) => {
-              event.preventDefault();
-
-              // the field is emptied as it is submitted, so the code shows no longer than you type it
-              const input = codeInput.current;
-
-              typedCode.current?.fill(0);
-              typedCode.current = parseRecoveryCode(input?.value ?? '');
-
-              if (input !== null) {
-                input.value = '';
-              }
-
-              setup.mutate('recovery_code');
-            }}
-          >
-            <label>
-              Recovery code{' '}
-              <input
-                autoCapitalize="characters"
-                autoComplete="off"
-                disabled={!isHydrated || setup.isPending}
-                name="recovery-code"
-                ref={codeInput}
-                spellCheck={false}
-                type="text"
-              />
-            </label>
-            <button disabled={!isHydrated || setup.isPending} type="submit">
-              Set up with the recovery code
-            </button>
-          </form>
-        </>
+      {props.reason === 'no_prf' ? null : (
+        <LockSetupActions
+          credentialID={props.credentialID}
+          done="That passkey now holds a copy of the vault lock key. Try again, and tap it."
+          hasNoHolder={holders?.length === 0}
+          intro="To open locked entries with the passkey you tapped, set it up. You tap a passkey that holds a copy first, then the passkey to set up."
+        />
       )}
-      {setup.isSuccess ? (
-        <p role="status">
-          That passkey now holds a copy of the vault lock key. Try again, and tap it.
-        </p>
-      ) : null}
-      {setup.isError ? <p role="alert">{describeLockSetupError(setup.error)}</p> : null}
     </div>
   );
 }
