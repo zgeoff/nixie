@@ -111,17 +111,15 @@ async function writeSavedCopy(
   const copy = attempt.request.input.copy;
   const reader = context.readVaultLock?.() ?? null;
 
-  if (
-    copy === undefined ||
-    reader === null ||
-    pending === undefined ||
-    !(await probeCopyWanted(context, reader, attempt.request, pending))
-  ) {
+  if (copy === undefined || reader === null || pending === undefined) {
     return null;
   }
 
+  // a check or a write that throws drops the copy, and the passkey is added without one
   try {
-    return { reader, keyID: await reader.writeCopyValue(copy) };
+    const isWanted = await probeCopyWanted(context, reader, attempt.request, pending);
+
+    return isWanted ? { reader, keyID: await reader.writeCopyValue(copy) } : null;
   } catch (error) {
     context.logger?.('passkeys.lock_copy_refused', { error: describeError(error) }, 'warn');
 

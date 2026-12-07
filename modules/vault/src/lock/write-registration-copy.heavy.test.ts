@@ -520,6 +520,31 @@ test('#register adds the passkey without a copy when the key store refuses the c
   });
 });
 
+test('#register adds the passkey without a copy when the check before the copy is saved fails', async () => {
+  const ctx = await setupTest();
+  const seeded = await ctx.createLock(ctx.first);
+  const added = await createTestAuthenticator();
+  const issued = await ctx.allow(ctx.first);
+  const keysBefore = await ctx.countKeys();
+  const copy = await seeded.lock.wrapCopy(seeded.wrapOf(added.credentialID));
+
+  spyOn(ctx.api.vault.lockReader, 'probeCopyAllowance').mockRejectedValue(
+    new Error('the key store did not answer'),
+  );
+
+  const registered = await ctx.register(issued, added, { copy });
+
+  expect({
+    registered,
+    copies: await ctx.listCopies(),
+    newKeys: (await ctx.countKeys()) - keysBefore,
+  }).toStrictEqual({
+    registered: { passkeyID: expect.any(String) },
+    copies: [true, false, false, false],
+    newKeys: ctx.labelKeys,
+  });
+});
+
 test('#register adds the passkey without a copy, and keeps no key of the failed write, when the copy cannot be named', async () => {
   const ctx = await setupTest();
   const seeded = await ctx.createLock(ctx.first);
