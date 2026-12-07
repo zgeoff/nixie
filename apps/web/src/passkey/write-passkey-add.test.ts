@@ -30,7 +30,7 @@ test('it adds the passkey once when the first send of its registration does not 
     passkeyID: expect.any(String),
     credentialID: 'stub-new-credential',
     isPRFMissing: false,
-    copy: 'not_needed',
+    copy: 'settled',
   });
 
   expect(ctx.readCredentialIDs()).toStrictEqual(['stub-new-credential']);

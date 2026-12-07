@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { useQueryClient } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { server } from '../mocks/server';
@@ -13,7 +14,25 @@ import { PasskeyList } from './passkey-list';
 async function setupTest() {
   await createDeviceSession();
 
-  return { user: userEvent.setup() };
+  return {
+    user: userEvent.setup(),
+
+    // reads the list of passkeys again on a click, as the page does once an add ends
+    ListReader: () => {
+      const queryClient = useQueryClient();
+
+      return (
+        <button
+          onClick={() => {
+            void queryClient.invalidateQueries();
+          }}
+          type="button"
+        >
+          Read the list again
+        </button>
+      );
+    },
+  };
 }
 
 test('it says that the new passkey holds no copy and offers the setup when the add gave none and the list cannot be read', async () => {
@@ -131,7 +150,7 @@ test('it says nothing about a new passkey with no copy while no passkey holds on
           passkeyID: added.passkeyID,
           credentialID: 'cred-phone',
           isPRFMissing: false,
-          copy: 'not_needed',
+          copy: 'settled',
         }}
       />
     </>,
@@ -168,31 +187,37 @@ test('it says that it could not check the copy and offers the setup when the add
   ]);
 });
 
-test('it says nothing when the list cannot be read and the tap after the add set the copy up', async () => {
-  await setupTest();
+test('it says that it could not check the copy when the list loaded before the add and its next read fails', async () => {
+  const ctx = await setupTest();
 
-  server.use(http.post('*/rpc/passkeys/list', () => HttpResponse.error()));
+  await store.passkeyRows.create({ credentialID: 'cred-desk', label: 'Desk', hasLockCopy: true });
 
-  // the list beside the notice reads the same passkeys, so its alert shows that the read failed
   const rendered = render(
     <>
+      <ctx.ListReader />
       <PasskeyList />
       <PasskeyCopyNotice
         added={{
           passkeyID: 'passkey-phone',
           credentialID: 'cred-phone',
           isPRFMissing: false,
-          copy: 'set_up',
+          copy: 'sent',
         }}
       />
     </>,
   );
 
-  await rendered.findByText('The passkeys did not load. Reload to try again.');
+  await rendered.findByRole('listitem', { name: 'Desk' });
 
-  expect(rendered.queryAllByRole('alert').map((alert) => alert.textContent)).toStrictEqual([
-    'The passkeys did not load. Reload to try again.',
-  ]);
+  server.use(http.post('*/rpc/passkeys/list', () => HttpResponse.error()));
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Read the list again' }));
+
+  const notice = await rendered.findByText(/could not check/u);
+
+  expect(notice.textContent).toBe(
+    'nixie could not check whether the new passkey holds a copy of the vault lock key. Without a copy, it cannot open a locked vault entry. Reload the page to see the list of passkeys, or set the new passkey up here.',
+  );
 });
 
 test('it says nothing about a new passkey that holds a copy', async () => {

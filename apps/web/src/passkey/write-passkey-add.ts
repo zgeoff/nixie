@@ -23,10 +23,10 @@ export interface AddedPasskey {
   // can never open a lock copy
   readonly isPRFMissing: boolean;
 
-  // What the add knows of the new passkey's lock copy: 'not_needed' while the vault has no lock key
-  // pair, 'missing' when the add neither sent a copy nor set one up, 'set_up' when the tap after
-  // the add stored one, and 'sent' when the registration carried one, which the server can drop.
-  readonly copy: 'not_needed' | 'missing' | 'set_up' | 'sent';
+  // What the add knows of the new passkey's lock copy: 'missing' when the vault has a lock key pair
+  // and the add gave the passkey no copy, 'sent' when the registration carried one, which the
+  // server can drop, and 'settled' when nothing is left to give or to check.
+  readonly copy: 'missing' | 'sent' | 'settled';
 }
 
 // Adds one passkey: a host code or a live passkey allows it, then the browser's prompt makes it.
@@ -185,12 +185,8 @@ interface CopyFacts {
 }
 
 function pickCopyState(facts: CopyFacts): AddedPasskey['copy'] {
-  if (!facts.hasLockKey) {
-    return 'not_needed';
-  }
-
-  if (facts.later === 'set_up') {
-    return 'set_up';
+  if (!facts.hasLockKey || facts.later === 'set_up') {
+    return 'settled';
   }
 
   return facts.isSent ? 'sent' : 'missing';
