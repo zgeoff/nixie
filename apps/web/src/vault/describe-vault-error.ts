@@ -12,6 +12,13 @@ const words: Readonly<Record<string, string>> = {
     'Your passkey returned no PRF output, so it cannot lock or open an entry. Nothing changed. Try another passkey.',
   PRF_MISMATCH: 'The PRF output did not come from the passkey that answered. Nothing changed.',
   NO_COPY: 'That passkey holds no copy of this entry, so nothing changed. Tap a passkey that does.',
+  KEY_MISMATCH:
+    'The key that your passkey opened does not open this entry, so nothing changed. Reload the page and try again.',
+  NO_LOCK_KEY: 'The vault has no lock key yet, so nothing changed.',
+  LOCK_KEY_EXISTS:
+    'The vault lock key changed while you were setting up, so nothing changed. Try again.',
+  LAST_COPY:
+    'That passkey holds the only copy of the vault lock key, so its copy was not replaced. Nothing changed.',
   ALREADY_LOCKED: 'This entry is locked already.',
   NOT_LOCKED: 'This entry is not locked.',
   ALREADY_COPY: 'That passkey opens this entry already. Tap a different passkey to add.',

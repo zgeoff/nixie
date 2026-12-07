@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { ForgetBackupLine } from '../components/forget-backup-line';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
+import { LockCopyError } from '../lock/lock-copy-error';
+import { LockSetupNotice } from '../lock/lock-setup-notice';
 import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { writeAfterPasskey } from '../place/write-after-passkey';
 import { css } from '../styled-system/css';
@@ -96,8 +98,8 @@ function EntryRow(props: EntryRowProps): ReactNode {
     },
   });
 
-  // A lock and an unlock each take one tap, and the PRF output of that tap goes out with the request
-  // and is dropped when it returns.
+  // A lock and an unlock each take one tap. What the tap opened goes out with the request and is
+  // dropped when it returns.
   const lock = useMutation({
     mutationFn: async () => {
       const tap = await askLockedPasskey(nixie.client, {
@@ -174,7 +176,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
         ...(password === '' ? {} : { secret: { password } }),
       };
 
-      // a new password on a locked entry takes a tap that returns the PRF output of a passkey with a copy
+      // a new password on a locked entry takes a tap from a passkey that opens the entry
       if (entry.isLocked && password !== '') {
         const tap = await askLockedPasskey(nixie.client, {
           kind: 'locked_answer',
@@ -332,7 +334,10 @@ function EntryRow(props: EntryRowProps): ReactNode {
         </form>
       )}
       {isCard && !isForgotten ? <VaultCardBudgetForm entry={entry} /> : null}
-      {error === null ? null : <p role="alert">{describeVaultError(error)}</p>}
+      {error === null || error instanceof LockCopyError ? null : (
+        <p role="alert">{describeVaultError(error)}</p>
+      )}
+      {error instanceof LockCopyError ? <LockSetupNotice reason={error.reason} /> : null}
     </li>
   );
 }

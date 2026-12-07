@@ -3,6 +3,8 @@ import { ORPCError } from '@orpc/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { z } from 'zod';
+import type { LockCopyReason } from '../lock/lock-copy-error';
+import { LockCopyError } from '../lock/lock-copy-error';
 import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { writeWithPasskey } from '../passkey/write-with-passkey';
 import { useNixieClient } from '../utils/use-nixie-client';
@@ -26,7 +28,10 @@ export type ApprovalOutcome =
   | { readonly status: 'no_passkey' }
 
   // the passkey prompt was cancelled or the check failed, so nothing changed
-  | { readonly status: 'passkey_failed' };
+  | { readonly status: 'passkey_failed' }
+
+  // the tapped passkey cannot open the vault's lock private key, so no answer was sent
+  | { readonly status: 'lock_copy'; readonly reason: LockCopyReason };
 
 export interface ApprovalAnswerer {
   readonly send: (input: ApprovalAnswerInput) => void;
@@ -42,8 +47,8 @@ export interface ApprovalAnswerOptions {
   // the choices of the row that take a passkey, which the answer asks for before it sends one
   readonly passkeyChoices: readonly ApprovalAnswerInput['choice'][];
 
-  // true when approving the row reads a secret that only a fresh tap opens, so the answer asks the
-  // passkey for its PRF output too and no window covers it
+  // true when approving the row reads a secret that only a fresh tap opens, so the answer sends what
+  // the tap opened too and no window covers it
   readonly isFreshTap?: boolean;
 }
 
@@ -79,12 +84,13 @@ export function useApprovalAnswer(options: ApprovalAnswerOptions): ApprovalAnswe
             actionHash: input.actionHash,
           });
 
-          // the PRF output lives in this call alone and is not kept after the request returns
+          // what the tap opened lives in this call alone and is not kept after the request returns
           const result = await client.approvals.answerProposal({
             ...input,
             clientActionID,
             passkey: tap.passkey,
             ...(tap.prf === undefined ? {} : { prf: tap.prf }),
+            ...(tap.entryKey === undefined ? {} : { entryKey: tap.entryKey }),
           });
 
           return { status: 'answered', result };
@@ -140,6 +146,10 @@ export function useApprovalAnswer(options: ApprovalAnswerOptions): ApprovalAnswe
 const refusalSchema = z.object({ reason: z.string() });
 
 function toRefusal(error: unknown): ApprovalOutcome | null {
+  if (error instanceof LockCopyError) {
+    return { status: 'lock_copy', reason: error.reason };
+  }
+
   // the browser rejects with a DOMException when the person cancels the passkey prompt
   if (error instanceof Error && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
     return { status: 'passkey_failed' };
@@ -149,7 +159,12 @@ function toRefusal(error: unknown): ApprovalOutcome | null {
     return null;
   }
 
-  if (error.code === 'NO_PRF' || error.code === 'PRF_MISMATCH' || error.code === 'NO_COPY') {
+  if (
+    error.code === 'NO_PRF' ||
+    error.code === 'PRF_MISMATCH' ||
+    error.code === 'NO_COPY' ||
+    error.code === 'KEY_MISMATCH'
+  ) {
     return { status: 'passkey_failed' };
   }
 

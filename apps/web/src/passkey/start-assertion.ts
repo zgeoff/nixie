@@ -1,9 +1,11 @@
-import type { ContractClient, ContractInputs } from '@heynixie/contract';
+import type { ContractClient, ContractInputs, ContractOutputs } from '@heynixie/contract';
 import { base64URLStringToBuffer, startAuthentication } from '@simplewebauthn/browser';
 
 type ChallengeFor = ContractInputs['passkeys']['challenge']['for'];
 
 type Assertion = NonNullable<ContractInputs['approvals']['answerProposal']['passkey']>;
+
+type Challenge = ContractOutputs['passkeys']['challenge'];
 
 export interface StartedAssertion {
   readonly assertion: Assertion;
@@ -11,6 +13,12 @@ export interface StartedAssertion {
   // the PRF output of this assertion as base64url, for a check that carries a PRF salt; undefined
   // when the passkey returned none
   readonly prfOutput: string | undefined;
+
+  // the salt that the PRF output was asked on
+  readonly prfSalt: Challenge['prfSalt'];
+
+  // what the challenge carried of the vault's lock key pair, all of it ciphertext or public
+  readonly lock: Challenge['lock'];
 }
 
 // Asks the browser for one assertion on the check. A check that comes with a PRF salt also asks for
@@ -59,6 +67,8 @@ export async function startAssertion(
         : { authenticatorAttachment: response.authenticatorAttachment }),
     },
     prfOutput: first === undefined ? undefined : toBase64URL(first),
+    prfSalt: salt,
+    lock: challenge.lock,
   };
 }
 

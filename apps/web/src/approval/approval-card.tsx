@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { LockSetupNotice } from '../lock/lock-setup-notice';
 import type { RuleDraft } from '../rule/rule-draft';
 import { toRuleDraft } from '../rule/rule-draft';
 import { RuleSentence } from '../rule/rule-sentence';
@@ -333,6 +334,10 @@ function OutcomeLine(props: OutcomeLineProps): ReactNode {
         nixie passkey-code on the host for a one-time code.
       </p>
     );
+  }
+
+  if (outcome?.status === 'lock_copy') {
+    return <LockSetupNotice reason={outcome.reason} />;
   }
 
   if (outcome?.status === 'passkey_failed') {

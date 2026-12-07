@@ -13,6 +13,11 @@ const entries = new Collection({
     group: z.string(),
     isLocked: z.boolean().default(false),
 
+    // the entry key sealed to the lock public key, for an entry that any passkey with a lock copy
+    // opens, and the same key in the clear, which the mock checks an answer against
+    sealedEntryKey: z.string().nullable().default(null),
+    entryKey: z.string().nullable().default(null),
+
     // the passkeys that hold a copy of the entry's secret key, while it is locked
     copies: z.number().default(1),
     isAssistantOwned: z.boolean().default(false),
@@ -46,13 +51,36 @@ const backups = new Collection({
   }),
 });
 
+// The vault's lock key pair, in at most one row: the public key, the vault salt and the private key
+// as the web client wrapped it under the recovery code. The mock never holds the private key.
+const lockKeys = new Collection({
+  schema: z.object({ publicKey: z.string(), salt: z.string(), recoveryCopy: z.string() }),
+});
+
+// The lock private key as the web client wrapped it for one passkey
+const lockCopies = new Collection({
+  schema: z.object({ credentialID: z.string(), wrapped: z.string() }),
+});
+
+// The entry that an approval or a held action opens, by its proposal ID or its action ID, so a
+// challenge for its answer carries what opens that entry
+const lockedChecks = new Collection({
+  schema: z.object({ target: z.string(), account: z.string() }),
+});
+
 export const vaultStore = {
   entries,
   groups,
   backups,
+  lockKeys,
+  lockCopies,
+  lockedChecks,
   reset: (): void => {
+    lockedChecks.clear();
     entries.clear();
     groups.clear();
     backups.clear();
+    lockKeys.clear();
+    lockCopies.clear();
   },
 };

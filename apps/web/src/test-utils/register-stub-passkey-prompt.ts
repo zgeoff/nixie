@@ -6,8 +6,11 @@ export interface StubPasskeyPrompt {
 }
 
 // happy-dom has no authenticator. The stub answers each request for an assertion with one tap that
-// the person approved, so a test walks the page through a passkey prompt.
-export function registerStubPasskeyPrompt(): StubPasskeyPrompt {
+// the person approved, so a test walks the page through a passkey prompt. Given credential IDs, each
+// tap comes from the next one, and every tap past the list from the last.
+export function registerStubPasskeyPrompt(
+  credentialIDs: readonly [string, ...string[]] = ['stub-credential'],
+): StubPasskeyPrompt {
   const originalConstructor = Reflect.get(globalThis, 'PublicKeyCredential');
   const originalDescriptor = Object.getOwnPropertyDescriptor(navigator, 'credentials');
   const taps = { count: 0 };
@@ -18,9 +21,11 @@ export function registerStubPasskeyPrompt(): StubPasskeyPrompt {
     configurable: true,
     value: {
       get: (options: CredentialRequestOptions) => {
+        const id = credentialIDs[taps.count] ?? credentialIDs.at(-1) ?? credentialIDs[0];
+
         taps.count += 1;
 
-        return Promise.resolve(buildStubCredential(options));
+        return Promise.resolve(buildStubCredential(options, id, credentialIDs.indexOf(id)));
       },
     },
   });
@@ -38,12 +43,16 @@ export function registerStubPasskeyPrompt(): StubPasskeyPrompt {
   return { taps: () => taps.count };
 }
 
-// A request that carries a PRF input gets a PRF output back, as a passkey that supports it does
-function buildStubCredential(options: CredentialRequestOptions) {
+const firstOutputByte = 7;
+
+// A request that carries a PRF input gets a PRF output back, as a passkey that supports it does.
+// The output is 32 bytes of 7 for the first credential ID listed, of 8 for the next, and so on, so
+// a credential returns the same output on each tap.
+function buildStubCredential(options: CredentialRequestOptions, id: string, index: number) {
   const bytes = new TextEncoder().encode('tap');
 
   return {
-    id: 'stub-credential',
+    id,
     rawId: bytes.buffer,
     type: 'public-key',
     authenticatorAttachment: 'platform',
@@ -55,6 +64,10 @@ function buildStubCredential(options: CredentialRequestOptions) {
     getClientExtensionResults: () =>
       options.publicKey?.extensions?.prf?.eval === undefined
         ? {}
-        : { prf: { results: { first: new Uint8Array(32).fill(7).buffer } } },
+        : {
+            prf: {
+              results: { first: new Uint8Array(32).fill(firstOutputByte + index).buffer },
+            },
+          },
   };
 }

@@ -4,11 +4,13 @@ import { HttpResponse, http } from 'msw';
 import { z } from 'zod';
 import { server } from '../mocks/server';
 import { store } from '../mocks/store';
+import { vaultStore } from '../mocks/vault-store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { registerStubIntersectionObserver } from '../test-utils/register-stub-intersection-observer';
 import { registerStubPasskeyPrompt } from '../test-utils/register-stub-passkey-prompt';
 import { render } from '../test-utils/render';
+import { seedSealedCheck } from '../test-utils/seed-sealed-check';
 import type { ApprovalRead } from '../types';
 import { ApprovalCard } from './approval-card';
 
@@ -454,5 +456,65 @@ test('it asks the passkey for its PRF output on a fresh-tap row, sends it with t
       },
     ],
     alwaysAllow: null,
+  });
+});
+
+test('it sends the entry key that the tap opened, and no PRF output, on a fresh-tap row for an entry sealed to the lock public key', async () => {
+  const ctx = setupTest();
+  const prompt = registerStubPasskeyPrompt();
+
+  await createDeviceSession();
+  await seedSealedCheck({ target: 'proposal-1', holderID: 'stub-credential' });
+
+  ctx.show({
+    choices: ['approve', 'defer', 'decline'],
+    passkeyChoices: ['approve'],
+    isFreshTap: true,
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  await waitFor(() => {
+    expect(ctx.answers).toHaveLength(1);
+  });
+
+  expect({ taps: prompt.taps(), answer: ctx.answers }).toStrictEqual({
+    taps: 1,
+    answer: [
+      {
+        json: {
+          proposalID: 'proposal-1',
+          actionHash: 'sha256:action',
+          choice: 'approve',
+          clientActionID: expect.any(String),
+          passkey: expect.objectContaining({ id: 'stub-credential' }),
+          entryKey: vaultStore.entries.all().at(0)?.entryKey ?? 'no entry key',
+        },
+      },
+    ],
+  });
+});
+
+test('it sends no answer and offers a setup when the passkey tapped on a fresh-tap row holds no lock copy', async () => {
+  const ctx = setupTest();
+
+  registerStubPasskeyPrompt();
+
+  await createDeviceSession();
+  await seedSealedCheck({ target: 'proposal-1', holderID: 'cred-desk' });
+
+  ctx.show({
+    choices: ['approve', 'defer', 'decline'],
+    passkeyChoices: ['approve'],
+    isFreshTap: true,
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  const setup = await screen.findByRole('button', { name: 'Set up with 2 taps' });
+
+  expect({ setup: setup.textContent, answers: ctx.answers }).toStrictEqual({
+    setup: 'Set up with 2 taps',
+    answers: [],
   });
 });

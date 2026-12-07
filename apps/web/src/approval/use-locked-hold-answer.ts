@@ -1,6 +1,8 @@
 import { ORPCError } from '@orpc/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
+import type { LockCopyReason } from '../lock/lock-copy-error';
+import { LockCopyError } from '../lock/lock-copy-error';
 import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { useNixieClient } from '../utils/use-nixie-client';
 
@@ -9,7 +11,10 @@ export type LockedHoldResult =
   | { readonly status: 'refused' }
 
   // the passkey prompt was cancelled or its check failed, so nothing changed
-  | { readonly status: 'passkey_failed' };
+  | { readonly status: 'passkey_failed' }
+
+  // the tapped passkey cannot open the vault's lock private key, so no answer was sent
+  | { readonly status: 'lock_copy'; readonly reason: LockCopyReason };
 
 export interface LockedHoldAnswerer {
   readonly send: () => void;
@@ -21,8 +26,8 @@ export interface LockedHoldAnswerOptions {
   readonly onResult: (result: LockedHoldResult) => void;
 }
 
-// Gives the fresh tap that an approved action waits for. The PRF output lives in the one request
-// and is not kept after it returns.
+// Gives the fresh tap that an approved action waits for. What the tap opened lives in the one
+// request and is not kept after it returns.
 export function useLockedHoldAnswer(options: LockedHoldAnswerOptions): LockedHoldAnswerer {
   const client = useNixieClient().client;
   const clientActionID = useRef<string | null>(null);
@@ -43,6 +48,7 @@ export function useLockedHoldAnswer(options: LockedHoldAnswerOptions): LockedHol
           clientActionID: clientActionID.current,
           passkey: tap.passkey,
           ...(tap.prf === undefined ? {} : { prf: tap.prf }),
+          ...(tap.entryKey === undefined ? {} : { entryKey: tap.entryKey }),
         });
 
         return { status: 'resumed' };
@@ -68,9 +74,14 @@ const failureCodes = new Set([
   'NO_PRF',
   'PRF_MISMATCH',
   'NO_COPY',
+  'KEY_MISMATCH',
 ]);
 
 function toRefusal(error: unknown): LockedHoldResult {
+  if (error instanceof LockCopyError) {
+    return { status: 'lock_copy', reason: error.reason };
+  }
+
   // the browser rejects with a DOMException when the person cancels the passkey prompt
   if (error instanceof Error && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
     return { status: 'passkey_failed' };

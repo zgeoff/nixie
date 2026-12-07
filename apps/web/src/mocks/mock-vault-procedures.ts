@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { checkMockVaultPasskey } from './check-mock-vault-passkey';
 import { mockImplementer } from './mock-implementer';
+import { pickMockKeyRefusal } from './pick-mock-key-refusal';
 import { requireMockSession } from './require-mock-session';
 import { store } from './store';
 import { vaultStore } from './vault-store';
@@ -95,6 +96,10 @@ export const mockVaultProcedures = {
       throw options.errors.WRONG_KIND();
     }
 
+    if (entry.isLocked && input.secret !== undefined) {
+      throwKeyRefusal(pickMockKeyRefusal(entry, input), options.errors);
+    }
+
     await vaultStore.entries.update(entry, {
       data: (draft) => {
         draft.group = input.group ?? draft.group;
@@ -175,8 +180,8 @@ export const mockVaultProcedures = {
       throw options.errors.ACCOUNT_NOT_FOUND();
     }
 
-    if (entry.isLocked && input.prf === undefined) {
-      throw options.errors.NO_PRF();
+    if (entry.isLocked) {
+      throwKeyRefusal(pickMockKeyRefusal(entry, input), options.errors);
     }
 
     if (entry.kind === 'card' && entry.state !== 'forgotten') {
@@ -245,13 +250,13 @@ export const mockVaultProcedures = {
       throw options.errors.NOT_LOCKED();
     }
 
-    if (input.prf === undefined) {
-      throw options.errors.NO_PRF();
-    }
+    throwKeyRefusal(pickMockKeyRefusal(entry, input), options.errors);
 
     await vaultStore.entries.update(entry, {
       data: (draft) => {
         draft.isLocked = false;
+        draft.sealedEntryKey = null;
+        draft.entryKey = null;
       },
     });
 
@@ -292,17 +297,23 @@ export const mockVaultProcedures = {
     return {};
   }),
 
-  // The mock holds no lock key pair: a setup only marks the passkey that answered as holding a copy.
+  // The mock stores the copy that the web client wrapped and never opens it, as the server does
   setUpPasskey: vault.setUpPasskey.handler(async (options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
+    const credentialID = options.input.passkey.id;
+
     const row = store.passkeyRows.findFirst((query) =>
-      query.where({ credentialID: options.input.passkey.id, revokedAt: null }),
+      query.where({ credentialID, revokedAt: null }),
     );
 
     if (row === undefined) {
       throw options.errors.NO_PASSKEY();
     }
+
+    vaultStore.lockCopies.delete((query) => query.where({ credentialID }));
+
+    await vaultStore.lockCopies.create({ credentialID, wrapped: options.input.copy });
 
     await store.passkeyRows.update(row, {
       data: (draft) => {
@@ -440,6 +451,17 @@ function buildAccount(): string {
 
 function findEntry(account: string) {
   return vaultStore.entries.findFirst((query) => query.where({ account }));
+}
+
+interface KeyErrors {
+  readonly KEY_MISMATCH: () => Error;
+  readonly NO_PRF: () => Error;
+}
+
+function throwKeyRefusal(refusal: 'KEY_MISMATCH' | 'NO_PRF' | null, errors: KeyErrors): void {
+  if (refusal !== null) {
+    throw errors[refusal]();
+  }
 }
 
 function pickBackup(state: 'pending' | 'complete' | undefined) {
