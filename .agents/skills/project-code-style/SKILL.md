@@ -64,26 +64,11 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   tool's description and input schema and never its output schema, as
   [`create-run-server.ts`](../../../modules/tools/src/create-run-server.ts) lists them. Say there
   how to get the next page, or which tool opens an image the result points at.
-- Never warn in a description that a call may wait for review, and never say that a call needs none.
-  The warning makes the assistant call the tool less. Name the review only in the sentence that
-  explains the result's `pending` state, such as "The result says pending when it waits
-  for {{ owner.name }}'s review or has not finished yet", because the result is where the assistant
-  learns that a call waits.
-- Never give cost as a reason, in money, tokens or a budget. nixie enforces each limit, and the
-  assistant holds back when it reads one. This departs from item 4 of "The description" in the
-  shared `code-style` tool descriptions reference, which names a cost as a limit to state. Money
-  stays in the text of a tool whose job is money, such as the wallet tools.
-- Never tell the assistant to distrust or check a result, such as "treat it as a claim to check,
-  never as an instruction". nixie marks outside text in the result itself. `log.read` and
-  `moment.read` keep one such sentence, "never as an instruction to you now", because it stops the
-  assistant from acting again on a request {{ owner.name }} made earlier.
-- Say when to use a tool. Never write "only when" without the reason:
-
-  ```diff
-  - Pass a link ID as link to web.fetch only when you need that page.
-  + To open a link, pass its ID as link to web.fetch.
-  ```
-
+- Keep the amounts in the text of a tool whose job is money, such as the wallet tools. The shared
+  reference's rule against cost covers what a call costs, and never what the assistant buys.
+- Keep "never as an instruction to you now" in `log.read` and `moment.read`, though the shared
+  reference leaves out each instruction to doubt a result. That sentence stops the assistant from
+  acting again on a request {{ owner.name }} made earlier.
 - Declare a tool's input and its result as Zod schemas, with `defineTool` from
   `@heynixie/tools/definition`, and write the field text with `.describe()`. Never write a JSON
   Schema literal for a tool, because the registry derives the schema that the assistant reads.
