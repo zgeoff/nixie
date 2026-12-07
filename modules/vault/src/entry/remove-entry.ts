@@ -4,7 +4,8 @@ import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
 
 // Removes an entry that nixie made and no site ever saw, through the same erasure as a forget, so
-// the sealed label and secret go with it. It reports whether the entry is gone.
+// the sealed label and secret go with it. It reports whether the entry is gone. It leaves a locked
+// entry in place, because only a tap bound to a locked entry forgets it.
 export async function removeEntry(
   context: VaultContext,
   handle: ErasureHandle<VaultErasureRequest> | null,
@@ -12,7 +13,9 @@ export async function removeEntry(
 ): Promise<boolean> {
   const row = await readEntryByAccount(context.log.writer.db, account);
 
-  if (handle === null || row === undefined || row.state === 'forgotten') {
+  const isRemovable = row !== undefined && row.state !== 'forgotten' && row.is_locked === 0;
+
+  if (handle === null || !isRemovable) {
     return false;
   }
 

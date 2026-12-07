@@ -11,8 +11,9 @@ import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
 import { buildSecretContext } from './build-secret-context';
 import { encryptText } from './encrypt-text';
-import { readLiveLockCopies } from './read-live-lock-copies';
 import { readVaultLock } from './read-vault-lock';
+import { readWrappedLockCopies } from './read-wrapped-lock-copies';
+import { sealEntryKey } from './seal-entry-key';
 import { writeKeysDestroyed } from './write-keys-destroyed';
 
 export interface EntrySealRequest {
@@ -112,22 +113,6 @@ export async function writeEntrySeal(
   };
 }
 
-// The entry key's raw bytes under RSA-OAEP with SHA-256 and no label, as base64url
-async function sealEntryKey(entryKey: CryptoKey, publicKey: string): Promise<string> {
-  const sealer = await crypto.subtle.importKey(
-    'spki',
-    Uint8Array.fromBase64(publicKey, { alphabet: 'base64url' }),
-    { name: 'RSA-OAEP', hash: 'SHA-256' },
-    false,
-    ['encrypt'],
-  );
-
-  const raw = await crypto.subtle.exportKey('raw', entryKey);
-  const sealed = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, sealer, raw);
-
-  return new Uint8Array(sealed).toBase64({ alphabet: 'base64url', omitPadding: true });
-}
-
 interface SealKeys {
   readonly secretKeyID: string;
   readonly entryKeyID: string;
@@ -149,9 +134,10 @@ function commitSeal(
       return { kind: 'refused' };
     }
 
-    // an entry sealed to a key pair with no live copy, or to one since replaced, would never open
+    // an entry sealed to a key pair with no copy that opens, or to one since replaced, would never
+    // open
     const lock = await readVaultLock(tx);
-    const copies = await readLiveLockCopies(tx);
+    const copies = await readWrappedLockCopies(context, tx);
 
     if (lock === null || lock.lockKey === null || copies.length === 0) {
       return { kind: 'no_lock_key' };

@@ -1,8 +1,8 @@
 import type { VaultContext, VaultTables } from '../types';
 
 // The PRF input for an entry's checks: the salt that its wrappers hold, or, for an entry with none,
-// the keyed salt that its lock will store. The salt is public, and a key makes it unguessable from
-// the account alone.
+// a keyed salt that nothing stores. The salt is public, and a key makes it unguessable from the
+// account alone.
 export async function readPRFSalt(context: VaultContext, account: string): Promise<string> {
   const stored = await context.log.writer.db
     .$extendTables<VaultTables>()

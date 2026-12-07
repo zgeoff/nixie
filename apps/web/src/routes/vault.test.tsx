@@ -1,11 +1,17 @@
 import { expect, test } from 'bun:test';
+import { network } from '@heynixie/mock-server';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { deriveWrapKey } from '../lock/derive-wrap-key';
+import { openLockCopy } from '../lock/open-lock-copy';
+import { parseRecoveryCode } from '../lock/parse-recovery-code';
 import { store } from '../mocks/store';
 import { vaultStore } from '../mocks/vault-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { registerStubPasskeyPrompt } from '../test-utils/register-stub-passkey-prompt';
 import { renderRoute } from '../test-utils/render-route';
+import { seedMockLock } from '../test-utils/seed-mock-lock';
 
 async function setupTest() {
   await createDeviceSession();
@@ -418,12 +424,23 @@ test('it adds a group, makes it the default and removes the old default', async 
   });
 });
 
-test('it locks an entry with one tap, marks it locked and shows the backup state of the lock', async () => {
+test('it locks an entry with no tap once the vault has a lock key, marks it locked and shows the backup state of the lock', async () => {
   const ctx = await setupTest();
 
   const prompt = registerStubPasskeyPrompt();
 
-  await ctx.openPasskeyWindow();
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await seedMockLock({
+    salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+    holders: [
+      {
+        credentialID: 'stub-credential',
+        prfOutput: new Uint8Array(32).fill(7).toBase64({ alphabet: 'base64url' }),
+      },
+    ],
+    recoveryCode: new Uint8Array(32).fill(4),
+  });
 
   await vaultStore.entries.create({
     account: 'acct-1',
@@ -452,14 +469,383 @@ test('it locks an entry with one tap, marks it locked and shows the backup state
   expect({
     mark: row.textContent,
     taps: prompt.taps(),
+    code: within(row).queryByLabelText('Recovery code'),
     isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
     backup: backup.textContent,
   }).toStrictEqual({
     mark: expect.toInclude('Locked'),
-    taps: 1,
+    taps: 0,
+    code: null,
     isLocked: [true],
     backup: expect.toInclude('Key backups: pending'),
   });
+});
+
+test('it asks one tap at the first lock in a vault, locks the entry, and shows a recovery code that opens the stored recovery copy', async () => {
+  const ctx = await setupTest();
+
+  const prompt = registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+
+  const shown = await rendered.findByLabelText('Recovery code', { selector: 'output' });
+
+  await rendered.findByRole('button', { name: 'Unlock' });
+
+  const lockKey = vaultStore.lockKeys.all().at(0);
+  const code = parseRecoveryCode(shown.textContent);
+
+  const key = await deriveWrapKey(code ?? new Uint8Array(32), lockKey?.salt ?? '', 'recovery');
+  const opened = await openLockCopy(lockKey?.recoveryCopy ?? '', key, 'recovery');
+
+  expect({
+    text: shown.textContent,
+    opensRecoveryCopy: opened !== null,
+    taps: prompt.taps(),
+    isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+    holders: vaultStore.lockCopies.all().map((copy) => copy.credentialID),
+  }).toStrictEqual({
+    text: expect.stringMatching(/^(?:[A-Z2-7]{4} ){12}[A-Z2-7]{4}$/u),
+    opensRecoveryCopy: true,
+    taps: 1,
+    isLocked: [true],
+    holders: ['stub-credential'],
+  });
+});
+
+test('it shows the recovery code of the first lock once, and drops it when you say you saved it', async () => {
+  const ctx = await setupTest();
+
+  registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+  await rendered.findByLabelText('Recovery code', { selector: 'output' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'I saved the recovery code' }));
+
+  expect(rendered.queryByLabelText('Recovery code')).toBeNull();
+});
+
+test('it shows no recovery code, and says to make a new one, when the vault holds another recovery copy than the one it sent', async () => {
+  const ctx = await setupTest();
+
+  registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  // the setup answers as stored, and the vault then holds a recovery copy that another setup made
+  network.use(
+    http.post('https://nixie.test/rpc/vault/setUpPasskey', async () => {
+      await vaultStore.lockKeys.create({
+        publicKey: 'A'.repeat(80),
+        salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+        recoveryCopy: 'B'.repeat(80),
+      });
+
+      return HttpResponse.json({ json: {}, meta: [] });
+    }),
+  );
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    alert: alert.textContent,
+    code: rendered.queryByLabelText('Recovery code'),
+    isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+  }).toStrictEqual({
+    alert:
+      'This page could not confirm that the vault kept the recovery code it made, so it shows you none. Make a new recovery code on the Passkeys page.',
+    code: null,
+    isLocked: [false],
+  });
+});
+
+test('it shows no recovery code, and says to make a new one, when the read that confirms the stored recovery copy fails', async () => {
+  const ctx = await setupTest();
+
+  registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  // the setup answers as stored, and every challenge that the page asks for after it is lost
+  network.use(
+    http.post('https://nixie.test/rpc/vault/setUpPasskey', () => {
+      network.use(
+        http.post('https://nixie.test/rpc/passkeys/challenge', () => HttpResponse.error()),
+      );
+
+      return HttpResponse.json({ json: {}, meta: [] });
+    }),
+  );
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    alert: alert.textContent,
+    code: rendered.queryByLabelText('Recovery code'),
+    isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+  }).toStrictEqual({
+    alert:
+      'This page could not confirm that the vault kept the recovery code it made, so it shows you none. Make a new recovery code on the Passkeys page.',
+    code: null,
+    isLocked: [false],
+  });
+});
+
+test('it shows no recovery code, and says what to do, when the vault stores the first setup and its reply is lost', async () => {
+  const ctx = await setupTest();
+
+  registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  // the vault stores the setup, as the request it passes on shows, and the reply never arrives
+  network.use(
+    http.post(
+      'https://nixie.test/rpc/vault/setUpPasskey',
+      async (info) => {
+        await fetch(info.request.clone());
+
+        return HttpResponse.error();
+      },
+      { once: true },
+    ),
+  );
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    alert: alert.textContent,
+    code: rendered.queryByLabelText('Recovery code'),
+    storedSetups: vaultStore.lockKeys.all().length,
+    isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+  }).toStrictEqual({
+    alert:
+      'The vault did not answer, so this page cannot tell whether it kept the new lock key, and it shows you no recovery code. Click Lock again. If the entry then locks and no recovery code shows, make a new one on the Passkeys page.',
+    code: null,
+    storedSetups: 1,
+    isLocked: [false],
+  });
+});
+
+test('it asks for no tap and shows no recovery code at a lock that finds the lock key another tab made in the meantime', async () => {
+  const ctx = await setupTest();
+
+  const prompt = registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  // the first lock finds no lock key, and the vault gets one before the page asks for a challenge
+  network.use(
+    http.post(
+      'https://nixie.test/rpc/vault/lock',
+      async () => {
+        await seedMockLock({
+          salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+          holders: [
+            {
+              credentialID: 'stub-credential',
+              prfOutput: new Uint8Array(32).fill(7).toBase64({ alphabet: 'base64url' }),
+            },
+          ],
+          recoveryCode: new Uint8Array(32).fill(4),
+        });
+
+        return HttpResponse.json(
+          {
+            json: { defined: true, code: 'NO_LOCK_KEY', status: 409, message: 'no lock key' },
+            meta: [],
+          },
+          { status: 409 },
+        );
+      },
+      { once: true },
+    ),
+  );
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+  await rendered.findByRole('button', { name: 'Unlock' });
+
+  expect({
+    taps: prompt.taps(),
+    code: rendered.queryByLabelText('Recovery code'),
+    isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+  }).toStrictEqual({ taps: 0, code: null, isLocked: [true] });
+});
+
+test('it asks the tap of the first lock on the one challenge it read, and reads no other challenge before the tap', async () => {
+  const ctx = await setupTest();
+
+  const prompt = registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  // how many taps the page had asked for when it read each challenge; the mock vault answers each
+  const tapsAtChallenge: number[] = [];
+
+  network.use(
+    http.post('https://nixie.test/rpc/passkeys/challenge', () => {
+      tapsAtChallenge.push(prompt.taps());
+    }),
+  );
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+  await rendered.findByRole('button', { name: 'Unlock' });
+
+  // one challenge before the tap, and the read that confirms the stored recovery copy after it
+  expect(tapsAtChallenge).toStrictEqual([0, 1]);
+});
+
+test('it asks a tap to forget a locked entry while the passkey window is open', async () => {
+  const ctx = await setupTest();
+
+  const prompt = registerStubPasskeyPrompt();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-8',
+    isLocked: true,
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Confirm forget' }));
+  await rendered.findByRole('listitem', { name: 'Forgotten entry acct-1' });
+
+  expect(prompt.taps()).toBe(1);
 });
 
 test('it unlocks a locked entry and offers the lock again', async () => {
@@ -490,39 +876,6 @@ test('it unlocks a locked entry and offers the lock again', async () => {
   await rendered.findByRole('button', { name: 'Lock' });
 
   expect(vaultStore.entries.all().map((entry) => entry.isLocked)).toStrictEqual([false]);
-});
-
-test('it adds a passkey to a locked entry after two taps', async () => {
-  const ctx = await setupTest();
-
-  const prompt = registerStubPasskeyPrompt();
-
-  await ctx.openPasskeyWindow();
-
-  await vaultStore.entries.create({
-    account: 'acct-1',
-    label: 'Forum login',
-    group: 'forum',
-    origins: ['https://forum.example.org'],
-    password: 'pw-not-real-7',
-    isLocked: true,
-  });
-
-  const rendered = renderRoute('/vault');
-
-  const add = await rendered.findByRole('button', { name: 'Add a passkey to open this entry' });
-
-  await waitFor(() => {
-    expect(add).toBeEnabled();
-  });
-
-  await ctx.user.click(add);
-
-  await waitFor(() => {
-    expect(vaultStore.entries.all().map((entry) => entry.copies)).toStrictEqual([2]);
-  });
-
-  expect(prompt.taps()).toBe(2);
 });
 
 test('it shows the backup state that an earlier lock left when the page loads', async () => {

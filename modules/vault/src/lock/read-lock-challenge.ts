@@ -3,8 +3,8 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readSealedValue } from '../seal/read-sealed-value';
 import type { VaultContext } from '../types';
-import { readLiveLockCopies } from './read-live-lock-copies';
 import { readVaultLock } from './read-vault-lock';
+import { readWrappedLockCopies } from './read-wrapped-lock-copies';
 
 // What a challenge on the lock key pair returns and binds, as one state of the vault. A copy loses
 // its key store row only after the transaction that replaced or removed it, so the wrapped values
@@ -15,20 +15,10 @@ export function readLockChallenge(context: VaultContext): Promise<LockChallenge>
 
     invariant(lock !== null, 'the vault salt is written before a challenge reads the lock');
 
-    const copies: { credentialID: string; wrapped: string }[] = [];
-
-    for (const copy of await readLiveLockCopies(tx)) {
-      const wrapped = await readSealedValue(context.log, copy.key_id, 'lock_copy');
-
-      if (wrapped !== null) {
-        copies.push({ credentialID: copy.credential_id, wrapped });
-      }
-    }
-
     return {
       prfSalt: lock.salt,
       publicKey: lock.publicKey,
-      copies,
+      copies: [...(await readWrappedLockCopies(context, tx))],
       recoveryCopy:
         lock.recoveryKeyID === null
           ? null

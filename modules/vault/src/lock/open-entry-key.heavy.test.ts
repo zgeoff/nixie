@@ -8,10 +8,13 @@ import { createRouterClient } from '@orpc/server';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { removeKeyRows } from '../seal/remove-key-rows';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { SeededLockKey } from '../test-utils';
-import { seedLockKey, seedSealedEntry, startTestVault } from '../test-utils';
+import { seedLegacyEntry, seedLockKey, seedSealedEntry, startTestVault } from '../test-utils';
+import { readLiveLockCopies } from './read-live-lock-copies';
 import { readVaultLock } from './read-vault-lock';
+import { readWrappers } from './read-wrappers';
 
 type Client = ReturnType<typeof buildTestClient>;
 
@@ -130,10 +133,18 @@ async function setupTest() {
     },
 
     // the entry locked the way it was before the lock key pair, for the first passkey alone
-    lockLegacy: async () => {
-      const tapped = await tapLegacy(first, { kind: 'locked_answer', account, op: 'lock' });
+    lockLegacy: (holders: readonly Passkey[] = [first]) =>
+      seedLegacyEntry(
+        api.vault.context,
+        account,
+        holders.map((holder) => holder.authenticator.credentialID),
+      ),
+    readWrapperRows: async () => {
+      const row = await readEntryByAccount(api.writer.db, account);
 
-      await client.vault.lock({ account, ...tapped });
+      invariant(row !== undefined, 'the entry exists');
+
+      return readWrappers(api.writer.db, row.entry_id);
     },
     readRow: async () => {
       const row = await readEntryByAccount(api.writer.db, account);
@@ -400,7 +411,7 @@ test.each([
     'ACCOUNT_FORGOTTEN',
     'is forgotten',
     async (ctx: Awaited<ReturnType<typeof setupTest>>) => {
-      await ctx.api.vault.forgetEntry(ctx.account, () => Promise.resolve(true));
+      await ctx.api.vault.forgetEntry(ctx.account, () => Promise.resolve(true), true);
     },
   ],
 ] as const)(
@@ -466,26 +477,241 @@ test('#reveal checks the binding of the tap before the form of the key, and refu
   expect(refusal).toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
 });
 
-test.each(['lock', 'add_passkey'] as const)(
-  '#challenge returns the salt of the entry and nothing that opens its key for a %s on a sealed entry',
-  async (op) => {
-    const ctx = await setupTest();
+test('#challenge returns no salt and nothing that opens its key for a forget of a sealed entry', async () => {
+  const ctx = await setupTest();
 
-    await ctx.lockSealed();
+  await ctx.lockSealed();
 
-    const issued = await ctx.client.passkeys.challenge({
-      for: { kind: 'locked_answer', account: ctx.account, op },
-    });
+  const issued = await ctx.client.passkeys.challenge({
+    for: { kind: 'locked_answer', account: ctx.account, op: 'forget' },
+  });
 
-    const lock = await readVaultLock(ctx.api.writer.db);
+  expect({ hasLock: 'lock' in issued, hasSalt: 'prfSalt' in issued }).toStrictEqual({
+    hasLock: false,
+    hasSalt: false,
+  });
+});
 
-    expect({
-      hasLock: 'lock' in issued,
-      isVaultSalt: issued.prfSalt === lock?.salt,
-      hasSalt: typeof issued.prfSalt === 'string',
-    }).toStrictEqual({ hasLock: false, isVaultSalt: false, hasSalt: true });
-  },
-);
+test('#reveal seals an entry locked for its own passkeys to the lock public key once a passkey with a lock copy opened it', async () => {
+  const ctx = await setupTest();
+  const seeded = await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await ctx.lockLegacy([ctx.first, ctx.second]);
+
+  const before = await ctx.readRow();
+  const wrappers = await ctx.readWrapperRows();
+  const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.reveal);
+
+  await ctx.calls.reveal(legacyTap);
+
+  const row = await ctx.readRow();
+  const keyIDs = await ctx.readKeyIDs();
+  const key = await ctx.open(seeded, ctx.first, ctx.bindings.reveal);
+
+  expect({
+    isSealed: row.entry_key_id !== null,
+    isLocked: row.is_locked,
+    isSameSecretKey: row.secret_key_id === before.secret_key_id,
+    wrappers: await ctx.readWrapperRows(),
+    wrapperKeysHeld: wrappers.filter((wrapper) => keyIDs.includes(wrapper.key_id)),
+    revealed: await ctx.calls.reveal(key),
+  }).toStrictEqual({
+    isSealed: true,
+    isLocked: 1,
+    isSameSecretKey: true,
+    wrappers: [],
+    wrapperKeysHeld: [],
+    revealed: { password: ctx.password },
+  });
+});
+
+test('#reveal lets a second passkey with a lock copy open an entry that the first moved onto the lock key pair, though it held no wrapper', async () => {
+  const ctx = await setupTest();
+  const seeded = await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await seeded.addCopy(ctx.second.authenticator.credentialID);
+  await ctx.lockLegacy([ctx.first]);
+
+  const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.reveal);
+
+  await ctx.calls.reveal(legacyTap);
+
+  const key = await ctx.open(seeded, ctx.second, ctx.bindings.reveal);
+  const revealed = await ctx.calls.reveal(key);
+
+  expect(revealed).toStrictEqual({ password: ctx.password });
+});
+
+test('#reveal keeps the version of an entry it moves onto the lock key pair, so an approval that named it still matches', async () => {
+  const ctx = await setupTest();
+
+  await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await ctx.lockLegacy();
+
+  const before = await ctx.readRow();
+  const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.reveal);
+
+  await ctx.calls.reveal(legacyTap);
+
+  const row = await ctx.readRow();
+
+  expect({ isSealed: row.entry_key_id !== null, version: row.version }).toStrictEqual({
+    isSealed: true,
+    version: before.version,
+  });
+});
+
+test('#reveal leaves an entry locked for its own passkeys as it was when the passkey that opened it holds no lock copy', async () => {
+  const ctx = await setupTest();
+
+  await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await ctx.lockLegacy([ctx.second]);
+
+  const wrappers = await ctx.readWrapperRows();
+  const legacyTap = await ctx.tapLegacy(ctx.second, ctx.bindings.reveal);
+  const revealed = await ctx.calls.reveal(legacyTap);
+  const row = await ctx.readRow();
+
+  expect({
+    revealed,
+    entryKeyID: row.entry_key_id,
+    wrappers: await ctx.readWrapperRows(),
+  }).toStrictEqual({
+    revealed: { password: ctx.password },
+    entryKeyID: null,
+    wrappers,
+  });
+});
+
+test('#reveal leaves an entry locked for its own passkeys as it was when the key store holds no copy for the passkey that opened it, as after a restore of older data', async () => {
+  const ctx = await setupTest();
+
+  await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await ctx.lockLegacy();
+
+  const copies = await readLiveLockCopies(ctx.api.writer.db);
+
+  await removeKeyRows(
+    ctx.api.vault.context,
+    copies.map((copy) => copy.key_id),
+  );
+
+  const wrappers = await ctx.readWrapperRows();
+  const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.reveal);
+  const revealed = await ctx.calls.reveal(legacyTap);
+  const row = await ctx.readRow();
+
+  expect({
+    revealed,
+    entryKeyID: row.entry_key_id,
+    wrappers: await ctx.readWrapperRows(),
+  }).toStrictEqual({
+    revealed: { password: ctx.password },
+    entryKeyID: null,
+    wrappers,
+  });
+});
+
+test('#update seals an entry locked for its own passkeys to the lock public key, and the entry key then reveals the new secret', async () => {
+  const ctx = await setupTest();
+  const seeded = await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await ctx.lockLegacy();
+
+  const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.update);
+
+  await ctx.calls.update(legacyTap);
+
+  const row = await ctx.readRow();
+  const key = await ctx.open(seeded, ctx.first, ctx.bindings.reveal);
+
+  expect({
+    isSealed: row.entry_key_id !== null,
+    wrappers: await ctx.readWrapperRows(),
+    revealed: await ctx.calls.reveal(key),
+  }).toStrictEqual({ isSealed: true, wrappers: [], revealed: { password: ctx.newPassword } });
+});
+
+test('#update saves the new secret, keeps every wrapper and leaves no key marked when the move onto the lock key pair fails, and the same passkey then reveals the new secret', async () => {
+  const ctx = await setupTest();
+
+  await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await ctx.lockLegacy();
+
+  const wrappers = await ctx.readWrapperRows();
+  const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.update);
+
+  // the move removes the entry's wrappers, so a refused delete fails the move inside its transaction
+  await sql`
+    create trigger refuse_wrapper_delete before delete on locked_wrappers
+    begin select raise(abort, 'the wrappers stay'); end
+  `.execute(ctx.api.writer.db);
+
+  await ctx.calls.update(legacyTap);
+
+  const row = await ctx.readRow();
+  const marks = await sql`select key_id from vault_key_marks`.execute(ctx.api.writer.db);
+  const revealTap = await ctx.tapLegacy(ctx.first, ctx.bindings.reveal);
+
+  expect({
+    entryKeyID: row.entry_key_id,
+    wrappers: await ctx.readWrapperRows(),
+    marks: marks.rows,
+    revealed: await ctx.calls.reveal(revealTap),
+  }).toStrictEqual({
+    entryKeyID: null,
+    wrappers,
+    marks: [],
+    revealed: { password: ctx.newPassword },
+  });
+});
+
+test('#unlock of an entry locked for its own passkeys moves nothing onto the lock key pair', async () => {
+  const ctx = await setupTest();
+
+  await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await ctx.lockLegacy();
+
+  const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.unlock);
+
+  await ctx.calls.unlock(legacyTap);
+
+  const row = await ctx.readRow();
+
+  expect({ isLocked: row.is_locked, entryKeyID: row.entry_key_id }).toStrictEqual({
+    isLocked: 0,
+    entryKeyID: null,
+  });
+});
+
+test('it leaves no key marked and writes the record that makes a backup due when an entry moves onto the lock key pair', async () => {
+  const ctx = await setupTest();
+
+  await seedLockKey(ctx.api.vault.context, ctx.first.authenticator.credentialID);
+
+  await ctx.lockLegacy();
+
+  const legacyTap = await ctx.tapLegacy(ctx.first, ctx.bindings.reveal);
+
+  await ctx.calls.reveal(legacyTap);
+
+  const marks = await sql`select key_id from vault_key_marks`.execute(ctx.api.writer.db);
+
+  const destroyed = await readRecords(ctx.api.context.log, {
+    afterSequence: 0,
+    kinds: ['vault.keys_destroyed'],
+  });
+
+  expect({
+    marks: marks.rows,
+    causes: destroyed.map((record) => record.record.payload['cause']),
+  }).toStrictEqual({ marks: [], causes: ['lock', 'copy_removed'] });
+});
 
 test.each([
   { title: 'a PRF output and no entry key', hasPRF: true, hasEntryKey: false },
@@ -650,7 +876,7 @@ test('#forget of a sealed entry destroys its sealed entry key and clears its nam
 
   const sealed = await ctx.readRow();
 
-  await ctx.api.vault.forgetEntry(ctx.account, () => Promise.resolve(true));
+  await ctx.api.vault.forgetEntry(ctx.account, () => Promise.resolve(true), true);
 
   const row = await ctx.readRow();
   const keyIDs = await ctx.readKeyIDs();
@@ -666,7 +892,7 @@ test('#forget of the only sealed entry lets a revoke of the last lock copy throu
   const ctx = await setupTest();
 
   await ctx.lockSealed();
-  await ctx.api.vault.forgetEntry(ctx.account, () => Promise.resolve(true));
+  await ctx.api.vault.forgetEntry(ctx.account, () => Promise.resolve(true), true);
   await ctx.hostRevoke(ctx.first);
 
   const lock = await readVaultLock(ctx.api.writer.db);

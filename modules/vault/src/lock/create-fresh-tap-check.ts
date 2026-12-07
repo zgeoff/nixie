@@ -14,10 +14,11 @@ import type { VaultContext } from '../types';
 import type { HeldTaps } from './create-held-taps';
 import { openEntryKey } from './open-entry-key';
 import { readWantedTap } from './read-wanted-tap';
+import { writeLegacyMove } from './write-legacy-move';
 
 // The vault's check of a call that needs a fresh tap: a sign_in or a rotate on a locked entry. The
 // call reads its secret only inside an action whose answer carried what opens the entry's key, beside
-// an assertion that the server verified for that action. The opened key lives in `heldTaps`.
+// an assertion that the server verified for that action. The opened key waits in the held taps.
 export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): FreshTapCheck {
   return {
     probeRow: async (db, row) => {
@@ -100,6 +101,7 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
         entryID: entry.entry_id,
         key: opening.key,
         sequence,
+        ...(entry.entry_key_id === null ? { openedBy: request.credentialID } : {}),
       });
 
       // the answer may roll back, so the key counts for the sweep only once it committed
@@ -108,6 +110,20 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
       });
 
       return null;
+    },
+
+    // An entry locked for its own passkeys moves onto the lock key pair once one of them opened it.
+    // A key that its attempt or its 2 minutes took first moves nothing, and the next opening does.
+    settle: async (actionID) => {
+      const tap = heldTaps.read(actionID);
+
+      if (tap?.openedBy !== undefined) {
+        await writeLegacyMove(context, {
+          entryID: tap.entryID,
+          credentialID: tap.openedBy,
+          key: tap.key,
+        });
+      }
     },
     probeWanted: async (actionID) => (await readWantedTap(context, heldTaps, actionID)) !== null,
     isHeld: (actionID) => heldTaps.read(actionID) !== null,

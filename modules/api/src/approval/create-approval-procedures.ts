@@ -14,6 +14,7 @@ import { readApprovalItems } from './read-approval-items';
 import { readApprovalProposals } from './read-approval-proposals';
 import type { ApprovalAnswer, ApprovalRun } from './run-approval-answer';
 import { runApprovalAnswer } from './run-approval-answer';
+import { settleOpenedTap } from './settle-opened-tap';
 import { throwAnswerRefusal } from './throw-answer-refusal';
 import { writeLockedHoldAnswer } from './write-locked-hold-answer';
 import { writeUnknownOutcomeAnswer } from './write-unknown-outcome-answer';
@@ -95,6 +96,8 @@ export function createApprovalProcedures(context: APIContext, parts: ProposalPar
       });
 
       dropUnapprovedTap(gate, run);
+
+      await settleOpenedTap(context, gate.readOpened());
 
       if (run.status === 'unauthorized') {
         throw options.errors.UNAUTHORIZED();

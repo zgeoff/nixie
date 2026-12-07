@@ -14,7 +14,13 @@ import type { ComputerReply } from '@heynixie/wire/computer';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { writeEntryAdd } from '../entry/write-entry-add';
-import { seedCardEntry, startTestComputer, startTestVault } from '../test-utils';
+import {
+  seedCardEntry,
+  seedLockKey,
+  seedSealedEntry,
+  startTestComputer,
+  startTestVault,
+} from '../test-utils';
 import { buildAccountTools } from './build-account-tools';
 import { probeVaultEntryChanged } from './probe-vault-entry-changed';
 
@@ -201,16 +207,8 @@ async function setupTest() {
       const laptop = await createDeviceSession(api.context, 'laptop');
       const passkey = await seedPasskey(api.context, { caller: laptop.caller });
 
-      const locked = await api.vault.lockEntry({
-        account: added.account,
-        prf: {
-          credentialID: passkey.authenticator.credentialID,
-          output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
-        },
-        guard: () => Promise.resolve(true),
-      });
-
-      invariant(locked.kind === 'locked', 'the entry is locked');
+      await seedLockKey(api.vault.context, passkey.authenticator.credentialID);
+      await seedSealedEntry(api.vault.context, added.account);
     },
   };
 }

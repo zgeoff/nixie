@@ -1,0 +1,78 @@
+# Lock a vault entry
+
+Lock an entry in the vault so that nixie reads its secret only after you tap a passkey. A rule, a
+bug or a tricked assistant then reads nothing from that entry. The
+[vault](../architecture/connectors/vault.md#locked-entries) doc covers how a lock works.
+
+## Before you start
+
+- The vault is on in your deployment config, and the entry shows on the Vault page.
+- You have a passkey on the Passkeys page whose authenticator supports the WebAuthn PRF extension. A
+  passkey that returns no PRF output can never open a locked entry.
+- You have somewhere outside your passkey manager to keep a recovery code, such as paper.
+
+## Lock the first entry
+
+The first lock in a vault makes the vault's lock key, so it asks for one tap and shows a recovery
+code. The page shows the code only once.
+
+1. On the Vault page, click **Lock** on the entry.
+2. Tap your passkey at the browser's prompt.
+
+   Expect: the page shows a recovery code in groups of 4 characters.
+
+3. Write the recovery code down, and keep it outside your passkey manager.
+4. Click **I saved the recovery code**.
+
+Expect: the entry shows **Locked** and an **Unlock** button.
+
+When the page says that the vault did not answer, it shows no recovery code. Click **Lock** again.
+If the entry then locks and no recovery code shows,
+[make a new recovery code](#make-a-new-recovery-code).
+
+## Lock another entry
+
+Click **Lock** on the entry. A lock asks for no tap, because it only takes access away from nixie.
+
+Expect: the entry shows **Locked**.
+
+## Open a locked entry
+
+**Reveal password**, **Unlock** and a new password on a locked entry each ask for a tap. So does an
+approval of a sign-in, a password rotation or a payment that uses the entry.
+
+A tap from a passkey that holds no copy of the vault lock key opens nothing. The page then lists the
+passkeys that hold a copy, and offers to set up the one you tapped:
+
+- To set it up with a passkey that holds a copy, click **Set up with 2 taps**. Tap the passkey that
+  holds a copy first, then the passkey to set up.
+- To set it up when no such passkey is at hand, type your recovery code and click **Set up with the
+  recovery code**. Then tap the passkey to set up.
+
+## Forget a locked entry
+
+A forget destroys the entry's secret, and nothing brings it back.
+
+1. Click **Forget** on the entry, then **Confirm forget**.
+2. Tap your passkey at the browser's prompt.
+
+A forget of a locked entry asks for this tap even when you tapped a passkey a moment ago for
+something else.
+
+## Make a new recovery code
+
+Make a new recovery code when you lost yours, when someone else saw it, or when a page told you it
+could not show you one. The old code stops working.
+
+1. On the Passkeys page, click **New recovery code**.
+2. Tap a passkey that holds a copy of the vault lock key.
+3. Write the new code down, and click **I saved the recovery code**.
+
+## Revoke a passkey that locked entries need
+
+nixie refuses to revoke a passkey while it alone opens a locked entry. Choose one of these, then
+revoke the passkey:
+
+- Unlock or forget each locked entry.
+- To keep the entries locked, unlock each one with the old passkey and lock it again. Then set
+  another passkey up to open locked entries, as [Open a locked entry](#open-a-locked-entry) says.

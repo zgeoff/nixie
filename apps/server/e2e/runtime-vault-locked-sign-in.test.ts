@@ -6,6 +6,7 @@ import {
   runHostCommand,
   startE2ENixie,
 } from '@heynixie/server/test-utils';
+import { createTestLockClient } from '@heynixie/vault/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
@@ -82,18 +83,52 @@ async function setupTest() {
   invariant(typeof added === 'string', 'the harness names the entry by its account');
 
   const account = added;
-  const prf = { credentialID: authenticator.credentialID, output: prfOutput };
 
-  const sign = async (binding: Parameters<typeof client.passkeys.challenge>[0]['for']) => {
-    const challenge = await client.passkeys.challenge({ for: binding });
+  type Binding = Parameters<typeof client.passkeys.challenge>[0]['for'];
 
-    return { assertion: await authenticator.assert(challenge.options, { origin }), challenge };
+  // The web client's side of the first lock in a vault: one tap makes the lock key pair, with a
+  // copy for the passkey and a recovery copy, and the lock itself asks for no passkey.
+  const lock = await createTestLockClient();
+  const setUp = await client.passkeys.challenge({ for: { kind: 'locked_answer', op: 'set_up' } });
+
+  const salt = setUp.prfSalt ?? '';
+
+  await client.vault.setUpPasskey({
+    passkey: await authenticator.assert(setUp.options, { origin }),
+    copy: await lock.wrapCopy({ prfOutput, salt, credentialID: authenticator.credentialID }),
+    publicKey: lock.publicKey,
+    recoveryCopy: await lock.wrapRecoveryCopy({ code: new Uint8Array(32).fill(21), salt }),
+  });
+
+  await client.vault.lock({ account });
+
+  // The tap that opens the entry: the passkey's lock copy from the challenge opens the lock private
+  // key, which opens the entry key that the challenge carries.
+  const openWith = async (active: typeof client, binding: Binding) => {
+    const challenge = await active.passkeys.challenge({ for: binding });
+    const assertion = await authenticator.assert(challenge.options, { origin });
+
+    const copy = challenge.lock?.copies.find((held) => held.credentialID === assertion.id);
+
+    invariant(
+      challenge.lock?.entryKey !== undefined && copy !== undefined,
+      'the challenge has the sealed entry key and the passkey its copy',
+    );
+
+    const privateKey = await lock.openCopy(copy.wrapped, {
+      prfOutput,
+      salt,
+      credentialID: assertion.id,
+    });
+
+    return {
+      assertion,
+      challenge,
+      entryKey: await lock.openEntryKey(challenge.lock.entryKey, privateKey),
+    };
   };
 
-  const locked = await sign({ kind: 'locked_answer', account, op: 'lock' });
-
-  await client.vault.lock({ account, passkey: locked.assertion, prf });
-
+  const sign = (binding: Binding) => openWith(client, binding);
   const siteURL = `http://pages.test:${String(site.port)}/`;
   const isTurn = makeHasTool('mcp__nixie__account_sign_in');
 
@@ -143,8 +178,8 @@ async function setupTest() {
     authenticator,
     account,
     sign,
-    prf,
     prfOutput,
+    lockPrivateKey: lock.privateKey,
     phrase,
     username,
     taken,
@@ -183,7 +218,7 @@ async function setupTest() {
         choice: 'approve',
         clientActionID: crypto.randomUUID(),
         passkey: tap.assertion,
-        prf,
+        entryKey: tap.entryKey,
       });
 
       await process.waitForArrival('claim.after');
@@ -207,37 +242,21 @@ async function setupTest() {
         return items.lockedHolds;
       });
 
-      const resume = await restartedClient.passkeys.challenge({
-        for: { kind: 'locked_answer', op: 'resume', actionID: item.proposal.proposalID },
-      });
-
-      const assertion = await authenticator.assert(resume.options, { origin });
-
-      return { client: restartedClient, held, resume, assertion };
-    },
-
-    // registers a second passkey, which holds no copy of the locked entry
-    registerSecondPasskey: async () => {
-      const second = await createTestAuthenticator();
-      const reissued = await runHostCommand(nixie.configPath, ['passkey-code']);
-
-      const secondRegistration = await client.passkeys.registrationOptions({
-        code: reissued.stdout.split('\n')[0] ?? '',
-      });
-
-      const secondResponse = await second.register(secondRegistration.options, { origin });
-
-      await client.passkeys.register({
-        clientActionID: crypto.randomUUID(),
-        response: secondResponse,
-      });
-
-      return second;
+      return {
+        client: restartedClient,
+        held,
+        openResume: () =>
+          openWith(restartedClient, {
+            kind: 'locked_answer',
+            op: 'resume',
+            actionID: item.proposal.proposalID,
+          }),
+      };
     },
   };
 }
 
-test('it signs in on a locked entry with a fresh tap, and the password and the PRF output reach no result, record, log or file', async () => {
+test('it signs in on a locked entry with a fresh tap, and the password, the PRF output, the lock private key and the entry key reach no result, record, log or file', async () => {
   const ctx = await setupTest();
 
   const item = ctx.item;
@@ -255,7 +274,7 @@ test('it signs in on a locked entry with a fresh tap, and the password and the P
     choice: 'approve',
     clientActionID: crypto.randomUUID(),
     passkey: tap.assertion,
-    prf: ctx.prf,
+    entryKey: tap.entryKey,
   });
 
   const outcome = await ctx.nixie.waitForRecord(
@@ -289,7 +308,11 @@ test('it signs in on a locked entry with a fresh tap, and the password and the P
     ['server log', serverLog] as const,
     ...files.map((file) => [`file ${file.name}`, file.text] as const),
   ]
-    .filter(([, text]) => text.includes(ctx.phrase) || text.includes(ctx.prfOutput))
+    .filter(([, text]) =>
+      [ctx.phrase, ctx.prfOutput, ctx.lockPrivateKey, tap.entryKey].some((secret) =>
+        text.includes(secret),
+      ),
+    )
     .map(([name]) => name);
 
   expect({
@@ -317,7 +340,7 @@ test('it signs in on a locked entry with a fresh tap, and the password and the P
   });
 });
 
-test('it refuses the answer with no prf, and the sign-in fills nothing', async () => {
+test('it refuses the answer with no entry key, and the sign-in fills nothing', async () => {
   const ctx = await setupTest();
 
   const item = ctx.item;
@@ -339,7 +362,7 @@ test('it refuses the answer with no prf, and the sign-in fills nothing', async (
 
   await Promise.allSettled([answered]);
 
-  expect(answered).rejects.toMatchObject({ code: 'NO_PRF' });
+  expect(answered).rejects.toMatchObject({ code: 'KEY_MISMATCH' });
 
   expect({
     taken: ctx.taken,
@@ -352,7 +375,7 @@ test('it never lets an open passkey window, a batch or a host command approve th
 
   const item = ctx.item;
 
-  // the tap that locked the entry left the passkey window open
+  // the tap that made the lock key pair came moments ago
   const batch = await ctx.client.approvals.answerProposals({
     answers: [
       {
@@ -397,10 +420,16 @@ test('it never lets an open passkey window, a batch or a host command approve th
 test.each([
   {
     title: 'an assertion for another proposal',
-    isAnotherProposal: true,
-    isAnotherCredential: false,
+    proposalID: 'another-proposal',
+    entryKey: null,
+    code: 'PASSKEY_FAILED',
   },
-  { title: 'a prf from another credential', isAnotherProposal: false, isAnotherCredential: true },
+  {
+    title: 'a key that does not open the entry',
+    proposalID: null,
+    entryKey: new Uint8Array(32).fill(9).toBase64({ alphabet: 'base64url', omitPadding: true }),
+    code: 'KEY_MISMATCH',
+  },
 ] as const)('it refuses the answer with $title and reads no secret', async (row) => {
   const ctx = await setupTest();
 
@@ -409,61 +438,31 @@ test.each([
   const tap = await ctx.sign({
     kind: 'locked_answer',
     op: 'answer',
-    proposalID: row.isAnotherProposal ? 'another-proposal' : item.proposal.proposalID,
-    actionHash: item.proposal.actionHash,
-  });
-
-  const answered = ctx.client.approvals.answerProposal({
     proposalID: item.proposal.proposalID,
     actionHash: item.proposal.actionHash,
-    choice: 'approve',
-    clientActionID: crypto.randomUUID(),
-    passkey: tap.assertion,
-    prf: row.isAnotherCredential ? { ...ctx.prf, credentialID: 'another-credential' } : ctx.prf,
   });
-
-  await Promise.allSettled([answered]);
-
-  expect(answered).rejects.toMatchObject({
-    code: row.isAnotherProposal ? 'PASSKEY_FAILED' : 'PRF_MISMATCH',
-  });
-
-  expect({
-    taken: ctx.taken,
-    attempts: await ctx.readAttemptCount(),
-  }).toStrictEqual({ taken: [], attempts: 0 });
-});
-
-test('it refuses the answer from a passkey that holds no copy of the entry, and fills nothing', async () => {
-  const ctx = await setupTest();
-
-  const item = ctx.item;
-
-  const second = await ctx.registerSecondPasskey();
 
   const challenge = await ctx.client.passkeys.challenge({
     for: {
       kind: 'locked_answer',
       op: 'answer',
-      proposalID: item.proposal.proposalID,
+      proposalID: row.proposalID ?? item.proposal.proposalID,
       actionHash: item.proposal.actionHash,
     },
   });
-
-  const assertion = await second.assert(challenge.options, { origin: ctx.origin });
 
   const answered = ctx.client.approvals.answerProposal({
     proposalID: item.proposal.proposalID,
     actionHash: item.proposal.actionHash,
     choice: 'approve',
     clientActionID: crypto.randomUUID(),
-    passkey: assertion,
-    prf: { credentialID: second.credentialID, output: ctx.prfOutput },
+    passkey: await ctx.authenticator.assert(challenge.options, { origin: ctx.origin }),
+    entryKey: row.entryKey ?? tap.entryKey,
   });
 
   await Promise.allSettled([answered]);
 
-  expect(answered).rejects.toMatchObject({ code: 'NO_COPY' });
+  expect(answered).rejects.toMatchObject({ code: row.code });
 
   expect({
     taken: ctx.taken,
@@ -471,18 +470,19 @@ test('it refuses the answer from a passkey that holds no copy of the entry, and 
   }).toStrictEqual({ taken: [], attempts: 0 });
 });
 
-test('it holds an approved sign-in for a fresh tap after a restart, and a tap with a prf releases it', async () => {
+test('it holds an approved sign-in for a fresh tap after a restart, and a tap with the entry key releases it', async () => {
   const ctx = await setupTest();
 
   const item = ctx.item;
 
   const restarted = await ctx.holdAfterRestart();
+  const resume = await restarted.openResume();
 
   await restarted.client.approvals.answerLockedHold({
     actionID: item.proposal.proposalID,
     clientActionID: crypto.randomUUID(),
-    passkey: restarted.assertion,
-    prf: ctx.prf,
+    passkey: resume.assertion,
+    entryKey: resume.entryKey,
   });
 
   const outcome = await ctx.nixie.waitForRecord(
@@ -493,7 +493,7 @@ test('it holds an approved sign-in for a fresh tap after a restart, and a tap wi
 
   expect({
     held: restarted.held.map((entry) => entry.action.actionID),
-    hasSalt: restarted.resume.prfSalt !== undefined,
+    hasSalt: resume.challenge.prfSalt !== undefined,
     outcome: outcome.payload['status'],
     stillHeld: after.lockedHolds,
     attempts: await ctx.readAttemptCount(),
@@ -533,15 +533,13 @@ test('it refuses the tap that resumes a held sign-in after the entry changed sin
     }),
   });
 
-  const resume = await restarted.client.passkeys.challenge({
-    for: { kind: 'locked_answer', op: 'resume', actionID: item.proposal.proposalID },
-  });
+  const resume = await restarted.openResume();
 
   const answered = restarted.client.approvals.answerLockedHold({
     actionID: item.proposal.proposalID,
     clientActionID: crypto.randomUUID(),
-    passkey: await ctx.authenticator.assert(resume.options, { origin: ctx.origin }),
-    prf: ctx.prf,
+    passkey: resume.assertion,
+    entryKey: resume.entryKey,
   });
 
   await Promise.allSettled([answered]);

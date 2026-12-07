@@ -3,9 +3,9 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import { readSealedValue } from '../seal/read-sealed-value';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
-import { readLiveLockCopies } from './read-live-lock-copies';
 import { readPRFSalt } from './read-prf-salt';
 import { readVaultLock } from './read-vault-lock';
+import { readWrappedLockCopies } from './read-wrapped-lock-copies';
 
 // What a challenge on an entry returns. An entry sealed to the lock public key gets the vault salt,
 // the lock copies and the sealed entry key. Only the lock private key opens that key, so the server
@@ -40,15 +40,7 @@ function readSealedChallenge(
       return null;
     }
 
-    const copies: { credentialID: string; wrapped: string }[] = [];
-
-    for (const copy of await readLiveLockCopies(tx)) {
-      const wrapped = await readSealedValue(context.log, copy.key_id, 'lock_copy');
-
-      if (wrapped !== null) {
-        copies.push({ credentialID: copy.credential_id, wrapped });
-      }
-    }
+    const copies = [...(await readWrappedLockCopies(context, tx))];
 
     return { prfSalt: lock.salt, lock: { publicKey: lock.publicKey, copies, entryKey } };
   });

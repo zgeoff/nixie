@@ -840,7 +840,7 @@ test('#revoke of the last copy goes ahead once the sealed entry is forgotten', a
 
   await seedSealedEntry(ctx.api.vault.context, account);
 
-  await ctx.api.vault.forgetEntry(account, () => Promise.resolve(true));
+  await ctx.api.vault.forgetEntry(account, () => Promise.resolve(true), true);
   await ctx.revoke(ctx.first, ctx.second);
 
   const stored = await ctx.readLock();

@@ -5,6 +5,7 @@ export { seedCardEntry } from './seed-card-entry';
 export type { SeededLockKey } from './seed-lock-key';
 export { seedLockKey } from './seed-lock-key';
 export { seedSealedEntry } from './seed-sealed-entry';
+export { seedLegacyEntry } from './seed-legacy-entry';
 export type { TestLockClient } from './create-test-lock-client';
 export { createTestLockClient } from './create-test-lock-client';
 export { getTestDumpFolder, startTestAccountTools } from './start-test-account-tools';

@@ -17,9 +17,6 @@ const entries = new Collection({
     // opens, and the same key in the clear, which the mock checks an answer against
     sealedEntryKey: z.string().nullable().default(null),
     entryKey: z.string().nullable().default(null),
-
-    // the passkeys that hold a copy of the entry's secret key, while it is locked
-    copies: z.number().default(1),
     isAssistantOwned: z.boolean().default(false),
     origins: originsSchema,
     username: z.string().nullable().default(null),

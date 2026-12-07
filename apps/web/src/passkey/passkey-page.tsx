@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { routeDataStaleTimeMs } from '../conversation/read-route-session';
+import { RecoveryCodeAction } from '../lock/recovery-code-action';
 import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { PasskeyAddForm } from './passkey-add-form';
@@ -32,6 +33,11 @@ export function PasskeyPage(props: PasskeyPageProps): ReactNode {
 
   const hasLivePasskey = list.data?.passkeys.some((passkey) => passkey.revokedAt === null) ?? false;
 
+  // the vault has a lock key pair, and so a recovery code, exactly while a live passkey holds a copy
+  const hasLockKey =
+    list.data?.passkeys.some((passkey) => passkey.revokedAt === null && passkey.hasLockCopy) ??
+    false;
+
   return (
     <main className={layout}>
       <header className={header}>
@@ -43,6 +49,12 @@ export function PasskeyPage(props: PasskeyPageProps): ReactNode {
       </p>
       <h2 className={heading}>Your passkeys</h2>
       <PasskeyList />
+      {hasLockKey ? (
+        <>
+          <h2 className={heading}>Recovery code</h2>
+          <RecoveryCodeAction />
+        </>
+      ) : null}
       <h2 className={heading}>Add a passkey</h2>
       <PasskeyAddForm hasLivePasskey={hasLivePasskey} />
     </main>

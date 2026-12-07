@@ -52,11 +52,10 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
       kind: z.literal('locked_answer'),
       account: vaultAccountSchema.optional(),
       op: z.enum([
-        'lock',
-        'add_passkey',
         'unlock',
         'reveal',
         'update',
+        'forget',
         'answer',
         'resume',
         'set_up',

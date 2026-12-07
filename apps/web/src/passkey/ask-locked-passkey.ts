@@ -63,8 +63,8 @@ export async function askLockedPasskey(
 
 const openingOps: ReadonlySet<string> = new Set(['reveal', 'unlock', 'update', 'answer', 'resume']);
 
-// Whether the check is for a call that takes an entry key. A lock and a passkey added to one entry
-// take none, so no entry key is opened for them and none can ride on their request.
+// Whether the check is for a call that takes an entry key. A forget takes none, so no entry key is
+// opened for it and none can ride on its request.
 function isOpeningCheck(binding: ChallengeFor): boolean {
   return binding.kind === 'locked_answer' && openingOps.has(binding.op);
 }
