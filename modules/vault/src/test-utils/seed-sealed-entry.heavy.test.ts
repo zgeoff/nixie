@@ -1,11 +1,19 @@
 import { expect, test } from 'bun:test';
+import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import invariant from 'tiny-invariant';
 import { readEntryByAccount } from '../store/read-entry-by-account';
+import { seedLockKey } from './seed-lock-key';
 import { seedSealedEntry } from './seed-sealed-entry';
 import { startTestVault } from './start-test-vault';
 
 async function setupTest() {
   const api = await startTestVault();
+  const laptop = await createDeviceSession(api.context, 'laptop');
+
+  const passkey = await seedPasskey(api.context, {
+    caller: laptop.caller,
+    origin: 'https://nixie.example.org',
+  });
 
   const added = await api.vault.addEntry({
     label: 'forum login of the garden club',
@@ -19,11 +27,14 @@ async function setupTest() {
 
   invariant(added.kind === 'added', 'the entry is added');
 
-  return { api, account: added.account };
+  return { api, account: added.account, credentialID: passkey.authenticator.credentialID };
 }
 
 test('it seeds an entry that is locked and names the entry key it returns', async () => {
   const ctx = await setupTest();
+
+  await seedLockKey(ctx.api.vault.context, ctx.credentialID);
+
   const entryKeyID = await seedSealedEntry(ctx.api.vault.context, ctx.account);
   const row = await readEntryByAccount(ctx.api.writer.db, ctx.account);
 

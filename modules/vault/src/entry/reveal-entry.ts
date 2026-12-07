@@ -1,7 +1,7 @@
 import type { BindingRef, CredentialStore } from '@heynixie/credentials';
 import type { OpenKeys } from '../lock/create-open-keys';
-import type { PRFAnswer } from '../lock/open-secret-key';
-import { openSecretKey } from '../lock/open-secret-key';
+import type { KeyAnswer } from '../lock/open-entry-key';
+import { openEntryKey } from '../lock/open-entry-key';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
 import { parseOrigins } from './parse-origins';
@@ -18,20 +18,22 @@ export type EntryRevealResult =
     }
   | { readonly kind: 'not_found' }
   | { readonly kind: 'no_prf' }
+  | { readonly kind: 'prf_mismatch' }
   | { readonly kind: 'no_copy' }
-  | { readonly kind: 'bad_prf' };
+  | { readonly kind: 'bad_prf' }
+  | { readonly kind: 'key_mismatch' };
 
 export interface EntryRevealRequest {
   readonly account: string;
   readonly device: string;
 
-  // the PRF answer of a locked entry's reveal; an entry that is not locked ignores it
-  readonly prf?: PRFAnswer;
+  // what the reveal of a locked entry brings to open its key; an entry that is not locked ignores it
+  readonly keyAnswer?: KeyAnswer;
 }
 
 // Reveals an entry's secret to a device through the credential store, which checks the entry's
 // removal counter under the lock that a forget takes. A forgotten entry reveals `[secret removed]`. A
-// locked entry's secret key is unwrapped with the PRF answer and held open for this one read.
+// locked entry's key is opened with what the call brings and held open for this one read.
 export async function revealEntry(
   context: VaultContext,
   store: VaultCredentials,
@@ -63,11 +65,7 @@ export async function revealEntry(
     };
   }
 
-  if (request.prf === undefined) {
-    return { kind: 'no_prf' };
-  }
-
-  const opening = await openSecretKey(context, row.entry_id, request.prf);
+  const opening = await openEntryKey(context, row, request.keyAnswer);
 
   if (opening.kind !== 'opened') {
     return opening;

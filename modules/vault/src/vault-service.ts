@@ -41,10 +41,10 @@ import { createFreshTapCheck } from './lock/create-fresh-tap-check';
 import { createHeldTaps } from './lock/create-held-taps';
 import { createOpenKeys } from './lock/create-open-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
+import { readEntryChallenge } from './lock/read-entry-challenge';
 import { readHeldSecrets } from './lock/read-held-secrets';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readLockChallenge } from './lock/read-lock-challenge';
-import { readPRFSalt } from './lock/read-prf-salt';
 import { readWantedTap } from './lock/read-wanted-tap';
 import { writeEntryLock } from './lock/write-entry-lock';
 import { writeEntryUnlock } from './lock/write-entry-unlock';
@@ -140,8 +140,8 @@ export interface VaultService {
   // commit, so a cancel, a lapse or a failed action leaves no key behind.
   readonly sweepTaps: () => Promise<void>;
 
-  // What a passkey challenge returns for the vault: the PRF input of a check on an entry, which is
-  // the same for every passkey that holds a copy, and the lock key pair for a check on it
+  // What a passkey challenge returns for the vault: for a check on an entry, the PRF input and what
+  // opens the key of an entry sealed to the lock public key, and the lock key pair for a check on it
   readonly lockReader: VaultLockReader;
 
   // keeps a passkey live while it holds the last copy of a locked entry, and removes its other copies
@@ -349,7 +349,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     setUpPasskey: (request) => writePasskeySetup(context, request),
     replaceRecoveryCopy: (request) => writeRecoveryCopy(context, request),
     lockReader: {
-      readEntrySalt: (account) => readPRFSalt(context, account),
+      readEntryChallenge: (account) => readEntryChallenge(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
     },

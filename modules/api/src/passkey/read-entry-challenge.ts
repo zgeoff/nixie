@@ -1,23 +1,23 @@
 import { readActionFreshTap, readFreshTap, readProposal } from '@heynixie/proposals';
-import type { APIContext } from '../types';
+import type { APIContext, EntryChallenge } from '../types';
 import type { ChallengeFor } from './challenge-for';
 
 type LockedBinding = Extract<ChallengeFor, { kind: 'locked_answer' }>;
 
-// The PRF input that a tap on a locked check carries: the salt of the entry the check opens. An
-// answer or a resume finds that entry through the check that a feature added for the proposal or the
-// action, and null means the proposal or the action opens none.
-export async function readPRFSalt(
+// What a challenge on a locked check returns for the entry that the check opens. An answer or a
+// resume finds that entry through the check that a feature added for the proposal or the action,
+// and null means the proposal or the action opens none.
+export async function readEntryChallenge(
   context: Pick<APIContext, 'log' | 'readVaultLock'>,
   binding: LockedBinding,
-): Promise<string | null> {
+): Promise<EntryChallenge | null> {
   const reader = context.readVaultLock?.() ?? null;
 
   if (reader === null) {
     return null;
   }
 
-  const salter = reader.readEntrySalt;
+  const salter = reader.readEntryChallenge;
   const db = context.log.writer.db;
 
   if (binding.op === 'answer' && binding.proposalID !== undefined) {

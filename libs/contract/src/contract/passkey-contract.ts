@@ -11,6 +11,7 @@ import { passkeyNeededError } from './passkey-needed-error';
 import { registrationResponseSchema } from './registration-response-schema';
 import { requestOptionsSchema } from './request-options-schema';
 import { reusedIDErrors } from './reused-id-errors';
+import { sealedEntryKeySchema } from './sealed-entry-key-schema';
 import { signedIn } from './signed-in';
 
 const clientActionIDSchema = z.uuid();
@@ -42,6 +43,10 @@ const lockChallengeSchema = z.object({
   // the lock private key wrapped under the recovery code, which only a set_up challenge carries;
   // null while the vault has no lock key pair
   recoveryCopy: lockCopySchema.nullable().optional(),
+
+  // the entry key sealed to the lock public key, which only a challenge that opens such an entry
+  // carries
+  entryKey: sealedEntryKeySchema.optional(),
 });
 
 const registrationErrors = {
@@ -64,11 +69,13 @@ export const passkeyContract = {
       z.object({
         options: requestOptionsSchema,
 
-        // the PRF input of a check that opens a secret that only a passkey's PRF output opens: an
-        // entry's salt, or the vault salt for a check on the lock key pair
+        // the PRF input of a check that opens a secret that only a passkey's PRF output opens: the
+        // vault salt for a check on the lock key pair or on an entry sealed to the lock public key,
+        // or an entry's own salt for any other entry
         prfSalt: z.string().optional(),
 
-        // present for a check on the lock key pair
+        // present for a check on the lock key pair, and for one that opens an entry sealed to the
+        // lock public key
         lock: lockChallengeSchema.optional(),
       }),
     ),

@@ -13,6 +13,7 @@ interface ResumeRequest {
 
   // what the answer carries beside the assertion, which only a feature reads; never stored
   readonly prf: unknown;
+  readonly entryKey: unknown;
 }
 
 export type ResumeTap =
@@ -24,6 +25,7 @@ const refusals = {
   no_prf: { error: 'NO_PRF' },
   prf_mismatch: { error: 'PRF_MISMATCH' },
   no_copy: { error: 'NO_COPY' },
+  key_mismatch: { error: 'KEY_MISMATCH' },
   changed: { error: 'ENTRY_CHANGED' },
 } as const satisfies Record<string, AnswerRefusal>;
 
@@ -51,7 +53,8 @@ export async function checkResumeTap(
     return { kind: 'refused', refusal: outcome };
   }
 
-  if (request.assertion === undefined || request.prf === undefined) {
+  // a verified assertion is present; the type alone leaves it optional
+  if (request.assertion === undefined) {
     return { kind: 'refused', refusal: refusals.no_prf };
   }
 
@@ -59,6 +62,7 @@ export async function checkResumeTap(
     target: tap.target,
     credentialID: request.assertion.id,
     prf: request.prf,
+    entryKey: request.entryKey,
   });
 
   if (refusal !== null) {

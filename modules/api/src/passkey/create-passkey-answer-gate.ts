@@ -9,6 +9,7 @@ interface AnswerGateRequest {
 
   // what the answer carries beside the assertion, which only a feature reads; never stored
   readonly prf?: unknown;
+  readonly entryKey?: unknown;
 }
 
 // What a passed tap opened for an action, so the caller can drop it when the answer does not commit
@@ -78,6 +79,7 @@ const refusals = {
   no_prf: { error: 'NO_PRF' },
   prf_mismatch: { error: 'PRF_MISMATCH' },
   no_copy: { error: 'NO_COPY' },
+  key_mismatch: { error: 'KEY_MISMATCH' },
   changed: { error: 'ENTRY_CHANGED' },
 } as const satisfies Record<string, AnswerRefusal>;
 
@@ -110,7 +112,8 @@ async function checkFreshTap(
     return outcome;
   }
 
-  if (assertion === undefined || fresh.request.prf === undefined) {
+  // a verified assertion is present; the type alone leaves it optional
+  if (assertion === undefined) {
     return refusals.no_prf;
   }
 
@@ -118,6 +121,7 @@ async function checkFreshTap(
     target: fresh.tap.target,
     credentialID: assertion.id,
     prf: fresh.request.prf,
+    entryKey: fresh.request.entryKey,
   });
 
   if (refusal !== null) {

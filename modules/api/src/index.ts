@@ -70,6 +70,7 @@ export type {
   Identity,
   RevokeGuard,
   VaultBinder,
+  EntryChallenge,
   LockChallenge,
   VaultLockReader,
   ReadViewMemory,

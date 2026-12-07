@@ -190,6 +190,7 @@ export const vaultEntriesProjection: Projection = {
         .set({
           state: 'forgotten',
           is_locked: 0,
+          entry_key_id: null,
           removal_counter: row.removal_counter + 1,
           version: row.version + 1,
           updated_sequence: record.sequence,

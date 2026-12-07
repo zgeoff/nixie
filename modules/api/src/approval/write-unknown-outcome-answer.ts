@@ -18,6 +18,7 @@ export interface UnknownOutcomeAnswer {
   readonly clientActionID: string;
   readonly passkey?: Assertion | undefined;
   readonly prf?: unknown;
+  readonly entryKey?: unknown;
 }
 
 export type UnknownOutcomeAnswerResult =
@@ -108,6 +109,7 @@ function runUnknownOutcomeAnswer(
               actionID: answer.actionID,
               assertion: answer.passkey,
               prf: answer.prf,
+              entryKey: answer.entryKey,
             })
           : ({ kind: 'none' } as const);
 

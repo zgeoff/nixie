@@ -83,6 +83,7 @@ export type TapRefusal =
   | { readonly error: 'NO_PRF' }
   | { readonly error: 'PRF_MISMATCH' }
   | { readonly error: 'NO_COPY' }
+  | { readonly error: 'KEY_MISMATCH' }
   | { readonly error: 'ENTRY_CHANGED' };
 
 // What an answer's gate refuses with

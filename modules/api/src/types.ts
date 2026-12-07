@@ -312,9 +312,25 @@ export interface LockChallenge {
   readonly recoveryKeyID: string | null;
 }
 
+// What a challenge that opens a vault entry returns, by the entry's account
+export interface EntryChallenge {
+  // the PRF input of the check: the vault salt for an entry sealed to the lock public key, or the
+  // entry's own salt for any other entry
+  readonly prfSalt: string;
+
+  // What the web client opens the entry key with, for an entry sealed to the lock public key: the
+  // lock public key, the lock copy of each live passkey that holds one, and the sealed entry key.
+  // Null for any other entry. Each value is ciphertext or a public key.
+  readonly lock: {
+    readonly publicKey: string;
+    readonly copies: LockChallenge['copies'];
+    readonly entryKey: string;
+  } | null;
+}
+
 export interface VaultLockReader {
-  // the PRF input of a check on a vault entry that only a passkey's PRF output opens, by account
-  readonly readEntrySalt: (account: string) => Promise<string>;
+  // what a challenge on a vault entry returns, by account
+  readonly readEntryChallenge: (account: string) => Promise<EntryChallenge>;
 
   // makes the vault salt when the vault has none, and writes nothing otherwise
   readonly writeVaultSalt: () => Promise<void>;

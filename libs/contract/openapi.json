@@ -24060,6 +24060,10 @@
                           "credentialID",
                           "output"
                         ]
+                      },
+                      "entryKey": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{43}$"
                       }
                     }
                   }
@@ -24340,6 +24344,31 @@
                         "message": {
                           "type": "string",
                           "default": "This passkey holds no copy"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "KEY_MISMATCH"
+                        },
+                        "status": {
+                          "const": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key does not open the entry"
                         },
                         "data": {}
                       },
@@ -25521,6 +25550,10 @@
                       "credentialID",
                       "output"
                     ]
+                  },
+                  "entryKey": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
                   }
                 },
                 "required": [
@@ -25808,6 +25841,31 @@
                         "message": {
                           "type": "string",
                           "default": "This passkey holds no copy"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "KEY_MISMATCH"
+                        },
+                        "status": {
+                          "const": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key does not open the entry"
                         },
                         "data": {}
                       },
@@ -28450,6 +28508,10 @@
                       "credentialID",
                       "output"
                     ]
+                  },
+                  "entryKey": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
                   }
                 },
                 "required": [
@@ -28774,6 +28836,31 @@
                         "message": {
                           "type": "string",
                           "default": "This passkey holds no copy"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "KEY_MISMATCH"
+                        },
+                        "status": {
+                          "const": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key does not open the entry"
                         },
                         "data": {}
                       },
@@ -48449,6 +48536,10 @@
                       "credentialID",
                       "output"
                     ]
+                  },
+                  "entryKey": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
                   }
                 },
                 "required": [
@@ -48849,6 +48940,31 @@
                       "type": "object",
                       "properties": {
                         "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "KEY_MISMATCH"
+                        },
+                        "status": {
+                          "const": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key does not open the entry"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
                           "const": false
                         },
                         "code": {
@@ -49171,6 +49287,10 @@
                       "credentialID",
                       "output"
                     ]
+                  },
+                  "entryKey": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
                   }
                 },
                 "required": [
@@ -49497,6 +49617,31 @@
                       "type": "object",
                       "properties": {
                         "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "KEY_MISMATCH"
+                        },
+                        "status": {
+                          "const": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key does not open the entry"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
                           "const": false
                         },
                         "code": {
@@ -49711,6 +49856,10 @@
                       "credentialID",
                       "output"
                     ]
+                  },
+                  "entryKey": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
                   }
                 },
                 "required": [
@@ -50012,6 +50161,31 @@
                         "message": {
                           "type": "string",
                           "default": "This passkey holds no copy"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "KEY_MISMATCH"
+                        },
+                        "status": {
+                          "const": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This key does not open the entry"
                         },
                         "data": {}
                       },
@@ -51225,6 +51399,10 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "entryKey": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{512}$"
                         }
                       },
                       "required": [

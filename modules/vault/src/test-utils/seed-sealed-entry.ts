@@ -1,34 +1,22 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
-import { vaultLockChangedCodec } from '../record/vault-lock-changed-codec';
+import { writeEntrySeal } from '../lock/write-entry-seal';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
 
-// Writes the record of a lock that seals an entry key directly, because no call seals one yet. The
-// entry key ID names no key store row and the secret stays under its old key, so use it only for a
-// test that reads which entries name an entry key, never for one that opens the secret.
+// Locks an entry the way a lock with no passkey does, because no call seals an entry key yet: a new
+// entry key seals the secret, and the lock public key seals the entry key. Give the vault a lock key
+// pair and a live passkey's copy first. It returns the key store ID of the sealed entry key.
 export async function seedSealedEntry(context: VaultContext, account: string): Promise<string> {
+  const sealed = await writeEntrySeal(context, { account, guard: () => Promise.resolve(true) });
+
+  invariant(sealed.kind === 'locked', `the entry is sealed, not ${sealed.kind}`);
+
   const entry = await readEntryByAccount(context.log.writer.db, account);
 
-  invariant(entry !== undefined, 'the entry to seal exists');
-
-  const entryKeyID = crypto.randomUUID();
-
-  await withWriteTransaction(context.log.writer, (tx) =>
-    writeRecordsInTransaction(tx, context.log, [
-      {
-        kind: vaultLockChangedCodec.kind,
-        definitions: context.definitions(),
-        payload: vaultLockChangedCodec.encode({
-          entryID: entry.entry_id,
-          isLocked: true,
-          secretKeyID: entry.secret_key_id,
-          version: entry.version + 1,
-          entryKeyID,
-        }),
-      },
-    ]),
+  invariant(
+    entry !== undefined && entry.entry_key_id !== null,
+    'the sealed entry names its entry key',
   );
 
-  return entryKeyID;
+  return entry.entry_key_id;
 }

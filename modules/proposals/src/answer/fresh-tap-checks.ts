@@ -1,8 +1,8 @@
 import type { Kysely, Transaction } from 'kysely';
 import type { SharedProposal } from './proposal-kind-handler';
 
-// What a fresh tap opens: the action that the tap releases, and the subject whose input the
-// passkey's PRF extension takes. Core never reads either beyond passing them on.
+// What a fresh tap opens: the action that the tap releases, and the subject whose secret the tap
+// opens. Core never reads either beyond passing them on.
 export interface FreshTapTarget {
   readonly actionID: string;
   readonly subject: string;
@@ -11,7 +11,7 @@ export interface FreshTapTarget {
   readonly revision: number | null;
 }
 
-export type FreshTapRefusal = 'no_prf' | 'prf_mismatch' | 'no_copy' | 'changed';
+export type FreshTapRefusal = 'no_prf' | 'prf_mismatch' | 'no_copy' | 'key_mismatch' | 'changed';
 
 export interface FreshTapOpening {
   readonly target: FreshTapTarget;
@@ -19,8 +19,9 @@ export interface FreshTapOpening {
   // the credential of the assertion that the server verified
   readonly credentialID: string;
 
-  // an opaque payload that a feature reads; core passes it on unread
+  // opaque payloads that a feature reads, either of which may be absent; core passes them on unread
   readonly prf: unknown;
+  readonly entryKey?: unknown;
 }
 
 // A feature's check of a call that needs a fresh tap, whatever the rules say: the window never
@@ -32,8 +33,8 @@ export interface FreshTapCheck {
   // the target of a queued action that needs a fresh tap now, or null
   readonly probeAction: (db: Kysely<unknown>, actionID: string) => Promise<FreshTapTarget | null>;
 
-  // Checks the payload against the verified credential and holds what the tap opens, in memory, for
-  // the action's next attempt. Null when it holds.
+  // Checks the payloads against the verified credential and the subject, and holds what the tap
+  // opens, in memory, for the action's next attempt. Null when it holds.
   readonly open: (
     tx: Transaction<unknown>,
     request: FreshTapOpening,

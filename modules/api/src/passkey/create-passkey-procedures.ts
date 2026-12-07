@@ -9,8 +9,8 @@ import { createPasskeyChallenge } from './create-passkey-challenge';
 import { createRegistrationOptions } from './create-registration-options';
 import { findPasskeyWindow } from './find-passkey-window';
 import { readAllPasskeys } from './read-all-passkeys';
+import { readEntryChallenge } from './read-entry-challenge';
 import { readLivePasskeys } from './read-live-passkeys';
-import { readPRFSalt } from './read-prf-salt';
 import { writePasskeyRevocation } from './write-passkey-revocation';
 import { writeRegistration } from './write-registration';
 
@@ -76,11 +76,15 @@ export function createPasskeyProcedures(context: APIContext) {
         throw options.errors.NO_PASSKEY();
       }
 
-      const salt = binding.kind === 'locked_answer' ? await readPRFSalt(context, binding) : null;
+      const entry =
+        binding.kind === 'locked_answer' ? await readEntryChallenge(context, binding) : null;
 
       return {
         options: { ...issued, allowCredentials: [] },
-        ...(salt === null ? {} : { prfSalt: salt }),
+        ...(entry === null ? {} : { prfSalt: entry.prfSalt }),
+        ...(entry === null || entry.lock === null
+          ? {}
+          : { lock: { ...entry.lock, copies: [...entry.lock.copies] } }),
       };
     }),
 
