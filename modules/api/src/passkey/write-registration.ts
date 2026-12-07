@@ -1,44 +1,22 @@
-import type { ContractInputs } from '@heynixie/contract';
-import type { LogTables, WriteTransaction } from '@heynixie/log/records';
+import type { WriteTransaction } from '@heynixie/log/records';
 import {
   removeRecordKey,
   withWriteTransaction,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
-import { verifyRegistrationResponse } from '@simplewebauthn/server';
-import type { RegistrationResponseJSON } from '@simplewebauthn/server';
-import invariant from 'tiny-invariant';
 import type { APIContext, APITables, Identity } from '../types';
 import { buildInputHash } from '../utils/build-input-hash';
-import { probeLiveIdentity } from '../utils/probe-live-identity';
 import { readClientAction } from '../utils/read-client-action';
 import { writeClientAction } from '../utils/write-client-action';
 import { parseRegistrationOrigin } from './parse-registration-origin';
-import { challengeLifetimeMs, maxLivePasskeys } from './passkey-state';
 import type { PendingRegistration } from './passkey-state';
-import { readAllPasskeys } from './read-all-passkeys';
-import type { RegistrationCopy, VaultLockReader } from './types';
-
-type RegistrationInput = ContractInputs['passkeys']['register'];
-
-export type RegistrationResult =
-  | { readonly status: 'registered'; readonly passkeyID: string }
-  | { readonly status: 'failed'; readonly reason: string }
-  | { readonly status: 'too_many' }
-  | { readonly status: 'reused' }
-  | { readonly status: 'origin_unsupported' }
-  | { readonly status: 'unauthorized' };
-
-interface RegistrationRequest {
-  readonly input: RegistrationInput;
-  readonly origin: string | undefined;
-}
-
-interface Attempt {
-  readonly caller: Identity;
-  readonly request: RegistrationRequest;
-  readonly inputHash: string;
-}
+import { readRegistrationCheck } from './read-registration-check';
+import type {
+  RegistrationAttempt,
+  RegistrationRequest,
+  RegistrationResult,
+  VaultLockReader,
+} from './types';
 
 // Adds the passkey that the asking session's options allowed. The options work once, so a failed
 // verification removes them. The client action lookup and the insert share one write transaction,
@@ -54,7 +32,7 @@ export async function writeRegistration(
 
   const input = request.input;
 
-  const attempt: Attempt = {
+  const attempt: RegistrationAttempt = {
     caller,
     request,
     inputHash: buildInputHash({
@@ -64,32 +42,22 @@ export async function writeRegistration(
     }),
   };
 
-  const pending = context.passkeys.registrations.get(caller.identityID);
-
-  const saved = await writeSavedCopy(context, attempt, pending);
+  const saved = await writeSavedCopy(context, attempt);
 
   if (saved === null) {
     return commitRegistration(context, attempt, null);
   }
 
-  // a copy that cannot be named never stops the add: the passkey is then added without one
+  // The browser has made the passkey by now, so a registration that fails with its copy is tried
+  // once more without it. One that committed before it threw answers the second try itself.
   try {
     return await commitRegistration(context, attempt, saved);
   } catch (error) {
-    if (!(error instanceof CopyNamingError)) {
-      throw error;
-    }
-
     context.logger?.(
       'passkeys.lock_copy_refused',
-      { keyID: saved.keyID, error: describeError(error.cause) },
+      { keyID: saved.keyID, error: describeError(error) },
       'warn',
     );
-
-    // the failed transaction wrote nothing, so the options it took still allow the passkey
-    if (pending !== undefined && !context.passkeys.registrations.has(caller.identityID)) {
-      context.passkeys.registrations.set(caller.identityID, pending);
-    }
 
     return commitRegistration(context, attempt, null);
   }
@@ -101,23 +69,22 @@ interface SavedCopy {
 }
 
 // The copy goes to the key store before the registration's transaction, which names it. Every check
-// that needs no write runs first, so a registration that is stale, fails its verification or was
-// allowed by a passkey with no lock copy writes nothing.
+// of the registration runs first, so a registration that the transaction would refuse or answer
+// from an earlier call writes nothing to the key store.
 async function writeSavedCopy(
   context: APIContext,
-  attempt: Attempt,
-  pending: PendingRegistration | undefined,
+  attempt: RegistrationAttempt,
 ): Promise<SavedCopy | null> {
   const copy = attempt.request.input.copy;
   const reader = context.readVaultLock?.() ?? null;
 
-  if (copy === undefined || reader === null || pending === undefined) {
+  if (copy === undefined || reader === null) {
     return null;
   }
 
   // a check or a write that throws drops the copy, and the passkey is added without one
   try {
-    const isWanted = await probeCopyWanted(context, reader, attempt.request, pending);
+    const isWanted = await probeCopyWanted(context, reader, attempt);
 
     return isWanted ? { reader, keyID: await reader.writeCopyValue(copy) } : null;
   } catch (error) {
@@ -130,21 +97,17 @@ async function writeSavedCopy(
 async function probeCopyWanted(
   context: APIContext,
   reader: VaultLockReader,
-  request: RegistrationRequest,
-  pending: PendingRegistration,
+  attempt: RegistrationAttempt,
 ): Promise<boolean> {
-  if (
-    pending.lockKey === null ||
-    pending.authorizedBy === 'code' ||
-    context.clock.now() - pending.issuedAt >= challengeLifetimeMs ||
-    parseRegistrationOrigin(request.origin)?.origin !== pending.origin
-  ) {
+  const pending = context.passkeys.registrations.get(attempt.caller.identityID);
+
+  if (pending === undefined || pending.lockKey === null || pending.authorizedBy === 'code') {
     return false;
   }
 
-  const verified = await verifyResponse(toRegistrationResponse(request.input.response), pending);
+  const check = await readRegistrationCheck(context, context.log.writer.db, attempt, pending);
 
-  if (verified === null) {
+  if (check.kind !== 'allowed') {
     return false;
   }
 
@@ -154,79 +117,42 @@ async function probeCopyWanted(
   });
 }
 
-async function verifyResponse(
-  response: RegistrationResponseJSON,
-  pending: Pick<PendingRegistration, 'challenge' | 'origin' | 'rpID'>,
-) {
-  try {
-    const result = await verifyRegistrationResponse({
-      response,
-      expectedChallenge: pending.challenge,
-      expectedOrigin: pending.origin,
-      expectedRPID: pending.rpID,
-      requireUserVerification: true,
-    });
-
-    return result.verified ? result.registrationInfo : null;
-  } catch {
-    return null;
-  }
-}
-
-function toRegistrationResponse(response: RegistrationInput['response']): RegistrationResponseJSON {
-  const inner = response.response;
-
-  return {
-    id: response.id,
-    rawId: response.rawId,
-    type: response.type,
-
-    // verification reads no client extension result
-    clientExtensionResults: {},
-    response: {
-      clientDataJSON: inner.clientDataJSON,
-      attestationObject: inner.attestationObject,
-      ...(inner.authenticatorData === undefined
-        ? {}
-        : { authenticatorData: inner.authenticatorData }),
-      ...(inner.transports === undefined ? {} : { transports: inner.transports }),
-      ...(inner.publicKeyAlgorithm === undefined
-        ? {}
-        : { publicKeyAlgorithm: inner.publicKeyAlgorithm }),
-      ...(inner.publicKey === undefined ? {} : { publicKey: inner.publicKey }),
-    },
-    ...(response.authenticatorAttachment === undefined
-      ? {}
-      : { authenticatorAttachment: response.authenticatorAttachment }),
-  };
-}
-
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-// What one transaction put in the key store or named there, which a rollback does not undo
-interface WrittenKeys {
-  // the key of the registration record's label
-  labelKeyID: string | null;
+// What one transaction took or left outside the database, which a rollback does not undo
+interface Held {
+  // The key store ID of the registration record's label key, chosen before the transaction: the
+  // key's row is written before the record's, so a failed record write leaves the key too.
+  readonly labelKeyID: string;
+  isLabelKeyAsked: boolean;
   isCopyNamed: boolean;
+
+  // the options that the transaction took out of memory before its first write
+  options: PendingRegistration | null;
 }
 
 // Runs the registration's transaction, then removes each key that it left with no row to name it:
 // the saved copy of a registration that did not name it, and after a rollback the label's key too.
 async function commitRegistration(
   context: APIContext,
-  attempt: Attempt,
+  attempt: RegistrationAttempt,
   saved: SavedCopy | null,
 ): Promise<RegistrationResult> {
-  const written: WrittenKeys = { labelKeyID: null, isCopyNamed: false };
+  const held: Held = {
+    labelKeyID: crypto.randomUUID(),
+    isLabelKeyAsked: false,
+    isCopyNamed: false,
+    options: null,
+  };
 
   try {
     const result = await withWriteTransaction(context.log.writer, (tx) =>
-      writeRegistrationRows(context, tx, { attempt, saved, written }),
+      writeRegistrationRows(context, tx, { attempt, saved, held }),
     );
 
-    if (saved !== null && !written.isCopyNamed) {
+    if (saved !== null && !held.isCopyNamed) {
       await removeSavedCopy(context, saved);
     }
 
@@ -239,7 +165,16 @@ async function commitRegistration(
     );
 
     if (landed === null) {
-      await removeLeftKeys(context, saved, written.labelKeyID);
+      const labelKeyID = held.isLabelKeyAsked ? held.labelKeyID : null;
+
+      await removeLeftKeys(context, saved, labelKeyID);
+
+      const identityID = attempt.caller.identityID;
+
+      // the rollback wrote nothing, so the options still allow the same registration, sent again
+      if (held.options !== null && !context.passkeys.registrations.has(identityID)) {
+        context.passkeys.registrations.set(identityID, held.options);
+      }
     }
 
     throw error;
@@ -247,9 +182,9 @@ async function commitRegistration(
 }
 
 interface RegistrationWrite {
-  readonly attempt: Attempt;
+  readonly attempt: RegistrationAttempt;
   readonly saved: SavedCopy | null;
-  readonly written: WrittenKeys;
+  readonly held: Held;
 }
 
 const maxLabelLength = 64;
@@ -260,69 +195,29 @@ async function writeRegistrationRows(
   write: RegistrationWrite,
 ): Promise<RegistrationResult> {
   const caller = write.attempt.caller;
-  const request = write.attempt.request;
-  const input = request.input;
+  const input = write.attempt.request.input;
 
-  const earlier = await readClientAction(tx, input.clientActionID);
+  const check = await readRegistrationCheck(
+    context,
+    tx,
+    write.attempt,
+    context.passkeys.registrations.get(caller.identityID),
+  );
 
-  if (earlier !== null) {
-    return earlier.procedure === 'passkeys.register' &&
-      earlier.identityID === caller.identityID &&
-      earlier.inputHash === write.attempt.inputHash
-      ? { status: 'registered', passkeyID: String(earlier.result['passkeyID']) }
-      : { status: 'reused' };
+  if (check.kind === 'answered') {
+    return check.result;
   }
-
-  const pending = context.passkeys.registrations.get(caller.identityID);
 
   context.passkeys.registrations.delete(caller.identityID);
 
-  if (pending === undefined || context.clock.now() - pending.issuedAt >= challengeLifetimeMs) {
-    return { status: 'failed', reason: 'unknown_options' };
+  if (check.kind === 'refused') {
+    return check.result;
   }
 
-  if (parseRegistrationOrigin(request.origin)?.origin !== pending.origin) {
-    return { status: 'failed', reason: 'origin_changed' };
-  }
+  const pending = check.pending;
+  const verified = check.verified;
 
-  const verified = await verifyResponse(toRegistrationResponse(input.response), pending);
-
-  if (verified === null) {
-    return { status: 'failed', reason: 'verification' };
-  }
-
-  if (!(await probeLiveIdentity(tx, context, caller.identityID))) {
-    return { status: 'unauthorized' };
-  }
-
-  const known = await readAllPasskeys(tx);
-
-  const live = known.filter((row) => row.revoked_at === null);
-
-  if (live.length >= maxLivePasskeys) {
-    return { status: 'too_many' };
-  }
-
-  if (live.some((row) => row.origin !== pending.origin)) {
-    return { status: 'failed', reason: 'origin_changed' };
-  }
-
-  // every passkey of the owner shares one user handle
-  if (known.some((row) => !isSameHandle(row.user_handle, pending.userHandle))) {
-    return { status: 'failed', reason: 'user_handle_changed' };
-  }
-
-  // a revoke that committed before this write leaves the authorizing passkey dead
-  if (
-    pending.authorizedBy !== 'code' &&
-    !live.some((row) => row.passkey_id === pending.authorizedBy)
-  ) {
-    return { status: 'failed', reason: 'authorizing_passkey_revoked' };
-  }
-
-  if (live.some((row) => row.credential_id === verified.credential.id)) {
-    return { status: 'failed', reason: 'duplicate' };
-  }
+  write.held.options = pending;
 
   const passkeyID = crypto.randomUUID();
   const now = context.clock.now();
@@ -356,7 +251,9 @@ async function writeRegistrationRows(
     })
     .execute();
 
-  const [registered] = await writeRecordsInTransaction(tx, context.log, [
+  write.held.isLabelKeyAsked = true;
+
+  await writeRecordsInTransaction(tx, context.log, [
     {
       kind: 'passkey.registered',
       definitions: context.definitions(),
@@ -366,17 +263,15 @@ async function writeRegistrationRows(
         authorizedBy: pending.authorizedBy,
       },
       erasable: { label },
+      keyID: write.held.labelKeyID,
     },
   ]);
-
-  invariant(registered !== undefined, 'one record is written for one input');
-
-  write.written.labelKeyID = await readRecordKeyID(tx, registered.sequence);
 
   // the copy is named for the credential that the registration verified, never for one the
   // client names
   if (write.saved !== null && pending.lockKey !== null && pending.authorizedBy !== 'code') {
-    write.written.isCopyNamed = await writeCopyName(tx, write.saved, {
+    write.held.isCopyNamed = await write.saved.reader.writeRegistrationCopy(tx, {
+      keyID: write.saved.keyID,
       credentialID: verified.credential.id,
       boundLockKey: pending.lockKey,
       authorizedBy: pending.authorizedBy,
@@ -393,44 +288,6 @@ async function writeRegistrationRows(
   });
 
   return { status: 'registered', passkeyID };
-}
-
-function isSameHandle(left: Uint8Array, right: Uint8Array): boolean {
-  return left.length === right.length && left.every((byte, index) => byte === right[index]);
-}
-
-async function readRecordKeyID(tx: WriteTransaction, sequence: number): Promise<string | null> {
-  const row = await tx
-    .$extendTables<LogTables>()
-    .selectFrom('records')
-    .select('key_id')
-    .where('sequence', '=', sequence)
-    .executeTakeFirstOrThrow();
-
-  return row.key_id;
-}
-
-// A failure to name the copy, which rolls the registration's transaction back
-class CopyNamingError extends Error {
-  public constructor(cause: unknown) {
-    super('the lock copy of a new passkey could not be named', { cause });
-
-    this.name = 'CopyNamingError';
-  }
-}
-
-type CopyName = Omit<RegistrationCopy, 'keyID'>;
-
-async function writeCopyName(
-  tx: WriteTransaction,
-  saved: SavedCopy,
-  name: CopyName,
-): Promise<boolean> {
-  try {
-    return await saved.reader.writeRegistrationCopy(tx, { ...name, keyID: saved.keyID });
-  } catch (error) {
-    throw new CopyNamingError(error);
-  }
 }
 
 // The mark of a saved value stays until the value is gone, so the next start removes one that this

@@ -1,5 +1,9 @@
+import type { ContractInputs } from '@heynixie/contract';
 import type { WriteTransaction } from '@heynixie/log/records';
+import type { VerifiedRegistrationResponse } from '@simplewebauthn/server';
 import type { Kysely } from 'kysely';
+import type { Identity } from '../types';
+import type { PendingRegistration } from './passkey-state';
 
 // The lock key pair as one challenge returns it. Each value is ciphertext, a salt or a public key.
 export interface LockChallenge {
@@ -87,3 +91,33 @@ export interface VaultLockReader {
   // removes a saved copy that no registration named
   readonly removeCopyValue: (keyID: string) => Promise<void>;
 }
+
+export type RegistrationResult =
+  | { readonly status: 'registered'; readonly passkeyID: string }
+  | { readonly status: 'failed'; readonly reason: string }
+  | { readonly status: 'too_many' }
+  | { readonly status: 'reused' }
+  | { readonly status: 'origin_unsupported' }
+  | { readonly status: 'unauthorized' };
+
+export interface RegistrationRequest {
+  readonly input: ContractInputs['passkeys']['register'];
+  readonly origin: string | undefined;
+}
+
+export interface RegistrationAttempt {
+  readonly caller: Identity;
+  readonly request: RegistrationRequest;
+  readonly inputHash: string;
+}
+
+// What the checks of one registration found: the result of an earlier call with the same action ID,
+// a refusal, or the options and the verified response that let the passkey in
+export type RegistrationCheck =
+  | { readonly kind: 'answered'; readonly result: RegistrationResult }
+  | { readonly kind: 'refused'; readonly result: RegistrationResult }
+  | {
+      readonly kind: 'allowed';
+      readonly pending: PendingRegistration;
+      readonly verified: NonNullable<VerifiedRegistrationResponse['registrationInfo']>;
+    };

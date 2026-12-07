@@ -67,7 +67,7 @@ async function encodeErasableFields(log: Log, input: RecordInput): Promise<Seale
     return null;
   }
 
-  const recordKey = await createRecordKey(log);
+  const recordKey = await createRecordKey(log, input.keyID);
   const sealed = await encodeErasable(recordKey.key, recordKey.keyID, input.erasable ?? {});
 
   const sealedAttachments = await Promise.all(

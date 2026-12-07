@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { sql } from 'kysely';
+import { readTestRecordKeyRows } from '../test-utils/read-test-record-key-rows';
 import { startTestLog } from '../test-utils/start-test-log';
 import { logProjections } from './log-projections';
 import { registerRecordTopics } from './register-record-topics';
@@ -160,4 +161,27 @@ test('it sends no topic for a record whose insert the caller catches and commits
   expect(committed.write).rejects.toMatchObject({ code: 'SQLITE_CONSTRAINT_UNIQUE' });
   expect(stored.rows).toStrictEqual([{ kind: 'owner_message' }]);
   expect(ctx.changes).toStrictEqual([]);
+});
+
+test('it keeps the key of a record that rolls back under the key ID that the input names', async () => {
+  const ctx = await setupTest();
+
+  const write = withWriteTransaction(ctx.writer, async (tx) => {
+    await writeRecordsInTransaction(tx, ctx.log, [
+      {
+        kind: 'owner_message',
+        definitions: { snapshotHash: 'sha256:aa11' },
+        erasable: { text: 'a note about the garden' },
+        keyID: '6f2c1d58-0a4e-4c1b-9d55-2b7c3a1e9f10',
+      },
+    ]);
+
+    throw new Error('the caller failed');
+  });
+
+  await write.catch(() => {});
+
+  const keys = await readTestRecordKeyRows(ctx.writer);
+
+  expect(keys.map((key) => key.key_id)).toStrictEqual(['6f2c1d58-0a4e-4c1b-9d55-2b7c3a1e9f10']);
 });
