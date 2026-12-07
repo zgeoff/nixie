@@ -28,7 +28,7 @@ jobs:
   breaking-change:
     permissions:
       contents: read
-    uses: zgeoff/tools/.github/workflows/breaking-change.yml@e644b2ffda4e1f21e6e967935107a15647d46ad0 # main
+    uses: zgeoff/tools/.github/workflows/breaking-change.yml@e626de8d93550cda5638979f0d659c6ec81b1cde # main
     with:
       compare: >-
         jq 'del(..|.description?,.summary?,.example?,.examples?)' libs/contract/openapi.json &&
