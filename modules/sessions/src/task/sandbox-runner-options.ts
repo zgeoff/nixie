@@ -30,6 +30,10 @@ export interface SandboxRunnerOptions extends SystemTaskOptions {
   // the tools that mount a run's listed skills under /skills/<name>/, so the task run of a
   // definition that lists skills holds them beside its skill tools
   readonly skillMountTools: readonly string[];
+
+  // the tools that would mount skills and are off, so no tool registers under their names: such a
+  // task run loses each one that its version lists
+  readonly skillMountToolsOff: readonly string[];
   readonly compaction: CompactionSettings;
   readonly defaultZone: string;
 

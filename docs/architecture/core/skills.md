@@ -97,6 +97,11 @@ feature. While it is off, such a job run holds the 3 skill tools alone. A defini
 gives its job runs none of them. A job run never holds `skill.write` or `skill.vendor`, which stay
 with the conversation. A worker holds `skill.read` alone, and only when its call names a skill.
 
+A job run can pin a version that lists the code tool from a start that had it on. While the code
+tool is off, the server passes the sessions module its name as a mount tool that is off, and the
+sessions module drops it from the tool list of a job run whose version lists skills, under its own
+name or its SDK name.
+
 The Effect column gives the effect each tool declares, which rules match on, as
 [effects and declarations](../policy/decision-point.md#effects-and-declarations) describes.
 

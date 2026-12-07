@@ -17,6 +17,7 @@ import {
   startedTaskDefaultTools,
 } from '@heynixie/tasks/task';
 import type { ToolRun, ToolRunModel } from '@heynixie/tools/definition';
+import { findHeldToolName } from '@heynixie/tools/names';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { buildGuestCommand } from './build-guest-command';
@@ -156,24 +157,24 @@ function buildRunParts(runner: RunReader, parts: RunParts): StartedRun {
 }
 
 // A version with memory read or the self-note grant gets the memory read tools, and the grant adds
-// the 4 self-note write tools. Each tool its list names stays, as it does at memory read.
+// the 4 self-note write tools. Each tool its list names stays, as it does at memory read, except a
+// mount tool that is off, which a version that lists skills may hold from a start that had it on.
 function pickRunTools(
   version: Pick<DefinitionVersion, 'memory' | 'tools' | 'skills'>,
-  options: Pick<SandboxRunnerOptions, 'memoryReadTools' | 'skillMountTools'>,
+  options: Pick<SandboxRunnerOptions, 'memoryReadTools' | 'skillMountTools' | 'skillMountToolsOff'>,
 ): readonly string[] {
-  const skillTools =
-    version.skills.length === 0 ? [] : [...jobSkillToolNames, ...options.skillMountTools];
+  const hasSkills = version.skills.length > 0;
+  const skillTools = hasSkills ? [...jobSkillToolNames, ...options.skillMountTools] : [];
+
+  const listed = hasSkills
+    ? version.tools.filter((tool) => findHeldToolName(tool, options.skillMountToolsOff) === null)
+    : version.tools;
 
   return match(version.memory)
-    .with('none', () => [...new Set([...version.tools, ...skillTools])])
-    .with('read', () => [...new Set([...version.tools, ...options.memoryReadTools, ...skillTools])])
+    .with('none', () => [...new Set([...listed, ...skillTools])])
+    .with('read', () => [...new Set([...listed, ...options.memoryReadTools, ...skillTools])])
     .with('self_notes', () => [
-      ...new Set([
-        ...version.tools,
-        ...options.memoryReadTools,
-        ...selfNoteToolNames,
-        ...skillTools,
-      ]),
+      ...new Set([...listed, ...options.memoryReadTools, ...selfNoteToolNames, ...skillTools]),
     ])
     .exhaustive();
 }

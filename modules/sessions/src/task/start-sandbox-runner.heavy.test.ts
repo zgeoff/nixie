@@ -145,7 +145,15 @@ async function setupTest(
     parts: Partial<
       Pick<
         SandboxRunnerOptions,
-        'tools' | 'memory' | 'gateway' | 'turnInputs' | 'inStepActions' | 'sandboxes' | 'skills'
+        | 'tools'
+        | 'memory'
+        | 'gateway'
+        | 'turnInputs'
+        | 'inStepActions'
+        | 'sandboxes'
+        | 'skills'
+        | 'skillMountTools'
+        | 'skillMountToolsOff'
       >
     > = {},
   ) => {
@@ -173,7 +181,8 @@ async function setupTest(
         agentNames: [],
       },
       memoryReadTools: ['memory.recall', 'moment.find'],
-      skillMountTools: ['code.run'],
+      skillMountTools: parts.skillMountTools ?? ['code.run'],
+      skillMountToolsOff: parts.skillMountToolsOff ?? [],
       compaction: { threshold: 0.8, headsUp: 0.7, summaryTokens: 2000 },
       defaultZone: 'UTC',
       messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: 'Robin', agentName: null },
@@ -3187,6 +3196,36 @@ test('it gives a definition task that lists skills the skill tools that read, it
   expect(joined).toStrictEqual([{ thread: taskID, list: ['tide-tables'] }]);
   expect(ctx.guest.turns[0]?.systemPrompt).toInclude('<skills>tide-tables</skills>');
 });
+
+test.each(['code.run', 'mcp__nixie__code_run'])(
+  'it leaves a mount tool that is off out of a definition task that lists skills and names it as %s',
+  async (listed) => {
+    const ctx = await setupTest();
+
+    const taskID = await ctx.writeDefinitionTask({
+      definitionID: 'water-the-tomatoes',
+      definitionHash: 'hash-1',
+      version: { tools: ['task.list', listed], skills: ['tide-tables'] },
+    });
+
+    await ctx.writeFire(taskID, 'hash-1', 'fire-mount-off');
+
+    const runner = await ctx.startRunner({ skillMountTools: [], skillMountToolsOff: ['code.run'] });
+
+    await ctx.runNextStep(runner);
+
+    expect(ctx.runs.map((run) => run.tools)).toStrictEqual([
+      [
+        'task.list',
+        'skill.read',
+        'skill.reload',
+        'skill.reload_all',
+        'turn.end_silently',
+        'task.report',
+      ],
+    ]);
+  },
+);
 
 test('it gives a definition task that lists no skill no skill tool, no catalog and an empty skill list', async () => {
   const ctx = await setupTest();

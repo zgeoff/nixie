@@ -22,6 +22,7 @@ export async function startSandboxTaskRunner(
   connections: Connections | null,
 ): Promise<SandboxRunner> {
   const toolNames = parts.tools.definitions.map((definition) => definition.name);
+  const isCodeOn = toolNames.includes(codeRunToolName);
 
   const runner = await startSandboxRunner({
     context: parts.context,
@@ -38,7 +39,8 @@ export async function startSandboxTaskRunner(
       agentNames: parts.config.agent.names,
     },
     memoryReadTools: parts.tools.taskBounds.memoryTools.read,
-    skillMountTools: toolNames.filter((name) => name === codeRunToolName),
+    skillMountTools: isCodeOn ? [codeRunToolName] : [],
+    skillMountToolsOff: isCodeOn ? [] : [codeRunToolName],
     compaction: parts.config.compaction,
     defaultZone: parts.config.time.default_zone,
     ...(connections === null
