@@ -29,11 +29,12 @@ The conversation, each job run and each worker run has a skill list beside its t
   shares its caller's thread and so its pin, and a reload from the worker would move the caller's
   pin.
 
-In a job run or a worker run, a skill off the list stays out of the catalog, and `skill.read`, both
-reload tools and the code tool's `skills` argument refuse it. The tools take that list from
-`readRunSkillList` in the server, and the catalog filters the pin by the same list. The conversation
-reads its whole pin instead. A skill that left the manifest's list but stays pinned still shows in
-the conversation's catalog and tools, and `skill.reload` with that name removes it.
+In a job run or a worker run, a skill off the list stays out of the catalog, and `skill.read` and
+the code tool's `skills` argument refuse it. In a job run, both reload tools refuse it too, and a
+worker run has no reload tool. The tools take that list from `readRunSkillList` in the server, and
+the catalog filters the pin by the same list. The conversation reads its whole pin instead. A skill
+that left the manifest's list but stays pinned still shows in the conversation's catalog and tools,
+and `skill.reload` with that name removes it.
 
 ## The pin
 
@@ -86,9 +87,9 @@ catalog stays the same from turn to turn while those inputs stay the same, so th
 The conversation's tool endpoint serves four skill tools: `skill.read`, `skill.reload`,
 `skill.reload_all` and `skill.write`. It serves a fifth, `skill.vendor`, when the deployment exports
 to a definitions repo, as [the export](./definitions.md#the-export-to-the-definitions-repo)
-describes. In a job run or a worker run, `skill.read`, `skill.reload` and `skill.reload_all` act
-only on a skill that both the run's skill list and its pin hold. In the conversation, they act on
-any skill that its pin holds.
+describes. In a job run, `skill.read`, `skill.reload` and `skill.reload_all` act only on a skill
+that both the run's skill list and its pin hold. A worker run holds `skill.read` alone, which acts
+under the same limit. In the conversation, the three act on any skill that its pin holds.
 
 A job run whose definition lists skills also holds `skill.read`, `skill.reload`, `skill.reload_all`
 and the code tool, which mounts a listed skill under `/skills/<name>/`. While the code tool is on,

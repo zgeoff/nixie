@@ -55,10 +55,10 @@ the rules for ports, providers and adapters, and lists where the code departs fr
 3. An adapter imports only the module that owns its interface, plus libs, and review enforces it,
    because the boundary tags allow any module. An adapter that imports a second module ties 2
    domains together through an outside system.
-4. Only the composition root constructs an adapter and passes a provider between packages, and a
-   module never imports an adapter. A test suite may build an adapter, and a provider that lives in
-   its interface's package sits in a table there, as the harness records and the usage dialects do.
-   One place then wires the providers.
+4. The composition root constructs each adapter and passes each provider between packages, and a
+   module never imports an adapter. One place then wires the providers. A test suite may build an
+   adapter, and a provider that lives in its interface's package sits in a table there, as the
+   harness records and the usage dialects do.
 5. One package imports each outside system's client, and the `import-zones` lint rule enforces it.
    An adapter that brings a client adds its zone. A second importer would bypass the adapter and its
    tests.

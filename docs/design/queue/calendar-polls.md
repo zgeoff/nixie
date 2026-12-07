@@ -18,6 +18,9 @@ When Calendar refuses the cursor, the poll resyncs, and the [resync](#the-first-
 can miss a change. A task waits on one calendar event through a tool, and the wait also sees a
 change that arrived before it opened.
 
+A builder builds the poll source, the changes to the triggers and tasks modules, and `events.wait`
+from this design. The owner settles the [open questions](#open-questions).
+
 This design uses the terms below. The linked docs define each one in full.
 
 | Term             | Meaning                                                                                                                                                              |
