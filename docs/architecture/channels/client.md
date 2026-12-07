@@ -112,6 +112,16 @@ speech layer and its state. A change of route never ends the call, and a page lo
   keeps the server's own `endedBy` and reason, such as the budget. Hang up releases the microphone
   and the peer at once, and nothing that was pending then changes the call. A refused microphone, or
   a refused start, shows what the user can do about it, and no call starts.
+- **A ringing call.** A link to `/call?ring=<callID>` opens the call screen on the call that nixie
+  started. The screen reads the call with `calls.get` and keeps the live stream open, so it reads
+  the call again when the `calls` topic changes. While the call rings, the screen shows Answer and
+  Decline in place of the start button. Answer asks for the microphone, calls `calls.answer`, then
+  connects the call as a started call connects. Decline calls `calls.hangUp` and opens no
+  microphone. When the call no longer rings, because another device answered it or it ended, the
+  screen says so and offers to start a call. `calls.answer` returns no thread, so the screen of an
+  answered call lists no proposal cards, and those cards show on the approval digest.
+- **Do not disturb.** The call screen holds a switch that reads `calls.getDoNotDisturb` and writes
+  `calls.setDoNotDisturb`. The server holds the setting, so every device shows the same value.
 - **The call bar.** On every route but the call screen, the device view included, a bar shows while
   a call connects, is live or reconnects. It holds the state, the time, mute, hang up and a link
   back to the call screen.

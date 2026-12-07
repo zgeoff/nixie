@@ -100,13 +100,15 @@ test starts a headless browser, so run `bun run test:chromium` first on a fresh 
 A call is `ringing`, `connecting`, `live` or `ended`. An ended call carries who ended it: `you`,
 `nixie`, `budget`, `missed`, `declined` or `dropped`.
 
-| Step            | What happens                                                                                                                                                                                                                                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `calls.start`   | A full-scope session starts a call, and a retry of one action ID answers with the call's thread. One write transaction checks the refusals, creates the call, asks the server to create the call task, and writes `call.started` and `call.answered`. The call is `connecting`, and the starting session carries it. |
-| `calls.connect` | The carrying session sends its SDP offer. The module opens a speech session, and the transaction that makes the call `live` charges its first minute.                                                                                                                                                                |
-| `calls.get`     | Reads the call as the carrying device needs it: its state, who ended it, and `reconnect`, the reason the call waits for a new offer.                                                                                                                                                                                 |
-| `calls.hangUp`  | Ends the call with `endedBy: 'you'`, and answers with the call's `endedBy`. A call that the server ended first, as `budget` for one, answers with that reason, so the device never shows its own hang up for it. A second hang up of an ended call returns the same result.                                          |
-| `call.hang_up`  | The call's turn asks to end the call. Once the turn's answers have gone to the speech layer, the call ends with `endedBy: 'nixie'`.                                                                                                                                                                                  |
+| Step                                             | What happens                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `calls.start`                                    | A full-scope session starts a call, and a retry of one action ID answers with the call's thread. One write transaction checks the refusals, creates the call, asks the server to create the call task, and writes `call.started` and `call.answered`. The call is `connecting`, and the starting session carries it.                                                                           |
+| `calls.answer`                                   | A full-scope session answers a ringing call. One write transaction checks that the call is `ringing` and writes `call.answered` with the answering session, which then carries the call. The call is `connecting`. A retry of one action ID, or a second answer from the session that carries the call, returns the first result and writes nothing.                                           |
+| `calls.connect`                                  | The carrying session sends its SDP offer. The module opens a speech session, and the transaction that makes the call `live` charges its first minute.                                                                                                                                                                                                                                          |
+| `calls.get`                                      | Reads the call as the carrying device needs it: its state, who ended it, and `reconnect`, the reason the call waits for a new offer.                                                                                                                                                                                                                                                           |
+| `calls.hangUp`                                   | Ends the call with `endedBy: 'you'`, and answers with the call's `endedBy`. A call that the server ended first, as `budget` for one, answers with that reason, so the device never shows its own hang up for it. A second hang up of an ended call returns the same result. A hang up of a `ringing` call declines it, as [a ring that nobody answers](#a-ring-that-nobody-answers) describes. |
+| `calls.getDoNotDisturb`, `calls.setDoNotDisturb` | A full-scope session reads or sets whether nixie may ring the user. The setting is one `call.do_not_disturb_set` record per change, folded into a row of its own, so it outlasts a restart and a restore.                                                                                                                                                                                      |
+| `call.hang_up`                                   | The call's turn asks to end the call. Once the turn's answers have gone to the speech layer, the call ends with `endedBy: 'nixie'`.                                                                                                                                                                                                                                                            |
 
 `calls.start` refuses with one of these errors, checked in this order. A server with no `voice`
 section never reaches the first one, because the API answers `FEATURE_OFF` before the call gets to
@@ -122,7 +124,18 @@ as in a test.
 | `CALL_BUDGET_REACHED` | `call-day` or `call-month` has no room for a minute.                               |
 
 `calls.start` returns the call's `thread`, which is its task's ID, so the carrying device can find
-the proposals that the call's turn makes.
+the proposals that the call's turn makes. `calls.answer` returns no thread.
+
+### A ring that nobody answers
+
+A call that nixie started is `ringing` until a device answers it. `calls.answer` refuses a call that
+does not exist as `CALL_NOT_FOUND`, and a call that is not `ringing` as `WRONG_STATE`, so the second
+of 2 devices that answer is refused and the first keeps the call.
+
+A `ringing` call that ends has run no turn and opened no speech session. Its end writes `call.ended`
+with no minute charged and closes the call's task in the same transaction. It writes no
+`call.closing`, so the task runs no last turn, and it charges nothing. A hang up ends such a call as
+`declined`, and any other end keeps its own reason.
 
 `calls.connect` refuses a call that does not exist or has ended, a session that does not carry the
 call, and a call that is connected and waits for no new offer, or that another connect is opening. A
@@ -167,10 +180,10 @@ charge reads the call inside its own transaction, so a call that ended since a s
 charged. A budget line that fails to speak never keeps the speech session open.
 
 A sweep runs on a short interval and cleans up after a crash or a silent provider. It ends a call
-that stayed `connecting` past its limit, starts the reconnect wait of a `live` call whose speech
-session is gone and ends the call when the wait runs out, and charges each further started minute of
-a live call. It also writes the report of a call whose task stopped before its last turn, as
-[the call's last turn](#hand-offs) describes.
+that stayed `connecting` past its limit, counted from its answer, starts the reconnect wait of a
+`live` call whose speech session is gone and ends the call when the wait runs out, and charges each
+further started minute of a live call. It also writes the report of a call whose task stopped before
+its last turn, as [the call's last turn](#hand-offs) describes.
 
 ## The device
 
@@ -197,28 +210,32 @@ follows it. Of these kinds, only `call.rang`, `call.spoke` and `call.handed_off`
 user can ask nixie to forget. The user's dictated speech is an `owner_message`, whose text sits in
 its [erasable fields](../core/erasable-fields.md) as every message's text does.
 
-| Kind               | Thread       | What it records                                                                                                                                                                 |
-| ------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `call.started`     | conversation | A call began, who began it and the ID of its task.                                                                                                                              |
-| `call.answered`    | conversation | The starting session answered the call.                                                                                                                                         |
-| `call.ended`       | conversation | The call ended, with who ended it and how many minutes it charged.                                                                                                              |
-| `call.spoke`       | call         | One line that the speech layer said, with its line ID: its own small talk, the holding line, the `couldnt_finish` line or the `needs_approval` line. It holds no other speaker. |
-| `call.handed_off`  | call         | A request that the speech layer passed to nixie's turn, with its short ID.                                                                                                      |
-| `call.heard_cut`   | call         | The user talked over a reply, and how many characters of it they heard.                                                                                                         |
-| `call.closing`     | call         | The call ended, and its thread now runs a last turn that writes the summary.                                                                                                    |
-| `call.rang`        | none yet     | nixie rang the user. The kind has a codec, and no code writes it yet.                                                                                                           |
-| `call.reconnected` | call         | The call moved to a new speech session, with the cause.                                                                                                                         |
-| `call.turn_timed`  | none yet     | How long a turn took. The kind has a codec, and no code writes it yet.                                                                                                          |
+| Kind                      | Thread       | What it records                                                                                                                                                                 |
+| ------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `call.started`            | conversation | A call began, who began it and the ID of its task.                                                                                                                              |
+| `call.answered`           | conversation | A session answered the call and carries it: the starting session of a call the user started, or the session that answered a ring.                                               |
+| `call.do_not_disturb_set` | none         | The user turned do not disturb on or off. The model never sees it.                                                                                                              |
+| `call.ended`              | conversation | The call ended, with who ended it and how many minutes it charged.                                                                                                              |
+| `call.spoke`              | call         | One line that the speech layer said, with its line ID: its own small talk, the holding line, the `couldnt_finish` line or the `needs_approval` line. It holds no other speaker. |
+| `call.handed_off`         | call         | A request that the speech layer passed to nixie's turn, with its short ID.                                                                                                      |
+| `call.heard_cut`          | call         | The user talked over a reply, and how many characters of it they heard.                                                                                                         |
+| `call.closing`            | call         | The call ended, and its thread now runs a last turn that writes the summary.                                                                                                    |
+| `call.rang`               | none yet     | nixie rang the user. The kind has a codec, and no code writes it yet.                                                                                                           |
+| `call.reconnected`        | call         | The call moved to a new speech session, with the cause.                                                                                                                         |
+| `call.turn_timed`         | none yet     | How long a turn took. The kind has a codec, and no code writes it yet.                                                                                                          |
 
 The `calls` projection folds `call.started`, `call.rang`, `call.answered`, `call.ended` and
 `budget.charged` into one row per call, in the same transaction as each record. A `call.started`
-whose `startedBy` is `nixie` makes a `ringing` row, which `call.answered` moves to `connecting`, and
-`call.rang` changes no state. Every call starts `connecting`, because the one code path that starts
-a call writes `startedBy: 'you'`. A call is `live` once its first `call_minute` charge exists, and
-its minute count is the number of its `call-day` charges, one per minute, so no record marks the
-connection. The kinds `call.started`, `call.answered` and `call.ended` change the `tasks` live
-topic, because a call is a task in the task list. Every call kind that changes a call's state, and
-`call.reconnected`, also changes the `calls` topic, which `calls.get` reads under.
+whose `startedBy` is `nixie` makes a `ringing` row, which `call.answered` moves to `connecting` with
+the answering session and the time of the answer, and `call.rang` changes no state. Outside a test
+build every call starts `connecting`, because the one code path that starts a call writes
+`startedBy: 'you'`. The `do-not-disturb` projection folds `call.do_not_disturb_set` into one row.
+
+A call is `live` once its first `call_minute` charge exists, and its minute count is the number of
+its `call-day` charges, one per minute, so no record marks the connection. The kinds `call.started`,
+`call.answered` and `call.ended` change the `tasks` live topic, because a call is a task in the task
+list. Every call kind that changes a call's state, `call.reconnected` and `call.do_not_disturb_set`
+also change the `calls` topic, which `calls.get` and `calls.getDoNotDisturb` read under.
 
 ## The call thread
 
