@@ -1206,6 +1206,33 @@ test('#forget erases a locked entry with a fresh tap bound to the forget of that
   expect(listed.entries).toMatchObject([{ account, state: 'forgotten' }]);
 });
 
+test('#removeUnusedEntry removes an entry that is not locked', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+  const isGone = await ctx.api.vault.removeUnusedEntry(account);
+  const listed = await ctx.client.vault.list({});
+
+  expect({ isGone, entries: listed.entries }).toMatchObject({
+    isGone: true,
+    entries: [{ account, state: 'forgotten' }],
+  });
+});
+
+test('#removeUnusedEntry leaves a locked entry in place, because only a tap forgets it', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.lockAs.sealed(account);
+
+  const isGone = await ctx.api.vault.removeUnusedEntry(account);
+  const listed = await ctx.client.vault.list({});
+
+  expect({ isGone, entries: listed.entries }).toMatchObject({
+    isGone: false,
+    entries: [{ account, state: 'ready' }],
+  });
+});
+
 test('#forget refuses a tap bound to the forget of another locked entry', async () => {
   const ctx = await setupTest();
   const account = await ctx.locked.addEntry();
