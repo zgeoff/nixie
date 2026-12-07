@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { nixieSchema } from '@heynixie/db/migration';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
+import { seedHeldTasks } from './seed-held-tasks';
 import type { SpawnedNixieOptions } from './start-spawned-nixie';
 import { startSpawnedNixie } from './start-spawned-nixie';
 
@@ -37,12 +38,27 @@ test('it reads back the records that nixie writes', async () => {
 
 test('it keeps the leases and the tasks that a start swept', async () => {
   const nixie = await startSpawnedNixie();
+  const seeded = await seedHeldTasks(nixie);
 
   const first = nixie.harness.start();
 
   await first.ready;
 
-  expect(nixie.readSweptStates()).toStrictEqual([{ leases: [], tasks: [] }]);
+  const states = nixie.readSweptStates();
+
+  expect(states).toHaveLength(1);
+
+  expect(states[0]?.leases).toIncludeSameMembers([
+    { kind: 'task', workID: 'conversation', holder: null, generation: 1 },
+    { kind: 'task', workID: seeded.heldID, holder: null, generation: 1 },
+    { kind: 'task', workID: seeded.pausedID, holder: null, generation: 1 },
+  ]);
+
+  expect(states[0]?.tasks).toIncludeAllPartialMembers([
+    { id: 'conversation' },
+    { id: seeded.heldID, state: 'waiting' },
+    { id: seeded.pausedID, state: 'paused' },
+  ]);
 });
 
 test('it removes its directory once the test finishes', async () => {
