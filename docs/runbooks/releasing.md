@@ -1,10 +1,10 @@
 # Releasing
 
-The [release pipeline](../architecture/deployment/release-pipeline.md) cuts a release when you merge
-the release pull request that release-please keeps open on `main`. These are the steps it leaves to
-you: the release App it runs with, watching a release, clearing a failed config schema check, the
-package visibility that GHCR sets on a first publish, the npm package that trusted publishing needs,
-repairs after a run, and deploying in milestones.
+The [release pipeline](../architecture/deployment/release-pipeline.md) cuts a release when its
+`release` job merges the release pull request that release-please keeps open on `main`. These are
+the steps it leaves to you: the release App it runs with, watching a release, clearing a failed
+config schema check, the package visibility that GHCR sets on a first publish, the npm package that
+trusted publishing needs, repairs after a run, and deploying in milestones.
 
 ## Set up the release App and environment
 
@@ -32,8 +32,10 @@ the job skips the token step and runs release-please with the workflow's own tok
 
 ## Cut a release
 
-1. Merge the release pull request, titled `chore(main): release <version>`. Its checks run like any
-   other pull request's.
+1. Wait for the `release` job to merge the release pull request, titled
+   `chore(main): release <version>`, once its checks pass. When the job leaves the pull request
+   open, read the warning in the job's log and fix what it names. Then merge the pull request
+   yourself, or let the next push to `main` try again.
 2. Watch the newest Main run on `main` once the merge lands. The merge may get no run of its own,
    because a third push replaces a run that waits its turn. The first passed run that holds the
    merge commit tags the release:
@@ -97,10 +99,11 @@ release publishes, such as `@heynixie/contract`.
    with organization or user `<owner>`, repository `nixie` and workflow filename `main.yml` and
    environment name `release`.
 3. Publish within 2 days, because npm needs a new trusted publisher to make its first successful
-   publish in that window. Merge the release pull request, as in [Cut a release](#cut-a-release).
-   When a Main run since the package joined the release already failed on it, the next push to
-   `main` publishes it. To publish sooner, re-run the failed jobs of that push run, because pack and
-   publish run only on a push: `gh run rerun <run_id> --repo <owner>/nixie --failed`.
+   publish in that window. The next release publishes the package, as in
+   [Cut a release](#cut-a-release). When a Main run since the package joined the release already
+   failed on it, the next push to `main` publishes it. To publish sooner, re-run the failed jobs of
+   that push run, because pack and publish run only on a push:
+   `gh run rerun <run_id> --repo <owner>/nixie --failed`.
 
    Expect the `publish` log to end with `+ <package_name>@<version>`, and
    `npm view <package_name> version` to print that version.
