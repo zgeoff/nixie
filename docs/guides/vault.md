@@ -51,23 +51,29 @@ passkeys that hold a copy, and offers to set up the one you tapped:
 
 ## Add a passkey that opens locked entries
 
-Once the vault has a lock key, a passkey you add with another passkey holds a copy of that key from
-the start. It opens each entry that you locked after the vault had its lock key.
+Once the vault has a lock key, add a passkey with a passkey that holds a copy of that key. nixie
+then gives the new passkey its own copy in the same steps, except in the cases that follow the
+steps. The list on the Passkeys page shows whether the new passkey got one. When it got none, the
+page says so, and you set the passkey up there.
 
-An entry that you locked before then still opens only with the passkeys it was locked for. Open it
-once with one of those passkeys that holds a copy of the vault lock key. After that, every passkey
-that holds a copy opens it.
+A passkey that holds a copy opens each entry that you locked after the vault had its lock key. An
+entry that you locked before then still opens only with the passkeys it was locked for. Open it once
+with one of those passkeys that holds a copy of the vault lock key. After that, every passkey that
+holds a copy opens it.
 
 1. On the Passkeys page, leave the code field empty and click **Add with a passkey**.
 2. Tap a passkey that holds a copy of the vault lock key.
 3. Make the new passkey at the browser's prompt.
 4. If the browser asks for the new passkey once more, tap it.
 
-Expect: the list shows the new passkey with **Holds a copy of the vault lock key**.
+Expect: the list shows the new passkey with **Holds a copy of the vault lock key**, and the page
+shows no message about a copy.
 
 The new passkey is added without a copy when you add it with a code from `nixie passkey-code`, when
-the passkey you tapped in step 2 holds no copy, or when you cancel the tap in step 4. The page then
-says that the new passkey cannot open a locked entry yet. Set it up there:
+the passkey you tapped in step 2 holds no copy, when you cancel the tap in step 4, or when nixie
+could not store the copy. The page then says that the new passkey cannot open a locked entry yet.
+When the page could not load the list of passkeys, it says that it could not check for a copy. In
+both cases, set the new passkey up there:
 
 - To set it up with a passkey that holds a copy, click **Set up with 2 taps**. Tap the passkey that
   holds a copy first, then the new passkey.
