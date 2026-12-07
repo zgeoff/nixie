@@ -444,11 +444,13 @@ test('it leaves no record, no passkey use and no window behind a tap whose key d
   const tap = await action.openTap();
   const before = await action.readTapTraces();
 
-  await action.answerHold({ ...tap, entryKey: 'not a key' }).catch((error: unknown) => error);
+  const refusal = await action
+    .answerHold({ ...tap, entryKey: 'not a key' })
+    .catch((error: unknown) => error);
 
-  const after = await action.readTapTraces();
+  const traces = await action.readTapTraces();
 
-  expect(after).toStrictEqual(before);
+  expect({ refusal, traces }).toMatchObject({ refusal: { code: 'KEY_MISMATCH' }, traces: before });
 });
 
 test('it records the passkey use and opens its window for a tap whose key opens the entry', async () => {
