@@ -151,7 +151,7 @@ async function sealNewSecret(
   const opening =
     request.key === undefined
       ? await openEntryKey(context, entry, request.keyAnswer)
-      : ({ kind: 'opened', key: request.key } satisfies EntryKeyOpening);
+      : ({ kind: 'opened', key: request.key, secret: null } satisfies EntryKeyOpening);
 
   if (opening.kind !== 'opened') {
     return opening;

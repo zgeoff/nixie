@@ -23,7 +23,13 @@ interface LockedEntryRef {
 }
 
 export type EntryKeyOpening =
-  | { readonly kind: 'opened'; readonly key: CryptoKey }
+  | {
+      readonly kind: 'opened';
+      readonly key: CryptoKey;
+
+      // the entry's secret when the key had to open it to count, and null for an unwrapped key
+      readonly secret: string | null;
+    }
   | { readonly kind: 'no_prf' }
   | { readonly kind: 'prf_mismatch' }
   | { readonly kind: 'no_copy' }
@@ -54,12 +60,14 @@ export async function openEntryKey(
       return { kind: 'prf_mismatch' };
     }
 
-    return openSecretKey(
+    const unwrapped = await openSecretKey(
       context,
       entry.entry_id,
       { credentialID: answer.credentialID, output: answer.prf.output },
       reader,
     );
+
+    return unwrapped.kind === 'opened' ? { ...unwrapped, secret: null } : unwrapped;
   }
 
   const key = await importEntryKey(answer?.entryKey);
@@ -68,13 +76,15 @@ export async function openEntryKey(
     return { kind: 'key_mismatch' };
   }
 
-  const secret = await readLockedSecret(
+  const opened = await readLockedSecret(
     context,
     { entryID: entry.entry_id, secretKeyID: entry.secret_key_id },
-    key,
+    () => key,
   );
 
-  return secret === null ? { kind: 'key_mismatch' } : { kind: 'opened', key };
+  return opened === null
+    ? { kind: 'key_mismatch' }
+    : { kind: 'opened', key, secret: opened.secret };
 }
 
 const entryKeyBytes = 32;

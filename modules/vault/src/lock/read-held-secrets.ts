@@ -22,16 +22,18 @@ export async function readHeldSecrets(
       continue;
     }
 
+    const held = call.key;
+
     const current =
-      call.key === null
+      held === null
         ? null
         : await readLockedSecret(
             context,
             { entryID: row.entry_id, secretKeyID: row.secret_key_id },
-            call.key,
+            () => (openKeys.listOpen().some((open) => open.key === held) ? held : null),
           );
 
-    const texts = current === null ? call.secrets : [...call.secrets, current];
+    const texts = current === null ? call.secrets : [...call.secrets, current.secret];
 
     const secrets = new Set(texts);
 

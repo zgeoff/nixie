@@ -58,21 +58,17 @@ async function readEntrySecret(
     return readSealedValue(context.log, row.secret_key_id, 'secret');
   }
 
-  const key = openKeys.readKey(row.entry_id);
+  const opened = await readLockedSecret(
+    context,
+    { entryID: row.entry_id, secretKeyID: row.secret_key_id },
+    () => openKeys.readKey(row.entry_id),
+  );
 
-  if (key === null) {
+  if (opened === null) {
     return null;
   }
 
-  const secret = await readLockedSecret(
-    context,
-    { entryID: row.entry_id, secretKeyID: row.secret_key_id },
-    key,
-  );
+  openKeys.keepSecret(opened.key, opened.secret);
 
-  if (secret !== null) {
-    openKeys.keepSecret(key, secret);
-  }
-
-  return secret;
+  return opened.secret;
 }
