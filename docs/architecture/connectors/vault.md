@@ -513,8 +513,8 @@ whether the add succeeded, failed or was cancelled. A new passkey ends up withou
 passkey that allowed it cannot open the private key, when the extra tap is cancelled or refused,
 when a host code allowed it, when the copy cannot be wrapped, or when the key pair changed during
 the add. The page then says that the new passkey cannot open a locked entry yet, and offers the
-setup that [Sealed entries](#sealed-entries) describes for it. A new passkey that returns no PRF
-output at the extra tap either gets no such offer.
+setup that [Sealed entries](#sealed-entries) describes for it. The page makes no such offer for a
+new passkey that returns no PRF output at the extra tap.
 
 ### Sealed entries
 
