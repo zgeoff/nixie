@@ -70,6 +70,10 @@ export interface VaultLockReader {
   // salt.
   readonly readLockChallenge: () => Promise<LockChallenge | null>;
 
+  // The vault salt as base64url while the vault has a lock key pair, and null otherwise. It opens
+  // no stored value.
+  readonly readLockSalt: () => Promise<string | null>;
+
   // True while the vault's lock public key is the bound one, and the allowing passkey is live and
   // holds a lock copy that the key store still holds.
   readonly probeCopyAllowance: (

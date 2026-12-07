@@ -48,6 +48,7 @@ import type { OpeningRefusal, OpeningRequest, RefusedState } from './lock/read-k
 import { readKeyRefusal } from './lock/read-key-refusal';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readLockChallenge } from './lock/read-lock-challenge';
+import { readVaultLock } from './lock/read-vault-lock';
 import { readWantedTap } from './lock/read-wanted-tap';
 import { writeEntrySeal } from './lock/write-entry-seal';
 import { writeEntryUnlock } from './lock/write-entry-unlock';
@@ -370,6 +371,11 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       readEntryChallenge: (account) => readEntryChallenge(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
+      readLockSalt: async () => {
+        const lock = await readVaultLock(context.log.writer.db);
+
+        return lock === null || lock.lockKey === null ? null : lock.salt;
+      },
       probeCopyAllowance: (reader, allowance) => probeCopyAllowance(context, reader, allowance),
       writeCopyValue: (copy) => writeSealedValue(context, 'lock_copy', copy),
       writeRegistrationCopy: (tx, request) => writeRegistrationCopy(context, tx, request),

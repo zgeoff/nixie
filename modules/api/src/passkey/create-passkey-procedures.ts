@@ -146,11 +146,11 @@ export function createPasskeyProcedures(context: APIContext) {
 
       if (result.status === 'issued') {
         // the salt never changes, so a read after the options are issued returns the same one
-        const lock = await readRegisterLock(context);
+        const prfSalt = await context.readVaultLock?.()?.readLockSalt();
 
         return {
           options: result.options,
-          ...(lock === null ? {} : { prfSalt: lock.prfSalt }),
+          ...(prfSalt === undefined || prfSalt === null ? {} : { prfSalt }),
         };
       }
 
