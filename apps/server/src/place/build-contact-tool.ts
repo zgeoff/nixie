@@ -13,8 +13,7 @@ export function buildContactTool(readContext: () => PlaceContext): ToolDefinitio
       'Asks {{ owner.name }} to mark an address, a number, a handle or a site as a known ' +
       'contact, and returns its place ID once they approve. A send to a known contact passes ' +
       'the limits on new destinations. Use it when {{ owner.name }} wants you to write to ' +
-      "someone regularly, or a send was held because the destination wasn't known. It always " +
-      "waits for {{ owner.name }}'s review, because it widens where you can send.",
+      "someone regularly, or a send was held because the destination wasn't known.",
     input: z.strictObject({
       destination: z
         .string()

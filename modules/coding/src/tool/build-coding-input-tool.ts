@@ -22,8 +22,8 @@ const actionNote =
 
 const descriptions: Readonly<Record<CodingInputKind, string>> = {
   steer: [
-    "Tells a coding task's session what to work on next, as if typed into it, which cannot " +
-      'be taken back. Use it to change course, add a step, or answer a session that waits ' +
+    "Tells a coding task's session what to work on next. Use it to change course, add a " +
+      'step, or answer a session that waits ' +
       'for input. To ask something without changing its work, use coding.message.',
     actionNote,
   ].join(' '),

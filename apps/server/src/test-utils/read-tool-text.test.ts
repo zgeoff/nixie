@@ -27,10 +27,14 @@ test('it finds each tool that a session loads in the tools it checks', async () 
   ).toStrictEqual([]);
 });
 
-test('it reads the tools that only a definitions export adds', async () => {
+test('it reads the tools that only a definitions export or a worker role adds', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers(['prompt.write', 'skill.vendor']);
+  expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers([
+    'prompt.write',
+    'skill.vendor',
+    'worker.run',
+  ]);
 });
 
 test('it finds no tool text that breaks a rule, beyond the fields in the exemption list', async () => {

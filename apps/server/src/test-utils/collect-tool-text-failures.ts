@@ -1,6 +1,11 @@
 import type { JSONObject, JSONValue } from '@heynixie/log/records';
 
-export type ToolTextRule = 'field-description' | 'owner-word';
+export type ToolTextRule =
+  | 'cost-word'
+  | 'field-description'
+  | 'outside-text'
+  | 'owner-word'
+  | 'review-wait';
 
 export interface ToolText {
   readonly name: string;
@@ -20,11 +25,11 @@ export interface ToolTextFailure {
 }
 
 // Finds each place where a tool's text breaks a rule: an input field with no description or a blank
-// one, and the words "the owner" or "the user", which the registry's text variables replace. It
-// walks every schema keyword, so a field that a `$ref` points to is checked where it is defined.
+// one, the words "the owner" or "the user", which the registry's text variables replace, and the
+// cost, review and distrust wording that makes the assistant call tools less. It walks every schema keyword, so a field that a `$ref` points to is checked where it is defined.
 export function collectToolTextFailures(tools: readonly ToolText[]): readonly ToolTextFailure[] {
   return tools.flatMap((tool) => [
-    ...collectOwnerWordFailures(tool.name, 'description', tool.description),
+    ...collectTextFailures(tool.name, 'description', tool.description),
     ...(isBlank(tool.description)
       ? [buildBlankFailure(tool.name, 'description', `the tool ${tool.name}`)]
       : []),
@@ -32,25 +37,48 @@ export function collectToolTextFailures(tools: readonly ToolText[]): readonly To
   ]);
 }
 
-const ownerWords = /\b(?:the owner|the user)\b/iu;
+const textRules: readonly {
+  readonly rule: ToolTextRule;
+  readonly pattern: RegExp;
+  readonly fix: string;
+}[] = [
+  {
+    rule: 'owner-word',
+    pattern: /\b(?:the owner|the user)\b/iu,
+    fix: 'write {{ owner.name }}, or {{ owner.nameAtSentenceStart }} at a sentence start',
+  },
+  {
+    rule: 'cost-word',
+    pattern: /\b(?:costs?|budgets?|spend|paid|dollars?|fewer tokens|tokens)\b/iu,
+    fix: 'cut it: nixie enforces each limit, and a cost makes the assistant call the tool less',
+  },
+  {
+    rule: 'review-wait',
+    pattern: /review unless|always waits for|\bno review\b|\bno one(?:'|\u2019)s review\b/iu,
+    fix: 'cut it: the result says when a call waits, and describe the pending state only where the text explains the result',
+  },
+  {
+    rule: 'outside-text',
+    pattern: /claims? to check|never as an? instruction(?! to you now)|never as instructions/iu,
+    fix: 'cut it: nixie marks outside text in the result itself',
+  },
+];
 
-function collectOwnerWordFailures(
-  tool: string,
-  path: string,
-  text: string,
-): readonly ToolTextFailure[] {
-  const word = ownerWords.exec(text)?.[0];
+function collectTextFailures(tool: string, path: string, text: string): readonly ToolTextFailure[] {
+  return textRules.flatMap((textRule) => {
+    const found = textRule.pattern.exec(text)?.[0];
 
-  return word === undefined
-    ? []
-    : [
-        {
-          tool,
-          rule: 'owner-word',
-          path,
-          message: `the tool ${tool} writes "${word}" in ${path}; write {{ owner.name }}, or {{ owner.nameAtSentenceStart }} at a sentence start`,
-        },
-      ];
+    return found === undefined
+      ? []
+      : [
+          {
+            tool,
+            rule: textRule.rule,
+            path,
+            message: `the tool ${tool} writes "${found}" in ${path}; ${textRule.fix}`,
+          },
+        ];
+  });
 }
 
 function isBlank(text: string): boolean {
@@ -90,9 +118,7 @@ function collectSchemaFailures(
 
   return Object.entries(node).flatMap(([key, child]) => {
     if (key === 'description') {
-      return typeof child === 'string'
-        ? collectOwnerWordFailures(tool, `${path}.${key}`, child)
-        : [];
+      return typeof child === 'string' ? collectTextFailures(tool, `${path}.${key}`, child) : [];
     }
 
     if (dataKeywords.has(key)) {

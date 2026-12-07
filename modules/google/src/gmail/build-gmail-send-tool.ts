@@ -42,8 +42,7 @@ export function buildGmailSendTool(deps: GmailDeps, kind: NewMailKind): ToolDefi
       kind === 'send'
         ? 'Sends a new mail from a connected Google account, in a new thread. Use it when ' +
           '{{ owner.name }} asks you to write to someone. To answer a mail, use gmail.reply, ' +
-          "which keeps the thread. It waits for {{ owner.name }}'s review unless an allow " +
-          'rule covers each recipient, and mail to their own Google address needs none. The ' +
+          'which keeps the thread. The ' +
           'result holds the sent message and its thread when the send finishes within a few ' +
           "seconds, and the action's ID otherwise. A reply in the thread wakes you, for as " +
           'long as replyWake says. When {{ owner.name }} changed the subject or the text on the ' +

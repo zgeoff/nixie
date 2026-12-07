@@ -23,8 +23,7 @@ const editDescription =
   'Rewrites a memory item as a new version, and keeps the old version in its history. Use it ' +
   'when a fact changed, was wrong, or sits under the wrong subject or labels. To add a fact, use ' +
   'memory.remember; to drop one, use memory.retire. Back new text with ' +
-  "{{ owner.name }}'s exact words, in quote and eventID. Without them, or for a move to another " +
-  "subject, the edit waits for {{ owner.name }}'s review unless an allow rule covers it. To " +
+  "{{ owner.name }}'s exact words, in quote and eventID, when you have them. To " +
   `split an item that holds 2 facts, edit it down to one and remember the other. ${changeOfMindGuidance}`;
 
 const editInput = z.strictObject({

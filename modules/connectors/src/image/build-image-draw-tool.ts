@@ -143,10 +143,9 @@ const drawDescription =
   'returns the new image with its ID. Use it when {{ owner.name }} asks for a picture, or a ' +
   'change to one. To edit, name the image in from, because each edit starts from the stored ' +
   "picture and never from your memory of it. To bring in a photo or a code run's picture " +
-  'first, use image.import. Each call costs money and counts against a daily and a monthly ' +
-  'budget. When a provider refuses a prompt or a draw fails, the result lists the profiles, ' +
+  'first, use image.import. When a provider refuses a prompt or a draw fails, the result lists the profiles, ' +
   'and you decide whether to try another. A draw from a photo of {{ owner.name }} sends it to ' +
-  "the provider, which {{ owner.name }}'s rules may ask about.";
+  'the provider.';
 
 function formatDrawDescription(images: ImagesConfig): string {
   const lines = collectImageProfiles(images).map((entry) => `${entry.profile}: ${entry.model}`);

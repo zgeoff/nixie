@@ -11,8 +11,8 @@ export function buildForgetRetryTool(readPort: () => ErasureStuckPort | null): T
     description:
       'Runs the cleanup of each stuck forget again, and returns the forgets still open after ' +
       'it, as forget.list_stuck lists them. Use it when forget.list_stuck shows a stuck ' +
-      'forget. It erases only what you or {{ owner.name }} already chose to forget, so it ' +
-      "needs no one's review. Tell {{ owner.name }} about any forget that stays stuck.",
+      'forget. It erases only what you or {{ owner.name }} already chose to forget. Tell ' +
+      '{{ owner.name }} about any forget that stays stuck.',
     input: z.strictObject({}),
     output: stuckForgetsOutput,
     declaration: {

@@ -37,6 +37,8 @@ export async function readToolText() {
   );
 
   const nixie = await startInProcessNixie({
+    // sets the worker role, which adds worker.run; the check never calls the model
+    roleModelURLs: { worker: 'http://127.0.0.1:1' },
     extraConfig: [
       'coding:',
       '  atc:',

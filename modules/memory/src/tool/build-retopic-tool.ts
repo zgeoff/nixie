@@ -29,8 +29,7 @@ const retopicDescription =
   'Moves a whole topic, or a list of items, to another topic and subject in one call. Each item ' +
   'keeps its text, gist and triggers, as in a label-only memory.edit. Use it to tidy the memory ' +
   "index, and to change one item's labels, use memory.edit. Pass from or items, never both. It " +
-  "waits for {{ owner.name }}'s review unless an allow rule on memory.edit covers it, because " +
-  'the same rules cover both tools. It refuses a move of nothing, and a move onto the topic and ' +
+  'refuses a move of nothing, and a move onto the topic and ' +
   'subject the items already have.';
 
 const side = z.strictObject({ topic: labelInputSchema.topic, subject: itemInputSchema.subject });

@@ -46,8 +46,7 @@ export function buildGmailLabelTool(deps: GmailDeps): ToolDefinition {
       'Adds and removes labels on whole threads of a connected Google account. Use it to ' +
       'archive mail, by removing INBOX, to mark it read, by removing UNREAD, or to file it. ' +
       'A label in add that does not exist is made, and running the same change twice does ' +
-      "no harm. It waits for {{ owner.name }}'s review unless an allow rule covers it. The " +
-      'result holds the threads and any labels it made when the change finishes within a ' +
+      'no harm. The result holds the threads and any labels it made when the change finishes within a ' +
       "few seconds, and the action's ID otherwise.",
     input: inputSchema,
     output: outputSchema,

@@ -27,8 +27,7 @@ export function buildDriveChangeTool(deps: GoogleDeps): ToolDefinition {
       'it. Use it to update a file you made with drive.create, or one {{ owner.name }} asks ' +
       'you to edit. Read the file first with drive.read, because the new text replaces ' +
       'everything. It refuses a file that anyone else can read, a file in a shared drive or ' +
-      'the trash, and any other type, such as a Sheet or a PDF. It waits for ' +
-      "{{ owner.name }}'s review unless an allow rule covers it. The result holds the file " +
+      'the trash, and any other type, such as a Sheet or a PDF. The result holds the file ' +
       "ID and its link when it finishes within a few seconds, and the action's ID otherwise.",
     input: z.strictObject({
       file: fileInput,

@@ -45,8 +45,7 @@ const textSchema = z
 const addressSchema = z.string().regex(new RegExp(mailAddressPattern, 'u'));
 
 const sendNote =
-  "It waits for {{ owner.name }}'s review when a recipient is not yet trusted. The result " +
-  'holds the sent mail, its thread and the reply rule, which wakes you when someone ' +
+  'The result holds the sent mail, its thread and the reply rule, which wakes you when someone ' +
   "answers, when it finishes within a few seconds, and the action's ID otherwise.";
 
 const replyInputSchema = z.strictObject({ message: z.string() });

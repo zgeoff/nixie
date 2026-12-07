@@ -25,9 +25,7 @@ export function buildDeviceRegionTool(options: DeviceToolOptions): ToolDefinitio
       'clock or countdown that the device keeps fresh, or a page of your own markup and ' +
       'script. Use it to fill a region that device.layout made. A page runs sealed, with no ' +
       'network but the URLs it declares. Its events come back to the conversation, ' +
-      'device.send_to_page sends it messages, and device.preview shows its errors. A page ' +
-      "that declares URLs waits for {{ owner.name }}'s review unless an allow rule covers " +
-      'each host. It refuses a device that is offline or has its screen off.',
+      'device.send_to_page sends it messages, and device.preview shows its errors. It refuses a device that is offline or has its screen off.',
     input: regionInput,
     output: regionOutput,
     declaration: {
