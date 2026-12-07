@@ -260,7 +260,8 @@ unwrapped. The server drops the key at the first of these:
 - The action ends before its attempt, by a decline, a lapse, its deadline, a cancel or a forget.
 - A pause or a close of the task bars the attempt. A barred key counts as none even after the task
   resumes, before the sweep drops it, so the attempt check and the attempt give the same answer.
-- Two minutes pass.
+- Two minutes pass while the key waits for its attempt. An attempt that has started keeps its key
+  until it ends, however long it runs.
 
 A retry, a restart and a task that paused before its attempt each find no key, so the action queue
 holds the approved action in a [hold for a fresh tap](../core/actions.md#a-hold-for-a-fresh-tap).
@@ -450,9 +451,8 @@ they were, and opens no passkey window.
 The server uses an entry key only after it has opened the sealed secret, so it never seals a new
 password or holds a key for an approved action under a key that is not the entry's. An approved
 action holds the entry key in memory for one attempt, and drops it as
-[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says for a secret key. An
-attempt that is still running when the tap's key lapses reads no key from then on. No record, table
-row or log line holds an entry key.
+[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says for a secret key. No
+record, table row or log line holds an entry key.
 
 `vault.unlock` on a sealed entry makes a new secret key that the key store holds unwrapped, and the
 entry stops naming its sealed entry key. `vault.update` seals the new password under the same entry
