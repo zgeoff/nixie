@@ -95,7 +95,7 @@ something else.
 ## Make a new recovery code
 
 Make a new recovery code when you lost yours, when someone else saw it, or when a page told you it
-could not show you one. The old code stops working.
+could not show you one. nixie then sets up no passkey with the old code.
 
 1. On the Passkeys page, click **New recovery code**.
 2. Tap a passkey that holds a copy of the vault lock key.
