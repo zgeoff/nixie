@@ -78,6 +78,9 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
       // that does not open the entry, and never passes as a call that brought none
       const entryKey = typeof request.entryKey === 'string' ? request.entryKey : '';
 
+      // read before the key is opened, so the key's 2 minutes start as soon as the server has it
+      const sequence = await readHeadSequence(tx);
+
       const opening = await openEntryKey(
         context,
         entry,
@@ -96,7 +99,7 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
       heldTaps.hold(request.target.actionID, {
         entryID: entry.entry_id,
         key: opening.key,
-        sequence: await readHeadSequence(tx),
+        sequence,
       });
 
       // the answer may roll back, so the key counts for the sweep only once it committed
