@@ -3,10 +3,12 @@
 Contents: [Journey](#journey), [End state](#end-state).
 
 The vault page at `/vault` lists the entries that nixie holds sealed, adds one, changes it, reveals
-its password, forgets it and manages the groups. Each change asks for a passkey bound to that
-request, and a reveal asks for a fresh tap each time. A journey cannot give a passkey, so this
-journey checks the reading and the refusal. The unit tests and the browser tests cover the add, the
-reveal and the forget.
+its password, locks it, forgets it and manages the groups. Each change asks for a passkey bound to
+that request, and a reveal asks for a fresh tap each time. The Lock button asks for no passkey once
+the vault has a lock key pair, but the first lock makes that key pair with a tap, and the page adds
+an entry to lock only after a tap. A journey cannot give a passkey, so this journey checks the
+reading and the refusal. The unit tests and the browser tests cover the add, the reveal, the lock,
+the first lock with its recovery code, and the forget.
 
 Run this journey on `local` only, on an `up` of its own:
 
