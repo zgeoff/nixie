@@ -54,8 +54,8 @@ export function PasskeyList(): ReactNode {
             {passkey.revokedAt === null ? (
               <span className={meta}>
                 {passkey.hasLockCopy
-                  ? 'Opens locked vault entries'
-                  : 'Not set up for the vault lock'}
+                  ? 'Holds a copy of the vault lock key'
+                  : 'Holds no copy of the vault lock key'}
               </span>
             ) : null}
             {passkey.revokedAt === null ? (

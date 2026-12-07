@@ -6,8 +6,8 @@ import { render } from '../test-utils/render';
 import { PasskeyList } from './passkey-list';
 
 test.each([
-  { hasLockCopy: true, text: 'Opens locked vault entries' },
-  { hasLockCopy: false, text: 'Not set up for the vault lock' },
+  { hasLockCopy: true, text: 'Holds a copy of the vault lock key' },
+  { hasLockCopy: false, text: 'Holds no copy of the vault lock key' },
 ])('it says "$text" for a live passkey whose lock copy flag is $hasLockCopy', async (row) => {
   await createDeviceSession();
 
