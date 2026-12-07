@@ -3,14 +3,13 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import type { AnswerRefusal } from '@heynixie/proposals';
 import { z } from 'zod';
 import type { Assertion } from '../passkey/challenge-for';
-import type { OpenedTap } from '../passkey/create-passkey-answer-gate';
 import type { APIContext, Identity } from '../types';
 import { buildInputHash } from '../utils/build-input-hash';
 import { probeLiveIdentity } from '../utils/probe-live-identity';
 import { readClientAction } from '../utils/read-client-action';
 import { writeClientAction } from '../utils/write-client-action';
 import { checkResumeTap } from './check-resume-tap';
-import { settleOpenedTap } from './settle-opened-tap';
+import { withEntryMove } from './with-entry-move';
 
 export interface LockedHoldAnswer {
   readonly actionID: string;
@@ -37,12 +36,11 @@ export async function writeLockedHoldAnswer(
   caller: Identity,
   answer: LockedHoldAnswer,
 ): Promise<LockedHoldAnswerResult> {
-  const opened: { tap: OpenedTap | null } = { tap: null };
+  const opened: { drop: (() => void) | null } = { drop: null };
 
   try {
-    const answered = await withWriteTransaction(
-      context.log.writer,
-      async (tx): Promise<LockedHoldAnswerResult> => {
+    return await withEntryMove(context, answer.prf, (move) =>
+      withWriteTransaction(context.log.writer, async (tx): Promise<LockedHoldAnswerResult> => {
         if (!(await probeLiveIdentity(tx, context, caller.identityID))) {
           return { status: 'unauthorized' };
         }
@@ -79,7 +77,9 @@ export async function writeLockedHoldAnswer(
         }
 
         if (tap.kind === 'opened') {
-          opened.tap = tap.opened;
+          opened.drop = () => {
+            tap.opened.check.drop(tap.opened.actionID);
+          };
         }
 
         await writeTapAnswer(tx, context, answer.actionID);
@@ -95,15 +95,16 @@ export async function writeLockedHoldAnswer(
           recordedAt: context.clock.now(),
         });
 
+        // a refusal changes nothing in the vault, so the move comes after the last one
+        if (tap.kind === 'opened') {
+          await move(tx, tap.opened.actionID);
+        }
+
         return { status: 'answered', ...result };
-      },
+      }),
     );
-
-    await settleOpenedTap(context, opened.tap);
-
-    return answered;
   } catch (error) {
-    opened.tap?.check.drop(opened.tap.actionID);
+    opened.drop?.();
     throw error;
   }
 }

@@ -40,11 +40,6 @@ export interface FreshTapCheck {
     request: FreshTapOpening,
   ) => Promise<FreshTapRefusal | null>;
 
-  // Runs what an opening left for after its commit, for a feature that has such work. The caller
-  // awaits it once the answer that opened the tap has committed, and the answer stands whatever it
-  // does.
-  readonly settle?: (actionID: string) => Promise<void>;
-
   // Whether a tap's result is held for the action's next attempt, by the same test that the attempt
   // itself reads it under: a result that a pause, a stop or a close barred counts as none, and drops.
   readonly probeWanted: (actionID: string) => Promise<boolean>;

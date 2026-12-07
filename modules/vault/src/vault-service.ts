@@ -37,6 +37,7 @@ import { writeGroupDefault } from './group/write-group-default';
 import { writeGroupRemove } from './group/write-group-remove';
 import { createVaultGuard } from './guard/create-vault-guard';
 import { makeSecretHolderReader } from './guard/make-secret-holder-reader';
+import { createEntryMoves } from './lock/create-entry-moves';
 import { createFreshTapCheck } from './lock/create-fresh-tap-check';
 import { createHeldTaps } from './lock/create-held-taps';
 import { createOpenKeys } from './lock/create-open-keys';
@@ -337,16 +338,18 @@ export function createVaultService(context: VaultContext, store: VaultCredential
         ? Promise.resolve(null)
         : bound.cards.readMonthlyBudgets(context.log.writer.db),
     forgetEntry: async (account, guard, hasEntryTap = false) => {
-      const row = await readEntryByAccount(context.log.writer.db, account);
-
-      // an attempt on the entry reads no more secret once its key is gone: the queued keys drop and
-      // each running attempt loses its key, so none reads the secret again before the forget completes
-      if (row !== undefined) {
-        heldTaps.dropEntry(row.entry_id);
-        openKeys.revokeEntry(row.entry_id);
-      }
-
-      const forgotten = await forgetEntry(context, bound.handle, { account, guard, hasEntryTap });
+      // An attempt on the entry reads no more secret once its key is gone: the queued keys drop and
+      // each running attempt loses its key, so none reads the secret again before the forget
+      // completes. A forget that is refused starts nothing, and leaves each key where it was.
+      const forgotten = await forgetEntry(context, bound.handle, {
+        account,
+        guard,
+        hasEntryTap,
+        onStarted: (entryID) => {
+          heldTaps.dropEntry(entryID);
+          openKeys.revokeEntry(entryID);
+        },
+      });
 
       if (forgotten.kind === 'forgotten') {
         await bound.cards?.refreshBudgets();
@@ -364,6 +367,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       readEntryChallenge: (account) => readEntryChallenge(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
+      ...createEntryMoves(context, heldTaps),
     },
     revokeGuard: makeRevokeGuard(context),
     readLastDestroyedSequence: () => readLastDestroyedSequence(context),

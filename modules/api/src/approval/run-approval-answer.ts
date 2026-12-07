@@ -9,6 +9,7 @@ import type {
 } from '@heynixie/proposals';
 import { answerProposal } from '@heynixie/proposals';
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
+import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { APIContext, Identity } from '../types';
@@ -31,6 +32,9 @@ export type ApprovalRun =
 export interface ApprovalAnswerRequest {
   readonly answer: ApprovalAnswer;
   readonly passkey: PasskeyGate | undefined;
+
+  // runs in the transaction that commits an approval, once the approval is stored
+  readonly onApproved?: (tx: Transaction<unknown>) => Promise<void>;
 }
 
 // A checked action: the refusal of an answer is stored under the client action ID, so a retry gets
@@ -86,6 +90,11 @@ async function runCheckedAnswer(
           result: z.record(z.string(), z.json()).parse(settlement),
           recordedAt: context.clock.now(),
         });
+
+        // every refusal of the answer lies before this point, and a refusal is stored here too
+        if (settlement.status === 'answered' && settlement.result.state === 'approved') {
+          await request.onApproved?.(tx);
+        }
 
         if (
           NIXIE_TEST_BUILD &&

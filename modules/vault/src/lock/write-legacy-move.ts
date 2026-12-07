@@ -1,17 +1,15 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import type { WriteTransaction } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import { vaultLockChangedCodec } from '../record/vault-lock-changed-codec';
 import { removeKeyMarks } from '../seal/remove-key-marks';
-import { removeKeyRows } from '../seal/remove-key-rows';
-import { removeSealedKeys } from '../seal/remove-sealed-keys';
 import { writeKeyMark } from '../seal/write-key-mark';
-import { writeSealedValue } from '../seal/write-sealed-value';
+import { writeKeyRow } from '../seal/write-key-row';
 import { readEntryByID } from '../store/read-entry-by-id';
-import type { VaultContext, VaultRowReader, VaultTables } from '../types';
+import type { VaultContext, VaultTables } from '../types';
 import { readLiveLockCopies } from './read-live-lock-copies';
 import { readVaultLock } from './read-vault-lock';
 import { readWrappers } from './read-wrappers';
 import { sealEntryKey } from './seal-entry-key';
-import { writeKeysDestroyed } from './write-keys-destroyed';
 
 export interface LegacyMoveRequest {
   readonly entryID: string;
@@ -21,75 +19,75 @@ export interface LegacyMoveRequest {
 
   // the entry's secret key, as that passkey's own wrapper held it
   readonly key: CryptoKey;
+
+  // a key store ID that a committed mark names, for the sealed entry key
+  readonly entryKeyID: string;
 }
 
-// `kept` leaves the entry as it was, with every wrapper it had
-export type LegacyMoveResult = 'moved' | 'kept';
-
-// Moves an entry whose key is wrapped for each of its own passkeys onto the lock key pair: the lock
-// public key seals the same key, and the wrappers go. It moves only while the passkey that opened
-// the key holds a live lock copy, so that passkey still opens the entry afterwards.
+// Moves an entry whose key is wrapped for each of its own passkeys onto the lock key pair, in the
+// transaction of the call that opened the key. It returns the wrappers' key store IDs, which the
+// caller destroys once the transaction has committed, or null for an entry that stays as it was.
 export async function writeLegacyMove(
+  tx: WriteTransaction,
   context: VaultContext,
   request: LegacyMoveRequest,
-): Promise<LegacyMoveResult> {
-  const before = await readMoveState(context.log.writer.db, request);
+): Promise<readonly string[] | null> {
+  const state = await readMoveState(tx, request);
 
-  if (before === null) {
-    return 'kept';
+  if (state === null) {
+    return null;
   }
 
-  const sealed = await sealEntryKey(request.key, before.publicKey);
-  const entryKeyID = await writeSealedValue(context, 'entry_key', sealed);
+  await writeKeyRow(context, {
+    keyID: request.entryKeyID,
+    column: 'entry_key',
+    value: await sealEntryKey(request.key, state.publicKey),
+  });
 
-  let wrapperKeyIDs: readonly string[] | null;
+  await tx
+    .$extendTables<VaultTables>()
+    .deleteFrom('locked_wrappers')
+    .where('entry_id', '=', request.entryID)
+    .execute();
 
-  try {
-    wrapperKeyIDs = await commitMove(context, request, { entryKeyID, before });
-  } catch (error) {
-    await removeSealedKeys(context, [entryKeyID]).catch(() => null);
+  await writeRecordsInTransaction(tx, context.log, [
+    {
+      kind: vaultLockChangedCodec.kind,
+      definitions: context.definitions(),
+      payload: vaultLockChangedCodec.encode({
+        entryID: request.entryID,
+        isLocked: true,
+        secretKeyID: state.secretKeyID,
+        version: state.version,
+        entryKeyID: request.entryKeyID,
+      }),
+    },
+  ]);
 
-    throw error;
+  await removeKeyMarks(tx, [request.entryKeyID]);
+
+  for (const keyID of state.wrapperKeyIDs) {
+    await writeKeyMark(tx, context, keyID);
   }
 
-  if (wrapperKeyIDs === null) {
-    await removeSealedKeys(context, [entryKeyID]);
-
-    return 'kept';
-  }
-
-  await removeKeyRows(context, wrapperKeyIDs);
-
-  await writeKeysDestroyed(
-    context,
-    { entryID: request.entryID, cause: 'copy_removed' },
-    wrapperKeyIDs,
-  );
-
-  return 'moved';
+  return state.wrapperKeyIDs;
 }
 
 interface MoveState {
   readonly secretKeyID: string;
   readonly version: number;
   readonly publicKey: string;
-
-  // the digest of the lock public key that the entry key is sealed to
-  readonly lockKey: string;
-
-  // the key store ID of the wrapper that the request's key came out of
-  readonly ownKeyID: string;
   readonly wrapperKeyIDs: readonly string[];
 }
 
-// What a move starts from, or null when the entry does not move: it is not locked for its own
-// passkeys any more, the vault has no lock key pair, or the passkey that opened the key holds no
-// live lock copy or no wrapper of the entry.
+// What a move starts from, or null when the entry does not move. The passkey that opened the key
+// must hold a live lock copy, because an entry sealed to a lock key pair that the passkey holds no
+// copy of would open with nothing.
 async function readMoveState(
-  reader: VaultRowReader,
+  tx: WriteTransaction,
   request: LegacyMoveRequest,
 ): Promise<MoveState | null> {
-  const entry = await readEntryByID(reader, request.entryID);
+  const entry = await readEntryByID(tx, request.entryID);
 
   const isLegacy =
     entry !== undefined &&
@@ -101,18 +99,19 @@ async function readMoveState(
     return null;
   }
 
-  const lock = await readVaultLock(reader);
+  const lock = await readVaultLock(tx);
 
-  if (lock === null || lock.publicKey === null || lock.lockKey === null) {
+  if (lock === null || lock.publicKey === null) {
     return null;
   }
 
-  const copies = await readLiveLockCopies(reader);
-  const wrappers = await readWrappers(reader, entry.entry_id);
+  const copies = await readLiveLockCopies(tx);
+  const wrappers = await readWrappers(tx, entry.entry_id);
 
-  const own = wrappers.find((wrapper) => wrapper.credential_id === request.credentialID);
+  const hasWrapper = wrappers.some((wrapper) => wrapper.credential_id === request.credentialID);
+  const hasCopy = copies.some((copy) => copy.credential_id === request.credentialID);
 
-  if (own === undefined || !copies.some((copy) => copy.credential_id === request.credentialID)) {
+  if (!hasWrapper || !hasCopy) {
     return null;
   }
 
@@ -120,62 +119,6 @@ async function readMoveState(
     secretKeyID: entry.secret_key_id,
     version: entry.version,
     publicKey: lock.publicKey,
-    lockKey: lock.lockKey,
-    ownKeyID: own.key_id,
     wrapperKeyIDs: wrappers.map((wrapper) => wrapper.key_id),
   };
-}
-
-interface MoveKeys {
-  readonly entryKeyID: string;
-  readonly before: MoveState;
-}
-
-// Names the sealed entry key and removes the wrappers in one transaction, and returns the wrappers'
-// key store IDs; null when the vault changed since the key was sealed. An entry sealed to a lock
-// key pair that a revoke replaced, or that the passkey holds no copy of, would open with nothing.
-function commitMove(
-  context: VaultContext,
-  request: LegacyMoveRequest,
-  keys: MoveKeys,
-): Promise<readonly string[] | null> {
-  return withWriteTransaction(context.log.writer, async (tx) => {
-    const now = await readMoveState(tx, request);
-
-    if (
-      now === null ||
-      now.lockKey !== keys.before.lockKey ||
-      now.ownKeyID !== keys.before.ownKeyID
-    ) {
-      return null;
-    }
-
-    await tx
-      .$extendTables<VaultTables>()
-      .deleteFrom('locked_wrappers')
-      .where('entry_id', '=', request.entryID)
-      .execute();
-
-    await writeRecordsInTransaction(tx, context.log, [
-      {
-        kind: vaultLockChangedCodec.kind,
-        definitions: context.definitions(),
-        payload: vaultLockChangedCodec.encode({
-          entryID: request.entryID,
-          isLocked: true,
-          secretKeyID: now.secretKeyID,
-          version: now.version,
-          entryKeyID: keys.entryKeyID,
-        }),
-      },
-    ]);
-
-    await removeKeyMarks(tx, [keys.entryKeyID]);
-
-    for (const keyID of now.wrapperKeyIDs) {
-      await writeKeyMark(tx, context, keyID);
-    }
-
-    return now.wrapperKeyIDs;
-  });
 }

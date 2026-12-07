@@ -1225,19 +1225,49 @@ test('#forget refuses a tap bound to the forget of another locked entry', async 
   expect(refusal).toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
 });
 
-test('#forgetEntry refuses a forget that was allowed while the entry was unlocked, once a lock commits first', async () => {
+test('#forgetEntry refuses a forget that was allowed while the entry was unlocked, once a lock commits first, and leaves the key that an approved action holds', async () => {
   const ctx = await setupTest();
   const account = await ctx.locked.addEntry();
 
-  await ctx.locked.lockAs.sealed(account);
+  const credentialID = ctx.locked.first.authenticator.credentialID;
+
+  const seeded = await seedLockKey(ctx.api.vault.context, credentialID);
+
+  await ctx.client.vault.lock({ account });
+
+  const challenge = await ctx.api.vault.lockReader.readEntryChallenge(account);
+
+  const copy = challenge.lock?.copies.at(0);
+
+  invariant(challenge.lock !== null && copy !== undefined, 'the entry is sealed to the lock key');
+
+  const privateKey = await seeded.lock.openCopy(copy.wrapped, seeded.wrapOf(credentialID));
+  const entryKey = await seeded.lock.openEntryKey(challenge.lock.entryKey, privateKey);
+
+  // the tap of an approval opens the entry's key for its action, which then waits for its attempt
+  const refused = await withWriteTransaction(ctx.api.writer, (tx) =>
+    ctx.api.vault.freshTap.open(tx, {
+      target: { actionID: 'action-of-the-approval', subject: account, revision: null },
+      credentialID,
+      prf: undefined,
+      entryKey,
+    }),
+  );
+
+  invariant(refused === null, 'the tap opened the key');
 
   // the caller checked a vault write tap while the entry was unlocked, so it names no entry tap
   const result = await ctx.api.vault.forgetEntry(account, () => Promise.resolve(true), false);
   const listed = await ctx.client.vault.list({});
 
-  expect({ result, states: listed.entries.map((entry) => entry.state) }).toStrictEqual({
+  expect({
+    result,
+    states: listed.entries.map((entry) => entry.state),
+    isKeyHeld: ctx.api.vault.freshTap.isHeld('action-of-the-approval'),
+  }).toStrictEqual({
     result: { kind: 'tap_required' },
     states: ['ready'],
+    isKeyHeld: true,
   });
 });
 

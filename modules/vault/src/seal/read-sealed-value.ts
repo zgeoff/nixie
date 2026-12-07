@@ -1,7 +1,7 @@
 import type { KeyStoreTables, Log } from '@heynixie/log/records';
 import type { SealedColumn } from '../types';
 import { parseSealedBytes } from './parse-sealed-bytes';
-import { sealedKeyAlgorithm } from './write-sealed-value';
+import { sealedKeyAlgorithm } from './write-key-row';
 
 // Opens the value that writeSealedValue saved, or null when its key is gone or it fails to open
 export async function readSealedValue(

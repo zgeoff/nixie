@@ -6,6 +6,7 @@ import { buildSecretContext } from '../lock/build-secret-context';
 import { encryptText } from '../lock/encrypt-text';
 import type { EntryKeyOpening, KeyAnswer } from '../lock/open-entry-key';
 import { openEntryKey } from '../lock/open-entry-key';
+import { settleLegacyMove } from '../lock/settle-legacy-move';
 import type { LegacyMoveRequest } from '../lock/write-legacy-move';
 import { writeLegacyMove } from '../lock/write-legacy-move';
 import { vaultGroupChangedCodec } from '../record/vault-group-changed-codec';
@@ -13,6 +14,7 @@ import { vaultSecretChangedCodec } from '../record/vault-secret-changed-codec';
 import { removeKeyMarks } from '../seal/remove-key-marks';
 import { removeSealedKeys } from '../seal/remove-sealed-keys';
 import { writeKeyMark } from '../seal/write-key-mark';
+import { writeKeyReservation } from '../seal/write-key-reservation';
 import { writeSealedValue } from '../seal/write-sealed-value';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import { readGroupByName } from '../store/read-group-by-name';
@@ -55,11 +57,18 @@ export type EntryUpdateResult =
 
 type CommitResult =
   | Exclude<EntryUpdateResult, { readonly kind: 'updated' }>
-  | { readonly kind: 'done'; readonly oldKeyID: string };
+  | {
+      readonly kind: 'done';
+      readonly oldKeyID: string;
+
+      // the key store IDs of the wrappers that a move onto the lock key pair replaced, or null when
+      // the commit moved nothing
+      readonly wrapperKeyIDs: readonly string[] | null;
+    };
 
 // Changes an entry's group, its secret or both. The version rises with each change, so an approval
-// that named the old version no longer matches. A new secret gets a new key, sealed on a locked
-// entry under the entry's key, which the call opens. The commit marks the old key for a restart.
+// that named the old version no longer matches. A move onto the lock key pair shares the commit, so
+// a move that fails leaves the old secret in place.
 export async function writeEntryUpdate(
   context: VaultContext,
   request: EntryUpdateRequest,
@@ -73,14 +82,19 @@ export async function writeEntryUpdate(
 
   const secretKeyID = sealed === null ? null : sealed.keyID;
   const expectedKeyID = sealed === null ? null : sealed.expectedKeyID;
+  const move = sealed === null ? null : sealed.opened;
   let outcome: CommitResult;
 
   try {
-    outcome = await commitUpdate(context, request, { secretKeyID, expectedKeyID });
+    outcome = await commitUpdate(context, request, { secretKeyID, expectedKeyID, move });
   } catch (error) {
     // a key that this removal misses keeps its mark, and the next start removes it
     if (secretKeyID !== null) {
       await removeSealedKeys(context, [secretKeyID]).catch(() => null);
+    }
+
+    if (move !== null) {
+      await settleLegacyMove(context, move.entryKeyID, null).catch(() => null);
     }
 
     throw error;
@@ -91,6 +105,10 @@ export async function writeEntryUpdate(
       await removeSealedKeys(context, [secretKeyID]);
     }
 
+    if (move !== null) {
+      await settleLegacyMove(context, move.entryKeyID, null);
+    }
+
     return outcome;
   }
 
@@ -98,9 +116,14 @@ export async function writeEntryUpdate(
     await removeSealedKeys(context, [outcome.oldKeyID]);
   }
 
-  // an entry locked for its own passkeys moves onto the lock key pair once one of them opened it
-  if (sealed !== null && sealed.opened !== null) {
-    await writeLegacyMove(context, sealed.opened);
+  if (move !== null) {
+    const moved =
+      outcome.wrapperKeyIDs === null
+        ? null
+        : { entryID: move.entryID, wrapperKeyIDs: outcome.wrapperKeyIDs };
+
+    // the update has committed, and a key that this misses keeps its mark for the next start
+    await settleLegacyMove(context, move.entryKeyID, moved).catch(() => null);
   }
 
   return { kind: 'updated' };
@@ -113,8 +136,9 @@ interface SealedSecret {
   // another new secret since then replaces; null for an entry that was not locked
   readonly expectedKeyID: string | null;
 
-  // the key that the call's own PRF output opened, of an entry locked for its own passkeys; null for
-  // any other entry, and for a key that an attempt held open
+  // The key that the call's own PRF output opened, of an entry locked for its own passkeys, with a
+  // key store ID reserved for its move onto the lock key pair. Null for any other entry, and for a
+  // key that an attempt held open.
   readonly opened: LegacyMoveRequest | null;
 }
 
@@ -178,7 +202,12 @@ async function sealNewSecret(
     keyID: await writeSealedValue(context, 'locked_secret', sealed),
     expectedKeyID: entry.secret_key_id,
     opened: isOwnOpening
-      ? { entryID: entry.entry_id, credentialID: request.keyAnswer.credentialID, key: opening.key }
+      ? {
+          entryID: entry.entry_id,
+          credentialID: request.keyAnswer.credentialID,
+          key: opening.key,
+          entryKeyID: await writeKeyReservation(context),
+        }
       : null,
   };
 }
@@ -188,6 +217,9 @@ interface NewSecret {
 
   // the key that a locked entry's new secret was sealed under; null when the entry was not locked
   readonly expectedKeyID: string | null;
+
+  // the move onto the lock key pair that the commit makes with the new secret, or null
+  readonly move: LegacyMoveRequest | null;
 }
 
 function commitUpdate(
@@ -274,6 +306,10 @@ function commitUpdate(
       });
     }
 
-    return { kind: 'done', oldKeyID: entry.secret_key_id };
+    // the move reads the entry again, so it seals the entry as the records above left it
+    const wrapperKeyIDs =
+      newSecret.move === null ? null : await writeLegacyMove(tx, context, newSecret.move);
+
+    return { kind: 'done', oldKeyID: entry.secret_key_id, wrapperKeyIDs };
   });
 }

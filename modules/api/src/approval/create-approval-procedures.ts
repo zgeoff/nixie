@@ -14,8 +14,8 @@ import { readApprovalItems } from './read-approval-items';
 import { readApprovalProposals } from './read-approval-proposals';
 import type { ApprovalAnswer, ApprovalRun } from './run-approval-answer';
 import { runApprovalAnswer } from './run-approval-answer';
-import { settleOpenedTap } from './settle-opened-tap';
 import { throwAnswerRefusal } from './throw-answer-refusal';
+import { withEntryMove } from './with-entry-move';
 import { writeLockedHoldAnswer } from './write-locked-hold-answer';
 import { writeUnknownOutcomeAnswer } from './write-unknown-outcome-answer';
 
@@ -87,17 +87,24 @@ export function createApprovalProcedures(context: APIContext, parts: ProposalPar
         entryKey: options.input.entryKey,
       });
 
-      const run = await runApprovalAnswer(context, deps, caller, {
-        answer: options.input,
-        passkey: gate,
-      }).catch((error: unknown) => {
+      const run = await withEntryMove(context, options.input.prf, (move) =>
+        runApprovalAnswer(context, deps, caller, {
+          answer: options.input,
+          passkey: gate,
+          onApproved: async (tx) => {
+            const opened = gate.readOpened();
+
+            if (opened !== null) {
+              await move(tx, opened.actionID);
+            }
+          },
+        }),
+      ).catch((error: unknown) => {
         dropUnapprovedTap(gate, null);
         throw error;
       });
 
       dropUnapprovedTap(gate, run);
-
-      await settleOpenedTap(context, gate.readOpened());
 
       if (run.status === 'unauthorized') {
         throw options.errors.UNAUTHORIZED();

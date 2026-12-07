@@ -1,6 +1,7 @@
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import { ErasureRefusedError, readErasureFinishedSequence } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
+import { queueCommitHook } from '@heynixie/log/records';
 import type { VaultErasureRequest } from '../erasure/start-vault-erasure';
 import { vaultEntryErasureKind } from '../erasure/vault-entry-erasure-kind';
 import { readEntryByAccount } from '../store/read-entry-by-account';
@@ -12,6 +13,9 @@ export interface EntryForgetRequest {
 
   // whether the call brought a fresh passkey tap bound to a forget of this entry
   readonly hasEntryTap: boolean;
+
+  // runs once the transaction that starts the forget has committed, and never for a refused forget
+  readonly onStarted: (entryID: string) => void;
 }
 
 export type EntryForgetResult =
@@ -58,6 +62,10 @@ export async function forgetEntry(
           start.isTapMissing = true;
           throw new ErasureRefusedError('stale');
         }
+
+        queueCommitHook(tx, () => {
+          request.onStarted(row.entry_id);
+        });
       },
     },
   );

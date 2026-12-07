@@ -4,7 +4,6 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import type { AnswerRefusal } from '@heynixie/proposals';
 import { z } from 'zod';
 import type { Assertion } from '../passkey/challenge-for';
-import type { OpenedTap } from '../passkey/create-passkey-answer-gate';
 import type { APIContext, Identity } from '../types';
 import { buildInputHash } from '../utils/build-input-hash';
 import { probeLiveIdentity } from '../utils/probe-live-identity';
@@ -12,7 +11,8 @@ import { readClientAction } from '../utils/read-client-action';
 import { writeClientAction } from '../utils/write-client-action';
 import { checkResumeTap } from './check-resume-tap';
 import { checkRetryPasskey } from './check-retry-passkey';
-import { settleOpenedTap } from './settle-opened-tap';
+import type { EntryMove } from './with-entry-move';
+import { withEntryMove } from './with-entry-move';
 
 export interface UnknownOutcomeAnswer {
   readonly actionID: string;
@@ -38,23 +38,22 @@ export async function writeUnknownOutcomeAnswer(
   caller: Identity,
   answer: UnknownOutcomeAnswer,
 ): Promise<UnknownOutcomeAnswerResult> {
-  const opened: { tap: OpenedTap | null } = { tap: null };
+  const opened: { drop: (() => void) | null } = { drop: null };
 
   try {
-    const result = await runUnknownOutcomeAnswer(context, caller, { answer, opened });
-
-    await settleOpenedTap(context, opened.tap);
-
-    return result;
+    return await withEntryMove(context, answer.prf, (move) =>
+      runUnknownOutcomeAnswer(context, caller, { answer, opened, move }),
+    );
   } catch (error) {
-    opened.tap?.check.drop(opened.tap.actionID);
+    opened.drop?.();
     throw error;
   }
 }
 
 interface UnknownOutcomeRun {
   readonly answer: UnknownOutcomeAnswer;
-  readonly opened: { tap: OpenedTap | null };
+  readonly opened: { drop: (() => void) | null };
+  readonly move: EntryMove;
 }
 
 const procedure = 'approvals.answerUnknownOutcome';
@@ -124,7 +123,9 @@ function runUnknownOutcomeAnswer(
       }
 
       if (tap.kind === 'opened') {
-        opened.tap = tap.opened;
+        opened.drop = () => {
+          tap.opened.check.drop(tap.opened.actionID);
+        };
       }
 
       const refusal =
@@ -152,6 +153,11 @@ function runUnknownOutcomeAnswer(
         result,
         recordedAt: context.clock.now(),
       });
+
+      // a refusal changes nothing in the vault, so the move comes after the last one
+      if (tap.kind === 'opened') {
+        await run.move(tx, tap.opened.actionID);
+      }
 
       return { status: 'answered', ...result };
     },

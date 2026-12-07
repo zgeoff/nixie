@@ -21,6 +21,7 @@ import {
   startTestVault,
 } from '@heynixie/vault/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { dropFreshTaps } from './drop-fresh-taps';
 import { withFreshTapCheck } from './with-fresh-tap-check';
@@ -290,7 +291,7 @@ async function setupTest() {
           actionID: queued.actionID,
           openTap: () =>
             entry.open({ kind: 'locked_answer', op: 'resume', actionID: queued.actionID }),
-          answerHold: (tap: Tap) =>
+          answerHold: (tap: Tap | LegacyTap) =>
             entry.client.approvals.answerLockedHold({
               actionID: queued.actionID,
               clientActionID: crypto.randomUUID(),
@@ -355,8 +356,8 @@ async function setupTest() {
       },
 
       // a sign-in on a sealed entry whose one attempt ended with an unknown outcome
-      sealedUnknownAction: async () => {
-        const entry = await createSealedEntry();
+      sealedUnknownAction: async (lockEntry?: LockEntry) => {
+        const entry = await createSealedEntry(lockEntry);
         const step = await createTestStep(api.context);
 
         const unknown = await buildActionSeeder({ context: api.context }).unknownAction({
@@ -370,7 +371,7 @@ async function setupTest() {
           actionID: unknown.action_id,
           openTap: () =>
             entry.open({ kind: 'locked_answer', op: 'resume', actionID: unknown.action_id }),
-          retry: (tap: Tap) =>
+          retry: (tap: Tap | LegacyTap) =>
             entry.client.approvals.answerUnknownOutcome({
               actionID: unknown.action_id,
               choice: 'retry',
@@ -558,6 +559,102 @@ test('it moves an entry locked for its own passkeys onto the lock key pair when 
     wasSealed: false,
     isSealed: true,
     version: action.version,
+    runs: [action.actionID],
+    status: 'done',
+  });
+});
+
+test('it commits no approval, and leaves the entry locked for its own passkeys, when the move onto the lock key pair fails', async () => {
+  const ctx = await setupTest();
+
+  const action = await ctx.seed.sealedAction((context, account, credentialID) =>
+    seedLegacyEntry(context, account, [credentialID]),
+  );
+
+  const proposal = await action.holdForAsk(action.version);
+  const tap = await action.tapLegacy({ kind: 'locked_answer', op: 'answer', ...proposal });
+
+  // the move removes the entry's wrappers, so a refused delete fails the move inside its transaction
+  await sql`
+    create trigger refuse_wrapper_delete before delete on locked_wrappers
+    begin select raise(abort, 'the wrappers stay'); end
+  `.execute(ctx.api.writer.db);
+
+  const failure = await action.approve(proposal, tap).catch((error: unknown) => error);
+  const listed = await action.client.approvals.listItems();
+
+  expect({
+    failure,
+    waiting: listed.items.map((item) => item.proposal.proposalID),
+    isSealed: await action.probeSealed(),
+    next: await ctx.claimNext(),
+  }).toMatchObject({
+    failure: { code: 'INTERNAL_SERVER_ERROR' },
+    waiting: [proposal.proposalID],
+    isSealed: false,
+    next: null,
+  });
+});
+
+test('it moves an entry locked for its own passkeys onto the lock key pair when a tap releases the action that waits for it, and runs the action once', async () => {
+  const ctx = await setupTest();
+
+  const action = await ctx.seed.sealedAction((context, account, credentialID) =>
+    seedLegacyEntry(context, account, [credentialID]),
+  );
+
+  await ctx.runNext();
+
+  const tap = await action.tapLegacy({
+    kind: 'locked_answer',
+    op: 'resume',
+    actionID: action.actionID,
+  });
+
+  await action.answerHold(tap);
+
+  const isSealed = await action.probeSealed();
+
+  await ctx.runNext();
+
+  const done = await ctx.readAction(action.actionID);
+
+  expect({
+    isSealed,
+    version: await action.readVersion(),
+    runs: ctx.runs,
+    status: done.status,
+  }).toStrictEqual({
+    isSealed: true,
+    version: action.version,
+    runs: [action.actionID],
+    status: 'done',
+  });
+});
+
+test('it moves an entry locked for its own passkeys onto the lock key pair when a retry after an unknown outcome opens it, and runs the action once more', async () => {
+  const ctx = await setupTest();
+
+  const action = await ctx.seed.sealedUnknownAction((context, account, credentialID) =>
+    seedLegacyEntry(context, account, [credentialID]),
+  );
+
+  const tap = await action.tapLegacy({
+    kind: 'locked_answer',
+    op: 'resume',
+    actionID: action.actionID,
+  });
+
+  await action.retry(tap);
+
+  const isSealed = await action.probeSealed();
+
+  await ctx.runNext();
+
+  const done = await ctx.readAction(action.actionID);
+
+  expect({ isSealed, runs: ctx.runs, status: done.status }).toStrictEqual({
+    isSealed: true,
     runs: [action.actionID],
     status: 'done',
   });
