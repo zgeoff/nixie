@@ -15,11 +15,12 @@ export interface PasskeyCopyNoticeProps {
 const frame = css({ display: 'flex', flexDirection: 'column', gap: '2', maxWidth: 'md' });
 
 // Says that the passkey just added cannot open locked vault entries yet, and offers to set it up.
-// It shows only while the vault has a lock key pair and the list says the new passkey holds no copy
-// of it, so it covers every way an add ends without one.
+// The list says whether the new passkey holds a copy. While the list has no row for the new
+// passkey, such as after a read that failed, the notice goes by what the add itself knows.
 export function PasskeyCopyNotice(props: PasskeyCopyNoticeProps): ReactNode {
   const nixie = useNixieClient();
   const [hasBeenMissing, setHasBeenMissing] = useState(false);
+  const [isSetUp, setIsSetUp] = useState(false);
 
   const list = useQuery({
     ...nixie.queryUtils.passkeys.list.queryOptions(),
@@ -30,8 +31,12 @@ export function PasskeyCopyNotice(props: PasskeyCopyNoticeProps): ReactNode {
   const row = live.find((passkey) => passkey.passkeyID === props.added.passkeyID);
 
   // a lock key pair exists exactly while a live passkey holds a copy of it
-  const isMissing =
-    row !== undefined && !row.hasLockCopy && live.some((passkey) => passkey.hasLockCopy);
+  const isListedMissing =
+    row === undefined
+      ? props.added.isCopyMissing
+      : !row.hasLockCopy && live.some((passkey) => passkey.hasLockCopy);
+
+  const isMissing = isListedMissing && !isSetUp;
 
   // the setup stays on the page once it has shown, so it can say that it worked
   if (isMissing && !hasBeenMissing) {
@@ -64,6 +69,9 @@ export function PasskeyCopyNotice(props: PasskeyCopyNoticeProps): ReactNode {
         credentialID={props.added.credentialID}
         done="The new passkey now holds a copy of the vault lock key, so it opens locked entries."
         hasNoHolder={false}
+        onSetUp={() => {
+          setIsSetUp(true);
+        }}
         intro="To set the new passkey up, tap a passkey that holds a copy first, then the new passkey. With no such passkey at hand, type the recovery code, then tap the new passkey."
       />
     </div>

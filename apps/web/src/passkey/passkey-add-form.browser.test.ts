@@ -238,6 +238,32 @@ async function setupTest() {
             : get(options);
         };
       })()`),
+
+    // makes the encryption that wraps a lock copy fail in the page, as a browser fault would
+    failCopyWrap: () =>
+      view.evaluate(`(() => {
+        const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+
+        crypto.subtle.encrypt = (algorithm, key, data) =>
+          algorithm.name === 'AES-GCM'
+            ? Promise.reject(new DOMException('The operation failed', 'OperationError'))
+            : encrypt(algorithm, key, data);
+      })()`),
+
+    // keeps whether each prompt that makes a passkey asked the new passkey for PRF output
+    recordCreationPRF: () =>
+      view.evaluate(`(() => {
+        const create = navigator.credentials.create.bind(navigator.credentials);
+
+        globalThis.creationPRF = [];
+
+        navigator.credentials.create = (options) => {
+          globalThis.creationPRF.push(options.publicKey.extensions?.prf?.eval?.first !== undefined);
+
+          return create(options);
+        };
+      })()`),
+    readCreationPRF: () => view.evaluate(`JSON.stringify(globalThis.creationPRF)`),
     waitForPage: (expression: string) => waitForPage(view, expression, 8000),
     readAdded: () => store.passkeyRows.all().find((row) => row.label === 'laptop'),
     readNotice: () =>
@@ -418,6 +444,78 @@ test('it adds a passkey with a host code without a copy and offers to set it up,
   const notice = await ctx.readNotice();
 
   expect({ hasLockCopy: added?.hasLockCopy, notice }).toStrictEqual({
+    hasLockCopy: false,
+    notice:
+      'The new passkey holds no copy of the vault lock key yet, so it cannot open a locked vault entry. It approves everything else.',
+  });
+});
+
+test('it asks the new passkey for PRF output on the vault salt when a host code allows it', async () => {
+  const ctx = await setupTest();
+  const desk = await ctx.addPasskey('Desk key', 'internal');
+  const prfOutput = await ctx.readPRFOutput(desk);
+
+  await seedMockLock({
+    salt: ctx.salt,
+    holders: [{ credentialID: desk.credentialID, prfOutput }],
+    recoveryCode: ctx.recoveryCode,
+  });
+
+  const authenticatorID = await ctx.addAuthenticator('usb');
+
+  await ctx.openForm();
+  await ctx.recordCreationPRF();
+
+  // view.click never returns for this input once the list has rows, so the page focuses it
+  await ctx.view.evaluate(
+    `document.querySelector('form[aria-label="Add a passkey"] label:nth-of-type(2) input').focus()`,
+  );
+
+  await ctx.view.type(mockPasskeyCode);
+  await ctx.tapWith(authenticatorID);
+
+  await clickPageButton(ctx.view, 'Add with the code');
+
+  await ctx.waitForPage(
+    `document.querySelector('form[aria-label="Add a passkey"] [role="status"]') !== null`,
+  );
+
+  const asked = await ctx.readCreationPRF();
+
+  expect(asked).toBe('[true]');
+});
+
+test('it adds the passkey without a copy and offers to set it up when the copy cannot be wrapped', async () => {
+  const ctx = await setupTest();
+  const desk = await ctx.addPasskey('Desk key', 'internal');
+  const prfOutput = await ctx.readPRFOutput(desk);
+
+  await seedMockLock({
+    salt: ctx.salt,
+    holders: [{ credentialID: desk.credentialID, prfOutput }],
+    recoveryCode: ctx.recoveryCode,
+  });
+
+  const authenticatorID = await ctx.addAuthenticator('usb');
+
+  await ctx.openForm();
+  await ctx.failCopyWrap();
+  await ctx.addWithPasskey(desk, authenticatorID);
+
+  await ctx.waitForPage(
+    `[...document.querySelectorAll('main button')].some((button) => button.textContent === 'Set up with 2 taps' && !button.disabled)`,
+  );
+
+  const added = ctx.readAdded();
+
+  const notice = await ctx.readNotice();
+
+  expect({
+    isLive: added?.revokedAt === null,
+    hasLockCopy: added?.hasLockCopy,
+    notice,
+  }).toStrictEqual({
+    isLive: true,
     hasLockCopy: false,
     notice:
       'The new passkey holds no copy of the vault lock key yet, so it cannot open a locked vault entry. It approves everything else.',

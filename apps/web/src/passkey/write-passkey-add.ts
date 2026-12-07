@@ -21,6 +21,10 @@ export interface AddedPasskey {
   // true when the new passkey returned no PRF output while it was made or at the tap after, so it
   // can never open a lock copy
   readonly isPRFMissing: boolean;
+
+  // True when the vault has a lock key pair and this add neither sent a copy nor set one up, so the
+  // new passkey holds none. False says nothing: the server can drop a copy that the add sent.
+  readonly isCopyMissing: boolean;
 }
 
 // Adds one passkey: a host code or a live passkey allows it, then the browser's prompt makes it.
@@ -39,8 +43,7 @@ export async function writePasskeyAdd(
 
     const issued = await client.passkeys.registrationOptions(allowance);
 
-    // the new passkey is asked for PRF output only when this add holds a private key to wrap with it
-    const salt = privateKey === null ? undefined : issued.prfSalt;
+    const salt = issued.prfSalt;
 
     const started = await askRegistration(issued.options, salt);
 
@@ -62,12 +65,17 @@ export async function writePasskeyAdd(
       ...(copy === null ? {} : { copy }),
     });
 
-    const isPRFMissing =
+    const later =
       privateKey !== null && salt !== undefined && started.prfOutput === undefined
         ? await writeLaterCopy(client, credentialID, privateKey)
-        : false;
+        : 'not_asked';
 
-    return { passkeyID: registered.passkeyID, credentialID, isPRFMissing };
+    return {
+      passkeyID: registered.passkeyID,
+      credentialID,
+      isPRFMissing: later === 'no_prf',
+      isCopyMissing: salt !== undefined && copy === null && later !== 'set_up',
+    };
   } finally {
     privateKey?.fill(0);
   }
@@ -103,8 +111,9 @@ interface NewHolder {
 }
 
 // The new passkey's copy, or null when the add holds no private key, the vault no lock key pair, or
-// the prompt that made the passkey returned no PRF output.
-function wrapNewCopy(
+// the prompt that made the passkey returned no PRF output. The browser has made the passkey by now,
+// so a wrap that throws gives null too, and the passkey is registered without a copy.
+async function wrapNewCopy(
   privateKey: Uint8Array<ArrayBuffer> | null,
   holder: NewHolder,
 ): Promise<string | null> {
@@ -114,16 +123,22 @@ function wrapNewCopy(
     holder.salt === undefined ||
     holder.prfOutput === undefined
   ) {
-    return Promise.resolve(null);
+    return null;
   }
 
-  return wrapPasskeyCopy(privateKey, {
-    credentialID: holder.credentialID,
-    prfOutput: holder.prfOutput,
-    salt: holder.salt,
-    publicKey: holder.publicKey,
-  });
+  try {
+    return await wrapPasskeyCopy(privateKey, {
+      credentialID: holder.credentialID,
+      prfOutput: holder.prfOutput,
+      salt: holder.salt,
+      publicKey: holder.publicKey,
+    });
+  } catch {
+    return null;
+  }
 }
+
+type LaterCopy = 'set_up' | 'no_prf' | 'left';
 
 // One more tap of the new passkey, which returns the PRF output that the prompt that made it did
 // not. The passkey is added by now, so a tap that is cancelled or refused leaves it without a copy,
@@ -132,12 +147,12 @@ async function writeLaterCopy(
   client: ContractClient,
   credentialID: string,
   privateKey: Uint8Array<ArrayBuffer>,
-): Promise<boolean> {
+): Promise<LaterCopy> {
   try {
     await writePasskeySetup(client, credentialID, { kind: 'held', privateKey });
 
-    return false;
+    return 'set_up';
   } catch (error) {
-    return error instanceof LockSetupError && error.reason === 'no_prf';
+    return error instanceof LockSetupError && error.reason === 'no_prf' ? 'no_prf' : 'left';
   }
 }

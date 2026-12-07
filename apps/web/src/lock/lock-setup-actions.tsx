@@ -21,6 +21,9 @@ export interface LockSetupActionsProps {
 
   // what to say once the passkey holds its copy
   readonly done: string;
+
+  // runs once the passkey holds its copy, for a caller that cannot wait for the list to say so
+  readonly onSetUp?: () => void;
 }
 
 const actions = css({ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '2' });
@@ -59,6 +62,9 @@ export function LockSetupActions(props: LockSetupActionsProps): ReactNode {
       } finally {
         code.fill(0);
       }
+    },
+    onSuccess: () => {
+      props.onSetUp?.();
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.passkeys.key() }),
   });
