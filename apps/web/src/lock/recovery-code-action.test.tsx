@@ -178,3 +178,89 @@ test('it shows no recovery code when the vault holds another recovery copy than 
     code: null,
   });
 });
+
+test('it shows no recovery code, and says to make a new one, when the vault stores the new recovery copy and its reply is lost', async () => {
+  const ctx = await setupTest();
+
+  const before = ctx.readRecoveryCopy();
+
+  registerStubPasskeyPrompt(['cred-desk']);
+
+  // the vault stores the copy, as the request it passes on shows, and the reply never arrives
+  network.use(
+    http.post(
+      'https://nixie.test/rpc/vault/replaceRecoveryCode',
+      async (info) => {
+        await fetch(info.request.clone());
+
+        return HttpResponse.error();
+      },
+      { once: true },
+    ),
+  );
+
+  const rendered = render(<RecoveryCodeAction />);
+  const button = rendered.getByRole('button', { name: 'New recovery code' });
+
+  await waitFor(() => {
+    expect(button).toBeEnabled();
+  });
+
+  await ctx.user.click(button);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    alert: alert.textContent,
+    code: rendered.queryByLabelText('Recovery code'),
+    isSameCopy: ctx.readRecoveryCopy() === before,
+  }).toStrictEqual({
+    alert:
+      'This page could not confirm that the vault kept the recovery code it made, so it shows you none. Make a new recovery code on the Passkeys page.',
+    code: null,
+    isSameCopy: false,
+  });
+});
+
+test('it says which passkey to tap when the vault answers that the tapped passkey holds no lock copy, though the challenge listed one', async () => {
+  const ctx = await setupTest();
+
+  registerStubPasskeyPrompt(['cred-desk']);
+
+  network.use(
+    http.post('https://nixie.test/rpc/vault/replaceRecoveryCode', () =>
+      HttpResponse.json(
+        {
+          json: {
+            defined: true,
+            code: 'NO_COPY',
+            status: 403,
+            message: 'This passkey holds no copy',
+          },
+          meta: [],
+        },
+        { status: 403 },
+      ),
+    ),
+  );
+
+  const rendered = render(<RecoveryCodeAction />);
+  const button = rendered.getByRole('button', { name: 'New recovery code' });
+
+  await waitFor(() => {
+    expect(button).toBeEnabled();
+  });
+
+  await ctx.user.click(button);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    alert: alert.textContent,
+    code: rendered.queryByLabelText('Recovery code'),
+  }).toStrictEqual({
+    alert:
+      'The passkey you tapped holds no copy of the vault lock key, so it cannot make a recovery code. Nothing changed. Tap a passkey that holds a copy.',
+    code: null,
+  });
+});

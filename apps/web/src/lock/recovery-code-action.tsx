@@ -79,6 +79,11 @@ function describeRecoveryCodeError(error: unknown): string {
     return copyWords[error.reason];
   }
 
+  // the server found no lock copy for the passkey, though the challenge still listed one
+  if (error instanceof ORPCError && error.code === 'NO_COPY') {
+    return copyWords.no_copy;
+  }
+
   // the server refuses a recovery copy made from a challenge that another replacement has passed
   if (error instanceof ORPCError && error.code === 'LOCK_KEY_EXISTS') {
     return 'A newer recovery code was made while this one was on its way, so this one was not saved and is not shown. Use the newer code, or make another.';

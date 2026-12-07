@@ -1,8 +1,13 @@
 import { expect, test } from 'bun:test';
 import { buildQueryUtils } from '@heynixie/contract';
+import { network } from '@heynixie/mock-server';
+import { waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { registerStubPasskeyPrompt } from '../test-utils/register-stub-passkey-prompt';
 import { renderRoute } from '../test-utils/render-route';
 
 test('it keeps the passkeys that the route read, with no second read when the page mounts', async () => {
@@ -50,3 +55,71 @@ test.each([
 
   expect(offers).toHaveLength(row.count);
 });
+
+test.each([
+  {
+    title: 'holds the last lock copy of the vault',
+    deskHasLockCopy: true,
+    phoneHasLockCopy: false,
+  },
+  {
+    title: 'alone opens an entry that was locked for it, while another passkey holds a lock copy',
+    deskHasLockCopy: false,
+    phoneHasLockCopy: true,
+  },
+])(
+  'it says how to get to a revoke that goes through when the vault refuses the revoke of a passkey that $title',
+  async (row) => {
+    await createDeviceSession();
+
+    await store.passkeyRows.create({
+      credentialID: 'cred-desk',
+      label: 'Desk key',
+      hasLockCopy: row.deskHasLockCopy,
+    });
+
+    await store.passkeyRows.create({
+      credentialID: 'cred-phone',
+      label: 'Phone key',
+      hasLockCopy: row.phoneHasLockCopy,
+    });
+
+    registerStubPasskeyPrompt(['cred-desk']);
+
+    network.use(
+      http.post('https://nixie.test/rpc/passkeys/revoke', () =>
+        HttpResponse.json(
+          {
+            json: {
+              defined: true,
+              code: 'PASSKEY_NEEDED',
+              status: 409,
+              message: 'This passkey is needed',
+            },
+            meta: [],
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    const user = userEvent.setup();
+    const rendered = renderRoute('/passkeys');
+
+    const item = await rendered.findByRole('listitem', { name: 'Desk key' });
+
+    const revoke = within(item).getByRole('button', { name: 'Revoke' });
+
+    await waitFor(() => {
+      expect(revoke).toBeEnabled();
+    });
+
+    await user.click(revoke);
+
+    const alert = await rendered.findByRole('alert');
+
+    expect(alert.textContent).toBe(
+      'This passkey alone opens a locked vault entry, so it was not revoked. Unlock or forget each locked entry, then revoke this one. To keep an entry locked, unlock it with this passkey and lock it again, set another passkey up to open locked entries, then revoke this one.',
+    );
+  },
+);

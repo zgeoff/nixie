@@ -8,8 +8,8 @@ import { probeRecoveryCopy } from './probe-recovery-copy';
 import { wrapRecoveryCopy } from './wrap-recovery-copy';
 
 // Replaces the vault's recovery code, from one tap of a passkey that holds a lock copy. It returns
-// the new code as text, to show once, only after it read back that the vault holds the copy this
-// code opens. The private key and the code's bytes are overwritten on return.
+// the new code as text, to show once, only after the vault answered that it stored the code's copy
+// and a read-back found it. The private key and the code's bytes are overwritten on return.
 export async function writeRecoveryCode(client: ContractClient): Promise<string> {
   const started = await startAssertion(client, { kind: 'locked_answer', op: 'recovery_code' });
 
@@ -38,11 +38,13 @@ export async function writeRecoveryCode(client: ContractClient): Promise<string>
     try {
       await client.vault.replaceRecoveryCode({ passkey: started.assertion, recoveryCopy });
     } catch (error) {
-      // a refusal stored nothing; any other failure may have lost only the reply, so the read-back
-      // decides
+      // a refusal stored nothing; any other failure may have lost only the reply, and a code shows
+      // only for a replacement that the vault answered
       if (error instanceof ORPCError && error.defined) {
         throw error;
       }
+
+      throw new LockSetupError('unconfirmed');
     }
 
     if (!(await probeRecoveryCopy(client, recoveryCopy))) {

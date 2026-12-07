@@ -628,14 +628,14 @@ test('it shows no recovery code, and says to make a new one, when the read that 
     password: 'pw-not-real-5',
   });
 
-  // the setup's reply is lost, and so is every challenge that the page asks for after it
+  // the setup answers as stored, and every challenge that the page asks for after it is lost
   network.use(
     http.post('https://nixie.test/rpc/vault/setUpPasskey', () => {
       network.use(
         http.post('https://nixie.test/rpc/passkeys/challenge', () => HttpResponse.error()),
       );
 
-      return HttpResponse.error();
+      return HttpResponse.json({ json: {}, meta: [] });
     }),
   );
 
@@ -661,6 +661,121 @@ test('it shows no recovery code, and says to make a new one, when the read that 
     code: null,
     isLocked: [false],
   });
+});
+
+test('it shows no recovery code, and says what to do, when the vault stores the first setup and its reply is lost', async () => {
+  const ctx = await setupTest();
+
+  registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  // the vault stores the setup, as the request it passes on shows, and the reply never arrives
+  network.use(
+    http.post(
+      'https://nixie.test/rpc/vault/setUpPasskey',
+      async (info) => {
+        await fetch(info.request.clone());
+
+        return HttpResponse.error();
+      },
+      { once: true },
+    ),
+  );
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    alert: alert.textContent,
+    code: rendered.queryByLabelText('Recovery code'),
+    storedSetups: vaultStore.lockKeys.all().length,
+    isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+  }).toStrictEqual({
+    alert:
+      'The vault did not answer, so this page cannot tell whether it kept the new lock key, and it shows you no recovery code. Click Lock again. If the entry then locks and no recovery code shows, make a new one on the Passkeys page.',
+    code: null,
+    storedSetups: 1,
+    isLocked: [false],
+  });
+});
+
+test('it asks for no tap and shows no recovery code at a lock that finds the lock key another tab made in the meantime', async () => {
+  const ctx = await setupTest();
+
+  const prompt = registerStubPasskeyPrompt();
+
+  await store.passkeyRows.create({ credentialID: 'stub-credential', label: 'Desk key' });
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  // the first lock finds no lock key, and the vault gets one before the page asks for a challenge
+  network.use(
+    http.post(
+      'https://nixie.test/rpc/vault/lock',
+      async () => {
+        await seedMockLock({
+          salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
+          holders: [
+            {
+              credentialID: 'stub-credential',
+              prfOutput: new Uint8Array(32).fill(7).toBase64({ alphabet: 'base64url' }),
+            },
+          ],
+          recoveryCode: new Uint8Array(32).fill(4),
+        });
+
+        return HttpResponse.json(
+          {
+            json: { defined: true, code: 'NO_LOCK_KEY', status: 409, message: 'no lock key' },
+            meta: [],
+          },
+          { status: 409 },
+        );
+      },
+      { once: true },
+    ),
+  );
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+  await rendered.findByRole('button', { name: 'Unlock' });
+
+  expect({
+    taps: prompt.taps(),
+    code: rendered.queryByLabelText('Recovery code'),
+    isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+  }).toStrictEqual({ taps: 0, code: null, isLocked: [true] });
 });
 
 test('it asks a tap to forget a locked entry while the passkey window is open', async () => {

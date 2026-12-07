@@ -10,11 +10,19 @@ import { probeRecoveryCopy } from './probe-recovery-copy';
 import { wrapLockCopy } from './wrap-lock-copy';
 import { wrapRecoveryCopy } from './wrap-recovery-copy';
 
-// Makes the vault's lock key pair from one tap, with a copy for the tapped passkey and one under a
-// new recovery code. It returns the code only after it read back that the vault holds that copy,
-// and null when the vault got a lock key pair in the meantime.
+// Makes the vault's lock key pair from one tap, and returns the new recovery code only after the
+// vault answered that it stored the setup and a read-back found the code's copy. It returns null,
+// with no tap when it can, for a vault that got a lock key pair in the meantime.
 export async function writeLockKeySetup(client: ContractClient): Promise<string | null> {
-  const started = await startAssertion(client, { kind: 'locked_answer', op: 'set_up' });
+  const binding = { kind: 'locked_answer', op: 'set_up' } as const;
+
+  const current = await client.passkeys.challenge({ for: binding });
+
+  if (current.lock !== undefined && current.lock.publicKey !== null) {
+    return null;
+  }
+
+  const started = await startAssertion(client, binding);
 
   const salt = started.prfSalt;
 
@@ -74,11 +82,13 @@ export async function writeLockKeySetup(client: ContractClient): Promise<string 
         recoveryCopy,
       });
     } catch (error) {
-      // a refusal stored nothing; any other failure may have lost only the reply, so the read-back
-      // decides
+      // a refusal stored nothing; any other failure may have lost only the reply, and a code shows
+      // only for a setup that the vault answered
       if (error instanceof ORPCError && error.defined) {
         throw error;
       }
+
+      throw new LockSetupError('setup_unanswered');
     }
 
     if (!(await probeRecoveryCopy(client, recoveryCopy))) {

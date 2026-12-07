@@ -22,7 +22,12 @@ export type LockSetupReason =
   // the wrapped copy failed its check, so it was not sent
   | 'bad_wrap'
 
-  // the read-back did not find the recovery copy that was sent, so its code is not shown
+  // the vault gave no answer to the setup that makes its lock key pair, so the web client cannot
+  // tell whether the vault stored it, and shows no code
+  | 'setup_unanswered'
+
+  // the vault gave no answer to a new recovery copy, or the read-back did not find the copy that
+  // was sent, so its code is not shown
   | 'unconfirmed';
 
 export class LockSetupError extends Error {
