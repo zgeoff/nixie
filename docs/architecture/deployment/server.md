@@ -137,8 +137,9 @@ unless the list already has it: the selector takes only the entry names of the s
 refuses to start on a name it does not know, and a list that names only `atc_token` would scan
 nothing once the name is gone. The `connector_credentials` name scans every value of that group, so
 the moved token stays in the scan. A feature that is off starts none of its parts, needs none of its
-images and offers none of its tools or pages. Find where a core package holds a feature's own code
-in [the ports doc](../ports.md#where-the-code-breaks-a-rule).
+images and offers none of its tools or pages. The code still breaks the rules below in a few places.
+Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
+[the ports doc](../ports.md).
 
 - The sandbox host, the conversation, tasks, memory and the notebook, web fetch, policy, the model
   gateway and the event log are core and have no switch.
@@ -254,10 +255,10 @@ in [the ports doc](../ports.md#where-the-code-breaks-a-rule).
   coding sweep is a coding part, and the spend watcher is a spend part. With coding off, no claim
   pool takes a task that names the coding runner, so such a task stays as it was left until coding
   is on again.
-- List a leak that the code holds in `apps/server/src/leak/leak-exceptions.ts`, with the work item
-  whose retrofit removes it. The file lists none today. `chex.config.ts` passes its name entries to
-  `chex name-leaks`, and the imports test reads its import entries. Each one fails when an exception
-  matches nothing.
+- List each leak that the code still holds in `apps/server/src/leak/leak-exceptions.ts`, with the
+  work item whose retrofit removes it. Read the file for the retrofits still open. `chex.config.ts`
+  passes its name entries to `chex name-leaks`, and the imports test reads its import entries. Each
+  one fails when an exception matches nothing.
 - `turbo boundaries` reads no exceptions. It checks each module's tags in its `turbo.json` against
   the root `turbo.json`:
   - A `core` module depends only on `core` modules and libs.

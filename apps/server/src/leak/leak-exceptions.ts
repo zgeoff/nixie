@@ -46,10 +46,7 @@ export const leakExceptions: LeakExceptions = {
     ],
     wallet: ['libs/contract/src/contract/vault-contract.ts'],
     phone: ['modules/tools/src/deferral/tool-groups.ts'],
-    coding: [
-      'modules/tools/src/deferral/tool-groups.ts',
-      'libs/contract/src/contract/feature-chain-kinds.ts',
-    ],
+    coding: ['modules/tools/src/deferral/tool-groups.ts'],
     voice: [
       'libs/contract/src/contract/calls-contract.ts',
       'modules/api/src/session/create-calls-off-procedures.ts',
@@ -134,8 +131,6 @@ export const leakExceptions: LeakExceptions = {
       'modules/connectors/src/computer/build-shell-tools.ts',
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/file/code-file-schema.ts',
-      'modules/api/src/image/write-image-forget.ts',
-      'modules/api/src/record/write-record-forget.ts',
       'modules/api/src/types.ts',
       'modules/sandbox/src/sandbox/sandbox-image-keys.ts',
       'modules/sandbox/src/sandbox/sandbox-kinds.ts',
@@ -270,6 +265,11 @@ export const leakExceptions: LeakExceptions = {
       names: ['search'],
       removedBy: 'never',
       reason: 'the search mode of the memory view, and not the web search feature',
+    },
+    {
+      where: 'libs/contract/src/contract/approval-contract.ts',
+      names: ['coding'],
+      removedBy: 'GEO-2881',
     },
     {
       where: 'modules/api/src/kept/write-owner-message.ts',
