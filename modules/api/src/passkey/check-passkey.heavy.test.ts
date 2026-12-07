@@ -17,9 +17,11 @@ import { seedPasskey } from '../test-utils/seed-passkey';
 import { startTestAPI } from '../test-utils/start-test-api';
 import { defaultAPISettings } from '../utils/default-api-settings';
 import { alwaysAskKinds } from './always-ask-kinds';
+import { checkPasskey } from './check-passkey';
 import { findPasskeyWindow } from './find-passkey-window';
 import { openPasskeyWindow } from './open-passkey-window';
 import { createPasskeyState } from './passkey-state';
+import { readAllPasskeys } from './read-all-passkeys';
 import { updatePasskeyRevoked } from './update-passkey-revoked';
 
 interface ProposalRef {
@@ -106,6 +108,33 @@ async function setupTest() {
     createAlwaysAskRow,
     assertFor,
     readUsed: () => readRecords(api.context.log, { afterSequence: 0, kinds: ['passkey.used'] }),
+
+    // what a passed assertion writes: its record, the passkey's counter and last use, and a window
+    readTraces: async () => {
+      const used = await readRecords(api.context.log, {
+        afterSequence: 0,
+        kinds: ['passkey.used'],
+      });
+
+      const rows = await readAllPasskeys(api.writer.db);
+
+      return {
+        used: used.length,
+        rows: rows.map((row) => ({ signCount: row.sign_count, lastUsedAt: row.last_used_at })),
+        openWindows: api.context.passkeys.windows.size,
+      };
+    },
+
+    // the check of a retry, with what the call checks beside the assertion
+    checkRetry: async (actionID: string, after: () => Promise<{ status: 'refused' } | null>) => {
+      const binding = { kind: 'unknown_outcome', actionID, choice: 'retry' } as const;
+
+      const assertion = await assertFor(binding);
+
+      return withWriteTransaction(api.context.log.writer, (tx) =>
+        checkPasskey(api.context, tx, { caller: laptop.caller, binding, assertion, after }),
+      );
+    },
     tap: async (actionID: string) => {
       await client.approvals.answerUnknownOutcome({
         actionID,
@@ -449,6 +478,31 @@ test('#checkPasskey refuses an assertion issued for another action even in an op
   });
 
   expect(retry).rejects.toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
+});
+
+test('#checkPasskey returns the refusal of the check beside the assertion, and leaves the passkey as it was', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createAlwaysAskUnknown();
+  const before = await ctx.readTraces();
+  const outcome = await ctx.checkRetry(action, () => Promise.resolve({ status: 'refused' }));
+
+  expect({ outcome, traces: await ctx.readTraces() }).toStrictEqual({
+    outcome: { status: 'refused' },
+    traces: before,
+  });
+});
+
+test('#checkPasskey records the use of the passkey and opens its window once the check beside the assertion passed', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createAlwaysAskUnknown();
+  const outcome = await ctx.checkRetry(action, () => Promise.resolve(null));
+  const traces = await ctx.readTraces();
+
+  expect({ outcome, used: traces.used, openWindows: traces.openWindows }).toStrictEqual({
+    outcome: { passkeyID: ctx.passkey.passkeyID },
+    used: 1,
+    openWindows: 1,
+  });
 });
 
 test('#sessions.signOut ends the window of the session', async () => {

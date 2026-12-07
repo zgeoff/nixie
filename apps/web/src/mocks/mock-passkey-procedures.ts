@@ -4,6 +4,7 @@ import { mockImplementer } from './mock-implementer';
 import { mockPasskeyCode } from './passkey-rows';
 import { requireMockSession } from './require-mock-session';
 import { store } from './store';
+import { vaultStore } from './vault-store';
 
 const passkeys = mockImplementer.passkeys;
 const rpId = 'localhost';
@@ -24,11 +25,7 @@ export const mockPasskeyProcedures = {
         userVerification: 'required' as const,
         timeout: 300_000,
       },
-      ...(options.input.for.kind === 'locked_answer' ? { prfSalt: 'bW9jay1zYWx0' } : {}),
-      ...(options.input.for.kind === 'locked_answer' &&
-      (options.input.for.op === 'set_up' || options.input.for.op === 'recovery_code')
-        ? { lock: { publicKey: null, copies: [] } }
-        : {}),
+      ...(options.input.for.kind === 'locked_answer' ? buildMockLockFields(options.input.for) : {}),
     };
   }),
 
@@ -135,4 +132,59 @@ function readLivePasskeys() {
 
 function buildMockChallenge(): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+}
+
+interface LockedBinding {
+  readonly op: string;
+  readonly account?: string | undefined;
+  readonly proposalID?: string | undefined;
+  readonly actionID?: string | undefined;
+}
+
+const entrySalt = 'bW9jay1zYWx0';
+
+// the checks that open no entry key, so their challenge carries an entry's own salt alone
+const closedOps = new Set(['lock', 'add_passkey']);
+
+// What a challenge on a locked check carries beside its options, as the server builds it: the vault
+// salt and the lock copies for a check on the lock key pair, or for one that opens an entry sealed
+// to the lock public key, and an entry's own salt for any other check.
+function buildMockLockFields(binding: LockedBinding) {
+  if (closedOps.has(binding.op)) {
+    return { prfSalt: entrySalt };
+  }
+
+  const lockKey = vaultStore.lockKeys.all().at(0);
+
+  const copies = vaultStore.lockCopies
+    .all()
+    .map((copy) => ({ credentialID: copy.credentialID, wrapped: copy.wrapped }));
+
+  if (binding.op === 'set_up' || binding.op === 'recovery_code') {
+    return {
+      prfSalt: lockKey?.salt ?? entrySalt,
+      lock: {
+        publicKey: lockKey?.publicKey ?? null,
+        copies,
+        ...(binding.op === 'set_up' ? { recoveryCopy: lockKey?.recoveryCopy ?? null } : {}),
+      },
+    };
+  }
+
+  const check = vaultStore.lockedChecks.findFirst((query) =>
+    query.where({ target: binding.proposalID ?? binding.actionID ?? '' }),
+  );
+
+  const entry = vaultStore.entries.findFirst((query) =>
+    query.where({ account: binding.account ?? check?.account ?? '' }),
+  );
+
+  if (lockKey === undefined || entry === undefined || entry.sealedEntryKey === null) {
+    return { prfSalt: entrySalt };
+  }
+
+  return {
+    prfSalt: lockKey.salt,
+    lock: { publicKey: lockKey.publicKey, copies, entryKey: entry.sealedEntryKey },
+  };
 }

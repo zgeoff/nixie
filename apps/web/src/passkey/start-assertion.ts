@@ -1,9 +1,11 @@
-import type { ContractClient, ContractInputs } from '@heynixie/contract';
+import type { ContractClient, ContractInputs, ContractOutputs } from '@heynixie/contract';
 import { base64URLStringToBuffer, startAuthentication } from '@simplewebauthn/browser';
 
 type ChallengeFor = ContractInputs['passkeys']['challenge']['for'];
 
 type Assertion = NonNullable<ContractInputs['approvals']['answerProposal']['passkey']>;
+
+type Challenge = ContractOutputs['passkeys']['challenge'];
 
 export interface StartedAssertion {
   readonly assertion: Assertion;
@@ -11,13 +13,21 @@ export interface StartedAssertion {
   // the PRF output of this assertion as base64url, for a check that carries a PRF salt; undefined
   // when the passkey returned none
   readonly prfOutput: string | undefined;
+
+  // the salt that the PRF output was asked on
+  readonly prfSalt: Challenge['prfSalt'];
+
+  // what the challenge carried of the vault's lock key pair, all of it ciphertext or public
+  readonly lock: Challenge['lock'];
 }
 
 // Asks the browser for one assertion on the check. A check that comes with a PRF salt also asks for
-// the passkey's PRF output on that salt, which the same tap returns.
+// the passkey's PRF output on that salt, which the same tap returns. Given credential IDs, the
+// browser offers only those passkeys, and with none it offers every passkey of the site.
 export async function startAssertion(
   client: ContractClient,
   binding: ChallengeFor,
+  credentialIDs: readonly string[] = [],
 ): Promise<StartedAssertion> {
   const challenge = await client.passkeys.challenge({ for: binding });
 
@@ -30,7 +40,7 @@ export async function startAssertion(
       rpId: options.rpId,
       userVerification: options.userVerification,
       timeout: options.timeout,
-      allowCredentials: [],
+      allowCredentials: credentialIDs.map((id) => ({ id, type: 'public-key' })),
       ...(salt === undefined
         ? {}
         : { extensions: { prf: { eval: { first: base64URLStringToBuffer(salt) } } } }),
@@ -59,6 +69,8 @@ export async function startAssertion(
         : { authenticatorAttachment: response.authenticatorAttachment }),
     },
     prfOutput: first === undefined ? undefined : toBase64URL(first),
+    prfSalt: salt,
+    lock: challenge.lock,
   };
 }
 

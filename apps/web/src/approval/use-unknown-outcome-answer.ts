@@ -2,6 +2,8 @@ import type { ContractInputs } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
+import type { LockCopyFailure } from '../lock/lock-copy-error';
+import { LockCopyError } from '../lock/lock-copy-error';
 import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { writeWithPasskey } from '../passkey/write-with-passkey';
 import { useNixieClient } from '../utils/use-nixie-client';
@@ -15,7 +17,10 @@ export type UnknownOutcomeAnswerResult =
   | { readonly status: 'refused' }
 
   // no passkey is registered, or the prompt was cancelled or failed, so nothing changed
-  | { readonly status: 'passkey_failed' };
+  | { readonly status: 'passkey_failed' }
+
+  // the tapped passkey cannot open the vault's lock private key, so no answer was sent
+  | ({ readonly status: 'lock_copy' } & LockCopyFailure);
 
 export interface UnknownOutcomeAnswerer {
   readonly send: (choice: UnknownChoice) => void;
@@ -26,7 +31,7 @@ export interface UnknownOutcomeAnswerOptions {
   readonly actionID: string;
   readonly passkeyChoices: readonly UnknownChoice[];
 
-  // true when a retry reads a secret that only a fresh tap opens, so it sends the PRF output too
+  // true when a retry reads a secret that only a fresh tap opens, so it sends what the tap opened too
   readonly isFreshTap?: boolean;
   readonly onResult: (result: UnknownOutcomeAnswerResult) => void;
 }
@@ -72,6 +77,7 @@ export function useUnknownOutcomeAnswer(
             clientActionID,
             passkey: tap.passkey,
             ...(tap.prf === undefined ? {} : { prf: tap.prf }),
+            ...(tap.entryKey === undefined ? {} : { entryKey: tap.entryKey }),
           });
         } else if (options.passkeyChoices.includes(choice)) {
           await writeWithPasskey(
@@ -100,6 +106,10 @@ export function useUnknownOutcomeAnswer(
 }
 
 function toRefusal(error: unknown): UnknownOutcomeAnswerResult {
+  if (error instanceof LockCopyError) {
+    return { status: 'lock_copy', reason: error.reason, credentialID: error.credentialID };
+  }
+
   // the browser rejects with a DOMException when the person cancels the passkey prompt
   if (error instanceof Error && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
     return { status: 'passkey_failed' };
@@ -110,6 +120,7 @@ function toRefusal(error: unknown): UnknownOutcomeAnswerResult {
       error.code === 'NO_PRF' ||
       error.code === 'PRF_MISMATCH' ||
       error.code === 'NO_COPY' ||
+      error.code === 'KEY_MISMATCH' ||
       error.code === 'NO_PASSKEY' ||
       error.code === 'PASSKEY_FAILED' ||
       error.code === 'PASSKEY_REQUIRED'

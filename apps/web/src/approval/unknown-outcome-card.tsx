@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import type { LockCopyFailure } from '../lock/lock-copy-error';
+import { LockSetupNotice } from '../lock/lock-setup-notice';
 import { css } from '../styled-system/css';
 import type { UnknownOutcomeItem } from '../types';
 import type { UnknownOutcomeAnswerResult } from './use-unknown-outcome-answer';
@@ -43,6 +45,7 @@ const labels = {
 export function UnknownOutcomeCard(props: UnknownOutcomeCardProps): ReactNode {
   const action = props.item.action;
   const [message, setMessage] = useState<string | null>(null);
+  const [lockCopy, setLockCopy] = useState<LockCopyFailure | null>(null);
 
   const answerer = useUnknownOutcomeAnswer({
     actionID: action.actionID,
@@ -54,9 +57,15 @@ export function UnknownOutcomeCard(props: UnknownOutcomeCardProps): ReactNode {
           ? 'The passkey check did not finish. Nothing changed.'
           : null;
 
-      setMessage(failure);
+      const copyFailure =
+        result.status === 'lock_copy'
+          ? { reason: result.reason, credentialID: result.credentialID }
+          : null;
 
-      if (result.status !== 'passkey_failed') {
+      setMessage(failure);
+      setLockCopy(copyFailure);
+
+      if (result.status !== 'passkey_failed' && result.status !== 'lock_copy') {
         props.onRefresh();
       }
     },
@@ -114,6 +123,9 @@ export function UnknownOutcomeCard(props: UnknownOutcomeCardProps): ReactNode {
         ))}
       </div>
       {message === null ? null : <p role="alert">{message}</p>}
+      {lockCopy === null ? null : (
+        <LockSetupNotice credentialID={lockCopy.credentialID} reason={lockCopy.reason} />
+      )}
     </li>
   );
 }

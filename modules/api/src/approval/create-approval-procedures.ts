@@ -83,6 +83,7 @@ export function createApprovalProcedures(context: APIContext, parts: ProposalPar
         caller,
         assertion: options.input.passkey,
         prf: options.input.prf,
+        entryKey: options.input.entryKey,
       });
 
       const run = await runApprovalAnswer(context, deps, caller, {

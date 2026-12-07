@@ -13,8 +13,8 @@ export interface VaultErasureRequest {
 }
 
 // The start transaction of a forget. It refuses an entry that is unknown or already forgotten, and
-// captures the keys that seal its label, its secret and each copy of its secret key, whose wrapper
-// rows go with it. The projection marks the entry forgotten in the transaction of the start record.
+// captures every key of the entry, the entry key sealed to the lock public key included. The
+// projection marks the entry forgotten and stops naming that key in the start record's transaction.
 export async function startVaultErasure(
   tx: WriteTransaction,
   request: VaultErasureRequest,
@@ -41,7 +41,12 @@ export async function startVaultErasure(
     shortID: row.account,
     capture: {
       keys: {
-        ids: [row.label_key_id, row.secret_key_id, ...wrappers.map((wrapper) => wrapper.key_id)],
+        ids: [
+          row.label_key_id,
+          row.secret_key_id,
+          ...wrappers.map((wrapper) => wrapper.key_id),
+          ...(row.entry_key_id === null ? [] : [row.entry_key_id]),
+        ],
       },
       cleanupKeys: [],
       sandboxCallIDs: [],

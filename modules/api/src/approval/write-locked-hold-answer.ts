@@ -15,6 +15,7 @@ export interface LockedHoldAnswer {
   readonly clientActionID: string;
   readonly passkey?: Assertion | undefined;
   readonly prf?: unknown;
+  readonly entryKey?: unknown;
 }
 
 export type LockedHoldAnswerResult =
@@ -68,6 +69,7 @@ export async function writeLockedHoldAnswer(
           actionID: answer.actionID,
           assertion: answer.passkey,
           prf: answer.prf,
+          entryKey: answer.entryKey,
         });
 
         if (tap.kind === 'refused') {

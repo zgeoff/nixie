@@ -4,8 +4,8 @@ import { toCardBudgetID } from '../card/to-card-budget-id';
 import type { VaultCardHooks } from '../card/types';
 import { buildSecretContext } from '../lock/build-secret-context';
 import { encryptText } from '../lock/encrypt-text';
-import type { PRFAnswer, SecretKeyOpening } from '../lock/open-secret-key';
-import { openSecretKey } from '../lock/open-secret-key';
+import type { EntryKeyOpening, KeyAnswer } from '../lock/open-entry-key';
+import { openEntryKey } from '../lock/open-entry-key';
 import { vaultGroupChangedCodec } from '../record/vault-group-changed-codec';
 import { vaultSecretChangedCodec } from '../record/vault-secret-changed-codec';
 import { removeKeyMarks } from '../seal/remove-key-marks';
@@ -25,12 +25,12 @@ export interface EntryUpdateRequest {
   // a card's new monthly limit in USD micros, with the hooks that record it; only a card takes one
   readonly monthlyBudget?: { readonly micros: number; readonly hooks: VaultCardHooks };
 
-  // the PRF answer that unwraps a locked entry's secret key; read only for a new secret on an entry
-  // that is locked
-  readonly prf?: PRFAnswer;
+  // what the call brings to open a locked entry's key; read only for a new secret on an entry that
+  // is locked
+  readonly keyAnswer?: KeyAnswer;
 
-  // the entry's secret key, held open by the attempt that rotates the secret; it stands in for the
-  // PRF answer
+  // the entry's secret key, held open by the attempt that rotates the secret; it stands in for what
+  // a call brings
   readonly key?: CryptoKey;
   readonly guard: WriteGuard;
 }
@@ -44,8 +44,10 @@ export type EntryUpdateResult =
   // a password on a card, or a monthly budget on a password entry
   | { readonly kind: 'wrong_kind' }
   | { readonly kind: 'no_prf' }
+  | { readonly kind: 'prf_mismatch' }
   | { readonly kind: 'no_copy' }
   | { readonly kind: 'bad_prf' }
+  | { readonly kind: 'key_mismatch' }
   | { readonly kind: 'changed' }
   | { readonly kind: 'refused' };
 
@@ -55,7 +57,7 @@ type CommitResult =
 
 // Changes an entry's group, its secret or both. The version rises with each change, so an approval
 // that named the old version no longer matches. A new secret gets a new key, sealed on a locked
-// entry under the key that the PRF answer unwraps. The commit marks the old key for a restart.
+// entry under the entry's key, which the call opens. The commit marks the old key for a restart.
 export async function writeEntryUpdate(
   context: VaultContext,
   request: EntryUpdateRequest,
@@ -107,7 +109,17 @@ interface SealedSecret {
 
 type SealRefusal = Extract<
   EntryUpdateResult,
-  { readonly kind: 'not_found' | 'forgotten' | 'wrong_kind' | 'no_prf' | 'no_copy' | 'bad_prf' }
+  {
+    readonly kind:
+      | 'not_found'
+      | 'forgotten'
+      | 'wrong_kind'
+      | 'no_prf'
+      | 'prf_mismatch'
+      | 'no_copy'
+      | 'bad_prf'
+      | 'key_mismatch';
+  }
 >;
 
 async function sealNewSecret(
@@ -136,7 +148,10 @@ async function sealNewSecret(
     };
   }
 
-  const opening = await openUpdateKey(context, entry.entry_id, request);
+  const opening =
+    request.key === undefined
+      ? await openEntryKey(context, entry, request.keyAnswer)
+      : ({ kind: 'opened', key: request.key, secret: null } satisfies EntryKeyOpening);
 
   if (opening.kind !== 'opened') {
     return opening;
@@ -148,22 +163,6 @@ async function sealNewSecret(
     keyID: await writeSealedValue(context, 'locked_secret', sealed),
     expectedKeyID: entry.secret_key_id,
   };
-}
-
-function openUpdateKey(
-  context: VaultContext,
-  entryID: string,
-  request: EntryUpdateRequest,
-): Promise<SecretKeyOpening | { readonly kind: 'no_prf' }> {
-  if (request.key !== undefined) {
-    return Promise.resolve({ kind: 'opened', key: request.key });
-  }
-
-  if (request.prf === undefined) {
-    return Promise.resolve({ kind: 'no_prf' });
-  }
-
-  return openSecretKey(context, entryID, request.prf);
 }
 
 interface NewSecret {

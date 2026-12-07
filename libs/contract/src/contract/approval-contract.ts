@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { authenticationResponseSchema } from './authentication-response-schema';
 import { choiceSchema } from './choice-schema';
+import { entryKeySchema } from './entry-key-schema';
 import { imageNotFoundError } from './image-not-found-error';
 import { lockedTapErrors } from './locked-tap-errors';
 import { memoryProposalSchema } from './memory-view-contract';
@@ -259,8 +260,10 @@ const prfSchema = prfUnlockSchema.optional();
 const passkeyAnswerSchema = answerSchema.extend({
   passkey: authenticationResponseSchema.optional(),
 
-  // the PRF output of the passkey that answered a row that needs a fresh tap; never stored
+  // What opens the secret of a row that needs a fresh tap, never stored: the entry key for an entry
+  // sealed to the lock public key, or the PRF output of the passkey that answered for any other
   prf: prfSchema,
+  entryKey: entryKeySchema.optional(),
 });
 
 const ruleRefSchema = z.object({ id: z.string(), revision: versionSchema });
@@ -334,8 +337,9 @@ const unknownAnswerSchema = z.object({
   clientActionID: z.uuid(),
   passkey: authenticationResponseSchema.optional(),
 
-  // the PRF output of a retry that reads a locked secret; never stored
+  // the PRF output or the entry key of a retry that reads a locked secret; never stored
   prf: prfSchema,
+  entryKey: entryKeySchema.optional(),
 });
 
 const lockedHoldAnswerSchema = z.object({
@@ -343,6 +347,7 @@ const lockedHoldAnswerSchema = z.object({
   clientActionID: z.uuid(),
   passkey: authenticationResponseSchema.optional(),
   prf: prfSchema,
+  entryKey: entryKeySchema.optional(),
 });
 
 const unknownAnswerErrors = signedIn.errors(reusedIDErrors).errors({

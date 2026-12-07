@@ -117,14 +117,15 @@ export type VaultTables = CheckedTables<
   'passkeys'
 >;
 
-// What a key store row of the vault holds: the label, an unlocked entry's secret, a locked entry's
-// secret sealed under its secret key, a copy of that key wrapped under a passkey's PRF output, or
-// the lock private key as the web client wrapped it for one passkey or under the recovery code
+// What a key store row of the vault holds: the label, a secret plain or sealed under its entry key,
+// that key wrapped under a passkey's PRF output or sealed to the lock public key, or the lock
+// private key as the web client wrapped it for one passkey or under the recovery code
 export type SealedColumn =
   | 'label'
   | 'secret'
   | 'locked_secret'
   | 'locked_wrapper'
+  | 'entry_key'
   | 'lock_copy'
   | 'recovery_copy';
 

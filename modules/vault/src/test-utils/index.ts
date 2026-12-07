@@ -2,6 +2,8 @@ export { startTestVault } from './start-test-vault';
 export type { TestGuestState } from './start-test-computer';
 export { startTestComputer } from './start-test-computer';
 export { seedCardEntry } from './seed-card-entry';
+export type { SeededLockKey } from './seed-lock-key';
+export { seedLockKey } from './seed-lock-key';
 export { seedSealedEntry } from './seed-sealed-entry';
 export type { TestLockClient } from './create-test-lock-client';
 export { createTestLockClient } from './create-test-lock-client';

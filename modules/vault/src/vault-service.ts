@@ -41,7 +41,10 @@ import { createFreshTapCheck } from './lock/create-fresh-tap-check';
 import { createHeldTaps } from './lock/create-held-taps';
 import { createOpenKeys } from './lock/create-open-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
+import { readEntryChallenge } from './lock/read-entry-challenge';
 import { readHeldSecrets } from './lock/read-held-secrets';
+import type { OpeningRefusal, OpeningRequest, RefusedState } from './lock/read-key-refusal';
+import { readKeyRefusal } from './lock/read-key-refusal';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readLockChallenge } from './lock/read-lock-challenge';
 import { readPRFSalt } from './lock/read-prf-salt';
@@ -58,7 +61,7 @@ import { readEntryByAccount } from './store/read-entry-by-account';
 import { readEntryByID } from './store/read-entry-by-id';
 import { readUnsettledCount } from './sweep/read-unsettled-count';
 import { writePendingNotices } from './sweep/write-pending-notices';
-import type { VaultContext } from './types';
+import type { VaultContext, VaultRowReader } from './types';
 
 // What the vault's procedures and the server use: the calls of the user, the backend that the
 // credential store reads, and the binder of a passkey tap.
@@ -104,6 +107,14 @@ export interface VaultService {
     request: Parameters<typeof revealEntry>[3],
   ) => ReturnType<typeof revealEntry>;
 
+  // why a call that opens a locked entry's key goes no further, read in the transaction of the
+  // call's passkey check: the entry is in a state the call refuses, or what the call brings does
+  // not open the entry's key; null when the call goes ahead
+  readonly readKeyRefusal: <Refused extends RefusedState>(
+    tx: VaultRowReader,
+    request: OpeningRequest<Refused>,
+  ) => Promise<OpeningRefusal<Refused> | null>;
+
   // locks an entry under the answering passkey's PRF output, unlocks it, and gives a second passkey a
   // copy; each result says what it changed
   readonly lockEntry: (
@@ -140,8 +151,8 @@ export interface VaultService {
   // commit, so a cancel, a lapse or a failed action leaves no key behind.
   readonly sweepTaps: () => Promise<void>;
 
-  // What a passkey challenge returns for the vault: the PRF input of a check on an entry, which is
-  // the same for every passkey that holds a copy, and the lock key pair for a check on it
+  // What a passkey challenge returns for the vault: for a check on an entry, the PRF input and what
+  // opens the key of an entry sealed to the lock public key, and the lock key pair for a check on it
   readonly lockReader: VaultLockReader;
 
   // keeps a passkey live while it holds the last copy of a locked entry, and removes its other copies
@@ -343,12 +354,14 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       return forgotten;
     },
     revealEntry: (request) => revealEntry(context, store, openKeys, request),
+    readKeyRefusal: (tx, request) => readKeyRefusal(context, tx, request),
     lockEntry: (request) => writeEntryLock(context, request),
     unlockEntry: (request) => writeEntryUnlock(context, request),
     addLockPasskey: (request) => writeLockPasskeyAdd(context, request),
     setUpPasskey: (request) => writePasskeySetup(context, request),
     replaceRecoveryCopy: (request) => writeRecoveryCopy(context, request),
     lockReader: {
+      readEntryChallenge: (account) => readEntryChallenge(context, account),
       readEntrySalt: (account) => readPRFSalt(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),

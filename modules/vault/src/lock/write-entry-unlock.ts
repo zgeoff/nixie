@@ -8,15 +8,17 @@ import { writeKeyMark } from '../seal/write-key-mark';
 import { writeSealedValue } from '../seal/write-sealed-value';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext, VaultTables } from '../types';
-import type { PRFAnswer } from './open-secret-key';
-import { openSecretKey } from './open-secret-key';
+import type { KeyAnswer } from './open-entry-key';
+import { openEntryKey } from './open-entry-key';
 import { readLockedSecret } from './read-locked-secret';
 import { readWrappers } from './read-wrappers';
 import { writeKeysDestroyed } from './write-keys-destroyed';
 
 export interface EntryUnlockRequest {
   readonly account: string;
-  readonly prf: PRFAnswer;
+
+  // what the call brings to open the entry's key, once its assertion passed
+  readonly keyAnswer: KeyAnswer | undefined;
   readonly guard: WriteGuard;
 }
 
@@ -25,8 +27,11 @@ export type EntryUnlockResult =
   | { readonly kind: 'not_found' }
   | { readonly kind: 'forgotten' }
   | { readonly kind: 'not_locked' }
+  | { readonly kind: 'no_prf' }
+  | { readonly kind: 'prf_mismatch' }
   | { readonly kind: 'no_copy' }
   | { readonly kind: 'bad_prf' }
+  | { readonly kind: 'key_mismatch' }
   | { readonly kind: 'changed' }
   | { readonly kind: 'refused' };
 
@@ -34,9 +39,9 @@ type CommitResult =
   | Exclude<EntryUnlockResult, { readonly kind: 'unlocked' }>
   | { readonly kind: 'done'; readonly oldKeyIDs: readonly string[] };
 
-// Unlocks an entry with a passkey that holds a copy: a new secret key that the key store holds
-// unwrapped again, and no wrapper left. The old sealed secret and every wrapper go after the commit,
-// and the record that makes a backup due follows them.
+// Unlocks an entry: a new secret key that the key store holds unwrapped again, and no wrapper and no
+// sealed entry key left. The old sealed secret, each wrapper and the sealed entry key go after the
+// commit, and the record that makes a backup due follows them.
 export async function writeEntryUnlock(
   context: VaultContext,
   request: EntryUnlockRequest,
@@ -55,17 +60,22 @@ export async function writeEntryUnlock(
     return { kind: 'not_locked' };
   }
 
-  const opening = await openSecretKey(context, row.entry_id, request.prf);
+  const opening = await openEntryKey(context, row, request.keyAnswer);
 
   if (opening.kind !== 'opened') {
     return opening;
   }
 
-  const secret = await readLockedSecret(
-    context,
-    { entryID: row.entry_id, secretKeyID: row.secret_key_id },
-    opening.key,
-  );
+  const unwrapped =
+    opening.secret === null
+      ? await readLockedSecret(
+          context,
+          { entryID: row.entry_id, secretKeyID: row.secret_key_id },
+          opening.key,
+        )
+      : null;
+
+  const secret = opening.secret ?? unwrapped;
 
   if (secret === null) {
     return { kind: 'bad_prf' };
@@ -76,7 +86,10 @@ export async function writeEntryUnlock(
   let outcome: CommitResult;
 
   try {
-    outcome = await commitUnlock(context, request, secretKeyID, row.secret_key_id);
+    outcome = await commitUnlock(context, request, secretKeyID, {
+      secretKeyID: row.secret_key_id,
+      entryKeyID: row.entry_key_id,
+    });
   } catch (error) {
     await removeSealedKeys(context, [secretKeyID]).catch(() => null);
 
@@ -101,11 +114,17 @@ export async function writeEntryUnlock(
   };
 }
 
+// the keys that the unlock opened the secret with, which a change since then makes stale
+interface ExpectedKeys {
+  readonly secretKeyID: string;
+  readonly entryKeyID: string | null;
+}
+
 function commitUnlock(
   context: VaultContext,
   request: EntryUnlockRequest,
   secretKeyID: string,
-  expectedKeyID: string,
+  expected: ExpectedKeys,
 ): Promise<CommitResult> {
   return withWriteTransaction(context.log.writer, async (tx): Promise<CommitResult> => {
     if (!(await request.guard(tx))) {
@@ -126,7 +145,10 @@ function commitUnlock(
       return { kind: 'not_locked' };
     }
 
-    if (entry.secret_key_id !== expectedKeyID) {
+    if (
+      entry.secret_key_id !== expected.secretKeyID ||
+      entry.entry_key_id !== expected.entryKeyID
+    ) {
       return { kind: 'changed' };
     }
 
@@ -153,7 +175,11 @@ function commitUnlock(
 
     await removeKeyMarks(tx, [secretKeyID]);
 
-    const oldKeyIDs = [entry.secret_key_id, ...wrappers.map((wrapper) => wrapper.key_id)];
+    const oldKeyIDs = [
+      entry.secret_key_id,
+      ...wrappers.map((wrapper) => wrapper.key_id),
+      ...(entry.entry_key_id === null ? [] : [entry.entry_key_id]),
+    ];
 
     for (const keyID of oldKeyIDs) {
       await writeKeyMark(tx, context, keyID);

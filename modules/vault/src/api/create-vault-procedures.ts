@@ -11,13 +11,17 @@ import {
 import { removedSecretText } from '@heynixie/credentials';
 import { cardSecretSchema } from '../card/card-secret-schema';
 import type { VaultService } from '../vault-service';
+import { checkOpeningPasskey } from './check-opening-passkey';
+import { checkUpdatePasskey } from './check-update-passkey';
 import { createLockKeyProcedures } from './create-lock-key-procedures';
 import { formatMonthlyBudget } from './format-monthly-budget';
 import { makeCardOffRefusal } from './make-card-off-refusal';
+import { readKeyAnswer } from './read-key-answer';
 import { readPRFAnswer } from './read-prf-answer';
 
 // The vault procedures of a nixie that has the vault section. Each change asks for a passkey tap
-// bound to its exact request, and a reveal asks for a fresh tap of its own.
+// bound to its exact request, and a reveal asks for a fresh tap of its own. A call that opens a
+// locked entry checks that tap and its binding first, and only then the key field.
 export function createVaultProcedures(context: APIContext, service: VaultService) {
   const vault = apiImplementer.vault;
 
@@ -104,9 +108,9 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         options.errors.UNAUTHORIZED,
       );
 
-      const { passkey, prf, ...fields } = options.input;
+      const { passkey, prf, entryKey, ...fields } = options.input;
 
-      // a new secret on a locked entry needs the PRF output of a passkey that holds a copy
+      // a new secret on a locked entry needs what opens the entry's key, from a fresh tap
       const entry = await service.readEntryFacts(fields.account);
 
       if (entry?.kind === 'card' && !service.isCardsOn()) {
@@ -115,41 +119,28 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       const isLockedSecret = entry?.isLocked === true && fields.secret !== undefined;
 
-      const refusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: passkey,
-        binding: isLockedSecret
-          ? {
-              kind: 'locked_answer',
+      // the key fields count only beside the assertion of a tap that was bound to this locked entry
+      const keyAnswer = isLockedSecret ? readKeyAnswer(passkey, { prf, entryKey }) : undefined;
+
+      const refusedState = await checkUpdatePasskey(
+        { context, service },
+        { caller, assertion: passkey, fields, keyAnswer, isLockedSecret },
+        options.errors,
+      );
+
+      const result =
+        refusedState === null
+          ? await service.updateEntry({
               account: fields.account,
-              op: 'update',
-              digest: await service.bind({ op: 'update', fields }),
-            }
-          : await bindWrite({ op: 'update', fields }),
-      });
-
-      if (refusal !== null) {
-        throwAdminRefusal(refusal, options.errors);
-      }
-
-      const read = isLockedSecret ? readPRFAnswer(passkey, prf) : null;
-
-      if (read?.kind === 'no_prf') {
-        throw options.errors.NO_PRF();
-      }
-
-      if (read?.kind === 'mismatch') {
-        throw options.errors.PRF_MISMATCH();
-      }
-
-      const result = await service.updateEntry({
-        account: fields.account,
-        group: fields.group,
-        password: fields.secret?.password,
-        ...(fields.monthlyBudget === undefined ? {} : { monthlyBudget: fields.monthlyBudget }),
-        ...(read?.kind === 'answer' ? { prf: read.answer } : {}),
-        guard: makeAdminGuard(context, caller),
-      });
+              group: fields.group,
+              password: fields.secret?.password,
+              ...(fields.monthlyBudget === undefined
+                ? {}
+                : { monthlyBudget: fields.monthlyBudget }),
+              ...(keyAnswer === undefined ? {} : { keyAnswer }),
+              guard: makeAdminGuard(context, caller),
+            })
+          : { kind: refusedState };
 
       if (result.kind === 'refused' || result.kind === 'changed') {
         throw options.errors.UNAUTHORIZED();
@@ -181,6 +172,14 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       if (result.kind === 'no_prf') {
         throw options.errors.NO_PRF();
+      }
+
+      if (result.kind === 'prf_mismatch') {
+        throw options.errors.PRF_MISMATCH();
+      }
+
+      if (result.kind === 'key_mismatch') {
+        throw options.errors.KEY_MISMATCH();
       }
 
       if (result.kind === 'no_copy' || result.kind === 'bad_prf') {
@@ -262,33 +261,24 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       await refuseCardWhileOff(options.input.account, options.errors.FEATURE_OFF);
 
-      const refusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: passkey,
-        binding: { kind: 'locked_answer', account: options.input.account, op: 'reveal' },
-      });
+      const account = options.input.account;
+      const keyAnswer = readKeyAnswer(passkey, options.input);
+      const binding = { kind: 'locked_answer', account, op: 'reveal' } as const;
 
-      if (refusal !== null) {
-        throwAdminRefusal(refusal, options.errors);
-      }
+      const refusedState = await checkOpeningPasskey(
+        { context, service },
+        { caller, assertion: passkey, binding, account, keyAnswer, refusedStates: ['not_found'] },
+        options.errors,
+      );
 
-      const entry = await service.readEntryFacts(options.input.account);
-
-      const read = entry?.isLocked === true ? readPRFAnswer(passkey, options.input.prf) : null;
-
-      if (read?.kind === 'no_prf') {
-        throw options.errors.NO_PRF();
-      }
-
-      if (read?.kind === 'mismatch') {
-        throw options.errors.PRF_MISMATCH();
-      }
-
-      const result = await service.revealEntry({
-        account: options.input.account,
-        device: caller.identityID,
-        ...(read?.kind === 'answer' ? { prf: read.answer } : {}),
-      });
+      const result =
+        refusedState === null
+          ? await service.revealEntry({
+              account: options.input.account,
+              device: caller.identityID,
+              ...(keyAnswer === undefined ? {} : { keyAnswer }),
+            })
+          : { kind: refusedState };
 
       if (result.kind === 'not_found') {
         throw options.errors.ACCOUNT_NOT_FOUND();
@@ -296,6 +286,14 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       if (result.kind === 'no_prf') {
         throw options.errors.NO_PRF();
+      }
+
+      if (result.kind === 'prf_mismatch') {
+        throw options.errors.PRF_MISMATCH();
+      }
+
+      if (result.kind === 'key_mismatch') {
+        throw options.errors.KEY_MISMATCH();
       }
 
       if (result.kind === 'no_copy' || result.kind === 'bad_prf') {
@@ -375,35 +373,27 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         options.errors.UNAUTHORIZED,
       );
 
-      const input = options.input;
+      const account = options.input.account;
+      const assertion = options.input.passkey;
 
-      await refuseCardWhileOff(input.account, options.errors.FEATURE_OFF);
+      await refuseCardWhileOff(account, options.errors.FEATURE_OFF);
 
-      const refusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: input.passkey,
-        binding: { kind: 'locked_answer', account: input.account, op: 'unlock' },
-      });
+      const keyAnswer = readKeyAnswer(assertion, options.input);
+      const binding = { kind: 'locked_answer', account, op: 'unlock' } as const;
+      const refusedStates = ['not_found', 'forgotten', 'not_locked'] as const;
 
-      if (refusal !== null) {
-        throwAdminRefusal(refusal, options.errors);
-      }
+      const refusedState = await checkOpeningPasskey(
+        { context, service },
+        { caller, assertion, binding, account, keyAnswer, refusedStates },
+        options.errors,
+      );
 
-      const read = readPRFAnswer(input.passkey, input.prf);
+      const guard = makeAdminGuard(context, caller);
 
-      if (read.kind === 'no_prf') {
-        throw options.errors.NO_PRF();
-      }
-
-      if (read.kind === 'mismatch') {
-        throw options.errors.PRF_MISMATCH();
-      }
-
-      const result = await service.unlockEntry({
-        account: input.account,
-        prf: read.answer,
-        guard: makeAdminGuard(context, caller),
-      });
+      const result =
+        refusedState === null
+          ? await service.unlockEntry({ account, keyAnswer, guard })
+          : { kind: refusedState };
 
       if (result.kind === 'unlocked') {
         return { backup: await readBackup(context, result.destroyedSequence) };
@@ -419,6 +409,18 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       if (result.kind === 'not_locked') {
         throw options.errors.NOT_LOCKED();
+      }
+
+      if (result.kind === 'no_prf') {
+        throw options.errors.NO_PRF();
+      }
+
+      if (result.kind === 'prf_mismatch') {
+        throw options.errors.PRF_MISMATCH();
+      }
+
+      if (result.kind === 'key_mismatch') {
+        throw options.errors.KEY_MISMATCH();
       }
 
       if (result.kind === 'no_copy' || result.kind === 'bad_prf') {

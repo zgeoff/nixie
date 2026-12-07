@@ -9,6 +9,7 @@ interface AnswerGateRequest {
 
   // what the answer carries beside the assertion, which only a feature reads; never stored
   readonly prf?: unknown;
+  readonly entryKey?: unknown;
 }
 
 // What a passed tap opened for an action, so the caller can drop it when the answer does not commit
@@ -78,6 +79,7 @@ const refusals = {
   no_prf: { error: 'NO_PRF' },
   prf_mismatch: { error: 'PRF_MISMATCH' },
   no_copy: { error: 'NO_COPY' },
+  key_mismatch: { error: 'KEY_MISMATCH' },
   changed: { error: 'ENTRY_CHANGED' },
 } as const satisfies Record<string, AnswerRefusal>;
 
@@ -95,7 +97,9 @@ async function checkFreshTap(
 
   const assertion = fresh.request.assertion;
 
-  const outcome = await checkPasskey(context, tx, {
+  // The feature opens what the tap carries once the assertion and its binding passed, and before
+  // the check records the passkey's use, so a refused key leaves the passkey as it was.
+  const outcome = await checkPasskey<AnswerRefusal>(context, tx, {
     caller: fresh.request.caller,
     assertion,
     binding: {
@@ -104,24 +108,29 @@ async function checkFreshTap(
       proposalID: answer.proposalID,
       actionHash: answer.actionHash ?? '',
     },
+    ...(assertion === undefined
+      ? {}
+      : {
+          after: async () => {
+            const refusal = await fresh.tap.check.open(tx, {
+              target: fresh.tap.target,
+              credentialID: assertion.id,
+              prf: fresh.request.prf,
+              entryKey: fresh.request.entryKey,
+            });
+
+            return refusal === null ? null : refusals[refusal];
+          },
+        }),
   });
 
   if ('error' in outcome) {
     return outcome;
   }
 
-  if (assertion === undefined || fresh.request.prf === undefined) {
+  // a verified assertion is present; the type alone leaves it optional
+  if (assertion === undefined) {
     return refusals.no_prf;
-  }
-
-  const refusal = await fresh.tap.check.open(tx, {
-    target: fresh.tap.target,
-    credentialID: assertion.id,
-    prf: fresh.request.prf,
-  });
-
-  if (refusal !== null) {
-    return refusals[refusal];
   }
 
   fresh.onOpened({ check: fresh.tap.check, actionID: fresh.tap.target.actionID });

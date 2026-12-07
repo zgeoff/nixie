@@ -3,20 +3,21 @@ import { prfUnlockSchema } from '@heynixie/contract';
 import type { LogTables, WriteTransaction } from '@heynixie/log/records';
 import { queueCommitHook } from '@heynixie/log/records';
 import { readActionProposalCall } from '@heynixie/policy/action';
-import type { FreshTapCheck, FreshTapRefusal } from '@heynixie/proposals';
+import type { FreshTapCheck } from '@heynixie/proposals';
 import { readProposal } from '@heynixie/proposals';
 import type { Kysely } from 'kysely';
 import { readEntryFacts } from '../entry/read-entry-facts';
+import { readEntryByAccount } from '../store/read-entry-by-account';
 import { readExpectedWindow } from '../tool/read-expected-window';
 import { readSecretAccount } from '../tool/read-secret-account';
 import type { VaultContext } from '../types';
 import type { HeldTaps } from './create-held-taps';
-import { openSecretKey } from './open-secret-key';
+import { openEntryKey } from './open-entry-key';
 import { readWantedTap } from './read-wanted-tap';
 
 // The vault's check of a call that needs a fresh tap: a sign_in or a rotate on a locked entry. The
-// call reads its secret only inside an action whose answer carried a PRF output that the server
-// verified for that action, and the key that output unwraps lives in `heldTaps`.
+// call reads its secret only inside an action whose answer carried what opens the entry's key, beside
+// an assertion that the server verified for that action. The opened key lives in `heldTaps`.
 export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): FreshTapCheck {
   return {
     probeRow: async (db, row) => {
@@ -59,21 +60,11 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
       return readLockedTarget(db, { account, actionID, revision: window?.entryVersion });
     },
     open: async (tx, request) => {
-      const prf = prfUnlockSchema.safeParse(request.prf);
-
-      if (!prf.success) {
-        return 'no_prf';
-      }
-
-      if (prf.data.credentialID !== request.credentialID) {
-        return 'prf_mismatch';
-      }
-
-      const entry = await readEntryFacts(tx, request.target.subject);
+      const entry = await readEntryByAccount(tx, request.target.subject);
 
       const isChanged =
-        entry === null ||
-        !entry.isLocked ||
+        entry === undefined ||
+        entry.is_locked === 0 ||
         entry.state === 'forgotten' ||
         (request.target.revision !== null && entry.version !== request.target.revision);
 
@@ -81,21 +72,34 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
         return 'changed';
       }
 
-      const opening = await openSecretKey(
+      const prf = prfUnlockSchema.safeParse(request.prf);
+
+      // an entry key counts as brought whatever its form, so text that is no key refuses as a key
+      // that does not open the entry, and never passes as a call that brought none
+      const entryKey = typeof request.entryKey === 'string' ? request.entryKey : '';
+
+      // read before the key is opened, so the key's 2 minutes start as soon as the server has it
+      const sequence = await readHeadSequence(tx);
+
+      const opening = await openEntryKey(
         context,
-        entry.entryID,
-        { credentialID: request.credentialID, output: prf.data.output },
+        entry,
+        {
+          credentialID: request.credentialID,
+          ...(prf.success ? { prf: prf.data } : {}),
+          ...(request.entryKey === undefined ? {} : { entryKey }),
+        },
         tx,
       );
 
       if (opening.kind !== 'opened') {
-        return opening.kind === 'no_copy' ? 'no_copy' : ('prf_mismatch' satisfies FreshTapRefusal);
+        return opening.kind === 'bad_prf' ? 'prf_mismatch' : opening.kind;
       }
 
       heldTaps.hold(request.target.actionID, {
-        entryID: entry.entryID,
+        entryID: entry.entry_id,
         key: opening.key,
-        sequence: await readHeadSequence(tx),
+        sequence,
       });
 
       // the answer may roll back, so the key counts for the sweep only once it committed

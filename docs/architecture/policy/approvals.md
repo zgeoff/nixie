@@ -202,12 +202,12 @@ first that fails:
 A feature can add a check to the list of fresh-tap checks that the proposals module keeps. A row
 that such a check matches, such as a call on a locked vault entry, is an `always_ask` row for which
 no passkey window counts, and its card offers no "always allow". `approvals.answerProposal` then
-takes an assertion bound to that proposal and its action hash, and an optional `prf`. Core passes
-`prf` to the feature unread and leaves it out of the idempotency hash, so a PRF output never lands
-in a stored hash or record. `approvals.answerProposals` refuses such a row with `PASSKEY_REQUIRED`,
-and the host's route refuses it too, because neither carries a PRF output. The
-[vault](../connectors/vault.md#approving-a-call-on-a-locked-entry) is the one feature that adds such
-a check.
+takes an assertion bound to that proposal and its action hash, and an optional `prf` or `entryKey`.
+Core passes both to the feature unread and leaves them out of the idempotency hash, so neither a PRF
+output nor an entry key lands in a stored hash or record. `approvals.answerProposals` refuses such a
+row with `PASSKEY_REQUIRED`, and the host's route refuses it too, because neither carries one. The
+[vault](../connectors/vault.md#approving-a-call-on-a-locked-entry) and the
+[wallet](../connectors/wallet.md#fresh-taps) each add such a check.
 
 Approving an action proposal queues the action once, under the proposal's ID, as
 [actions](../core/actions.md#approved-actions) describes. That holds for a call to a tool that runs

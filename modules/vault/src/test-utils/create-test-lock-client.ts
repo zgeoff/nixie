@@ -24,6 +24,11 @@ export interface TestLockClient {
 
   // the private key in the PKCS8 form as base64url, for a test that checks what a wrap holds
   readonly privateKey: string;
+
+  // Open an entry key that the server sealed to the public key, and return its 32 raw bytes as
+  // base64url, the form an opening call sends. The private key is the PKCS8 form that an opened
+  // copy returned, so a test opens an entry only with a key it got from a wrapped copy.
+  readonly openEntryKey: (sealed: string, privateKey: string) => Promise<string>;
 }
 
 // Plays the web client's side of the lock key pair for a server test. It wraps the private key in
@@ -68,6 +73,19 @@ export async function createTestLockClient(): Promise<TestLockClient> {
       const key = await deriveRecoveryKey(wrap);
 
       return open(key, 'recovery', wrapped);
+    },
+    openEntryKey: async (sealed, privateKey) => {
+      const opener = await crypto.subtle.importKey(
+        'pkcs8',
+        fromBase64URL(privateKey),
+        { name: 'RSA-OAEP', hash: 'SHA-256' },
+        false,
+        ['decrypt'],
+      );
+
+      const raw = await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, opener, fromBase64URL(sealed));
+
+      return toBase64URL(new Uint8Array(raw));
     },
   };
 }

@@ -15,6 +15,7 @@ interface AnswerRefusalErrors {
   readonly NO_PRF: () => Error;
   readonly PRF_MISMATCH: () => Error;
   readonly NO_COPY: () => Error;
+  readonly KEY_MISMATCH: () => Error;
   readonly PASSKEY_FAILED: (options: FailedData) => Error;
   readonly NOT_ALLOWED: (options: NotAllowedData) => Error;
 }
@@ -36,5 +37,6 @@ export function throwAnswerRefusal(refusal: AnswerRefusal, errors: AnswerRefusal
     NO_PRF: errors.NO_PRF,
     PRF_MISMATCH: errors.PRF_MISMATCH,
     NO_COPY: errors.NO_COPY,
+    KEY_MISMATCH: errors.KEY_MISMATCH,
   }[refusal.error]();
 }
