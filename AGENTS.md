@@ -7,14 +7,14 @@ This repo is nixie, a self-hosted personal assistant platform that works for one
 
 Aim every design, build and review decision at these goals:
 
-- nixie gets work done in the background, and you never manage it or think about how.
-- You can look inside the system and change it whenever you want, and nixie shows you nothing you
-  did not ask for.
+- nixie gets work done in the background, and the user never manages nixie or thinks about how.
+- The user can look inside the system and change it whenever they want, and nixie shows the user
+  nothing they did not ask for.
 - nixie can report on its own actions and rules through tools that read the record, and the client
-  shows you the same record with no model in between.
-- Each feature is simple enough that you can say how it works in a sentence.
-- You set a limit once, such as a spending cap or a list of people nixie may email, and nixie asks
-  you only when it needs to go past one.
+  shows the user the same record with no model in between.
+- Each feature is simple enough that the user can say how it works in a sentence.
+- The user sets a limit once, such as a spending cap or a list of people nixie may email, and nixie
+  asks the user only when nixie needs to go past one.
 
 ## Required reading
 
