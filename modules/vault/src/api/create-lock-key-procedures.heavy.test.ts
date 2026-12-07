@@ -678,7 +678,7 @@ test('#replaceRecoveryCode refuses a passkey that holds no lock copy', async () 
   const after = await ctx.readLock();
 
   expect({ refusal, recoveryKeyID: after?.recoveryKeyID }).toMatchObject({
-    refusal: { code: 'NO_COPY' },
+    refusal: { code: 'NO_COPY', message: 'This passkey holds no copy' },
     recoveryKeyID: before?.recoveryKeyID,
   });
 });

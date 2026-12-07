@@ -24339,7 +24339,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "default": "This passkey holds no copy of the entry"
+                          "default": "This passkey holds no copy"
                         },
                         "data": {}
                       },
@@ -25807,7 +25807,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "default": "This passkey holds no copy of the entry"
+                          "default": "This passkey holds no copy"
                         },
                         "data": {}
                       },
@@ -26443,7 +26443,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "default": "This passkey holds no copy of the entry"
+                          "default": "This passkey holds no copy"
                         },
                         "data": {}
                       },
@@ -27144,7 +27144,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "default": "This passkey holds no copy of the entry"
+                          "default": "This passkey holds no copy"
                         },
                         "data": {}
                       },
@@ -28172,7 +28172,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "default": "This passkey holds no copy of the entry"
+                          "default": "This passkey holds no copy"
                         },
                         "data": {}
                       },
@@ -28773,7 +28773,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "default": "This passkey holds no copy of the entry"
+                          "default": "This passkey holds no copy"
                         },
                         "data": {}
                       },
@@ -48834,7 +48834,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "default": "This passkey holds no copy of the entry"
+                          "default": "This passkey holds no copy"
                         },
                         "data": {}
                       },
@@ -49482,7 +49482,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "default": "This passkey holds no copy of the entry"
+                          "default": "This passkey holds no copy"
                         },
                         "data": {}
                       },
@@ -50011,7 +50011,7 @@
                         },
                         "message": {
                           "type": "string",
-                          "default": "This passkey holds no copy of the entry"
+                          "default": "This passkey holds no copy"
                         },
                         "data": {}
                       },
