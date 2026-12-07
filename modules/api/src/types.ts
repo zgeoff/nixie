@@ -269,6 +269,10 @@ export interface APIContext extends TasksContext {
   // the vault starts, and absent where it is off.
   readonly readVaultLock?: () => VaultLockReader | null;
 
+  // The credential of each passkey that holds a copy of the vault's lock private key. It answers
+  // while the vault is off too, because the copies stay stored. Absent, no passkey holds one.
+  readonly readLockCopyHolders?: (db: Kysely<unknown>) => Promise<ReadonlySet<string>>;
+
   // The checks that keep a passkey live, which features fill. Empty or absent, nothing holds one.
   readonly readRevokeGuards?: () => readonly RevokeGuard[];
 
@@ -312,8 +316,10 @@ export interface VaultLockReader {
   // the PRF input of a check on a vault entry that only a passkey's PRF output opens, by account
   readonly readEntrySalt: (account: string) => Promise<string>;
 
-  // The lock key pair for a check on it, read in one transaction. It makes the vault salt the first
-  // time.
+  // makes the vault salt when the vault has none, and writes nothing otherwise
+  readonly writeVaultSalt: () => Promise<void>;
+
+  // The lock key pair for a check on it, as one state of the vault. Write the vault salt first.
   readonly readLockChallenge: () => Promise<LockChallenge>;
 }
 
@@ -563,12 +569,6 @@ interface ThreadRow {
   readonly thread: string;
 }
 
-// The column of a lock copy that the passkey list reads: which credential holds one. The rows stay
-// while the vault is off, so the list reads the table and asks no feature.
-interface LockCopyView {
-  readonly credential_id: string;
-}
-
 // mapped types, because Kysely's table map needs the index signature an interface lacks
 export type APITables = CheckedTables<
   Readonly<{
@@ -580,7 +580,6 @@ export type APITables = CheckedTables<
     records: RecordRow;
     threads: ThreadRow;
     passkeys: PasskeyRow;
-    vault_lock_copies: LockCopyView;
   }>,
-  'tasks' | 'records' | 'threads' | 'passkeys' | 'vault_lock_copies'
+  'tasks' | 'records' | 'threads' | 'passkeys'
 >;

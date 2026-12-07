@@ -52,6 +52,7 @@ import { writeKeysDestroyed } from './lock/write-keys-destroyed';
 import { writeLockPasskeyAdd } from './lock/write-lock-passkey-add';
 import { writePasskeySetup } from './lock/write-passkey-setup';
 import { writeRecoveryCopy } from './lock/write-recovery-copy';
+import { writeVaultSalt } from './lock/write-vault-salt';
 import { sweepVaultKeys } from './seal/sweep-vault-keys';
 import { readEntryByAccount } from './store/read-entry-by-account';
 import { readEntryByID } from './store/read-entry-by-id';
@@ -349,6 +350,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     replaceRecoveryCopy: (request) => writeRecoveryCopy(context, request),
     lockReader: {
       readEntrySalt: (account) => readPRFSalt(context, account),
+      writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
     },
     revokeGuard: makeRevokeGuard(context),

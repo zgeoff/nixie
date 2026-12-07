@@ -10,7 +10,6 @@ import { createRegistrationOptions } from './create-registration-options';
 import { findPasskeyWindow } from './find-passkey-window';
 import { readAllPasskeys } from './read-all-passkeys';
 import { readLivePasskeys } from './read-live-passkeys';
-import { readLockCopyHolders } from './read-lock-copy-holders';
 import { readPRFSalt } from './read-prf-salt';
 import { writePasskeyRevocation } from './write-passkey-revocation';
 import { writeRegistration } from './write-registration';
@@ -48,6 +47,8 @@ export function createPasskeyProcedures(context: APIContext) {
         if (live.length === 0) {
           throw options.errors.NO_PASSKEY();
         }
+
+        await reader.writeVaultSalt();
 
         const lockChallenge = await reader.readLockChallenge();
 
@@ -169,7 +170,9 @@ export function createPasskeyProcedures(context: APIContext) {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const rows = await readAllPasskeys(context.log.writer.db);
-      const holders = await readLockCopyHolders(context.log.writer.db);
+      const held = await context.readLockCopyHolders?.(context.log.writer.db);
+
+      const holders = held ?? new Set<string>();
 
       return {
         passkeys: rows.map((row) => ({

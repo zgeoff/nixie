@@ -153,6 +153,7 @@ interface TestAPIOptions {
     | 'readFeatureProcedures'
     | 'readVaultBinder'
     | 'readVaultLock'
+    | 'readLockCopyHolders'
     | 'readRevokeGuards'
     | 'readVaultGroupShortIDs'
     | 'collectProposalHandlers'

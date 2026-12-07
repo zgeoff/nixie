@@ -5,6 +5,7 @@ import { createShortID } from '@heynixie/db/database';
 import { buildVaultFeatureProcedures } from '../api/build-vault-feature-procedures';
 import { buildVaultErasable } from '../erasure/build-vault-erasable';
 import { vaultEntryErasableDescriptor } from '../erasure/vault-entry-erasable-descriptor';
+import { readLockCopyHolders } from '../lock/read-lock-copy-holders';
 import { vaultRecordTopics } from '../record/vault-record-topics';
 import { vaultEntriesProjection } from '../store/vault-entries-projection';
 import { vaultGroupsProjection } from '../store/vault-groups-projection';
@@ -71,6 +72,7 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
         ...added,
         readVaultBinder: () => service.bind,
         readVaultLock: () => service.lockReader,
+        readLockCopyHolders,
         readRevokeGuards: () => [service.revokeGuard],
         readVaultGroupShortIDs: service.readGroupShortIDs,
         readFeatureProcedures: () => ({

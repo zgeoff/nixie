@@ -1,6 +1,7 @@
 export type { VaultConfig } from './config/vault-config-schema';
 export { vaultConfigSchema } from './config/vault-config-schema';
 export { makeVaultOffRevokeGuard } from './lock/make-vault-off-revoke-guard';
+export { readLockCopyHolders } from './lock/read-lock-copy-holders';
 export type { ListedEntry } from './entry/read-entries';
 export { createVaultService } from './vault-service';
 export type { VaultService } from './vault-service';

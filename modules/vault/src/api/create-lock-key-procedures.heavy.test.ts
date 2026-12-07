@@ -8,6 +8,7 @@ import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { makeVaultOffRevokeGuard } from '../lock/make-vault-off-revoke-guard';
+import { readLockCopyHolders } from '../lock/read-lock-copy-holders';
 import { readVaultLock } from '../lock/read-vault-lock';
 import type { TestLockClient } from '../test-utils';
 import { createTestLockClient, seedSealedEntry, startTestVault } from '../test-utils';
@@ -882,6 +883,20 @@ test('it keeps a passkey that holds a lock copy live while the vault is off', as
   );
 
   expect(needed).toStrictEqual([true, false]);
+});
+
+test('it names the passkeys that hold a lock copy from the stored copies, with no vault service', async () => {
+  const ctx = await setupTest();
+  const lock = await createTestLockClient();
+
+  await ctx.setUpFirst(lock, ctx.first);
+  await ctx.setUpCopy(lock, ctx.third);
+
+  const holders = await readLockCopyHolders(ctx.api.writer.db);
+
+  expect(holders).toStrictEqual(
+    new Set([ctx.first.authenticator.credentialID, ctx.third.authenticator.credentialID]),
+  );
 });
 
 test('it rebuilds the lock key pair and its copies from the records', async () => {
