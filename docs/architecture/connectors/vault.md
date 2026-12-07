@@ -406,6 +406,11 @@ says.
 | `vault_lock_copies` | one row per passkey that holds a copy: its credential ID and the key store ID of its copy |
 | `vault_entries`     | `entry_key_id`, the key store ID of an entry key sealed to the public key, or null        |
 
+**Why:** the server reads an unlocked entry's secret already, so a lock that the server seals shows
+it nothing new. Only the web client opens the private key, because a server that saw it during one
+tap could read every locked entry. Each entry keeps its own key, so a tap gives the server the key
+of one entry, and an unlock touches no other entry.
+
 Both tables are projections of `vault.*` records, and a record names only key store IDs. Each
 wrapped value is a key store row, wrapped again under the deployment key, so no record, projection
 row or log line holds one. The server checks only a wrapped value's size and alphabet, and that the
@@ -524,7 +529,10 @@ sealed entry key, and the row reads as `entry_key`. The entry has no wrapper. `v
 entry with no passkey, so its write transaction checks what a tap would have checked. It commits
 only while a live passkey holds a lock copy and the public key is the one the entry key was sealed
 to. A lock prepared for a key pair that a revoke and a new setup replaced refuses, and the entry
-stays unlocked and readable.
+stays unlocked and readable. A lock, and a [move](#moving-an-entry-onto-the-lock-key-pair), count a
+lock copy only while the key store holds its wrapped value. After a restore of older data beside a
+newer key store, a copy's row can name a value that is gone, and no passkey could open an entry
+sealed while that copy alone counted.
 
 Only the web client opens a sealed entry:
 
@@ -537,7 +545,8 @@ Only the web client opens a sealed entry:
 
 The private key, the PRF output and the entry key live in that one call in the web client, and the
 web client overwrites the private key when the call returns. The PRF output on the vault salt goes
-to no server call.
+to no server call. The web client counts a PRF result that is not 32 bytes as none, at a tap and
+when a passkey is made, because a key derived from a shorter result could be guessed.
 
 `vault.reveal`, `vault.unlock`, `vault.update` with a new password, `approvals.answerProposal`,
 `approvals.answerLockedHold` and `approvals.answerUnknownOutcome` take `entryKey` for a sealed
@@ -627,6 +636,34 @@ otherwise.
 Each destroyed key ends with a `vault.keys_destroyed` record, as
 [Backups and the lock](#backups-and-the-lock) says, with the cause `copy_replaced`,
 `recovery_replaced`, `copy_removed` or `lock_key_removed`.
+
+**Why:** a revoke keeps the key pair, because a new key pair on each revoke would leave every other
+passkey without a copy. The revoke of the last copy refuses while an entry is sealed, though the
+recovery code could set a passkey up afterwards: the user may have lost the code, and a refusal is
+put right by setting another passkey up first.
+
+### The recovery code
+
+The recovery code only sets a passkey up. It opens the recovery copy in the web client, and no call
+takes it, so it opens nothing without a signed-in session and reads no secret without a passkey tap.
+A user who lost every passkey adds one with a [host code](../policy/passkeys.md#registering), then
+gives it a copy with the recovery code. The code is 32 random bytes that nobody can guess, so HKDF
+derives its wrapping key and nothing stretches it.
+
+### What the lock leaves open
+
+- A signed-in session locks an entry with no tap, so a stolen session can lock entries. Each one
+  asks the user for a tap at its next use, and one tap unlocks it.
+- A key store backup from before a revoke, or from before a new recovery code, still holds the old
+  copy. Someone with that backup, its recovery key, and the revoked passkey or the old code can open
+  the private key, and with it each sealed entry key they also hold. The user puts that right by
+  changing each locked entry's password at its site.
+- A recovery copy that a session read before the user made a new code still opens with the old code.
+- A user who loses the recovery code and every passkey with a copy can open no sealed entry. The
+  user forgets each one and saves its secret again.
+- A passkey whose PRF output differs between its creation and a later tap gets a copy that fails to
+  open. `hasLockCopy` stays true for it until the user sets it up again from the message that a
+  failed open shows.
 
 ## The credential store backend
 
