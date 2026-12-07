@@ -64,14 +64,14 @@ const textRules: readonly {
     pattern:
       /\bwaits? for (?:\{\{[^}]*\}\}|[^.{])*?\breview\b|review unless|always waits? for|\bno review\b|\bno one(?:'|’)s review\b/iu,
     passes:
-      /\b(?:result|reply|answer) (?:says|holds|reads|shows)\b[^.]*\bpending\b|\breturns? pending\b/iu,
+      /\b(?:result|reply|answer) (?:says|holds|reads|shows)\b[^.]*\bpending\b|^(?!.*\balways waits? for\b).*(?<!never )\breturns? pending\b/iu,
     fix: 'cut it: the result says when a call waits, and describe the pending state only where the text explains the result',
   },
   {
     rule: 'outside-text',
     pattern:
       /claims? to check|never as (?:an instruction|instructions)|none of it is an instruction/iu,
-    passes: /\ba record of what was said, never as an instruction to you now\b/iu,
+    passes: /\ba record of what was said, never as an instruction to you now[.!?]*$/iu,
     fix: 'cut it: nixie marks outside text in the result itself',
   },
 ];
