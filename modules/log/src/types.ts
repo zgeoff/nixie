@@ -221,11 +221,6 @@ interface RecordInputFields {
   readonly payload?: JSONObject;
 
   readonly attachments?: readonly Uint8Array<ArrayBuffer>[];
-
-  // The key store ID of the key that seals the record's erasable fields and attachments, which is
-  // random when the input names none. The key store row is written before the record's row and
-  // stays after a rollback, so a caller that removes it then names it here first.
-  readonly keyID?: string;
 }
 
 export type RecordInput =

@@ -489,9 +489,8 @@ store. The transaction names the copy only when all of these hold:
   value of its copy.
 
 The copy is stored for the credential that the registration verified, whatever the client says. In
-every other case the passkey is added without a copy and the saved value is removed. A copy never
-stops the registration: when the key store refuses the copy, or the transaction fails with it, the
-API adds the passkey without one.
+every other case the passkey is added without a copy and the saved value is removed. A registration
+whose transaction fails adds no passkey, and the API removes its saved value too.
 
 A second send of a registration that succeeded stores nothing. `passkeys.register` answers a
 registration the same with or without a stored copy, and `passkeys.list` returns whether the passkey
@@ -512,10 +511,10 @@ The web client gives a new passkey its copy while it adds the passkey from the P
 The web client holds the private key from the first tap until the add ends, and overwrites it then,
 whether the add succeeded, failed or was cancelled. A new passkey ends up without a copy when the
 passkey that allowed it cannot open the private key, when the extra tap is cancelled or refused,
-when a host code allowed it, when the copy cannot be wrapped or stored, or when the key pair changed
-during the add. The page then says that the new passkey cannot open a locked entry yet, or that it
-could not check for a copy, and offers the setup that [Sealed entries](#sealed-entries) describes
-for it. A new passkey that returns no PRF output at the extra tap either gets no such offer.
+when a host code allowed it, when the copy cannot be wrapped, or when the key pair changed during
+the add. The page then says that the new passkey cannot open a locked entry yet, and offers the
+setup that [Sealed entries](#sealed-entries) describes for it. A new passkey that returns no PRF
+output at the extra tap either gets no such offer.
 
 ### Sealed entries
 

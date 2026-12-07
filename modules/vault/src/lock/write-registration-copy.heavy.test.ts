@@ -151,16 +151,6 @@ async function setupTest() {
         when new.kind = 'passkey.registered'
         begin select raise(abort, 'the record was refused'); end
       `.execute(api.writer.db),
-    acceptRegisteredRecords: () => sql`drop trigger refuse_registered`.execute(api.writer.db),
-
-    // makes the log refuse the record of a new passkey while a saved copy waits for its name, so
-    // only a registration that brings a copy fails
-    refuseRegisteredRecordsWithCopy: () =>
-      sql`
-        create trigger refuse_registered_with_copy before insert on records
-        when new.kind = 'passkey.registered' and exists (select 1 from vault_key_marks)
-        begin select raise(abort, 'the record was refused'); end
-      `.execute(api.writer.db),
     listCopies: async () => {
       const listed = await client.passkeys.list();
 
@@ -513,102 +503,6 @@ test('#register writes no copy to the key store for a registration that fails it
   });
 });
 
-test('#register adds the passkey without a copy when the key store refuses the copy', async () => {
-  const ctx = await setupTest();
-  const seeded = await ctx.createLock(ctx.first);
-  const added = await createTestAuthenticator();
-  const issued = await ctx.allow(ctx.first);
-  const keysBefore = await ctx.countKeys();
-  const copy = await seeded.lock.wrapCopy(seeded.wrapOf(added.credentialID));
-
-  spyOn(ctx.api.vault.lockReader, 'writeCopyValue').mockRejectedValue(
-    new Error('the key store is full'),
-  );
-
-  const registered = await ctx.register(issued, added, { copy });
-
-  expect({
-    registered,
-    copies: await ctx.listCopies(),
-    newKeys: (await ctx.countKeys()) - keysBefore,
-  }).toStrictEqual({
-    registered: { passkeyID: expect.any(String) },
-    copies: [true, false, false, false],
-    newKeys: ctx.labelKeys,
-  });
-});
-
-test('#register adds the passkey without a copy when the check before the copy is saved fails', async () => {
-  const ctx = await setupTest();
-  const seeded = await ctx.createLock(ctx.first);
-  const added = await createTestAuthenticator();
-  const issued = await ctx.allow(ctx.first);
-  const keysBefore = await ctx.countKeys();
-  const copy = await seeded.lock.wrapCopy(seeded.wrapOf(added.credentialID));
-
-  spyOn(ctx.api.vault.lockReader, 'probeCopyAllowance').mockRejectedValue(
-    new Error('the key store did not answer'),
-  );
-
-  const registered = await ctx.register(issued, added, { copy });
-
-  expect({
-    registered,
-    copies: await ctx.listCopies(),
-    newKeys: (await ctx.countKeys()) - keysBefore,
-  }).toStrictEqual({
-    registered: { passkeyID: expect.any(String) },
-    copies: [true, false, false, false],
-    newKeys: ctx.labelKeys,
-  });
-});
-
-test('#register adds the passkey without a copy, and keeps no key of the failed write, when the copy cannot be named', async () => {
-  const ctx = await setupTest();
-  const seeded = await ctx.createLock(ctx.first);
-  const added = await createTestAuthenticator();
-  const issued = await ctx.allow(ctx.first);
-  const keysBefore = await ctx.countKeys();
-  const copy = await seeded.lock.wrapCopy(seeded.wrapOf(added.credentialID));
-
-  spyOn(ctx.api.vault.lockReader, 'writeRegistrationCopy').mockRejectedValue(
-    new Error('the copy record was refused'),
-  );
-
-  const registered = await ctx.register(issued, added, { copy });
-
-  expect({
-    registered,
-    copies: await ctx.listCopies(),
-    newKeys: (await ctx.countKeys()) - keysBefore,
-    marks: await ctx.countMarks(),
-  }).toStrictEqual({
-    registered: { passkeyID: expect.any(String) },
-    copies: [true, false, false, false],
-    newKeys: ctx.labelKeys,
-    marks: 0,
-  });
-});
-
-test('#register returns the first result when a registration whose copy could not be named is sent again', async () => {
-  const ctx = await setupTest();
-  const seeded = await ctx.createLock(ctx.first);
-  const added = await createTestAuthenticator();
-  const issued = await ctx.allow(ctx.first);
-  const copy = await seeded.lock.wrapCopy(seeded.wrapOf(added.credentialID));
-
-  const clientActionID = crypto.randomUUID();
-
-  spyOn(ctx.api.vault.lockReader, 'writeRegistrationCopy').mockRejectedValue(
-    new Error('the copy record was refused'),
-  );
-
-  const first = await ctx.register(issued, added, { copy, clientActionID });
-  const second = await ctx.register(issued, added, { copy, clientActionID });
-
-  expect(second).toStrictEqual(first);
-});
-
 test('#register refuses a second send that adds a copy to a registration sent without one', async () => {
   const ctx = await setupTest();
   const seeded = await ctx.createLock(ctx.first);
@@ -708,7 +602,7 @@ test('#register writes no copy to the key store for a credential that a live pas
   });
 });
 
-test('#register keeps no key and no mark of a registration whose record the log refuses', async () => {
+test('#register keeps no copy and no mark of a registration whose record the log refuses, and only the key of its label', async () => {
   const ctx = await setupTest();
   const seeded = await ctx.createLock(ctx.first);
   const added = await createTestAuthenticator();
@@ -728,52 +622,6 @@ test('#register keeps no key and no mark of a registration whose record the log 
   }).toMatchObject({
     refusal: { code: 'INTERNAL_SERVER_ERROR' },
     copies: [true, false, false],
-    newKeys: 0,
-    marks: 0,
-  });
-});
-
-test('#register adds the passkey with its copy when a registration that the log refused is sent again', async () => {
-  const ctx = await setupTest();
-  const seeded = await ctx.createLock(ctx.first);
-  const added = await createTestAuthenticator();
-  const issued = await ctx.allow(ctx.first);
-  const copy = await seeded.lock.wrapCopy(seeded.wrapOf(added.credentialID));
-
-  const clientActionID = crypto.randomUUID();
-
-  await ctx.refuseRegisteredRecords();
-  await ctx.refusalOf(ctx.register(issued, added, { copy, clientActionID }));
-  await ctx.acceptRegisteredRecords();
-
-  const registered = await ctx.register(issued, added, { copy, clientActionID });
-
-  expect({ registered, copies: await ctx.listCopies() }).toStrictEqual({
-    registered: { passkeyID: expect.any(String) },
-    copies: [true, false, false, true],
-  });
-});
-
-test('#register adds the passkey without a copy when the registration fails only with its copy', async () => {
-  const ctx = await setupTest();
-  const seeded = await ctx.createLock(ctx.first);
-  const added = await createTestAuthenticator();
-  const issued = await ctx.allow(ctx.first);
-  const keysBefore = await ctx.countKeys();
-  const copy = await seeded.lock.wrapCopy(seeded.wrapOf(added.credentialID));
-
-  await ctx.refuseRegisteredRecordsWithCopy();
-
-  const registered = await ctx.register(issued, added, { copy });
-
-  expect({
-    registered,
-    copies: await ctx.listCopies(),
-    newKeys: (await ctx.countKeys()) - keysBefore,
-    marks: await ctx.countMarks(),
-  }).toStrictEqual({
-    registered: { passkeyID: expect.any(String) },
-    copies: [true, false, false, false],
     newKeys: ctx.labelKeys,
     marks: 0,
   });
