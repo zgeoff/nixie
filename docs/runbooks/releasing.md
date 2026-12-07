@@ -15,20 +15,20 @@ open a release pull request.
 1. Create a GitHub App with repository permissions Contents read and write and Pull requests read
    and write, and no webhook.
 2. Install it on the nixie repository only.
-3. Store its client ID as a repository variable and a private key as a repository secret. The client
-   ID goes in a variable because a workflow cannot read it from a secret when it passes the value to
-   the shared job:
+3. Create the environment `release` in the repository settings, with a deployment rule that allows
+   only the `main` branch. The `release`, `release-images` and `publish` jobs run in it.
+4. Store the App's client ID as a repository variable, and a private key as a secret of the
+   `release` environment, so only a run on `main` can read the key. The client ID goes in a variable
+   because a workflow cannot read it from a secret when it passes the value to the shared job:
 
    ```bash
-   gh variable set RELEASE_APP_CLIENT_ID --repo <owner>/nixie --body <client_id>
-   gh secret set RELEASE_APP_PRIVATE_KEY --repo <owner>/nixie < <private_key_file>
+   gh variable set RELEASE_APP_ID --repo <owner>/nixie --body <client_id>
+   gh secret set RELEASE_APP_PRIVATE_KEY --repo <owner>/nixie --env release < <private_key_file>
    ```
 
-4. Create the environment `release` in the repository settings, with a deployment rule that allows
-   only the `main` branch. The `release-images` and `publish` jobs run in it.
-
-Until the variable and the secret exist, the `release` job of every `main.yml` push run fails at the
-token step, and no release pull request opens.
+Set both before the first push. With the variable and no secret, the `release` job of every
+`main.yml` push run fails at the token step, and no release pull request opens. With no variable,
+the job skips the token step and runs release-please with the workflow's own token.
 
 ## Cut a release
 

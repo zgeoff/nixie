@@ -37,7 +37,8 @@ the pins of the shared workflows.
 release-please runs with a GitHub App installation token rather than the workflow's own token. A
 pull request that the workflow token opens runs no workflow, so the release pull request would never
 run the checks that `main` requires. The App's client ID is the repository variable
-`RELEASE_APP_CLIENT_ID`, and its private key is the secret `RELEASE_APP_PRIVATE_KEY`.
+`RELEASE_APP_ID`, and its private key is the secret `RELEASE_APP_PRIVATE_KEY` of the `release`
+environment.
 
 ### Writing an image
 
@@ -134,9 +135,10 @@ another digest, because a deployment may pin that tag. A tag already on its own 
 is, so a re-run finishes a partly tagged release.
 
 The release jobs share one concurrency group that keeps every waiting job, so two runs never release
-at once. The `release-images` and `publish` jobs run in the `release` environment, which only `main`
-may deploy to. The shared release-please job in zgeoff/tools runs in no environment, and it does not
-check that the tag lands on a merge commit of the release pull request.
+at once. The `release`, `release-images` and `publish` jobs run in the `release` environment, which
+only `main` may deploy to. The shared release-please job in zgeoff/tools tags a merge commit of the
+release pull request only when that commit is the run's commit or an ancestor of it, so a tag never
+names a commit newer than the one the run tested.
 
 The sandbox manifest maps each image key to its image by digest, and no commit holds it. A committed
 manifest would need a second commit after the images exist, so the nixie image would come from a
