@@ -20,6 +20,7 @@
       "research/*",
       "!research/encoder",
       "!research/fetch-headless",
+      "!research/pi-durable-guest",
       "!research/sandbox-memory",
       "!research/sdk-first-token",
       "!research/sdk-long-hold",
