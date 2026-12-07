@@ -85,13 +85,9 @@ export interface VaultService {
   ) => ReturnType<typeof writeEntryAdd>;
   readonly addCard: (request: CardAddRequest) => ReturnType<typeof writeCardAdd>;
   readonly updateEntry: (
-    request: Omit<Parameters<typeof writeEntryUpdate>[1], 'monthlyBudget' | 'takeKey'> & {
+    request: Omit<Parameters<typeof writeEntryUpdate>[1], 'monthlyBudget'> & {
       // a card's new monthly limit in dollars, as text
       readonly monthlyBudget?: string;
-
-      // the entry's secret key that the running attempt holds, which seals a new secret only while
-      // the attempt still holds it inside its limit
-      readonly key?: CryptoKey;
     },
   ) => Promise<
     | Awaited<ReturnType<typeof writeEntryUpdate>>
@@ -249,7 +245,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
 
   const keptSites = new Set<string>();
 
-  const openKeys = createOpenKeys(context.clock);
+  const openKeys = createOpenKeys();
   const heldTaps = createHeldTaps(context.clock);
   const swept: { keyIDs: readonly string[] } = { keyIDs: [] };
 
@@ -260,9 +256,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     holdTap: async (actionID, run) => {
       const tap = await readWantedTap(context, heldTaps, actionID);
 
-      return tap === null
-        ? run()
-        : openKeys.hold({ entryID: tap.entryID, key: tap.key, expiresAtMs: tap.expiresAtMs }, run);
+      return tap === null ? run() : openKeys.hold(tap.entryID, tap.key, run);
     },
     readHeldKey: (entryID) => openKeys.readKey(entryID),
     sweepTaps: async () => {
@@ -306,21 +300,10 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       return result;
     },
     updateEntry: async (request) => {
-      const { monthlyBudget, key, ...fields } = request;
-
-      const rest =
-        key === undefined ? fields : { ...fields, takeKey: () => openKeys.readLive(key) };
+      const { monthlyBudget, ...rest } = request;
 
       if (monthlyBudget === undefined) {
-        const updated = await writeEntryUpdate(context, rest);
-
-        // the attempt that sealed a new secret under the key it holds has that text, so the guard
-        // dots it out until the attempt ends
-        if (updated.kind === 'updated' && key !== undefined && rest.password !== undefined) {
-          openKeys.keepSecret(key, rest.password);
-        }
-
-        return updated;
+        return writeEntryUpdate(context, rest);
       }
 
       const micros = parseMonthlyBudget(monthlyBudget);

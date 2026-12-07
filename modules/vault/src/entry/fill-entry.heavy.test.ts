@@ -43,7 +43,7 @@ async function setupTest() {
     fill: (expectedVersion: number, handed: string[]) =>
       fillEntry(
         api.vault.context,
-        { store: api.store, openKeys: createOpenKeys(api.context.clock) },
+        { store: api.store, openKeys: createOpenKeys() },
         { account: added.account, expectedVersion },
         (secret) => {
           handed.push(secret);
@@ -86,7 +86,7 @@ test('it reads an account that does not exist as not found', async () => {
 
   const outcome = await fillEntry(
     ctx.api.vault.context,
-    { store: ctx.api.store, openKeys: createOpenKeys(ctx.api.context.clock) },
+    { store: ctx.api.store, openKeys: createOpenKeys() },
     { account: 'zzzzzzzzzz', expectedVersion: 1 },
     () => 'sent',
   );

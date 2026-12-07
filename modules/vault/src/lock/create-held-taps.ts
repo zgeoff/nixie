@@ -4,7 +4,7 @@ import type { Clock } from '@heynixie/clock';
 // no key and holds the action for a fresh tap.
 export const tapLifetimeMs = 120_000;
 
-interface HeldTap {
+export interface HeldTap {
   readonly entryID: string;
   readonly key: CryptoKey;
 
@@ -12,12 +12,8 @@ interface HeldTap {
   readonly sequence: number;
 }
 
-// A held key that is still inside its lifetime, with the time that lifetime ends
-export interface LiveTap extends HeldTap {
+interface HeldEntry extends HeldTap {
   readonly expiresAtMs: number;
-}
-
-interface HeldEntry extends LiveTap {
   readonly timer: ReturnType<typeof setTimeout>;
   isConfirmed: boolean;
 }
@@ -30,7 +26,7 @@ export interface HeldTaps {
 
   // marks the key as one whose answer committed, so a commit that finds no live action drops it
   readonly confirm: (actionID: string) => void;
-  readonly read: (actionID: string) => LiveTap | null;
+  readonly read: (actionID: string) => HeldTap | null;
   readonly drop: (actionID: string) => void;
 
   // drops every key of the entry and returns the actions that held them
@@ -90,12 +86,7 @@ export function createHeldTaps(clock: Pick<Clock, 'now'>): HeldTaps {
         return null;
       }
 
-      return {
-        entryID: entry.entryID,
-        key: entry.key,
-        sequence: entry.sequence,
-        expiresAtMs: entry.expiresAtMs,
-      };
+      return { entryID: entry.entryID, key: entry.key, sequence: entry.sequence };
     },
     drop,
     dropEntry: (entryID) => {

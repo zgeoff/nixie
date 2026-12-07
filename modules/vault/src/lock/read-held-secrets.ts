@@ -6,48 +6,39 @@ import type { VaultContext } from '../types';
 import type { OpenKeys } from './create-open-keys';
 import { readLockedSecret } from './read-locked-secret';
 
-// The locked secrets of each running attempt that holds a key, for the guard to dot out and to
-// refuse in a URL. A key opens the entry's secret here only before its deadline. From then on the
-// guard has the texts that the attempt opened or sealed with the key, and nothing decrypts again.
+// The locked secrets that a running attempt holds open now, never a key that still waits for its
+// attempt, so the guard dots them out of a result and refuses a URL that carries one. Nothing keeps
+// the opened text once the guard is done with it.
 export async function readHeldSecrets(
   context: VaultContext,
   openKeys: OpenKeys,
 ): Promise<readonly SecretHolder[]> {
   const holders: SecretHolder[] = [];
 
-  for (const call of openKeys.listOpen()) {
-    const row = await readEntryByID(context.log.writer.db, call.entryID);
+  for (const tap of openKeys.listOpen()) {
+    const row = await readEntryByID(context.log.writer.db, tap.entryID);
 
     if (row === undefined || row.state === 'forgotten' || row.is_locked === 0) {
       continue;
     }
 
-    const held = call.key;
+    const secret = await readLockedSecret(
+      context,
+      { entryID: row.entry_id, secretKeyID: row.secret_key_id },
+      tap.key,
+    );
 
-    const current =
-      held === null
-        ? null
-        : await readLockedSecret(
-            context,
-            { entryID: row.entry_id, secretKeyID: row.secret_key_id },
-            () => openKeys.readLive(held),
-          );
+    if (secret !== null) {
+      const origins = parseOrigins(row.origins);
 
-    const texts = current === null ? call.secrets : [...call.secrets, current.secret];
-
-    const secrets = new Set(texts);
-
-    const origins = parseOrigins(row.origins);
-
-    holders.push(
-      ...[...secrets].flatMap((secret) =>
-        collectGuardedSecrets(row.kind, secret).map((guarded) => ({
+      holders.push(
+        ...collectGuardedSecrets(row.kind, secret).map((guarded) => ({
           secret: guarded.secret,
           isCardCode: guarded.isCardCode,
           origins,
         })),
-      ),
-    );
+      );
+    }
   }
 
   return holders;

@@ -72,9 +72,8 @@ export async function revealEntry(
     };
   }
 
-  const password = await openKeys.hold(
-    { entryID: row.entry_id, key: opening.key, expiresAtMs: null },
-    () => store.reveal(binding, request.device),
+  const password = await openKeys.hold(row.entry_id, opening.key, () =>
+    store.reveal(binding, request.device),
   );
 
   return { kind: 'revealed', password, entryKind };

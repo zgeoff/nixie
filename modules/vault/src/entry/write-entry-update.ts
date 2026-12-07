@@ -29,10 +29,9 @@ export interface EntryUpdateRequest {
   // is locked
   readonly keyAnswer?: KeyAnswer;
 
-  // Gives the entry's secret key, held open by the attempt that rotates the secret, or null once the
-  // attempt's key has lapsed. It stands in for what a call brings, and is asked once the entry is
-  // read, so a key that lapsed during that read seals nothing.
-  readonly takeKey?: () => CryptoKey | null;
+  // the entry's secret key, held open by the attempt that rotates the secret; it stands in for what
+  // a call brings
+  readonly key?: CryptoKey;
   readonly guard: WriteGuard;
 }
 
@@ -149,12 +148,10 @@ async function sealNewSecret(
     };
   }
 
-  const held = request.takeKey?.() ?? null;
-
   const opening =
-    held === null
+    request.key === undefined
       ? await openEntryKey(context, entry, request.keyAnswer)
-      : ({ kind: 'opened', key: held, secret: null } satisfies EntryKeyOpening);
+      : ({ kind: 'opened', key: request.key, secret: null } satisfies EntryKeyOpening);
 
   if (opening.kind !== 'opened') {
     return opening;

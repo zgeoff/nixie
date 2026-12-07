@@ -71,11 +71,11 @@ export async function writeEntryUnlock(
       ? await readLockedSecret(
           context,
           { entryID: row.entry_id, secretKeyID: row.secret_key_id },
-          () => opening.key,
+          opening.key,
         )
       : null;
 
-  const secret = opening.secret ?? unwrapped?.secret ?? null;
+  const secret = opening.secret ?? unwrapped;
 
   if (secret === null) {
     return { kind: 'bad_prf' };

@@ -51,7 +51,7 @@ async function setupTest() {
             return api.store.registerVault(ref, spec);
           },
         },
-        createOpenKeys(api.context.clock),
+        createOpenKeys(),
         {
           account: added.account,
           device: laptop.caller.identityID,

@@ -76,15 +76,13 @@ export async function openEntryKey(
     return { kind: 'key_mismatch' };
   }
 
-  const opened = await readLockedSecret(
+  const secret = await readLockedSecret(
     context,
     { entryID: entry.entry_id, secretKeyID: entry.secret_key_id },
-    () => key,
+    key,
   );
 
-  return opened === null
-    ? { kind: 'key_mismatch' }
-    : { kind: 'opened', key, secret: opened.secret };
+  return secret === null ? { kind: 'key_mismatch' } : { kind: 'opened', key, secret };
 }
 
 const entryKeyBytes = 32;
