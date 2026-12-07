@@ -6,7 +6,7 @@ import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import { withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeEntryAdd } from '../entry/write-entry-add';
-import { getTestDumpFolder, startTestAccountTools } from '../test-utils';
+import { getTestDumpFolder, seedLegacyEntry, startTestAccountTools } from '../test-utils';
 
 async function setupTest() {
   const tools = await startTestAccountTools();
@@ -37,18 +37,11 @@ async function setupTest() {
     const laptop = await createDeviceSession(tools.api.context, 'laptop');
     const passkey = await seedPasskey(tools.api.context, { caller: laptop.caller });
 
-    const prf = {
-      credentialID: passkey.authenticator.credentialID,
-      output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
-    };
+    const [prf] = await seedLegacyEntry(tools.api.vault.context, added.account, [
+      passkey.authenticator.credentialID,
+    ]);
 
-    const locked = await tools.api.vault.lockEntry({
-      account: added.account,
-      prf,
-      guard: () => Promise.resolve(true),
-    });
-
-    invariant(locked.kind === 'locked', 'the entry is locked');
+    invariant(prf !== undefined, 'the entry is locked for the passkey');
 
     const input = { tab: tools.guest.tab, account: added.account, submit: 'E3' };
 

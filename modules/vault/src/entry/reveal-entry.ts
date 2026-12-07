@@ -2,6 +2,7 @@ import type { BindingRef, CredentialStore } from '@heynixie/credentials';
 import type { OpenKeys } from '../lock/create-open-keys';
 import type { KeyAnswer } from '../lock/open-entry-key';
 import { openEntryKey } from '../lock/open-entry-key';
+import { writeLegacyMove } from '../lock/write-legacy-move';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
 import { parseOrigins } from './parse-origins';
@@ -75,6 +76,15 @@ export async function revealEntry(
   const password = await openKeys.hold(row.entry_id, opening.key, () =>
     store.reveal(binding, request.device),
   );
+
+  // an entry locked for its own passkeys moves onto the lock key pair once one of them opened it
+  if (row.entry_key_id === null && request.keyAnswer !== undefined) {
+    await writeLegacyMove(context, {
+      entryID: row.entry_id,
+      credentialID: request.keyAnswer.credentialID,
+      key: opening.key,
+    });
+  }
 
   return { kind: 'revealed', password, entryKind };
 }

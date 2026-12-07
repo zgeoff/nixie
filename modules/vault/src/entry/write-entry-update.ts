@@ -6,6 +6,8 @@ import { buildSecretContext } from '../lock/build-secret-context';
 import { encryptText } from '../lock/encrypt-text';
 import type { EntryKeyOpening, KeyAnswer } from '../lock/open-entry-key';
 import { openEntryKey } from '../lock/open-entry-key';
+import type { LegacyMoveRequest } from '../lock/write-legacy-move';
+import { writeLegacyMove } from '../lock/write-legacy-move';
 import { vaultGroupChangedCodec } from '../record/vault-group-changed-codec';
 import { vaultSecretChangedCodec } from '../record/vault-secret-changed-codec';
 import { removeKeyMarks } from '../seal/remove-key-marks';
@@ -96,6 +98,11 @@ export async function writeEntryUpdate(
     await removeSealedKeys(context, [outcome.oldKeyID]);
   }
 
+  // an entry locked for its own passkeys moves onto the lock key pair once one of them opened it
+  if (sealed !== null && sealed.opened !== null) {
+    await writeLegacyMove(context, sealed.opened);
+  }
+
   return { kind: 'updated' };
 }
 
@@ -105,6 +112,10 @@ interface SealedSecret {
   // the secret key of a locked entry that the new secret was sealed under, which a lock, an unlock or
   // another new secret since then replaces; null for an entry that was not locked
   readonly expectedKeyID: string | null;
+
+  // the key that the call's own PRF output opened, of an entry locked for its own passkeys; null for
+  // any other entry, and for a key that an attempt held open
+  readonly opened: LegacyMoveRequest | null;
 }
 
 type SealRefusal = Extract<
@@ -145,6 +156,7 @@ async function sealNewSecret(
     return {
       keyID: await writeSealedValue(context, 'secret', password),
       expectedKeyID: null,
+      opened: null,
     };
   }
 
@@ -159,9 +171,15 @@ async function sealNewSecret(
 
   const sealed = await encryptText(opening.key, buildSecretContext(entry.entry_id), password);
 
+  const isOwnOpening =
+    request.key === undefined && request.keyAnswer !== undefined && entry.entry_key_id === null;
+
   return {
     keyID: await writeSealedValue(context, 'locked_secret', sealed),
     expectedKeyID: entry.secret_key_id,
+    opened: isOwnOpening
+      ? { entryID: entry.entry_id, credentialID: request.keyAnswer.credentialID, key: opening.key }
+      : null,
   };
 }
 

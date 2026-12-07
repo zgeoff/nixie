@@ -147,6 +147,7 @@ export const vaultContract = {
     .input(updateInputSchema)
     .output(z.object({})),
 
+  // A locked entry takes a fresh tap bound to it, which no passkey window covers
   forget: vaultWrite
     .errors({ ACCOUNT_NOT_FOUND: accountNotFound })
     .input(z.object({ account: vaultAccountSchema, passkey: passkeySchema }))
@@ -181,36 +182,18 @@ export const vaultContract = {
     )
     .output(revealedSchema),
 
-  // Locks an entry so that only the answering passkey's PRF output opens its secret. The backup
-  // state is the state of the destroyed old key.
-  lock: lockedProcedure
-    .errors({ ALREADY_LOCKED: { message: 'This entry is locked already', status: 409 } })
-    .input(
-      z.object({
-        account: vaultAccountSchema,
-        passkey: passkeySchema,
-        prf: prfSchema,
-      }),
-    )
-    .output(z.object({ backup: forgetBackupSchema })),
-
-  // Adds a passkey that opens a locked entry: a tap from a passkey that holds a copy, and a tap
-  // from the passkey to add. Nothing changes unless both verify.
-  addLockPasskey: lockedProcedure
+  // Locks an entry with no passkey: the server seals a new entry key to the lock public key, so only
+  // a passkey that holds a lock copy opens the secret again. It refuses NO_LOCK_KEY while no live
+  // passkey holds a copy. The backup state is the state of the destroyed old key.
+  lock: vaultProcedure
     .errors({
-      NOT_LOCKED: { message: 'This entry is not locked', status: 409 },
-      ALREADY_COPY: { message: 'This passkey holds a copy already', status: 409 },
+      ACCOUNT_NOT_FOUND: accountNotFound,
+      ACCOUNT_FORGOTTEN: accountForgotten,
+      ALREADY_LOCKED: { message: 'This entry is locked already', status: 409 },
+      NO_LOCK_KEY: lockKeyErrors.NO_LOCK_KEY,
     })
-    .input(
-      z.object({
-        account: vaultAccountSchema,
-        passkey: passkeySchema,
-        prf: prfSchema,
-        newPasskey: passkeySchema,
-        newPRF: prfSchema,
-      }),
-    )
-    .output(z.object({})),
+    .input(z.object({ account: vaultAccountSchema }))
+    .output(z.object({ backup: forgetBackupSchema })),
 
   // Stores the answering passkey's copy of the lock private key, which the web client wrapped. The
   // call that makes the lock key pair also brings the public key and the recovery copy. A second

@@ -8,7 +8,7 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import { defaultProposalConfig, freshTapChecks } from '@heynixie/proposals';
 import { writeStepCommit } from '@heynixie/tasks/runner';
 import { writeTaskControl } from '@heynixie/tasks/task';
-import { startTestVault } from '@heynixie/vault/test-utils';
+import { seedLegacyEntry, startTestVault } from '@heynixie/vault/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { dropFreshTaps } from '../action/drop-fresh-taps';
@@ -59,18 +59,11 @@ async function setupTest() {
     const laptop = await createDeviceSession(api.context, 'laptop');
     const passkey = await seedPasskey(api.context, { caller: laptop.caller, origin });
 
-    const prf = {
-      credentialID: passkey.authenticator.credentialID,
-      output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
-    };
+    const [prf] = await seedLegacyEntry(api.vault.context, added.account, [
+      passkey.authenticator.credentialID,
+    ]);
 
-    const locked = await api.vault.lockEntry({
-      account: added.account,
-      prf,
-      guard: () => Promise.resolve(true),
-    });
-
-    invariant(locked.kind === 'locked', 'the entry is locked');
+    invariant(prf !== undefined, 'the entry is locked for the passkey');
 
     const step = await createTestStep(api.context);
 
@@ -241,7 +234,7 @@ test('it drops the key of an entry that was forgotten', async () => {
   const action = await ctx.createLockedAction();
 
   await action.openTap();
-  await ctx.api.vault.forgetEntry(action.account, () => Promise.resolve(true));
+  await ctx.api.vault.forgetEntry(action.account, () => Promise.resolve(true), true);
 
   expect(action.readIsHeld()).toBe(false);
 });
@@ -259,7 +252,7 @@ test('it ends the access of a running attempt when its entry is forgotten', asyn
   const keys = await ctx.api.vault.holdTap(action.actionID, async () => {
     const before = ctx.api.vault.readHeldKey(entry.entryID);
 
-    await ctx.api.vault.forgetEntry(action.account, () => Promise.resolve(true));
+    await ctx.api.vault.forgetEntry(action.account, () => Promise.resolve(true), true);
 
     return { isHeldBefore: before !== null, isHeldAfter: ctx.api.vault.readHeldKey(entry.entryID) };
   });

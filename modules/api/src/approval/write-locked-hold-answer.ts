@@ -3,12 +3,14 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import type { AnswerRefusal } from '@heynixie/proposals';
 import { z } from 'zod';
 import type { Assertion } from '../passkey/challenge-for';
+import type { OpenedTap } from '../passkey/create-passkey-answer-gate';
 import type { APIContext, Identity } from '../types';
 import { buildInputHash } from '../utils/build-input-hash';
 import { probeLiveIdentity } from '../utils/probe-live-identity';
 import { readClientAction } from '../utils/read-client-action';
 import { writeClientAction } from '../utils/write-client-action';
 import { checkResumeTap } from './check-resume-tap';
+import { settleOpenedTap } from './settle-opened-tap';
 
 export interface LockedHoldAnswer {
   readonly actionID: string;
@@ -35,10 +37,10 @@ export async function writeLockedHoldAnswer(
   caller: Identity,
   answer: LockedHoldAnswer,
 ): Promise<LockedHoldAnswerResult> {
-  const opened: { drop: (() => void) | null } = { drop: null };
+  const opened: { tap: OpenedTap | null } = { tap: null };
 
   try {
-    return await withWriteTransaction(
+    const answered = await withWriteTransaction(
       context.log.writer,
       async (tx): Promise<LockedHoldAnswerResult> => {
         if (!(await probeLiveIdentity(tx, context, caller.identityID))) {
@@ -77,9 +79,7 @@ export async function writeLockedHoldAnswer(
         }
 
         if (tap.kind === 'opened') {
-          opened.drop = () => {
-            tap.opened.check.drop(tap.opened.actionID);
-          };
+          opened.tap = tap.opened;
         }
 
         await writeTapAnswer(tx, context, answer.actionID);
@@ -98,8 +98,12 @@ export async function writeLockedHoldAnswer(
         return { status: 'answered', ...result };
       },
     );
+
+    await settleOpenedTap(context, opened.tap);
+
+    return answered;
   } catch (error) {
-    opened.drop?.();
+    opened.tap?.check.drop(opened.tap.actionID);
     throw error;
   }
 }

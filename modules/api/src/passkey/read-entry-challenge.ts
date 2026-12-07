@@ -8,8 +8,8 @@ type LockedBinding = Extract<ChallengeFor, { kind: 'locked_answer' }>;
 const openingOps: ReadonlySet<LockedBinding['op']> = new Set(['reveal', 'unlock', 'update']);
 
 // What a challenge on a locked check returns for the entry that the check names, or null when the
-// proposal or the action opens none. Only a check that opens the entry's key gets what opens it:
-// any other check on an account gets the entry's own salt alone.
+// check opens no entry's key: a proposal or an action that opens none, and a forget, whose tap only
+// confirms it.
 export async function readEntryChallenge(
   context: Pick<APIContext, 'log' | 'readVaultLock'>,
   binding: LockedBinding,
@@ -36,11 +36,9 @@ export async function readEntryChallenge(
     return tap === null ? null : reader.readEntryChallenge(tap.target.subject);
   }
 
-  if (binding.account === undefined) {
+  if (binding.account === undefined || !openingOps.has(binding.op)) {
     return null;
   }
 
-  return openingOps.has(binding.op)
-    ? reader.readEntryChallenge(binding.account)
-    : { prfSalt: await reader.readEntrySalt(binding.account), lock: null };
+  return reader.readEntryChallenge(binding.account);
 }

@@ -6,9 +6,8 @@ import {
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
-import { writeEntryLock } from '../lock/write-entry-lock';
 import { vaultEntryAddedCodec } from '../record/vault-entry-added-codec';
-import { startTestVault } from '../test-utils';
+import { seedLockKey, seedSealedEntry, startTestVault } from '../test-utils';
 import { readDefaultGroup } from './read-default-group';
 import { readEntryByAccount } from './read-entry-by-account';
 
@@ -23,14 +22,9 @@ async function setupTest() {
       const laptop = await createDeviceSession(api.context, 'laptop');
       const passkey = await seedPasskey(api.context, { caller: laptop.caller });
 
-      return writeEntryLock(api.vault.context, {
-        account,
-        prf: {
-          credentialID: passkey.authenticator.credentialID,
-          output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
-        },
-        guard: () => Promise.resolve(true),
-      });
+      await seedLockKey(api.vault.context, passkey.authenticator.credentialID);
+
+      return seedSealedEntry(api.vault.context, account);
     },
     addEntry: async () => {
       const added = await api.vault.addEntry({
@@ -149,7 +143,7 @@ test('it keeps a forgotten entry unlocked, with no secret to open, after a proje
   const added = await ctx.addEntry();
 
   await ctx.lock(added.account);
-  await ctx.api.vault.forgetEntry(added.account, () => Promise.resolve(true));
+  await ctx.api.vault.forgetEntry(added.account, () => Promise.resolve(true), true);
 
   await runProjectionRebuild(ctx.api.context.log);
 

@@ -47,12 +47,10 @@ import type { OpeningRefusal, OpeningRequest, RefusedState } from './lock/read-k
 import { readKeyRefusal } from './lock/read-key-refusal';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readLockChallenge } from './lock/read-lock-challenge';
-import { readPRFSalt } from './lock/read-prf-salt';
 import { readWantedTap } from './lock/read-wanted-tap';
-import { writeEntryLock } from './lock/write-entry-lock';
+import { writeEntrySeal } from './lock/write-entry-seal';
 import { writeEntryUnlock } from './lock/write-entry-unlock';
 import { writeKeysDestroyed } from './lock/write-keys-destroyed';
-import { writeLockPasskeyAdd } from './lock/write-lock-passkey-add';
 import { writePasskeySetup } from './lock/write-passkey-setup';
 import { writeRecoveryCopy } from './lock/write-recovery-copy';
 import { writeVaultSalt } from './lock/write-vault-salt';
@@ -102,7 +100,13 @@ export interface VaultService {
 
   // the monthly limit of each card in USD micros by its account, or null while the wallet is off
   readonly readMonthlyBudgets: () => Promise<ReadonlyMap<string, number> | null>;
-  readonly forgetEntry: (account: string, guard: WriteGuard) => ReturnType<typeof forgetEntry>;
+
+  // forgets an entry; a locked entry only when the call brought a fresh tap bound to that entry
+  readonly forgetEntry: (
+    account: string,
+    guard: WriteGuard,
+    hasEntryTap?: boolean,
+  ) => ReturnType<typeof forgetEntry>;
   readonly revealEntry: (
     request: Parameters<typeof revealEntry>[3],
   ) => ReturnType<typeof revealEntry>;
@@ -115,17 +119,14 @@ export interface VaultService {
     request: OpeningRequest<Refused>,
   ) => Promise<OpeningRefusal<Refused> | null>;
 
-  // locks an entry under the answering passkey's PRF output, unlocks it, and gives a second passkey a
-  // copy; each result says what it changed
+  // seals an entry to the lock public key with no passkey, and unlocks one; each result says what
+  // it changed
   readonly lockEntry: (
-    request: Parameters<typeof writeEntryLock>[1],
-  ) => ReturnType<typeof writeEntryLock>;
+    request: Parameters<typeof writeEntrySeal>[1],
+  ) => ReturnType<typeof writeEntrySeal>;
   readonly unlockEntry: (
     request: Parameters<typeof writeEntryUnlock>[1],
   ) => ReturnType<typeof writeEntryUnlock>;
-  readonly addLockPasskey: (
-    request: Parameters<typeof writeLockPasskeyAdd>[1],
-  ) => ReturnType<typeof writeLockPasskeyAdd>;
 
   // stores a passkey's copy of the lock private key, with the public key and the recovery copy on
   // the setup that makes the lock key pair, and replaces the recovery copy
@@ -335,7 +336,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       bound.cards === null
         ? Promise.resolve(null)
         : bound.cards.readMonthlyBudgets(context.log.writer.db),
-    forgetEntry: async (account, guard) => {
+    forgetEntry: async (account, guard, hasEntryTap = false) => {
       const row = await readEntryByAccount(context.log.writer.db, account);
 
       // an attempt on the entry reads no more secret once its key is gone: the queued keys drop and
@@ -345,7 +346,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
         openKeys.revokeEntry(row.entry_id);
       }
 
-      const forgotten = await forgetEntry(context, bound.handle, account, guard);
+      const forgotten = await forgetEntry(context, bound.handle, { account, guard, hasEntryTap });
 
       if (forgotten.kind === 'forgotten') {
         await bound.cards?.refreshBudgets();
@@ -355,14 +356,12 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     },
     revealEntry: (request) => revealEntry(context, store, openKeys, request),
     readKeyRefusal: (tx, request) => readKeyRefusal(context, tx, request),
-    lockEntry: (request) => writeEntryLock(context, request),
+    lockEntry: (request) => writeEntrySeal(context, request),
     unlockEntry: (request) => writeEntryUnlock(context, request),
-    addLockPasskey: (request) => writeLockPasskeyAdd(context, request),
     setUpPasskey: (request) => writePasskeySetup(context, request),
     replaceRecoveryCopy: (request) => writeRecoveryCopy(context, request),
     lockReader: {
       readEntryChallenge: (account) => readEntryChallenge(context, account),
-      readEntrySalt: (account) => readPRFSalt(context, account),
       writeVaultSalt: () => writeVaultSalt(context),
       readLockChallenge: () => readLockChallenge(context),
     },

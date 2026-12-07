@@ -17,11 +17,10 @@ import { createLockKeyProcedures } from './create-lock-key-procedures';
 import { formatMonthlyBudget } from './format-monthly-budget';
 import { makeCardOffRefusal } from './make-card-off-refusal';
 import { readKeyAnswer } from './read-key-answer';
-import { readPRFAnswer } from './read-prf-answer';
 
-// The vault procedures of a nixie that has the vault section. Each change asks for a passkey tap
-// bound to its exact request, and a reveal asks for a fresh tap of its own. A call that opens a
-// locked entry checks that tap and its binding first, and only then the key field.
+// The vault procedures of a nixie that has the vault section. Each change but a lock asks for a
+// passkey tap bound to its exact request, and a reveal asks for a fresh tap of its own. A call that
+// opens a locked entry checks that tap and its binding first, and only then the key field.
 export function createVaultProcedures(context: APIContext, service: VaultService) {
   const vault = apiImplementer.vault;
 
@@ -196,22 +195,29 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         options.errors.UNAUTHORIZED,
       );
 
-      await refuseCardWhileOff(options.input.account, options.errors.FEATURE_OFF);
+      const account = options.input.account;
+
+      await refuseCardWhileOff(account, options.errors.FEATURE_OFF);
+
+      // An erased secret cannot come back, so a forget of a locked entry takes a tap bound to that
+      // entry, which no passkey window covers. Any other entry takes the tap of a vault write.
+      const entry = await service.readEntryFacts(account);
+
+      const isLocked = entry?.isLocked === true;
 
       const refusal = await checkAdminPasskey(context, {
         caller,
         assertion: options.input.passkey,
-        binding: await bindWrite({ op: 'forget', account: options.input.account }),
+        binding: isLocked
+          ? { kind: 'locked_answer', account, op: 'forget' }
+          : await bindWrite({ op: 'forget', account }),
       });
 
       if (refusal !== null) {
         throwAdminRefusal(refusal, options.errors);
       }
 
-      const result = await service.forgetEntry(
-        options.input.account,
-        makeAdminGuard(context, caller),
-      );
+      const result = await service.forgetEntry(account, makeAdminGuard(context, caller), isLocked);
 
       if (result.kind === 'forgotten') {
         return { erasure: result.erasure };
@@ -219,6 +225,11 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       if (result.kind === 'not_found') {
         throw options.errors.ACCOUNT_NOT_FOUND();
+      }
+
+      // a lock sealed the entry after the check above let a tap in a passkey window stand
+      if (result.kind === 'tap_required') {
+        throw options.errors.PASSKEY_REQUIRED();
       }
 
       throw options.errors.UNAUTHORIZED();
@@ -313,35 +324,13 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         options.errors.UNAUTHORIZED,
       );
 
-      const input = options.input;
+      const account = options.input.account;
 
-      await refuseCardWhileOff(input.account, options.errors.FEATURE_OFF);
+      await refuseCardWhileOff(account, options.errors.FEATURE_OFF);
 
-      const refusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: input.passkey,
-        binding: { kind: 'locked_answer', account: input.account, op: 'lock' },
-      });
-
-      if (refusal !== null) {
-        throwAdminRefusal(refusal, options.errors);
-      }
-
-      const read = readPRFAnswer(input.passkey, input.prf);
-
-      if (read.kind === 'no_prf') {
-        throw options.errors.NO_PRF();
-      }
-
-      if (read.kind === 'mismatch') {
-        throw options.errors.PRF_MISMATCH();
-      }
-
-      const result = await service.lockEntry({
-        account: input.account,
-        prf: read.answer,
-        guard: makeAdminGuard(context, caller),
-      });
+      // A lock takes no passkey and no open window: it only takes access away, and a tap puts it
+      // back. The guard still stops a device that was revoked since the session check.
+      const result = await service.lockEntry({ account, guard: makeAdminGuard(context, caller) });
 
       if (result.kind === 'locked') {
         return { backup: await readBackup(context, result.destroyedSequence) };
@@ -359,8 +348,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         throw options.errors.ALREADY_LOCKED();
       }
 
-      if (result.kind === 'bad_prf') {
-        throw options.errors.NO_PRF();
+      if (result.kind === 'no_lock_key') {
+        throw options.errors.NO_LOCK_KEY();
       }
 
       throw options.errors.UNAUTHORIZED();
@@ -421,83 +410,6 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       if (result.kind === 'key_mismatch') {
         throw options.errors.KEY_MISMATCH();
-      }
-
-      if (result.kind === 'no_copy' || result.kind === 'bad_prf') {
-        throw options.errors.NO_COPY();
-      }
-
-      throw options.errors.UNAUTHORIZED();
-    }),
-
-    addLockPasskey: vault.addLockPasskey.handler(async (options) => {
-      const caller = await requireCaller(
-        context,
-        options.context.sessionToken,
-        options.errors.UNAUTHORIZED,
-      );
-
-      const input = options.input;
-      const binding = { kind: 'locked_answer', account: input.account, op: 'add_passkey' } as const;
-
-      await refuseCardWhileOff(input.account, options.errors.FEATURE_OFF);
-
-      const holderRefusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: input.passkey,
-        binding,
-      });
-
-      if (holderRefusal !== null) {
-        throwAdminRefusal(holderRefusal, options.errors);
-      }
-
-      const addedRefusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: input.newPasskey,
-        binding,
-      });
-
-      if (addedRefusal !== null) {
-        throwAdminRefusal(addedRefusal, options.errors);
-      }
-
-      const holder = readPRFAnswer(input.passkey, input.prf);
-      const added = readPRFAnswer(input.newPasskey, input.newPRF);
-
-      if (holder.kind === 'no_prf' || added.kind === 'no_prf') {
-        throw options.errors.NO_PRF();
-      }
-
-      if (holder.kind === 'mismatch' || added.kind === 'mismatch') {
-        throw options.errors.PRF_MISMATCH();
-      }
-
-      const result = await service.addLockPasskey({
-        account: input.account,
-        holder: holder.answer,
-        added: added.answer,
-        guard: makeAdminGuard(context, caller),
-      });
-
-      if (result.kind === 'added') {
-        return {};
-      }
-
-      if (result.kind === 'not_found') {
-        throw options.errors.ACCOUNT_NOT_FOUND();
-      }
-
-      if (result.kind === 'forgotten') {
-        throw options.errors.ACCOUNT_FORGOTTEN();
-      }
-
-      if (result.kind === 'not_locked') {
-        throw options.errors.NOT_LOCKED();
-      }
-
-      if (result.kind === 'already_copy') {
-        throw options.errors.ALREADY_COPY();
       }
 
       if (result.kind === 'no_copy' || result.kind === 'bad_prf') {

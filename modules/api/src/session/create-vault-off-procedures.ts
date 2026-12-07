@@ -32,9 +32,6 @@ export function createVaultOffProcedures(context: APIContext) {
     reveal: vault.reveal.handler((options) => refuse(options.context.sessionToken, options.errors)),
     lock: vault.lock.handler((options) => refuse(options.context.sessionToken, options.errors)),
     unlock: vault.unlock.handler((options) => refuse(options.context.sessionToken, options.errors)),
-    addLockPasskey: vault.addLockPasskey.handler((options) =>
-      refuse(options.context.sessionToken, options.errors),
-    ),
     setUpPasskey: vault.setUpPasskey.handler((options) =>
       refuse(options.context.sessionToken, options.errors),
     ),

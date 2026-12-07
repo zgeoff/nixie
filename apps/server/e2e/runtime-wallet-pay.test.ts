@@ -8,7 +8,9 @@ import {
   runHostCommand,
   startE2ENixie,
 } from '@heynixie/server/test-utils';
+import { createTestLockClient } from '@heynixie/vault/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
@@ -182,7 +184,10 @@ async function setupTest() {
     });
 
   // everything that nixie wrote or sent that must hold no part of the card
-  const readCardPlaces = async (process: Pick<typeof first, 'readOutput'>) => {
+  const readCardPlaces = async (
+    process: Pick<typeof first, 'readOutput'>,
+    keys: readonly string[] = [],
+  ) => {
     const requests = nixie.model.requests.map((request) => JSON.stringify(request.body));
 
     const written = await nixie.readRecords();
@@ -197,9 +202,8 @@ async function setupTest() {
       ['server log', process.readOutput()] as const,
       ...files.map((file) => [`file ${file.name}`, file.text] as const),
     ]
-      .filter(
-        ([, text]) =>
-          text.includes(card.number) || text.includes(card.code) || text.includes(prfOutput),
+      .filter(([, text]) =>
+        [card.number, card.code, prfOutput, ...keys].some((secret) => text.includes(secret)),
       )
       .map(([name]) => name);
   };
@@ -216,10 +220,54 @@ async function setupTest() {
     lift,
     prf,
     prfOutput,
-    lock: async () => {
-      const passkey = await sign({ kind: 'locked_answer', account, op: 'lock' });
 
-      await client.vault.lock({ account, passkey, prf });
+    // Locks the card as the web client's first lock in a vault does: one tap makes the lock key
+    // pair, and the lock itself asks for no passkey. It returns the tap that opens the card.
+    lock: async () => {
+      const lock = await createTestLockClient();
+
+      const setUp = await client.passkeys.challenge({
+        for: { kind: 'locked_answer', op: 'set_up' },
+      });
+
+      const wrap = {
+        prfOutput,
+        salt: setUp.prfSalt ?? '',
+        credentialID: authenticator.credentialID,
+      };
+
+      await client.vault.setUpPasskey({
+        passkey: await authenticator.assert(setUp.options, { origin }),
+        copy: await lock.wrapCopy(wrap),
+        publicKey: lock.publicKey,
+        recoveryCopy: await lock.wrapRecoveryCopy({
+          code: new Uint8Array(32).fill(21),
+          salt: wrap.salt,
+        }),
+      });
+
+      await client.vault.lock({ account });
+
+      return {
+        open: async (active: typeof client, binding: Binding) => {
+          const challenge = await active.passkeys.challenge({ for: binding });
+          const passkey = await authenticator.assert(challenge.options, { origin });
+
+          const copy = challenge.lock?.copies.find((held) => held.credentialID === passkey.id);
+
+          invariant(
+            challenge.lock?.entryKey !== undefined && copy !== undefined,
+            'the challenge has the sealed entry key and the passkey its copy',
+          );
+
+          const privateKey = await lock.openCopy(copy.wrapped, wrap);
+
+          return {
+            passkey,
+            entryKey: await lock.openEntryKey(challenge.lock.entryKey, privateKey),
+          };
+        },
+      };
     },
     pay,
     readPayResult,
@@ -507,9 +555,7 @@ test('it asks for a fresh tap every time for a purchase that repeats, refuses a 
 
 test('it asks for a fresh tap on a locked card, refuses a batch answer, and pays on the tap', async () => {
   const ctx = await setupTest();
-
-  await ctx.lock();
-
+  const locked = await ctx.lock();
   const lifted = await ctx.lift();
 
   ctx.pay('checkout');
@@ -549,22 +595,23 @@ test('it asks for a fresh tap on a locked card, refuses a batch answer, and pays
 
   const postedBefore = [...ctx.taken];
 
+  const tap = await locked.open(lifted.client, {
+    kind: 'locked_answer',
+    op: 'answer',
+    proposalID: proposal.proposalID,
+    actionHash: proposal.actionHash,
+  });
+
   await lifted.client.approvals.answerProposal({
     proposalID: proposal.proposalID,
     actionHash: proposal.actionHash,
     choice: 'approve',
     clientActionID: crypto.randomUUID(),
-    passkey: await lifted.sign({
-      kind: 'locked_answer',
-      op: 'answer',
-      proposalID: proposal.proposalID,
-      actionHash: proposal.actionHash,
-    }),
-    prf: ctx.prf,
+    ...tap,
   });
 
   const result = await ctx.readPayResult();
-  const holders = await ctx.readCardPlaces(lifted.process);
+  const holders = await ctx.readCardPlaces(lifted.process, [tap.entryKey]);
 
   await lifted.process.kill();
 

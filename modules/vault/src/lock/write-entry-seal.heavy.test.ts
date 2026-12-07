@@ -1,13 +1,16 @@
 import { expect, test } from 'bun:test';
 import { createHostPasskeyProcedures } from '@heynixie/api';
 import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, writeRecordsInTransaction } from '@heynixie/log/records';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
 import { createRouterClient } from '@orpc/server';
 import invariant from 'tiny-invariant';
+import { vaultLockCopyAddedCodec } from '../record/vault-lock-copy-added-codec';
+import { vaultLockKeySetCodec } from '../record/vault-lock-key-set-codec';
 import { readSealedValue } from '../seal/read-sealed-value';
 import { readEntryByAccount } from '../store/read-entry-by-account';
-import { seedLockKey, startTestVault } from '../test-utils';
+import { createTestLockClient, seedLockKey, startTestVault } from '../test-utils';
+import { removeLockCopy } from './remove-lock-copy';
 import { writeEntrySeal } from './write-entry-seal';
 
 async function setupTest() {
@@ -33,6 +36,8 @@ async function setupTest() {
 
   return {
     api,
+    caller: laptop.caller,
+    origin: 'https://nixie.example.org',
     context: api.vault.context,
     account: added.account,
     credentialID: passkey.authenticator.credentialID,
@@ -180,6 +185,63 @@ test('it commits nothing and removes the keys it wrote when the guard refuses', 
   expect({ result, row: await ctx.readRow(), keyIDs: await ctx.readKeyIDs() }).toStrictEqual({
     result: { kind: 'refused' },
     ...before,
+  });
+});
+
+test('it refuses a seal made for a lock key pair that a revoke and a new setup replaced, and leaves the entry unlocked and readable', async () => {
+  const ctx = await setupTest();
+  const other = await seedPasskey(ctx.api.context, { caller: ctx.caller, origin: ctx.origin });
+  const next = await createTestLockClient();
+
+  await seedLockKey(ctx.context, ctx.credentialID);
+
+  const before = { row: await ctx.readRow(), keyIDs: await ctx.readKeyIDs() };
+  const definitions = ctx.context.definitions();
+
+  // The guard runs at the start of the seal's own transaction, after the seal read the public key.
+  // It writes what a revoke of the last copy and a first setup by another passkey commit.
+  const result = await writeEntrySeal(ctx.context, {
+    account: ctx.account,
+    guard: async (tx) => {
+      await removeLockCopy(ctx.context, tx, ctx.credentialID);
+
+      await writeRecordsInTransaction(tx, ctx.context.log, [
+        {
+          kind: vaultLockKeySetCodec.kind,
+          definitions,
+          payload: vaultLockKeySetCodec.encode({
+            publicKey: next.publicKey,
+            recoveryKeyID: crypto.randomUUID(),
+          }),
+        },
+        {
+          kind: vaultLockCopyAddedCodec.kind,
+          definitions,
+          payload: vaultLockCopyAddedCodec.encode({
+            credentialID: other.authenticator.credentialID,
+            keyID: crypto.randomUUID(),
+          }),
+        },
+      ]);
+
+      return true;
+    },
+  });
+
+  const row = await ctx.readRow();
+
+  expect({
+    result,
+    isLocked: row.is_locked,
+    secretKeyID: row.secret_key_id,
+    entryKeyID: row.entry_key_id,
+    secret: await readSealedValue(ctx.api.context.log, row.secret_key_id, 'secret'),
+  }).toStrictEqual({
+    result: { kind: 'changed' },
+    isLocked: 0,
+    secretKeyID: before.row.secret_key_id,
+    entryKeyID: null,
+    secret: 'Hn4-plain-password-52',
   });
 });
 

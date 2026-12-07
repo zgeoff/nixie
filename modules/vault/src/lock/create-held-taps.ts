@@ -10,6 +10,10 @@ export interface HeldTap {
 
   // the head of the log when the tap opened the key, so a pause after it shows up even once resumed
   readonly sequence: number;
+
+  // the credential whose PRF output opened the key, for an entry locked for its own passkeys; absent
+  // for an entry sealed to the lock public key
+  readonly openedBy?: string;
 }
 
 interface HeldEntry extends HeldTap {
@@ -86,7 +90,12 @@ export function createHeldTaps(clock: Pick<Clock, 'now'>): HeldTaps {
         return null;
       }
 
-      return { entryID: entry.entryID, key: entry.key, sequence: entry.sequence };
+      return {
+        entryID: entry.entryID,
+        key: entry.key,
+        sequence: entry.sequence,
+        ...(entry.openedBy === undefined ? {} : { openedBy: entry.openedBy }),
+      };
     },
     drop,
     dropEntry: (entryID) => {
