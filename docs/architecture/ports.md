@@ -27,9 +27,6 @@ the rules for ports, providers and adapters, and lists where the code departs fr
 - Listen has `AudioListener` and one real listener, so the config has no provider key for it, and
   its `listen` section turns the feature on. The `audio-gemini` adapter holds Gemini's API URL, its
   model and its two prices, and the config overrides each.
-- The export of the definitions has one repository adapter, so the config has no provider key for
-  it. The `definitions-repo-github` adapter holds GitHub's API URL, and the config's
-  `definitions.export.api_url` overrides it.
 - Each image adapter holds its provider's API URL and where the key goes. An image profile's
   `provider` is any string in the connectors module, and the composition root refuses an ID that no
   adapter has, at config load.

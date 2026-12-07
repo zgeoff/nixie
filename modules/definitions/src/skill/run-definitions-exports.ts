@@ -140,8 +140,8 @@ async function writeExport(
 ): Promise<'opened' | 'closed' | 'skipped'> {
   const source = await row.readSource(options.log.writer.db);
 
-  // The repository can apply a write whose answer is lost, so the mark goes first and a later close
-  // still looks for the pull request.
+  // GitHub can apply a write whose answer is lost, so the mark goes first and a later close still
+  // looks for the pull request.
   const isMarked = await withWriteTransaction(options.log.writer, async (tx) => {
     if (!(await kind.probeInForce(tx, row.approvalID))) {
       return false;

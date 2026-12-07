@@ -76,7 +76,7 @@ export function buildSkillVendorChange(vendor: SkillVendor): SkillVendorChange {
   }
 
   const short = vendor.entry.commit.slice(0, 12);
-  const repository = URL.parse(vendor.entry.source)?.pathname.slice(1) ?? vendor.entry.source;
+  const repository = vendor.entry.source.replace(/^https:\/\/github\.com\//u, '');
 
   const title =
     current === undefined
