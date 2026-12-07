@@ -2,9 +2,9 @@
 
 This spike runs `@earendil-works/pi-durable`, a durable agent harness, the way nixie would have to
 run it: the model loop in a guest process, and the harness's store in the host's database, reached
-over a socket. This report gives the evidence behind each answer in the [README](README.md). Each
-fact ends with its source: [measured] for a fact this spike ran and saw, and [read] for a fact read
-in the library's README or type files, or in this repo.
+over a socket. Each answer in the [README](README.md) has its evidence below. Each fact ends with
+its source: [measured] for a fact this spike ran and saw, and [read] for a fact read in the
+library's README or type files, or in this repo.
 
 ## Setup
 
@@ -20,11 +20,11 @@ in the library's README or type files, or in this repo.
 The spike stays out of the root workspace and installs on its own, because its pins are younger than
 the root install's minimum release age.
 
-The spike has 3 layers, each a file a later design can lift:
+A later design can lift each layer of the spike from its files:
 
 - [`open-bun-sqlite-database.ts`](open-bun-sqlite-database.ts) and
-  [`open-writer-database.ts`](open-writer-database.ts) are 2 implementations of the database facade
-  the library's SQLite storage asks for: one over `bun:sqlite`, one over nixie's writer and
+  [`open-writer-database.ts`](open-writer-database.ts) implement the database facade that the
+  library's SQLite storage takes: one over `bun:sqlite`, one over nixie's writer and
   `withWriteTransaction`.
 - [`serve-storage.ts`](serve-storage.ts) and [`create-remote-storage.ts`](create-remote-storage.ts)
   carry the library's `Storage` interface over a Unix socket. The guest sends a method name and its
@@ -42,8 +42,9 @@ answer takes about 2 seconds.
   32 pass through the socket, and all 32 pass on nixie's writer. [measured]
 - A whole turn with a tool call ends `done` with the harness in one Bun process and the database in
   another. [measured]
-- The package's `engines` field asks for Node.js 22.19 or later. Its README names Bun as a runtime
-  for the portable SQLite storage, and nothing in the turn above failed on Bun. [read] [measured]
+- The package's `engines` field sets Node.js 22.19 or later. Its README includes Bun among the
+  runtimes for the portable SQLite storage, and nothing in the turn above failed on Bun. [read]
+  [measured]
 - The storage interface is promise-based, and its `commit` takes ordered batches and confirms each
   stored batch through a callback. The socket client replays those confirmations after the host's
   reply. [read] [measured]
@@ -59,8 +60,7 @@ answer takes about 2 seconds.
 the dead processes again. The restarted guest opens the harness, calls `resume()` and submits the
 same input with the same `requestId`.
 
-The table gives the outcome of each scenario over 6 runs of `run.ts`. Every run of a scenario gave
-the same row. [measured]
+Over 6 runs of `run.ts`, each scenario gave the same row every time. [measured]
 
 | Scenario                           | Guest starts | Tool runs | Model calls | Answers stored | Entries | Host event rows |
 | ---------------------------------- | ------------ | --------- | ----------- | -------------- | ------- | --------------- |
@@ -81,8 +81,8 @@ the same row. [measured]
   and closes itself, and the guest exits. A stale guest therefore stops without a lease to tell it.
   [measured]
 - The kill lands 400 ms into the answer. The library stores a streamed answer at most once a second
-  by default, so no partial answer was in the store, and none of these runs shows how a stored
-  partial answer reads after a restart. [read]
+  by default, so no partial answer was in the store, and how a stored partial answer reads after a
+  restart is untested. [read]
 
 ## 3. The host writes its own row in the library's transaction
 
@@ -95,8 +95,8 @@ the same row. [measured]
   so each takes the writer's epoch check. A hook in the same Kysely transaction inserted a row of
   the host's own. When the hook threw, the library's rows and the host's row both rolled back, and
   `commit` rejected. [measured]
-- In the 2-process runs, the host copied each new entry into its own `events` table inside the
-  storing transaction. The 2 counts matched after every kill. [measured]
+- In every scenario of `run.ts`, the host copied each new entry into its own `events` table inside
+  the storing transaction. The 2 counts matched after every kill. [measured]
 - The hook gets the same `Transaction` type that `writeRecordsInTransaction` takes, so a real log
   record can be written there. This spike wrote a row to a table of its own, and no log record.
   [read]
@@ -145,11 +145,12 @@ answers 500, with the key `nixie-broker-placeholder`.
 
 ## Verdict
 
-pi-durable can run nixie's model loops inside a sandbox with its store in `nixie.db` on the host.
-The 3 facts that could have ended the design all hold: the store works over a socket, a kill of
-either side leaves one finished turn, and the host's rows share the library's transaction.
+pi-durable can run a model loop in one process with its store in `nixie.db` in another. The facts
+that could have ended the design all hold: the store works over a socket, a kill of either side
+leaves one finished turn, and the host's rows share the library's transaction. No guest here ran
+inside an imp, so the same run over a sandbox's reverse forward is the next check.
 
-What this spike leaves for a design to settle:
+A design still has to settle these:
 
 - Parked waits would live in the library's `pi_tasks` table. The library's README calls it
   experimental and says "The API changes without notice between releases." Its SQLite storage
@@ -175,6 +176,6 @@ What this spike leaves for a design to settle:
   `beforeCompact` hook that supplies nixie's own summary.
 - Parked tools, sleeps and signals, child conversations, and the library's restart limit.
 - Load: many conversations on one store, and the round trips of streamed partial output, which the
-  library commits up to every 100 ms.
+  library sends to its store at most about once a second by default.
 - An upgrade of the library over a store that holds unfinished work.
 - A log record written through `writeRecordsInTransaction` in the shared transaction.
