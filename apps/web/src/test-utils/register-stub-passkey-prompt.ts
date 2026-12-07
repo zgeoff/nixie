@@ -33,6 +33,20 @@ export function registerStubPasskeyPrompt(
 
         return Promise.resolve(buildStubCredential(options, id, credentialIDs.indexOf(id)));
       },
+
+      // a request to make a passkey gets one new credential, which returns no PRF output
+      create: () => {
+        const bytes = new TextEncoder().encode('made');
+
+        return Promise.resolve({
+          id: 'stub-new-credential',
+          rawId: bytes.buffer,
+          type: 'public-key',
+          authenticatorAttachment: 'platform',
+          response: { attestationObject: bytes.buffer, clientDataJSON: bytes.buffer },
+          getClientExtensionResults: () => ({}),
+        });
+      },
     },
   });
 

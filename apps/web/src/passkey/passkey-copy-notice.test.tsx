@@ -27,7 +27,7 @@ test('it says that the new passkey holds no copy and offers the setup when the a
         passkeyID: 'passkey-phone',
         credentialID: 'cred-phone',
         isPRFMissing: false,
-        isCopyMissing: true,
+        copy: 'missing',
       }}
     />,
   );
@@ -70,7 +70,7 @@ test('it stops saying that the new passkey holds no copy once the setup worked, 
         passkeyID: 'passkey-phone',
         credentialID: 'cred-phone',
         isPRFMissing: false,
-        isCopyMissing: true,
+        copy: 'missing',
       }}
     />,
   );
@@ -100,7 +100,7 @@ test('it says that the new passkey holds no copy and offers the setup, while ano
         passkeyID: added.passkeyID,
         credentialID: 'cred-phone',
         isPRFMissing: false,
-        isCopyMissing: false,
+        copy: 'sent',
       }}
     />,
   );
@@ -131,7 +131,7 @@ test('it says nothing about a new passkey with no copy while no passkey holds on
           passkeyID: added.passkeyID,
           credentialID: 'cred-phone',
           isPRFMissing: false,
-          isCopyMissing: false,
+          copy: 'not_needed',
         }}
       />
     </>,
@@ -140,6 +140,59 @@ test('it says nothing about a new passkey with no copy while no passkey holds on
   await rendered.findByRole('listitem', { name: 'Phone' });
 
   expect(rendered.queryAllByRole('alert')).toStrictEqual([]);
+});
+
+test('it says that it could not check the copy and offers the setup when the add sent a copy and the list cannot be read', async () => {
+  await setupTest();
+
+  server.use(http.post('*/rpc/passkeys/list', () => HttpResponse.error()));
+
+  const rendered = render(
+    <PasskeyCopyNotice
+      added={{
+        passkeyID: 'passkey-phone',
+        credentialID: 'cred-phone',
+        isPRFMissing: false,
+        copy: 'sent',
+      }}
+    />,
+  );
+
+  const alert = await rendered.findByRole('alert');
+
+  const setup = rendered.getByRole('button', { name: 'Set up with 2 taps' });
+
+  expect([alert.textContent, setup.textContent]).toStrictEqual([
+    'nixie could not check whether the new passkey holds a copy of the vault lock key. Without a copy, it cannot open a locked vault entry. Reload the page to see the list of passkeys, or set the new passkey up here.',
+    'Set up with 2 taps',
+  ]);
+});
+
+test('it says nothing when the list cannot be read and the tap after the add set the copy up', async () => {
+  await setupTest();
+
+  server.use(http.post('*/rpc/passkeys/list', () => HttpResponse.error()));
+
+  // the list beside the notice reads the same passkeys, so its alert shows that the read failed
+  const rendered = render(
+    <>
+      <PasskeyList />
+      <PasskeyCopyNotice
+        added={{
+          passkeyID: 'passkey-phone',
+          credentialID: 'cred-phone',
+          isPRFMissing: false,
+          copy: 'set_up',
+        }}
+      />
+    </>,
+  );
+
+  await rendered.findByText('The passkeys did not load. Reload to try again.');
+
+  expect(rendered.queryAllByRole('alert').map((alert) => alert.textContent)).toStrictEqual([
+    'The passkeys did not load. Reload to try again.',
+  ]);
 });
 
 test('it says nothing about a new passkey that holds a copy', async () => {
@@ -162,7 +215,7 @@ test('it says nothing about a new passkey that holds a copy', async () => {
           passkeyID: added.passkeyID,
           credentialID: 'cred-phone',
           isPRFMissing: false,
-          isCopyMissing: false,
+          copy: 'sent',
         }}
       />
     </>,
@@ -186,7 +239,7 @@ test('it says that a new passkey with no PRF output can never open a locked entr
         passkeyID: added.passkeyID,
         credentialID: 'cred-phone',
         isPRFMissing: true,
-        isCopyMissing: true,
+        copy: 'missing',
       }}
     />,
   );
