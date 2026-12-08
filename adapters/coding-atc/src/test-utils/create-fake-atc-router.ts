@@ -79,6 +79,8 @@ export function createFakeATCRouter(state: FakeATCState) {
       ack: os.session.ack.handler(refuseUnimplemented),
       forget: os.session.forget.handler(refuseUnimplemented),
       adopt: os.session.adopt.handler(refuseUnimplemented),
+      readFull: os.session.readFull.handler(refuseUnimplemented),
+      export: os.session.export.handler(refuseUnimplemented),
       screen: os.session.screen.handler(refuseUnimplemented),
       menu: os.session.menu.handler(refuseUnimplemented),
       choose: os.session.choose.handler(refuseUnimplemented),
