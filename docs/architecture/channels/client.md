@@ -121,6 +121,13 @@ speech layer and its state. A change of route never ends the call, and a page lo
   microphone. When the call no longer rings, because another device answered it or it ended, the
   screen says so and offers to start a call. The screen of an answered call lists no proposal cards,
   as "Approvals during a call" says.
+- **Captions.** The call screen of a call that the browser started reads the call's thread with
+  `conversation.read` and follows it on the live stream, and shows each line as it arrives: a
+  dictated `owner_message` as what the user said, and a `call.spoke` line as what the speech layer
+  said in its own words. The API carries a `call.spoke` line's text as a message. The screen reads
+  nothing from the provider's data channel, so a reconnect of the call or of the stream never cuts
+  the captions off. nixie's answers, the `model.reply` records, are not captioned. A call that a
+  device answered has no thread there, so its screen shows no captions.
 - **Do not disturb.** The call screen holds a switch that reads `calls.getDoNotDisturb` and writes
   `calls.setDoNotDisturb`. The server holds the setting, so every device shows the same value.
 - **The call bar.** On every route but the call screen, the device view included, a bar shows while
