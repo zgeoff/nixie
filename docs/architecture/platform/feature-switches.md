@@ -161,10 +161,11 @@ Queued actions of an off feature end two different ways. A queued Google action 
 no attempt, because the action queue holds every Google tool while Google is off, and it gets its
 attempt once Google is on only if its deadline, which still runs, has not passed. A queued action of
 MCP, the computer, coding, mail, the phone, the vault or the wallet has no connector while its
-feature is off, so the next claim fails it as an unknown tool. An attempt already open when the
-server stopped is settled at the next start whatever the switches say. [Actions](../core/actions.md)
-owns the queue. A call task or a coding task stays unclaimed while its feature is off, because no
-runner for it starts.
+feature is off, so the next claim fails it as an unknown tool. When that claim runs a pending
+recovery check instead, the check finds no connector and asks the user. An attempt already open when
+the server stopped is settled at the next start whatever the switches say.
+[Actions](../core/actions.md) owns the queue. A call task or a coding task stays unclaimed while its
+feature is off, because no runner for it starts.
 
 A wake match waiting in its window on the assistant's own mailbox or on a phone text source stays
 held while mail or the phone is off, and can wake its task once the feature is on, unless the task
