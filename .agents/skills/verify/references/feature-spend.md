@@ -26,7 +26,7 @@ approximate amount in the display currency beside each figure.
 ## How a user reaches it
 
 - Open "Spending" in the main navigation.
-- Set the limits in the deployment config's spend section.
+- Set the limits in the deployment config's `spendStop` section.
 
 ## How to drive it
 

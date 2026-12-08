@@ -60,8 +60,9 @@ For a hand-off with a holding line, play a call that the speech layer starts: `c
 
 - The browser call's steps act on the first call of the run. Drive a browser call before any
   `--step start`, or start a new run.
-- A hang-up starts the call's closing turn and the conversation's turn on its report, and each takes
-  the next queued reply. Start a new run before a check that queues replies.
+- Replies stay queued after a browser call: a hang-up starts the call's closing turn and the
+  conversation's turn on its report, and a later turn takes what is left. Start a new run before a
+  check that queues replies.
 - `data.speech` lists every utterance of the call so far, not only the step's own.
 - The speech of the `show` step can take a few seconds: read it with `--step read` before you judge
   the device view.

@@ -43,7 +43,7 @@ bun verify browser snapshot --until-text 'note "reset"' --until-no-text 'Loading
 
 - The reset restarts the server and empties the conversation, so drive it after the other checks of
   the run.
-- The page can load before the restart finishes and still show the old messages. Reload it after a
-  few seconds.
+- The page can load before the restart finishes and show no conversation yet. Reload it after a few
+  seconds.
 - `erasure.finished` also comes from forgets of other things, such as an image. Filter on
   `json_extract(payload, '$.kind') = 'conversation'`.
