@@ -5,9 +5,10 @@
 - **Work items:** [spending inside your limits](https://linear.app/zgeoff/issue/GEO-2973)
 
 nixie pays with a card whenever your rules allow the purchase, with no approval card and no tap.
-Your bank's limit on the card caps the spending, so nixie drops its own card budgets and lifts, and
-the card form asks for the card and its group alone. The wallet page shows what nixie spent, where,
-and why.
+Your bank's limit on the card caps the spending, so nixie drops its own card budgets and lifts. The
+card form drops the payment frames field too: the guest fills the merchant's page and the frames it
+embeds directly, and tells the broker which frames it picked. The wallet page shows what nixie
+spent, where, and why.
 
 Build from this design and from the [wallet](../../architecture/connectors/wallet.md),
 [vault](../../architecture/connectors/vault.md) and
@@ -30,8 +31,8 @@ flowchart LR
 
 ## Contracts
 
-Every amount named `charged` or `spent` is in US dollars, as a decimal string. Every `pageTotal` and
-`cardCharge` carries its own currency code.
+Every amount named `charged` or `spent` is in US dollars, as a decimal string, as `charged` is
+today. Every `pageTotal` and `cardCharge` carries its own currency code.
 
 ### The decision point and rules
 
@@ -50,14 +51,20 @@ export const alwaysAskEffects: ReadonlySet<string> = new Set([
 allow-spending:
   outcome: allow
   tools: [wallet.pay]
-  destinations: ['*'] # a rule must name a destination to give it permission at stage 5
+  destinations: ['*'] # a merchant the rule names needs no place entry, so no purchase asks about it
   note: Your bank's limit on each card caps the spending.
 ```
 
-Nothing asks about a spend any more, so a lift passes nothing. The `lift` field goes from the rule
-format, and the ledger stops charging spend. An allow rule that still holds `lift` is skipped whole
-at the seed, with a warning, as an allow rule with an unknown field is today. A rule that capped
-each purchase therefore stops allowing, and never allows more than it did.
+A rule you wrote to cap each purchase stops allowing anything, so it never allows more than it did.
+Nothing asks about a spend any more, so the `lift` field goes from the rule format, and the ledger
+stops charging spend:
+
+- An allow rule that holds `lift` matches nothing, with a warning, wherever it comes from: the
+  definitions, the rule store, a mandate or a proposed rule. A new mandate or a rule edit that sends
+  `lift` is refused with the parser's fault.
+- A budget file with `counts: spend` is skipped with a warning, so it never shows as 0 forever.
+- A decision recorded under a lift still parses, and its replay rebuilds the lift outcome from the
+  record.
 
 ### Paying
 
@@ -93,7 +100,7 @@ interface PurchaseFields {
 
 type AllowedBy =
   | { kind: 'rule'; rule: string; revision: number }
-  | { kind: 'consent' } // stage 8, while the decision point keeps it
+  | { kind: 'consent' } // the consent checker allowed it, because you asked in typed words
   | { kind: 'approval'; approval: string }
   | { kind: 'lift' }; // only a record written before this change, whose `approval` was `lift`
 ```
@@ -101,9 +108,11 @@ type AllowedBy =
 ### The fill
 
 ```ts
-// libs/wire: the fill and inspect requests lose `frameOrigins`, for passwords too
+// libs/wire: the fill and inspect requests lose `frameOrigins`, which a password fill always sent empty.
+// A password fill still fills the top frame's origin alone.
 
-// libs/wire: a new guest message, sent once per card fill after the guest picks its fields and before it types
+// libs/wire: a new ask from the guest, once per card fill, after it picks its fields.
+// The guest types nothing until the broker answers.
 interface CardFramesPicked {
   kind: 'card_frames_picked';
   fill: string; // the fill's ID
@@ -127,9 +136,13 @@ type CardAdd = {
   currency?: string; // the card's billing currency, for `cardCharge`
   secret: { number: string; expiry: string; code: string };
   group?: string;
-  // `frameOrigins` and `monthlyBudget` go, from `vault.update` too, and so does `BAD_BUDGET`
+  // `frameOrigins` and `monthlyBudget` go, from `vault.update` too, and so does `BAD_BUDGET`.
+  // A request that still sends either is refused as an unknown field, so the change is breaking.
 };
 ```
+
+The migration drops the card limits, which the bank's limit replaces. Every purchase stays in the
+purchase records.
 
 ```text
 vault_entries (libs/db, a new migration)
@@ -147,12 +160,12 @@ const month = await nixie.client.wallet.spending({ month: '2026-12' });
 //     merchants: [{ merchant: 'shop.example', spent: '28.31', purchases: 1 }],
 //   }
 
-const page = await nixie.client.wallet.purchases({ before: null });
+const page = await nixie.client.wallet.purchases({ before: null }); // `before` is a purchase's short ID
 // → {
 //     purchases: [{
 //       shortID: 'p7k2m9', at: '2026-12-08T10:42:00Z', merchant: 'shop.example',
 //       item: 'Replacement kettle', charged: '28.31', pageTotal: '42.50 AUD',
-//       card: 'c4', repeats: null,
+//       card: 'c4', repeats: null, // `card` is null for a card the vault forgot
 //       allowedBy: { kind: 'rule', rule: 'allow-spending', revision: 1 },
 //       origin: { kind: 'task', task: 'k2' },
 //     }],
@@ -163,7 +176,8 @@ const page = await nixie.client.wallet.purchases({ before: null });
 ```ts
 // libs/contract: the wallet contract
 type Spending = {
-  cards: { shortID: string; label: string; spent: string }[]; // every card the vault holds, 0.00 included
+  // every card the vault holds, 0.00 included, then one row with a null short ID for forgotten cards
+  cards: { shortID: string | null; label: string; spent: string }[];
   merchants: { merchant: string; spent: string; purchases: number }[]; // highest `spent` first
 };
 ```
@@ -192,10 +206,13 @@ The page reminds you that your bank's limit on each card is what caps the spendi
   guest types nothing.
 - The card's form posts to the top frame's origin, to the origin of the frame it sits in, or to
   none. Any other target refuses with `CROSS_ORIGIN_SUBMIT`.
-- The guest sends `card_frames_picked` before it types the first card part. The broker refuses the
-  fill when the message is missing.
-- The scan of the fill's requests passes the card number and code only in a request to the top
-  frame's origin, or in a request whose `Origin` header is one of the picked origins.
+- The guest asks `card_frames_picked` and waits for the answer before it types the first card part.
+  The picked origins come only from frames that the rule above lets the guest fill.
+- The scan passes the card number and code only in a request that comes from the merchant's page or
+  a picked frame: its `Origin` header is the top frame's origin or a picked origin, or it has no
+  `Origin` header and goes to the top frame's origin.
+- The picked origins stay allowed until the fill's call returns, the wait for a bank's check
+  included. After that, the scan refuses every request that holds the card.
 - A bank's check is a large frame whose origin is neither the top frame's nor a picked origin.
 - `wallet.read` returns each card's `spent` for the month in place of `liftBudget`, `liftSpent`,
   `left` and `approvedSpent`, and no longer lists lifts.
@@ -225,8 +242,10 @@ The page reminds you that your bank's limit on each card is what caps the spendi
   frame, and that their requests carry the frame's origin in `Origin`.** The Fetch standard sets
   `Origin` on every POST and every CORS request. Before building the fill and the scan, the builder
   pays with a test card on the public test checkouts of 3 providers that embed card fields in a
-  frame, such as Stripe, Adyen and Braintree, and checks both facts in each. When a provider fails
-  either, the builder stops and brings the result to the owner.
+  frame, such as Stripe, Adyen and Braintree, and checks both facts in each. The builder runs the
+  check in a nixie computer guest, asks the owner for a test account where a provider needs one, and
+  puts the results in the PR description. When a provider fails either fact, the builder stops and
+  brings the result to the owner.
 
 ## Accepted risks
 
