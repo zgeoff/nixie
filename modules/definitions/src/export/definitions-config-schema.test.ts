@@ -122,7 +122,18 @@ test('it takes the API URL the file names', () => {
     export: { repository: 'harbour/definitions', api_url: 'https://git.harbour.test/api/v3' },
   });
 
-  expect(result.data?.export?.apiURL).toBe('https://git.harbour.test/api/v3');
+  expect(result.data).toStrictEqual({
+    source: { kind: 'path', path: '/etc/nixie/definitions' },
+    probeIntervalMs: 300_000,
+    export: {
+      repository: 'harbour/definitions',
+      base: 'main',
+      apiURL: 'https://git.harbour.test/api/v3',
+      app: null,
+      title: null,
+      message: null,
+    },
+  });
 });
 
 test('it refuses an export API that is not https', () => {

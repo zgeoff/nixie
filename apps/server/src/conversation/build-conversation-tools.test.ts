@@ -470,7 +470,8 @@ test.if(process.env['UPDATE_START_TOOLS_SNAPSHOT'] === '1')(
 
     gate.resolve();
 
-    // the runner reads the gateway until nixie stops, and the gateway's handler goes before cleanup
+    // The test network drops its handlers when a test ends, before the hook that stops nixie runs,
+    // and the coding runner keeps requesting the gateway until nixie stops.
     nixie.signalStop();
 
     await nixie.exited;
@@ -541,7 +542,8 @@ test('it lists task.start and coding.start as the committed snapshot of the star
 
   gate.resolve();
 
-  // the runner reads the gateway until nixie stops, and the gateway's handler goes before cleanup
+  // The test network drops its handlers when a test ends, before the hook that stops nixie runs,
+  // and the coding runner keeps requesting the gateway until nixie stops.
   nixie.signalStop();
 
   await nixie.exited;

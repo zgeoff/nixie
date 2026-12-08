@@ -1061,7 +1061,8 @@ test('it offers the conversation both task.start and coding.start when the confi
 
   gate.resolve();
 
-  // the runner reads the gateway until nixie stops, and the gateway's handler goes before cleanup
+  // The test network drops its handlers when a test ends, before the hook that stops nixie runs,
+  // and the coding runner keeps requesting the gateway until nixie stops.
   nixie.signalStop();
 
   await nixie.exited;

@@ -176,8 +176,8 @@ export async function readToolText() {
 
   const status = await api.client.nixie.read();
 
-  // The coding runner reads the gateway again until nixie stops. Bun runs the network's reset of the
-  // gateway's handler in afterEach, before the test's own cleanup, so stop nixie here.
+  // The test network drops its handlers when a test ends, before the hook that stops nixie runs,
+  // and the coding runner keeps requesting the gateway until nixie stops.
   nixie.signalStop();
 
   await nixie.exited;

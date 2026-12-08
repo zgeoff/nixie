@@ -10,6 +10,17 @@ import { githubStore } from './mocks/github-store';
 import { readMockFiles } from './mocks/read-mock-files';
 import { writeMockBranchFile } from './mocks/write-mock-branch-file';
 
+function setupTest() {
+  return {
+    repo: buildGitHubDefinitionsRepo({
+      repository: 'harbour/definitions',
+      base: 'main',
+      readToken: () => Promise.resolve('token-a'),
+      apiURL: githubDefinitionsAPI.url,
+    }),
+  };
+}
+
 test("it reads the base branch's newest commit as the base revision", async () => {
   await createMockGitHubRepo({ repository: 'harbour/definitions', base: 'main', token: 'token-a' });
 
@@ -43,20 +54,15 @@ test("it reads the base branch's newest commit as the base revision", async () =
 });
 
 test("it reaches GitHub's own API at the adapter's API URL", async () => {
+  const ctx = setupTest();
+
   network.use(
     http.get('https://api.github.com/repos/harbour/definitions/git/ref/heads/main', () =>
       HttpResponse.json({ object: { sha: 'c0ffee' } }),
     ),
   );
 
-  const repo = buildGitHubDefinitionsRepo({
-    repository: 'harbour/definitions',
-    base: 'main',
-    readToken: () => Promise.resolve('token-a'),
-    apiURL: githubDefinitionsAPI.url,
-  });
-
-  const revision = await repo.readBaseRevision();
+  const revision = await ctx.repo.readBaseRevision();
 
   expect(revision).toBe('c0ffee');
 });

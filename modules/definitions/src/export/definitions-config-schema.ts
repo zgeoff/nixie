@@ -13,8 +13,6 @@ const appSchema = z.strictObject({
 const exportSchema = z.strictObject({
   repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/u, 'use owner/name'),
   base: z.string().min(1).default('main'),
-
-  // the API's base URL, which defaults to the export adapter's own
   api_url: z.url({ protocol: /^https$/u }).optional(),
   app: appSchema.optional(),
   title: buildTemplateSchema(skillExportTitlePlaceholders).optional(),
