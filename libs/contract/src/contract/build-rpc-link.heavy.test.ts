@@ -95,6 +95,24 @@ test('it takes the origin and the path of a call from one read of the base URL',
   ]);
 });
 
+test('it gives a headers callback every property of the context the caller passed', async () => {
+  const ctx = setupTest();
+  const context = Object.defineProperty({}, 'grower', { value: 'pear', enumerable: false });
+
+  const client = createORPCClient<ContractClient>(
+    buildRPCLink({
+      baseURL: ctx.origin,
+      headers: (options) => ({
+        authorization: `Bearer ${String(Reflect.get(options.context, 'grower'))}`,
+      }),
+    }),
+  );
+
+  await client.sessions.list(undefined, { context });
+
+  expect(ctx.seen.map((request) => request.authorization)).toStrictEqual(['Bearer pear']);
+});
+
 test.each([301, 302, 303, 307, 308])(
   'it rejects a %d redirect and sends the token to no other host',
   async (status) => {

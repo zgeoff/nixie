@@ -46,8 +46,14 @@ export function buildRPCLink(options: NixieLinkOptions): RPCLink<ClientContext> 
 type LinkInterceptor = NonNullable<LinkOptions['interceptors']>[number];
 
 function pinBaseURL(readBaseURL: () => string): LinkInterceptor {
-  return (call) =>
-    call.next({ ...call, context: { ...call.context, [baseURLKey]: readBaseURL() } });
+  // The pinned context inherits the caller's, so a headers callback still reads every property of it
+  return (call) => {
+    const context: ClientContext = { [baseURLKey]: readBaseURL() };
+
+    Reflect.setPrototypeOf(context, call.context);
+
+    return call.next({ ...call, context });
+  };
 }
 
 async function nameRefusals(
