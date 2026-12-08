@@ -117,18 +117,18 @@ flowchart LR
    [`release-assets.yml`](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md)
    workflow, which checks `SHA256SUMS` against that sha256 and the binary against `SHA256SUMS`, then
    attaches the binary and `SHA256SUMS` to the release and attests the binary. It attaches only when
-   the release's tag points at the run's own commit. The tag names the release pull request's merge
-   commit, so when the merge commit's own run failed and a later push's run tagged the release, the
-   job warns and attaches nothing, and that release ships without the binary. No workflow attaches
-   it later. The job never replaces an asset the release holds.
+   release-please's tag for this release points at the run's own commit. The tag names the release
+   pull request's merge commit, so when the merge commit's own run failed and a later push's run
+   tagged the release, the job warns and attaches nothing, and that release ships without the
+   binary. No workflow attaches it later. The job never replaces an asset the release holds.
 4. **`release-images`.** The job pulls each sandbox image with no credentials, as impd does, and
    fails while a sandbox package is private. It adds the migration list, the config schema result
    and every image digest to the GitHub release, then gives the version tag to each stored digest:
    the sandbox images first, then the backup image, web, then nixie. It uploads the committed
    `config.schema.json` and `definitions-manifest.schema.json`, then builds and uploads
-   `release.json`, replacing the assets of an earlier attempt. `release.json` goes last, after
+   `release.json`, skipping each one the release already holds. `release.json` goes last, after
    `release-assets` and the tag stage, so a reader that finds it finds every image under its version
-   tag and the gateway binary.
+   tag, and the gateway binary whenever `release-assets` attached it.
 5. **`publish`.** `publish` calls the shared `npm-publish.yml` workflow on every passed push run. It
    runs in the `release` environment, checks each tarball's sha256, and publishes the tarballs to
    npm with provenance. It installs nothing, and skips a version that npm holds already.

@@ -54,8 +54,10 @@ the job skips the token step and runs release-please with the workflow's own tok
    point at the run's commit, a later push's run tagged the release, and the release ships without
    the gateway binary and `SHA256SUMS`. No workflow attaches them to that release later. When
    `release-assets` fails, re-run the failed jobs of the same run: it uploads only the files the
-   release lacks, then `release-images` and `publish` run. The first release, and any release that
-   adds a sandbox image, stops at `release-images` instead, as
+   release lacks, then `release-images` and `publish` run. When it fails because the release already
+   holds a different `model-gateway-linux-x64`, a failed upload left an empty placeholder: check
+   that the asset is empty, delete it from the release, then re-run the failed jobs. The first
+   release, and any release that adds a sandbox image, stops at `release-images` instead, as
    [Make a new sandbox image public](#make-a-new-sandbox-image-public) says.
 
 ## Clear a failed config schema check

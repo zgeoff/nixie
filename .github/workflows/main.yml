@@ -865,7 +865,8 @@ jobs:
     with:
       artifact: model-gateway-${{ github.sha }}
       sums-sha256: ${{ needs.model-gateway.outputs.sums-sha256 }}
-      tag-match: 'v*'
+      # release-please's own tag, so the binary goes to the release that release.json goes to
+      tag-match: ${{ needs.release.outputs.tag }}
 
   # Tags the images that the images job of this run stored, by their digests, and publishes
   # release.json. It builds nothing: the tag names the release PR's merge commit, and the images are
