@@ -202,18 +202,23 @@ test.each([
   ['changed', { kind: 'changed', topics: ['nixie', 'tasks'] }],
   ['device', { kind: 'device', event: { kind: 'idle', scene: [] } }],
 ])('it streams a %s event of a live follow', (_title, event) => {
+  const details = getAsyncIteratorObjectSchemasDetails(contract.live.follow['~orpc'].outputSchemas);
+
   expect(
-    getAsyncIteratorObjectSchemasDetails(
-      contract.live.follow['~orpc'].outputSchemas,
-    )?.yieldSchemas[0]?.['~standard'].validate(event),
-  ).toStrictEqual({ value: event });
+    findOnlySchema(details?.yieldSchemas, 'live.follow')?.['~standard'].validate(event),
+  ).toStrictEqual({
+    value: event,
+  });
 });
 
 test('it refuses a changed event with no topic', () => {
+  const details = getAsyncIteratorObjectSchemasDetails(contract.live.follow['~orpc'].outputSchemas);
+
   expect(
-    getAsyncIteratorObjectSchemasDetails(
-      contract.live.follow['~orpc'].outputSchemas,
-    )?.yieldSchemas[0]?.['~standard'].validate({ kind: 'changed', topics: [] }),
+    findOnlySchema(details?.yieldSchemas, 'live.follow')?.['~standard'].validate({
+      kind: 'changed',
+      topics: [],
+    }),
   ).toHaveProperty('issues');
 });
 
@@ -308,10 +313,13 @@ test('it streams each record of a live follow as one event', () => {
     thread: 'conversation',
   };
 
+  const details = getAsyncIteratorObjectSchemasDetails(contract.live.follow['~orpc'].outputSchemas);
+
   expect(
-    getAsyncIteratorObjectSchemasDetails(
-      contract.live.follow['~orpc'].outputSchemas,
-    )?.yieldSchemas[0]?.['~standard'].validate({ kind: 'record', record }),
+    findOnlySchema(details?.yieldSchemas, 'live.follow')?.['~standard'].validate({
+      kind: 'record',
+      record,
+    }),
   ).toStrictEqual({ value: { kind: 'record', record } });
 });
 
