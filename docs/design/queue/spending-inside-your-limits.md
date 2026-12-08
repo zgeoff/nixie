@@ -7,8 +7,8 @@
 nixie pays with an unlocked card whenever your rules allow the purchase, with no approval card and
 no tap. Your bank's limit on the card caps the spending, so nixie drops its own card budgets and
 lifts. The card form drops the payment frames field too: the guest fills the merchant's page and the
-frames it embeds directly, and tells the broker which frames it picked. The wallet page shows what
-nixie spent, where, and why.
+frames that page embeds directly, and tells the broker which frames it picked. The wallet page shows
+what nixie spent, where, and why.
 
 Build from this design and from the [wallet](../../architecture/connectors/wallet.md),
 [vault](../../architecture/connectors/vault.md) and
@@ -31,8 +31,8 @@ flowchart LR
 
 ## Contracts
 
-Every amount named `charged` or `spent` is in US dollars, as a decimal string, as `charged` is
-today. Every `pageTotal` and `cardCharge` carries its own currency code.
+Every amount named `charged` or `spent` is a decimal string in US dollars, as `charged` is today.
+Every `pageTotal` and `cardCharge` carries its own currency code.
 
 ### The decision point and rules
 
@@ -185,7 +185,7 @@ type Spending = {
 The web client shows both on a wallet page at `/wallet`: this month's total for each card, the
 merchants, and the purchases, newest first. A purchase from a task links to the task, and one from
 the conversation links to the conversation. A purchase with no page total shows "no total found".
-The page reminds you that your bank's limit on each card is what caps the spending.
+The page reminds you that your bank's limit on each card caps the spending.
 
 ## Constraints
 
@@ -208,7 +208,7 @@ The page reminds you that your bank's limit on each card is what caps the spendi
 - The card's form posts to the top frame's origin, to the origin of the frame it sits in, or to
   none. Any other target refuses with `CROSS_ORIGIN_SUBMIT`.
 - The guest asks `card_frames_picked` and waits for the answer before it types the first card part.
-  The picked origins come only from frames that the rule above lets the guest fill.
+  The guest picks origins only from the frames it may fill under the constraint above.
 - The scan passes the card number and code only in a request that comes from the merchant's page or
   a picked frame: its `Origin` header is the top frame's origin or a picked origin, or it has no
   `Origin` header and goes to the top frame's origin.
@@ -222,14 +222,15 @@ The page reminds you that your bank's limit on each card is what caps the spendi
 
 ## Decisions
 
-- **The rules are the consent.** A rule that allows a purchase approves the merchant's page and the
-  frames that page embeds directly as places for the card, so a card fill is not the "secret to a
-  place you haven't approved" case. [0059](../../decisions/0059-the-rules-are-the-consent.md)
+- **The rules are the consent.** When you allow a purchase in a rule, you approve the merchant's
+  page and the frames that page embeds directly as places for the card, so a card fill never sends a
+  secret somewhere you haven't approved. [0059](../../decisions/0059-the-rules-are-the-consent.md)
 
 ## Designer's calls and assumptions
 
 - **Purchases that repeat follow the rules.** The bank's limit counts every monthly charge, so a
-  subscription fits under the same cap. A rule can still ask for them, with a check on `repeats`.
+  subscription fits under the same cap. You can still write a rule that asks for them, with a check
+  on `repeats`.
 - **A total that differs refuses, and asks nothing.** The model declared a price the page doesn't
   show, so it reads the page again and declares the right one.
 - **A missing total goes ahead.** Some checkouts show no total the guest can read, and refusing

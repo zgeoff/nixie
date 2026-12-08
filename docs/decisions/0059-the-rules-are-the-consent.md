@@ -18,16 +18,16 @@ nothing wrong.
   prove that you asked for something.
 - Core asks you, whatever your rules say, in 3 cases only:
   - nixie tries to raise its own limits, by widening a rule or raising a budget;
-  - a secret would go somewhere you haven't approved, such as a password to a new site. A rule that
-    allows a purchase approves the merchant's page, and the frames that page embeds directly, as
-    places for the card;
-  - nixie uses a vault entry you locked. Locking an entry is a limit you set, and your tap is the
-    only key that opens it.
+  - a secret would go somewhere you haven't approved, such as a password to a new site. When you
+    allow a purchase in a rule, you approve the merchant's page, and the frames that page embeds
+    directly, as places for the card;
+  - nixie uses a vault entry you locked. Locking an entry is a limit you set, and only your tap
+    opens it.
 - nixie records what it did and why, and shows you without being asked.
 
 ## Why
 
-- A gate on every action trains you to approve without reading. Claude Code users approve 93% of
+- When every action asks, you learn to approve without reading. Claude Code users approve 93% of
   permission prompts
   ([Anthropic engineering](https://www.anthropic.com/engineering/claude-code-auto-mode)), so a yes
   to an ask is no sign that you read it.
@@ -36,8 +36,8 @@ nothing wrong.
   again.
 - Proving that you asked for an action needs a model to judge your words, and a page the model read
   can steer that judge. A rule is plain data that matches the same way every time.
-- A human assistant with a company card works under a limit and a statement, not an approval for
-  each purchase.
+- A human assistant with a company card works under a limit and a statement, and asks no approval
+  for each purchase.
 
 ## Rejected alternatives
 
@@ -50,7 +50,7 @@ nothing wrong.
 
 ## Consequences
 
-- An action that a rule allows and you didn't want is yours to put right, by undoing it where it can
+- When a rule allows an action you didn't want, you put it right by undoing the action where it can
   be undone and by narrowing the rule.
 - A limit you set at a provider is the one nixie relies on. Without one, such as a card with no
   limit, nothing caps that resource until you add a rule or a limit.
