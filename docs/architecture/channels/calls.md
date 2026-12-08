@@ -232,9 +232,9 @@ another. A device whose connection failed while the module still holds the sessi
 once it has held no session for the reconnect limit. A call that holds its session while it waits
 for a `session_limit` offer keeps charging its minutes.
 
-The watch of the old session keeps reading it while it closes, and takes only its `spoke` lines and
-its `answer_played` timings, so a line or an answer that finishes during the swap still lands on the
-call's thread. A hang-up closes the session the same way.
+While the old session closes, its watch keeps reading it and takes only its `spoke` lines and its
+`answer_played` timings. A line or an answer that finishes during the swap still lands on the call's
+thread. A hang-up closes the session the same way.
 
 Every end of a call, hang-up included, first charges each started minute that is still unpaid, so a
 hang-up between sweeps costs the minute the call had started. A call whose budget has no room for
@@ -405,8 +405,8 @@ once the provider refuses the last part it waited on, or when the session ends, 
 that answer a hand-off are timed too. An answer that finishes while a hang-up or a reconnect closes
 its session is still timed, from the hand-offs of that session. The record comes from events the
 module already reads, so it asks the model for nothing, and it is no inbox kind, so it wakes no
-turn. These hand-offs get no record: one that a turn closed with no answer, one whose answer the
-speech layer spoke no words of, and one whose answer this process never sent, as after a restart.
+turn. A hand-off gets no record when a turn closed it with no answer, when the speech layer spoke no
+words of its answer, or when this process never sent its answer, as after a restart.
 
 When the call ends, `call.closing` lands on the call's thread. The task's last turn reads it, writes
 the summary as its reply, and the step reports that reply to the conversation as a `report` message
