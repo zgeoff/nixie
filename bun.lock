@@ -629,7 +629,6 @@
       "name": "@heynixie/actions",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/budgets": "workspace:*",
         "@heynixie/clock": "workspace:*",
         "@heynixie/connectors": "workspace:*",
         "@heynixie/db": "workspace:*",

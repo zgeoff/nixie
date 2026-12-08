@@ -8,7 +8,6 @@ import { actionSettlers } from './action-settlers';
 import { buildNotReachedRecords } from './build-not-reached-records';
 import { buildUnconfirmedRecord } from './build-unconfirmed-record';
 import { buildUnknownRecords } from './build-unknown-records';
-import { creditFailedActions } from './credit-failed-actions';
 import { probeNotReached } from './probe-not-reached';
 import { probeUnconfirmed } from './probe-unconfirmed';
 
@@ -69,8 +68,6 @@ export async function writeUnknownOutcomes(
         });
       }
     }
-
-    await creditFailedActions(tx, context.budgets, records);
 
     return open;
   });

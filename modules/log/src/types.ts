@@ -126,10 +126,11 @@ export interface DecisionInputs {
   // true when the call asked whatever a rule said
   readonly alwaysAsk?: boolean;
 
-  // false when the tool's prepare step refused every lift for the call
+  // only a record written before lifts went holds it: false when the tool's prepare step refused
+  // every lift for the call
   readonly canLift?: boolean;
 
-  // the only budget a lift may name for the call, when the tool's prepare step names one
+  // only a record written before lifts went holds it: the only budget a lift may name for the call
   readonly liftBudget?: string;
 
   // the effects a tool's prepare step set for the call, when it added to the declared ones
@@ -173,7 +174,8 @@ export interface Decision {
   readonly fault?: DecisionFault;
   readonly inputs?: DecisionInputs;
 
-  // The lift of an allow rule that let a purchase through, whose charge lands when the action queues
+  // Only a record written before lifts went holds it: the lift of an allow rule that let a purchase
+  // through
   readonly lift?: DecisionLift;
 }
 

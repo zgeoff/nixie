@@ -29,7 +29,7 @@ import { tryPreparePaidCall } from './paid/try-prepare-paid-call';
 import type { PaidGate } from './paid/types';
 import { buildConditionNotice } from './policy-call/build-condition-notice';
 import { buildConnectionScope } from './policy-call/build-connection-scope';
-import { buildBudgetCause, buildHoldCause } from './policy-call/build-hold-cause';
+import { buildHoldCause } from './policy-call/build-hold-cause';
 import { buildMemoryVerdict, isMemoryRuleAsk } from './policy-call/build-memory-verdict';
 import { buildToolPolicyCall } from './policy-call/build-tool-policy-call';
 import { joinEffects, pickCallDeclaration } from './policy-call/pick-call-declaration';
@@ -39,8 +39,6 @@ import { resolveCallDeadline } from './policy-call/resolve-call-deadline';
 import { resolveCallDestinations } from './policy-call/resolve-call-destinations';
 import { resolveCallPolicyFacts } from './policy-call/resolve-call-policy-facts';
 import { withPreparedAmount } from './policy-call/with-prepared-amount';
-import { buildAskMessage } from './settle/build-ask-message';
-import { buildDeclinedMessage } from './settle/build-declined-message';
 import { buildMessage } from './settle/build-message';
 import { buildTypedResult } from './settle/build-typed-result';
 import { pickDecidedMessage } from './settle/pick-decided-message';
@@ -546,17 +544,6 @@ async function runQueued(allowed: AllowedCall): Promise<Settled> {
       ? {}
       : { expectWindow: allowed.prepared.expectWindow }),
   });
-
-  if (enqueued.status === 'asked') {
-    const cause =
-      enqueued.budgetReached === undefined ? null : buildBudgetCause(enqueued.budgetReached);
-
-    return buildAskMessage(enqueued.shortID, cause);
-  }
-
-  if (enqueued.status === 'declined') {
-    return buildDeclinedMessage(enqueued.shortID);
-  }
 
   return readQueuedResult(allowed.registered, allowed.options.queue, {
     actionID: enqueued.actionID,

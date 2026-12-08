@@ -9,7 +9,6 @@ import { requireLease } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { resetLease } from '@heynixie/tasks/task';
 import type { ActionRow, Outcome, OwnerReason } from '../types';
-import { creditFailedActions } from './credit-failed-actions';
 import { isJSONObject } from './is-json-object';
 
 type SettledOutcome = Exclude<Outcome, { readonly status: 'pending' }>;
@@ -80,8 +79,6 @@ export function writeLeasedRecords(
     await requireLease(tx, lease, context.clock.now());
 
     const written = await writeRecordsInTransaction(tx, context.log, leased.records);
-
-    await creditFailedActions(tx, context.budgets, leased.records);
 
     if (leased.reset) {
       await resetLease(tx, lease);

@@ -445,13 +445,11 @@ export interface QueuedAction {
   readonly expectWindow?: JSONObject;
 }
 
-// What the queue did with an allowed call: it queued an action, or it asked the owner instead.
-export type Enqueued =
-  | { readonly status: 'queued'; readonly actionID: string }
-  | { readonly status: 'asked'; readonly shortID: string; readonly budgetReached?: string }
-
-  // the owner declined this same action earlier in the task run, so nothing is queued or asked
-  | { readonly status: 'declined'; readonly shortID: string };
+// What the queue did with an allowed call: it queued an action.
+export interface Enqueued {
+  readonly status: 'queued';
+  readonly actionID: string;
+}
 
 export type ActionOutcome =
   | {

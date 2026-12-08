@@ -44,9 +44,6 @@ export interface ActionProposalFacts {
   // the step of the task that made the call, which an approved action queues under
   readonly stepKey?: string;
 
-  // the sentence that says why a purchase the owner's rule would allow asks instead
-  readonly budgetReached?: string;
-
   // For a proposal that reopens an action that already exists, such as an approved action that has
   // newly fallen in the always-ask set. The row takes the proposal ID, and the action's ID is
   // `actionID`.
@@ -129,7 +126,6 @@ export function buildActionProposalInput(facts: ActionProposalFacts): ActionProp
         ? {}
         : { expectWindow: JSON.stringify(facts.expectWindow) }),
       ...(facts.stepKey === undefined ? {} : { stepKey: facts.stepKey }),
-      ...(facts.budgetReached === undefined ? {} : { budgetReached: facts.budgetReached }),
       ...(facts.conditionErrors === undefined || facts.conditionErrors.length === 0
         ? {}
         : { conditionErrors: facts.conditionErrors.map((error) => ({ ...error })) }),

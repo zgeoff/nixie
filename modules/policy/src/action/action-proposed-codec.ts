@@ -62,8 +62,8 @@ export const actionProposedCodec = defineRecordCodec(
     // the step that made the call
     stepKey: z.string().exactOptional(),
 
-    // For an ask that a lift's budget caused: the budget, the amount and its reset, as the owner
-    // reads them
+    // Only a record written before lifts went holds it: the budget that caused the ask, the amount
+    // and its reset, as the owner read them
     budgetReached: z.string().exactOptional(),
 
     // the rules whose condition errored on the call, each with the library's error code

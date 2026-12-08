@@ -1,17 +1,15 @@
 import { expect, test } from 'bun:test';
-import { readBudgetLedger } from '@heynixie/budgets';
 import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import type { ActionProposalFacts } from '@heynixie/policy/action';
 import { writeStepCommit } from '@heynixie/tasks/runner';
 import invariant from 'tiny-invariant';
-import { buildMockLiftedCall } from '../test-utils/build-mock-lifted-call';
+import { buildMockPurchaseCall } from '../test-utils/build-mock-purchase-call';
 import { buildStubConnector } from '../test-utils/build-stub-connector';
 import { claimTestAction } from '../test-utils/claim-test-action';
 import { createTestStep } from '../test-utils/create-test-step';
 import { queueTestAction } from '../test-utils/queue-test-action';
 import { readTestAction } from '../test-utils/read-test-action';
 import { startTestActions } from '../test-utils/start-test-actions';
-import { startTestBudgetedActions } from '../test-utils/start-test-budgeted-actions';
 import type { ActionsTables } from '../types';
 import type { AttemptVerdict } from './attempt-check';
 import { claimAction } from './claim-action';
@@ -257,11 +255,11 @@ test('it leaves a held action unclaimed until its proposal is answered', async (
   expect(claimed).toBeNull();
 });
 
-test('it credits the lift charge of a held action that is approved past its deadline', async () => {
-  const actions = await startTestBudgetedActions();
+test('it fails a held action that is approved past its deadline', async () => {
+  const actions = await startTestActions();
   const step = await createTestStep(actions.context);
 
-  const call = buildMockLiftedCall(step, 6_000_000);
+  const call = buildMockPurchaseCall(step, 6_000_000);
 
   const queued = await createAllowedAction(actions.context, call);
 
@@ -311,8 +309,6 @@ test('it credits the lift charge of a held action that is approved past its dead
   );
 
   const action = await readTestAction(actions.writer, queued.actionID);
-  const ledger = await readBudgetLedger(actions.writer.db, actions.budgets, 'groceries');
 
   expect(action).toMatchObject({ status: 'failed', reason: 'deadline_passed' });
-  expect(ledger?.spentMicros).toBe(0);
 });

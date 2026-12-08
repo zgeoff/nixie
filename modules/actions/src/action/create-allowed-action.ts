@@ -1,18 +1,11 @@
-import { chargeBudgetsInTransaction, formatBudgetReached } from '@heynixie/budgets';
-import type { BudgetsContext } from '@heynixie/budgets';
 import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import { writeActionProposal } from '@heynixie/policy/action';
-import type { ProposalConfig } from '@heynixie/proposals';
-import { readOpenProposals } from '@heynixie/proposals';
 import { requireLease, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
-import invariant from 'tiny-invariant';
 import type { ActionRow, ActionStatus, ActionsTables, AllowedCall } from '../types';
 import { buildActionHash } from './build-action-hash';
 import { buildCancelledCheck } from './build-cancelled-check';
-import { readRunDecline } from './read-run-decline';
 
 export interface QueuedAction {
   readonly actionID: string;
@@ -21,23 +14,11 @@ export interface QueuedAction {
   readonly isRepeat: boolean;
 }
 
-export interface AskedAction {
-  readonly shortID: string;
-  readonly budgetReached?: string;
-}
-
-// The owner declined this same action earlier in the task run, so nothing is queued or asked.
-export interface DeclinedAction {
-  readonly declinedBy: string;
-}
-
-// An allowed call queues an action. A call that a rule's lift allowed charges the lift's budget in
-// the same transaction, and when the charge does not land it queues nothing and asks the owner.
+// An allowed call queues an action.
 export async function createAllowedAction(
   context: TasksContext,
   call: AllowedCall,
-  proposalConfig?: ProposalConfig,
-): Promise<QueuedAction | AskedAction | DeclinedAction> {
+): Promise<QueuedAction> {
   if (call.decision.outcome !== 'allow') {
     throw new Error(`a call the decision point answered ${call.decision.outcome} queues nothing`);
   }
@@ -58,22 +39,6 @@ export async function createAllowedAction(
     }
 
     const actionID = crypto.randomUUID();
-
-    const reached = await chargeLift(tx, context.budgets, call, actionID);
-
-    if (reached !== null) {
-      // a purchase the budget still refuses is not asked again once the owner declined it
-      const declined = await readRunDecline(tx, {
-        taskID,
-        actionHash: call.actionHash,
-      });
-
-      if (declined !== null) {
-        return { declinedBy: declined };
-      }
-
-      return writeBudgetAsk(tx, { context, proposalConfig }, call, reached);
-    }
 
     await writeRecordsInTransaction(tx, context.log, [
       {
@@ -101,10 +66,6 @@ export async function createAllowedAction(
 
     return { actionID, status: 'pending' as const, isRepeat: false };
   });
-
-  if ('shortID' in queued || 'declinedBy' in queued) {
-    return queued;
-  }
 
   if (NIXIE_TEST_BUILD && !queued.isRepeat) {
     await waitAtFaultPoint('queue.commit.after', { kind: 'action', id: queued.actionID });
@@ -136,94 +97,4 @@ function readRepeat(
       .limit(1)
       .executeTakeFirst()
   );
-}
-
-// The sentence that says the lift's budget could not take the purchase, or null once it did.
-async function chargeLift(
-  tx: Transaction<unknown>,
-  budgets: BudgetsContext | undefined,
-  call: AllowedCall,
-  actionID: string,
-): Promise<string | null> {
-  const lift = call.decision.lift;
-
-  if (lift === undefined) {
-    return null;
-  }
-
-  invariant(budgets, 'a call that a lift allowed needs the budgets of the server');
-
-  const charged = await chargeBudgetsInTransaction(tx, budgets, {
-    budgetIDs: [lift.budgetID],
-    amountMicros: lift.amountMicros,
-    for: { kind: 'action', id: actionID },
-  });
-
-  if (!('error' in charged)) {
-    return null;
-  }
-
-  return charged.error === 'budget_reached'
-    ? formatBudgetReached(charged)
-    : `the budget ${charged.budgetID} is not in force.`;
-}
-
-interface BudgetAskWriter {
-  readonly context: TasksContext;
-  readonly proposalConfig: ProposalConfig | undefined;
-}
-
-async function writeBudgetAsk(
-  tx: Transaction<unknown>,
-  writer: BudgetAskWriter,
-  call: AllowedCall,
-  budgetReached: string,
-): Promise<AskedAction> {
-  invariant(call.callSequence !== undefined, 'a call that a lift allowed has its call record');
-
-  const context = writer.context;
-  const actionHash = call.actionHash;
-
-  const open = await readOpenProposals(tx, context.clock.now());
-
-  // a retry of the call that already asked gets the question it asked
-  const asked = open.find(
-    (row) =>
-      row.family === 'action' &&
-      row.thread === call.step.lease.workID &&
-      row.actionHash === actionHash,
-  );
-
-  if (asked !== undefined) {
-    return { shortID: asked.shortID, budgetReached };
-  }
-
-  const shortID = await writeActionProposal(
-    tx,
-    {
-      log: context.log,
-      clock: context.clock,
-      definitions: context.definitions,
-      proposalConfig: writer.proposalConfig,
-    },
-    {
-      definitions: context.definitions(),
-      thread: call.step.lease.workID,
-      callSequence: call.callSequence,
-      tool: call.tool,
-      effects: call.effects ?? [],
-      cause: 'always_ask',
-      input: call.arguments,
-      destinations: call.destinations ?? [],
-      content: call.content ?? [],
-      deadlineAt: call.deadlineAt ?? null,
-      actionHash,
-      ...(call.expectURL === undefined ? {} : { expectURL: call.expectURL }),
-      ...(call.expectWindow === undefined ? {} : { expectWindow: call.expectWindow }),
-      stepKey: call.step.stepKey,
-      budgetReached,
-    },
-  );
-
-  return { shortID, budgetReached };
 }
