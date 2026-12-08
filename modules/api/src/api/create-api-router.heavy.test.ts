@@ -9,9 +9,11 @@ import invariant from 'tiny-invariant';
 import { createEnrolmentCode } from '../enrolment/create-enrolment-code';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildTestClient } from '../test-utils/build-test-client';
+import { collectRepeatedMiddleware } from '../test-utils/collect-repeated-middleware';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { startTestAPI } from '../test-utils/start-test-api';
 import type { APITables } from '../types';
+import { createAPIRouter } from './create-api-router';
 
 async function setupTest() {
   const api = await startTestAPI();
@@ -991,4 +993,16 @@ test("#sessions.issueCode refuses another session's retry of the action", async 
   );
 
   expect(retry.error).toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+});
+
+test('#createAPIRouter gives no procedure the same middleware twice', async () => {
+  const ctx = await setupTest();
+
+  const router = createAPIRouter(
+    ctx.context,
+    { readMemory: () => null, runInForceSeed: () => Promise.resolve() },
+    () => null,
+  );
+
+  expect(collectRepeatedMiddleware(router)).toStrictEqual([]);
 });
