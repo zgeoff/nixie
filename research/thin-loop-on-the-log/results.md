@@ -43,8 +43,9 @@ count of tool runs survives a kill of the host.
 
 ## 1. The kill points
 
-Each row killed the guest (G) or the host (H) once with `SIGKILL`, at the point its name gives. `K0`
-is the turn with no kill. Every row ran on the scripted model and on the loop package. [measured]
+Each row killed the guest (G) or the host (H) with `SIGKILL`, once except in K11, at the point its
+name gives. `K0` is the turn with no kill. Every row ran on the scripted model and on the loop
+package. [measured]
 
 | point      | killed         | tool runs (a/b/c/note) | model requests sent | requests repeated | repeated tokens in/out | effective prompt starts with the prior one | request kind | client saw                                     | log holds                                                                | usage recorded = usage paid                        | outcome                                                                        |
 | ---------- | -------------- | ---------------------- | ------------------- | ----------------- | ---------------------- | ------------------------------------------ | ------------ | ---------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -205,9 +206,10 @@ request, an answer, an intent, an outcome and a step commit. [measured]
 | 3 model calls, 4 tool calls  | 19              | 117 ms               | 46                          | 140 ms      |
 | 10 model calls, 9 tool calls | 50              | 219 ms               | 122                         | 265 ms      |
 
-A write took 4.4 ms on average, in a temporary folder of the test machine. The spike reads the whole
-table before most decisions, which a design would not. The 10 scripted model calls left for the
-server about 40 ms apart, writes included. [measured]
+A write took 6.2 ms on average in the shorter turn and 4.4 ms in the longer one, in a temporary
+folder of the test machine. The spike reads the whole table before most decisions, which a design
+would not. The 10 scripted model calls left for the server about 40 ms apart, writes included.
+[measured]
 
 ## 7. Messages that arrive mid-turn
 
@@ -238,8 +240,9 @@ cut and puts the summary first, so the bytes change once at the compaction. [mea
 ## 9. Live models
 
 30 requests reached a live model: 15 on Claude and 15 on the ChatGPT plan. 2 more attempts never
-left the machine. Each row is one sample. The prompt was the scenario's system prompt and about
-19,500 characters of filler, so the cache had something to hold. [measured]
+left the machine. Each row is one sample, except the ChatGPT plan's kill row. The prompt was the
+scenario's system prompt and about 19,500 characters of filler, so the cache had something to hold.
+[measured]
 
 ### Claude, `claude-haiku-5-5`
 
@@ -378,5 +381,8 @@ A design still has to settle these, and the
   failed ones.
 - nixie's policy decisions, actions and leases were not part of any row.
 - No row sent an image.
+- No live row ran a new process per step with the continuation off. The continuation was off only in
+  1 process, and a new process sends no continuation in any case.
+- No live answer held text beside its tool calls, so no signed text block made the round trip.
 - A typecheck of the spike's folder reports 4 errors, all in product files that need a global
   declaration the spike's `tsconfig.json` leaves out. The spike's own files report none.

@@ -14,8 +14,8 @@ kill left open? Does the loop need the loop package?
 
 ## Answer
 
-- Yes, the turn resumes. In 20 rows that kill the guest or the host at 9 points, every turn ended
-  with one finished answer, except the row that kills the same request 5 times, which failed at the
+- Yes, the turn resumes. In 23 rows that kill the guest or the host at 11 points, every turn ended
+  with one finished answer, except the 2 rows that kill one request 5 times, which failed at the
   spike's restart limit.
 - A kill of the guest repeats no tool, because the tools run on the host. A kill of the host repeats
   a tool only when its intent is stored and its outcome is not, and only a tool that is safe to
