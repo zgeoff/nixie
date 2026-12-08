@@ -317,6 +317,12 @@ async function runGuest(messages: InputMessage[], purpose: Purpose): Promise<voi
       makeFrameReader((value) => {
         const frame = value as Record<string, unknown>;
 
+        if (frame.type === 'payload') {
+          tellClient({ type: 'payload', payload: frame.payload });
+
+          return;
+        }
+
         if (frame.type === 'delta') {
           tellClient({ type: 'delta', text: frame.text });
           tail = tail.then(async () => {

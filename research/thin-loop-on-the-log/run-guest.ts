@@ -1,8 +1,11 @@
 import { connect } from 'node:net';
+import { zstdDecompressSync } from 'node:zlib';
 import { type AgentMessage, type AgentTool, runAgentLoopContinue } from '@earendil-works/pi-agent-core';
+import { InMemoryCredentialStore } from '@earendil-works/pi-ai';
 import { createModels } from '@earendil-works/pi-ai/models';
 import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
+import { openaiCodexProvider } from '@earendil-works/pi-ai/providers/openai-codex';
 import { makeFrameReader, writeFrame } from './make-frame-reader.ts';
 import { toolDeclarations } from './tool-declarations.ts';
 
@@ -11,7 +14,12 @@ import { toolDeclarations } from './tool-declarations.ts';
 // and asks the host to run each tool. It keeps nothing when it exits.
 export interface GuestOptions {
   readonly socketPath: string;
-  readonly provider: 'anthropic' | 'openai';
+  readonly provider: 'anthropic' | 'openai' | 'openai-codex';
+  // the model gateway's plan route: the guest sends each request there with the route key, and
+  // holds a stand-in token in place of the plan's own
+  readonly planRouteURL?: string;
+  // sends each request body to the host, so a live row can show its effective prompt
+  readonly reportsPayloads?: boolean;
   readonly modelID: string;
   readonly baseURL?: string;
   // 'turn' keeps one process for the whole turn; 'step' exits after one model call and its tools
@@ -61,8 +69,31 @@ function ask<T>(type: string, payload: object = {}): Promise<T> {
   });
 }
 
-const models = createModels();
-const provider = options.provider === 'anthropic' ? anthropicProvider() : openaiProvider();
+// The Codex adapter reads an account ID out of its token, so the stand-in is shaped as a JWT.
+function buildStandInToken(): string {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+  return `${encode({ alg: 'none' })}.${encode({ 'https://api.openai.com/auth': { chatgpt_account_id: 'stand-in' } })}.stand-in`;
+}
+
+const credentials = new InMemoryCredentialStore();
+
+if (options.planRouteURL !== undefined) {
+  await credentials.modify('openai-codex', async () => ({
+    type: 'oauth',
+    access: buildStandInToken(),
+    refresh: 'stand-in',
+    expires: Date.now() + 86_400_000,
+  }));
+}
+
+const models = createModels({ credentials });
+const provider =
+  options.provider === 'anthropic'
+    ? anthropicProvider()
+    : options.provider === 'openai'
+      ? openaiProvider()
+      : openaiCodexProvider();
 models.setProvider(provider);
 const listed = models.getModels(provider.id).find((model) => model.id === options.modelID);
 
@@ -87,11 +118,46 @@ const tools: AgentTool[] = toolDeclarations.map((declaration) => ({
 
 const start = await ask<{ messages: AgentMessage[] }>('hello');
 
+// Sends each request body to the host as the wire carries it, then sends the request: to the plan
+// route with the route key when the guest has one, and to the provider otherwise.
+async function sendAndReport(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  let body = init?.body;
+
+  // The Codex adapter compresses its body with zstd, which the gateway does not read.
+  if (body instanceof Uint8Array && headers.get('content-encoding') === 'zstd') {
+    body = zstdDecompressSync(body).toString('utf8');
+    headers.delete('content-encoding');
+  }
+
+  if (typeof body === 'string') {
+    writeFrame(socket, { type: 'payload', payload: JSON.parse(body) });
+  }
+
+  if (options.planRouteURL === undefined) {
+    return fetch(input, init);
+  }
+
+  headers.set('authorization', `Bearer ${apiKey}`);
+  headers.delete('chatgpt-account-id');
+
+  return fetch(options.planRouteURL, { ...init, headers, body });
+}
+
+const fetchOptions =
+  options.planRouteURL === undefined && options.reportsPayloads !== true
+    ? {}
+    : {
+        fetch: sendAndReport as typeof fetch,
+        ...(options.planRouteURL === undefined ? {} : { transport: 'sse' as const }),
+      };
+
 await runAgentLoopContinue(
   { messages: start.messages, tools: options.withoutTools === true ? [] : tools },
   {
     model,
-    apiKey,
+    ...(options.planRouteURL === undefined ? { apiKey } : {}),
+    ...fetchOptions,
     maxRetries: 0,
     cacheRetention: 'short',
     ...(options.sessionID === undefined ? {} : { sessionId: options.sessionID }),

@@ -1,8 +1,8 @@
-import { Database } from 'bun:sqlite';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LogRecord } from './log-store.ts';
+import { readRecords } from './read-records.ts';
 import type { HostOptions } from './run-host.ts';
 import { type CapturedRequest, type ScriptPlan, startScriptedModel } from './start-scripted-model.ts';
 
@@ -114,32 +114,6 @@ export async function runRow(plan: RowPlan): Promise<RowResult> {
   rmSync(folder, { recursive: true, force: true });
 
   return result;
-}
-
-export function readRecords(folder: string): LogRecord[] {
-  const path = join(folder, 'nixie.db');
-
-  if (!existsSync(path)) {
-    return [];
-  }
-
-  const db = new Database(path, { readonly: true });
-  const rows = db.query('SELECT * FROM spike_log ORDER BY seq').all() as {
-    seq: number;
-    kind: string;
-    key: string | null;
-    body: string;
-    at_ms: number;
-  }[];
-  db.close();
-
-  return rows.map((row) => ({
-    seq: row.seq,
-    kind: row.kind,
-    key: row.key,
-    body: JSON.parse(row.body),
-    atMs: row.at_ms,
-  }));
 }
 
 function stripCacheMarks(value: unknown): unknown {
