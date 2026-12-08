@@ -30,7 +30,7 @@ import {
   vaultLockCopiesProjection,
   vaultLockProjection,
 } from '@heynixie/vault';
-import { walletBudgetsProjection, walletPurchasesProjection } from '@heynixie/wallet';
+import { walletPurchasesProjection } from '@heynixie/wallet';
 
 export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
   return {
@@ -66,7 +66,6 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       vaultEntriesProjection,
       vaultLockProjection,
       vaultLockCopiesProjection,
-      walletBudgetsProjection,
       walletPurchasesProjection,
     ],
   };

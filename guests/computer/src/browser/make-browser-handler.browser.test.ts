@@ -164,6 +164,7 @@ async function setupTest() {
       request,
       () => Promise.resolve(),
       () => Promise.resolve(),
+      () => Promise.resolve(),
     );
   };
 

@@ -25,13 +25,15 @@ export interface PayExpectation {
 
   // the total the guest read when it prepared the call, which the approval binds; null for none
   readonly total: string | null;
-  readonly chargedMicros: number;
+
+  // the total in micros of the page's currency, or null for none
+  readonly pageTotalMicros: number | null;
+
+  // USD micros, or null when the rate source had no rate
+  readonly chargedMicros: number | null;
 
   // the exchange rate and its date, null when the page is in USD
   readonly rate: string | null;
-
-  // the amount on the card's own currency, as `about 13.85 AUD`, or null when none is known
-  readonly cardCharge: string | null;
   readonly amountMicros: number;
   readonly currency: string;
 }
@@ -39,7 +41,13 @@ export interface PayExpectation {
 export interface PayToolOptions {
   readonly service: Pick<
     VaultService,
-    'readEntryFacts' | 'readEntries' | 'fillEntry' | 'guard' | 'holdTap' | 'writeFillFailure'
+    | 'readEntryFacts'
+    | 'readEntries'
+    | 'readHeldKey'
+    | 'fillEntry'
+    | 'guard'
+    | 'holdTap'
+    | 'writeFillFailure'
   >;
 
   // what the computer's own tools run on

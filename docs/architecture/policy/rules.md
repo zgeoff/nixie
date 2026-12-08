@@ -9,14 +9,18 @@ a snapshot of the definitions in force, usually one it has just read from the re
 [seeding](../core/definitions.md#seeding) describes. [The decision point](decision-point.md) covers
 the stages that decide a call.
 
-An allow rule can allow any call, with 3 exceptions. A call that widens the policy or raises a
+An allow rule can allow any call, with 2 exceptions. A call that widens the policy or raises a
 budget always asks, so no rule can give the assistant more room than the user approved. A seed
 applies a widening from the definitions without asking, because the user wrote them, as
 [rules in force](#rules-in-force) describes. A call that installs a package always asks, as
-[packages](../channels/devices.md#packages) describes. A call that spends passes only an allow rule
-with a [lift](budgets.md#lifts), which caps each purchase and charges a budget. A deny rule or a
-blocked place still denies any of these calls, because [the decision point](decision-point.md) runs
-its deny stage first.
+[packages](../channels/devices.md#packages) describes. A call that adds an origin to a vault entry,
+or that needs a fresh tap, such as a purchase on a locked card, also asks whatever a rule says, as
+the [always ask stage](decision-point.md#the-stages) lists, because no rule can open a locked entry.
+A call that spends passes any allow rule that matches it, as
+[the wallet](../connectors/wallet.md#the-rules-are-the-consent) says: the user's rules are the
+consent, and the bank's limit on each card caps the spending. A deny rule or a blocked place still
+denies any of these calls, because [the decision point](decision-point.md) runs its deny stage
+first.
 
 ## The rule format
 
@@ -47,7 +51,6 @@ Every field but the outcome is optional, and a field that is missing matches eve
 | `vaultGroups`  | Short IDs of [vault](../connectors/vault.md#rules) groups, which a mandate names; the rule matches only a call on an entry in one |
 | `expires`      | When the rule stops matching, as an ISO date and time; a rule with `mandate` needs one                                            |
 | `mandate`      | The mandate the rule belongs to                                                                                                   |
-| `lift`         | On an allow rule: `perAction` dollars and a `budget` ID, as [budgets](budgets.md#lifts) describes                                 |
 | `cel`          | A CEL condition, as [rule conditions](rule-conditions.md) describes; it needs a `note`                                            |
 | `note`         | The user's own words about the rule; a rule with `cel` must have one                                                              |
 
@@ -58,10 +61,13 @@ The parser refuses an empty list, a pattern with a space and an unknown field in
 lists each fault with its file. A rule that holds an unknown top-level field fails closed, so a
 newer release's field never stops an older release from seeding. The seed skips an allow rule whole,
 so it matches nothing. It drops only the field from an ask or a deny rule, so the rule matches more.
-The seed logs a warning with the rule and the field. Each release publishes the format as a JSON
-Schema, the `definitions-rules.schema.json` asset, generated from the schema that the parser uses.
-After a change to the format, run `bun run --cwd apps/server policy-schemas` to rewrite the
-committed file. A test fails while the two differ.
+The seed logs a warning with the rule and the field. The field `lift`, which an older format held,
+counts as such a field, so a rule file that holds one never turns a purchase into a plain allow. A
+rule stored with a `lift` matches nothing, and a mandate or an edit that sends a `lift` is refused
+with the parser's fault. Each release publishes the format as a JSON Schema, the
+`definitions-rules.schema.json` asset, generated from the schema that the parser uses. After a
+change to the format, run `bun run --cwd apps/server policy-schemas` to rewrite the committed file.
+A test fails while the two differ.
 
 A pattern uses `*` as its only wildcard and matches the whole text, so `*@example.com` matches every
 address at that domain and nothing longer. Strings compare in Unicode NFC on both sides. Because `*`
@@ -129,9 +135,9 @@ does the reverse. Within one outcome, the check asks whether one rule's match li
 other's, field by field: a pattern inside another pattern, a list inside another list, a check that
 implies another, and a sooner expiry. An allow narrows when the new match lies inside the old one,
 and an ask or a deny narrows when the old match lies inside the new one. An edit that changes only
-the note leaves the match the same, so it is unchanged. A lift widens when an edit adds one, raises
-`perAction` or names another budget, and narrows when an edit removes one or lowers `perAction`. An
-allow that comes to list `skill.write` by its exact name widens, even when the name narrows its
+the note leaves the match the same, so it is unchanged. An allow rule that holds a `lift`, a field
+that no longer exists, matches nothing, so an edit that removes the lift from an allow rule widens.
+An allow that comes to list `skill.write` by its exact name widens, even when the name narrows its
 match, because that name lets a skill write apply at once, as
 [Writes under a rule](../core/skills.md#writes-under-a-rule) describes. An allow that drops the name
 narrows.
@@ -178,10 +184,9 @@ device calls that change a rule refuse a widening, as
 
 Because the seed trusts the repo:
 
-- A budget raise or a lift rule from the repo goes in force with no
+- A budget raise from the repo goes in force with no
   [passkey check](passkeys.md#which-answers-take-the-passkey). The same change made inside nixie
-  still takes the passkey, in the `always_ask` risk class for a budget raise and the `lifting` risk
-  class for a lift.
+  still takes the passkey, in the `always_ask` risk class.
 - The seed applies every widening that the repo holds to the seeded version, unless a runtime change
   on that rule stays in force over it, as the next list describes.
 - A nixie release can drop an effect from a tool's declaration, and the next seed applies the drop
@@ -230,6 +235,7 @@ whatever a rule says:
 | `allow-sends-within-limits`   | Allow   | Effect `send`, still bound by the destination limits                            |
 | `allow-sandboxed-code`        | Allow   | Effect `code_run`                                                               |
 | `allow-take-back`             | Allow   | Effect `computer_take_back`                                                     |
+| `allow-spending`              | Allow   | `wallet.pay` for every destination, which the bank's limit on each card caps    |
 | `allow-shell-<command>`       | Allow   | `computer.run` with effect `computer_run`, when `command` matches `<command> *` |
 | `allow-narrowing`             | Allow   | Effects `policy_narrow` and `budget_lower`                                      |
 | `ask-permanent-deletes`       | Ask     | Effect `delete`                                                                 |
@@ -286,10 +292,11 @@ A lapse of the proposal keeps the group quiet as Not now does, and a decline of 
 proposal in the group withdraws the open proposed rule. A `rules.change_lapsed` record for the
 proposed rule closes it too. That record holds no quiet time, so the group keeps the lapse time, and
 the rule store adds the quiet days to it when it checks the group. `rules.editProposedRule` keeps
-the edited rule an allow rule, and gives the new card the `lifting` risk class when the rule carries
-a lift or lets an always-ask effect through. It returns `INVALID` with each fault the parser found.
-At start, the rule store checks each group that gained an answer since its last check, so a crash
-between an answer and its check loses no proposal. An approved proposed rule goes into
+the edited rule an allow rule, and gives the new card the `lifting` risk class when the rule lets an
+always-ask effect through. A rule that holds a `lift` returns `INVALID`, because a lift no longer
+lets a purchase through. It returns `INVALID` with each fault the parser found. At start, the rule
+store checks each group that gained an answer since its last check, so a crash between an answer and
+its check loses no proposal. An approved proposed rule goes into
 [the rule export](#the-rule-export), and Undo on its notice removes it.
 
 ## Mandates

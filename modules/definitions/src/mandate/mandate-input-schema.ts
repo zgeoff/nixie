@@ -3,7 +3,7 @@ import { ruleObjectSchema } from '@heynixie/policy/rules';
 import { z } from 'zod';
 
 const mandateRuleSchema = ruleObjectSchema
-  .omit({ outcome: true, mandate: true, expires: true, vaultGroups: true })
+  .omit({ outcome: true, mandate: true, expires: true, vaultGroups: true, lift: true })
   .extend({
     outcome: z
       .literal('allow')

@@ -40,12 +40,6 @@ export function buildHoldCause(policy: PolicyDecision): string | null {
   return null;
 }
 
-// The line for a purchase that a lift allowed but whose budget refused the charge. The budget's ID
-// and its limits are owner-written.
-export function buildBudgetCause(budgetReached: string): string {
-  return `Held because a lift allows this purchase but its budget stops it: ${budgetReached}`;
-}
-
 function renderOutside(text: string): string {
   return renderFenced({
     tag: 'tool-result',

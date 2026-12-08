@@ -70,6 +70,9 @@ export interface BrowserHandlerOptions {
   // how long a card fill waits for a bank's check to show and to end; the defaults are 3 seconds
   // and 5 minutes
   readonly bankCheck?: BankCheckTimes;
+
+  // more Chromium switches, which a test uses to trust its own certificate
+  readonly extraArgs?: readonly string[];
 }
 
 const noDisplay: ComputerReply = {
@@ -134,6 +137,7 @@ export function makeBrowserHandler(
       ...(options.display === undefined ? {} : { display: options.display }),
       ...(options.downloadsPath === undefined ? {} : { downloadsPath: options.downloadsPath }),
       ...(options.executablePath === undefined ? {} : { executablePath: options.executablePath }),
+      ...(options.extraArgs === undefined ? {} : { extraArgs: options.extraArgs }),
     });
 
     isClosed = false;
@@ -147,7 +151,12 @@ export function makeBrowserHandler(
     return state;
   };
 
-  const answerRequest: ComputerHandler = async (request) => {
+  const answerRequest: ComputerHandler = async (
+    request,
+    _askScan,
+    _askScanText,
+    askCardFramesPicked,
+  ) => {
     if (request.op === 'open' || request.op === 'navigate') {
       ranges.current = request.deniedRanges;
       ipv4OnlyHosts.length = 0;
@@ -248,11 +257,10 @@ export function makeBrowserHandler(
       return handleScreenRequest({ ...desktop, settleMs: screen.settleMs }, request);
     }
 
-    const reply = await answerTabRequest(
-      browser,
-      request,
-      options.bankCheck ?? defaultBankCheckTimes,
-    );
+    const reply = await answerTabRequest(browser, request, {
+      bankCheck: options.bankCheck ?? defaultBankCheckTimes,
+      askCardFramesPicked,
+    });
 
     return request.op === 'open' || request.op === 'navigate'
       ? pickIPv4OnlyReply(reply, ipv4OnlyHosts)
@@ -359,10 +367,10 @@ function probeScreenCard(state: BrowserState, request: ScreenOp): Promise<boolea
 async function answerTabRequest(
   state: BrowserState,
   request: Parameters<ComputerHandler>[0],
-  bankCheck: BankCheckTimes,
+  fillOptions: FillOptions,
 ): Promise<ComputerReply> {
   try {
-    return await handleRequest(state, request, { bankCheck });
+    return await handleRequest(state, request, fillOptions);
   } catch (error) {
     return {
       kind: 'failed',

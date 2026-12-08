@@ -1,5 +1,6 @@
 import type { Log, LogRecord } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
+import type { BudgetFileWarning } from '@heynixie/policy/budget';
 import {
   buildPlacesSeedPlan,
   buildPlacesSeedRecords,
@@ -47,6 +48,7 @@ export interface SeedOptions {
 
   // Takes each rule field this release does not know
   readonly onRuleWarning?: (warning: RuleFileWarning) => void;
+  readonly onBudgetWarning?: (warning: BudgetFileWarning) => void;
 
   // Takes each rule, override and condition that names a tool by an earlier release's name
   readonly onToolRenamed?: (warning: ToolRenameWarning) => void;
@@ -101,6 +103,10 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
 
   for (const warning of read.parsed.ruleWarnings) {
     options.onRuleWarning?.(warning);
+  }
+
+  for (const warning of read.parsed.budgetWarnings) {
+    options.onBudgetWarning?.(warning);
   }
 
   for (const warning of read.parsed.toolRenames) {

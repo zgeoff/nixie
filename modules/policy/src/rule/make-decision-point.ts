@@ -1,9 +1,4 @@
-import type {
-  ConsentCheck,
-  DecisionLift,
-  DecisionPlace,
-  DestinationPermission,
-} from '@heynixie/log/records';
+import type { ConsentCheck, DecisionPlace, DestinationPermission } from '@heynixie/log/records';
 import type { ConsentFacts } from '../consent/check-consent';
 import { alwaysAskEffects } from '../effect/always-ask-effects';
 import { isActionHeldMemoryTool } from '../memory/is-action-held-memory-tool';
@@ -38,7 +33,6 @@ import { isRuleMatch, matchRule } from './is-rule-match';
 import { isToolNamed } from './is-tool-named';
 import type { FoundDestination } from './pick-destination-permissions';
 import { pickDestinationPermissions } from './pick-destination-permissions';
-import { pickLift } from './pick-lift';
 import { pickRuleOutcome } from './pick-rule-outcome';
 import { renderDenySentence } from './render-deny-sentence';
 
@@ -139,7 +133,7 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
 
   progress.stage = 3;
 
-  // a blocked place beats every rule, mandate and lift
+  // a blocked place beats every rule and mandate
   const blocked = found.find((entry) => entry.place?.trust === 'blocked');
 
   if (blocked?.place !== undefined && blocked.place !== null) {
@@ -169,15 +163,7 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
 
   const asking = declaration.effects.filter((effect) => alwaysAskEffects.has(effect));
 
-  const lift =
-    asking.length === 0 || call.canLift === false
-      ? null
-      : pickLift(entries, ruleCall, declaration, {
-          askingEffects: asking,
-          budget: call.liftBudget,
-        });
-
-  if (call.alwaysAsk === true || (asking.length > 0 && lift === null)) {
+  if (call.alwaysAsk === true || asking.length > 0) {
     return buildDecision(run, 4, { outcome: 'ask', cause: 'always_ask' }, null);
   }
 
@@ -201,7 +187,7 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   if (hasUncovered) {
     const consent = await answers.read();
 
-    if (!isConsentGiven(consent)) {
+    if (!isConsentGiven(consent, declaration)) {
       return buildDecision(
         run,
         5,
@@ -252,7 +238,7 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
     return buildDecision(
       run,
       7,
-      { outcome: 'allow', verdict: allowed, permissions, consent: answers.peek(), lift },
+      { outcome: 'allow', verdict: allowed, permissions, consent: answers.peek() },
       null,
     );
   }
@@ -271,7 +257,7 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
 
   const consent = await answers.read();
 
-  if (!isDestinationless && isConsentGiven(consent)) {
+  if (!isDestinationless && isConsentGiven(consent, declaration)) {
     return buildDecision(run, 8, { outcome: 'allow', permissions, consent }, null);
   }
 
@@ -358,7 +344,6 @@ interface Verdict {
   readonly cause?: AskCause;
   readonly permissions?: readonly (DestinationPermission | null)[];
   readonly consent?: ConsentCheck | null;
-  readonly lift?: DecisionLift | null;
   readonly places?: readonly DecisionPlace[];
 }
 
@@ -394,7 +379,6 @@ function buildDecision(
     ...(verdict.places === undefined ? {} : { places: verdict.places }),
     snapshot: call.snapshot,
     ...(conditionErrors.length === 0 ? {} : { conditionErrors }),
-    ...(verdict.lift === undefined || verdict.lift === null ? {} : { lift: verdict.lift }),
   };
 
   const naming =
@@ -485,8 +469,15 @@ function renderPlaceDenySentence(shortID: string): string {
   return `Not allowed: you blocked the place ${shortID}.`;
 }
 
-function isConsentGiven(consent: ConsentCheck | null): boolean {
-  return consent !== null && consent.codeCheck === 'pass' && consent.checker === 'yes';
+// A purchase needs a rule that allows it, or an answer on an approval card, so consent never
+// allows a call that spends.
+function isConsentGiven(consent: ConsentCheck | null, declaration: EffectDeclaration): boolean {
+  return (
+    !declaration.effects.includes('spend') &&
+    consent !== null &&
+    consent.codeCheck === 'pass' &&
+    consent.checker === 'yes'
+  );
 }
 
 interface AskVerdict {

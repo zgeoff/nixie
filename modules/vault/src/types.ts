@@ -35,15 +35,6 @@ interface VaultEntryTable {
   // null for any other entry
   readonly fingerprint: string | null;
 
-  // a JSON array of the payment frames a card's page may fill
-  readonly frame_origins: string;
-
-  // the ISO code the card bills in, or null
-  readonly currency: string | null;
-
-  // the name of the card's own spend budget in the ledger; null for any other entry
-  readonly budget: string | null;
-
   // the key store ID of the entry key sealed to the lock public key; null for an unlocked entry and
   // for a locked entry whose secret key is wrapped for each of its own passkeys
   readonly entry_key_id: string | null;

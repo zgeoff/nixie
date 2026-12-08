@@ -1,9 +1,10 @@
 import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
+import { allowedBySchema, purchaseOriginSchema } from './allowed-by-schema';
 
 // One purchase for each wallet.pay that clicks submit. Every amount sits in a plain field, which a
-// forget leaves, because the budget needs them. The item the assistant bought is the one erasable
-// field.
+// forget leaves, because the spending view needs them. The item the assistant bought is the one
+// erasable field.
 export const purchaseRecordedCodec = defineRecordCodec(
   'purchase.recorded',
   z.object({
@@ -18,11 +19,12 @@ export const purchaseRecordedCodec = defineRecordCodec(
     amountMicros: z.int(),
     currency: z.string(),
 
-    // micros of the page's currency: the total the guest read, or null when it found none
+    // micros of the page's currency: the total the guest read last, or null when it found none
     pageTotalMicros: z.int().nullable(),
 
-    // USD micros: the amount the budget counts
-    chargedMicros: z.int(),
+    // USD micros: the estimate of what the purchase charged, or null when the rate source had no
+    // rate
+    chargedMicros: z.int().nullable(),
 
     // the exchange rate and its date, null when the page is in USD
     rate: z.string().nullable(),
@@ -30,8 +32,20 @@ export const purchaseRecordedCodec = defineRecordCodec(
     // the site place the card was filled on
     merchant: z.string(),
 
-    // 'lift', or the ID of the approval that let the purchase through
-    approval: z.string(),
+    // when the purchase was submitted, in milliseconds since the epoch; a record without it is
+    // dated by its own time
+    submittedAt: z.int().exactOptional(),
+
+    // unconfirmed when nixie could not tell whether the money left; a record without it is paid
+    status: z.enum(['paid', 'unconfirmed']).exactOptional(),
+
+    // what let the purchase through. A record written before this field holds `approval`: `lift`,
+    // or the ID of the approval.
+    allowedBy: allowedBySchema.exactOptional(),
+    approval: z.string().exactOptional(),
+
+    // where the purchase came from; absent in a record written before the origin was kept
+    origin: purchaseOriginSchema.nullable().exactOptional(),
 
     // the card entry's fingerprint
     card: z.string(),

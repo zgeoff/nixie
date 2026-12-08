@@ -8,7 +8,6 @@ export interface CardSummary {
   readonly account: string;
   readonly label: string | null;
   readonly group: string;
-  readonly currency: string | null;
   readonly isForgotten: boolean;
 }
 
@@ -26,7 +25,6 @@ export async function readCardSummary(
     account,
     label: await readEntryLabel(log, account),
     group: facts.groupName,
-    currency: facts.currency,
     isForgotten: facts.state === 'forgotten',
   };
 }

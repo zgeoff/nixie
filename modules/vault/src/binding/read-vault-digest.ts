@@ -20,13 +20,10 @@ async function readCanonicalRequest(key: CryptoKey, request: VaultWriteRequest) 
         op: request.op,
         kind: fields.kind,
         label: await keyText(key, fields.label),
-        currency: fields.currency ?? null,
         number: await keyText(key, fields.secret.number),
         expiry: await keyText(key, fields.secret.expiry),
         code: await keyText(key, fields.secret.code),
-        frameOrigins: fields.frameOrigins ?? [],
         group: fields.group ?? null,
-        monthlyBudget: fields.monthlyBudget ?? null,
       };
     }
 
@@ -50,7 +47,6 @@ async function readCanonicalRequest(key: CryptoKey, request: VaultWriteRequest) 
       account: fields.account,
       group: fields.group ?? null,
       password: fields.secret === undefined ? null : await keyText(key, fields.secret.password),
-      monthlyBudget: fields.monthlyBudget ?? null,
     };
   }
 

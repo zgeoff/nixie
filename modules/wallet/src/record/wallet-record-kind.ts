@@ -2,7 +2,8 @@ export type WalletRecordKind =
   | 'wallet.budget_set'
   | 'purchase.submitting'
   | 'purchase.recorded'
-  | 'purchase.cancelled';
+  | 'purchase.cancelled'
+  | 'purchase.not_charged';
 
 export type WalletErasableRecordKind = 'purchase.recorded';
 

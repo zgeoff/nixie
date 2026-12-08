@@ -79,7 +79,9 @@ test('it denies a tool variant at the scope stage when its tool is not on the li
 test('it prefers the declaration in the snapshot to the one in code', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['read'] }),
-    inputs: { tools: new Map([['mail.send', buildTestDeclaration({ effects: ['spend'] })]]) },
+    inputs: {
+      tools: new Map([['mail.send', buildTestDeclaration({ effects: ['install_package'] })]]),
+    },
   });
 
   const decided = await ctx.decide(buildPolicyCall());
@@ -135,12 +137,12 @@ test('it denies at stage 3 with the rule sentence when a deny rule matches', asy
   });
 });
 
-test('it asks at stage 4 for a tool that spends, whatever the rules allow', async () => {
+test('it asks at stage 4 for a tool that installs a package, whatever the rules allow', async () => {
   const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['spend'], destinations: [] }),
+    declaration: buildTestDeclaration({ effects: ['install_package'], destinations: [] }),
     rules: [
-      buildRuleEntry('ask-spend', { outcome: 'ask', effects: ['spend'] }),
-      buildRuleEntry('allow-spend', { outcome: 'allow', effects: ['spend'] }),
+      buildRuleEntry('ask-install', { outcome: 'ask', effects: ['install_package'] }),
+      buildRuleEntry('allow-install', { outcome: 'allow', effects: ['install_package'] }),
     ],
   });
 
@@ -177,7 +179,7 @@ test('it reports the effects it judged, with the ones the call added, on an ask'
   expect(decided.effects).toStrictEqual(['write', 'policy_widen']);
 });
 
-test('it passes stage 4 for a purchase within the lift, and carries the lift', async () => {
+test('it allows a purchase with no ask when an allow rule matches it', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({
       effects: ['spend'],
@@ -189,7 +191,6 @@ test('it passes stage 4 for a purchase within the lift, and carries the lift', a
         outcome: 'allow',
         tools: ['shop.order'],
         destinations: ['orders@grocer.example'],
-        lift: { perAction: 20, budget: 'shopping-month' },
       }),
     ],
   });
@@ -200,122 +201,24 @@ test('it passes stage 4 for a purchase within the lift, and carries the lift', a
       toolList: ['shop.order'],
       args: { order: { total: 12.5 } },
       destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
-    }),
-  );
-
-  expect(decided.decision).toStrictEqual({
-    outcome: 'allow',
-    stage: 7,
-    rule: { id: 'allow-groceries', revision: 2, others: [] },
-    destinations: [
-      { value: 'orders@grocer.example', permission: { by: 'rule', ruleID: 'allow-groceries' } },
-    ],
-    snapshot: 'snapshot-1',
-    lift: { ruleID: 'allow-groceries', budgetID: 'shopping-month', amountMicros: 12_500_000 },
-  });
-});
-
-test('it asks at stage 4 for a covered purchase whose call cannot lift', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({
-      effects: ['spend'],
-      destinations: ['merchant'],
-      amount: 'order.total',
-    }),
-    rules: [
-      buildRuleEntry('allow-groceries', {
-        outcome: 'allow',
-        tools: ['shop.order'],
-        destinations: ['orders@grocer.example'],
-        lift: { perAction: 20, budget: 'shopping-month' },
-      }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'shop.order',
-      toolList: ['shop.order'],
-      args: { order: { total: 12.5 } },
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
-      canLift: false,
     }),
   );
 
   expect(decided.decision).toMatchObject({
-    outcome: 'ask',
-    stage: 4,
-    cause: 'always_ask',
+    outcome: 'allow',
+    stage: 7,
+    rule: { id: 'allow-groceries', revision: 2 },
   });
 });
 
-test('it asks at stage 4 for a purchase whose lift names another budget than the call allows', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({
-      effects: ['spend'],
-      destinations: ['merchant'],
-      amount: 'order.total',
-    }),
-    rules: [
-      buildRuleEntry('allow-groceries', {
-        outcome: 'allow',
-        tools: ['shop.order'],
-        destinations: ['orders@grocer.example'],
-        lift: { perAction: 20, budget: 'spruce-card' },
-      }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'shop.order',
-      toolList: ['shop.order'],
-      args: { order: { total: 8 } },
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
-      liftBudget: 'birch-card',
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4, cause: 'always_ask' });
-});
-
-test('it asks at stage 4 for a purchase over the cap of the lift', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({
-      effects: ['spend'],
-      destinations: ['merchant'],
-      amount: 'order.total',
-    }),
-    rules: [
-      buildRuleEntry('allow-groceries', {
-        outcome: 'allow',
-        tools: ['shop.order'],
-        destinations: ['orders@grocer.example'],
-        lift: { perAction: 20, budget: 'shopping-month' },
-      }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'shop.order',
-      toolList: ['shop.order'],
-      args: { order: { total: 20.01 } },
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4, cause: 'always_ask' });
-});
-
-test('it asks at stage 4 for a purchase whose amount the declaration does not name', async () => {
+test('it asks at stage 5 for a purchase whose destination no rule covers', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['spend'], destinations: ['merchant'] }),
     rules: [
       buildRuleEntry('allow-groceries', {
         outcome: 'allow',
         tools: ['shop.order'],
-        lift: { perAction: 20, budget: 'shopping-month' },
+        destinations: ['orders@grocer.example'],
       }),
     ],
   });
@@ -324,12 +227,53 @@ test('it asks at stage 4 for a purchase whose amount the declaration does not na
     buildPolicyCall({
       tool: 'shop.order',
       toolList: ['shop.order'],
-      args: { order: { total: 5 } },
+      destinations: [{ value: 'orders@other.example', replyTarget: false }],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 5, cause: 'outside_steering' });
+});
+
+test('it asks at stage 6 for a purchase that an ask rule matches', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['spend'], destinations: ['merchant'] }),
+    rules: [
+      buildRuleEntry('allow-groceries', {
+        outcome: 'allow',
+        tools: ['shop.order'],
+        destinations: ['orders@grocer.example'],
+      }),
+      buildRuleEntry('ask-orders', { outcome: 'ask', tools: ['shop.order'] }),
+    ],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      tool: 'shop.order',
+      toolList: ['shop.order'],
       destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
     }),
   );
 
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4 });
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 6 });
+});
+
+test('it asks at stage 4 for a purchase that a tool marks always asked, whatever the rules allow', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['spend'], destinations: ['merchant'] }),
+    rules: [buildRuleEntry('allow-groceries', { outcome: 'allow', tools: ['shop.order'] })],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      tool: 'shop.order',
+      toolList: ['shop.order'],
+      alwaysAsk: true,
+      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4, cause: 'always_ask' });
 });
 
 test('it asks at stage 4 for a spend call with another always-ask effect', async () => {
@@ -337,12 +281,29 @@ test('it asks at stage 4 for a spend call with another always-ask effect', async
     declaration: buildTestDeclaration({
       effects: ['spend', 'policy_widen'],
       destinations: ['merchant'],
-      amount: 'order.total',
     }),
+    rules: [buildRuleEntry('allow-groceries', { outcome: 'allow', tools: ['shop.order'] })],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      tool: 'shop.order',
+      toolList: ['shop.order'],
+      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4 });
+});
+
+test('it matches nothing for an allow rule that holds a lift', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['spend'], destinations: ['merchant'] }),
     rules: [
       buildRuleEntry('allow-groceries', {
         outcome: 'allow',
         tools: ['shop.order'],
+        destinations: ['orders@grocer.example'],
         lift: { perAction: 20, budget: 'shopping-month' },
       }),
     ],
@@ -352,36 +313,19 @@ test('it asks at stage 4 for a spend call with another always-ask effect', async
     buildPolicyCall({
       tool: 'shop.order',
       toolList: ['shop.order'],
-      args: { order: { total: 5 } },
       destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
     }),
   );
 
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4 });
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 5 });
 });
 
 test.each([
   { title: 'true', cel: 'args.order.total < 15', expected: { outcome: 'allow', stage: 7 } },
-  { title: 'false', cel: 'args.order.total > 15', expected: { outcome: 'ask', stage: 4 } },
-  {
-    title: 'an error',
-    cel: 'args.order.missing < 15',
-    expected: { outcome: 'ask', stage: 4 },
-    conditionErrors: [
-      {
-        ruleID: 'allow-groceries',
-        outcome: 'allow',
-        revision: 2,
-        code: 'no_such_key',
-        missing: 'missing',
-      },
-    ],
-  },
+  { title: 'false', cel: 'args.order.total > 15', expected: { outcome: 'ask', stage: 5 } },
 ] as const)(
-  'it lifts a purchase at stage 4 only when the condition of the lifting rule is $title',
+  'it allows a purchase only when the condition of the allow rule is $title',
   async (row) => {
-    const conditionErrors = 'conditionErrors' in row ? row.conditionErrors : undefined;
-
     const ctx = buildTestDecisionPoint({
       declaration: buildTestDeclaration({
         effects: ['spend'],
@@ -393,7 +337,6 @@ test.each([
           outcome: 'allow',
           tools: ['shop.order'],
           destinations: ['orders@grocer.example'],
-          lift: { perAction: 20, budget: 'shopping-month' },
           cel: row.cel,
           note: 'Small orders only.',
         }),
@@ -410,117 +353,8 @@ test.each([
     );
 
     expect(decided.decision).toMatchObject(row.expected);
-    expect(decided.decision.conditionErrors).toStrictEqual(conditionErrors);
   },
 );
-
-test('it asks at stage 4 when the lifting rule does not match the call', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({
-      effects: ['spend'],
-      destinations: ['merchant'],
-      amount: 'order.total',
-    }),
-    rules: [
-      buildRuleEntry('allow-refunds', {
-        outcome: 'allow',
-        tools: ['shop.refund'],
-        lift: { perAction: 20, budget: 'shopping-month' },
-      }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'shop.order',
-      toolList: ['shop.order'],
-      args: { order: { total: 5 } },
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4 });
-});
-
-test('it refuses a lifted purchase at stage 5 when a destination has no permission', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({
-      effects: ['spend'],
-      destinations: ['merchant'],
-      amount: 'order.total',
-    }),
-    rules: [
-      buildRuleEntry('allow-orders', {
-        outcome: 'allow',
-        tools: ['shop.order'],
-        lift: { perAction: 20, budget: 'shopping-month' },
-      }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'shop.order',
-      toolList: ['shop.order'],
-      args: { order: { total: 5 } },
-      destinations: [{ value: 'orders@stranger.example', replyTarget: false }],
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 5, cause: 'outside_steering' });
-});
-
-test('it keeps asking at stage 4 for a purchase when the allow rule holds no lift', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({
-      effects: ['spend'],
-      destinations: ['merchant'],
-      amount: 'order.total',
-    }),
-    rules: [buildRuleEntry('allow-groceries', { outcome: 'allow', tools: ['shop.order'] })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'shop.order',
-      toolList: ['shop.order'],
-      args: { order: { total: 5 } },
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4 });
-});
-
-test('it asks at stage 6 for a lifted purchase that an ask rule matches', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({
-      effects: ['spend'],
-      destinations: ['merchant'],
-      amount: 'order.total',
-    }),
-    rules: [
-      buildRuleEntry('allow-groceries', {
-        outcome: 'allow',
-        tools: ['shop.order'],
-        destinations: ['orders@grocer.example'],
-        lift: { perAction: 20, budget: 'shopping-month' },
-      }),
-      buildRuleEntry('ask-orders', { outcome: 'ask', tools: ['shop.order'] }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'shop.order',
-      toolList: ['shop.order'],
-      args: { order: { total: 5 } },
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 6 });
-});
 
 test.each(['policy_widen', 'budget_raise', 'install_package', 'account_origin'] as const)(
   'it asks at stage 4 for the effect %s',

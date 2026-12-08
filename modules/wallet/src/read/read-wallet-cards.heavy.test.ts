@@ -1,22 +1,17 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { chargeBudgetsInTransaction, readBudgetStatuses } from '@heynixie/budgets';
-import type { BudgetsContext } from '@heynixie/budgets';
-import { withWriteTransaction } from '@heynixie/log/records';
-import { featureBudgets } from '@heynixie/policy/budget';
+import { expect, test } from 'bun:test';
 import { startTestVault } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
-import { createCardBudgets } from '../budget/create-card-budgets';
-import { buildVaultCardHooks } from '../card/build-vault-card-hooks';
 import { walletRecordTopics } from '../record/wallet-record-topics';
-import { walletBudgetsProjection } from '../store/wallet-budgets-projection';
 import { walletPurchasesProjection } from '../store/wallet-purchases-projection';
+import { writePurchaseNotCharged } from '../store/write-purchase-not-charged';
 import { seedPurchase } from '../test-utils';
 import type { WalletTables } from '../types';
+import { readSpending } from './read-spending';
 import { readWalletCards } from './read-wallet-cards';
 
 async function setupTest() {
   const api = await startTestVault(undefined, {
-    projections: [walletBudgetsProjection, walletPurchasesProjection],
+    projections: [walletPurchasesProjection],
     recordTopics: [walletRecordTopics],
   });
 
@@ -26,29 +21,19 @@ async function setupTest() {
     definitions: api.context.definitions,
   };
 
-  const budgets = createCardBudgets(api.writer.db);
+  api.vault.bindCards(true);
 
-  featureBudgets.add('wallet', budgets.source);
-
-  onTestFinished(() => {
-    featureBudgets.clear();
-  });
-
-  api.vault.bindCards(buildVaultCardHooks(context, budgets.refresh));
-
-  const budgetsContext: BudgetsContext = { ...context, zone: 'UTC', builtIn: () => [] };
+  const month = new Date(api.writer.clock.now()).toISOString().slice(0, 7);
 
   return {
     api,
     context,
+    month,
     addCard: async () => {
       const added = await api.vault.addCard({
         label: 'travel card of the garden club',
-        currency: 'AUD',
         secret: { number: '4929111122223333', expiry: '12/31', code: '58173' },
-        frameOrigins: [],
         group: undefined,
-        monthlyBudget: undefined,
         guard: () => Promise.resolve(true),
       });
 
@@ -56,19 +41,11 @@ async function setupTest() {
 
       return added.account;
     },
-    charge: (budgetID: string, amountMicros: number) =>
-      withWriteTransaction(api.writer, (tx) =>
-        chargeBudgetsInTransaction(tx, budgetsContext, {
-          budgetIDs: [budgetID],
-          amountMicros,
-          for: { kind: 'action', id: 'action-1' },
-        }),
-      ),
     readCards: async () =>
       readWalletCards({
         entries: await api.vault.readEntries(),
-        statuses: await readBudgetStatuses(api.writer.db, budgetsContext),
         db: api.writer.db,
+        month,
       }),
     readFingerprint: async (account: string) => {
       const row = await api.writer.db
@@ -85,27 +62,68 @@ async function setupTest() {
   };
 }
 
-test('it shows what a lift spent and what the user approved on a card this month', async () => {
+test('it shows what nixie spent with a card this month, an unconfirmed purchase included', async () => {
   const ctx = await setupTest();
   const account = await ctx.addCard();
   const card = await ctx.readFingerprint(account);
 
-  await ctx.charge(`card-${account}`, 12_000_000);
-
-  await seedPurchase(ctx.context, { purchase: 'approved-1', approval: 'owner', card });
-  await seedPurchase(ctx.context, { purchase: 'lifted-1', approval: 'lift', card });
-  await seedPurchase(ctx.context, { purchase: 'other-1', approval: 'owner' });
+  await seedPurchase(ctx.context, { purchase: 'paid-1', card });
+  await seedPurchase(ctx.context, { purchase: 'unconfirmed-1', status: 'unconfirmed', card });
+  await seedPurchase(ctx.context, { purchase: 'other-1' });
 
   const cards = await ctx.readCards();
 
-  expect(cards.map((listed) => listed.month)).toStrictEqual([
-    {
-      liftBudget: '65.00 USD',
-      liftSpent: '12.00 USD',
-      left: '53.00 USD',
-      approvedSpent: '8.98 USD',
-    },
+  expect(cards.map((listed) => listed.spent)).toStrictEqual(['17.96']);
+});
+
+test('it leaves out a purchase that the user marked as never charged', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.addCard();
+  const card = await ctx.readFingerprint(account);
+
+  await seedPurchase(ctx.context, { purchase: 'unconfirmed-1', status: 'unconfirmed', card });
+  await writePurchaseNotCharged(ctx.context, 'unconfirmed-1');
+
+  const cards = await ctx.readCards();
+
+  expect(cards.map((listed) => listed.spent)).toStrictEqual(['0.00']);
+});
+
+test('it totals the purchases of cards the vault forgot in one row, with no card ID', async () => {
+  const ctx = await setupTest();
+
+  await seedPurchase(ctx.context, { purchase: 'gone-1', card: 'fingerprint-of-a-forgotten-card' });
+
+  const spending = await readSpending(ctx.api.writer.db, ctx.month, []);
+
+  expect(spending.cards).toStrictEqual([
+    { shortID: null, label: 'Forgotten cards', spent: '8.98' },
   ]);
+});
+
+test('it lists each merchant, highest first, and counts a purchase with no charge only as unpriced', async () => {
+  const ctx = await setupTest();
+
+  await seedPurchase(ctx.context, { purchase: 'a-1', chargedMicros: 5_000_000 });
+  await seedPurchase(ctx.context, { purchase: 'a-2', chargedMicros: 7_000_000 });
+  await seedPurchase(ctx.context, { purchase: 'a-3', chargedMicros: null });
+
+  const spending = await readSpending(ctx.api.writer.db, ctx.month, []);
+
+  expect([spending.merchants, spending.unpriced]).toStrictEqual([
+    [{ merchant: 'fonts.example.com', spent: '12.00', purchases: 2 }],
+    1,
+  ]);
+});
+
+test('it totals no purchase of another month', async () => {
+  const ctx = await setupTest();
+
+  await seedPurchase(ctx.context, { purchase: 'a-1' });
+
+  const spending = await readSpending(ctx.api.writer.db, '2020-01', []);
+
+  expect(spending.merchants).toStrictEqual([]);
 });
 
 test('it lists no card that the vault forgot', async () => {

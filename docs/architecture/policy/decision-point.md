@@ -27,18 +27,18 @@ asks only for a call that no earlier stage decided. Each call reads the rules in
 of the directory and the tool declarations from the one snapshot it runs under. For a tool that the
 snapshot holds no declaration for, the decision point reads the declaration in code.
 
-| Stage          | Decides when                                                                                                                                                                                                                          | Outcome |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| 1. Registry    | The tool has no declaration, or no effect once the call's prepare step has added its own                                                                                                                                              | Deny    |
-| 2. Scope       | The tool, or the connection the call uses, is missing from the caller's tool list                                                                                                                                                     | Deny    |
-| 3. Deny rules  | A deny rule matches, or a blocked place covers a destination                                                                                                                                                                          | Deny    |
-| 4. Always ask  | The tool spends with no lift that covers it, widens the policy, raises a budget, installs a package or adds an origin to a vault entry, or the call needs a fresh tap. A call whose prepare step sets `canLift` to false gets no lift | Ask     |
-| 5. Destination | A destination has no permission and no consent covers it                                                                                                                                                                              | Ask     |
-| 6. Ask rules   | An ask rule matches, or a deny rule's condition errors                                                                                                                                                                                | Ask     |
-| 7. Allow rules | Every destination's place allows the call, or a rule matches, and a call to a tool that requires a destination has one                                                                                                                | Allow   |
-| 8. Consent     | The user asked for the call in typed words, the checker agrees, and a call to a tool that requires a destination has one                                                                                                              | Allow   |
-|                | The call is a memory write, other than `memory.retopic`, that no earlier stage decided                                                                                                                                                | Gate    |
-| 9. No rule     | Nothing else decided                                                                                                                                                                                                                  | Ask     |
+| Stage          | Decides when                                                                                                                                                           | Outcome |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 1. Registry    | The tool has no declaration, or no effect once the call's prepare step has added its own                                                                               | Deny    |
+| 2. Scope       | The tool, or the connection the call uses, is missing from the caller's tool list                                                                                      | Deny    |
+| 3. Deny rules  | A deny rule matches, or a blocked place covers a destination                                                                                                           | Deny    |
+| 4. Always ask  | The tool widens the policy, raises a budget, installs a package or adds an origin to a vault entry, or the call needs a fresh tap, such as a purchase on a locked card | Ask     |
+| 5. Destination | A destination has no permission and no consent covers it                                                                                                               | Ask     |
+| 6. Ask rules   | An ask rule matches, or a deny rule's condition errors                                                                                                                 | Ask     |
+| 7. Allow rules | Every destination's place allows the call, or a rule matches, and a call to a tool that requires a destination has one                                                 | Allow   |
+| 8. Consent     | The user asked for the call in typed words, the checker agrees, and a call to a tool that requires a destination has one                                               | Allow   |
+|                | The call is a memory write, other than `memory.retopic`, that no earlier stage decided                                                                                 | Gate    |
+| 9. No rule     | Nothing else decided                                                                                                                                                   | Ask     |
 
 A call that declares `memory_write` skips the checker of stage 8 and the ask of stage 9: it gets the
 outcome `gate` at stage 8 (see [memory writes](#memory-writes)). `memory.retopic` declares
@@ -108,9 +108,8 @@ entry wins, so an exact key beats a wildcard one. Places the user marked as know
 `known`, and each address that is the user's (a connected Google account's own) is an entry at
 `self`.
 
-A blocked place denies the call at stage 3, even when a rule, a lift or the user's consent would
-allow it. At stage 5 each destination gets the first permission that holds, and the decision records
-it:
+A blocked place denies the call at stage 3, even when a rule or the user's consent would allow it.
+At stage 5 each destination gets the first permission that holds, and the decision records it:
 
 1. `place`: an entry covers the destination at `known`, `read`, `act` or `self`. An entry at `known`
    gives the destination its permission and nothing more. An entry at `read` also allows a call that
@@ -172,7 +171,9 @@ it has no destination.
   each. A typed domain, or the host of a typed URL, names its subdomains, so `example.org` names
   `api.example.org`. A typed public suffix, such as `github.io`, names that exact name only. The
   secret scan keeps its own rule: a URL it lets through is a whole URL that the user typed.
-- Stage 8 allows when the code check passes and the checker answers asserted.
+- Stage 8 allows when the code check passes and the checker answers asserted. A call that declares
+  the effect `spend` never gets consent, so a purchase needs a rule that allows it or the user's
+  answer on an approval card.
 - An ask at stage 5 or 9 where the code check passed and the checker did not agree carries the
   defect `direct_request` beside its cause. It is a defect to count, because the user asked and
   nixie asked again.
@@ -200,14 +201,13 @@ asks, and approving it marks the place as known.
 
 The cause line names the rule that decided the ask, and the call's effects or destination:
 
-| Cause              | The line says                                                                       |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| `ask_rule`         | the ask rule's ID and the call's effects, and that an ask rule outranks allow       |
-| `condition_error`  | the ID of the rule whose condition failed, and the call's effects                   |
-| `always_ask`       | the effect that always asks, and that no allow rule lifts it                        |
-| `outside_steering` | the destination that no place, task or allow rule covers                            |
-| `no_rule`          | that no allow rule matched, and the call's effects                                  |
-| a lift's budget    | that a lift allows the purchase but its budget stops it, and the budget's own words |
+| Cause              | The line says                                                                 |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `ask_rule`         | the ask rule's ID and the call's effects, and that an ask rule outranks allow |
+| `condition_error`  | the ID of the rule whose condition failed, and the call's effects             |
+| `always_ask`       | the effect that always asks, or the fresh tap that the call needs             |
+| `outside_steering` | the destination that no place, task or allow rule covers                      |
+| `no_rule`          | that no allow rule matched, and the call's effects                            |
 
 An ask rule that outranks a matching allow rule is named, because the strictest outcome wins: the
 model sees the ask rule's ID and never the allow rule's. A rule's ID is the user's own text and
@@ -241,7 +241,7 @@ input resolution or in its prepare step, has a record with no decision. The deci
 - the other rules of the deciding stage's verdict, which at stage 6 can hold a deny rule whose
   condition errored, and each condition that errored;
 - the permission that covered each destination, or none, in the order of the call's destinations;
-- the places that allowed the call at stage 7, and the lift that covered a spend;
+- the places that allowed the call at stage 7;
 - the consent code check, the checker's answer and the messages it read;
 - for a fault, whether the decision threw or timed out;
 - the inputs a replay needs, such as the tool list, the context, the connection scope, the sources
@@ -255,8 +255,8 @@ record's envelope carries the snapshot hash of the definitions in force, as
 
 `replayDecision` in `modules/policy` rebuilds a decision from its `tool_called` record and the
 snapshot the record names. The consent code check and the checker's answer come from the record, so
-a replay never calls the model. A `canLift` of false comes from the record too, so a replay sets
-aside the same lift. A record from before the full decision point holds no inputs and has no replay.
+a replay never calls the model. A record from before the full decision point holds no inputs and has
+no replay, and neither has a decision that a lift allowed, because no rule holds a lift now.
 
 ## Effects and declarations
 
@@ -287,7 +287,7 @@ amount or free text, and the source of content of each field of the tool's resul
 | `coding_start`       | Starts, joins or stops a coding session outside nixie, which nixie does not see call by call                        |
 | `device`             | Acts on a physical device. Rules can name it, and no tool declares it                                               |
 | `install_package`    | Downloads an npm package that a page in a device region can load                                                    |
-| `policy_widen`       | Adds or loosens an allow rule, removes a deny or ask rule, adds a lift, or raises a place's trust                   |
+| `policy_widen`       | Adds or loosens an allow rule, removes a deny or ask rule, or raises a place's trust                                |
 | `policy_narrow`      | Removes or tightens an allow rule, adds a deny or ask rule, or lowers a place's trust                               |
 | `budget_raise`       | Raises a budget. Rules can name it, and no tool declares it                                                         |
 | `budget_lower`       | Lowers a budget. Rules can name it, and no tool declares it                                                         |

@@ -11,7 +11,6 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
-    "@heynixie/budgets": "workspace:*",
     "@heynixie/clock": "workspace:*",
     "@heynixie/connectors": "workspace:*",
     "@heynixie/db": "workspace:*",

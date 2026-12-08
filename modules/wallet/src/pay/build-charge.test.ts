@@ -19,6 +19,14 @@ test('#buildCharge converts at the rate and adds the margin', () => {
   });
 });
 
+test('#buildCharge has no charge in dollars for another currency with no rate', () => {
+  expect(buildCharge('8.00', 'EUR', null, 0.03)).toStrictEqual({
+    amountMicros: 8_000_000,
+    chargedMicros: null,
+    rate: null,
+  });
+});
+
 test('#buildCharge rounds the converted amount up to a micro', () => {
   const charge = buildCharge('0.01', 'EUR', { rate: 1.0000001, date: '2026-12-04' }, 0);
 

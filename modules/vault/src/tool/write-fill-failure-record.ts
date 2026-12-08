@@ -55,7 +55,7 @@ async function readDump(run: AttemptRun): Promise<PageDump | null> {
   const called = await run.options.computer.computer.call({
     timeoutMs: dumpTimeoutMs,
     ...run.scans,
-    request: { op: 'inspect', tab: run.guestTab, kind: 'password', frameOrigins: [], isDump: true },
+    request: { op: 'inspect', tab: run.guestTab, kind: 'password', isDump: true },
   });
 
   const sorted = sortCallResult(called);

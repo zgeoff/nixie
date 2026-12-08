@@ -1,10 +1,7 @@
-import { readBudgetStatuses } from '@heynixie/budgets';
-import type { BudgetsContext } from '@heynixie/budgets';
 import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { formatAmount, formatUSD } from '../read/format-usd';
-import { readCardLifts } from '../read/read-card-lifts';
 import type { ListedPurchase } from '../read/read-purchase-page';
 import { readPurchasePage, readRepeatingPurchases } from '../read/read-purchase-page';
 import { readWalletCards } from '../read/read-wallet-cards';
@@ -14,7 +11,6 @@ import { walletToolNames } from './wallet-tool-names';
 
 export interface WalletReadOptions {
   readonly context: WalletContext;
-  readonly budgets: BudgetsContext;
 
   // the vault's entries with their labels opened
   readonly readEntries: () => Promise<Parameters<typeof readWalletCards>[0]['entries']>;
@@ -24,27 +20,24 @@ const defaultLimit = 20;
 
 const outputSchema = z.strictObject({
   cards: z.array(z.looseObject({})),
-  lifts: z.array(z.looseObject({})),
   purchases: z.array(z.looseObject({})),
   subscriptions: z.array(z.looseObject({})),
   next: z.string().nullable(),
 });
 
-// wallet.read: the cards with this month's budget figures, the lifts that name a card's budget,
-// the purchases, and the repeating purchases that no one cancelled. Each item the assistant bought
-// reads from its purchase record, so the call's own record keeps the result without the items.
+// wallet.read: the cards with what each spent this month, the purchases, and the repeating purchases
+// that no one cancelled. Each item the assistant bought reads from its purchase record, so the
+// call's own record keeps the result without the items.
 export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition {
   return defineTool({
     name: walletToolNames.read,
     description:
-      'Lists the payment cards in your vault with this month’s budget for each, the rules ' +
-      'that let you pay with a card without asking, the purchases you made with them and the ' +
-      'repeating purchases you have not cancelled. Use it to see which card to pay with and how ' +
-      'much room its budget has left. liftBudget is what the card’s budget allows in a month, ' +
-      'liftSpent what your purchases without asking have used, left what remains for them, and ' +
-      'approvedSpent what {{ owner.name }} approved on top. When next is not null, older ' +
-      'purchases are left. To mark a repeating purchase as cancelled after you cancelled it on ' +
-      'the merchant’s site, use wallet.cancel.',
+      'Lists the payment cards in your vault with what you spent with each this month, the ' +
+      'purchases you made with them and the repeating purchases you have not cancelled. Use it ' +
+      'to see which card to pay with and what you bought. spent is an estimate in dollars. A ' +
+      'purchase with status unconfirmed is one where nixie could not tell whether the money ' +
+      'left. When next is not null, older purchases are left. To mark a repeating purchase as ' +
+      'cancelled after you cancelled it on the merchant’s site, use wallet.cancel.',
     input: z.strictObject({
       limit: wholeNumber()
         .min(1)
@@ -66,9 +59,10 @@ export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition 
       const db = options.context.log.writer.db;
 
       const entries = await options.readEntries();
-      const statuses = await readBudgetStatuses(db, options.budgets);
-      const cards = await readWalletCards({ entries, statuses, db });
-      const lifts = await readCardLifts(db, entries, options.context.clock.now());
+
+      const month = new Date(options.context.clock.now()).toISOString().slice(0, 7);
+
+      const cards = await readWalletCards({ entries, db, month });
 
       const page = await readPurchasePage(options.context, {
         limit: input.limit ?? defaultLimit,
@@ -77,12 +71,6 @@ export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition 
 
       const repeating = await readRepeatingPurchases(options.context);
 
-      const liftsJSON = lifts.map((lift) => ({
-        card: lift.card,
-        merchants: [...lift.merchants],
-        perAction: formatUSD(Math.round(lift.perActionDollars * 1_000_000)),
-      }));
-
       const purchases = page.purchases.map((purchase) => toPurchaseJSON(purchase));
 
       const subscriptions = repeating.map((purchase) => ({
@@ -90,7 +78,7 @@ export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition 
         merchant: purchase.merchant,
         item: purchase.item,
         repeats: purchase.repeats,
-        charged: formatUSD(purchase.chargedMicros),
+        charged: purchase.chargedMicros === null ? null : formatUSD(purchase.chargedMicros),
       }));
 
       const cardsJSON = cards.map((card) => ({
@@ -98,21 +86,19 @@ export function buildWalletReadTool(options: WalletReadOptions): ToolDefinition 
         label: card.label,
         group: card.group,
         isLocked: card.isLocked,
-        month: { ...card.month },
+        spent: card.spent,
       }));
 
       return {
         status: 'ok',
         result: {
           cards: cardsJSON,
-          lifts: liftsJSON,
           purchases,
           subscriptions,
           next: page.next,
         },
         record: {
           cards: cardsJSON,
-          lifts: liftsJSON,
           purchases: purchases.map((purchase) => omitItem(purchase)),
           subscriptions: subscriptions.map((purchase) => omitItem(purchase)),
           next: page.next,
@@ -128,9 +114,10 @@ function toPurchaseJSON(purchase: ListedPurchase) {
     at: purchase.at,
     merchant: purchase.merchant,
     amount: formatAmount(purchase.amountMicros, purchase.currency),
-    charged: formatUSD(purchase.chargedMicros),
+    charged: purchase.chargedMicros === null ? null : formatUSD(purchase.chargedMicros),
+    status: purchase.status,
     item: purchase.item,
-    approval: purchase.approval,
+    allowedBy: purchase.allowedBy.kind,
     repeats: purchase.repeats,
   };
 }

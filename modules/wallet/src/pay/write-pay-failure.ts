@@ -6,7 +6,6 @@ import type { PayToolOptions } from './types';
 export interface PayFailure {
   readonly account: string;
   readonly guestTab: string;
-  readonly frameOrigins: readonly string[];
   readonly scans: ReturnType<typeof makeActionScans>;
 
   // the card's number and code, which the record and the dump leave out
@@ -63,7 +62,6 @@ async function readDump(options: PayToolOptions, failure: PayFailure): Promise<P
       op: 'inspect',
       tab: failure.guestTab,
       kind: 'card',
-      frameOrigins: [...failure.frameOrigins],
       isDump: true,
     },
   });

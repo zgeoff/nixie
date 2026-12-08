@@ -16,7 +16,6 @@ import { css } from '../styled-system/css';
 import type { VaultEntry } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { formatCardSecret } from './format-card-secret';
-import { VaultCardBudgetForm } from './vault-card-budget-form';
 
 const backupPollMs = 2000;
 
@@ -228,7 +227,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
         {isForgotten ? 'Forgotten' : `Group ${entry.group}`}
         {entry.isLocked ? ' · Locked' : ''}
         {entry.state === 'pending' ? ' · Pending, no sign-in yet' : ''}
-        {isCard ? describeCard(entry) : ` · ${entry.origins.join(', ')}`}
+        {isCard ? ' · Card' : ` · ${entry.origins.join(', ')}`}
         {entry.username === null ? '' : ` · ${entry.username}`}
       </span>
       {isForgotten ? null : (
@@ -335,7 +334,6 @@ function EntryRow(props: EntryRowProps): ReactNode {
           </button>
         </form>
       )}
-      {isCard && !isForgotten ? <VaultCardBudgetForm entry={entry} /> : null}
       {recoveryCode === null ? null : (
         <RecoveryCodeNotice
           code={recoveryCode}
@@ -353,12 +351,4 @@ function EntryRow(props: EntryRowProps): ReactNode {
       ) : null}
     </li>
   );
-}
-
-// A card shows its billing currency and its monthly budget, and never its number
-function describeCard(entry: VaultEntry): string {
-  const currency = entry.currency === null ? '' : ` · ${entry.currency}`;
-  const budget = entry.monthlyBudget === null ? '' : ` · Monthly budget ${entry.monthlyBudget} USD`;
-
-  return ` · Card${currency}${budget}`;
 }

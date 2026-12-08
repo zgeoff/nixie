@@ -46,12 +46,14 @@ const checkSchema = z
 
 export const definitionIDsSchema = z.array(z.string().min(1)).min(1);
 
+// A lift no longer lets a purchase through. A rule that an older release stored may still hold one,
+// and an allow rule that does matches nothing.
 const liftSchema = z
   .strictObject({
-    perAction: z.number().positive().describe('The most one call may cost, in dollars'),
-    budget: z.string().regex(budgetIDPattern).describe('The ID of a budget that counts spend'),
+    perAction: z.number().positive(),
+    budget: z.string().regex(budgetIDPattern),
   })
-  .describe('Lets a purchase through without asking, within one call cap and a budget');
+  .meta({ deprecated: true, description: 'A field that no longer takes effect' });
 
 export const ruleObjectSchema = z.strictObject({
   outcome: z
@@ -155,9 +157,5 @@ export const ruleBodySchema = ruleObjectSchema
   .refine((rule) => rule.mandate === undefined || rule.expires !== undefined, {
     message: 'a mandate rule needs expires',
     path: ['expires'],
-  })
-  .refine((rule) => rule.lift === undefined || rule.outcome === 'allow', {
-    message: 'a lift is valid only on an allow rule',
-    path: ['lift'],
   })
   .meta({ dependentRequired: { mandate: ['expires'] } });

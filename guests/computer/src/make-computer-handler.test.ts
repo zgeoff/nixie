@@ -57,6 +57,7 @@ test.each([
       request,
       () => Promise.resolve(),
       () => Promise.resolve(),
+      () => Promise.resolve(),
     );
 
     expect(ctx.asked).toStrictEqual([expected]);

@@ -564,6 +564,8 @@ test('it fails an action whose attempt a settler says never reached its provider
 
   actionSettlers.add('test', {
     probeNotReached: () => Promise.resolve(true),
+    probeUnconfirmed: () => Promise.resolve(false),
+    writeUnconfirmed: () => Promise.resolve(),
     probeRetryRefused: () => Promise.resolve(false),
     writeAnswered: () => Promise.resolve(),
   });

@@ -3,7 +3,6 @@ import { writeActionProposal } from '@heynixie/policy/action';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
-import { creditFailedActions } from './credit-failed-actions';
 import type { Attempt } from './leased-records';
 import { buildOutcomeRecord } from './leased-records';
 import type { AttemptStep } from './pick-attempt-step';
@@ -32,8 +31,6 @@ export async function writeRefusalInTransaction(
     ];
 
     const written = await writeRecordsInTransaction(tx, context.log, records);
-
-    await creditFailedActions(tx, context.budgets, records);
 
     return written.map((record) => record.sequence);
   }

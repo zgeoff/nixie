@@ -1,14 +1,20 @@
 import type { ActionsTables } from '@heynixie/actions';
+import { readRecords } from '@heynixie/log/records';
+import type { AllowedBy, PurchaseOrigin } from '../record/allowed-by-schema';
 import type { WalletContext } from '../types';
 
 export interface PayAction {
   readonly taskID: string;
 
-  // 'lift' for an action that a rule's lift passed, or the ID of the approval that let it through;
-  // an approved action takes the ID of the proposal that was approved
-  readonly approval: string;
+  // the rule that allowed the call, or the approval that let it through
+  readonly allowedBy: AllowedBy;
+
+  // where the call came from: the conversation, or a task
+  readonly origin: PurchaseOrigin;
 }
 
+// The action's task, and what let the call through, read from the decision that the queue stored.
+// An approved action takes the ID of the proposal that was approved.
 export async function readPayAction(
   context: WalletContext,
   actionID: string,
@@ -16,11 +22,55 @@ export async function readPayAction(
   const row = await context.log.writer.db
     .$extendTables<ActionsTables>()
     .selectFrom('actions')
-    .select(['task_id', 'is_approved'])
+    .select(['task_id', 'is_approved', 'queued_sequence'])
     .where('action_id', '=', actionID)
     .executeTakeFirst();
 
-  return row === undefined
-    ? null
-    : { taskID: row.task_id, approval: row.is_approved === 1 ? actionID : 'lift' };
+  if (row === undefined) {
+    return null;
+  }
+
+  const [queued] = await readRecords(context.log, {
+    afterSequence: row.queued_sequence - 1,
+    limit: 1,
+  });
+
+  const decision = queued?.record.decision;
+
+  return {
+    taskID: row.task_id,
+    allowedBy: pickAllowedBy(decision, { isApproved: row.is_approved === 1, actionID }),
+    origin:
+      decision?.inputs?.context === 'conversation'
+        ? { kind: 'conversation' }
+        : { kind: 'task', task: row.task_id },
+  };
+}
+
+interface AllowFacts {
+  readonly isApproved: boolean;
+  readonly actionID: string;
+}
+
+function pickAllowedBy(
+  decision:
+    | {
+        readonly rule: { readonly id: string; readonly revision: number } | null;
+        readonly lift?: unknown;
+      }
+    | null
+    | undefined,
+  facts: AllowFacts,
+): AllowedBy {
+  if (facts.isApproved) {
+    return { kind: 'approval', approval: facts.actionID };
+  }
+
+  if (decision?.lift !== undefined) {
+    return { kind: 'lift' };
+  }
+
+  return decision?.rule === null || decision?.rule === undefined
+    ? { kind: 'rule', rule: '', revision: 0 }
+    : { kind: 'rule', rule: decision.rule.id, revision: decision.rule.revision };
 }

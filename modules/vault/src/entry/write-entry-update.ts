@@ -1,7 +1,5 @@
 import type { WriteGuard } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import { toCardBudgetID } from '../card/to-card-budget-id';
-import type { VaultCardHooks } from '../card/types';
 import { buildSecretContext } from '../lock/build-secret-context';
 import { encryptText } from '../lock/encrypt-text';
 import type { EntryKeyOpening, KeyAnswer } from '../lock/open-entry-key';
@@ -24,9 +22,6 @@ export interface EntryUpdateRequest {
   readonly group: string | undefined;
   readonly password: string | undefined;
 
-  // a card's new monthly limit in USD micros, with the hooks that record it; only a card takes one
-  readonly monthlyBudget?: { readonly micros: number; readonly hooks: VaultCardHooks };
-
   // what the call brings to open a locked entry's key; read only for a new secret on an entry that
   // is locked
   readonly keyAnswer?: KeyAnswer;
@@ -43,7 +38,7 @@ export type EntryUpdateResult =
   | { readonly kind: 'forgotten' }
   | { readonly kind: 'unknown_group' }
 
-  // a password on a card, or a monthly budget on a password entry
+  // a password on a card
   | { readonly kind: 'wrong_kind' }
   | { readonly kind: 'no_prf' }
   | { readonly kind: 'prf_mismatch' }
@@ -213,10 +208,6 @@ function commitUpdate(
       return { kind: 'forgotten' };
     }
 
-    if (request.monthlyBudget !== undefined && entry.kind !== 'card') {
-      return { kind: 'wrong_kind' };
-    }
-
     if (secretKeyID !== null && isSealedStale(entry, newSecret.expectedKeyID)) {
       return { kind: 'changed' };
     }
@@ -265,14 +256,6 @@ function commitUpdate(
 
     if (inputs.length > 0) {
       await writeRecordsInTransaction(tx, context.log, inputs);
-    }
-
-    if (request.monthlyBudget !== undefined) {
-      await request.monthlyBudget.hooks.writeBudgetSet(tx, {
-        account: entry.account,
-        budgetID: toCardBudgetID(entry.account),
-        limitMicros: request.monthlyBudget.micros,
-      });
     }
 
     return { kind: 'done', oldKeyID: entry.secret_key_id };

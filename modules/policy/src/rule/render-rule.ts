@@ -37,12 +37,7 @@ export function renderRule(rule: Rule, groupNames?: RuleGroupNames): string {
   const until = rule.expires === undefined ? '' : `, until ${rule.expires}`;
   const cel = rule.cel === undefined ? '' : ', when its condition holds';
 
-  const lift =
-    rule.lift === undefined
-      ? ''
-      : `, with no ask for a purchase of up to $${rule.lift.perAction} each within the budget ${renderCode(rule.lift.budget)}`;
-
-  return `${lead} ${subject}${when}${until}${lift}${cel}.`;
+  return `${lead} ${subject}${when}${until}${cel}.`;
 }
 
 function joinOr(items: readonly string[]): string {
