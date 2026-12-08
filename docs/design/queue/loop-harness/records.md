@@ -35,7 +35,8 @@ flowchart TD
 
 ## What each kind adds and what it copies
 
-3 of the 5 kinds hold text, and each copies some text that another record holds. The copy is needed
+3 of the 5 kinds hold text that a model read, and each of the 3 copies some text that another record
+holds. A fourth, `model.request_ended`, holds only the detail of a failure. The copy is needed
 because no record holds the text as the model read it.
 
 | Kind                       | Holds that no other record holds                                                                                                               | Copies                                               |
@@ -249,11 +250,12 @@ Tool calls:
 
 Strings the guest sends:
 
-- A record's payload holds no string that a guest wrote. A call's ID, its name and its input, and
-  the detail of a failure, sit in erasable fields only.
+- A record's payload holds no string that a guest wrote. A call's ID, its name as the model gave it
+  and its input, and the detail of a failure, sit in erasable fields only.
 - On this harness `tool_called` holds null for `toolUseID`, and the call key links the call to its
   message.
-- When a call names no tool in the transcript's tool list, `tool_called` holds `unknown` for `tool`.
+- The `tool` of a `tool_called` is the host's own name for the tool, from the transcript's tool
+  list. When a call names no tool in that list, `tool_called` holds `unknown` for `tool`.
 - The host checks each enum and each number of a frame against its schema before it stores one.
 
 Forgetting and expiry:

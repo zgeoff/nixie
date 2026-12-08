@@ -64,7 +64,8 @@ interface LoopTurnProfile {
 ```
 
 ```ts
-// guests/loop. Adapters: one per row of the table in Constraints, and a scripted model for tests.
+// guests/loop. Adapters: one per row of the table in Constraints, 4 in all, and a scripted model
+// for tests.
 interface ModelAdapter {
   request(input: FrameInput, profile: LoopTurnProfile, signal: AbortSignal): Promise<ModelAnswer>;
 }
@@ -137,7 +138,8 @@ Credentials:
 
 - The guest holds a stand-in and never a model credential. The credential broker sets the real value
   in the header that the profile's harness record names, whatever the stand-in holds, as it does for
-  each harness today.
+  each harness today. The models module builds that record for each profile, so the header follows
+  the profile's credential.
 - For an API key, the stand-in is the wire library's `brokerPlaceholder`.
 - For a Claude plan login, the stand-in is `brokerPlaceholder` after the prefix that the provider
   package reads as the mark of a plan token. The package then sends the plan's request shape with a
@@ -169,8 +171,8 @@ Selecting the harness:
 - The harness record names the guest `loop`, its entry file and its image key. The guest's image
   holds Bun, the guest and the provider package, and no agent CLI.
 - The harness record's `toolUseMetaKey` and `toolCallWaitMs` are null and `rewritesRequests` is
-  false. Its `secretHeader` is `x-api-key` for an Anthropic API key and `bearer` otherwise, and its
-  `contextWindow` is the profile's.
+  false. Its `secretHeader` is `x-api-key` for a profile on an Anthropic API key and `bearer` for
+  every other profile, and its `contextWindow` is the profile's.
 - A tool that keys its rows by session, such as the web fetch links, takes the sequence of the
   transcript's opening record as the session key.
 - The provider package is `@earendil-works/pi-ai`, pinned in the workspace catalog. Both spikes ran
@@ -187,7 +189,7 @@ Selecting the harness:
   guest that keeps the rest was the other option, and it saves bytes on a channel inside one
   machine.
 - **The guest holds no loop, so the provider package's loop package has no use here.** The host
-  decides each next request, as the owner decided.
+  decides each next request.
 - **The gateway gains 2 refusals, and no check of the body against the host's input.** A stored copy
   at the provider sits outside a forget, and 2 requests of one sandbox at once pass one spend check,
   and you would notice neither. Each refusal is one rule on a path the gateway already checks.
@@ -224,7 +226,7 @@ Selecting the harness:
 
 ## Out of scope
 
-- A provider that the 3 adapters do not reach. A new provider is a new adapter and a new `api`
+- A provider that the 4 adapters do not reach. A new provider is a new adapter and a new `api`
   value.
 - The web socket transport of the plan provider. Every request goes over plain HTTP.
 - Structured output, which the `checker` role needs.

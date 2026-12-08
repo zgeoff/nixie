@@ -4,10 +4,11 @@
 - **Work item:** [the design of the thin-loop harness](https://linear.app/zgeoff/issue/GEO-2978)
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
-A task step on this harness is one answered model request and the tool calls of its answer. The step
-stores each record as it happens, under its lease, and its commit only marks the round as finished.
-A step that starts after a kill reads the thread and goes on from the last stored record, before it
-starts any guest.
+A task step on this harness sends at most one model request that gets an answer, and runs the tool
+calls of that answer. The step stores each record as it happens, under its lease. Its commit stores
+no part of the round: it moves the read cursor, and it ends the turn when the turn is over. A step
+that starts after a kill reads the thread and goes on from the last stored record, before it starts
+any guest.
 
 ## Shape
 
@@ -151,8 +152,9 @@ After a kill of the guest or the host:
   | an open proposal holds the intent's action hash                 | the ask that names the proposal, as a repeated ask gets today                                         |
   | neither, or the intent holds no action hash                     | an error: "This call was interrupted, and nixie does not know whether it ran. Check before you call." |
 
-- A call that finished before the host stored its result therefore never runs again on nixie's word.
-  The model reads that the outcome is unknown, and decides whether to call again.
+- nixie therefore never runs a call again by its own choice. A call that finished before the host
+  stored its result reads to the model as outcome unknown, and the model decides whether to call
+  again.
 - For `needs_request` with an open request, the step stores `model.request_ended` with the outcome
   `interrupted` and an estimate of its usage, then goes on to a new request. It does so whichever
   step, holder and lease generation started the request, so a reclaimed step never waits on a
@@ -200,8 +202,9 @@ Request limits and the spend count:
 Retries, held by the host:
 
 - The guest retries nothing. A request that the model API fails gives `model.request_ended` with the
-  outcome `failed`, and the step throws a step error. The step error's retry time is the only retry
-  clock, and it survives a restart.
+  outcome `failed`, and the step throws a step error. The one exception is the error `overflow`,
+  which the step answers with a compaction, as the overflow rules say. The step error's retry time
+  is the only retry clock, and it survives a restart.
 - The step error waits its own delay, whatever retry time the model API names.
 - A refused credential, a quota, a billing or account refusal and a missing model wait for you, as
   [a call the model API refuses](../../../architecture/core/conversation-turns.md#a-call-the-model-api-refuses)
@@ -244,11 +247,11 @@ Compaction and overflow:
 
 ## Designer's calls and assumptions
 
-- **A task step is one request and its round.** The claim, the step key, the read cursor, the step
-  error, the retry delay and the restart sweep then cover each round with no new machinery, and a
-  message that arrives mid-turn reaches the model at the next round. One task step per turn, with a
-  commit of its own for each round, was the other option. It needed a second step key and a second
-  retry clock inside the first.
+- **A task step is at most one answered request and its round.** The claim, the step key, the read
+  cursor, the step error, the retry delay and the restart sweep then cover each round with no new
+  machinery, and a message that arrives mid-turn reaches the model at the next round. One task step
+  per turn, with a commit of its own for each round, was the other option. It needed a second step
+  key and a second retry clock inside the first.
 - **A call reaches the tools in process.** The host holds the answer, so it calls the tool call
   steps itself, and the guest needs no tool route and no step token. A guest that calls the tool
   endpoint, as today, would store the intent after a frame crossed back.

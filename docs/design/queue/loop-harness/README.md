@@ -7,8 +7,8 @@
 nixie gets a third model harness, built beside the Agent SDK harness and the Codex harness. Its
 guest makes one model request at a time and keeps nothing, and the host builds every request from
 records in the event log. A turn that a crash cuts therefore goes on from its last stored record,
-and no tool call that finished runs again. `loop` is the working name of the harness in these docs,
-until the owner names it.
+and no tool call whose result is stored runs again. `loop` is the working name of the harness in
+these docs, until the owner names it.
 
 ## Shape
 
@@ -37,9 +37,11 @@ flowchart LR
 - A **request** is one call of the model API.
 - A **round** is the tool calls of one assistant message, each with its result.
 - A **step** is a task step, as [tasks](../../../architecture/core/tasks.md#steps) describes. On
-  this harness a step is one answered request and its round.
-- A **turn** is the steps from the first unread inbox record to the first assistant message that
-  calls no tool.
+  this harness a step sends at most one request that a model answers, and finishes that answer's
+  round. A step that starts after a kill sometimes only finishes an open round and sends nothing.
+- A **turn** is the steps from the first unread inbox record to the step that writes
+  `model.turn_ended`. That step holds an assistant message that calls no tool, a tool result that
+  ends the turn, the request limit, or a stop of the task.
 - The **transcript** of a thread is its transcript records from the newest opening record on.
 
 ## Readiness
@@ -56,8 +58,7 @@ builds the records and runs the kill points on a step per round.
 
 ## Constraints
 
-The harness calls the core as it stands, with these 6 changes, and the log exports the chunked key
-delete that its erasure runner holds. Each one's rule is in the part named.
+The harness calls the core as it stands, with these 8 changes. Each one's rule is in the part named.
 
 | Part of the core       | What changes, and why                                                                           | Rule in                           |
 | ---------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------- |
@@ -67,6 +68,8 @@ delete that its erasure runner holds. Each one's rule is in the part named.
 | the ended-task sweep   | it removes the task's transcript keys, so a later forget finds no copy on an ended task         | [records](records.md#constraints) |
 | the spend count        | it counts each request when the request ends, because a failed turn writes no sum               | [steps](steps.md#constraints)     |
 | the model gateway      | 2 refusals on a route of this harness, for a stored copy and for 2 requests at once             | [the guest](guest.md#constraints) |
+| the harness record     | it gains `roles`, which the config's load and a task's start check for this harness             | [the guest](guest.md#constraints) |
+| the log                | it exports the chunked key delete of its erasure runner, so one checkpoint covers a transcript  | [records](records.md#constraints) |
 
 The harness adds no table, no column and no migration.
 
@@ -76,9 +79,8 @@ The harness adds no table, no column and no migration.
   should not know which model answers. nixie runs 3 harnesses until the swap, and the swap waits for
   the [design of workers on this harness](https://linear.app/zgeoff/issue/GEO-2980).
   [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
-- **The harness is a thin loop, and the event log is its only transcript.** The other option, a
-  durable agent library with a file of its own, left a second store that a lease, a forget and a
-  restore each had to reach.
+- **The harness is a thin loop, and the event log is its only transcript.** A lease, a forget and a
+  restore then each reach one store.
   [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 - **The host keeps the transcript and decides when to ask again, and the guest only talks to the
   provider.** The guest then has nothing to lose in a crash, and the host needs no copy of what the
@@ -87,8 +89,9 @@ The harness adds no table, no column and no migration.
   quickest way to a working harness, because nothing built today has to keep working on it.
 - **The harness reads no session of an older harness.** A thread that moves to it opens a new
   transcript from the log, as a rebuilt session does today.
-- **A cut turn resumes, and a finished tool call never runs again.** A stored result is the proof
-  that a call finished.
+- **A cut turn resumes, and a tool call whose result is stored never runs again.** A stored result
+  is the proof that a call finished. A call that finished with no stored result reads to the model
+  as outcome unknown.
 - **Both plan logins reach their provider through the provider package.** The guest holds a
   stand-in, and the real login stays with the credential broker or the model gateway.
 
@@ -102,8 +105,7 @@ The harness adds no table, no column and no migration.
 - The `checker` and `call` roles. The harness serves the conversation and tasks first.
 - Text that streams to the client while a request runs. The client gets each reply when its message
   is stored, as today.
-- A change to the decision point, leases, the restart sweep or the erasure runner. The harness calls
-  each as it stands.
+- A change to the decision point, leases or the restart sweep. The harness calls each as it stands.
 
 ## Open questions
 
