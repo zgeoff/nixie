@@ -61,11 +61,8 @@ Expect 3 requests for each row, with the cache-read tokens of each. The `openai`
 gateway with a ChatGPT plan route on `127.0.0.1:18789`. Set one up with the
 [plan login runbook](../../docs/runbooks/chatgpt-plan-login.md).
 
-## Results
+## Results and what is untested
 
-Find every table and the answer to each question of the issue in the [results](results.md).
-
-## Untested
-
-No sandbox ran, and no scripted kill-point row called a live model. See the
+Find every table and the answer to each question of the issue in the [results](results.md). No
+sandbox ran, and no scripted kill-point row called a live model. See the
 [untested list](results.md#untested) for the rest.
