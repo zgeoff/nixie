@@ -18,21 +18,37 @@ export interface NixieLinkOptions {
   readonly fetch?: LinkFetch;
 }
 
+const baseURLKey = Symbol('the base URL of one call');
+
 export function buildRPCLink(options: NixieLinkOptions): RPCLink<ClientContext> {
   const baseURL = options.baseURL;
   const readBaseURL = typeof baseURL === 'string' ? () => baseURL : baseURL;
   const sendRequest = makeLinkFetch(options.fetch);
 
+  // The link reads the origin and the path apart. Read the base URL once per call, so both come
+  // from one value even when the callback answers another one later.
+  const readCallTarget = (context: ClientContext) => {
+    const pinned: unknown = context[baseURLKey];
+    const callBaseURL = typeof pinned === 'string' ? pinned : readBaseURL();
+
+    return buildLinkTarget(callBaseURL);
+  };
+
   return new RPCLink({
-    origin: () => buildLinkTarget(readBaseURL()).origin,
-    url: () => buildLinkTarget(readBaseURL()).url,
+    origin: (call) => readCallTarget(call.context).origin,
+    url: (call) => readCallTarget(call.context).url,
     headers: options.headers ?? {},
-    interceptors: [nameRefusals],
+    interceptors: [pinBaseURL(readBaseURL), nameRefusals],
     fetch: sendRequest,
   });
 }
 
 type LinkInterceptor = NonNullable<LinkOptions['interceptors']>[number];
+
+function pinBaseURL(readBaseURL: () => string): LinkInterceptor {
+  return (call) =>
+    call.next({ ...call, context: { ...call.context, [baseURLKey]: readBaseURL() } });
+}
 
 async function nameRefusals(
   call: Parameters<LinkInterceptor>[0],

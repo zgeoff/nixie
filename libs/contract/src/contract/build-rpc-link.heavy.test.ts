@@ -76,6 +76,25 @@ test('it reads the base URL again for each call', async () => {
   ]);
 });
 
+test('it takes the origin and the path of a call from one read of the base URL', async () => {
+  const ctx = setupTest();
+  const other = Bun.serve({ port: 0, fetch: () => Response.json({ json: { sessions: [] } }) });
+
+  onTestFinished(() => other.stop(true));
+
+  const reads = [`${ctx.origin}/first`, `${other.url.origin}/second`];
+
+  const client = createORPCClient<ContractClient>(
+    buildRPCLink({ baseURL: () => reads.shift() ?? `${other.url.origin}/third` }),
+  );
+
+  await client.sessions.list();
+
+  expect(ctx.seen.map((request) => request.url)).toStrictEqual([
+    `${ctx.origin}/first/rpc/sessions/list`,
+  ]);
+});
+
 test.each([301, 302, 303, 307, 308])(
   'it rejects a %d redirect and sends the token to no other host',
   async (status) => {
