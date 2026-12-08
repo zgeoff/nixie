@@ -11,10 +11,6 @@ small entry file that re-exports only that area. A package that is truly one are
 `libs/retry`, keeps `.`. A package that offers several areas has no `.`, so an import names the area
 it uses. Every package that offers several areas is split this way.
 
-The verify registry maps each feature to the files of its owners, in
-`verify/src/verify/build-feature-files.ts`, and core code runs the smoke journeys. A change to a
-package's entry file flags the features that own the files it re-exports.
-
 The [code layout](../architecture/code-layout.md#packages) holds the current rules.
 
 ## Why
@@ -27,7 +23,7 @@ The [code layout](../architecture/code-layout.md#packages) holds the current rul
 
 | Option                                     | Why not                                                                                                               |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| One `src/index.ts` per package, as before  | Every importer reaches every file, so verify flags every feature for every change.                                    |
+| One `src/index.ts` per package, as before  | Every importer reaches every file, so no import shows which area of the package it uses.                              |
 | An import of the internal file by its path | `turbo boundaries` refuses a relative path into another package, and the `exports` map would need a subpath per file. |
 | A subpath per file                         | The map would mirror the folder tree, and no area would be a considered boundary.                                     |
 
