@@ -131,8 +131,8 @@ command runs on the registry's first target.
 
 <!-- repo: targets -->
 
-Push a fix to reach `preview`, and run `attach` again where a step says `up --restart`. A push never
-reaches `prod`.
+Push a fix to reach `preview`, and run `attach --restart` where a step says `up --restart`. A push
+never reaches `prod`.
 
 | Target    | Start with                                                  | Access     | Notes                                                               |
 | --------- | ----------------------------------------------------------- | ---------- | ------------------------------------------------------------------- |

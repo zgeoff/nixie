@@ -27,24 +27,30 @@ action's ID in its `Message-ID`.
 ## How to drive it
 
 Connect the fake Google account first. Its inbox holds a mail from `reports@example.org` about "Q3
-numbers". Queue a reply that answers it, send a message as the `chat` map says, then queue the turn
-after the approval:
+numbers". Read the mails the fake Gmail already sent, in `data.sent`. Queue a reply that answers the
+mail, send a message as the `chat` map says, wait for the card, then queue the turn after the
+approval:
 
 ```wringer
+bun verify gmail sent
 bun verify action script-reply --text 'The reply waits for your approval.' --gmail-reply '{"query":"numbers","text":"Thanks, I will look at the sheet.","html":"<p>Thanks, I will look at the sheet.</p>"}'
 bun verify proposals --tool gmail.reply --waiting pending --wait-ms 10000
 bun verify action script-reply --text 'The reply is sent.'
 bun verify browser goto /proposals
 ```
 
-Expand the entry by its ref, press "Edit", change the text, press "Send reply", and read the last
-mail the fake Gmail sent:
+Run `bun verify gmail sent --count <n>`, with n the number of mails the first read listed: a held
+reply sends nothing. Expand the entry by its ref, press "Edit", change the text, and press "Send
+reply":
 
 ```wringer
 bun verify browser type --role textbox --name 'Text' --value 'Thanks, I read the sheet and it is fine.'
 bun verify browser click --role button --name 'Send reply'
-bun verify gmail sent --to reports@example.org --subject 'Re: Q3 numbers' --text 'Thanks, I read the sheet and it is fine.' --html without
 ```
+
+Run
+`bun verify gmail sent --count <n+1> --to reports@example.org --subject 'Re: Q3 numbers' --text 'Thanks, I read the sheet and it is fine.' --html without`:
+one mail went out, with your text and no HTML part.
 
 For a wake, queue `--gmail-watch '{"from":"@library.example.org"}'` and send a message. Queue the
 reply for the turn that the approval starts, and approve the routine proposal with "Approve all
@@ -66,5 +72,7 @@ bun verify model received --text 'Your sign-in code'
   connection, so the first poll sets its cursor, and again after each delivery.
 - A sent reply sets a wake rule on its own thread, so `wake_rules` holds a row with a `thread` match
   beside the one you set.
-- `gmail sent` lists every mail since the run started, and checks the flags against the last one.
+- `gmail sent` lists every mail since the run started, and checks `--to`, `--subject`, `--text` and
+  `--html` against the last one. Pass `--count` from a read taken before the message, so a mail sent
+  before the approval, or no new mail, fails the check.
 - Queue a reply before each approval: the approval starts a turn, which takes the next queued reply.
