@@ -31,7 +31,7 @@ export function WalletPage(): ReactNode {
       </p>
       <section aria-labelledby="wallet-spending-heading">
         <h2 id="wallet-spending-heading" className={heading}>
-          Spent in
+          Spent in{' '}
           <input
             aria-label="Month"
             onChange={(event) => {

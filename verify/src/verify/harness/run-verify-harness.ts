@@ -46,6 +46,7 @@ import { sendSpendProbe } from './send-spend-probe';
 import { serveControl } from './serve-control';
 import { startAPIRelay } from './start-api-relay';
 import { startFakeRateSite } from './start-fake-rate-site';
+import { startHarnessCheckout } from './start-harness-checkout';
 import { startHarnessSite } from './start-harness-site';
 import { trustSite } from './trust-site';
 import { writeRecordLines } from './write-record-lines';
@@ -322,6 +323,10 @@ export async function runVerifyHarness(): Promise<void> {
 
   stack.defer(() => site.stop(true));
 
+  const checkout = startHarnessCheckout();
+
+  stack.defer(checkout.stop);
+
   const callState: CallState = { callID: null, gate: null };
 
   const control = serveControl({
@@ -343,6 +348,7 @@ export async function runVerifyHarness(): Promise<void> {
       model: nixie.model,
       request: (operation, args) => server.request(operation, args),
       siteURL: `http://pages.test:${String(site.port)}/`,
+      checkoutURL: `https://shop.test:${String(checkout.port)}/`,
     }),
     showOnDevice: (show) => runDeviceShow(api.client, nixie.model, show),
     listenToAudio: (listen) => Promise.resolve(runListenToAudio(nixie.model, listen)),
