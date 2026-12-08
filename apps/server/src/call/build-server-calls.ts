@@ -13,6 +13,7 @@ import type { TaskMessaging, TaskState, TasksContext, TasksTables } from '@heyni
 import {
   conversationTaskID,
   writeTaskControl,
+  writeTaskControlInTransaction,
   writeTaskMessageInTransaction,
 } from '@heynixie/tasks/task';
 import type { InForce } from '../types';
@@ -58,6 +59,9 @@ export function buildServerCalls(options: ServerCallsOptions): CallsContext {
       await writeTaskControl(options.tasks, { taskID, control: 'interrupt' });
     },
     writeStrandedReport: (tx, call) => writeStrandedReport(tx, options, call),
+    closeTask: async (tx, taskID) => {
+      await writeTaskControlInTransaction(tx, options.tasks, { taskID, control: 'close' });
+    },
     runtime: buildCallRuntime(),
     sessions: new Map(),
     openings: new Set(),

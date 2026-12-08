@@ -3,6 +3,7 @@ import type { APIContext } from '@heynixie/api';
 import { runActionProposalAnswer, runMandateProposalAnswer } from '@heynixie/api';
 import type { CallsContext } from '@heynixie/calls';
 import { connectCall, startCall } from '@heynixie/calls';
+import { seedRingingCall } from '@heynixie/calls/test-utils';
 import { readDevicePackages } from '@heynixie/devices';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { MemoryMailHost } from '@heynixie/mail/memory-host';
@@ -345,6 +346,14 @@ function registerCallOperations(link: HarnessLink, calls: CallsContext | undefin
     );
 
     return started.callID;
+  });
+
+  link.registerOperation('ringHarnessCall', schemas.ringHarnessCall, async () => {
+    invariant(calls !== undefined, 'the test build holds no calls');
+
+    const ringing = await seedRingingCall(calls);
+
+    return ringing.callID;
   });
 
   link.registerOperation('emitSpeech', schemas.emitSpeech, (emit) => {

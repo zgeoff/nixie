@@ -112,6 +112,17 @@ speech layer and its state. A change of route never ends the call, and a page lo
   keeps the server's own `endedBy` and reason, such as the budget. Hang up releases the microphone
   and the peer at once, and nothing that was pending then changes the call. A refused microphone, or
   a refused start, shows what the user can do about it, and no call starts.
+- **A ringing call.** A link to `/call?ring=<callID>` opens the call screen on the call that nixie
+  started. Only that link opens the answer screen, and an open client shows nothing when nixie
+  rings. The screen reads the call with `calls.get` and keeps the live stream open, so it reads the
+  call again when the `calls` topic changes. While the call rings, the screen shows Answer and
+  Decline in place of the start button. Answer asks for the microphone, calls `calls.answer`, then
+  connects the call as a started call connects. Decline calls `calls.hangUp` and opens no
+  microphone. When the call no longer rings, because another device answered it or it ended, the
+  screen says so and offers to start a call. The screen of an answered call lists no proposal cards,
+  as "Approvals during a call" says.
+- **Do not disturb.** The call screen holds a switch that reads `calls.getDoNotDisturb` and writes
+  `calls.setDoNotDisturb`. The server holds the setting, so every device shows the same value.
 - **The call bar.** On every route but the call screen, the device view included, a bar shows while
   a call connects, is live or reconnects. It holds the state, the time, mute, hang up and a link
   back to the call screen.
@@ -129,14 +140,15 @@ speech layer and its state. A change of route never ends the call, and a page lo
   the same way at once. The client discards a read of the call from before a reconnect and reads
   again, so a finished reconnect does not start another. After a server restart the live stream's
   first open reads every topic again, which is how the client learns that the call waits.
-- **Approvals during a call.** The call screen lists the cards of the proposals on the call's
-  thread, read through `approvals.listItems` and `approvals.readProposals`, so a card follows its
-  proposal through an answer. The provider holds the IDs the screen has seen for the call's thread,
-  so leaving the screen and coming back keeps the cards. Only the device that carries the call has
-  the call's thread, so the card shows on its call screen and on no other device's. The card stays
-  on the approval digest. The browser's passkey prompt shows over the call screen when a card needs
-  the passkey, the session's [passkey window](../policy/passkeys.md#the-window) is closed, and the
-  user has a passkey.
+- **Approvals during a call.** The call screen of a call that the browser started lists the cards of
+  the proposals on the call's thread, read through `approvals.listItems` and
+  `approvals.readProposals`, so a card follows its proposal through an answer. The provider holds
+  the IDs the screen has seen for the call's thread, so leaving the screen and coming back keeps the
+  cards. Only the device that started the call has the call's thread, so the card shows on its call
+  screen and on no other device's. A call that a device answered has no thread there, so its screen
+  lists no cards. Every card stays on the approval digest. The browser's passkey prompt shows over
+  the call screen when a card needs the passkey, the session's
+  [passkey window](../policy/passkeys.md#the-window) is closed, and the user has a passkey.
 
 The state reads "Connected" only while the peer connection reports `connected`, and "Connecting"
 before that. A call that a hang-up, an end or a give-up closed ignores each answer that arrives

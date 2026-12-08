@@ -8,6 +8,7 @@ test.each([
   { code: 'CALL_RUNNING', refusal: 'call-running' },
   { code: 'CALL_BUDGET_REACHED', refusal: 'budget-reached' },
   { code: 'VOICE_CREDENTIAL_REFUSED', refusal: 'credential-refused' },
+  { code: 'WRONG_STATE', refusal: 'ring-over' },
   { code: 'SOMETHING_ELSE', refusal: 'failed' },
 ] as const)('#pickStartRefusal reads the code $code as $refusal', (row) => {
   const error = Object.assign(new Error('no'), { code: row.code });

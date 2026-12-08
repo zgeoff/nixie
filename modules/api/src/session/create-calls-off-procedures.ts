@@ -25,7 +25,25 @@ export function createCallsOffProcedures(context: APIContext) {
       refuseFeature('voice', options.errors.FEATURE_OFF);
     }),
 
+    answer: apiImplementer.calls.answer.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      refuseFeature('voice', options.errors.FEATURE_OFF);
+    }),
+
     hangUp: apiImplementer.calls.hangUp.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      refuseFeature('voice', options.errors.FEATURE_OFF);
+    }),
+
+    getDoNotDisturb: apiImplementer.calls.getDoNotDisturb.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      refuseFeature('voice', options.errors.FEATURE_OFF);
+    }),
+
+    setDoNotDisturb: apiImplementer.calls.setDoNotDisturb.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       refuseFeature('voice', options.errors.FEATURE_OFF);

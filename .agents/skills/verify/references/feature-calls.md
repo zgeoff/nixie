@@ -11,6 +11,8 @@ line. When the call ends, a last turn writes a summary, and nixie reports it to 
 - call-screen: `/call` shows the heading "Call", the status "No call" and the button "Start a call".
   During a call, the status reads "Connected", with the call's length and the buttons "Mute" and
   "Hang up".
+- do-not-disturb: the call screen holds the checkbox "Do not disturb". The server keeps its setting,
+  so a reloaded page still shows it checked, and nixie records each change.
 - call-bar: on any other page during a call, the region "Call in progress" shows "On a call", the
   state, the length, "Mute", "Hang up" and the link "Back to the call".
 - hand-off: a question goes to a turn, and its reply is spoken as one answer. A slow reply gets the
@@ -52,6 +54,17 @@ bun verify action script-reply --text 'The call is over.'
 bun verify browser click --role link --name 'Back to the call'
 bun verify browser click --role button --name 'Hang up'
 bun verify db query "select kind, payload from records where kind like 'call.%' order by sequence"
+```
+
+Turn do not disturb on, reload the page, and read the setting the server keeps. Then turn it off
+again:
+
+```wringer
+bun verify browser click --role checkbox --name 'Do not disturb'
+bun verify browser goto /call
+bun verify browser snapshot --until-text 'checkbox "Do not disturb" [checked]'
+bun verify db query "select is_on from call_do_not_disturb"
+bun verify browser click --role checkbox --name 'Do not disturb'
 ```
 
 For a hand-off with a holding line, play a call that the speech layer starts: `call-step` with

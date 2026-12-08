@@ -1,13 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { runComputerAction, verifySessionToken } from '@heynixie/api';
+import { createEnrolmentCode, runComputerAction, verifySessionToken } from '@heynixie/api';
 import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
+import { readRecords } from '@heynixie/log/records';
 import { registerFaultPointAction } from '@heynixie/memory/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startCall } from '../start/start-call';
+import { seedRingingCall } from '../test-utils/seed-ringing-call';
 import type { TestCallsOptions } from '../test-utils/start-test-calls';
 import { startTestCallsAPI } from '../test-utils/start-test-calls-api';
 import { readCall } from '../utils/read-call';
+
+type DeviceClient = ReturnType<typeof buildTestClient>;
 
 async function setupTest(options: TestCallsOptions = {}) {
   const api = await startTestCallsAPI(options);
@@ -342,4 +346,219 @@ test('#sessions.signOut ends the call that the signing out session carries', asy
   const call = await readCall(ctx.context.log.writer.db, started.callID);
 
   expect(call).toMatchObject({ state: 'ended', endedBy: 'you' });
+});
+
+test('#calls.answer moves a ringing call to connecting', async () => {
+  const ctx = await setupTest();
+  const ringing = await seedRingingCall(ctx.calls.context);
+
+  const answered = await ctx.client.calls.answer({
+    callID: ringing.callID,
+    clientActionID: crypto.randomUUID(),
+  });
+
+  expect(answered).toStrictEqual({ callID: ringing.callID, state: 'connecting' });
+});
+
+test('#calls.answer lets the answering session connect the call', async () => {
+  const ctx = await setupTest();
+  const ringing = await seedRingingCall(ctx.calls.context);
+
+  await ctx.client.calls.answer({ callID: ringing.callID, clientActionID: crypto.randomUUID() });
+
+  const connected = await ctx.client.calls.connect({ callID: ringing.callID, sdpOffer: 'offer' });
+
+  expect(connected).toStrictEqual({ sdpAnswer: 'fake-answer-1' });
+});
+
+test('#calls.answer answers a retry of one action ID with the first result', async () => {
+  const ctx = await setupTest();
+  const ringing = await seedRingingCall(ctx.calls.context);
+
+  const clientActionID = crypto.randomUUID();
+
+  const first = await ctx.client.calls.answer({ callID: ringing.callID, clientActionID });
+  const retry = await ctx.client.calls.answer({ callID: ringing.callID, clientActionID });
+
+  expect(retry).toStrictEqual(first);
+});
+
+test('#calls.answer refuses a second device after the first answered, and the first still carries the call', async () => {
+  const ctx = await setupTest();
+  const ringing = await seedRingingCall(ctx.calls.context);
+  const other = await createDeviceSession(ctx.context, 'laptop');
+
+  await ctx.client.calls.answer({ callID: ringing.callID, clientActionID: crypto.randomUUID() });
+
+  const refused = buildTestClient(ctx.url, other.token).calls.answer({
+    callID: ringing.callID,
+    clientActionID: crypto.randomUUID(),
+  });
+
+  await Promise.allSettled([refused]);
+
+  const call = await readCall(ctx.writer.db, ringing.callID);
+
+  expect(refused).rejects.toMatchObject({ code: 'WRONG_STATE' });
+  expect(call?.carryingSession).toBe(ctx.owner.caller.identityID);
+});
+
+test('#calls.answer refuses a ring that has ended', async () => {
+  const ctx = await setupTest();
+  const ringing = await seedRingingCall(ctx.calls.context);
+
+  await ctx.client.calls.hangUp({ callID: ringing.callID, clientActionID: crypto.randomUUID() });
+
+  const refused = ctx.client.calls.answer({
+    callID: ringing.callID,
+    clientActionID: crypto.randomUUID(),
+  });
+
+  await Promise.allSettled([refused]);
+
+  expect(refused).rejects.toMatchObject({ code: 'WRONG_STATE' });
+});
+
+test('#calls.answer refuses a call that does not exist', async () => {
+  const ctx = await setupTest();
+
+  const refused = ctx.client.calls.answer({
+    callID: 'nothing',
+    clientActionID: crypto.randomUUID(),
+  });
+
+  await Promise.allSettled([refused]);
+
+  expect(refused).rejects.toMatchObject({ code: 'CALL_NOT_FOUND' });
+});
+
+test('#calls.answer refuses a caller that has no session, and the call keeps ringing', async () => {
+  const ctx = await setupTest();
+  const ringing = await seedRingingCall(ctx.calls.context);
+
+  const refused = buildTestClient(ctx.url).calls.answer({
+    callID: ringing.callID,
+    clientActionID: crypto.randomUUID(),
+  });
+
+  await Promise.allSettled([refused]);
+
+  const call = await readCall(ctx.writer.db, ringing.callID);
+
+  expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  expect(call?.state).toBe('ringing');
+});
+
+test.each([
+  {
+    name: 'answer',
+    run: (client: DeviceClient, callID: string) =>
+      client.calls.answer({ callID, clientActionID: crypto.randomUUID() }),
+  },
+  {
+    name: 'hangUp',
+    run: (client: DeviceClient, callID: string) =>
+      client.calls.hangUp({ callID, clientActionID: crypto.randomUUID() }),
+  },
+  {
+    name: 'setDoNotDisturb',
+    run: (client: DeviceClient) =>
+      client.calls.setDoNotDisturb({ on: true, clientActionID: crypto.randomUUID() }),
+  },
+])(
+  'it refuses calls.$name for a session of the device scope, and the call keeps ringing',
+  async (row) => {
+    // a session of the device scope exists only while devices are on
+    const ctx = await startTestCallsAPI({}, ['devices']);
+    const ringing = await seedRingingCall(ctx.calls.context);
+    const code = await createEnrolmentCode(ctx.context, 'device');
+
+    const screen = await buildTestClient(ctx.url).sessions.enrol({
+      clientActionID: crypto.randomUUID(),
+      code: code.code,
+      deviceName: 'hallway screen',
+      tokenDelivery: 'bearer',
+    });
+
+    const refused = row.run(buildTestClient(ctx.url, screen.token ?? ''), ringing.callID);
+
+    await Promise.allSettled([refused]);
+
+    const call = await readCall(ctx.writer.db, ringing.callID);
+
+    expect(refused).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(call?.state).toBe('ringing');
+  },
+);
+
+test('#calls.hangUp declines a ringing call from any signed-in device', async () => {
+  const ctx = await setupTest();
+  const ringing = await seedRingingCall(ctx.calls.context);
+
+  const declined = await ctx.client.calls.hangUp({
+    callID: ringing.callID,
+    clientActionID: crypto.randomUUID(),
+  });
+
+  expect(declined).toStrictEqual({ callID: ringing.callID, state: 'ended', endedBy: 'declined' });
+});
+
+test('#calls.getDoNotDisturb reads off before the setting is made', async () => {
+  const ctx = await setupTest();
+  const read = await ctx.client.calls.getDoNotDisturb();
+
+  expect(read).toStrictEqual({ on: false });
+});
+
+test('#calls.setDoNotDisturb turns the setting on for every device', async () => {
+  const ctx = await setupTest();
+  const other = await createDeviceSession(ctx.context, 'laptop');
+
+  const set = await ctx.client.calls.setDoNotDisturb({
+    on: true,
+    clientActionID: crypto.randomUUID(),
+  });
+
+  const read = await buildTestClient(ctx.url, other.token).calls.getDoNotDisturb();
+
+  expect([set, read]).toStrictEqual([{ on: true }, { on: true }]);
+});
+
+test('#calls.setDoNotDisturb writes one record for a retry of one action ID', async () => {
+  const ctx = await setupTest();
+
+  const clientActionID = crypto.randomUUID();
+
+  await ctx.client.calls.setDoNotDisturb({ on: true, clientActionID });
+  await ctx.client.calls.setDoNotDisturb({ on: true, clientActionID });
+
+  const found = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    kinds: ['call.do_not_disturb_set'],
+  });
+
+  expect(found).toHaveLength(1);
+});
+
+test.each([
+  {
+    name: 'answer',
+    run: (client: DeviceClient) =>
+      client.calls.answer({ callID: 'c1', clientActionID: crypto.randomUUID() }),
+  },
+  { name: 'getDoNotDisturb', run: (client: DeviceClient) => client.calls.getDoNotDisturb() },
+  {
+    name: 'setDoNotDisturb',
+    run: (client: DeviceClient) =>
+      client.calls.setDoNotDisturb({ on: true, clientActionID: crypto.randomUUID() }),
+  },
+])('it answers calls.$name with FEATURE_OFF when the server holds no calls module', async (row) => {
+  const api = await startTestAPI();
+  const owner = await createDeviceSession(api.context, 'phone');
+
+  const refused = row.run(buildTestClient(api.url, owner.token));
+
+  await Promise.allSettled([refused]);
+
+  expect(refused).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'voice' } });
 });

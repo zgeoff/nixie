@@ -4,8 +4,11 @@ import { apiImplementer, probeLiveIdentity, requireCaller, runComputerAction } f
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { answerCall } from '../answer/answer-call';
 import { connectCall } from '../connect/connect-call';
 import { readCallView } from '../connect/read-call-view';
+import { readDoNotDisturb } from '../do-not-disturb/read-do-not-disturb';
+import { writeDoNotDisturb } from '../do-not-disturb/write-do-not-disturb';
 import { hangUpCall } from '../hang-up/hang-up-call';
 import { startCall } from '../start/start-call';
 import type { CallsContext } from '../types';
@@ -19,11 +22,13 @@ const startRefusalSchema = z.enum([
   'CALL_BUDGET_REACHED',
 ]);
 
+const answerRefusalSchema = z.enum(['CALL_NOT_FOUND', 'WRONG_STATE']);
 const callStateSchema = z.enum(['ringing', 'connecting', 'live', 'ended']);
 const endedBySchema = z.enum(['you', 'nixie', 'budget', 'missed', 'declined', 'dropped']);
 
-// Only a signed-in session of the full scope starts, connects or ends a call, because a call spends
-// the deployment's money and speaks as the assistant.
+// Only a signed-in session of the full scope starts, answers, connects or ends a call, because a
+// call spends the deployment's money and speaks as the assistant. The same holds for the
+// do-not-disturb setting, which decides whether nixie may ring.
 export function createCallsProcedures(calls: CallsContext, context: APIContext) {
   return {
     start: apiImplementer.calls.start.handler(async (options) => {
@@ -134,6 +139,106 @@ export function createCallsProcedures(calls: CallsContext, context: APIContext) 
         .with('CALL_BUDGET_REACHED', () => options.errors.CALL_BUDGET_REACHED())
         .with('SESSION_REVOKED', () => options.errors.UNAUTHORIZED())
         .exhaustive();
+    }),
+
+    answer: apiImplementer.calls.answer.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      if (caller.scope !== 'full') {
+        throw options.errors.UNAUTHORIZED();
+      }
+
+      const run = await runComputerAction(
+        context,
+        caller,
+        {
+          procedure: 'calls.answer',
+          clientActionID: options.input.clientActionID,
+          input: { callID: options.input.callID },
+        },
+        async () => {
+          const result = await answerCall(calls, {
+            callID: options.input.callID,
+            session: caller.identityID,
+          });
+
+          return result.status === 'answered' ? { answered: true } : { refused: result.error };
+        },
+      );
+
+      if (run.status === 'reused') {
+        throw options.errors.CLIENT_ACTION_ID_REUSED();
+      }
+
+      if (run.status === 'unauthorized') {
+        throw options.errors.UNAUTHORIZED();
+      }
+
+      const refused = answerRefusalSchema.safeParse(run.result['refused']);
+
+      if (refused.success) {
+        throw match(refused.data)
+          .with('CALL_NOT_FOUND', () => options.errors.CALL_NOT_FOUND())
+          .with('WRONG_STATE', () => options.errors.WRONG_STATE())
+          .exhaustive();
+      }
+
+      return { callID: options.input.callID, state: 'connecting' as const };
+    }),
+
+    getDoNotDisturb: apiImplementer.calls.getDoNotDisturb.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      if (caller.scope !== 'full') {
+        throw options.errors.UNAUTHORIZED();
+      }
+
+      return { on: await readDoNotDisturb(calls.log.writer.db) };
+    }),
+
+    setDoNotDisturb: apiImplementer.calls.setDoNotDisturb.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      if (caller.scope !== 'full') {
+        throw options.errors.UNAUTHORIZED();
+      }
+
+      const run = await runComputerAction(
+        context,
+        caller,
+        {
+          procedure: 'calls.setDoNotDisturb',
+          clientActionID: options.input.clientActionID,
+          input: { on: options.input.on },
+        },
+        async () => {
+          await writeDoNotDisturb(calls, options.input.on);
+
+          return { on: options.input.on };
+        },
+      );
+
+      if (run.status === 'reused') {
+        throw options.errors.CLIENT_ACTION_ID_REUSED();
+      }
+
+      if (run.status === 'unauthorized') {
+        throw options.errors.UNAUTHORIZED();
+      }
+
+      return { on: options.input.on };
     }),
 
     hangUp: apiImplementer.calls.hangUp.handler(async (options) => {

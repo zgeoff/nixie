@@ -9,6 +9,7 @@ const callIDSchema = z.string().min(1).max(64);
 const callStateSchema = z.enum(['ringing', 'connecting', 'live', 'ended']);
 const endedBySchema = z.enum(['you', 'nixie', 'budget', 'missed', 'declined', 'dropped']);
 const reconnectCauseSchema = z.enum(['session_limit', 'dropped', 'restart']);
+const doNotDisturbSchema = z.object({ on: z.boolean() });
 
 const speechUnavailable = {
   SPEECH_UNAVAILABLE: { message: 'This nixie has no speech layer to call through', status: 503 },
@@ -80,10 +81,30 @@ export const callsContract = {
     .input(z.object({ callID: callIDSchema, sdpOffer: z.string().min(1).max(65_536) }))
     .output(z.object({ sdpAnswer: z.string().min(1) })),
 
+  // Answers a ringing call, which the calling device session carries from then on. The device
+  // connects it with `connect`. A call that another device answered first, or that has ended, is
+  // refused as WRONG_STATE.
+  answer: checkedAction
+    .errors({
+      CALL_NOT_FOUND: { message: 'No call has this ID', status: 404 },
+      WRONG_STATE: { message: 'The call is not ringing', status: 409 },
+    })
+    .input(z.object({ callID: callIDSchema, clientActionID: z.uuid() }))
+    .output(z.object({ callID: callIDSchema, state: z.literal('connecting') })),
+
   // Ends the call from the device side. A call that has ended answers the same way. `endedBy` is
   // `you` only when this request ended the call; a call the server ended first keeps its reason.
+  // A hang-up of a ringing call declines it, and `endedBy` is `declined`.
   hangUp: checkedAction
     .errors({ CALL_NOT_FOUND: { message: 'No call has this ID', status: 404 } })
     .input(z.object({ callID: callIDSchema, clientActionID: z.uuid() }))
     .output(z.object({ callID: callIDSchema, state: callStateSchema, endedBy: endedBySchema })),
+
+  // Reads whether do not disturb is on. While it is on, nixie never rings.
+  getDoNotDisturb: callsProcedure.output(doNotDisturbSchema),
+
+  // Turns do not disturb on or off, for every device.
+  setDoNotDisturb: checkedAction
+    .input(z.object({ on: z.boolean(), clientActionID: z.uuid() }))
+    .output(doNotDisturbSchema),
 };

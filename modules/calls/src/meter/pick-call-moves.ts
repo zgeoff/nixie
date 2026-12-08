@@ -22,13 +22,13 @@ export interface CallFacts {
   readonly reconnectSinceMs: ReadonlyMap<string, number>;
 }
 
-// A connecting call that gets no connect in 30 s ends as dropped. A live call whose session this
-// process lost waits for the device's new offer and ends as dropped after 30 s. One that holds its
-// session charges each started minute it has not paid.
+// A connecting call that gets no connect within 30 s of its answer ends as dropped. A live call
+// whose session this process lost waits for the device's new offer and ends as dropped after
+// 30 s. One that holds its session charges each started minute it has not paid.
 export function pickCallMoves(calls: readonly Call[], facts: CallFacts): readonly CallMove[] {
   return calls.flatMap((call): CallMove[] => {
     if (call.state === 'connecting') {
-      return facts.nowMs - call.startedAtMs >= connectingLimitMs
+      return facts.nowMs - (call.answeredAtMs ?? call.startedAtMs) >= connectingLimitMs
         ? [{ kind: 'end', callID: call.callID, endedBy: 'dropped' }]
         : [];
     }

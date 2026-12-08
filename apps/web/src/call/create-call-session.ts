@@ -24,6 +24,12 @@ export interface CallSession {
   readonly subscribe: (onChange: () => void) => () => void;
   readonly getSnapshot: () => CallSnapshot;
   readonly start: () => Promise<void>;
+
+  // answers a ringing call and connects it, as `start` does for a new call
+  readonly answer: (callID: string) => Promise<void>;
+
+  // true once this device has sent an answer for the ring, until the call goes live
+  readonly hasAnswered: (callID: string) => boolean;
   readonly hangUp: () => Promise<void>;
   readonly toggleMute: () => void;
 
@@ -35,6 +41,12 @@ export interface CallSession {
 
   // stops the microphone and the peer, for a page that goes away with the call still open
   readonly dispose: () => void;
+}
+
+// the call that a start or an answer opened on the server
+interface OpenedCall {
+  readonly callID: string;
+  readonly thread: string | null;
 }
 
 const idleSnapshot: CallSnapshot = {
@@ -75,6 +87,10 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
   // Counts each release of the microphone and the peer, so an answer that arrives after a hang-up,
   // an end or a give-up finds the call changed and does nothing.
   let epoch = 0;
+
+  // The last ring this device answered, with the action ID that each try of its answer sends, so a
+  // retry after a lost reply gets the server's stored answer.
+  let answeredRing: { readonly callID: string; readonly clientActionID: string } | null = null;
 
   const change = (patch: Partial<CallSnapshot>): void => {
     snapshot = { ...snapshot, ...patch };
@@ -257,14 +273,41 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       return Promise.resolve();
     }
 
-    const running = runStart();
+    const running = runStart(() =>
+      dependencies.calls.start({ clientActionID: crypto.randomUUID() }),
+    );
 
     pendingStart = running;
 
     return running;
   };
 
-  const runStart = async (): Promise<void> => {
+  // Answering a ring is a start whose call exists already. The answer names no thread, so the
+  // call screen shows no proposals of an answered call.
+  const answerRing = (callID: string): Promise<void> => {
+    if (snapshot.phase !== 'idle') {
+      return Promise.resolve();
+    }
+
+    const ring =
+      answeredRing?.callID === callID
+        ? answeredRing
+        : { callID, clientActionID: crypto.randomUUID() };
+
+    const running = runStart(async () => {
+      answeredRing = ring;
+
+      const answered = await dependencies.calls.answer(ring);
+
+      return { callID: answered.callID, thread: null };
+    });
+
+    pendingStart = running;
+
+    return running;
+  };
+
+  const runStart = async (open: () => Promise<OpenedCall>): Promise<void> => {
     change({ phase: 'asking' });
 
     const mine = epoch;
@@ -290,10 +333,10 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
 
     change({ phase: 'starting' });
 
-    let started: Awaited<ReturnType<typeof dependencies.calls.start>>;
+    let started: OpenedCall;
 
     try {
-      started = await dependencies.calls.start({ clientActionID: crypto.randomUUID() });
+      started = await open();
     } catch (error) {
       if (epoch === mine) {
         release();
@@ -339,6 +382,9 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     if (epoch !== mine) {
       return;
     }
+
+    // a live call needs no second answer, and its end as `you` is a hang-up the person made
+    answeredRing = null;
 
     change({
       phase: 'live',
@@ -412,6 +458,8 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     },
     getSnapshot: () => snapshot,
     start,
+    answer: answerRing,
+    hasAnswered: (callID) => answeredRing?.callID === callID,
     hangUp,
     toggleMute: () => {
       const isMuted = !snapshot.isMuted;

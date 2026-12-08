@@ -14,4 +14,5 @@ export const callRecordTopics = {
   'call.heard_cut': [],
   'call.turn_timed': [],
   'call.closing': [],
+  'call.do_not_disturb_set': ['calls'],
 } as const satisfies Record<CallRecordKind, readonly LiveTopic[]>;

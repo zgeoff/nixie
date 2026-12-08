@@ -3,10 +3,11 @@ import { seedBudgetInForce } from '@heynixie/budgets/test-utils';
 import { readRecords } from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
+import { answerCall } from '../answer/answer-call';
 import { connectCall } from '../connect/connect-call';
 import { runCallSweep } from '../meter/run-call-sweep';
 import { startCall } from '../start/start-call';
-import { probeStubbedCaller, startTestCalls } from '../test-utils';
+import { probeStubbedCaller, seedRingingCall, startTestCalls } from '../test-utils';
 import { endCall } from '../utils/end-call';
 import { readCall } from '../utils/read-call';
 import { hangUpCall } from './hang-up-call';
@@ -214,4 +215,79 @@ test('it answers a call that the server ended first with the reason the server g
   const result = await hangUpCall(ctx.context, ctx.callID);
 
   expect(result).toStrictEqual({ status: 'done', state: 'ended', endedBy: 'budget' });
+});
+
+test('it ends a ringing call as declined', async () => {
+  const ctx = await startTestCalls();
+  const ringing = await seedRingingCall(ctx.context);
+  const result = await hangUpCall(ctx.context, ringing.callID);
+  const call = await readCall(ctx.writer.db, ringing.callID);
+
+  expect([result, call?.state, call?.endedBy]).toStrictEqual([
+    { status: 'done', state: 'ended', endedBy: 'declined' },
+    'ended',
+    'declined',
+  ]);
+});
+
+test('it answers a second decline of the same ring the same way, and ends the ring once', async () => {
+  const ctx = await startTestCalls();
+  const ringing = await seedRingingCall(ctx.context);
+
+  await hangUpCall(ctx.context, ringing.callID);
+
+  const again = await hangUpCall(ctx.context, ringing.callID);
+  const found = await readRecords(ctx.log, { afterSequence: 0, kinds: ['call.ended'] });
+
+  expect([again, found.map((entry) => [entry.record.thread, entry.record.payload])]).toStrictEqual([
+    { status: 'done', state: 'ended', endedBy: 'declined' },
+    [[conversationTaskID, { callID: ringing.callID, endedBy: 'declined', minutes: 0 }]],
+  ]);
+});
+
+test('it closes the task of a declined ring and asks it for no closing turn', async () => {
+  const ctx = await startTestCalls();
+  const ringing = await seedRingingCall(ctx.context);
+
+  await hangUpCall(ctx.context, ringing.callID);
+
+  const thread = await readRecords(ctx.log, { afterSequence: 0, thread: ringing.taskID });
+
+  expect({
+    thread: thread.map((entry) => entry.record.kind),
+    closed: ctx.closedTasks,
+    reported: ctx.strandedReports,
+  }).toStrictEqual({ thread: [], closed: [ringing.taskID], reported: [] });
+});
+
+test('it charges nothing for a declined ring, however long it rang', async () => {
+  const ctx = await startTestCalls();
+  const ringing = await seedRingingCall(ctx.context);
+
+  ctx.clock.advance(120_000);
+
+  await hangUpCall(ctx.context, ringing.callID);
+
+  const found = await readRecords(ctx.log, { afterSequence: 0, kinds: ['budget.charged'] });
+
+  expect(found).toStrictEqual([]);
+});
+
+test('it ends an answered ring as you', async () => {
+  const ctx = await startTestCalls();
+  const ringing = await seedRingingCall(ctx.context);
+
+  await answerCall(ctx.context, { callID: ringing.callID, session: 'identity-1' });
+
+  const result = await hangUpCall(ctx.context, ringing.callID);
+
+  expect(result).toStrictEqual({ status: 'done', state: 'ended', endedBy: 'you' });
+});
+
+test('#endCall keeps the reason of a ring that ends as missed, and closes its task', async () => {
+  const ctx = await startTestCalls();
+  const ringing = await seedRingingCall(ctx.context);
+  const endedBy = await endCall(ctx.context, ringing.callID, 'missed');
+
+  expect([endedBy, ctx.closedTasks]).toStrictEqual(['missed', [ringing.taskID]]);
 });
