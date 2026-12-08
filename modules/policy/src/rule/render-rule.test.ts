@@ -27,9 +27,8 @@ test.each<[string, Rule, string]>([
       id: 'allow-groceries',
       outcome: 'allow',
       tools: ['shop.order'],
-      lift: { perAction: 20, budget: 'shopping-month' },
     },
-    '**Allow** `shop.order`, with no ask for a purchase of up to $20 each within the budget `shopping-month`.',
+    '**Allow** `shop.order`.',
   ],
   [
     'ask-mail-attachments',
@@ -182,6 +181,7 @@ test('it renders every rule of the starter template as one sentence', async () =
         `**Allow** \`computer.run\` when every effect it has is \`computer_run\` and \`command\` matches \`${name} *\`.`,
       ],
     ),
+    ['allow-spending', '**Allow** `wallet.pay` when every destination matches `*`.'],
     [
       'allow-stop-started-sessions',
       '**Allow** `coding.stop` when `origin` is `started` and every destination matches `atc:*`.',

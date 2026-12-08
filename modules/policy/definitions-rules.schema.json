@@ -236,13 +236,11 @@
         "properties": {
           "perAction": {
             "type": "number",
-            "exclusiveMinimum": 0,
-            "description": "The most one call may cost, in dollars"
+            "exclusiveMinimum": 0
           },
           "budget": {
             "type": "string",
-            "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$",
-            "description": "The ID of a budget that counts spend"
+            "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"
           }
         },
         "required": [
@@ -250,7 +248,8 @@
           "budget"
         ],
         "additionalProperties": false,
-        "description": "Lets a purchase through without asking, within one call cap and a budget"
+        "deprecated": true,
+        "description": "A field that no longer takes effect"
       },
       "cel": {
         "description": "A CEL condition the call must meet, which needs a note. It reads tool, effects, context, definition, args (the call input, without each argument the tool declares as content), destinations, sources and now. It may use comparisons, && || !, in, size, has, startsWith, endsWith, contains, lowerAscii, exists and all on a list, and getHours, getMinutes, getDayOfWeek, getDate, getMonth and getFullYear with a zone, such as now.getHours(\"Europe/London\") < 17. A condition that reads a missing argument errors: an allow rule then does not match, an ask rule matches, and a deny rule makes the call ask. Leave it out for no condition.",

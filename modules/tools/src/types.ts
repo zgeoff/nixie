@@ -293,16 +293,8 @@ export interface Prepared {
   // the group of the vault entry the call names, which a rule that lists vault groups matches
   readonly entryGroup?: string | null;
 
-  // true for a call that asks whatever a rule says, which no lift covers: a call that needs its
-  // owner's fresh tap
+  // true for a call that asks whatever a rule says: a call that needs its owner's fresh tap
   readonly alwaysAsk?: boolean;
-
-  // false for a call that no lift may pass, so a spend that a lift covers asks instead; core reads
-  // it for any spend
-  readonly canLift?: boolean;
-
-  // the only budget a lift may name for the call
-  readonly liftBudget?: string;
 
   // the URL the call expects its page to hold when its action runs; the action hash covers it
   readonly expectURL?: string;

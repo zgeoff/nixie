@@ -31,6 +31,13 @@ test.each([
   ['an ask rule', { title: 'Ask', rules: [{ outcome: 'ask' }] }],
   ['a deny rule', { title: 'Deny', rules: [{ outcome: 'deny' }] }],
   ['a rule with an ID', { title: 'Named', rules: [{ outcome: 'allow', id: 'mine' }] }],
+  [
+    'a rule with a lift',
+    {
+      title: 'Lifted',
+      rules: [{ outcome: 'allow', lift: { perAction: 10, budget: 'shopping-month' } }],
+    },
+  ],
   ['a rule with its own mandate', { title: 'Own', rules: [{ outcome: 'allow', mandate: 'mine' }] }],
   [
     'a rule with its own expiry',

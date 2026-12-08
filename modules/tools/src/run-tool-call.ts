@@ -218,8 +218,6 @@ export async function runToolCall(
     ...(effects === undefined ? {} : { effects }),
     ...(prepared?.entryGroup === undefined ? {} : { entryGroup: prepared.entryGroup }),
     ...(prepared?.alwaysAsk === true ? { alwaysAsk: true } : {}),
-    ...(prepared?.canLift === false ? { canLift: false } : {}),
-    ...(prepared?.liftBudget === undefined ? {} : { liftBudget: prepared.liftBudget }),
     ...(facts === null ? {} : { sources: facts.sources }),
   });
 

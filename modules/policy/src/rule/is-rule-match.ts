@@ -22,8 +22,10 @@ export function isRuleMatch(rule: Rule, call: RuleCall): boolean {
   return matched.kind === 'match' || (matched.kind === 'error' && rule.outcome === 'ask');
 }
 
+// An allow rule that holds a lift, which only an older release wrote, matches nothing: it never
+// widens to a plain allow.
 export function matchRule(rule: Rule, call: RuleCall): RuleMatch {
-  if (!isFixedMatch(rule, call)) {
+  if (!isFixedMatch(rule, call) || (rule.outcome === 'allow' && rule.lift !== undefined)) {
     return { kind: 'miss' };
   }
 

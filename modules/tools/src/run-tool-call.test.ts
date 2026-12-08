@@ -5576,20 +5576,20 @@ test('it names the effect that always asks in a held call', async () => {
   const ctx = await setupTest({
     tools: [
       buildMockJsonToolDefinition({
-        name: 'notes_buy',
+        name: 'notes_install',
         execution: 'queued',
-        declaration: { effects: ['spend'] },
+        declaration: { effects: ['install_package'] },
       }),
     ],
   });
 
   const result = await runToolCall(
-    { tool: 'notes_buy', input: { query: 'hello' }, toolUseID: null },
+    { tool: 'notes_install', input: { query: 'hello' }, toolUseID: null },
     {
       runID: 'run-1',
       thread: 'task-1',
       logThread: 'task-1',
-      tools: ['notes_buy'],
+      tools: ['notes_install'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
     ctx.options,
@@ -5599,7 +5599,7 @@ test('it names the effect that always asks in a held call', async () => {
     {
       type: 'text',
       text: expect.stringMatching(
-        / Held because the effect spend always asks, and no allow rule lifts it\.$/u,
+        / Held because the effect install_package always asks, and no allow rule lifts it\.$/u,
       ),
     },
   ]);
