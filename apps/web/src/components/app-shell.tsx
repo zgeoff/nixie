@@ -1,7 +1,7 @@
 import type { FeatureID } from '@heynixie/contract';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { isFeatureOn } from '../features/is-feature-on';
 import { useFeatures } from '../features/use-features';
@@ -44,8 +44,6 @@ const entries = [
   { exact: false, label: 'Add a device', to: '/add-device', feature: 'devices' },
 ] as const satisfies readonly NavEntry[];
 
-const wideQuery = '(min-width: 768px)';
-
 const bar = css({
   alignItems: 'center',
   backgroundColor: 'canvas',
@@ -59,8 +57,10 @@ const bar = css({
 });
 
 // The bar scrolls sideways inside itself when the entries outgrow the window, so the page never does.
+// The Menu button beside it lists every entry at any width, so no link depends on that scroll.
 const barNav = css({
   display: { base: 'none', md: 'flex' },
+  flex: '1',
   gap: '5',
   minWidth: '0',
   overflowX: 'auto',
@@ -71,7 +71,8 @@ const menuButton = css({
   borderRadius: 'md',
   borderWidth: '1px',
   cursor: 'pointer',
-  display: { base: 'inline-block', md: 'none' },
+  flexShrink: '0',
+  marginInlineStart: { md: '4' },
   _disabled: { cursor: 'default', opacity: 0.5 },
   fontSize: 'sm',
   paddingBlock: '1',
@@ -99,6 +100,7 @@ const drawer = css({
   margin: '0',
   maxHeight: '100dvh',
   maxWidth: '85vw',
+  overflowY: 'auto',
   padding: '0',
   width: '18rem',
   _backdrop: { backgroundColor: 'scrim' },
@@ -147,23 +149,6 @@ export function AppShell(props: AppShellProps): ReactNode {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-
-  useEffect(() => {
-    // A modal dialog keeps the page inert, so close it when the window grows past the drawer.
-    const query = globalThis.matchMedia(wideQuery);
-
-    const handleChange = (event: MediaQueryListEvent): void => {
-      if (event.matches) {
-        dialogRef.current?.close();
-      }
-    };
-
-    query.addEventListener('change', handleChange);
-
-    return () => {
-      query.removeEventListener('change', handleChange);
-    };
-  }, []);
 
   const handleOpen = (): void => {
     dialogRef.current?.showModal();
