@@ -75,11 +75,12 @@ export function buildNixieOperationSchemas() {
     // a call that rings, with no device carrying it yet, which returns its call ID
     ringHarnessCall: z.null(),
 
-    // a push subscription of a browser on the harness's push service, which a journey's browser
-    // cannot make
+    // a push subscription of a browser on the harness's push service, for a run that opens no
+    // browser to subscribe
     subscribeHarnessPush: z.null(),
 
-    // the sentence and the link of each push that the harness's push service took, oldest first
+    // the sentence, the link and the payload a browser receives of each push that the harness's
+    // push service took, oldest first
     readHarnessPushes: z.null(),
 
     // an event that the speech layer's session raises, as the provider would

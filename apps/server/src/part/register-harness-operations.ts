@@ -4,7 +4,7 @@ import { runActionProposalAnswer, runMandateProposalAnswer } from '@heynixie/api
 import type { CallsContext } from '@heynixie/calls';
 import { connectCall, startCall } from '@heynixie/calls';
 import { seedRingingCall } from '@heynixie/calls/test-utils';
-import { writePushSubscription } from '@heynixie/channels';
+import { buildNoticePayload, writePushSubscription } from '@heynixie/channels';
 import { readDevicePackages } from '@heynixie/devices';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { MemoryMailHost } from '@heynixie/mail/memory-host';
@@ -378,6 +378,7 @@ function registerCallOperations(link: HarnessLink, calls: CallsContext | undefin
     (harnessPush?.sent ?? []).map((push) => ({
       sentence: push.notice.sentence,
       link: push.notice.link,
+      payload: buildNoticePayload(push.notice),
     })),
   );
 

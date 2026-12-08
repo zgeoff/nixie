@@ -18,6 +18,13 @@ async function setupTest() {
   const removal = { isBroken: false };
   const subscriptions = createPushSubscriptions(testLog.writer);
 
+  // the ring's time left that the calls module reads just before the sends, which a test can turn
+  // to null, a ring that must send nothing, while the subscriptions are read
+  const ringing: { secondsLeft: number | null; secondsLeftAfterRead: number | null } = {
+    secondsLeft: 45,
+    secondsLeftAfterRead: 45,
+  };
+
   const send = {
     sender: {
       send: (target: PushTarget, notice: PushNotice) => {
@@ -29,7 +36,13 @@ async function setupTest() {
 
     // no real database failure reaches a removal after the read, so a broken removal throws
     subscriptions: {
-      read: subscriptions.read,
+      read: async () => {
+        const read = await subscriptions.read();
+
+        ringing.secondsLeft = ringing.secondsLeftAfterRead;
+
+        return read;
+      },
       remove: (target: StoredPushTarget) =>
         removal.isBroken
           ? Promise.reject(new Error('the database is locked'))
@@ -43,7 +56,16 @@ async function setupTest() {
   return {
     sent,
     logged,
-    ring: (link: string) => sendRingNotice(send, { link, timeToLiveSeconds: 45 }),
+    ring: (link: string) =>
+      sendRingNotice(send, {
+        link,
+        readTimeToLiveSeconds: () => Promise.resolve(ringing.secondsLeft),
+      }),
+
+    // as when do not disturb turns on while the push reads the subscriptions
+    holdRingDuringRead: () => {
+      ringing.secondsLeftAfterRead = null;
+    },
     breakRemovals: () => {
       removal.isBroken = true;
     },
@@ -127,6 +149,18 @@ test('it counts the device it reached when removing a gone subscription fails', 
     reached: 1,
     logged: ['channels.subscription_remove_failed'],
   });
+});
+
+test('it sends nothing and reaches nobody when the ring is held while the subscriptions are read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/phone');
+
+  ctx.holdRingDuringRead();
+
+  const reached = await ctx.ring('https://nixie.example.org/call?ring=cq4t7w');
+
+  expect({ reached, sent: ctx.sent }).toStrictEqual({ reached: 0, sent: [] });
 });
 
 test('it reaches nobody with no subscription', async () => {

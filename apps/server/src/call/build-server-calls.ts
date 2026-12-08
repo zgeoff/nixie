@@ -150,7 +150,7 @@ function buildRingPush(ring: NonNullable<ServerCallsOptions['ring']>): RingPush 
     send: (sent) =>
       sendRingNotice(ring.send, {
         link: new URL(`/call?ring=${sent.callID}`, ring.clientURL).href,
-        timeToLiveSeconds: sent.timeToLiveSeconds,
+        readTimeToLiveSeconds: sent.readTimeToLiveSeconds,
       }),
   };
 }

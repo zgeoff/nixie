@@ -4,6 +4,8 @@ import type { ScriptedModelRequest } from '@heynixie/testing';
 import {
   buildFakeMicrophoneScript,
   buildLoopbackPeerScript,
+  clickPageButton,
+  setupBrowserPush,
   setupSignedInBrowser,
   waitForPage,
 } from '@heynixie/web/test-utils';
@@ -27,6 +29,8 @@ async function setupTest(answer: 'allow' | 'block' = 'allow') {
 
   await setupSignedInBrowser(journey.view, { appURL: journey.appURL, token: api.token });
 
+  const push = await setupBrowserPush(journey.view, journey.appURL);
+
   // The conversation wakes on the call's records, each time with a turn of its own. Only the replies
   // a test queues for the turn that rings answer that turn.
   journey.nixie.model.addReplies(
@@ -38,6 +42,7 @@ async function setupTest(answer: 'allow' | 'block' = 'allow') {
 
   return {
     ...journey,
+    ...push,
     api,
     isCallTurn: (body: ScriptedBody) => !isConversationTurn(body) && (body.tools?.length ?? 0) > 0,
     startCall: async () => {
@@ -170,10 +175,18 @@ test('it answers a ringing call from the link of its ring, and connects it on th
   });
 });
 
-test('it rings a subscribed device through call.ring, and the push link opens the answer screen, which connects the call', async () => {
+test('it rings a browser that turned notices on through call.ring, and a tap on the notice it shows opens the answer screen, which connects the call', async () => {
   const ctx = await setupTest();
 
-  await ctx.server.request('subscribeHarnessPush', null);
+  await ctx.view.navigate(`${ctx.appURL}/notices`);
+  await ctx.stubPushService();
+
+  await clickPageButton(ctx.view, 'Turn on notices');
+
+  await waitForPage(
+    ctx.view,
+    "document.body.innerText.includes('Notices are on for this browser.')",
+  );
 
   ctx.nixie.model.addReplies(
     {
@@ -194,7 +207,9 @@ test('it rings a subscribed device through call.ring, and the push link opens th
     thread: 'conversation',
   });
 
-  const pushesSchema = z.array(z.strictObject({ sentence: z.string(), link: z.string() }));
+  const pushesSchema = z.array(
+    z.strictObject({ sentence: z.string(), link: z.string(), payload: z.unknown() }),
+  );
 
   // the push goes out after the ring's records commit
   const pushes = await waitFor(
@@ -214,11 +229,26 @@ test('it rings a subscribed device through call.ring, and the push link opens th
 
   invariant(push !== undefined, 'the ring sent a push');
 
-  const link = new URL(push.link);
+  const callID = new URL(push.link).searchParams.get('ring') ?? '';
 
-  const callID = link.searchParams.get('ring') ?? '';
+  // the bytes the server's push carries, which the push service hands the browser's worker
+  await ctx.deliverPush(push.payload);
 
-  await ctx.view.navigate(`${ctx.appURL}${link.pathname}${link.search}`);
+  await waitFor(
+    async () => {
+      const notices = await ctx.readNotices();
+
+      invariant(
+        typeof notices === 'string' && notices.includes(push.link),
+        'the browser shows no ring yet',
+      );
+    },
+    { timeoutMs: 8000 },
+  );
+
+  await ctx.tapNotice(push.link);
+
+  await waitForPage(ctx.view, `location.href === ${JSON.stringify(push.link)}`);
 
   await waitForPage(
     ctx.view,
@@ -232,9 +262,13 @@ test('it rings a subscribed device through call.ring, and the push link opens th
 
   expect({
     pushes: pushes.map((sent) => sent.sentence),
-    path: link.pathname,
+    link: push.link,
     state: view.state,
-  }).toStrictEqual({ pushes: ['ring'], path: '/call', state: 'live' });
+  }).toStrictEqual({
+    pushes: ['ring'],
+    link: `${ctx.appURL}/call?ring=${callID}`,
+    state: 'live',
+  });
 });
 
 test('it declines a ringing call from the answer screen, and stops ringing on a second device', async () => {

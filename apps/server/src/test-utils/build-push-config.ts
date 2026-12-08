@@ -8,8 +8,9 @@ export interface PushConfig {
   readonly secretLines: string[];
 }
 
-// A new key pair for each start, so a journey never holds a key that another start made.
-export function buildPushConfig(): PushConfig {
+// A new key pair for each start, so a journey never holds a key that another start made. A push
+// links to the client at the client URL, so a browser that taps it opens that client.
+export function buildPushConfig(clientURL: string): PushConfig {
   const pair = createECDH('prime256v1');
 
   pair.generateKeys();
@@ -21,7 +22,7 @@ export function buildPushConfig(): PushConfig {
     configLines: [
       'channels:',
       '  push:',
-      '    client_url: https://nixie.test',
+      `    client_url: ${clientURL}`,
       `    vapid_public_key: ${pair.getPublicKey().toString('base64url')}`,
       '    vapid_private_key: deployment:vapid_private_key',
     ],

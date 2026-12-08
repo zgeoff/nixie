@@ -272,7 +272,9 @@ async function ring(deps: CallStepDependencies, state: CallState): Promise<void>
   state.callID = link.searchParams.get('ring');
 }
 
-const pushesSchema = z.array(z.strictObject({ sentence: z.string(), link: z.string() }));
+const pushesSchema = z.array(
+  z.strictObject({ sentence: z.string(), link: z.string(), payload: z.unknown() }),
+);
 
 async function waitForPushes(deps: CallStepDependencies): Promise<z.output<typeof pushesSchema>> {
   const deadline = performance.now() + waitLimitMs;

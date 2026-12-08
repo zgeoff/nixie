@@ -220,8 +220,10 @@ export interface RingPush {
 export interface RingSend {
   readonly callID: string;
 
-  // how long a push service keeps the notice for an offline device: the time the ring has left
-  readonly timeToLiveSeconds: number;
+  // Read after the subscriptions and just before the sends: how long a push service keeps the
+  // notice for an offline device, which is the time the ring has left, or null when the ring sends
+  // nothing because do not disturb is on or the call no longer rings.
+  readonly readTimeToLiveSeconds: () => Promise<number | null>;
 }
 
 export interface CallRow {

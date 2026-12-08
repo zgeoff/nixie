@@ -151,13 +151,16 @@ with the reason as an erasable field and the number of devices. After the commit
 module sends one loud web push, "nixie is calling", to every stored subscription, with no retry. The
 push links to `/call?ring=<callID>`, which opens the client's answer screen, and never holds the
 reason. The push service keeps the push only for the time the ring has left, so a device that comes
-online after the ring is over never shows it. The calls module reads do not disturb again just
-before the push, and when it is on by then, the ring sends nothing, ends as `missed` and answers
-`do_not_disturb`. When no push service takes the push, the call ends as `missed` at once and the
-tool answers `no_device`. Either end wakes no thread, because the tool's answer already tells the
-thread that rang. When the removal of a gone subscription fails, the ring still counts each device
-that the push reached. The service worker shows the ring under a tag of the call's own, so a notice
-never replaces it.
+online after the ring is over never shows it. The push reads the stored subscriptions, then asks the
+calls module for that time just before it sends. The calls module reads do not disturb and the call
+again for it, and when do not disturb is on by then, or the call no longer rings, the push sends
+nothing. When no push service takes the push, the call ends as `missed` at once. The tool then
+answers `ringing: true` when a device answered meanwhile, `do_not_disturb` when do not disturb is
+on, and `no_device` otherwise. The tool's own end wakes no thread, because the tool's answer already
+tells the thread that rang. A decline or a sweep that ended the ring before the push came back
+already woke that thread. When the removal of a gone subscription fails, the ring still counts each
+device that the push reached. The service worker shows the ring under a tag of the call's own, so a
+notice never replaces it.
 
 A call's task runs no turn and starts no sandbox for a ring that no device answered, whether the
 call still rings or has ended, and `call.started` wakes no thread, so a ring asks the model for

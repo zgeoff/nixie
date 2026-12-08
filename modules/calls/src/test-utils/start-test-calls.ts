@@ -7,7 +7,7 @@ import { startTestLog } from '@heynixie/log/test-utils';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { doNotDisturbProjection } from '../do-not-disturb/do-not-disturb-projection';
 import { callsProjection } from '../projection/calls-projection';
-import type { CallsContext, CreateCallTask, RingSend, VoiceDefinitions } from '../types';
+import type { CallsContext, CreateCallTask, VoiceDefinitions } from '../types';
 import { buildCallRuntime } from '../utils/build-call-runtime';
 import { callBudgetName } from '../utils/call-budget-ids';
 import { defaultVoiceDefinitions } from '../voice/voice-definitions-schema';
@@ -35,6 +35,11 @@ export interface TestCallsOptions {
   readonly ringInQuietHours?: boolean;
 }
 
+export interface SentRing {
+  readonly callID: string;
+  readonly timeToLiveSeconds: number;
+}
+
 export interface TestCallsContext {
   readonly context: CallsContext;
   readonly speech: FakeSpeechLayer;
@@ -57,8 +62,9 @@ export interface TestCallsContext {
   // Makes the call task the seam created run no more turns, as a failed or closed task does.
   readonly endTask: (taskID: string) => void;
 
-  // each ring that the module sent as a push, with its call ID and the push's lifetime
-  readonly ringsSent: readonly RingSend[];
+  // each ring that the module sent as a push, with its call ID and the push's lifetime; a ring
+  // whose lifetime read null sends nothing and reaches no device
+  readonly ringsSent: readonly SentRing[];
 
   // Sets how many push services take the next rings, as when every device's subscription is gone.
   readonly setRingReach: (count: number) => void;
@@ -91,7 +97,7 @@ export function buildTestCallsContext(
 
   const endedTasks = new Set<string>();
 
-  const ringsSent: RingSend[] = [];
+  const ringsSent: SentRing[] = [];
   const pushDevices = options.pushDevices ?? 1;
   const reach = { count: pushDevices === 'off' ? 0 : pushDevices };
 
@@ -158,10 +164,16 @@ export function buildTestCallsContext(
         ? null
         : {
             countDevices: () => Promise.resolve(pushDevices),
-            send: (ring) => {
-              ringsSent.push(ring);
+            send: async (ring) => {
+              const timeToLiveSeconds = await ring.readTimeToLiveSeconds();
 
-              return Promise.resolve(reach.count);
+              if (timeToLiveSeconds === null) {
+                return 0;
+              }
+
+              ringsSent.push({ callID: ring.callID, timeToLiveSeconds });
+
+              return reach.count;
             },
           },
     probeQuietHours: () => Promise.resolve(options.isQuietHours ?? false),

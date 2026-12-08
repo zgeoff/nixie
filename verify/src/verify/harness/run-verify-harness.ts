@@ -150,7 +150,9 @@ export async function runVerifyHarness(): Promise<void> {
   // A start with NIXIE_VERIFY_JOB_SKILLS=1 puts 2 skills and a job in the definitions: the job lists
   // one skill and fires every 5 minutes.
   const isJobSkillsOn = process.env['NIXIE_VERIFY_JOB_SKILLS'] === '1';
-  const push = buildPushConfig();
+
+  // the ring's link names a host of its own, because the step reads the link and opens no browser
+  const push = buildPushConfig('https://nixie.test');
 
   const nixie = await createSpawnedNixie(stack, {
     isDataEmpty: true,

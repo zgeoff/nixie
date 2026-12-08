@@ -12,9 +12,9 @@ import type { CallsContext } from '../types';
 import { endCall } from '../utils/end-call';
 import { countRingsAfter, readCall, readRunningCall } from '../utils/read-call';
 import { pickRingRefusal } from './pick-ring-refusal';
-import type { RingStop } from './pick-ring-refusal';
-
-export type RingResult = { readonly kind: 'ringing'; readonly callID: string } | RingStop;
+import { pickRingTimeToLiveSeconds } from './pick-ring-time-to-live-seconds';
+import { pickUnreachedRing } from './pick-unreached-ring';
+import type { RingResult } from './types';
 
 export interface RingCall {
   // the thread that rings, which the outcome of the ring wakes
@@ -95,47 +95,59 @@ export async function ringCall(context: CallsContext, input: RingCall): Promise<
   return sendRing(context, ringPush, rung.callID);
 }
 
-// Do not disturb is read again just before the push, so a ring that it caught after the commit
-// sends nothing. The push lives only as long as the ring has left, so a device that comes online
-// after the ring is over never shows it.
+// A push that reached no device ends the ring as missed, and the ring answers from the call as it
+// is after that end.
 async function sendRing(
   context: CallsContext,
   ringPush: NonNullable<CallsContext['ringPush']>,
   callID: string,
 ): Promise<RingResult> {
+  const reached = await ringPush
+    .send({ callID, readTimeToLiveSeconds: () => readRingTimeToLiveSeconds(context, callID) })
+    .catch((error: unknown) => {
+      context.logEvent('calls.ring_send_failed', {
+        callID,
+        error: error instanceof Error ? error.message : String(error),
+      });
+
+      return 0;
+    });
+
+  if (reached > 0) {
+    return { kind: 'ringing', callID };
+  }
+
+  await endCall(context, callID, 'missed', { isRingerTold: true });
+
   const db = context.log.writer.db;
 
   const call = await readCall(db, callID);
 
   invariant(call !== null, `the ring ${callID} wrote no call`);
 
-  const leftMs = countRingLeftMs(context.voice, call, context.clock.now());
+  return pickUnreachedRing({
+    callID,
+    state: call.state,
+    isDoNotDisturbOn: await readDoNotDisturb(db),
+  });
+}
+
+// The push reads this after the subscriptions, just before it sends, so do not disturb turned on
+// or a ring that ended while the push got ready sends nothing. The push lives only as long as the
+// ring has left, so a device that comes online after the ring is over never shows it.
+async function readRingTimeToLiveSeconds(
+  context: CallsContext,
+  callID: string,
+): Promise<number | null> {
+  const db = context.log.writer.db;
+
+  const call = await readCall(db, callID);
+
+  invariant(call !== null, `the ring ${callID} wrote no call`);
 
   const isDoNotDisturbOn = await readDoNotDisturb(db);
 
-  const reached = isDoNotDisturbOn
-    ? 0
-    : await ringPush
-        .send({ callID, timeToLiveSeconds: Math.ceil(leftMs / 1000) })
-        .catch((error: unknown) => {
-          context.logEvent('calls.ring_send_failed', {
-            callID,
-            error: error instanceof Error ? error.message : String(error),
-          });
+  const leftMs = countRingLeftMs(context.voice, call, context.clock.now());
 
-          return 0;
-        });
-
-  if (reached > 0) {
-    return { kind: 'ringing', callID };
-  }
-
-  // a device that answered or declined meanwhile keeps the call, and its outcome reaches the thread
-  const ended = await endCall(context, callID, 'missed', { isRingerTold: true });
-
-  if (ended === null) {
-    return { kind: 'ringing', callID };
-  }
-
-  return { kind: 'refused', refusal: isDoNotDisturbOn ? 'do_not_disturb' : 'no_device' };
+  return pickRingTimeToLiveSeconds({ state: call.state, isDoNotDisturbOn, leftMs });
 }

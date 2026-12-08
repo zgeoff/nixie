@@ -9,7 +9,7 @@ import { hangUpCall } from '../hang-up/hang-up-call';
 import { runCallSweep } from '../meter/run-call-sweep';
 import { callDoNotDisturbSetCodec } from '../record/call-do-not-disturb-set-codec';
 import { startCall } from '../start/start-call';
-import type { TestCallsOptions } from '../test-utils';
+import type { TestCalls, TestCallsOptions } from '../test-utils';
 import { probeStubbedCaller, startTestCalls } from '../test-utils';
 import type { CallsContext } from '../types';
 import { endCall } from '../utils/end-call';
@@ -252,6 +252,102 @@ test('it answers a ring that no push service took as no_device, and ends its cal
     [[conversationTaskID, 'missed', false]],
     1,
   ]);
+});
+
+test('it reads do not disturb that turned on while the push got ready, sends nothing, and answers do_not_disturb', async () => {
+  const ctx = await setupTest();
+
+  // the server's push reads the ring's lifetime after it reads the subscriptions
+  const context: CallsContext = {
+    ...ctx.context,
+    ringPush: {
+      countDevices: () => Promise.resolve(1),
+      send: async (ring) => {
+        await writeDoNotDisturb(ctx.context, true);
+
+        const timeToLiveSeconds = await ring.readTimeToLiveSeconds();
+
+        return timeToLiveSeconds === null ? 0 : 1;
+      },
+    },
+  };
+
+  const rung = await ringCall(context, { thread: 'task-garden', reason: 'Frost.' });
+
+  expect({ rung, ends: await ctx.readEnds() }).toStrictEqual({
+    rung: { kind: 'refused', refusal: 'do_not_disturb' },
+    ends: [
+      [conversationTaskID, 'missed', false],
+      ['task-garden', 'missed', false],
+    ],
+  });
+});
+
+test.each([
+  {
+    name: 'a decline',
+    end: (calls: TestCalls, callID: string) => hangUpCall(calls.context, callID),
+    endedBy: 'declined',
+  },
+  {
+    name: 'the sweep after ring_seconds',
+    end: async (calls: TestCalls) => {
+      calls.clock.advance(45_000);
+
+      await runCallSweep(calls.context);
+    },
+    endedBy: 'missed',
+  },
+])(
+  'it answers no_device for a push that reached no device after $name ended the ring, and keeps the one end that woke the thread',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const context: CallsContext = {
+      ...ctx.context,
+      ringPush: {
+        countDevices: () => Promise.resolve(1),
+        send: async (ring) => {
+          await row.end(ctx, ring.callID);
+
+          return 0;
+        },
+      },
+    };
+
+    const rung = await ringCall(context, { thread: 'task-garden', reason: 'Frost.' });
+
+    expect({ rung, ends: await ctx.readEnds() }).toStrictEqual({
+      rung: { kind: 'refused', refusal: 'no_device' },
+      ends: [
+        [conversationTaskID, row.endedBy, false],
+        ['task-garden', row.endedBy, true],
+      ],
+    });
+  },
+);
+
+test('it answers ringing for a push that reached no device after a device answered the ring', async () => {
+  const ctx = await setupTest();
+
+  const context: CallsContext = {
+    ...ctx.context,
+    ringPush: {
+      countDevices: () => Promise.resolve(1),
+      send: async (ring) => {
+        await answerCall(ctx.context, { callID: ring.callID, session: 'identity-1' });
+
+        return 0;
+      },
+    },
+  };
+
+  const rung = await ringCall(context, { thread: 'task-garden', reason: 'Frost.' });
+
+  expect({ rung, ends: await ctx.readEnds() }).toStrictEqual({
+    rung: { kind: 'ringing', callID: expect.any(String) },
+    ends: [],
+  });
 });
 
 test('it ends an unanswered ring as missed after ring_seconds, and wakes only the started task that rang', async () => {
