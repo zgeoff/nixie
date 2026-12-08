@@ -29,8 +29,6 @@ async function setupTest(answer: 'allow' | 'block' = 'allow') {
 
   await setupSignedInBrowser(journey.view, { appURL: journey.appURL, token: api.token });
 
-  const push = await setupBrowserPush(journey.view, journey.appURL);
-
   // The conversation wakes on the call's records, each time with a turn of its own. Only the replies
   // a test queues for the turn that rings answer that turn.
   journey.nixie.model.addReplies(
@@ -42,8 +40,10 @@ async function setupTest(answer: 'allow' | 'block' = 'allow') {
 
   return {
     ...journey,
-    ...push,
     api,
+
+    // the browser's notices, which only the test that rings the browser turns on
+    setupPush: () => setupBrowserPush(journey.view, journey.appURL),
     isCallTurn: (body: ScriptedBody) => !isConversationTurn(body) && (body.tools?.length ?? 0) > 0,
     startCall: async () => {
       await journey.view.navigate(`${journey.appURL}/call`);
@@ -177,9 +177,10 @@ test('it answers a ringing call from the link of its ring, and connects it on th
 
 test('it rings a browser that turned notices on through call.ring, and a tap on the notice it shows opens the answer screen, which connects the call', async () => {
   const ctx = await setupTest();
+  const browserPush = await ctx.setupPush();
 
   await ctx.view.navigate(`${ctx.appURL}/notices`);
-  await ctx.stubPushService();
+  await browserPush.stubPushService();
 
   await clickPageButton(ctx.view, 'Turn on notices');
 
@@ -232,11 +233,11 @@ test('it rings a browser that turned notices on through call.ring, and a tap on 
   const callID = new URL(push.link).searchParams.get('ring') ?? '';
 
   // the bytes the server's push carries, which the push service hands the browser's worker
-  await ctx.deliverPush(push.payload);
+  await browserPush.deliverPush(push.payload);
 
   await waitFor(
     async () => {
-      const notices = await ctx.readNotices();
+      const notices = await browserPush.readNotices();
 
       invariant(
         typeof notices === 'string' && notices.includes(push.link),
@@ -246,7 +247,7 @@ test('it rings a browser that turned notices on through call.ring, and a tap on 
     { timeoutMs: 8000 },
   );
 
-  await ctx.tapNotice(push.link);
+  await browserPush.tapNotice(push.link);
 
   await waitForPage(ctx.view, `location.href === ${JSON.stringify(push.link)}`);
 

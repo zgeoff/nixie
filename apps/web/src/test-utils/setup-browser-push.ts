@@ -36,7 +36,14 @@ export async function setupBrowserPush(view: Bun.WebView, appURL: string): Promi
   });
 
   await view.cdp('ServiceWorker.enable');
-  await view.cdp('Browser.grantPermissions', { permissions: ['notifications'], origin: appURL });
+
+  // one permission alone, because a grant of a list denies every permission it leaves out, such as
+  // the microphone of a call
+  await view.cdp('Browser.setPermission', {
+    permission: { name: 'notifications' },
+    setting: 'granted',
+    origin: appURL,
+  });
 
   return {
     stubPushService: () =>
@@ -67,7 +74,7 @@ export async function setupBrowserPush(view: Bun.WebView, appURL: string): Promi
         registrationId: registration.id,
         data: JSON.stringify(pushNoticePayloadSchema.parse(payload)),
       }),
-    tapNotice: (link) => tapNotice(view, link),
+    tapNotice: (link) => tapNotice(view, appURL, link),
     readNotices: () =>
       view.evaluate(
         `navigator.serviceWorker.ready.then((ready) => ready.getNotifications()).then((all) => JSON.stringify(all.map((one) => [one.body, one.silent, one.data.link])))`,
@@ -82,12 +89,15 @@ const evaluateAnswerSchema = z.object({
   result: z.object({ exceptionDetails: z.unknown().optional() }).optional(),
 });
 
-async function tapNotice(view: Bun.WebView, link: string): Promise<void> {
+async function tapNotice(view: Bun.WebView, appURL: string, link: string): Promise<void> {
   const targets = await view.cdp<{ targetInfos: { targetId: string; url: string }[] }>(
     'Target.getTargets',
   );
 
-  const worker = targets.targetInfos.find((info) => info.url.endsWith('/service-worker.js'));
+  // the views of a test process share one Chrome, so the worker is the one of this app's origin
+  const workerURL = new URL('/service-worker.js', appURL).href;
+
+  const worker = targets.targetInfos.find((info) => info.url === workerURL);
 
   invariant(worker !== undefined, 'no service worker runs to show a notice');
 
