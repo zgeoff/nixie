@@ -26,6 +26,7 @@
       "!research/sdk-long-hold",
       "!research/sdk-reasoning",
       "!research/sdk-skills",
+      "!research/thin-loop-on-the-log",
       "!research/voice-latency"
     ],
     "catalog": {
