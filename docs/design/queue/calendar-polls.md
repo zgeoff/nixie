@@ -3,8 +3,9 @@
 - **Status:** draft
 - **Work items:** [the calendar polls](https://linear.app/zgeoff/issue/GEO-2945). They build on
   [the schedule source and the trigger core](https://linear.app/zgeoff/issue/GEO-1835).
-- **Mail:** the mailbox and the [Gmail tools](../../architecture/connectors/connectors.md) cover
-  mail, so this design covers the calendar alone.
+- **Mail:** the [mailbox](../../architecture/connectors/mailbox.md) and the
+  [Gmail tools](../../architecture/connectors/google.md) cover mail, so this design covers the
+  calendar alone.
 
 Every 5 minutes, nixie asks Google Calendar what changed for each Google connection that may be
 polled. Each newly delivered change becomes one record. That record meets each open wait on its
@@ -387,8 +388,8 @@ poll event, in batch order. Step 4 runs once, after the last event.
 - A polled event's free text sits in the erasable fields of its `trigger.polled` record, under that
   record's erasure key.
 - A Forget of the connection keeps every `trigger.polled` record and its erasure key, as the Forget
-  of [google connections](../../architecture/connectors/connectors.md#connections-and-accounts)
-  keeps every other record that names the account.
+  of [google connections](../../architecture/connectors/connections.md#revocation) keeps every other
+  record that names the account.
 - A `trigger.polled` record is on no thread, so you erase it through the record on a task's thread
   that names it: a `task.event_wait_met` or a poll `trigger.fired`. `conversation.forget` on that
   record, by its thread and sequence as
@@ -498,7 +499,7 @@ while paused, and its task run opens after the resume.
 - A view of source health and of `trigger.resynced` records.
 - Pruning `trigger_polled`.
 - The Calendar tools, which are built:
-  [Calendar and Drive tools](../../architecture/connectors/connectors.md).
+  [Calendar and Drive tools](../../architecture/connectors/connections.md).
 
 ## Open questions
 

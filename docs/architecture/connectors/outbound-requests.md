@@ -101,7 +101,7 @@ under both:
   server's config entry sets a pairing for a server on the user's own network. nixie refuses an
   entry whose range holds a loopback, link-local or unspecified address, because the request would
   then reach the machine nixie runs on. A change that adds or widens the range needs the user's
-  approval, as [connectors](connectors.md) describes.
+  approval, as [MCP servers](mcp.md#server-settings) describes.
 
 When a test needs a loopback site, give it a test build. A test build can replace the resolver, the
 address check, the certificate authority and the transport, and a production build drops all of

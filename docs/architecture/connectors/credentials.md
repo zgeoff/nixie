@@ -35,7 +35,7 @@ scans look for.
 
 [The database](../core/database.md) owns the key store. [Forgetting](../core/forgetting.md) owns the
 erasure runner and the sealing of record text. [Sandboxes](sandboxes.md) owns imp, the sandbox host,
-with its grants and the cleanup of broker secrets. [Connectors](connectors.md) owns connections,
+with its grants and the cleanup of broker secrets. [Connections](connections.md) owns connections,
 consent and revocation at the provider. [Outbound requests](outbound-requests.md) owns the address
 checks and the fetch and computer tools' scans. [Approvals](../policy/approvals.md) owns passkey
 taps.

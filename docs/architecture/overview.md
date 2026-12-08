@@ -85,8 +85,8 @@ waits. The user approves a proposal in the client or with the nixie command, and
 never approves a proposal. Each tool declares whether it calls an outside service directly or queues
 an action. A queued action runs on the [action queue](core/actions.md), which hands each attempt an
 idempotency key, and settles an outcome it cannot know by checking with the outside service,
-retrying under the same key, or asking the user. A [connector](connectors/connectors.md) holds
-nixie's code for one outside service.
+retrying under the same key, or asking the user. A
+[connector](../glossary.md#connectors-and-sandboxes) holds nixie's code for one outside service.
 
 The API streams the records of a thread in sequence order, from the client's cursor or else from the
 head of the log, to each client that follows that thread while its device stays signed in, so the

@@ -31,9 +31,8 @@ and an outcome, or `direct` in the turn. The author sets `execution`, and the re
 value that the declared effects don't give. A read runs direct, because a read retried after a crash
 repeats nothing.
 
-The [MCP proxy](../../../architecture/connectors/connectors.md#mcp-servers) defines each proxied
-tool with JSON Schema in place of the Zod schemas, because a proxied tool's schemas come from its
-server as JSON Schema.
+The [MCP proxy](../../../architecture/connectors/mcp.md) defines each proxied tool with JSON Schema
+in place of the Zod schemas, because a proxied tool's schemas come from its server as JSON Schema.
 
 Every call runs the same steps on the host:
 
@@ -102,7 +101,7 @@ set.
   [status](../../../architecture/core/conversation-turns.md#the-opening-of-a-session) in the
   session's first user message, and lists each such connection when the session opens. The model
   credential joins the entry when it is `expiring`, although it has no tools. The entry in a
-  [job run](../../../architecture/connectors/connectors.md#connection-status) leaves it out. The
+  [job run](../../../architecture/connectors/connections.md#connection-status) leaves it out. The
   entry renders nothing when every connection is `active`.
 - **The events-block entry** joins
   [the events block](../../../architecture/core/conversation-turns.md#the-inbox-of-a-turn), before
@@ -150,7 +149,7 @@ ahead.
 A `failing` connection keeps its tools listed, so a call can succeed once the connection recovers. A
 call that a status stops returns [`connection_unavailable`](#a-failed-direct-call). A job run starts
 whatever the status of its pinned connections, and nixie records each connection it ran without, as
-[status events](../../../architecture/connectors/connectors.md#connection-status) sets out.
+[status events](../../../architecture/connectors/connections.md#connection-status) sets out.
 
 ## Starting a model loop
 

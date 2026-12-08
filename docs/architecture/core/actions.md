@@ -56,8 +56,9 @@ action. The [decision point](../policy/decision-point.md) decides each call befo
 most actions again before each attempt. [Tool calls](../connectors/tool-calls.md) own how long a
 call waits for its action and what the assistant reads meanwhile, [forgetting](./forgetting.md) owns
 how a forget destroys a queued call's arguments, [approvals](../policy/approvals.md) own proposals
-and the action hash, [spending](../policy/spending.md) owns an action's budget charge, and
-[connectors](../connectors/connectors.md) own what each connector declares.
+and the action hash, and [spending](../policy/spending.md) owns an action's budget charge.
+[Feature switches](../platform/feature-switches.md) owns what happens to the actions of a connector
+the deployment switched off.
 
 ## Queue entries
 
@@ -157,8 +158,10 @@ check can find a send that the connector marked with the ID.
 A provider keeps a key for a limited time, which the connector declares, counted from the first
 attempt under that key. A retry that relies on the key goes ahead only within that time, and past it
 nixie asks the user. The runner checks the time when it claims the retry, before the decision point
-decides the action again, so a slow decision can carry the send past it. A retry that the user
-chooses goes ahead past that time, because the user has taken the risk.
+decides the action again, so a slow decision can carry the send past it. Declare the time with a
+margin under the provider's real limit, and make the margin cover that decision. A retry that the
+user chooses goes ahead past that time, because the user has taken the risk. The MCP proxy assumes a
+fixed time, because a server never states one.
 
 ## Outcomes
 
@@ -167,6 +170,27 @@ outcome writes an outcome record too, but the action still waits for the answer 
 cancellation writes no outcome record, because the stop's own record carries it. Each outcome record
 goes to the task's inbox, so a result that comes after the tool call stopped waiting reaches the
 task's next step, when the task runs one.
+
+In a connector, return refused only when you can show that the provider did nothing or refused for
+good, because the queue settles a refused action as failed and never looks at it again. Return
+ambiguous for a timeout, a network failure after the request left, or an error from a provider that
+may have acted, so the action takes the path its connector declared for an unknown outcome. Two
+connectors bend this rule:
+
+- The MCP proxy counts a result that the server marks as an error as refused, because the server
+  answered and said the call failed, but counts a broken connection or a result it can't read as
+  ambiguous.
+- Drive refuses a change whose upload answer shows the file became shared, so that refusal can
+  follow content that already reached other people.
+
+A connector whose provider decides the recipients when the attempt runs reads them again as the
+attempt begins, and compares them with the destinations the policy checked. When they differ, it
+sends nothing and returns destinations changed, so a mail or an invitation never reaches someone the
+policy never checked. Gmail's replies and drafts and Calendar's guest changes do this. Keep the
+comparison true through the write: Gmail sends the exact draft whose recipients it compared, and
+Calendar makes its change conditional on the event it read. A Gmail reply to someone else's message
+outside Spam and Trash that goes to its sender also passes the sender as the reply target, which the
+policy lets that reply reach with no rule.
 
 A refusal that can clear, such as a rate limit, returns the action to pending for a later attempt,
 and fails it once the connector's retry schedule runs out.
@@ -187,17 +211,41 @@ the log, which can be the unknown one from before a retry.
 
 ## Reconciling an unknown outcome
 
-The connector of each tool declares how to settle its unknown outcomes:
+The connector of each queued tool declares one of 3 ways to settle its unknown outcomes. Pick the
+one the provider supports, and declare that the user decides only when it supports neither.
 
 - **By key.** The runner makes the action due again at once under the same key, while the provider
   keeps it.
 - **By check.** The runner reads the provider, never writes to it, and waits first for a time the
   connector declares, or for a default time when it declares none, because a provider can take a
-  while to show a send it accepted. A found action settles done. On a not-found answer, the runner
-  makes the action due again, or, when the connector declares that, writes an unknown outcome for
-  the user to answer. On an inconclusive check, such as one whose arguments a forget destroyed, the
+  while to show a send it accepted. The check returns found, not found or inconclusive. A found
+  action settles done. On a not-found answer, the runner makes the action due again, or, when the
+  connector declares that, writes an unknown outcome for the user to answer. Declare that a
+  not-found answer goes to the user when a duplicate is worse than a question, as Gmail's sends and
+  the phone's send do. On an inconclusive check, such as one whose arguments a forget destroyed, the
   runner writes the same.
-- **None.** nixie asks the user at once.
+- **None.** nixie asks the user at once. Declare this when no key covers the write and no read can
+  confirm it. A coding session's steer would type its text into the running session again, and a
+  Gmail wake rule, which wakes the assistant when matching mail arrives, replaces itself when set
+  again, so no read can say whether the first one stands.
+
+To tell this action's effect from another's, give each attempt of the action a mark, except the
+delayed edit that the marker limit below leaves unmarked. Gmail and the mail host send a Message-ID
+made from the action's ID. A Calendar or Drive write stores a private marker property, made from the
+action's ID and the time the queue recorded it, in the same request as the change. A check of an end
+state, such as a cancelled event, an RSVP or a thread's labels, settles the action whenever that
+state holds, whoever caused it.
+
+An existing Calendar event or Drive file keeps only a fixed count of its newest markers, so a
+missing marker proves an edit never landed only while the item holds fewer than that count. A check
+of an edit that finds no marker on a full item returns inconclusive, and a delayed attempt whose
+marker would be the one dropped writes none. A create check finds its item another way: Drive
+searches for the marker, and Calendar reads the event by an ID made from the action's ID.
+
+Return inconclusive from a check that can't decide, because the queue brings an inconclusive action
+to the user, while a wrong not found retries the action when the connector retries on not found and
+an attempt is left. A check may write to nixie's own records: the Gmail sent check can set the reply
+rule that a send it finds would have set.
 
 After a set number of unknown outcomes in a row, or once the retry schedule has run out, nixie asks
 the user whatever the connector declares. A check that crashes midway runs again, which is safe

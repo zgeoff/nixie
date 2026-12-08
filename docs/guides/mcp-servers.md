@@ -2,9 +2,9 @@
 
 Add an outside MCP server to nixie's config, register nixie as a client on the server, and sign in
 from Settings → MCP servers. The model can then call the server's tools, and each call goes through
-your rules. nixie reaches the server through its
-[MCP proxy](../architecture/connectors/connectors.md#mcp-servers), and keeps the server's tokens
-sealed in its credential store. Each tool takes the name `<server_id>.<tool>`.
+your rules. nixie reaches the server through its [MCP proxy](../architecture/connectors/mcp.md), and
+keeps the server's tokens sealed in its credential store. Each tool takes the name
+`<server_id>.<tool>`.
 
 Settings → MCP servers lists each server with its state, its sign-in, its health and its tools.
 
@@ -85,7 +85,7 @@ You approve no tool. Each tool the server lists is available at its first listin
 a tool goes through the same rules as a call of nixie's own tool:
 
 - A tool that only reads, by its annotations or by an
-  [override file](../architecture/connectors/connectors.md#mcp-servers), runs with no question.
+  [override file](../architecture/connectors/mcp.md#declarations), runs with no question.
 - Any other tool asks you before each call, unless a rule allows it.
 
 To let the calls of a server run, add a rule whose `tools` holds `<server_id>.*`, such as

@@ -81,7 +81,7 @@ The guest's tool list names tools, or `<server>.*` for every tool an MCP server 
 resolves the list against the registry's names at each listing and again at each call, so a tool
 that registers after the start is listed without a restart. The same resolution leaves out each tool
 held back by its connection's scope and each tool whose pinned connections are all forgotten.
-[Connectors](./connectors.md) owns connections and pins.
+[Connections](./connections.md) owns connections and pins.
 
 A call to a tool outside the resolved list skips the schema check and every host read, and the
 decision point denies it. The schema's errors would describe a tool the assistant was not given, and

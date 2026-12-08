@@ -72,8 +72,11 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
 
 ### Connectors
 
-- [Connectors](architecture/connectors/connectors.md) — the result of an attempt, an unknown
-  outcome, connections and their status, revocation, texts and MCP servers
+- [Connections](architecture/connectors/connections.md) — OAuth clients, consent, scopes, pins,
+  connection status and revocation
+- [MCP servers](architecture/connectors/mcp.md) — grants, server settings, declarations, pins and
+  queued calls
+- [Texts](architecture/connectors/texts.md) — arrivals and sending a text
 - [Tool calls](architecture/connectors/tool-calls.md) — the registry, a guest's tool list, deferred
   tools, the path to a decision, direct and queued tools, the call record and task messages
 - [Sandboxes](architecture/connectors/sandboxes.md) — kinds of sandbox, the sandbox record, the tool

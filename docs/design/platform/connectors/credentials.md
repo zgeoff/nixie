@@ -200,10 +200,9 @@ interface FetchOptions {
   process memory only. No backend reads the environment. You rotate a value in the deployment, and
   nixie reads it at its next start.
 - **Database.** Plain tables in `nixie.db`, owned by the module that owns the connection, as the
-  [connectors](../../../architecture/connectors/connectors.md#connections-and-accounts) doc sets
-  out. Each value is sealed under a key of its own. `exchange` runs an OAuth token exchange and
-  `refresh` a refresh: each puts the client secret and any PKCE verifier in the request body itself,
-  so no connector holds either.
+  [connections](../../../architecture/connectors/connections.md) doc sets out. Each value is sealed
+  under a key of its own. `exchange` runs an OAuth token exchange and `refresh` a refresh: each puts
+  the client secret and any PKCE verifier in the request body itself, so no connector holds either.
 - **Vault.** The vault's records and projection, as
   [the vault](../../../architecture/connectors/credentials.md#the-vault) sets out. `fill` types a
   value into the browser guest's fill frame, and `reveal` returns a value to a signed-in device

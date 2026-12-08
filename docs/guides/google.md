@@ -6,7 +6,7 @@ Once you connect an account, the model can use the Gmail tools to search, read a
 write drafts and send mail. It can also wake the conversation or a task when new mail matches a rule
 it sets. With the Calendar and Drive tools it can read and change your events, and search, read and
 change the files in your Drive. To learn how consent, refresh and Forget work, read the
-[connectors](../architecture/connectors/connectors.md#connections-and-accounts) doc.
+[connections](../architecture/connectors/connections.md) doc.
 
 Settings → Connections shows the same 6 steps as this guide, from "Create a Google Cloud project" to
 "Connect an account", with your nixie address filled in where a step needs it.

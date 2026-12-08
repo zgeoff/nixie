@@ -110,5 +110,5 @@ an Always allow rule that pins only a host. Such a rule keeps working as it did.
 
 - Groups of places, such as "every bank". A later design can add them over the same keys.
 - A place's history beyond its records.
-- Trust for MCP servers, which the
-  [MCP proxy](../../architecture/connectors/connectors.md#mcp-servers) keeps in its own config.
+- Trust for MCP servers, which the [MCP proxy](../../architecture/connectors/mcp.md#server-settings)
+  keeps in its own config.
