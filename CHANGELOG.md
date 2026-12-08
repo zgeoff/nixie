@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.147.0](https://github.com/zgeoff/nixie/compare/v0.146.0...v0.147.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **calls:** ring the user with the call.ring tool ([#1873](https://github.com/zgeoff/nixie/issues/1873))
+* **calls:** answer or decline a ring, and set do not disturb ([#1868](https://github.com/zgeoff/nixie/issues/1868))
+
+### Features
+
+* **calls:** answer or decline a ring, and set do not disturb ([#1868](https://github.com/zgeoff/nixie/issues/1868)) ([c1c363a](https://github.com/zgeoff/nixie/commit/c1c363a46f3adc3bc167b661b6840098cc057b29))
+* **calls:** ring the user with the call.ring tool ([#1873](https://github.com/zgeoff/nixie/issues/1873)) ([842d3a1](https://github.com/zgeoff/nixie/commit/842d3a133b8043bd272ca686249a3d06f8d18384))
+* **calls:** show captions on the call screen and time each turn ([#1875](https://github.com/zgeoff/nixie/issues/1875)) ([dc77833](https://github.com/zgeoff/nixie/commit/dc77833e64fd3f31a209388ed644fdc3a4bfe7ef))
+
+
+### Bug Fixes
+
+* **tools:** cut cost, review and caution wording from tool text ([#1863](https://github.com/zgeoff/nixie/issues/1863)) ([3764f36](https://github.com/zgeoff/nixie/commit/3764f364f13a281ab1f89c9f7c2d1086c66554b8))
+
 ## [0.146.0](https://github.com/zgeoff/nixie/compare/v0.145.0...v0.146.0) (2026-12-07)
 
 
