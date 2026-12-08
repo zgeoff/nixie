@@ -845,14 +845,13 @@ jobs:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   # Attaches the model gateway binary that `model-gateway` built, with its SHA256SUMS, through the
-  # shared release-assets workflow, which checks both and attests the binary. It runs in the run that
-  # tagged the release, and attaches only when the tag points at this run's commit: when a later
-  # push's run tagged the release, it warns and attaches nothing.
+  # shared release-assets workflow, which checks both and attests the binary. It runs on every
+  # passed push, and fails when the newest release lacks its files.
   release-assets:
     needs: [release, model-gateway]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
-      needs.release.outputs.releases_created == 'true' && needs.model-gateway.result == 'success' }}
+      needs.model-gateway.result == 'success' }}
     concurrency:
       group: release
       cancel-in-progress: false
@@ -865,8 +864,7 @@ jobs:
     with:
       artifact: model-gateway-${{ github.sha }}
       sums-sha256: ${{ needs.model-gateway.outputs.sums-sha256 }}
-      # release-please's own tag, so the binary goes to the release that release.json goes to
-      tag-match: ${{ needs.release.outputs.tag }}
+      tag-match: v[0-9]*.[0-9]*.[0-9]*
 
   # Tags the images that the images job of this run stored, by their digests, and publishes
   # release.json. It builds nothing: the tag names the release PR's merge commit, and the images are

@@ -104,7 +104,7 @@ flowchart LR
 
 1. **release-please.** The shared `release` job opens or updates the release pull request, and
    merges it once its checks pass. It reports a release only in a passed run that holds the merge of
-   that pull request, and `release-assets` and `release-images` run only then.
+   that pull request, and `release-images` runs only then.
 2. **`pack`.** `pack` is a test job that runs on every push run, so a packaging failure stops the
    run before `release-please` tags anything. It reads the version in the tested commit's release
    manifest and, in a job with no credentials, packs the
@@ -113,11 +113,10 @@ flowchart LR
    outputs each tarball's folder, name, version, file and sha256.
 3. **`release-assets`.** `model-gateway` builds the gateway binary in a job with no credentials,
    writes a `SHA256SUMS` that lists it, and outputs the sha256 of `SHA256SUMS`. `release-assets`
-   calls the shared
-   [`release-assets.yml`](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md)
-   workflow, which checks `SHA256SUMS` against that sha256 and the binary against `SHA256SUMS`, then
-   attaches the binary and `SHA256SUMS` to the release and attests the binary. A release gets all
-   its files or the main run goes red, and the fix is to ship the next release.
+   calls the shared `release-assets.yml` workflow from zgeoff/tools on every passed push run. The
+   workflow checks `SHA256SUMS` against that sha256 and the binary against `SHA256SUMS`, then
+   attaches both to the release and attests the binary. A release gets all its files or the main run
+   goes red, and the fix is to ship the next release.
 4. **`release-images`.** The job pulls each sandbox image with no credentials, as impd does, and
    fails while a sandbox package is private. It adds the migration list, the config schema result
    and every image digest to the GitHub release, then gives the version tag to each stored digest:
@@ -125,7 +124,7 @@ flowchart LR
    `config.schema.json` and `definitions-manifest.schema.json`, then builds and uploads
    `release.json`, skipping each one the release already holds. `release.json` goes last, after
    `release-assets` and the tag stage, so a reader that finds it finds every image under its version
-   tag, and the gateway binary whenever `release-assets` attached it.
+   tag, and the gateway binary.
 5. **`publish`.** `publish` calls the shared `npm-publish.yml` workflow on every passed push run. It
    runs in the `release` environment, checks each tarball's sha256, and publishes the tarballs to
    npm with provenance. It installs nothing, and skips a version that npm holds already.
