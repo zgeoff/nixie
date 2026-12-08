@@ -30,9 +30,9 @@ kill left open? Does the loop need the loop package?
   request before it had sent: 8,043 then 8,327 tokens in 1 process and after a kill of the host, and
   8,047 then 8,406 with a new process per step on a prompt no row had sent. On `gpt-6-luna` through
   the ChatGPT plan it held across a new process per step, and after a kill in 2 samples of 3.
-- The host settles an open tool round, before any guest starts. No, the loop does not need the loop
-  package. A loop of about 60 lines over the provider package ran 7 of the rows, matched the loop
-  package on each, and sent the same bytes in the 2 unkilled ones.
+- The host settles an open tool round, before any guest starts.
+- No, the loop does not need the loop package. A 60-line loop over the provider package ran 7 of the
+  rows, matched the loop package on each, and sent the same bytes in the 2 unkilled ones.
 
 ## Run it
 
