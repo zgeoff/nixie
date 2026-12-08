@@ -22,6 +22,8 @@ const variants: Record<string, Variant> = {
   'one-process': { guest: { mode: 'turn' }, nonce: `${stamp}-1` },
   // a new guest process for each step, on the prompt the row before cached
   'process-per-step': { guest: { mode: 'step' }, nonce: `${stamp}-1` },
+  // a new guest process for each step, on a prompt no row sent before
+  'process-per-step-fresh': { guest: { mode: 'step' }, nonce: `${stamp}-5` },
   'one-process-no-continuation': { guest: { mode: 'turn', disableContinuation: true }, nonce: `${stamp}-2` },
   'process-per-step-no-continuation': { guest: { mode: 'step', disableContinuation: true }, nonce: `${stamp}-2` },
   // each step in a new process, with reasoning asked for, so a signed block is stored and sent back

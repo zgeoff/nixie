@@ -171,13 +171,16 @@ function buildRowResult(
 ): RowResult {
   const records = readRecords(folder);
   const requests = model.requests;
-  const seen = new Set<string>();
-  const repeats = requests.filter((request) => {
-    const isRepeat = seen.has(request.stage);
-    seen.add(request.stage);
+  // a request whose answer was not used: every request of a stage but the last one
+  const lastOfStage = new Map<string, CapturedRequest>();
 
-    return isRepeat;
-  });
+  for (const request of requests) {
+    lastOfStage.set(request.stage, request);
+  }
+
+  const repeats = requests.filter((request) => lastOfStage.get(request.stage) !== request);
+  // the last request of a stage counts too when its answer never finished, as in a turn that failed
+  const unused = requests.filter((request) => lastOfStage.get(request.stage) !== request || !request.isComplete);
   const events = readFileSync(clientFile, 'utf8')
     .split('\n')
     .filter((line) => line !== '')
@@ -203,12 +206,18 @@ function buildRowResult(
     const usage = (record.body as { usage?: { input: number; output: number; cacheRead: number; cacheWrite: number } })
       .usage;
 
-    return usage === undefined ? 0 : usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+    return usage === undefined
+      ? { input: 0, output: 0 }
+      : { input: usage.input + usage.cacheRead + usage.cacheWrite, output: usage.output };
   };
-  const recorded = records.reduce((sum, record) => sum + usageOf(record), 0);
-  const paid = requests.reduce((sum, request) => sum + request.inputTokens + request.outputTokens, 0);
-  const withUsage = records.filter((record) => usageOf(record) > 0).length;
-  const unrecordedCount = Math.max(0, requests.length - withUsage);
+  const recorded = records.reduce(
+    (sum, record) => ({ input: sum.input + usageOf(record).input, output: sum.output + usageOf(record).output }),
+    { input: 0, output: 0 },
+  );
+  const paid = requests.reduce(
+    (sum, request) => ({ input: sum.input + request.inputTokens, output: sum.output + request.outputTokens }),
+    { input: 0, output: 0 },
+  );
   const commits = records.filter((record) => record.kind === 'step_commit');
   const outcomes = records.filter((record) => record.kind === 'tool_outcome');
   const commitsAgree = commits.every((commit) => {
@@ -240,15 +249,18 @@ function buildRowResult(
 
   return {
     point: plan.name,
-    killed: plan.kill === undefined ? 'nothing' : `${plan.kill.target === 'G' ? 'guest' : 'host'} x${plan.kill.times}`,
+    killed:
+      plan.kill === undefined
+        ? 'nothing'
+        : `${plan.kill.target === 'G' ? 'guest' : 'host'} x${events.filter((event) => event.type === 'kill').length}`,
     toolRuns: ['lookup_a', 'lookup_b', 'lookup_c', 'write_note'].map((name) => runs[name] ?? 0).join('/'),
     requestsSent: requests.length,
     requestsRepeated: repeats.length,
-    repeatedTokens: `${repeats.reduce((sum, request) => sum + request.inputTokens, 0)}/${repeats.reduce((sum, request) => sum + request.outputTokens, 0)}`,
+    repeatedTokens: `${unused.reduce((sum, request) => sum + request.inputTokens, 0)}/${unused.reduce((sum, request) => sum + request.outputTokens, 0)}`,
     startsWithPrior: checkPrefixes(requests),
-    requestKind: requests.every((request) => request.body.system !== undefined && request.body.tools !== undefined)
-      ? 'full'
-      : 'mixed',
+    requestKind: requests
+      .map((request) => (request.body.system !== undefined && request.body.tools !== undefined ? 'full' : 'continuation'))
+      .join(', '),
     clientSaw: `${resets.length === 0 ? 'no partial lost' : resets.join('; ')}; ${messages.length} message${messages.length === 1 ? '' : 's'}${duplicates > 0 ? `, ${duplicates} twice` : ''}`,
     logHolds:
       [
@@ -265,10 +277,7 @@ function buildRowResult(
         .filter((kind) => count(kind) > 0)
         .map((kind) => `${kind} ${count(kind)}`)
         .join(', ') + '; no partial',
-    usageMatches:
-      recorded === paid
-        ? 'yes'
-        : `no: ${paid - recorded} tokens paid and not recorded, ${unrecordedCount} request${unrecordedCount === 1 ? '' : 's'} with no usage record`,
+    usageMatches: `recorded ${recorded.input}/${recorded.output}, paid ${paid.input}/${paid.output}: ${recorded.input === paid.input && recorded.output === paid.output ? 'yes' : 'no'}`,
     outcome: finalOutcome,
     hostStarts,
     checks: {
@@ -279,22 +288,23 @@ function buildRowResult(
   };
 }
 
+const lookups = ['lookup_a', 'lookup_b', 'lookup_c'];
 const rows: RowPlan[] = [
   { name: 'K0' },
   { name: 'K1-G', kill: { point: 'K1', target: 'G', times: 1 } },
   { name: 'K1-H', kill: { point: 'K1', target: 'H', times: 1 } },
-  { name: 'K2-G', script: { stallOrdinals: [1] }, kill: { point: 'K2', target: 'G', times: 1 } },
-  { name: 'K2-H', script: { stallOrdinals: [1] }, kill: { point: 'K2', target: 'H', times: 1 } },
+  { name: 'K2-G', script: { stallOrdinals: [1], stallAfterWords: 3 }, kill: { point: 'K2', target: 'G', times: 1 } },
+  { name: 'K2-H', script: { stallOrdinals: [1], stallAfterWords: 3 }, kill: { point: 'K2', target: 'H', times: 1 } },
   { name: 'K4-G', kill: { point: 'K4', target: 'G', times: 1 } },
   { name: 'K4-H', kill: { point: 'K4', target: 'H', times: 1 } },
   { name: 'K5-G', kill: { point: 'K5', target: 'G', times: 1 } },
   { name: 'K5-H', kill: { point: 'K5', target: 'H', times: 1 } },
-  { name: 'K6-G', script: { toolMs: 500 }, kill: { point: 'K6', target: 'G', times: 1 } },
-  { name: 'K6-H', script: { toolMs: 500 }, kill: { point: 'K6', target: 'H', times: 1 } },
+  { name: 'K6-G', script: { holdTools: lookups }, kill: { point: 'K6', target: 'G', times: 1 } },
+  { name: 'K6-H', script: { holdTools: lookups }, kill: { point: 'K6', target: 'H', times: 1 } },
   { name: 'K7-G', kill: { point: 'K7', target: 'G', times: 1 } },
   { name: 'K7-H', kill: { point: 'K7', target: 'H', times: 1 } },
-  { name: 'K8-G', kill: { point: 'K8', target: 'G', times: 1 } },
-  { name: 'K8-H', kill: { point: 'K8', target: 'H', times: 1 } },
+  { name: 'K8-G', script: { holdTools: ['lookup_b', 'lookup_c'] }, kill: { point: 'K8', target: 'G', times: 1 } },
+  { name: 'K8-H', script: { holdTools: ['lookup_b', 'lookup_c'] }, kill: { point: 'K8', target: 'H', times: 1 } },
   { name: 'K9-G', kill: { point: 'K9', target: 'G', times: 1, step: 1 } },
   { name: 'K9-H', kill: { point: 'K9', target: 'H', times: 1, step: 1 } },
   {
@@ -304,12 +314,12 @@ const rows: RowPlan[] = [
   },
   {
     name: 'K11-G',
-    script: { stallOrdinals: [1, 2, 3, 4, 5, 6, 7] },
+    script: { stallOrdinals: [1, 2, 3, 4, 5, 6, 7], stallAfterWords: 3 },
     kill: { point: 'K2', target: 'G', times: 6 },
   },
   {
     name: 'K11-H',
-    script: { stallOrdinals: [1, 2, 3, 4, 5, 6, 7] },
+    script: { stallOrdinals: [1, 2, 3, 4, 5, 6, 7], stallAfterWords: 3 },
     kill: { point: 'K2', target: 'H', times: 6 },
   },
   { name: 'B1-step1-G', kill: { point: 'B1', target: 'G', times: 1, step: 1 } },
@@ -317,7 +327,7 @@ const rows: RowPlan[] = [
   { name: 'B1-final-H', kill: { point: 'B1', target: 'H', times: 1, step: 3 } },
   { name: 'K9-final-H', kill: { point: 'K9', target: 'H', times: 1, step: 3 } },
   { name: 'step-mode', mode: 'step' },
-  { name: 'step-mode-K8-H', mode: 'step', kill: { point: 'K8', target: 'H', times: 1 } },
+  { name: 'step-mode-K8-H', mode: 'step', script: { holdTools: ['lookup_b', 'lookup_c'] }, kill: { point: 'K8', target: 'H', times: 1 } },
   { name: 'chain-10', script: { scenario: 'chain' } },
   { name: 'steer', script: { stallOrdinals: [1], stallMs: 300 }, host: { inject: { kind: 'steer', text: 'Also say the low tide.' } } },
   {
@@ -352,9 +362,9 @@ const rows: RowPlan[] = [
   },
   { name: 'own-K0', loop: 'own' },
   { name: 'own-step-mode', loop: 'own', mode: 'step' },
-  { name: 'own-K2-G', loop: 'own', script: { stallOrdinals: [1] }, kill: { point: 'K2', target: 'G', times: 1 } },
+  { name: 'own-K2-G', loop: 'own', script: { stallOrdinals: [1], stallAfterWords: 3 }, kill: { point: 'K2', target: 'G', times: 1 } },
   { name: 'own-K4-G', loop: 'own', kill: { point: 'K4', target: 'G', times: 1 } },
-  { name: 'own-K8-H', loop: 'own', kill: { point: 'K8', target: 'H', times: 1 } },
+  { name: 'own-K8-H', loop: 'own', script: { holdTools: ['lookup_b', 'lookup_c'] }, kill: { point: 'K8', target: 'H', times: 1 } },
   { name: 'own-K9-H', loop: 'own', kill: { point: 'K9', target: 'H', times: 1, step: 1 } },
   {
     name: 'own-interrupt',

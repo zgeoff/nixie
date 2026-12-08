@@ -7,6 +7,8 @@ export interface CapturedRequest {
   readonly stage: string;
   readonly headers: Record<string, string>;
   readonly body: { system?: unknown; tools?: unknown; messages?: unknown[] } & Record<string, unknown>;
+  // the SHA-256 of the body's bytes as they arrived, before any parse
+  readonly bodySha256: string;
   readonly inputTokens: number;
   outputTokens: number;
   isComplete: boolean;
@@ -15,12 +17,16 @@ export interface CapturedRequest {
 export interface ScriptPlan {
   // request ordinals, from 1, that stream some text and then stall until the connection closes
   stallOrdinals?: number[];
+  // how many words a stalled request streams before it stalls; without it, half of them
+  stallAfterWords?: number;
   // how long a stalled request waits before it carries on; without it the stall never ends
   stallMs?: number;
   // request ordinals that fail, with the status and the error type to answer
   failures?: { ordinal: number; status: number; type: string; message: string }[];
   // how long each tool's side effect takes
   toolMs?: number;
+  // tools whose side effect starts and then waits, until `/release` is called or the caller goes away
+  holdTools?: string[];
   // 'turn' plays the scenario; 'chain' calls lookup_a alone until 9 calls are answered
   scenario?: 'turn' | 'chain';
 }
@@ -29,6 +35,9 @@ export interface ScriptedModel {
   readonly url: string;
   readonly requests: CapturedRequest[];
   readonly toolRuns: Record<string, number>;
+  // side effects that have started and not yet returned
+  toolsRunning: number;
+  isReleased: boolean;
   plan: ScriptPlan;
   reset(plan: ScriptPlan): void;
   stop(): Promise<void>;
@@ -41,6 +50,8 @@ export function startScriptedModel(): ScriptedModel {
     url: '',
     requests: [],
     toolRuns: {},
+    toolsRunning: 0,
+    isReleased: false,
     plan: {},
     reset(plan) {
       model.requests.length = 0;
@@ -49,6 +60,8 @@ export function startScriptedModel(): ScriptedModel {
         delete model.toolRuns[name];
       }
 
+      model.toolsRunning = 0;
+      model.isReleased = false;
       model.plan = plan;
     },
     stop: () => server.stop(true),
@@ -57,10 +70,32 @@ export function startScriptedModel(): ScriptedModel {
   async function answerRequest(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
 
+    if (path === '/tool-state') {
+      return Response.json({ running: model.toolsRunning });
+    }
+
+    if (path === '/release') {
+      model.isReleased = true;
+
+      return Response.json({});
+    }
+
     if (path.startsWith('/tool/')) {
       const name = path.slice('/tool/'.length);
       model.toolRuns[name] = (model.toolRuns[name] ?? 0) + 1;
+      model.toolsRunning += 1;
       await Bun.sleep(model.plan.toolMs ?? 0);
+
+      while (model.plan.holdTools?.includes(name) === true && !model.isReleased) {
+        // a caller that died holds nothing: the run after it goes straight through
+        if (request.signal.aborted) {
+          model.isReleased = true;
+        }
+
+        await Bun.sleep(5);
+      }
+
+      model.toolsRunning -= 1;
 
       return Response.json({ text: `${name} run ${model.toolRuns[name]}: high tide at 06:14` });
     }
@@ -69,19 +104,20 @@ export function startScriptedModel(): ScriptedModel {
     const body = JSON.parse(text) as CapturedRequest['body'];
     const ordinal = model.requests.length + 1;
     const stage = pickStage(body, model.plan.scenario ?? 'turn');
+    const failure = model.plan.failures?.find((entry) => entry.ordinal === ordinal);
     const captured: CapturedRequest = {
       ordinal,
       atMs: Date.now(),
       stage,
       headers: redactHeaders(Object.fromEntries(request.headers)),
       body,
-      inputTokens: Math.round(text.length / 4),
+      bodySha256: new Bun.CryptoHasher('sha256').update(text).digest('hex'),
+      // a refused request is billed nothing
+      inputTokens: failure === undefined ? Math.round(text.length / 4) : 0,
       outputTokens: 0,
       isComplete: false,
     };
     model.requests.push(captured);
-
-    const failure = model.plan.failures?.find((entry) => entry.ordinal === ordinal);
 
     if (failure !== undefined) {
       return Response.json(
@@ -217,7 +253,7 @@ function streamAnswer(captured: CapturedRequest, plan: ScriptPlan, signal: Abort
       send('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
 
       const words = answer.text.split(' ');
-      const half = Math.ceil(words.length / 2);
+      const half = plan.stallAfterWords ?? Math.ceil(words.length / 2);
 
       for (const [index, word] of words.entries()) {
         if (index === half && plan.stallOrdinals?.includes(captured.ordinal) === true) {

@@ -52,6 +52,15 @@ function build(): string {
   return serializeInput(buildInput(readRecords(folder)));
 }
 
+// Whether each message of the earlier input is, byte for byte, the message at the same place in the
+// later one.
+function hasSameMessages(earlier: string, later: string): boolean {
+  const before = JSON.parse(earlier) as unknown[];
+  const after = JSON.parse(later) as unknown[];
+
+  return before.every((message, index) => JSON.stringify(message) === JSON.stringify(after[index]));
+}
+
 function countSharedStart(left: string, right: string): number {
   let index = 0;
 
@@ -77,7 +86,9 @@ const oneTurn = build();
 await runTurn('turn-2', 'And tomorrow?');
 const twoTurns = build();
 results.longerKeepsStart = {
-  isPrefix: twoTurns.startsWith(oneTurn.slice(0, -1)),
+  // the input is one JSON array, so its last byte, the closing bracket, is left out of the prefix
+  isPrefixLessClosingBracket: twoTurns.startsWith(oneTurn.slice(0, -1)),
+  earlierMessagesUnchanged: hasSameMessages(oneTurn, twoTurns),
   earlierLength: oneTurn.length,
   laterLength: twoTurns.length,
 };
@@ -95,9 +106,11 @@ results.afterErasure = {
   isEqualIn2Processes: erasedFirst.sha256 === erasedSecond.sha256,
   sharedStartWithBeforeErasure: countSharedStart(twoTurns, erased),
   lengthBeforeErasure: twoTurns.length,
-  longerKeepsStart: threeTurns.startsWith(erased.slice(0, -1)),
+  longerKeepsStartLessClosingBracket: threeTurns.startsWith(erased.slice(0, -1)),
+  earlierMessagesUnchanged: hasSameMessages(erased, threeTurns),
 };
 
+// a fixture key: the check shows what a key gives, and never that a deployment keeps it secret
 const blockKey = 'a-key-that-stays-on-the-host';
 const guesses = [1, 2, 3, 4, 5].flatMap((seq) => [
   String(seq),
@@ -117,10 +130,11 @@ results.blockIDs = {
 
 function readBodies(name: string): string[] {
   const run = JSON.parse(readFileSync(join(import.meta.dir, 'runs', `${name}.json`), 'utf8')) as {
-    requests: { body: unknown }[];
+    requests: { bodySha256: string }[];
   };
 
-  return run.requests.map((request) => hashOf(JSON.stringify(request.body)));
+  // the hash of each request body as the scripted model received its bytes
+  return run.requests.map((request) => request.bodySha256);
 }
 
 try {

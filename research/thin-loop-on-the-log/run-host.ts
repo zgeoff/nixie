@@ -107,14 +107,18 @@ async function runTool(state: Pick<CallState, 'key' | 'call'>): Promise<{ text: 
   round.intents += 1;
   const effect = fetch(`${options.effectURL}/tool/${state.call.name}`, { method: 'POST' });
 
-  if (round.intents === 3) {
-    await Bun.sleep(150);
-    await hit('K6');
+  // K6 waits until all 3 side effects have started and none has returned, then kills
+  if (round.intents === 3 && options.kill?.point === 'K6') {
+    await waitForToolsRunning(3);
+
+    if (await hit('K6')) {
+      await fetch(`${options.effectURL}/release`);
+    }
   }
 
   const { text } = (await (await effect).json()) as { text: string };
   round.effects += 1;
-  const isGated = options.kill?.point === 'K7' || options.kill?.point === 'K8';
+  const isGated = options.kill?.point === 'K7';
 
   if (isGated && round.size === 3) {
     while (round.effects < 3) {
@@ -131,14 +135,31 @@ async function runTool(state: Pick<CallState, 'key' | 'call'>): Promise<{ text: 
     round.outcomes += 1;
     tellClient({ type: 'tool', name: state.call.name });
 
-    if (round.outcomes === 1 && round.size === 3) {
-      await hit('K8');
+    // K8 waits until this first outcome is stored and the other 2 side effects are still running
+    if (round.outcomes === 1 && round.size === 3 && options.kill?.point === 'K8') {
+      await waitForToolsRunning(2);
+
+      if (await hit('K8')) {
+        await fetch(`${options.effectURL}/release`);
+      }
     }
   });
   outcomeLock = write.catch(() => undefined);
   await write;
 
   return { text, isError: false };
+}
+
+async function waitForToolsRunning(count: number): Promise<void> {
+  for (;;) {
+    const state = (await (await fetch(`${options.effectURL}/tool-state`)).json()) as { running: number };
+
+    if (state.running === count) {
+      return;
+    }
+
+    await Bun.sleep(5);
+  }
 }
 
 // Gives every call of an open round an outcome before any model sees the round. A call with no
@@ -471,7 +492,7 @@ async function runTurn(): Promise<string> {
 
     if (state.retryAtMs !== null && Date.now() < state.retryAtMs) {
       tellClient({ type: 'retry_wait', untilMs: state.retryAtMs, leftMs: state.retryAtMs - Date.now() });
-      await Bun.sleep(Math.min(200, state.retryAtMs - Date.now()));
+      // the retry delay is the state K10 names: a failed request whose retry time is still ahead
       await hit('K10');
       await Bun.sleep(Math.max(0, state.retryAtMs - Date.now()));
     }

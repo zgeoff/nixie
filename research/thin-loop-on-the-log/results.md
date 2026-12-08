@@ -43,34 +43,71 @@ count of tool runs survives a kill of the host.
 
 ## 1. The kill points
 
-Each row killed the guest (G) or the host (H) with `SIGKILL`, once except in K11, at the point its
-name gives. `K0` is the turn with no kill. Every row ran on the scripted model and on the loop
-package. [measured]
+Each row killed the guest (G) or the host (H) with `SIGKILL` at the point its name gives, once
+except in K11. `K0` is the turn with no kill. Every row ran on the scripted model and on the loop
+package. [measured] The [pi-durable spike](../pi-durable-own-file/results.md#kill-points) has the
+same rows and the same columns.
 
-| point      | killed         | tool runs (a/b/c/note) | model requests sent | requests repeated | repeated tokens in/out | effective prompt starts with the prior one | request kind | client saw                                     | log holds                                                                | usage recorded = usage paid                        | outcome                                                                        |
-| ---------- | -------------- | ---------------------- | ------------------- | ----------------- | ---------------------- | ------------------------------------------ | ------------ | ---------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------ |
-| K0         | nothing        | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | 3 messages, each once                          | 3 requests, 3 answers, 4 intents, 4 outcomes, 3 step commits             | yes                                                | nothing to resume                                                              |
-| K1-G       | guest          | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | no text, then a reset                          | 1 request marked interrupted; no partial                                 | yes                                                | resumed, nothing repeated                                                      |
-| K1-H       | host           | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | no text, then a reset                          | 1 request marked interrupted; no partial                                 | yes                                                | resumed, nothing repeated                                                      |
-| K2-G       | guest          | 1/1/1/1                | 4                   | 1                 | 422/25                 | yes                                        | full         | 12 characters, then a reset                    | 1 request marked interrupted; no partial                                 | no: 428 tokens of 1 request                        | resumed, repeated 1 model request                                              |
-| K2-H       | host           | 1/1/1/1                | 4                   | 1                 | 422/25                 | yes                                        | full         | 12 characters, then a reset                    | 1 request marked interrupted; no partial                                 | no: 428 tokens of 1 request                        | resumed, repeated 1 model request                                              |
-| K3-G, K3-H |                |                        |                     |                   |                        |                                            |              |                                                |                                                                          |                                                    | no such point: this design stores no partial answer                            |
-| K4-G       | guest          | 1/1/1/1                | 4                   | 1                 | 422/25                 | yes                                        | full         | 40 characters, the whole text, then a reset    | 1 request marked interrupted; no partial                                 | no: 447 tokens of 1 request                        | resumed, repeated 1 model request                                              |
-| K4-H       | host           | 1/1/1/1                | 4                   | 1                 | 422/25                 | yes                                        | full         | 40 characters, the whole text, then a reset    | 1 request marked interrupted; no partial                                 | no: 447 tokens of 1 request                        | resumed, repeated 1 model request                                              |
-| K5-G       | guest          | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | the call list, then intents and outcomes the host wrote with no guest    | yes                                                | resumed, nothing repeated                                                      |
-| K5-H       | host           | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | the same                                                                 | yes                                                | resumed, nothing repeated                                                      |
-| K6-G       | guest          | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | 3 intents, then 3 outcomes the host wrote after the guest died           | yes                                                | resumed, nothing repeated                                                      |
-| K6-H       | host           | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | 3 intents, 2 outcomes from a second try, 1 outcome that says interrupted | yes                                                | resumed, repeated `lookup_a` and `lookup_c`; `lookup_b` reported interrupted   |
-| K7-G       | guest          | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | 3 intents, 3 outcomes                                                    | yes                                                | resumed, nothing repeated                                                      |
-| K7-H       | host           | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | 3 intents, 2 outcomes from a second try, 1 outcome that says interrupted | yes                                                | resumed, repeated `lookup_a` and `lookup_c`; `lookup_b` reported interrupted   |
-| K8-G       | guest          | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | 3 intents, 3 outcomes                                                    | yes                                                | resumed, nothing repeated                                                      |
-| K8-H       | host           | 2/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | the stored outcome kept, 1 from a second try, 1 that says interrupted    | yes                                                | resumed, repeated `lookup_a`; `lookup_b` reported interrupted                  |
-| K9-G       | guest          | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | 3 step commits                                                           | yes                                                | resumed, nothing repeated                                                      |
-| K9-H       | host           | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | full         | each message once                              | 3 step commits                                                           | yes                                                | resumed, nothing repeated                                                      |
-| K10-G      |                |                        |                     |                   |                        |                                            |              |                                                |                                                                          |                                                    | no such point: the host holds the retry delay, and no guest is alive during it |
-| K10-H      | host           | 1/1/1/1                | 4                   | 1                 | 422/25                 | yes                                        | full         | no text, then a reset                          | 1 failed request with the time to retry at                               | no: the scripted server counts the refused request | resumed, repeated 1 model request                                              |
-| K11-G      | guest, 5 times | 0/0/0/0                | 5                   | 4                 | 1688/24                | yes                                        | full         | 12 characters and a reset, 5 times; no message | 5 requests marked interrupted, 1 turn failure                            | no: 2,140 tokens of 5 requests                     | failed `restart_limit`                                                         |
-| K11-H      | host, 5 times  | 0/0/0/0                | 5                   | 4                 | 1688/24                | yes                                        | full         | 12 characters and a reset, 5 times; no message | 5 requests marked interrupted, 1 turn failure                            | no: 2,140 tokens of 5 requests                     | failed `restart_limit`                                                         |
+Both spikes place these kills on the state the name gives, never on a length of time:
+
+- K2 and K11 kill once the scripted model has sent the third text piece of the first answer, and
+  before any partial answer is stored.
+- K3 kills only once the store holds a partial answer.
+- K6 kills once all 3 lookups have started and none has returned.
+- K8 kills once the result of `lookup_a` is stored, while `lookup_b` and `lookup_c` are still
+  running. "1 of 3 stored" means that state.
+- K10 kills while a failed request's retry time is still ahead.
+
+Both spikes define these columns the same way:
+
+- **Requests repeated** counts each request sent for an answer that an earlier request had already
+  asked for.
+- **Repeated tokens in/out** adds the input and the output tokens of every request that was sent and
+  whose answer was not used. A request that the scripted model refused counts 0.
+- **Effective prompt starts with the prior one** compares every request with the one before it: the
+  same system prompt and tools, and the earlier messages as the first messages of the later request.
+  A continuation sends only its new messages, and the provider appends them to the thread it holds,
+  so its effective prompt starts with the prior one by construction.
+- **Request kind** counts the full requests and the continuations.
+- **Client saw** is what a client received from the start of the turn through recovery: the
+  characters of each answer in flight that a kill or an error took away, and the count of finished
+  assistant messages.
+- **Usage recorded = usage paid** compares the input and output tokens in the stored records with
+  the tokens the scripted model sent.
+
+Each spike's token counts are its own. The 2 scripted models count tokens differently and the 2
+prompts differ in length, so compare what a row repeats across the spikes, and never the size of a
+token count.
+
+| point | killed   | tool runs (a/b/c/note) | model requests sent | requests repeated | repeated tokens in/out | effective prompt starts with the prior one | request kind | client saw                                               | log holds                                                                                                       | usage recorded = usage paid         | outcome                                                                        |
+| ----- | -------- | ---------------------- | ------------------- | ----------------- | ---------------------- | ------------------------------------------ | ------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------ |
+| K0    | nothing  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K1-G  | guest x1 | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | 0 chars then a reset (interrupted); 3 messages           | request_started 4, request_interrupted 1, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K1-H  | host x1  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | 0 chars then a reset (interrupted); 3 messages           | request_started 4, request_interrupted 1, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K2-G  | guest x1 | 1/1/1/1                | 4                   | 1                 | 422/5                  | yes                                        | 4 full       | 12 chars then a reset (interrupted); 3 messages          | request_started 4, request_interrupted 1, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial | recorded 1721/61, paid 2143/66: no  | resumed, repeated 1 model request                                              |
+| K2-H  | host x1  | 1/1/1/1                | 4                   | 1                 | 422/5                  | yes                                        | 4 full       | 12 chars then a reset (interrupted); 3 messages          | request_started 4, request_interrupted 1, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial | recorded 1721/61, paid 2143/66: no  | resumed, repeated 1 model request                                              |
+| K3-G  |          |                        |                     |                   |                        |                                            |              |                                                          |                                                                                                                 |                                     | no such point: this design stores no partial answer                            |
+| K3-H  |          |                        |                     |                   |                        |                                            |              |                                                          |                                                                                                                 |                                     | no such point: this design stores no partial answer                            |
+| K4-G  | guest x1 | 1/1/1/1                | 4                   | 1                 | 422/25                 | yes                                        | 4 full       | 40 chars then a reset (interrupted); 3 messages          | request_started 4, request_interrupted 1, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial | recorded 1721/61, paid 2143/86: no  | resumed, repeated 1 model request                                              |
+| K4-H  | host x1  | 1/1/1/1                | 4                   | 1                 | 422/25                 | yes                                        | 4 full       | 40 chars then a reset (interrupted); 3 messages          | request_started 4, request_interrupted 1, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial | recorded 1721/61, paid 2143/86: no  | resumed, repeated 1 model request                                              |
+| K5-G  | guest x1 | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K5-H  | host x1  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K6-G  | guest x1 | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K6-H  | host x1  | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1746/61, paid 1746/61: yes | resumed, repeated lookup_a, lookup_c; lookup_b reported interrupted            |
+| K7-G  | guest x1 | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K7-H  | host x1  | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1746/61, paid 1746/61: yes | resumed, repeated lookup_a, lookup_c; lookup_b reported interrupted            |
+| K8-G  | guest x1 | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K8-H  | host x1  | 1/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1746/61, paid 1746/61: yes | resumed, repeated lookup_c; lookup_b reported interrupted                      |
+| K9-G  | guest x1 | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K9-H  | host x1  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 3 full       | no partial lost; 3 messages                              | request_started 3, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial                        | recorded 1721/61, paid 1721/61: yes | resumed, nothing repeated                                                      |
+| K10-G |          |                        |                     |                   |                        |                                            |              |                                                          |                                                                                                                 |                                     | no such point: the host holds the retry delay, and no guest is alive during it |
+| K10-H | host x1  | 1/1/1/1                | 4                   | 1                 | 0/0                    | yes                                        | 4 full       | 0 chars then a reset (error); 3 messages                 | request_started 4, request_failed 1, assistant 3, tool_intent 4, tool_outcome 4, step_commit 3; no partial      | recorded 1721/61, paid 1721/61: yes | resumed, repeated 1 model request                                              |
+| K11-G | guest x5 | 0/0/0/0                | 5                   | 4                 | 2110/25                | yes                                        | 5 full       | 12 chars then a reset (interrupted), 5 times; 0 messages | request_started 5, request_interrupted 5, turn_failed 1; no partial                                             | recorded 0/0, paid 2110/25: no      | failed restart_limit                                                           |
+| K11-H | host x5  | 0/0/0/0                | 5                   | 4                 | 2110/25                | yes                                        | 5 full       | 12 chars then a reset (interrupted), 5 times; 0 messages | request_started 5, request_interrupted 5, turn_failed 1; no partial                                             | recorded 0/0, paid 2110/25: no      | failed restart_limit                                                           |
+
+"Log holds" counts the records of each kind at the end of the row. The scripted model counts a
+quarter of a request's characters as its input tokens, and a quarter of each piece it sends as
+output tokens.
 
 Read the rows this way:
 
@@ -79,22 +116,25 @@ Read the rows this way:
   step and started a new guest for the next model call. [measured]
 - **A kill of the host repeats a tool only when its intent is stored and its outcome is not.** A
   safe tool then runs again. An unsafe tool does not, and the model reads "This call was interrupted
-  and nobody knows whether it finished." In K6-H and K7-H `lookup_b` had in fact finished, so the
-  model was told less than the truth. [measured]
-- **In K8-H the stored outcome was `lookup_c`'s.** The host writes the 3 outcomes one at a time in
-  the order the tools finish, and the kill came after the first. [measured]
-- **A model request cut before its answer is committed is sent again in full**, K2 and K4 alike. In
-  K4 the provider had finished the answer and the client had seen all of its text. The repeat cost
-  422 input tokens and 25 output tokens on the scripted model. [measured]
+  and nobody knows whether it finished." In K7-H `lookup_b` had finished, so the model was told less
+  than the truth. [measured]
+- **In K8-H the host kept the stored outcome of `lookup_a`.** It ran `lookup_c` again, and told the
+  model that `lookup_b` was interrupted. [measured]
+- **A model request cut before its answer is committed is sent again in full**, in K2 and K4 alike.
+  The cut request cost 422 input tokens and 5 output tokens in K2. In K4 the provider had finished
+  the answer, the client had seen all of its text, and the cut request cost 422 and 25. [measured]
 - **The log knows which request has no usage.** Each request writes `request_started` before it
   leaves, and recovery writes `request_interrupted` beside it. The tokens of that request are paid
   and not recorded. [measured]
+- **A client sees a reset for each request that was cut or refused**, with no text before it in K1
+  and K10. The log holds no partial answer, so the client's text goes away. [measured]
 - **K10-H kept the retry delay across the kill.** The failed request stored the time to retry at,
-  and the request after the restart left 1,559 ms after the first, against a delay of 1,500 ms.
-  [measured] The scripted server counted 422 input tokens for the refused request, and a real
-  provider charges nothing for an overload answer. [guess]
-- **K11 stopped at 5.** The host counts requests marked interrupted since the last step commit and
-  fails the turn at 5, so the sixth kill never happened. The limit is the spike's own. [measured]
+  and the request after the restart left 1,562 ms after the first, against a delay of 1,500 ms.
+  [measured]
+- **K11 stopped at 5 kills, and the turn failed.** The host counts requests marked interrupted since
+  the last step commit and fails the turn at 5, so the sixth kill never happened. The limit is the
+  spike's own. The 5 cut requests cost 2,110 input tokens and 25 output tokens, and none is
+  recorded. [measured]
 - **Every request started with the one before it**, and each sent the system prompt and the tools in
   full. The scripted rows passed no session ID, so the provider package sent no continuation.
   [measured]
@@ -127,16 +167,21 @@ The check passed on all 39 rows. [measured]
 | Check                                                          | Result                                                           |
 | -------------------------------------------------------------- | ---------------------------------------------------------------- |
 | The same log, built in 2 processes                             | equal SHA-256, 4,028 bytes                                       |
-| One more turn                                                  | the 4,028 bytes are the start of the 4,689 bytes                 |
+| One more turn                                                  | the 4,028 bytes, less the closing bracket, start the 4,689 bytes |
 | The first user message erased, built in 2 processes            | equal SHA-256                                                    |
 | The erased build against the build before the erasure          | the first 1,099 of 4,689 bytes are shared, up to the erased text |
-| One more turn after the erasure                                | the erased build is the start of the longer one                  |
+| One more turn after the erasure                                | the erased build, less its closing bracket, starts the longer    |
 | The 3 request bodies of the unkilled turn against 6 other rows | equal SHA-256, request for request                               |
 
+The input is one JSON array of messages, so the check of a longer transcript leaves the array's
+closing bracket out of the earlier bytes. Each earlier message was also, byte for byte, the message
+at the same place in the longer input. [measured]
+
 The 6 other rows of the last check are a new guest process for each step, a host killed at K5, at B1
-and at K9, and the spike's own loop in 1 process and in 3. The request bodies are the bytes the
-provider package put on the wire. So the model received the same bytes whether 1 process ran the
-turn, 3 did, or the host died in the middle. [measured]
+and at K9, and the spike's own loop in 1 process and in 3. The scripted model hashes each request
+body as its bytes arrive, before any parse, and the check compares those hashes. So in these 7 rows
+the model received the same bytes whether 1 process ran the turn, 3 did, or the host died in the
+middle. [measured]
 
 The builder takes every value from a record: the text, the call IDs, and each timestamp. It reads no
 clock and makes no ID. An erased record keeps its place and its text becomes `[erased]`, so the
@@ -145,8 +190,8 @@ bytes change once at that point. [measured] The cache then misses once from that
 ### Block IDs
 
 The builder wraps text it renders for the summary request in a block whose ID is the first 24 hex
-digits of an HMAC-SHA-256 of the record's number, keyed with a secret the host keeps
-([`renderBlock`](build-input.ts)). [measured]
+digits of an HMAC-SHA-256 of the record's number under a key ([`renderBlock`](build-input.ts)). The
+spike's key is a fixture in its source. [measured]
 
 | Check                                                                                                                         | Result                                      |
 | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -154,9 +199,10 @@ digits of an HMAC-SHA-256 of the record's number, keyed with a secret the host k
 | 5 records                                                                                                                     | 5 different IDs                             |
 | A block whose text holds 19 closing markers: each earlier block's ID, each record number, and 2 unkeyed hashes of each number | the block's own closing marker appears once |
 
-Text written before a block cannot work out the block's ID without the key. The IDs of earlier
-blocks are in the prompt, and they tell a reader nothing about a later one. [code] Keep the key out
-of every prompt and every tool.
+The check shows that none of the 19 markers it tried closed the block. Text written before a block
+cannot work out the block's ID without the key, and the IDs of earlier blocks tell a reader nothing
+about a later one. [code] That holds only while the key is secret, which is a condition on a design
+and nothing this spike measured: keep the key on the host, out of every prompt and every tool.
 
 ## 4. The spike's own loop
 
@@ -169,10 +215,11 @@ about 60 lines over the provider package. It speaks the same frames. [measured]
 | unkilled, a process per step | nothing | 1/1/1/1   | 3        | 0        | the same request bytes as the loop package                    |
 | K2                           | guest   | 1/1/1/1   | 4        | 1        | resumed, repeated 1 model request                             |
 | K4                           | guest   | 1/1/1/1   | 4        | 1        | resumed, repeated 1 model request                             |
-| K8                           | host    | 2/1/1/1   | 3        | 0        | resumed, repeated `lookup_a`; `lookup_b` reported interrupted |
+| K8                           | host    | 1/1/2/1   | 3        | 0        | resumed, repeated `lookup_c`; `lookup_b` reported interrupted |
 | K9                           | host    | 1/1/1/1   | 3        | 0        | resumed, nothing repeated                                     |
 | interrupting message         | nothing | 1/1/1/1   | 4        | 1        | the cut answer dropped, the new message answered              |
 
+The own loop ran these 7 rows and no others, and each came out as the same row on the loop package.
 The loop package did not get in the way of a row. It did these things that a design has to know:
 
 - It adds a system message that declares the tools when the transcript's declared tools differ from
@@ -193,7 +240,7 @@ In these rows the guest exits after each step, so the turn uses 3 guest processe
 | row                    | killed  | tool runs | requests | repeated | outcome                                                       |
 | ---------------------- | ------- | --------- | -------- | -------- | ------------------------------------------------------------- |
 | a process per step     | nothing | 1/1/1/1   | 3        | 0        | the same request bytes as 1 process                           |
-| a process per step, K8 | host    | 2/1/1/1   | 3        | 0        | resumed, repeated `lookup_a`; `lookup_b` reported interrupted |
+| a process per step, K8 | host    | 1/1/2/1   | 3        | 0        | resumed, repeated `lookup_c`; `lookup_b` reported interrupted |
 
 ## 6. Write transactions
 
@@ -203,10 +250,10 @@ request, an answer, an intent, an outcome and a step commit. [measured]
 
 | Turn                         | Records written | Time in those writes | All transactions, reads too | Time in all |
 | ---------------------------- | --------------- | -------------------- | --------------------------- | ----------- |
-| 3 model calls, 4 tool calls  | 19              | 117 ms               | 46                          | 140 ms      |
-| 10 model calls, 9 tool calls | 50              | 219 ms               | 122                         | 265 ms      |
+| 3 model calls, 4 tool calls  | 19              | 127 ms               | 46                          | 153 ms      |
+| 10 model calls, 9 tool calls | 50              | 225 ms               | 122                         | 271 ms      |
 
-A write took 6.2 ms on average in the shorter turn and 4.4 ms in the longer one, in a temporary
+A write took 6.7 ms on average in the shorter turn and 4.5 ms in the longer one, in a temporary
 folder of the test machine. The spike reads the whole table before most decisions, which a design
 would not. The 10 scripted model calls left for the server about 40 ms apart, writes included.
 [measured]
@@ -239,7 +286,7 @@ cut and puts the summary first, so the bytes change once at the compaction. [mea
 
 ## 9. Live models
 
-30 requests reached a live model: 15 on Claude and 15 on the ChatGPT plan. 2 more attempts never
+33 requests reached a live model: 18 on Claude and 15 on the ChatGPT plan. 2 more attempts never
 left the machine. Each row is one sample, except the ChatGPT plan's kill row. The prompt was the
 scenario's system prompt and about 19,500 characters of filler, so the cache had something to hold.
 [measured]
@@ -254,6 +301,9 @@ scenario's system prompt and about 19,500 characters of filler, so the cache had
 | a process per step, same prompt, minutes later      | 1       | new                 | full, thread create                               | 4     | 8,043      | 0           |
 |                                                     | 2       | new                 | full, thread create                               | 2     | 8,327      | 0           |
 |                                                     | 3       | new                 | full, thread create                               | 2     | 8,327      | 107         |
+| a process per step, a prompt no row sent before     | 1       | new                 | full, thread create                               | 4     | 0          | 8,047       |
+|                                                     | 2       | new                 | full, thread create                               | 2     | 8,047      | 359         |
+|                                                     | 3       | new                 | full, thread create                               | 2     | 8,406      | 80          |
 | 1 process, continuation off, new prompt             | 1       | first               | full, no thread                                   | 4     | 671        | 7,372       |
 |                                                     | 2       | same                | full, no thread                                   | 2     | 8,043      | 284         |
 |                                                     | 3       | same                | full, no thread                                   | 2     | 8,327      | 87          |
@@ -265,8 +315,13 @@ scenario's system prompt and about 19,500 characters of filler, so the cache had
 |                                                     | 3       | new                 | full, thread create                               | 2     | 8,457      | 87          |
 
 - **The cache held in every row.** Each request after the first read everything the request before
-  it had sent, in 1 process, in a new process per step, with the continuation off, and after a kill
-  of the host. [measured]
+  it had sent, in 1 process, in a new process per step on a prompt no row had sent, with the
+  continuation off, and after a kill of the host. [measured]
+- **The second row shows less than the third.** It reused the prompt that the first row had cached
+  minutes before, so its reads of 8,043, 8,327 and 8,327 tokens could come from the first row's
+  writes and do not show that a new process reads what the process before it wrote. The third row
+  shows that: on a prompt no row had sent, each new process read what the one before it wrote.
+  [measured]
 - **A new process never sends a continuation.** The provider package keeps what a continuation needs
   in the memory of the process. A new process sent a full request that creates a thread, and it read
   the same cache. Only request 3 of the kill row, the second request of one process, was a
@@ -277,6 +332,7 @@ scenario's system prompt and about 19,500 characters of filler, so the cache had
   the row covers reasoning and calls and not text. [measured]
 - **In the second row, request 2 read 8,327 tokens and wrote none**, though its tool call IDs differ
   from the first row's. This spike has no explanation. [measured]
+- **One live row killed the host**, at K9, between 2 requests. No live row cut a stream. [measured]
 - **The first row's request kinds are missing.** The spike read them from a hook that the provider
   package calls before it adds the thread field. The later rows read the request body at `fetch`.
   [measured]
@@ -344,17 +400,26 @@ K9 and B1 kill between each pair. [measured]
 **How does a block ID stay unguessable and still render the same?** Make it a keyed hash of the
 record's number, with a key that stays on the host. [Block IDs](#block-ids) has the checks.
 
-**Does the loop sit on the loop package or on nixie's own loop?** Either works. Both passed the same
-rows and sent the same bytes, and the spike's own loop is about 60 lines.
-[The spike's own loop](#4-the-spikes-own-loop) lists what the loop package does that a design has to
-work round. For these rows the loop package did nothing that the own loop lacks. [measured]
+**Does the loop sit on the loop package or on nixie's own loop?** Either works on the rows both ran.
+The spike's own loop, about 60 lines, ran 7 of the rows, matched the loop package on each, and sent
+the same bytes in the 2 unkilled ones. [The spike's own loop](#4-the-spikes-own-loop) lists what the
+loop package does that a design has to work round. For these rows the loop package did nothing that
+the own loop lacks. [measured]
 
 ## Verdict
 
-The design held on every row. A turn cut at any of the points resumed from records alone. It
-repeated a model request only when the cut came before the answer was committed. It repeated a tool
-only when the host died between the tool's intent and its outcome and the tool is safe to repeat.
-The model input was the same bytes however many processes built it.
+A turn cut once at any of the points resumed from records alone. A turn cut 5 times in a row at one
+point failed at the spike's restart limit, in K11. A resumed turn repeated a model request only when
+the cut came before the answer was committed. It repeated a tool only when the host died between the
+tool's intent and its outcome and the tool is safe to repeat. The model input was the same bytes in
+each of the 7 rows the builder check compared.
+
+Set these rows beside the [pi-durable spike's](../pi-durable-own-file/results.md#kill-points): the 2
+tables have the same rows, the same columns and the same kill states. The 2 designs differ at 4
+places. This one has no K3 and no K10 for the guest. A kill of the guest in K6 to K8 repeats no tool
+here and repeats the safe ones there. A cut request leaves no partial answer here and an aborted
+entry there in K3 and K4. K11 fails here at the spike's own limit of 5, and there at the library's 4
+attempts.
 
 A design still has to settle these, and the
 [thin-loop issue](https://linear.app/zgeoff/issue/GEO-2968) holds them:
@@ -367,7 +432,8 @@ A design still has to settle these, and the
 ## Untested
 
 - No sandbox ran. The guest and the host were 2 processes on one machine.
-- No kill row called a live model, and no live row cut a stream.
+- No scripted kill-point row called a live model. The live rows include one kill of the host at K9
+  on each provider, and no live row cut a stream.
 - The transcript is a table of the spike's own in `nixie.db`. No event kind of nixie's log was
   written, no field was encrypted, and an erasure overwrote the record's body.
 - Nobody tested a power loss.
@@ -383,6 +449,9 @@ A design still has to settle these, and the
 - No row sent an image.
 - No live row ran a new process per step with the continuation off. The continuation was off only in
   1 process, and a new process sends no continuation in any case.
+- The block ID's key was a fixture. No row tested that a deployment keeps a key secret.
+- The spike's own loop ran 7 rows. It did not run K1, K5 to K7, K10, K11 or the rows of sections 2,
+  6 and 8.
 - No live answer held text beside its tool calls, so no signed text block made the round trip.
 - A typecheck of the spike's folder reports 4 errors, all in product files that need a global
   declaration the spike's `tsconfig.json` leaves out. The spike's own files report none.
