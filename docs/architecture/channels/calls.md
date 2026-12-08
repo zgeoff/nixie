@@ -5,8 +5,9 @@ client. The user starts a call from the call screen, or the assistant rings the 
 the `call.ring` tool and a device answers. An outside speech service hears the user and speaks back.
 Its prompt tells it to answer small talk itself and to hand each request to a turn of nixie's own
 model, on a thread of its own for the call, and it then says that turn's answer in its own words. So
-the speech service gets a fixed prompt, the call's audio and the text the server sends, but never
-the conversation or memory, while the call's turns hold the conversation's context, tools and rules.
+the speech service gets a fixed prompt, the call's audio and the text the server sends, which holds
+no more of the conversation or memory than a turn's answer quotes, while the call's turns hold the
+conversation's context, tools and rules.
 
 ```mermaid
 stateDiagram-v2
@@ -21,10 +22,10 @@ stateDiagram-v2
 
 The calls module runs only when the config has a `voice` section, as
 [feature switches](../platform/feature-switches.md) describes. A call also needs the speech
-service's adapter, which the server builds from the voice credential, and a price per minute in
-`voice/voice.yaml` of the definitions. Without either, the server refuses every new start, ring and
-connect. At most one call is open at a time, because the start and the ring each check for an open
-call in the write transaction that opens the new one.
+service's adapter, which a production server builds from the voice credential, and a price per
+minute in `voice/voice.yaml` of definitions at format 5 or later. Without either, the server refuses
+every new start, ring and connect. At most one call is open at a time, because the start and the
+ring each check for an open call in the write transaction that opens the new one.
 
 - The speech layer is the outside service that hears and speaks a call, OpenAI's GPT-Live.
   [Decision 0014](../../decisions/0014-voice-pipeline.md) says why, and why the user's audio leaves
@@ -39,10 +40,10 @@ and [the web client](web-client.md) owns push notifications.
 
 ## Ringing the user
 
-The assistant rings through the `call.ring` tool, with a short reason that the call says first when
-it connects. The tool passes through [the decision point](../policy/decision-point.md) like any
-other tool call, so a deny rule that names `call.ring` stops every ring. A call's own thread never
-holds the tool, so a call can't ring from inside itself.
+The assistant rings through the `call.ring` tool, with a short reason that the call tries to say
+first when it connects. The tool passes through [the decision point](../policy/decision-point.md)
+like any other tool call, so a deny rule that names `call.ring` with no condition stops every ring.
+A call's own thread never holds the tool, so a call can't ring from inside itself.
 
 A ring is refused, and writes no call records, when do not disturb is on, when a call is open, when
 no device holds a push subscription, or in the quiet hours unless the voice config sets
@@ -55,9 +56,9 @@ stops.
 A ring that passes opens the call, its task and its records in one write transaction, and the web
 push goes out after the commit. The push reads do not disturb again just before it sends, so the
 user turning it on meanwhile still stops the push. The push never holds the ring's reason, and a
-push service keeps it only for the time the ring has left. A push that no push service took ends the
-call as missed at once, unless a device answered first, and the tool's result says `no_device`, or
-`do_not_disturb` when do not disturb held the push back.
+push service keeps it only for the time the ring has left, rounded up to a whole second. A push that
+no push service took ends the call as missed at once, unless a device answered first, and the tool's
+result says `no_device`, or `do_not_disturb` when do not disturb held the push back.
 
 The ring's reason, the user's words, the speech layer's lines and each hand-off's request are
 erasable fields, which the user can forget as [forgetting](../core/forgetting.md) describes, so a
@@ -66,11 +67,11 @@ call whose ring reason was forgotten connects without saying it.
 Do not disturb is a record on no thread, which a projection folds into one row, so a rebuild of the
 log brings the setting back. It holds only rings, and the user can still start a call with it on.
 
-The thread that rang learns the ring's outcome once, from the tool's own result or from a record
-that wakes it. An answer always wakes it, and a ring that nobody answered wakes it only when the
-tool's result did not already report the outcome. The start and ring records wake no thread. The end
-of a call the user started wakes the conversation. When a started task rang, the conversation still
-reads the start and the end, and only the call's summary wakes it.
+The thread that rang learns the ring's outcome at most once, from the tool's own result or from a
+record that wakes it. An answer always wakes it, and a ring that nobody answered wakes it only when
+the tool's result did not already report the outcome. The start and ring records wake no thread. The
+end of a call the user started wakes the conversation. When a started task rang, the conversation
+still reads the start and the end, and only the call's summary wakes it.
 
 ## Answering and the carrying device
 
@@ -109,8 +110,8 @@ The server holds the speech layer's small talk in memory until the next hand-off
 lines and the hand-off to the call's thread in one transaction, so the turn that the hand-off starts
 reads the small talk ahead of the request, marked as words that promise nothing for the assistant.
 Small talk after the last hand-off is never written. The adapter writes the user's speech to the
-call's thread as dictated messages, which wake no turn, so only a hand-off starts a turn and the
-speech layer's turn-taking decides when the assistant answers.
+call's thread as dictated messages, which wake no turn, so of the user's speech only a hand-off
+starts a turn and the speech layer's turn-taking decides when the assistant answers.
 
 The server runs one connect attempt for a call at a time, and a reconnect opens the new speech
 session before it closes the old one. Each connect checks the caller's session again in the
@@ -118,7 +119,7 @@ transaction that moves the call to live or swaps its session, so a session revok
 connects. On the first connect, a provider that refuses the voice credential ends the call as
 dropped, and a budget with no room for the first minute ends it as budget. Any other failure to open
 leaves the call connecting until the sweep ends it as dropped, and the web client hangs up rather
-than trying again.
+than trying again. A sideband that fails to join leaves the provider's session open.
 
 A live call outlives its speech session. When the provider's session limit nears, when a sideband
 ends with no close asked for, or after a server restart, the call waits a short time for a new offer
@@ -135,22 +136,26 @@ on the call's thread unspoken.
 
 A turn that ends normally takes the hand-offs it acknowledged, from its starting inbox and from
 those that landed while it ran. A turn that stopped at a limit answers every hand-off it started
-with, and a turn that threw answers those and every one that landed after. The server sends the
-whole text of the replies to each hand-off, one at a time, oldest first, and a hand-off gets at most
-one answer. The speech layer says the answer in its own words, so the reply record holds what the
-assistant wrote and not what the user heard.
+with, and a turn that threw answers those and every one that landed after. The server tries to send
+the whole text of the replies to each hand-off, one at a time, oldest first, and a hand-off gets at
+most one answer. The speech layer says the answer in its own words, so the reply record holds what
+the assistant wrote and not what the user heard.
 
-A turn that failed, stopped at a limit, or wrote no text sends the fixed line that it couldn't
-finish, and a limit wins over an open proposal. A turn that otherwise ended on an open proposal
-sends the line that it needs the user's approval. Neither line claims an outcome, so the text the
-speech layer gets never makes one up, though the server can't control the words it says. While the
-speech session is in place and no answer has started a short wait after a hand-off, the speech layer
-says the fixed holding line, which is no part of the answer.
+A turn that failed or stopped at a limit sends the fixed line that it couldn't finish, and a limit
+wins over an open proposal. A turn that otherwise ended on an open proposal sends the line that it
+needs the user's approval, even with no text, and any other turn that wrote no text sends the
+couldn't-finish line. Neither line claims an outcome in its default words, so unless the voice files
+change a line, the text the speech layer gets never makes one up, though the server can't control
+the words it says. While the speech session is in place and no answer has started a short wait after
+a hand-off, the server tries to have the speech layer say the fixed holding line, which is no part
+of the answer.
 
 The user talking over a sent answer while it plays is a cut. The cut writes a marker of how much of
-the turn's last reply the user heard, which the adapter estimates from the transcript, and the next
-turn reads that reply split into the part the user heard and the part they did not. A cut over a
-fixed line does nothing, because a fixed line holds none of the turn's reply.
+the sent answer the user heard, which the adapter estimates from the transcript. The next turn
+splits the turn's last reply at that point into the part the user heard and the part they did not,
+so the split is right only when the answer held one reply, and it makes no split when the user
+forgot that reply. A cut over a fixed line does nothing, because a fixed line holds none of the
+turn's reply.
 
 A spoken "yes" never approves a proposal. It reaches nixie as the user's words, and the proposal
 still waits for the user's approval on a device.
@@ -186,11 +191,11 @@ minute.
 
 The first minute's charge is what moves a connecting call to live, so no record names the connection
 itself. While the server holds the call's speech session, a sweep charges each started minute not
-yet paid, so the minutes of a reconnect wait are charged on reconnect or at the end. The end charges
-each minute still owed, unless a budget ended the call or the price is gone, and stops at the first
-minute a budget has no room for. That budget then ends the call as budget, even when the user or a
-timeout started the end, and the speech layer says the fixed budget line when the server still holds
-a session.
+yet paid, so the minutes of a reconnect wait are charged by the first sweep after the reconnect, or
+at the end. The end charges each minute still owed, unless a budget ended the call or the price is
+gone, and stops at the first minute a budget has no room for. That budget then ends the call as
+budget, even when the user or a timeout started the end, and the server tries to send the fixed
+budget line when it still holds a session.
 
 ## How a call ends
 
@@ -203,18 +208,20 @@ that reason, which can differ from the end asked for: the user's hang-up of a ri
 `declined`, and a final charge that a budget refuses records `budget`.
 
 `call.hang_up` ends the call only after the server has tried to send the turn's answers, even when
-none got through. The adapter then waits, up to a deadline, for the line it is speaking to finish,
-and the browser closes its side once it sees the end, so the goodbye can still be cut short. The
-user hanging up first drops the request.
+none got through, and a turn the user cut drops its hang-up and leaves the call open. The adapter
+then waits, up to a deadline, for the line it is speaking to finish, and the browser closes its side
+once it sees the end, so the goodbye can still be cut short. The user hanging up first drops the
+request.
 
 A ring that nobody answered closes its task in the ending transaction and writes no summary. Every
 other end gives the call at most one report to the conversation. When the call's task can still run
 turns, the end writes a closing marker on the call's thread, which wakes one last turn. That turn's
 unspoken reply goes to the conversation as the call's summary, in a task report that requests a
 wake, which task messaging may hold, and a closing turn that wrote nothing or failed sends a report
-with no summary that names the call's thread. A task that can run no more turns gets that report in
-the ending transaction instead, and the sweep writes it for a call that ended in the last day whose
-task stopped before its closing turn ran.
+with no summary that names the call's thread. A task that has failed, stopped, finished or closed
+gets that report in the ending transaction instead, when task messaging accepts it, and the sweep
+writes it for a call that ended in the last day whose task reached one of those states before its
+closing turn ran.
 
 ## What a restart loses
 
