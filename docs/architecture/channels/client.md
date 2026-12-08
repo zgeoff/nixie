@@ -138,15 +138,16 @@ speech layer and its state. A change of route never ends the call, and a page lo
   ends on the screen with the reason.
 - **Reconnect.** When `calls.get` reports a `reconnect` cause, or the peer connection fails, the
   client sends an ICE-restart offer on the open peer connection, or on a new one when the old one
-  failed, with a fresh `calls.connect`. A refusal, `CALL_CONNECTED` included, gets another try after
-  a pause. The call is live again once an answer is applied and the connection is up. When a call is
-  not back within the reconnect limit, counted from the first loss (set as `reconnectLimitMs` in
+  failed, with a fresh `calls.connect`. The call is live again once an answer is applied and the
+  connection is up. When a call is not back within the reconnect limit, counted from the first loss
+  (set as `reconnectLimitMs` in
   [`create-call-session.ts`](../../../apps/web/src/call/create-call-session.ts)), the client ends it
   on the screen as `dropped`, releases the microphone and the peer, and hangs up the call on the
-  server. A refusal of `CALL_NOT_FOUND` or `NOT_CARRYING_SESSION` gets no retry and ends the call
-  the same way at once. The client discards a read of the call from before a reconnect and reads
-  again, so a finished reconnect does not start another. After a server restart the live stream's
-  first open reads every topic again, which is how the client learns that the call waits.
+  server. A refusal of `CALL_NOT_FOUND` or `NOT_CARRYING_SESSION` ends the call the same way at
+  once. Every other refusal, `CALL_CONNECTED` included, gets another try after a pause. The client
+  discards a read of the call from before a reconnect and reads again, so a finished reconnect does
+  not start another. After a server restart the live stream's first open reads every topic again,
+  which is how the client learns that the call waits.
 - **Approvals during a call.** The call screen lists the cards of the proposals on the call's
   thread, read through `approvals.listItems` and `approvals.readProposals`, so a card follows its
   proposal through an answer. The provider holds the IDs the screen has seen for the call's thread,

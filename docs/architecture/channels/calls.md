@@ -405,8 +405,9 @@ once the provider refuses the last part it waited on, or when the session ends, 
 that answer a hand-off are timed too. An answer that finishes while a hang-up or a reconnect closes
 its session is still timed, from the hand-offs of that session. The record comes from events the
 module already reads, so it asks the model for nothing, and it is no inbox kind, so it wakes no
-turn. A hand-off gets no record when a turn closed it with no answer, when the speech layer spoke no
-words of its answer, or when this process never sent its answer, as after a restart.
+turn. A hand-off gets no record when a turn closed it with no answer, when this process never sent
+its answer, as after a restart, or when no words of its answer arrived within the quiet gap after
+the provider took it. Words that arrive later count as small talk, so the slowest starts go untimed.
 
 When the call ends, `call.closing` lands on the call's thread. The task's last turn reads it, writes
 the summary as its reply, and the step reports that reply to the conversation as a `report` message
