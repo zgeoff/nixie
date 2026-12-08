@@ -20,9 +20,9 @@ flowchart LR
 
 A feature is one of the IDs that the API contract lists, such as `google`, `mcp` or `wallet`. A part
 is one named step of the server's start, which declares the parts it reads and, for a feature's own
-part, the feature it belongs to. A part with no feature is a core part, and it always starts. The
-part plan is the server's list of parts to start, worked out from the feature list before any part
-runs.
+part, the feature it belongs to. A part with no feature is a core part, and the plan never leaves it
+out. The part plan is the server's list of parts to start, worked out from the feature list before
+any part runs.
 
 [Deployment](./deployment.md) owns the config file and how the server process starts.
 [The code layout](../code-layout.md) owns the rules for feature names in core code, and the part and
@@ -43,8 +43,8 @@ list leaves the feature half on.
 
 Some features need another. The vault needs the computer, and the wallet needs the vault and the
 computer. The config schema refuses a config that breaks this, and the part plan refuses again when
-a part requires a feature that is off, so a server never starts a feature part whose prerequisite is
-missing.
+a part it keeps requires a feature that is off, so a server never starts a feature part whose
+prerequisite is missing.
 
 The spend feature links nixie to the model gateway's control port, so switching it off changes core
 behaviour too. Without the `spendStop` section, turns still run and a task counts its dollars by
@@ -72,11 +72,8 @@ starts without an optional one, such as the device page's renderer.
 ## Lists that features fill
 
 Several core modules keep a list that features add entries to, such as the inbox kinds a task reads
-or the readers that add a feature's fields to an approval card. The server fills most of these lists
-before any part starts, because the log's projections, the definitions seed and the first turn read
-them from the first record, so fill a list that any of those reads at the same point. A list that
-only a feature's running service can fill, such as the computer's guarded tools or the vault's
-passkey checks, is emptied there and filled as the feature's part starts.
+or the readers that add a feature's fields to an approval card. [The code layout](../code-layout.md)
+owns when the server fills each list.
 
 Most lists leave out an off feature's entries. These keep an entry while its feature is off, because
 stored data names it and must still parse, fold or show:
@@ -117,8 +114,8 @@ Coding has no procedures of its own, so nothing answers `FEATURE_OFF` for it, an
 off an approval chain names the task that supervises a coding session in place of the session. With
 `listen` off, the API refuses a user message that carries audio, because no tool would hear it. With
 `devices` off, an enrolment code for a device scope outlives the switch but enrols no new device,
-though a retry of an enrolment that committed before the switch still gives its device session a
-fresh token.
+though the same claim of an enrolment that committed before the switch, retried before the code
+expires, still gives its device session a fresh token unless the session is revoked.
 
 `nixie.read` reports the features that are on. The web client hides the menu entry of each feature
 that is off, and shows a signed-in visitor a feature-off page on a direct visit to the feature's
@@ -148,8 +145,8 @@ Outside the log, each feature leaves its own state:
 - The computer's desktop sandbox stays, whatever its image, because the sandbox sweep keeps the
   computer's sandboxes. A take-over, in which the user holds the computer's desktop, lives in the
   server's memory. Its records, and those of a request for one, stay open in the log if it was open
-  when the server stopped, because the part that ends or resumes them starts only with the computer
-  on.
+  when the server stopped, because the part that reopens the request and ends the cut-short
+  take-over starts only with the computer on.
 - Vault entries stay in the vault. With the wallet off, the vault refuses every call on a card entry
   except a list. With the vault off, the locked entries and the copies of the lock key stay on disk,
   and a passkey that holds a copy of the lock key, or the key of an entry not forgotten, stays live
@@ -170,8 +167,8 @@ owns the queue. A call task or a coding task stays unclaimed while its feature i
 runner for it starts.
 
 A wake match waiting in its window on the assistant's own mailbox or on a phone text source stays
-held while mail or the phone is off, and can wake its task once the feature is on. A waiting Gmail
-match wakes no turn while Google is off.
+held while mail or the phone is off, and can wake its task once the feature is on, unless the task
+ended meanwhile, which drops the match. A waiting Gmail match wakes no turn while Google is off.
 
 A spend hold stored in the log holds nothing while spend is off, because only the spend feature
 lists its source, so a task that the hold stopped runs as if no hold were stored.
@@ -184,14 +181,16 @@ above.
 
 ## Forgets while a feature is off
 
-The erasure runner's catch-up at start skips any open forget whose kind no part registered, and
-tries it again at the first start where a part registers that kind. The server registers most kinds
-whatever the switches say, so a forget of their data can run or finish while the feature is off, as
-long as each of its cleanup steps succeeds. A record forget can target a feature's records, such as
-a call's speech or a received mail, and an image or phone text forget that a crash cut short
-finishes at the next start, though the API refuses to begin a new image forget while images are off.
-A forget of a code run's record destroys the code run's sandbox while the `code` section is off,
-because the runner reaches the sandbox through the sandbox adapter, not through the code feature.
+The erasure runner's catch-up at start skips an open forget when no part registered the kind of the
+forget at the top of its tree, and tries it again at the first start where a part registers that
+kind. The server registers most kinds whatever the switches say, so a forget of their data can run
+or finish while the feature is off, as long as every kind in its tree is registered and each of its
+cleanup steps succeeds. A record forget can target a feature's records, such as a call's speech or a
+received mail, and an image or phone text forget that a crash cut short finishes at the next start
+that a vault forget doesn't stall, though the API refuses to begin a new image forget while images
+are off. A forget of a code run's record destroys the code run's sandbox while the `code` section is
+off, because the runner reaches the sandbox through the sandbox adapter, not through the code
+feature.
 
 Two forgets wait for their feature:
 
@@ -208,11 +207,11 @@ Two forgets wait for their feature:
 
 A proposal kind that a feature adds keeps its rows while the feature is off, as
 [Lists that features fill](#lists-that-features-fill) says, but the server registers its handler
-only while the feature is on. With no handler, the approval list leaves the card out, a withdrawal
-is refused, and an answer before the lapse time is refused as `NOT_ALLOWED` with the reason
-`no_handler`. A lapse needs no handler, because only the proposal's own records hold it: an answer
-after the lapse time is refused as `CLOSED`, and the next lapse sweep closes the row with nothing to
-undo.
+only while the feature is on. With no handler, the approval list and a read by ID leave the card
+out, a withdrawal is refused, and an answer before the lapse time is refused as `NOT_ALLOWED` with
+the reason `no_handler`. A lapse needs no handler, because only the proposal's own records hold it:
+an answer after the lapse time is refused as `CLOSED`, and the first lapse sweep that reaches the
+row closes it with nothing to undo.
 
 A task's stop withdraws the task's memory proposals through memory's own path and every other open
 proposal of the task through its handler, and fails when one of those has no handler. The MCP
