@@ -267,11 +267,6 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the search mode of the memory view, and not the web search feature',
     },
     {
-      where: 'libs/contract/src/contract/approval-contract.ts',
-      names: ['coding'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/api/src/kept/write-owner-message.ts',
       names: ['images'],
       removedBy: 'never',

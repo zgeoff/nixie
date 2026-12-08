@@ -7,7 +7,6 @@ import type {
   FeatureID,
   ImageMediaType,
   VaultWriteRequest,
-  approvalChainKinds,
 } from '@heynixie/contract';
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { DefinitionsContext, VaultGroupShortIDReader } from '@heynixie/definitions';
@@ -92,9 +91,11 @@ export interface APISettings {
   };
 }
 
-// A step of an approval chain that a feature adds. `id` is the short ID that the step is known by.
+// A step of an approval chain that a feature adds. `label` is the words a card shows before the
+// step, and `id` is the short ID that the step is known by.
 export interface ApprovalChainSession {
-  readonly kind: (typeof approvalChainKinds)[number];
+  readonly kind: string;
+  readonly label: string;
   readonly id: string;
 }
 

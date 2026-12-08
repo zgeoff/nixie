@@ -1405,12 +1405,13 @@ test('#approvals.readProposals and #approvals.listItems give the chain from the 
 
   const expected = [
     {
-      kind: 'message' as const,
+      kind: 'message',
+      label: 'Message',
       id: 'conversation',
       name: 'Your message: Please look into this for me.',
     },
-    { kind: 'task' as const, id: parentID, name: 'Read the inbox' },
-    { kind: 'task' as const, id: askingID, name: 'Check the sender' },
+    { kind: 'task', label: 'Task', id: parentID, name: 'Read the inbox' },
+    { kind: 'task', label: 'Task', id: askingID, name: 'Check the sender' },
   ];
 
   expect({ listed: item.chain, read: read.proposals[0]?.chain }).toStrictEqual({
@@ -1434,7 +1435,12 @@ test('#approvals.listItems gives the starting message alone for a call that the 
   invariant(item);
 
   expect(item.chain).toStrictEqual([
-    { kind: 'message', id: 'conversation', name: 'Your message: Please look into this for me.' },
+    {
+      kind: 'message',
+      label: 'Message',
+      id: 'conversation',
+      name: 'Your message: Please look into this for me.',
+    },
   ]);
 });
 
@@ -1481,8 +1487,8 @@ test('#approvals.listItems starts the chain of a definition task that outside co
   invariant(item);
 
   expect(item.chain).toStrictEqual([
-    { kind: 'message', id: 'outside-content', name: 'Outside content' },
-    { kind: 'task', id: taskID, name: 'Water the tomatoes' },
+    { kind: 'message', label: 'Message', id: 'outside-content', name: 'Outside content' },
+    { kind: 'task', label: 'Task', id: taskID, name: 'Water the tomatoes' },
   ]);
 });
 

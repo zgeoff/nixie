@@ -8,9 +8,7 @@ import { collectApprovalChain } from './collect-approval-chain';
 import type { StartingMessage } from './format-starting-message';
 import { formatStartingMessage } from './format-starting-message';
 
-export interface ApprovalChainStep {
-  readonly kind: ApprovalChainSession['kind'];
-  readonly id: string;
+export interface ApprovalChainStep extends ApprovalChainSession {
   readonly name: string;
 }
 
@@ -21,6 +19,9 @@ export interface ApprovalAsk {
   // the sequence of the record that made the proposal
   readonly createdSequence: number;
 }
+
+const messageStep = { kind: 'message', label: 'Message' } as const;
+const taskStep = { kind: 'task', label: 'Task' } as const;
 
 // The chain of each proposal, by proposal ID: the message that started the work, each task and
 // session after it, and the asking task last. Each step carries its short ID and a name,
@@ -62,16 +63,17 @@ export async function readApprovalChains(
             if (session !== undefined) {
               return {
                 kind: session.kind,
+                label: session.label,
                 id: session.id,
                 name: directory.get(id) ?? started.get(id) ?? id,
               };
             }
 
             if (links.get(id)?.isConversation === true) {
-              return { kind: 'message', id, name: formatStartingMessage(starting) };
+              return { ...messageStep, id, name: formatStartingMessage(starting) };
             }
 
-            return { kind: 'task', id, name: directory.get(id) ?? started.get(id) ?? id };
+            return { ...taskStep, id, name: directory.get(id) ?? started.get(id) ?? id };
           }),
         ],
       ] as const;
@@ -165,5 +167,5 @@ function buildOutsideOrigin(
     return [];
   }
 
-  return [{ kind: 'message', id: 'outside-content', name: formatStartingMessage(starting) }];
+  return [{ ...messageStep, id: 'outside-content', name: formatStartingMessage(starting) }];
 }
