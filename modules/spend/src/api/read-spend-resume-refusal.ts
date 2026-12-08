@@ -4,8 +4,8 @@ import { readSpendStop } from '../stop/read-spend-stop';
 import type { SpendContext } from '../types';
 
 // The declared error that refuses a Resume while the spending stop stands, with the way the stop
-// clears, or null when no stop stands. A Resume never restarts turns while the stop stands, whatever the
-// pause's cause.
+// clears, or null when no stop stands. A Resume never restarts turns while the stop stands,
+// whatever the pause's cause.
 export async function readSpendResumeRefusal(context: SpendContext): Promise<ResumeRefusal | null> {
   const stop = await readSpendStop(context);
 
