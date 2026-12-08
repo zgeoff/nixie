@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildTestClient, createTestAuthenticator } from '@heynixie/api/test-utils';
 import {
@@ -27,8 +28,26 @@ async function setupTest() {
       html,
     );
 
+  // the card fill refuses a page that is not HTTPS, so the checkout serves a certificate of its own
+  const certificateFolder = await mkdtemp(join(tmpdir(), 'wallet-pay-'));
+
+  const key = join(certificateFolder, 'key.pem');
+  const certificate = join(certificateFolder, 'cert.pem');
+
+  const generated = Bun.spawnSync(
+    `openssl req -x509 -newkey rsa:2048 -nodes -keyout ${key} -out ${certificate} -days 1 -subj /CN=pages.test`.split(
+      ' ',
+    ),
+    { stdout: 'ignore', stderr: 'ignore' },
+  );
+
+  expect(generated.exitCode).toBe(0);
+
+  onTestFinished(() => rm(certificateFolder, { recursive: true, force: true }));
+
   const site = Bun.serve({
     port: 0,
+    tls: { key: Bun.file(key), cert: Bun.file(certificate) },
     routes: {
       '/checkout': () => page('US$8.00'),
       '/dearer': () => page('US$9.00'),
@@ -93,9 +112,7 @@ async function setupTest() {
   const fields = {
     kind: 'card' as const,
     label: 'garden club card',
-    currency: null,
     secret: card,
-    frameOrigins: [],
   };
 
   const added = await client.vault.add({
@@ -108,12 +125,12 @@ async function setupTest() {
   // the PRF output that the stand-in passkey returns
   const prfOutput = crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' });
   const prf = { credentialID: authenticator.credentialID, output: prfOutput };
-  const siteURL = `http://pages.test:${String(site.port)}/`;
+  const siteURL = `https://pages.test:${String(site.port)}/`;
   const isTurn = makeHasTool('mcp__nixie__wallet_pay');
 
-  // Writes a rule that lifts a purchase of at most 20 dollars on the card's budget, and starts nixie
-  // again, because the definitions seed when nixie starts
-  const lift = async () => {
+  // Writes a rule that allows a purchase on the test checkout, and starts nixie again, because the
+  // definitions seed when nixie starts
+  const restartWithRule = async (outcome: 'allow' | 'ask') => {
     await first.kill();
 
     await mkdir(join(nixie.directory, 'definitions', 'rules'), { recursive: true });
@@ -121,15 +138,12 @@ async function setupTest() {
     await writeFile(
       join(nixie.directory, 'definitions', 'rules', 'card-purchases.yaml'),
       [
-        'lift-card-purchases:',
-        '  outcome: allow',
+        `${outcome}-card-purchases:`,
+        `  outcome: ${outcome}`,
         '  tools:',
         '    - wallet.pay',
         '  destinations:',
         '    - pages.test*',
-        '  lift:',
-        '    perAction: 20',
-        `    budget: card-${account}`,
         '',
       ].join('\n'),
     );
@@ -148,6 +162,10 @@ async function setupTest() {
       sign: (binding: Binding) => signWith(restarted, binding),
     };
   };
+
+  // The starter rules allow a purchase, so a test that wants the user asked writes a rule that asks
+  const allow = () => restartWithRule('allow');
+  const ask = () => restartWithRule('ask');
 
   const pay = (path: string, extra: Record<string, unknown> = {}) => {
     nixie.model.addReplies(
@@ -217,7 +235,8 @@ async function setupTest() {
     sign,
     taken,
     siteURL,
-    lift,
+    allow,
+    ask,
     prf,
     prfOutput,
 
@@ -272,25 +291,16 @@ async function setupTest() {
     pay,
     readPayResult,
     readCardPlaces,
-    readLedger: async () => {
-      const ledger = await runHostCommand(nixie.configPath, [
-        'budgets',
-        'ledger',
-        `card-${account}`,
-      ]);
-
-      return ledger.stdout;
-    },
   };
 }
 
-test('it pays on a lift when the page total matches, and no part of the card reaches a result, record, log or file', async () => {
+test('it pays with no ask when a rule allows it, and no part of the card reaches a result, record, log or file', async () => {
   const ctx = await setupTest();
-  const lifted = await ctx.lift();
+  const allowed = await ctx.allow();
 
   ctx.pay('checkout');
 
-  void lifted.process.request('sendMessage', {
+  void allowed.process.request('sendMessage', {
     thread: 'conversation',
     text: 'Buy the font licence with the club card.',
   });
@@ -301,17 +311,17 @@ test('it pays on a lift when the page total matches, and no part of the card rea
 
   const result = await ctx.readPayResult();
   const recorded = await ctx.nixie.waitForRecord((record) => record.kind === 'purchase.recorded');
-  const ledger = await ctx.readLedger();
-  const holders = await ctx.readCardPlaces(lifted.process);
+  const holders = await ctx.readCardPlaces(allowed.process);
+  const asked = await allowed.client.approvals.listItems();
 
-  await lifted.process.kill();
+  await allowed.process.kill();
 
   expect({
     status: outcome.payload['status'],
     result,
-    recorded: recorded.payload['approval'],
+    allowedBy: recorded.payload['allowedBy'],
     posted: ctx.taken,
-    charged: ledger.includes('8000000'),
+    asked: asked.items,
     holders,
   }).toStrictEqual({
     status: 'done',
@@ -325,56 +335,84 @@ test('it pays on a lift when the page total matches, and no part of the card rea
       url: `${ctx.siteURL}paid`,
       text: 'Thank you\n\nYour order is on its way.',
     },
-    recorded: 'lift',
+    allowedBy: { kind: 'rule', rule: 'allow-card-purchases', revision: expect.any(Number) },
     posted: [`n=${ctx.card.number}&e=${encodeURIComponent(ctx.card.expiry)}&c=${ctx.card.code}`],
-    charged: true,
+    asked: [],
     holders: [],
   });
 });
 
-test.each([
-  { name: 'differs from the declared amount', path: 'dearer' },
-  { name: 'is missing', path: 'bare' },
-] as const)('it asks the user when the page total $name, and fills nothing', async (row) => {
+test('it refuses TOTAL_MISMATCH, with the total the page shows, when the page total differs from the declared amount', async () => {
   const ctx = await setupTest();
-  const lifted = await ctx.lift();
+  const allowed = await ctx.allow();
 
-  ctx.pay(row.path);
+  ctx.pay('dearer');
 
-  void lifted.process.request('sendMessage', {
+  void allowed.process.request('sendMessage', {
     thread: 'conversation',
     text: 'Buy the font licence with the club card.',
   });
 
-  const item = await waitFor(
-    async () => {
-      const items = await lifted.client.approvals.listItems();
+  // the refusal comes back to the model as the result of its call, before any action is queued
+  const refusal = await waitFor(
+    () => {
+      const found = ctx.nixie.model.requests
+        .map((request) => JSON.stringify(request.body))
+        .find((body) => body.includes('TOTAL_MISMATCH'));
 
-      expect(items.items).toHaveLength(1);
+      expect(found).toBeDefined();
 
-      return items.items[0];
+      return found ?? '';
     },
     { timeoutMs: 10_000 },
   );
 
-  await lifted.process.kill();
+  const asked = await allowed.client.approvals.listItems();
+
+  await allowed.process.kill();
 
   expect({
-    body: item?.body?.fields?.['page total'],
+    showsPageTotal: refusal.includes('9.00 USD'),
+    asked: asked.items,
     posted: ctx.taken,
-  }).toStrictEqual({
-    body: row.path === 'dearer' ? expect.stringContaining('differs') : 'no total found',
-    posted: [],
-  });
+  }).toStrictEqual({ showsPageTotal: true, asked: [], posted: [] });
 });
 
-test('it refuses TOTAL_CHANGED when the total moves after the fill, clicks nothing and gives the charge back', async () => {
+test('it pays on the declared amount when the page shows no total, and records no page total', async () => {
   const ctx = await setupTest();
-  const lifted = await ctx.lift();
+  const allowed = await ctx.allow();
+
+  ctx.pay('bare');
+
+  void allowed.process.request('sendMessage', {
+    thread: 'conversation',
+    text: 'Buy the font licence with the club card.',
+  });
+
+  await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'wallet.pay',
+  );
+
+  const result = await ctx.readPayResult();
+  const recorded = await ctx.nixie.waitForRecord((record) => record.kind === 'purchase.recorded');
+
+  await allowed.process.kill();
+
+  expect({
+    status: result?.['status'],
+    pageTotal: result?.['pageTotal'],
+    recorded: recorded.payload['pageTotalMicros'],
+    posted: ctx.taken.length,
+  }).toStrictEqual({ status: 'paid', pageTotal: undefined, recorded: null, posted: 1 });
+});
+
+test('it ends as an unconfirmed purchase, with nothing submitted, when the total moves after the card is typed', async () => {
+  const ctx = await setupTest();
+  const allowed = await ctx.allow();
 
   ctx.pay('changing');
 
-  void lifted.process.request('sendMessage', {
+  void allowed.process.request('sendMessage', {
     thread: 'conversation',
     text: 'Buy the font licence with the club card.',
   });
@@ -383,30 +421,33 @@ test('it refuses TOTAL_CHANGED when the total moves after the fill, clicks nothi
     (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'wallet.pay',
   );
 
-  const ledger = await ctx.readLedger();
+  const recorded = await ctx.nixie.waitForRecord((record) => record.kind === 'purchase.recorded');
+  const holders = await ctx.readCardPlaces(allowed.process);
 
-  await lifted.process.kill();
+  await allowed.process.kill();
 
   expect({
     status: outcome.payload['status'],
+    recorded: recorded.payload['status'],
     posted: ctx.taken,
-    isCredited: ledger.includes('"isCredited":true') && ledger.includes('"spentMicros":0'),
-  }).toStrictEqual({ status: 'failed', posted: [], isCredited: true });
+    holders,
+  }).toStrictEqual({ status: 'done', recorded: 'unconfirmed', posted: [], holders: [] });
 });
 
-test('it asks for a passkey and pays on one approval of a purchase the lift does not cover', async () => {
+test('it asks for a passkey and pays on one approval of a purchase that a rule asks about', async () => {
   const ctx = await setupTest();
+  const asked = await ctx.ask();
 
   ctx.pay('checkout');
 
-  void ctx.first.request('sendMessage', {
+  void asked.process.request('sendMessage', {
     thread: 'conversation',
     text: 'Buy the font licence with the club card.',
   });
 
   const item = await waitFor(
     async () => {
-      const items = await ctx.client.approvals.listItems();
+      const items = await asked.client.approvals.listItems();
 
       expect(items.items).toHaveLength(1);
 
@@ -421,12 +462,12 @@ test('it asks for a passkey and pays on one approval of a purchase the lift does
     throw new Error('no card waits');
   }
 
-  await ctx.client.approvals.answerProposal({
+  await asked.client.approvals.answerProposal({
     proposalID: proposal.proposalID,
     actionHash: proposal.actionHash,
     choice: 'approve',
     clientActionID: crypto.randomUUID(),
-    passkey: await ctx.sign({
+    passkey: await asked.sign({
       kind: 'answer',
       proposalID: proposal.proposalID,
       actionHash: proposal.actionHash,
@@ -436,71 +477,37 @@ test('it asks for a passkey and pays on one approval of a purchase the lift does
 
   const result = await ctx.readPayResult();
   const recorded = await ctx.nixie.waitForRecord((record) => record.kind === 'purchase.recorded');
-  const holders = await ctx.readCardPlaces(ctx.first);
+  const holders = await ctx.readCardPlaces(asked.process);
 
-  await ctx.first.kill();
+  await asked.process.kill();
 
   expect({
     isFreshTap: item?.isFreshTap,
     status: result?.['status'],
-    approval: recorded.payload['approval'] === proposal.proposalID,
+    allowedBy: recorded.payload['allowedBy'],
     holders,
-  }).toStrictEqual({ isFreshTap: false, status: 'paid', approval: true, holders: [] });
+  }).toStrictEqual({
+    isFreshTap: false,
+    status: 'paid',
+    allowedBy: { kind: 'approval', approval: expect.any(String) },
+    holders: [],
+  });
 });
 
-test('it asks for a fresh tap every time for a purchase that repeats, refuses a batch answer, and pays on each tap', async () => {
+test('it leaves a purchase that repeats to the rules, as it does a one-off purchase', async () => {
   const ctx = await setupTest();
-  const lifted = await ctx.lift();
+  const allowed = await ctx.allow();
 
   ctx.pay('checkout', { repeats: 'monthly' });
 
-  void lifted.process.request('sendMessage', {
+  void allowed.process.request('sendMessage', {
     thread: 'conversation',
     text: 'Subscribe to the font licence with the club card.',
   });
 
-  const waitForItem = (count: number) =>
-    waitFor(
-      async () => {
-        const items = await lifted.client.approvals.listItems();
-
-        expect(items.items).toHaveLength(count);
-
-        return items.items.at(-1);
-      },
-      { timeoutMs: 10_000 },
-    );
-
-  const answerBatch = (proposalID: string, actionHash: string) =>
-    lifted.client.approvals.answerProposals({
-      answers: [{ proposalID, actionHash, choice: 'approve', clientActionID: crypto.randomUUID() }],
-    });
-
-  const item = await waitForItem(1);
-
-  const proposal = item?.proposal;
-
-  if (proposal === undefined) {
-    throw new Error('no card waits');
-  }
-
-  const batch = await answerBatch(proposal.proposalID, proposal.actionHash);
-
-  const postedBefore = [...ctx.taken];
-
-  await lifted.client.approvals.answerProposal({
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    choice: 'approve',
-    clientActionID: crypto.randomUUID(),
-    passkey: await lifted.sign({
-      kind: 'locked_answer',
-      op: 'answer',
-      proposalID: proposal.proposalID,
-      actionHash: proposal.actionHash,
-    }),
-    prf: ctx.prf,
-  });
+  await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'wallet.pay',
+  );
 
   const result = await ctx.readPayResult();
 
@@ -508,66 +515,32 @@ test('it asks for a fresh tap every time for a purchase that repeats, refuses a 
     (record) => record.kind === 'purchase.recorded' && record.payload['repeats'] === 'monthly',
   );
 
-  // the passkey window that the first tap opened is still open for this second subscription
-  ctx.pay('checkout', { repeats: 'monthly', item: 'one icon pack', tab: 't2' });
+  const asked = await allowed.client.approvals.listItems();
 
-  void lifted.process.request('sendMessage', {
-    thread: 'conversation',
-    text: 'Subscribe to the icon pack with the club card.',
-  });
-
-  const next = await waitForItem(1);
-
-  const nextProposal = next?.proposal;
-
-  if (nextProposal === undefined) {
-    throw new Error('no second card waits');
-  }
-
-  const nextBatch = await answerBatch(nextProposal.proposalID, nextProposal.actionHash);
-
-  const postedAfter = [...ctx.taken];
-
-  await lifted.process.kill();
+  await allowed.process.kill();
 
   expect({
-    isFreshTap: item?.isFreshTap,
-    choices: item?.choices,
-    batch: batch.results,
-    postedBefore,
     status: result?.['status'],
     repeats: recorded.payload['repeats'],
-    posted: postedAfter,
-    nextIsFreshTap: next?.isFreshTap,
-    nextBatch: nextBatch.results,
-  }).toStrictEqual({
-    isFreshTap: true,
-    choices: ['approve', 'defer', 'decline'],
-    batch: [{ proposalID: proposal.proposalID, error: 'PASSKEY_REQUIRED' }],
-    postedBefore: [],
-    status: 'paid',
-    repeats: 'monthly',
-    posted: [`n=${ctx.card.number}&e=${encodeURIComponent(ctx.card.expiry)}&c=${ctx.card.code}`],
-    nextIsFreshTap: true,
-    nextBatch: [{ proposalID: nextProposal.proposalID, error: 'PASSKEY_REQUIRED' }],
-  });
+    asked: asked.items,
+  }).toStrictEqual({ status: 'paid', repeats: 'monthly', asked: [] });
 });
 
 test('it asks for a fresh tap on a locked card, refuses a batch answer, and pays on the tap', async () => {
   const ctx = await setupTest();
   const locked = await ctx.lock();
-  const lifted = await ctx.lift();
+  const allowed = await ctx.allow();
 
   ctx.pay('checkout');
 
-  void lifted.process.request('sendMessage', {
+  void allowed.process.request('sendMessage', {
     thread: 'conversation',
     text: 'Buy the font licence with the club card.',
   });
 
   const item = await waitFor(
     async () => {
-      const items = await lifted.client.approvals.listItems();
+      const items = await allowed.client.approvals.listItems();
 
       expect(items.items).toHaveLength(1);
 
@@ -582,7 +555,7 @@ test('it asks for a fresh tap on a locked card, refuses a batch answer, and pays
     throw new Error('no card waits');
   }
 
-  const batch = await lifted.client.approvals.answerProposals({
+  const batch = await allowed.client.approvals.answerProposals({
     answers: [
       {
         proposalID: proposal.proposalID,
@@ -595,14 +568,14 @@ test('it asks for a fresh tap on a locked card, refuses a batch answer, and pays
 
   const postedBefore = [...ctx.taken];
 
-  const tap = await locked.open(lifted.client, {
+  const tap = await locked.open(allowed.client, {
     kind: 'locked_answer',
     op: 'answer',
     proposalID: proposal.proposalID,
     actionHash: proposal.actionHash,
   });
 
-  await lifted.client.approvals.answerProposal({
+  await allowed.client.approvals.answerProposal({
     proposalID: proposal.proposalID,
     actionHash: proposal.actionHash,
     choice: 'approve',
@@ -610,10 +583,14 @@ test('it asks for a fresh tap on a locked card, refuses a batch answer, and pays
     ...tap,
   });
 
-  const result = await ctx.readPayResult();
-  const holders = await ctx.readCardPlaces(lifted.process, [tap.entryKey]);
+  await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'wallet.pay',
+  );
 
-  await lifted.process.kill();
+  const result = await ctx.readPayResult();
+  const holders = await ctx.readCardPlaces(allowed.process, [tap.entryKey]);
+
+  await allowed.process.kill();
 
   expect({
     isFreshTap: item?.isFreshTap,

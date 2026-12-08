@@ -4,9 +4,7 @@ import type { ToolRun } from '@heynixie/tools/definition';
 import { startTestComputer, startTestVault } from '@heynixie/vault/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
-import { buildVaultCardHooks } from '../card/build-vault-card-hooks';
 import { walletRecordTopics } from '../record/wallet-record-topics';
-import { walletBudgetsProjection } from '../store/wallet-budgets-projection';
 import { walletPurchasesProjection } from '../store/wallet-purchases-projection';
 import { buildWalletTools } from '../tool/build-wallet-tools';
 import type { WalletContext } from '../types';
@@ -21,18 +19,17 @@ export interface TestPayOptions {
 
 export interface TestCardFields {
   readonly label: string;
-  readonly currency: string | null;
 }
 
 // The wallet's tools over a test vault, a card that the vault holds and a stand-in guest that shows
 // a checkout. A test prepares a call as the decision point does and reads what the prepare step
-// said about the card, the total and the lift.
+// said about the card and the total.
 export async function startTestPay(options: TestPayOptions) {
   const clock = createFakeClock({ startMs: Date.now() });
 
   const api = await startTestVault(undefined, {
     writerClock: clock,
-    projections: [walletBudgetsProjection, walletPurchasesProjection],
+    projections: [walletPurchasesProjection],
     recordTopics: [walletRecordTopics],
   });
 
@@ -42,7 +39,7 @@ export async function startTestPay(options: TestPayOptions) {
     definitions: () => ({ snapshotHash: 'sha256:test' }),
   };
 
-  api.vault.bindCards(buildVaultCardHooks(context, () => Promise.resolve()));
+  api.vault.bindCards(true);
 
   const guest = await startTestComputer(
     { writer: api.writer },
@@ -67,13 +64,6 @@ export async function startTestPay(options: TestPayOptions) {
 
   const wallet = buildWalletTools({
     context,
-    budgets: {
-      log: context.log,
-      clock: context.clock,
-      zone: 'UTC',
-      definitions: context.definitions,
-      builtIn: () => [],
-    },
     readEntries: () => api.vault.readEntries(),
     pay: { service: api.vault, computer: guest.options, rates, conversionMargin: 0.03 },
   });
@@ -89,11 +79,8 @@ export async function startTestPay(options: TestPayOptions) {
   const addCard = async (fields: TestCardFields) => {
     const added = await api.vault.addCard({
       label: fields.label,
-      currency: fields.currency,
       secret: { number: '4929111122223333', expiry: '12/31', code: '58173' },
-      frameOrigins: [],
       group: undefined,
-      monthlyBudget: undefined,
       guard: () => Promise.resolve(true),
     });
 

@@ -4,10 +4,13 @@ import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/r
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { ActionsTables } from '../types';
+import { actionSettlers } from './action-settlers';
 import { buildNotReachedRecords } from './build-not-reached-records';
+import { buildUnconfirmedRecord } from './build-unconfirmed-record';
 import { buildUnknownRecords } from './build-unknown-records';
 import { creditFailedActions } from './credit-failed-actions';
 import { probeNotReached } from './probe-not-reached';
+import { probeUnconfirmed } from './probe-unconfirmed';
 
 // An attempt with a record and no result may have reached the provider, so the restart sweep settles
 // it as an unknown outcome, by what the action's connector declares. A feature's settler can say the
@@ -27,9 +30,18 @@ export async function writeUnknownOutcomes(
 
     const now = context.clock.now();
     const records: RecordInput[] = [];
+    const unconfirmed: typeof open = [];
 
     for (const action of open) {
       const isNotReached = await probeNotReached(context, tx, action);
+
+      const isUnconfirmed = isNotReached ? false : await probeUnconfirmed(context, tx, action);
+
+      if (isUnconfirmed) {
+        unconfirmed.push(action);
+        records.push(buildUnconfirmedRecord(context, action));
+        continue;
+      }
 
       records.push(
         ...(isNotReached
@@ -46,6 +58,18 @@ export async function writeUnknownOutcomes(
     }
 
     await writeRecordsInTransaction(tx, context.log, records);
+
+    for (const action of unconfirmed) {
+      for (const settler of actionSettlers.list()) {
+        await settler.writeUnconfirmed(tx, context.log, {
+          actionID: action.action_id,
+          taskID: action.task_id,
+          tool: action.tool,
+          attempt: action.attempt_count,
+        });
+      }
+    }
+
     await creditFailedActions(tx, context.budgets, records);
 
     return open;

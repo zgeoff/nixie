@@ -116,6 +116,8 @@ export type MomentDestroyPreview = ReadonlyDeep<ContractOutputs['memory']['previ
 
 export type VaultEntry = ContractOutputs['vault']['list']['entries'][number];
 
+export type WalletPurchase = ContractOutputs['wallet']['purchases']['purchases'][number];
+
 export type SpendRaiseOutput = ContractOutputs['spend']['raise'];
 
 export type Note = ReadonlyDeep<

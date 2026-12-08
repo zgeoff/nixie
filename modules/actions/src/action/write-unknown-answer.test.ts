@@ -33,6 +33,8 @@ async function setupTest() {
 
   actionSettlers.add('test', {
     probeNotReached: () => Promise.resolve(false),
+    probeUnconfirmed: () => Promise.resolve(false),
+    writeUnconfirmed: () => Promise.resolve(),
     probeRetryRefused: () => Promise.resolve(false),
     writeAnswered: (_tx, _log, answer) => {
       answered.push(answer.choice);

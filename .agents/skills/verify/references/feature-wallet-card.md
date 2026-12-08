@@ -3,11 +3,11 @@
 Contents: [Journey](#journey), [End state](#end-state).
 
 With a `wallet` section in its config, nixie keeps payment cards in the vault. The vault page at
-`/vault` adds a card with its currency, number, expiry, code, payment frame origins, group and
-monthly budget, lists it with its kind and budget but never its number, changes the budget and
-reveals the card with a fresh tap. Each change asks for a passkey bound to that request. A journey
-cannot give a passkey, so this journey checks the card form and the refusal. The unit tests, the
-server tests and the browser tests cover the add, the budget change and the reveal.
+`/vault` adds a card with its number, expiry, code and group, lists it with its kind and label but
+never its number, and reveals the card with a fresh tap. The bank's limit on the card caps what
+nixie spends, so the form asks for no budget. Each change asks for a passkey bound to that request.
+A journey cannot give a passkey, so this journey checks the card form and the refusal. The unit
+tests, the server tests and the browser tests cover the add and the reveal.
 
 Run this journey on `local` only, on an `up` of its own:
 
@@ -33,11 +33,10 @@ keep `NIXIE_VERIFY_WALLET=1` on each `up --restart` it asks for.
    ```
 
 2. Fill the card form and press Add card. No passkey is registered, so nixie refuses and holds no
-   card and no budget:
+   card:
 
    ```bash
    bun verify browser type --label 'Card label' --value 'travel card'
-   bun verify browser type --label 'Billing currency, such as AUD' --value 'AUD'
    bun verify browser type --label 'Card number' --value '4929111122223333'
    bun verify browser type --label 'Expiry, such as 12/30' --value '12/31'
    bun verify browser type --label 'Security code' --value '58173'
@@ -45,7 +44,6 @@ keep `NIXIE_VERIFY_WALLET=1` on each `up --restart` it asks for.
    S=$(bun verify browser snapshot --until-text 'No passkey is set up yet' --get snapshot)
    [[ $S != *'The card is added'* ]]
    bun verify db query "select count(*) as held from vault_entries" --expect-data '{"rows":[{"held":0}]}'
-   bun verify db query "select count(*) as held from wallet_budgets" --expect-data '{"rows":[{"held":0}]}'
    ```
 
 ## End state
@@ -53,4 +51,4 @@ keep `NIXIE_VERIFY_WALLET=1` on each `up --restart` it asks for.
 - Step 1: the page showed the form "Add a card" and no alert, and the `vault_entries` table holds no
   row.
 - Step 2: nixie refused the add with an alert that starts "No passkey is set up yet", and the
-  `vault_entries` and `wallet_budgets` tables hold no row.
+  `vault_entries` table holds no row.

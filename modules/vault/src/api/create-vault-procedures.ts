@@ -14,7 +14,6 @@ import type { VaultService } from '../vault-service';
 import { checkOpeningPasskey } from './check-opening-passkey';
 import { checkUpdatePasskey } from './check-update-passkey';
 import { createLockKeyProcedures } from './create-lock-key-procedures';
-import { formatMonthlyBudget } from './format-monthly-budget';
 import { makeCardOffRefusal } from './make-card-off-refusal';
 import { readKeyAnswer } from './read-key-answer';
 
@@ -64,11 +63,8 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         fields.kind === 'card'
           ? await service.addCard({
               label: fields.label,
-              currency: fields.currency ?? null,
               secret: fields.secret,
-              frameOrigins: fields.frameOrigins ?? [],
               group: fields.group,
-              monthlyBudget: fields.monthlyBudget,
               guard,
             })
           : await service.addEntry({
@@ -87,10 +83,6 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       if (result.kind === 'wallet_off') {
         throw options.errors.WALLET_OFF();
-      }
-
-      if (result.kind === 'bad_budget') {
-        throw options.errors.BAD_BUDGET();
       }
 
       if (result.kind === 'unknown_group') {
@@ -133,9 +125,6 @@ export function createVaultProcedures(context: APIContext, service: VaultService
               account: fields.account,
               group: fields.group,
               password: fields.secret?.password,
-              ...(fields.monthlyBudget === undefined
-                ? {}
-                : { monthlyBudget: fields.monthlyBudget }),
               ...(keyAnswer === undefined ? {} : { keyAnswer }),
               guard: makeAdminGuard(context, caller),
             })
@@ -159,14 +148,6 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       if (result.kind === 'wrong_kind') {
         throw options.errors.WRONG_KIND();
-      }
-
-      if (result.kind === 'bad_budget') {
-        throw options.errors.BAD_BUDGET();
-      }
-
-      if (result.kind === 'wallet_off') {
-        throw options.errors.FEATURE_OFF({ data: { feature: 'wallet' } });
       }
 
       if (result.kind === 'no_prf') {
@@ -239,7 +220,6 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const entries = await service.readEntries();
-      const budgets = await service.readMonthlyBudgets();
       const destroyed = await service.readLastDestroyedSequence();
 
       return {
@@ -254,9 +234,6 @@ export function createVaultProcedures(context: APIContext, service: VaultService
           origins: [...entry.origins],
           username: entry.username,
           state: entry.state,
-          currency: entry.currency,
-          frameOrigins: [...entry.frameOrigins],
-          monthlyBudget: formatMonthlyBudget(entry, budgets),
         })),
       };
     }),

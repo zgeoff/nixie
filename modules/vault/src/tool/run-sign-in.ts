@@ -58,7 +58,6 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
               : [{ role: 'username' as const, value: entry.username }]),
             { role: 'password' as const, value: secret },
           ],
-          frameOrigins: [],
           submit: { element: input.submit, expectTotal: null },
         },
       }),

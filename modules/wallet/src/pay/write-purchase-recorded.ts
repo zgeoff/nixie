@@ -1,5 +1,6 @@
 import type { WriteTransaction } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { readAllowedBy } from '../record/allowed-by-schema';
 import { purchaseRecordedCodec } from '../record/purchase-recorded-codec';
 import type { purchaseSubmittingCodec } from '../record/purchase-submitting-codec';
 import type { WalletContext } from '../types';
@@ -12,8 +13,11 @@ export interface RecordedPurchase {
   // what the assistant bought, which a forget of the purchase erases
   readonly item: string;
 
-  // micros of the page's currency: the total the guest read, or null when it found none
+  // micros of the page's currency: the total the guest read last, or null when it found none
   readonly pageTotalMicros: number | null;
+
+  // unconfirmed when nixie could not tell whether the money left
+  readonly status: 'paid' | 'unconfirmed';
 }
 
 // Writes the `purchase.recorded` record of a purchase whose submit may have gone through, from the
@@ -49,7 +53,10 @@ export async function writePurchaseRecordedInTransaction(
         chargedMicros: submitting.chargedMicros,
         rate: submitting.rate,
         merchant: submitting.merchant,
-        approval: submitting.approval,
+        ...(submitting.submittedAt === undefined ? {} : { submittedAt: submitting.submittedAt }),
+        status: purchase.status,
+        allowedBy: readAllowedBy(submitting),
+        ...(submitting.origin === undefined ? {} : { origin: submitting.origin }),
         card: submitting.card,
         repeats: submitting.repeats,
       }),

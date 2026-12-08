@@ -173,11 +173,8 @@ export function registerHarnessOperations(
 
     const added = await parts.vault.addCard({
       label: card.label,
-      currency: null,
       secret: { number: card.number, expiry: card.expiry, code: card.code },
-      frameOrigins: [],
       group: undefined,
-      monthlyBudget: undefined,
       guard: () => Promise.resolve(true),
     });
 

@@ -27,6 +27,21 @@ export interface ActionSettler {
     attempt: SettledAttempt,
   ) => Promise<boolean>;
 
+  // Whether the attempt may have reached the provider and the feature settles it with no question
+  // to the user, as a purchase it records as unconfirmed
+  readonly probeUnconfirmed: (
+    log: Log,
+    db: Kysely<unknown>,
+    attempt: SettledAttempt,
+  ) => Promise<boolean>;
+
+  // Writes what the settled attempt leaves behind, in the transaction that settles the action
+  readonly writeUnconfirmed: (
+    tx: Transaction<unknown>,
+    log: Log,
+    attempt: SettledAttempt,
+  ) => Promise<void>;
+
   // Whether a retry would send the action again when the attempt may already have reached the provider
   readonly probeRetryRefused: (
     log: Log,
