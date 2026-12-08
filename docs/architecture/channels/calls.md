@@ -128,9 +128,10 @@ the proposals that the call's turn makes. `calls.answer` returns no thread.
 
 ### A ring that nobody answers
 
-A call that nixie started is `ringing` until a device answers it. `calls.answer` refuses a call that
-does not exist as `CALL_NOT_FOUND`, and a call that is not `ringing` as `WRONG_STATE`, so the second
-of 2 devices that answer is refused and the first keeps the call.
+A call that nixie started is `ringing` until a device answers it. Nothing outside a test build
+starts a call as nixie yet, so only a test build rings. `calls.answer` refuses a call that does not
+exist as `CALL_NOT_FOUND`, and a call that is not `ringing` as `WRONG_STATE`, so the second of 2
+devices that answer is refused and the first keeps the call.
 
 A `ringing` call that ends has run no turn and opened no speech session. Its end writes `call.ended`
 with no minute charged and closes the call's task in the same transaction. It writes no

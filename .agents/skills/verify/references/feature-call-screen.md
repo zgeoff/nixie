@@ -5,8 +5,8 @@ Contents: [Journey](#journey), [End state](#end-state).
 The call screen, `/call`, starts a call in the browser. The browser asks for the microphone, starts
 the call and connects it to the speech layer over WebRTC. The screen shows the connection state, the
 length of the call, a mute button and a hang up button. It also holds the do-not-disturb switch,
-whose setting the server keeps. The card of a proposal that the call's turn makes shows on the call
-screen of the device that carries the call. A hang up ends the call with `endedBy: 'you'`.
+whose setting the server keeps. When the browser started the call, the card of a proposal that the
+call's turn makes shows on the call screen. A hang up ends the call with `endedBy: 'you'`.
 
 Run this journey on `local` only, on an `up` of its own:
 
