@@ -10,10 +10,10 @@ asking the user. Only Google's connector holds connections, one per account the 
 an OAuth client the user registered.
 
 A queued tool is a tool whose calls run as actions on the action queue. A tool with no queued part,
-such as a read, runs in the turn and declares nothing about outcomes. A task step can also run a
-queued call itself, and an unknown outcome there always goes to the user, whatever the connector
-declares. A connection is one account's grant, with its tokens, its scopes and its status. A scope
-is one permission the provider granted.
+such as a read, declares nothing about outcomes. When the user approves a call of such a tool, a
+task step runs it, and an unknown outcome there always goes to the user. A connection is one
+account's grant, with its tokens, its scopes and its status. A scope is one permission the provider
+granted.
 
 [Actions](../core/actions.md) owns what the queue does with a key, a check and each result.
 [Credentials](credentials.md) owns the tokens and the status changes that refreshes cause.
@@ -53,26 +53,27 @@ supports, and declare that the user decides only when it supports neither.
 
 - **Send the attempt's idempotency key** with the request, so the provider ignores a duplicate.
   Declare how long the provider keeps a key, with a margin under its real limit, because the queue
-  checks that window before it retries on its own after an unknown outcome. A retry the user asks
-  for skips the window, and the MCP proxy assumes a fixed window because a server never states one.
+  checks that window when it claims an automatic retry, before the policy checks the call again and
+  the send starts. Make the margin cover that policy check. A retry the user asks for skips the
+  window, and the MCP proxy assumes a fixed window because a server never states one.
 - **Supply a check** that reads the provider and never writes to it, and returns found, not found or
-  inconclusive. To tell this action's effect from another's, give every attempt of the action a
-  mark. Gmail and the mail host send a Message-ID made from the action's ID. A Calendar or Drive
-  write stores a private marker property, made from the action's ID and the time the queue recorded
-  it, in the same request as the change. A check of an end state, such as a cancelled event, an RSVP
-  or a thread's labels, settles the action whenever that state holds, whoever caused it. Declare a
-  wait before a not-found answer counts when the provider shows a write late, and declare that a
-  not-found answer goes to the user when a duplicate is worse than a question, as Gmail's sends and
-  the phone's send do.
+  inconclusive. To tell this action's effect from another's, give each attempt of the action a mark,
+  except the delayed edit that the marker limit below leaves unmarked. Gmail and the mail host send
+  a Message-ID made from the action's ID. A Calendar or Drive write stores a private marker
+  property, made from the action's ID and the time the queue recorded it, in the same request as the
+  change. A check of an end state, such as a cancelled event, an RSVP or a thread's labels, settles
+  the action whenever that state holds, whoever caused it. Declare a wait before a not-found answer
+  counts when the provider shows a write late, and declare that a not-found answer goes to the user
+  when a duplicate is worse than a question, as Gmail's sends and the phone's send do.
 - **Ask the user** about every unknown outcome when no key covers the write and no read can confirm
   it. A coding session's steer would type its text into the running session again, and a Gmail wake
   rule, which wakes the assistant when matching mail arrives, replaces itself when set again, so no
   read can say whether the first one stands.
 
 Return inconclusive from a check that can't decide, because the queue brings an inconclusive action
-to the user, while a wrong not found sends the action again when the connector retries on not found
-and an attempt is left. A check may write to nixie's own records: the Gmail sent check sets the
-reply rule that a send it finds would have set, unless the rule has expired.
+to the user, while a wrong not found retries the action when the connector retries on not found and
+an attempt is left. A check may write to nixie's own records: the Gmail sent check can set the reply
+rule that a send it finds would have set.
 
 An existing Calendar event or Drive file keeps only a fixed count of its newest markers, so a
 missing marker proves an edit never landed only while the item holds fewer than that count. A check
@@ -88,7 +89,7 @@ connector. The client's origin is the https origin, with no path, of the page th
 because the provider sends the browser back there. A test build also accepts http on 127.0.0.1.
 Removing the client deletes its secret and revokes nothing, because the provider keeps the client
 until the user deletes it in the provider's console. nixie refuses to remove a client that an
-unlapsed consent names, or a connection whose forget has not finished.
+unlapsed consent names, or a connection that a forget has not yet cleared.
 
 A consent's state works once, only for the device session that started it, and only until the
 consent lapses. The connection's account comes from the provider's ID token, never from what the
@@ -98,14 +99,14 @@ nixie keeps one connection per account, keyed by the ID token's subject. A conse
 that a live connection reaches renews that connection's token in place, and keeps its label and
 short ID. A consent keeps no token when it can't land where it was meant to: it named a connection
 to renew and returned another account or found that connection no longer live, or it named none and
-the forget of its account outlasted the consent's wait. The decision runs under one lock, so two
-consents for one account that finish together make one connection.
+a forget of its account did not clear the old connection within the consent's wait. The decision
+runs under one lock, so two consents for one account that finish together make one connection.
 
 After each consent, the connector reads each scope with the new token. A scope that the provider's
 token response left out stays missing even when its read passes, because a read can pass for a token
 that holds a narrower scope. When the token response names no scopes the reads decide, and when the
 reads fail the token response decides. A daily check reads each live connection's scopes again, and
-can clear a scope missing only because its API was off, never one found not granted. A check that
+can clear a scope only when the last check found it missing because its API was off. A check that
 fails keeps what the last check found, and so does a check that began before a consent renewed the
 connection.
 
@@ -128,9 +129,9 @@ outside them.
 Calls stop in 2 statuses: needs consent, when the provider refused the grant for good or the grant
 ended, and disconnected, when the user turned the connection off. Calls still run while a connection
 is failing or near the end of its grant. A call reads the status when it resolves its connection,
-and each request reads the switch again before it leaves, so a long call sends nothing new after the
-user turns the connection off. Turning a connection off keeps the grant, the tokens and the keys, so
-turning it on again needs no new consent while the grant still works. A connection under a forget
+and each request reads the switch again as it begins, so a request that begins after the user turns
+the connection off sends nothing. Turning a connection off keeps the grant, the tokens and the keys,
+so turning it on again needs no new consent while the grant still works. A connection under a forget
 can't be turned on or off.
 
 ## Revocation
@@ -146,13 +147,13 @@ once, so make it safe to repeat.
 A connection gets one revocation request at most. The forget records the outcome as confirmed,
 refused, unknown or not attempted, and never sends again once an outcome exists. A process that
 crashed between sending and recording can't know whether the request left, so when the Google
-connections start, they record unknown for every open forget with no outcome.
+connections start, they record unknown for every open forget of a connection with no outcome.
 
 Google ends the whole grant of an account when any one token of it is revoked. nixie therefore never
 revokes a token whose account it knows a live connection reaches: a consent that it discards for
 such an account records not attempted before the runner forgets the token. A token whose account
-nixie never learned, such as one from a failed exchange, is revoked with no such check.
-[Credentials](credentials.md) owns the few tokens revoked outside a forget.
+nixie never learned, such as one from a failed exchange, gets a revocation request with no such
+check.
 
 MCP grants are not revoked. Forgetting an MCP server's grant deletes the token and the key that
 sealed it, so nothing readable stays in the database, and
@@ -172,9 +173,9 @@ The adapter returns refused only for a client error other than a rate limit, bec
 answer may follow a text that went out. A send the provider accepted claims the provider's message
 ID, and an attempt of an action that holds a claim sends nothing again. The check claims a sent text
 only when exactly one unclaimed text to the same number with the same body remains, stamped at or
-after the attempt began, and no other unsettled send has the same number and body. Every other match
-is inconclusive, and a not-found answer goes to the user, because a duplicate text is worse than a
-question.
+after the attempt began, and no other begun and unsettled send has the same number and body. Every
+other match is inconclusive, and a not-found answer goes to the user, because a duplicate text is
+worse than a question.
 
 ## MCP servers
 
@@ -191,9 +192,9 @@ A new server, and a config change that widens its URL, client ID, scopes or the 
 reach, holds the server until the user approves a proposal that shows every one of those settings. A
 new URL or client ID counts as widening. A change that only narrows applies at once, and drops the
 grant when a scope goes, because a refresh would keep the scope. A declined proposal comes back only
-when the config asks for different settings. A server removed from the config loses its credential
-after the removal commits, so a crash between the two leaves the credential stored, and no later
-start deletes it.
+when the config asks for different settings. A server removed from the config loses its access when
+the removal commits, and nixie deletes its stored credential after that, so a crash between the two
+leaves the credential stored, and no later start deletes it.
 
 Each tool runs under a declaration: the effects, destinations, amount and content that the policy
 judges a call by. An override file in the user's definitions gives it when one exists. Otherwise the
