@@ -28,7 +28,7 @@ export interface CallSession {
   // answers a ringing call and connects it, as `start` does for a new call
   readonly answer: (callID: string) => Promise<void>;
 
-  // true once this device has sent an answer for the ring, whether or not its reply arrived
+  // true once this device has sent an answer for the ring, until the call goes live
   readonly hasAnswered: (callID: string) => boolean;
   readonly hangUp: () => Promise<void>;
   readonly toggleMute: () => void;
@@ -382,6 +382,9 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     if (epoch !== mine) {
       return;
     }
+
+    // a live call needs no second answer, and its end as `you` is a hang-up the person made
+    answeredRing = null;
 
     change({
       phase: 'live',

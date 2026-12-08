@@ -219,22 +219,14 @@ test('it answers again with the same action ID after the reply to an answer got 
 test('it says a call that this device answered and could not connect has ended, with no hang-up text', async () => {
   await createDeviceSession();
 
-  const answered: unknown[] = [];
+  const call: { state: string; endedBy: string | null } = { state: 'ringing', endedBy: null };
 
   network.use(
     http.post('https://nixie.test/rpc/calls/get', () =>
-      HttpResponse.json({
-        json:
-          answered.length === 0
-            ? { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null }
-            : { callID: 'r1', state: 'ended', endedBy: 'you', reconnect: null },
-        meta: [],
-      }),
+      HttpResponse.json({ json: { callID: 'r1', ...call, reconnect: null }, meta: [] }),
     ),
-    http.post('https://nixie.test/rpc/calls/answer', async (options) => {
-      const body = await options.request.json();
-
-      answered.push(body);
+    http.post('https://nixie.test/rpc/calls/answer', () => {
+      call.state = 'connecting';
 
       return HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
     }),
@@ -244,9 +236,15 @@ test('it says a call that this device answered and could not connect has ended, 
         { status: 500 },
       ),
     ),
-    http.post('https://nixie.test/rpc/calls/hangUp', () =>
-      HttpResponse.json({ json: { callID: 'r1', state: 'ended', endedBy: 'you' }, meta: [] }),
-    ),
+    http.post('https://nixie.test/rpc/calls/hangUp', () => {
+      call.state = 'ended';
+      call.endedBy = 'you';
+
+      return HttpResponse.json({
+        json: { callID: 'r1', state: 'ended', endedBy: 'you' },
+        meta: [],
+      });
+    }),
   );
 
   const ctx = setupTest();

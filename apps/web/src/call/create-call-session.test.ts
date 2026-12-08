@@ -153,6 +153,24 @@ test('#answer asks for the microphone, answers the ringing call, connects it and
   });
 });
 
+test.each([
+  {
+    name: 'an answer that failed',
+    options: { answerError: 'INTERNAL_SERVER_ERROR' },
+    hasAnswered: true,
+  },
+  { name: 'a call that went live', options: {}, hasAnswered: false },
+] as const)(
+  '#hasAnswered reports whether a ring still waits on its answer after $name',
+  async (row) => {
+    const ctx = setupTest(row.options);
+
+    await ctx.session.answer('ring-1');
+
+    expect(ctx.session.hasAnswered('ring-1')).toBe(row.hasAnswered);
+  },
+);
+
 test('#answer refuses a ring that is over, releases the microphone and hangs nothing up', async () => {
   const ctx = setupTest({ answerError: 'WRONG_STATE' });
 
