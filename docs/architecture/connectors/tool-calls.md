@@ -54,11 +54,11 @@ session.
 
 Every tool a request carries costs tokens on every call, so the endpoint lists most tools as
 deferred. The `tools/list` of a run marks each tool with `_meta['anthropic/alwaysLoad']: false`,
-unless the tool's definition sets `loaded`. The module that builds a tool sets `loaded` on it, so
-`modules/tools` names no feature's tool. 19 tools set it: the memory, notebook, log, skill, time,
-web fetch, search, reminder-setting, task-messaging and turn-ending tools that most turns need, and
-`call.hang_up`, so a call ends with no search first. A tool that a connected MCP server exposes
-stays deferred, even under the name of a loaded tool.
+unless the tool's definition sets `loaded` to true. The module that builds a tool sets `loaded` on
+it, so `modules/tools` names no feature's tool. A module sets it only when most turns need the tool,
+or when the assistant must call the tool at once, as `call.hang_up` ends a call with no search
+first. A tool that a connected MCP server exposes stays deferred, even under the name of a loaded
+tool.
 
 On every profile, Claude or not, the guest gives the CLI the `ToolSearch` tool, which turns on tool
 search. The CLI then leaves each marked tool out of the request's `tools`, and names it in a note to
