@@ -16,14 +16,14 @@ nothing wrong.
   keeps a limit of its own only where no provider can.
 - Inside your limits, nixie acts without asking, whatever prompted the action. nixie never tries to
   prove that you asked for something.
-- Core asks you, whatever your rules say, in 2 cases only:
+- Core asks you, whatever your rules say, in 3 cases only:
   - nixie tries to raise its own limits, by widening a rule or raising a budget;
   - a secret would go somewhere you haven't approved, such as a password to a new site. A rule that
-    allows a purchase approves the merchant's page as a place for the card.
+    allows a purchase approves the merchant's page, and the frames that page embeds directly, as
+    places for the card;
+  - nixie uses a vault entry you locked. Locking an entry is a limit you set, and your tap is the
+    only key that opens it.
 - nixie records what it did and why, and shows you without being asked.
-
-A tap that decrypts a locked entry stays, because no other key opens the entry. It is how the lock
-works, and no rule could replace it.
 
 ## Why
 
@@ -54,5 +54,7 @@ works, and no rule could replace it.
   be undone and by narrowing the rule.
 - A limit you set at a provider is the one nixie relies on. Without one, such as a card with no
   limit, nothing caps that resource until you add a rule or a limit.
-- Each gate that asks or refuses, outside the 2 cases above, needs a reason in this record's terms,
-  or it goes.
+- Each gate that asks or refuses, outside the 3 cases above, needs a reason in this record's terms,
+  or it goes. Installing a package still always asks until its own review.
+- The decision point's consent checker, which judges whether you asked for a call in typed words,
+  goes: your rules cover what it decided.

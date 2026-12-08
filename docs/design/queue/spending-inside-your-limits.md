@@ -4,11 +4,11 @@
 - **Decision records:** [0059](../../decisions/0059-the-rules-are-the-consent.md)
 - **Work items:** [spending inside your limits](https://linear.app/zgeoff/issue/GEO-2973)
 
-nixie pays with a card whenever your rules allow the purchase, with no approval card and no tap.
-Your bank's limit on the card caps the spending, so nixie drops its own card budgets and lifts. The
-card form drops the payment frames field too: the guest fills the merchant's page and the frames it
-embeds directly, and tells the broker which frames it picked. The wallet page shows what nixie
-spent, where, and why.
+nixie pays with an unlocked card whenever your rules allow the purchase, with no approval card and
+no tap. Your bank's limit on the card caps the spending, so nixie drops its own card budgets and
+lifts. The card form drops the payment frames field too: the guest fills the merchant's page and the
+frames it embeds directly, and tells the broker which frames it picked. The wallet page shows what
+nixie spent, where, and why.
 
 Build from this design and from the [wallet](../../architecture/connectors/wallet.md),
 [vault](../../architecture/connectors/vault.md) and
@@ -56,8 +56,8 @@ allow-spending:
 ```
 
 A rule you wrote to cap each purchase stops allowing anything, so it never allows more than it did.
-Nothing asks about a spend any more, so the `lift` field goes from the rule format, and the ledger
-stops charging spend:
+No purchase asks just because it spends, so the `lift` field goes from the rule format, and the
+ledger stops charging spend:
 
 - An allow rule that holds `lift` matches nothing, with a warning, wherever it comes from: the
   definitions, the rule store, a mandate or a proposed rule. A new mandate or a rule edit that sends
@@ -100,7 +100,7 @@ interface PurchaseFields {
 
 type AllowedBy =
   | { kind: 'rule'; rule: string; revision: number }
-  | { kind: 'consent' } // the consent checker allowed it, because you asked in typed words
+  | { kind: 'consent' } // the consent checker allowed it; goes with the checker, under 0059
   | { kind: 'approval'; approval: string }
   | { kind: 'lift' }; // only a record written before this change, whose `approval` was `lift`
 ```
@@ -193,7 +193,8 @@ The page reminds you that your bank's limit on each card is what caps the spendi
   card is locked.
 - A `wallet.pay` on a locked card always asks, even when a rule allows it, and its answer takes a
   fresh tap.
-- A purchase that repeats takes no fresh tap. The rules decide it like a one-off purchase.
+- A purchase that repeats takes no tap of its own. The rules decide it like a one-off purchase, and
+  on a locked card it takes the lock's tap like any purchase.
 - When the page's total differs from the declared amount or names another currency, `prepare`
   refuses with `TOTAL_MISMATCH` and the page's total, before the decision point.
 - When the guest finds no total on the page, the purchase goes ahead on the declared amount, and the
