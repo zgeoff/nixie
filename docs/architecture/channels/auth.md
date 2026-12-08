@@ -27,7 +27,9 @@ under a passkey and can refuse the revoke of a passkey.
 The server stores only the hash of an enrolment code, and a code makes at most one session, until it
 lapses minutes after it was issued. A code carries the scope of the session it makes, so a code
 issued for a screen never makes a full session. A code stays claimable until it lapses, even after
-the session that issued it is revoked.
+the session that issued it is revoked. A retry of an API issue, while its code is unused and
+unexpired, replaces that code with a fresh one of the same scope and lapse time, so the first code
+stops working.
 
 These issue a code:
 
@@ -42,25 +44,27 @@ one then, but `nixie enrol-code device` doesn't check.
 
 Claiming a code writes the session and marks the code used in one write transaction, so 2 browsers
 racing for one code get one session between them. A retry with the same client action ID and input,
-while the code is unexpired and the session live, gets the same session with a fresh token, because
-the server never stored the first token. Each retry replaces the token, so only the token from the
-last retry to commit works, whether or not its answer reached the browser.
+while the code is unexpired and the session not revoked, gets the same session with a fresh token,
+because the server never stored the first token. Each retry replaces the token, so only the token
+from the last retry to commit works, whether or not its answer reached the browser.
 
 ## Sessions
 
-The server stores only the SHA-256 hash of a session token, with no salt, because a random token
-can't be guessed from its hash. A copy of the database therefore holds no working token.
+The server stores only the SHA-256 hash of a session token, with no salt, because a salt guards
+against a table of likely inputs, and a random token is in no such table. A copy of the database
+therefore holds no working token.
 
-A session is live until it is revoked, or until it goes unused past the idle limit. A call that
-verifies a token moves the session's last seen time, but a check that only reads whether a session
-is live moves nothing, so a session that only holds a socket open still lapses. A screen's open
-device stream is the exception: it moves its session's last seen time on a timer, so a screen that
-only listens never lapses.
+A session is live until it is revoked, or until it goes unused past the idle limit. A lapse leaves
+the session unrevoked, so a full session can still revoke it. A call that verifies a token moves the
+session's last seen time when that time is older than a set interval, but a check that only reads
+whether a session is live moves nothing, so a session that only holds a socket open still lapses. A
+screen's open device stream is the exception: it moves its session's last seen time on a timer, so a
+screen that only listens never lapses.
 
-When the server refuses a token that belongs to no live session, it writes an `identity.refused`
-record at most once per refusal interval for each session. Every token that matches no session
-shares one refusal key, so a stranger sending fresh random tokens writes one record per interval,
-and no record holds a token.
+When the token check refuses a token that belongs to no live session, it writes an
+`identity.refused` record at most once per refusal interval for each session. Every token that
+matches no session shares one refusal key, so a stranger sending fresh random tokens writes one
+record per interval, and no record holds a token.
 
 A read-only token is the one credential that is not a session: the deployment config lists its hash,
 and only the config revokes it. It can make only the calls that read the conversation and the tasks,
@@ -74,11 +78,12 @@ it. Give the same check to each new write that a stolen session could misuse.
 ## Device sessions
 
 A device session can make only the calls on a fixed list in the API, the ones a screen needs to
-follow its device, report what it shows, read page data and images, and sign out. The API refuses
-every other path to a device session before the call reaches its handler, so a call that a later
-release adds stays closed to screens until someone lists it. List a path only when a screen needs
-it, because a screen sits in a shared room. The live stream's path is on the list and also carries
-the conversation, so its handler refuses a device session the conversation stream.
+follow its device, report what it shows, read page data and images, read or change its screen
+capability, and sign out. The API refuses every other path to a device session before the call
+reaches its handler, so a call that a later release adds stays closed to screens until someone lists
+it. List a path only when a screen needs it, because a screen sits in a shared room. The live
+stream's path is on the list and also carries the conversation, so its handler refuses a device
+session the conversation stream.
 
 The API reads the scope only of a live session, so a screen whose session has ended can claim a new
 code while it still sends its old cookie.
@@ -87,7 +92,7 @@ The devices feature keeps a device row for each session, through hooks that run 
 that enrols, renames or revokes the session. A session that lapses keeps its row. A feature that is
 off adds no hook, so when the devices feature starts again it removes the rows of sessions revoked
 meanwhile and copies each session's current label, but adds no row for a session that enrolled
-meanwhile.
+meanwhile. Such a session's screen adds its own row when it next registers.
 
 A screen loads each page in a sandboxed frame with an opaque origin, so the page can't act as the
 screen's session. The API ignores any session on the frame's paths, and answers the frame and its
@@ -99,11 +104,14 @@ package files take neither a ticket nor a session.
 A live full session can revoke any client session, its own included. The host has no command that
 revokes a session, so only a signed-in device can cut off a lost one.
 
-A revoke writes a `session.revoked` record and runs each feature's revoke hook in one transaction,
-and closes the session's tap window before that transaction commits, so a stolen session can't use a
-tap the user made before the revoke. A revoke that then rolls back leaves the session live with its
-window shut. Each open stream ends when it sees the revoke itself, such as a screen's device stream
-when its device row goes, so give each new stream its own way to see one.
+A revoke of a session not yet revoked writes a `session.revoked` record and runs each feature's
+revoke hook in one transaction, and closes the session's tap window before that transaction commits,
+so a stolen session can't use a tap the user made before the revoke. A revoke that then rolls back
+leaves the session live with its window shut. A revoke of a session already revoked writes no second
+record and answers with the first revoke's time. Each open stream ends when it sees the revoke
+itself: a screen's device stream when its device row goes, the conversation stream when it reads the
+revoke record, and the watch socket on its timer when its subscription misses the record. Give each
+new stream its own way to see a revoke.
 
 A sign-out is a revoke of the caller's own session, after each feature's sign-out hook has run
 outside the revoke's transaction, so a hook's effect stands even when the revoke fails. The calls
@@ -114,7 +122,8 @@ times out.
 
 Every passkey belongs to the one user, so all passkeys share one user handle. The server asks for a
 discoverable credential with user verification and sends no list of allowed credentials, so the
-browser and the user choose the passkey.
+browser and the user choose the passkey. The one exception is the web client setting up a vault copy
+for one passkey, which asks the browser for that passkey alone.
 
 A tap passes only when the signature checks out against the challenge, the origin and the RP ID the
 passkey registered with, and the passkey reports that it verified the user. Its signature counter
@@ -137,7 +146,9 @@ A new passkey needs one of these:
 A host code works even while passkeys are live, so a live full session on the accepted origin can
 add a passkey with no tap, given a code from the host. The server checks the origin and the cap
 before it takes the code, so a refusal for either leaves the code unused, but the final check can
-still refuse after the code is spent.
+still refuse after the code is spent. A session that asks for options again replaces its pending
+ones, so the first challenge stops working. A retry of a registration that succeeded gets the stored
+passkey ID before any check of the pending options, so it succeeds after they are gone.
 
 The final check runs inside the write transaction that adds the passkey, so a revoke of the allowing
 passkey that commits first stops the registration. It checks that the session is live, the origin
@@ -160,16 +171,17 @@ challenge from random bytes, the session's ID and the check's binding in one can
 binding names what the tap allows: the kind of check and its target, and for some checks the request
 itself. A check can bind only its operation and target, such as the model key's slot without the new
 key. The vault binds a keyed digest in place of any secret or label in a request, so no secret and
-no label sits in memory or in a record.
+no label sits in memory or in a record. A vault binding can still name the account or lock key
+details beside the digest.
 
 Each path that a tap gates calls the one passkey check inside a write transaction, with the binding
 of the change it is about to make. The admin page is the exception: its check commits in a
 transaction of its own before the change. The check refuses an assertion on a challenge that another
 session asked for, that has lapsed, or whose binding differs from the call's. A check by the session
-that asked removes the challenge, passed or failed, so a refused assertion needs a fresh challenge.
-A check by another session leaves it in place, so another session can't spend it. When a path's own
-check beside the assertion refuses, such as the key that opens a vault entry, the passkey check
-writes nothing.
+that asked removes the challenge, passed or failed, once it can read the challenge from the
+assertion, so a refused assertion needs a fresh challenge. A check by another session leaves it in
+place, so another session can't spend it. When a path's own check beside the assertion refuses, such
+as the key that opens a vault entry, the passkey check writes nothing.
 
 A passed tap writes a `passkey.used` record that holds the binding, as evidence of what the check
 passed. The record leaves out the text of a place the user adds, because a later forget must reach
@@ -180,32 +192,36 @@ that text.
 A passed tap opens a window for the session that tapped, for a length the settings give. While the
 window is open, a check that would need a tap passes with no assertion and writes no `passkey.used`
 record. The window opens only once the tap's transaction commits, so a change that rolls back opens
-none. An admin change runs after its check commits, so a failed admin change can still leave a
-window open. A second tap restarts the window, and a check that the window covers leaves its close
-time alone, so the window never outlasts its length after the last tap. Another session still asks.
+no new window and leaves an open one as it was. An admin change runs after its check commits, so a
+failed admin change can still leave a window open. A second tap restarts the window, and a check
+that the window covers leaves its close time alone, so the window never outlasts its length after
+the last tap. Another session still asks.
 
 A window covers nothing in these cases:
 
-- The check always takes a tap: adding a passkey, revoking one, and each vault check that reveals a
-  secret, puts a new secret on a locked entry, or sets up the lock key or its recovery code. Someone
-  who picks up an unlocked device inside a window still can't add a passkey, remove one, or read a
-  secret. To make a new kind of check always take a tap, add it to the always-ask list in the API's
-  passkey code.
+- The check always takes a tap: adding a passkey, revoking one, and each vault check on a locked
+  entry or the lock key, such as revealing a secret, unlocking or forgetting a locked entry, putting
+  a new secret on one, or setting up the lock key or its recovery code. Someone who picks up an
+  unlocked device inside a window still can't add a passkey, remove one, or read a secret. To make a
+  new kind of check always take a tap, add it to the always-ask list in the API's passkey code.
 - The passkey that opened the window has been revoked since.
 - The session has signed out or has been revoked.
 
 ### Revoking a passkey
 
 A session revokes a passkey with a tap on a challenge for that revoke, from any live passkey, the
-revoked one included. A retry with the same client action ID gets the first result with no tap.
-`nixie passkeys revoke <passkey_id>` on the host revokes one with no tap.
+revoked one included. A retry by the same live session, with the same client action ID and passkey,
+gets the first result with no tap. `nixie passkeys revoke <passkey_id>` on the host revokes one with
+no tap.
 
 Both paths ask the vault first, as [credentials](../connectors/credentials.md) explains. The vault
 refuses the revoke of a passkey that holds the last live copy of a key a secret needs, even when a
 recovery code could open the secret. While the vault is off, it refuses the revoke of any passkey
 that holds a lock copy or a copy of a key of an entry not yet forgotten, because nothing then runs
 that could remove the copy's key. A revoke that the vault allows releases the passkey's copies in
-its transaction, and the vault destroys their keys only once the revoke commits.
+its transaction, and the vault destroys their keys only once the revoke commits. The revoke marks
+each key it releases, so when the process stops between the commit and the destroy, the vault's
+sweep at its next start destroys them.
 
 ## What a full reset keeps
 
