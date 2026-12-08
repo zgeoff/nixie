@@ -91,8 +91,7 @@ export interface APISettings {
   };
 }
 
-// A step of an approval chain that a feature adds. `label` is the words a card shows before the
-// step, and `id` is the short ID that the step is known by.
+// A step of an approval chain that a feature adds. `id` is the short ID that the step is known by.
 export interface ApprovalChainSession {
   readonly kind: string;
   readonly label: string;

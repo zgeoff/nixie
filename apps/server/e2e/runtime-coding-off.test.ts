@@ -58,5 +58,8 @@ test('it names the supervising task, and no coding session, in the approval chai
 
   const item = listed.items.find((entry) => entry.proposal.shortID === seed.proposalShortID);
 
-  expect(item?.chain.map((step) => step.label)).toStrictEqual(['Message', 'Task']);
+  expect(item?.chain.map((step) => ({ kind: step.kind, label: step.label }))).toStrictEqual([
+    { kind: 'message', label: 'Message' },
+    { kind: 'task', label: 'Task' },
+  ]);
 });

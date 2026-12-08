@@ -19,8 +19,7 @@ const versionSchema = z.int().positive();
 const taskSchema = z.object({ id: z.string(), name: z.string() });
 
 // One step of the chain that led to a proposal, first the message or task that started it, last
-// the task that asked. `label` is the words a card shows before the step, and `id` is the short ID
-// that the step is known by.
+// the task that asked. `id` is the short ID that the step is known by.
 const chainStepSchema = z.object({
   kind: z.string(),
   label: z.string(),

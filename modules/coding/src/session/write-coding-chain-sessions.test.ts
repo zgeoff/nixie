@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startTestCoding } from '../test-utils/start-test-coding';
 import { writeCodingChainSessions } from './write-coding-chain-sessions';
 
@@ -18,8 +19,13 @@ test('#writeCodingChainSessions labels the step of a task that binds a session, 
 
   const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
-  const text = listed.outcome.status === 'ok' ? JSON.stringify(listed.outcome.result) : '';
-  const session = /"id":"(?<id>[^"]+)"/u.exec(text)?.groups?.['id'] ?? '';
+  invariant(listed.outcome.status === 'ok', 'coding.list_sessions succeeds');
+
+  const session = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed.outcome.result))?.groups?.[
+    'id'
+  ];
+
+  invariant(session !== undefined, 'coding.list_sessions lists the session');
 
   const taskID = await ctx.startTask(claim, {
     name: 'Your garden planner',

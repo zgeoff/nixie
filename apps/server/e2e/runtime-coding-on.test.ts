@@ -71,5 +71,8 @@ test('it names the coding session in the approval chain of a coding task when th
 
   const item = listed.items.find((entry) => entry.proposal.shortID === seed.proposalShortID);
 
-  expect(item?.chain.map((step) => step.label)).toStrictEqual(['Message', 'Coding session']);
+  expect(item?.chain.map((step) => ({ kind: step.kind, label: step.label }))).toStrictEqual([
+    { kind: 'message', label: 'Message' },
+    { kind: 'coding', label: 'Coding session' },
+  ]);
 });
