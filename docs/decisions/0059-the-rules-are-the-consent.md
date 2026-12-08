@@ -1,0 +1,57 @@
+# 0059: The rules are the consent
+
+- Date: 2026-12-08
+- Status: decided
+
+## Decision
+
+nixie trusts you inside the limits you set. Your rules are your consent: when a rule allows an
+action and the action turns out not to be what you wanted, the rule needs changing, and nixie did
+nothing wrong.
+
+- nixie starts permissive. The starter rules allow everyday work, spending included, and you tighten
+  them when you want to.
+- You set each limit once, where the resource lives, such as the card limit at your bank or the
+  budget on your model key. nixie keeps no copy of a limit that a provider already enforces, and
+  keeps a limit of its own only where no provider can.
+- Inside your limits, nixie acts without asking, whatever prompted the action. nixie never tries to
+  prove that you asked for something.
+- Core asks you, whatever your rules say, in 2 cases only:
+  - nixie tries to raise its own limits, by widening a rule or raising a budget;
+  - a secret would go somewhere you haven't approved, such as a password to a new site.
+- nixie records what it did and why, and shows you without being asked.
+
+A tap that decrypts a locked entry stays, because no other key opens the entry. It is how the lock
+works, and no rule could replace it.
+
+## Why
+
+- A gate on every action trains you to approve without reading. Claude Code users approve 93% of
+  permission prompts
+  ([Anthropic engineering](https://www.anthropic.com/engineering/claude-code-auto-mode)), so an ask
+  says little about what you want.
+- A provider enforces its own limit better than nixie can copy it. The bank's limit on a card holds
+  for every charge, including the charges nixie never sees, such as a merchant charging a saved card
+  again.
+- Proving that you asked for an action needs a model to judge your words, and a page the model read
+  can steer that judge. A rule is plain data that matches the same way every time.
+- A human assistant with a company card works under a limit and a statement, not an approval for
+  each purchase.
+
+## Rejected alternatives
+
+| Option                                                                                                                             | Why not                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| a separate gate in core for each catastrophic outcome, such as spending, installing a package or adding a site to a saved password | Your rules can't turn the gate off, even for an action you'd gladly allow, so each one adds a step to everyday work.    |
+| a spend passes only a rule with a lift that charges a nixie budget                                                                 | The budget copies the limit you set at your bank, and drifts from it. Your bank's limit wins anyway.                    |
+| a model checks that you asked for the action in your own words                                                                     | It never proves where the words came from, and it adds a model to a decision that a rule makes the same way every time. |
+| ask before the first purchase at a new merchant                                                                                    | Your limit covers the loss, and the purchase record shows the merchant.                                                 |
+
+## Consequences
+
+- An action that a rule allows and you didn't want is yours to put right, by undoing it where it can
+  be undone and by narrowing the rule.
+- A limit you set at a provider is the one nixie relies on. Without one, such as a card with no
+  limit, nothing caps that resource until you add a rule or a limit.
+- Each gate that asks or refuses, outside the 2 cases above, needs a reason in this record's terms,
+  or it goes.

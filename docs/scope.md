@@ -61,13 +61,13 @@ what you heard, and brings in results without interrupting.
 
 ### Tier 3
 
-| Requirement                                                                                                                                     | Source                                            | Decisions |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------- |
-| More connectors, more runtime adapters, and local models for private data                                                                       | Any model, through adapters; work on private data |           |
-| Acting in the outside world behind a catastrophic-outcome gate: payments through single-use card numbers, phone calls, and a persistent browser | Acting in the outside world; survey               |           |
-| A safety monitor that stops a running task, a tamper-evident record, scanning for leaked secrets, and a security self-check                     | Survey                                            |           |
-| Tests that run before a behaviour change goes live, and a grader that checks a task's output                                                    | Survey                                            |           |
-| An identity for nixie with its own name, avatar, and email address                                                                              | Survey                                            |           |
+| Requirement                                                                                                                            | Source                                            | Decisions |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------- |
+| More connectors, more runtime adapters, and local models for private data                                                              | Any model, through adapters; work on private data |           |
+| Acting in the outside world inside the limits you set: payments through single-use card numbers, phone calls, and a persistent browser | Acting in the outside world; survey               |           |
+| A safety monitor that stops a running task, a tamper-evident record, scanning for leaked secrets, and a security self-check            | Survey                                            |           |
+| Tests that run before a behaviour change goes live, and a grader that checks a task's output                                           | Survey                                            |           |
+| An identity for nixie with its own name, avatar, and email address                                                                     | Survey                                            |           |
 
 ## Non-goals
 
