@@ -70,7 +70,7 @@ ledger stops charging spend:
   missing card budget, turns it into a plain allow.
 - A rule edit that removes `lift` from an allow rule counts as a widening, and asks.
 - A decision recorded under a lift still parses. Its replay compares against the recorded outcome,
-  because today's policy can't rebuild it, and reports it as a lift decision, not a mismatch.
+  because today's policy can't rebuild it, and reports it as a lift decision.
 
 The consent checker never allows a `wallet.pay`: a purchase needs a rule that allows it, or your
 answer on an approval card.
@@ -240,10 +240,10 @@ each card caps the spending.
 - The picked origins stay allowed until the fill's call returns, the wait for a bank's check
   included. After that, the scan refuses every request that holds the card.
 - A bank's check is a large frame whose origin is neither the top frame's nor a picked origin.
-- Once the guest has typed any card part, every refusal ends the attempt as an unknown outcome, not
-  a failure, because the page may have submitted on its own. The broker writes `purchase.submitting`
-  before the first card part is typed, with the total read at `prepare`. A settled unknown outcome
-  takes its `at` and its `pageTotal` from that record.
+- Once the guest has typed any card part, every refusal ends the attempt as an unknown outcome,
+  because the page may have submitted on its own. The broker writes `purchase.submitting` before the
+  first card part is typed, with the total read at `prepare`. A settled unknown outcome takes its
+  `at` and its `pageTotal` from that record.
 - `wallet.read` returns each card's `spent` for the month in place of `liftBudget`, `liftSpent`,
   `left` and `approvedSpent`, and no longer lists lifts.
 - `wallet.budget_set` records and `purchase.recorded` records already in the log replay with no
@@ -260,7 +260,7 @@ each card caps the spending.
 - **Purchases that repeat follow the rules.** The bank's limit counts every monthly charge, so a
   subscription fits under the same cap. You can still write a rule that asks for them, with a check
   on `repeats`.
-- **The card keeps no currency.** The charge in the card's own currency was only ever a guess, and
+- **The card keeps no currency.** nixie could only guess the charge in the card's own currency, and
   the bank's app shows the real one. Dropping it leaves the card form with the card and its group.
 - **A total that differs refuses, and asks nothing.** The model declared a price the page doesn't
   show, so it reads the page again and declares the right one.
@@ -301,10 +301,10 @@ each card caps the spending.
   bank's limit caps it, and the purchase record shows the declared amount and "no total found".
 - **The merchant's page or a payment frame forwards the card to another host, or a redirect carries
   it on.** A payment frame usually sends the card to its provider's own API on a sibling host, so
-  the scan checks where a request comes from, not where it goes. A check of each destination would
-  also stop an accidental redirect to another host, but it would block those payment frames, and the
-  merchant could still forward the card from its own server. It reaches you through charges on the
-  card, and you freeze the card at your bank.
+  the scan checks where a request comes from and lets it go to any host. A check of each destination
+  would also stop an accidental redirect to another host, but it would block those payment frames,
+  and the merchant could still forward the card from its own server. It reaches you through charges
+  on the card, and you freeze the card at your bank.
 - **The page sends the expiry alone, or relays the card in a form the scan can't read.** The scan
   looks for the number and the code, which the expiry is useless without. A page that encrypts or
   reshapes the card before it sends it is the merchant's page acting, which you trusted when the
