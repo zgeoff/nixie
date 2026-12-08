@@ -14,16 +14,19 @@ nothing wrong.
 - You set each limit once, where the resource lives, such as the card limit at your bank or the
   budget on your model key. nixie keeps no copy of a limit that a provider already enforces, and
   keeps a limit of its own only where no provider can.
-- Inside your limits, nixie acts without asking, whatever prompted the action. nixie never tries to
-  prove that you asked for something.
-- Core asks you, whatever your rules say, in 3 cases only:
+- Your rules decide what nixie may do. Inside them, nixie acts without asking, whatever prompted the
+  action, and never tries to prove that you asked for something.
+- Keeping your secrets out of outsiders' hands is nixie's own job, such as a card number from a
+  hostile frame or a password from the wrong site. nixie does that work itself: it refuses, or fails
+  and tells you why. It never hands the work to you as an approval, a tap or a "did this happen?".
+  When you allow a purchase in a rule, the merchant's page, and the frames that page embeds
+  directly, are where the card belongs.
+- Core asks you, whatever your rules say, in 3 cases only, because nixie can't decide them alone:
   - nixie tries to raise its own limits, by widening a rule or raising a budget;
-  - a secret would go somewhere you haven't approved, such as a password to a new site. When you
-    allow a purchase in a rule, you approve the merchant's page, and the frames that page embeds
-    directly, as places for the card;
+  - nixie adds a site to a saved password, which decides where that password may go from then on;
   - nixie uses a vault entry you locked. Locking an entry is a limit you set, and only your tap
     opens it.
-- nixie records what it did and why, and shows you without being asked.
+- nixie keeps a record of what it did and why, which you can open at any time.
 
 ## Why
 

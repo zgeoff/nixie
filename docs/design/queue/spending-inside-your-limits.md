@@ -174,11 +174,13 @@ const month = await nixie.client.wallet.spending({ month: '2026-12' });
 //     merchants: [{ merchant: 'shop.example', spent: '28.31', purchases: 1 }],
 //   }
 
+await nixie.client.wallet.markNotCharged({ purchase: 'p7k2m9' }); // an unconfirmed purchase your bank never charged
+
 const page = await nixie.client.wallet.purchases({ before: null }); // `before` is a purchase's short ID
 // → {
 //     purchases: [{
 //       shortID: 'p7k2m9', at: '2026-12-08T10:42:00Z', // when the purchase was submitted
-//       merchant: 'shop.example', status: 'paid', // or 'unconfirmed' for an unknown outcome you settled
+//       merchant: 'shop.example', status: 'paid', // or 'unconfirmed' when nixie couldn't tell
 //       item: 'Replacement kettle', charged: '28.31', pageTotal: '42.50 AUD',
 //       card: 'c4', repeats: null, // `card` is null for a card the vault forgot
 //       allowedBy: { kind: 'rule', rule: 'allow-spending', revision: 1 },
@@ -201,8 +203,8 @@ type Spending = {
 The web client shows both on a wallet page at `/wallet`: this month's total for each card, the
 merchants, and the purchases, newest first. A purchase from a task links to the task, and one from
 the conversation links to the conversation. A purchase with no page total shows "no total found",
-and an unconfirmed one says the money may have left. The page reminds you that your bank's limit on
-each card caps the spending.
+and an unconfirmed one says the money may have left, with a button to mark it as never charged. The
+page reminds you that your bank's limit on each card caps the spending.
 
 ## Constraints
 
@@ -240,10 +242,13 @@ each card caps the spending.
 - The picked origins stay allowed until the fill's call returns, the wait for a bank's check
   included. After that, the scan refuses every request that holds the card.
 - A bank's check is a large frame whose origin is neither the top frame's nor a picked origin.
-- Once the guest has typed any card part, every refusal ends the attempt as an unknown outcome,
+- Once the guest has typed any card part, every refusal ends the attempt as an unconfirmed purchase,
   because the page may have submitted on its own. The broker writes `purchase.submitting` before the
-  first card part is typed, with the total read at `prepare`. A settled unknown outcome takes its
-  `at` and its `pageTotal` from that record.
+  first card part is typed, with the total read at `prepare`. An unconfirmed purchase takes its `at`
+  and its `pageTotal` from that record.
+- Every outcome of a `wallet.pay` that nixie can't tell, such as a crash after the submitting
+  record, ends as an unconfirmed purchase and asks you nothing. It counts in `spent` until you mark
+  it as never charged.
 - `wallet.read` returns each card's `spent` for the month in place of `liftBudget`, `liftSpent`,
   `left` and `approvedSpent`, and no longer lists lifts.
 - `wallet.budget_set` records and `purchase.recorded` records already in the log replay with no
@@ -251,9 +256,10 @@ each card caps the spending.
 
 ## Decisions
 
-- **The rules are the consent.** When you allow a purchase in a rule, you approve the merchant's
-  page and the frames that page embeds directly as places for the card, so a card fill never sends a
-  secret somewhere you haven't approved. [0059](../../decisions/0059-the-rules-are-the-consent.md)
+- **The rules are the consent.** A rule that allows a purchase decides what nixie may buy. Keeping
+  the card from outsiders is nixie's own job: the merchant's page and the frames it embeds directly
+  are where the card belongs, and nixie refuses anywhere else without asking you.
+  [0059](../../decisions/0059-the-rules-are-the-consent.md)
 
 ## Designer's calls and assumptions
 
