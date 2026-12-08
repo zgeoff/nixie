@@ -253,17 +253,17 @@ images and offers none of its tools or pages.
   coding sweep is a coding part, and the spend watcher is a spend part. With coding off, no claim
   pool takes a task that names the coding runner, so such a task stays as it was left until coding
   is on again.
-- `apps/server/src/leak/leak-exceptions.ts` holds the exceptions to these rules, and its `imports`
-  list is empty, because no core module imports a feature module. `chex.config.ts` passes its name
-  entries to `chex name-leaks`, and the imports test reads its import entries. Each one fails when
-  an exception matches nothing. [The ports doc](../ports.md#where-the-code-breaks-a-rule) says which
-  names the file lists.
+- Put the exceptions to these rules in `apps/server/src/leak/leak-exceptions.ts`. Its `imports` list
+  is empty because no core module imports a feature module. `chex.config.ts` passes its name entries
+  to `chex name-leaks`, and the imports test reads its import entries. Each one fails when an
+  exception matches nothing. [The ports doc](../ports.md#where-the-code-breaks-a-rule) says which
+  names to list in the file.
 - `turbo boundaries` reads no exceptions. It checks each module's tags in its `turbo.json` against
   the root `turbo.json`:
   - A `core` module depends only on `core` modules and libs.
   - A `feature` module depends on `core`, `leaking` and `feature` modules and libs.
-  - The root `turbo.json` also defines a `leaking` tag, for a core module that reaches a feature
-    module, and no module carries it.
+  - The root `turbo.json` also defines a `leaking` tag for a core module that reaches a feature
+    module. No module carries it.
 
 ## Health
 

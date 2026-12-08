@@ -99,12 +99,12 @@ The wire lib's `harnessIDs` is a second list of the models module's `harnesses`,
 allows: a test in the models module fails when the two lists differ.
 
 A core module never depends on a feature module. It names a feature ID only in that feature's own
-code, or in an ordinary word that matches a feature ID by chance. `chex name-leaks` holds the rule.
+code, or in an ordinary word that matches a feature ID by chance. `chex name-leaks` checks the rule.
 `chex.config.ts` lists under `plainWords` each word that is ordinary when it stands alone, such as
 `code`. The check skips an identifier that is one of those words alone, and still counts a string or
-a longer identifier that starts with one. `apps/server/src/leak/leak-exceptions.ts` lists each path
-of a feature's own code under `owned`, and under `names` each other match that is not the feature,
-with its reason. Every entry there stays for good, and none waits on a work item.
+a longer identifier that starts with one. In `apps/server/src/leak/leak-exceptions.ts`, list each
+path of a feature's own code under `owned`, and under `names` each other match that is not the
+feature, with its reason. Every entry there stays for good, and none waits on a work item.
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the

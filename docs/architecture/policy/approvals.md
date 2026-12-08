@@ -158,10 +158,10 @@ Each step has a `kind`, a `label`, an `id` and a `name`, and never a UUID. The c
 step the label `Task`. A feature that adds a step gives that step its kind and its label, so the
 contract names no feature:
 
-- A `message` step is the conversation, so the chain starts at the thread that the user's messages
-  reach. Its `id` is `conversation`. Its `name` is the cause that woke the conversation step that
-  started the work: the user's message, outside content, a timer, a message from a task, or an
-  earlier message. The name of the user's message carries its text, such as
+- A `message` step stands for the conversation, the thread that the user's messages reach, and the
+  chain starts there. Its `id` is `conversation`. Its `name` is the cause that woke the conversation
+  step that started the work: the user's message, outside content, a timer, a message from a task,
+  or an earlier message. The name of the user's message carries its text, such as
   `Your message: Book a ferry`. The host collapses each run of whitespace in the text to one space.
   A text of up to 60 characters goes in whole. For a longer text, the name holds the first 60
   characters, then `…` and a 12-character hash of the whole collapsed text in parentheses. So 2
