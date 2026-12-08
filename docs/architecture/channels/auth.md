@@ -79,11 +79,10 @@ it. Give the same check to each new write that a stolen session could misuse.
 
 A device session can make only the calls on a fixed list in the API, the ones a screen needs to
 follow its device, report what it shows, read page data and images, read or change its screen
-capability, and sign out. The API refuses every other path to a device session before the call
-reaches its handler, so a call that a later release adds stays closed to screens until someone lists
-it. List a path only when a screen needs it, because a screen sits in a shared room. The live
-stream's path is on the list and also carries the conversation, so its handler refuses a device
-session the conversation stream.
+capability, and sign out. [The API](api.md#how-a-call-is-authenticated) refuses every other path to
+a device session. List a path only when a screen needs it, because a screen sits in a shared room.
+The live stream's path is on the list and also carries the conversation, so its handler refuses a
+device session the conversation stream.
 
 The API reads the scope only of a live session, so a screen whose session has ended can claim a new
 code while it still sends its old cookie.

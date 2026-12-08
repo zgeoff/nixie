@@ -214,10 +214,8 @@ that no longer holds its lease. A refused message from a step's result leaves a 
 the sender's thread, which keeps the receiver and the reason but no body. A step commit that finds
 its lease gone commits nothing, its messages included.
 
-Each message counts one hop past the step that sent it. A message past the hop limit still lands,
-but wakes nobody. When the limit stops a wake the sender asked for, the sender's thread gets one
-notice for each sending step and receiver, so two tasks that keep answering each other stop waking
-each other at the limit, and the user sees why.
+A message past the hop limit lands without waking anyone, as [Wake-ups](../core/tasks.md#wake-ups)
+says.
 
 A message can carry on-behalf-of IDs: the event IDs of the user's messages that the sender cites as
 asking for it. The send refuses an ID that names no message of the user's, but never checks that the

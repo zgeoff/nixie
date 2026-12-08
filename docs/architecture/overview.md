@@ -184,3 +184,24 @@ tools.
 deployment config sets which features are on.
 [Decision 0057](../decisions/0057-every-optional-feature-has-a-switch.md) sets the rule that a
 feature that is off leaves no tools, sweeps, required images or pages behind.
+
+## Triggers and connectors
+
+A source, such as a schedule, a poll of the user's mail or a coding session's events, hands nixie
+the events that start or wake a task. [Triggers](core/triggers.md) owns the sources, the schedules,
+the wake rules a task sets for the mail or texts it waits on, and how each event lands once.
+
+Each connector reaches one outside service through its own tools, and each doc below owns one:
+
+- [Connections](connectors/connections.md) owns the user's OAuth connections: consent, scopes, which
+  connections a task may use, and revoking a grant.
+- [MCP](connectors/mcp.md) owns the MCP servers the user adds: their sign-in, the pins on each
+  tool's form, and how a call and its check reach the server.
+- [Google](connectors/google.md) owns the Gmail, Calendar and Drive tools and the Gmail poll.
+- [The mailbox](connectors/mailbox.md) owns the assistant's own email address: the mail it receives
+  and the mail it sends.
+- [Texts](connectors/texts.md) owns the text messages the assistant sends and receives.
+- [Coding](connectors/coding.md) owns the coding tasks: the sessions nixie starts or joins, and how
+  their events reach the task.
+- [The computer](connectors/computer.md) owns the assistant's desktop sandbox: its browser, screen
+  and command tools, and the user taking it over.

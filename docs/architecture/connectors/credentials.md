@@ -115,7 +115,7 @@ or the URL path. The fetcher refuses a request before anything is sent when:
   server on loopback;
 - it sets the credential's header, or `Authorization`, `Proxy-Authorization` or `Cookie`, because
   only nixie sets an identity;
-- its URL holds a user name or a password;
+- its URL, or a redirect it follows, holds a user name or a password;
 - for a credential with an OAuth provider, it goes to `/oauth2` or a path under it on any host, or
   to the provider's token, revoke or consent host, so no tool can mint or revoke a token with a
   connection's credential. A provider with a protected resource, such as an MCP server, keeps only

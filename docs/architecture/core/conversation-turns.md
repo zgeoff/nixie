@@ -231,9 +231,8 @@ These rules keep the log safe:
   searches for and above a minimum length, and records a miss.
 - Reading a request writes a record first, and a read whose record fails returns nothing, so every
   read shows in the log.
-- An erasure holds new captures closed until it has removed the turn inputs it reaches. A forget
-  removes every request on the forgotten threads and every request taken in at or after the
-  forgotten record, because a later request on any thread may hold its text. When the forget can't
-  find the record's sequence, it removes every request.
+- A forget removes captured requests in the order that
+  [The order of an erasure](forgetting.md#the-order-of-an-erasure) sets, and holds new captures
+  closed while it does.
 - Retention removes requests past a set number of days, then the oldest until the store fits its
   byte bound.
