@@ -1,5 +1,6 @@
-import { ERROR_STATUS_MAP } from '@heynixie/contract';
+import { HANDLER_ERROR_STATUS_MAP } from '@heynixie/contract';
 import { RPCHandler } from '@orpc/server/fetch';
+import { buildMethodRefusal } from '../api/build-method-refusal';
 import type { HostRouterOptions } from '../types';
 import { createHostRouter } from './create-host-router';
 
@@ -7,7 +8,8 @@ type HostResponder = (request: Request) => Promise<Response>;
 
 export function makeHostResponder(options: HostRouterOptions): HostResponder {
   const handler = new RPCHandler(createHostRouter(options), {
-    errorStatusMap: { ...ERROR_STATUS_MAP },
+    ...buildMethodRefusal(),
+    errorStatusMap: HANDLER_ERROR_STATUS_MAP,
   });
 
   return async (request) => {

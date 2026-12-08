@@ -1,10 +1,10 @@
-import { ERROR_STATUS_MAP, clientHeaderName, sessionCookieName } from '@heynixie/contract';
+import { HANDLER_ERROR_STATUS_MAP, clientHeaderName, sessionCookieName } from '@heynixie/contract';
 import { RPCHandler } from '@orpc/server/fetch';
 import { ResponseHeadersPlugin } from '@orpc/server/plugins';
 import { mockAPIRouter } from './mock-api-router';
 
 const handler = new RPCHandler(mockAPIRouter, {
-  errorStatusMap: { ...ERROR_STATUS_MAP },
+  errorStatusMap: HANDLER_ERROR_STATUS_MAP,
   plugins: [new ResponseHeadersPlugin()],
 });
 
