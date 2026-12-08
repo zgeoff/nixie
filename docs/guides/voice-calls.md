@@ -2,9 +2,8 @@
 
 Give nixie an OpenAI API key for GPT-Live, turn on the `voice` section of its config, and set the
 price of a call minute in your definitions. nixie then creates a speech session for each call. The
-[calls](../architecture/channels/calls.md) doc covers how a call runs. The
-[call screen](https://linear.app/zgeoff/issue/GEO-2863) that starts a call in the app comes later,
-so until it ships, only the API starts a call.
+[calls](../architecture/channels/calls.md) doc covers how a call runs. Start a call from the call
+screen in the app.
 
 ## Before you start
 
@@ -62,7 +61,8 @@ nixie rings you through web push, so turn on [notices](../architecture/channels/
 `channels.push` section, and turn notices on in each browser that should ring. Without that section,
 nixie never rings.
 
-To change how a ring behaves, set these keys in the `voice` section:
+To change how a ring behaves, set these keys in the `voice` section, then restart nixie. The
+deployment config sets `quiet_hours`, as [defer](../architecture/policy/approvals.md#defer) says.
 
 ```yaml
 voice:
@@ -72,7 +72,10 @@ voice:
   ring_in_quiet_hours: false # true lets a ring through quiet_hours
 ```
 
-To stop rings for a while, turn on do not disturb in the app.
+Expect: when nixie rings, each browser with notices on shows "nixie is calling". Open that notice to
+reach the answer screen. An open app shows nothing for a ring by itself.
+
+To stop rings for a while, turn on the do not disturb switch on the call screen.
 
 ## Change the voice or the lines
 

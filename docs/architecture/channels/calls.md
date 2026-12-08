@@ -148,11 +148,12 @@ wake that a missed ring sends starts a new hop count.
 With no refusal, the same transaction creates the call and its task, writes `call.started` with
 `startedBy: 'nixie'` on the conversation's thread, and writes `call.rang` on the thread that rang,
 with the reason as an erasable field and the number of devices. After the commit, the channels
-module sends one loud web push, "nixie is calling", to every stored subscription, with no retry. The
-push links to `/call?ring=<callID>`, which opens the client's answer screen, and never holds the
-reason. The push service keeps the push only for the time the ring has left, so a device that comes
-online after the ring is over never shows it. The service worker shows the ring under a tag of the
-call's own, so a notice never replaces it.
+module sends one loud web push, "nixie is calling", to every stored subscription, with no retry, as
+[notices](notices.md#when-a-notice-goes-out) describes. The push links to `/call?ring=<callID>`,
+which opens the client's answer screen, and never holds the reason. The push service keeps the push
+only for the time the ring has left, so a device that comes online after the ring is over never
+shows it. The service worker shows the ring under a tag of the call's own, so a notice never
+replaces it.
 
 The push reads the stored subscriptions, then asks the calls module for that time just before it
 sends. The calls module reads do not disturb and the call again for it, and when do not disturb is
@@ -174,11 +175,12 @@ first, as a `call.spoke` line on the call's thread.
 
 A call that nixie started is `ringing` until a device answers it. `calls.answer` refuses a call that
 does not exist as `CALL_NOT_FOUND`, and a call that is not `ringing` as `WRONG_STATE`, so the second
-of 2 devices that answer is refused and the first keeps the call. Once `voice.ring_seconds` have
-passed since the ring started, `calls.answer` refuses it as `WRONG_STATE`, and the sweep ends it as
-`missed`. A `missed` end reads the call again in its transaction and ends it only while it still
-rings, so a sweep or a push that read the ring before a device answered it leaves the answered call
-alone.
+of 2 devices that answer is refused and the first keeps the call. The one exception is a second
+answer from the session that already carries the call, which returns the first result. Once
+`voice.ring_seconds` have passed since the ring started, `calls.answer` refuses it as `WRONG_STATE`,
+and the sweep ends it as `missed`. A `missed` end reads the call again in its transaction and ends
+it only while it still rings, so a sweep or a push that read the ring before a device answered it
+leaves the answered call alone.
 
 A `ringing` call that ends has run no turn and opened no speech session. Its end writes `call.ended`
 with no minute charged and closes the call's task in the same transaction. It writes no
@@ -256,13 +258,13 @@ on this module:
 
 ## Records
 
-Each call writes these record kinds. The model sees `call.started`, `call.answered` and `call.ended`
-on the conversation's thread, `call.rang`, `call.answered` and `call.ended` on a started task's
-thread that rang, and `call.handed_off`, `call.heard_cut`, `call.reconnected` and `call.closing` on
-the call's thread. It reads each `call.spoke` line beside the hand-off that follows it. Of these
-kinds, only `call.rang`, `call.spoke` and `call.handed_off` hold text that the user can ask nixie to
-forget. The user's dictated speech is an `owner_message`, whose text sits in its
-[erasable fields](../core/erasable-fields.md) as every message's text does.
+The calls module owns these record kinds. The model sees `call.started`, `call.answered` and
+`call.ended` on the conversation's thread, `call.rang`, `call.answered` and `call.ended` on a
+started task's thread that rang, and `call.handed_off`, `call.heard_cut`, `call.reconnected` and
+`call.closing` on the call's thread. It reads each `call.spoke` line beside the hand-off that
+follows it. Of these kinds, only `call.rang`, `call.spoke` and `call.handed_off` hold text that the
+user can ask nixie to forget. The user's dictated speech is an `owner_message`, whose text sits in
+its [erasable fields](../core/erasable-fields.md) as every message's text does.
 
 | Kind                      | Thread       | What it records                                                                                                                                                                                                              |
 | ------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
