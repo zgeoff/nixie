@@ -63,18 +63,20 @@ test('it uses the description that the config gives a server', async () => {
   expect(lines).toContainEqual({ id: 'tracker', text: 'issues and releases' });
 });
 
-test('it lists the group of a server whose tool shares the name of a loaded tool', async () => {
+test('it lists the group of a server whose tool says the session loads it', async () => {
+  const ctx = setupTest();
+
+  const served = buildToolRegistry(
+    [buildMockToolDefinition({ name: 'tracker.open', loaded: true })],
+    testToolTextValues,
+  );
+
   const lines = await readToolGroups({
-    listed: ['call.*'],
-    registry: {
-      toolNames: ['call.hang_up'],
-      serverIDs: ['call'],
-      isOwnTool: () => false,
-      findTool: () => null,
-    },
-    context: { ownerName: 'Robin', serverDescriptions: { call: 'a phone line' } },
+    ...ctx,
+    listed: ['tracker.*'],
+    registry: { ...ctx.registry, findTool: served.findTool },
     readHeldBackTools: () => Promise.resolve([]),
   });
 
-  expect(lines).toStrictEqual([{ id: 'call', text: 'a phone line' }]);
+  expect(lines).toStrictEqual([{ id: 'tracker', text: '2 tools' }]);
 });
