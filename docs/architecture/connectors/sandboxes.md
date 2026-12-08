@@ -30,15 +30,15 @@ destroys some of them.
 A sandbox's kind sets its egress, whether it may hold a model grant, and whether it has a tool
 route. The core kinds follow 3 patterns:
 
-- A model loop, which is the conversation, a worker or the checker, has no egress, holds only the
+- A model loop, which is the conversation, a worker or the checker, has no egress, holds at most the
   model grant, and has a tool route, except the checker, which calls no tool.
 - The fetch and computer sandboxes have public egress, no grant and no tool route.
 - A code run has no egress, no grant and no tool route.
 
 Build every spec through the spec builder in `modules/sandbox/`. The builder alone sets the tool
 route from the kind and drops a model grant that the kind does not allow. The adapter's spec check
-never refuses a grant on a kind with no egress, nor a tool route on a kind without one, so a
-hand-built spec can carry both.
+never refuses a grant because of its kind when the kind has no egress, nor a tool route on a kind
+without one, so a hand-built spec can carry both.
 
 A sandbox with public egress never holds a grant, because a guest that reaches any address could
 send the credential's use anywhere. A sandbox with allowed egress holds a grant only when a feature
@@ -67,14 +67,14 @@ runtime, records a missing sandbox as destroyed, and leaves it out.
 
 A sandbox's disk can hold the user's text, such as the conversation's transcript, which a forget or
 a reset must be able to destroy. nixie therefore refuses to create a sandbox on an impd that cannot
-leave an imp out of its backups. A read can hand back a sandbox marked retired, which still runs but
-which its caller must replace. imp marks a sandbox retired when impd backs it up, or when one of its
-grants no longer works, such as after a credential rebind revoked it.
+leave an imp out of its backups. A read can hand back a sandbox marked retired, which still runs.
+imp marks a sandbox retired when impd backs it up, or when one of its grants no longer works, such
+as after a credential rebind revoked it.
 
 A caller that keeps a sandbox across steps or restarts, such as the conversation, the checker or the
 computer, reuses a listed sandbox only when it is not retired and its spec equals the one the caller
 would build now. A task that still holds its sandbox's ID checks only that the sandbox holds the
-task's current model grant.
+task's current model grant, so it can keep a retired sandbox.
 
 Each sandbox ID is random and short, because it is also the imp's name and must fit imp's limit on
 names.
@@ -98,10 +98,12 @@ address, impd included.
 An adapter for another runtime must give each sandbox that calls tools a connection bound to that
 sandbox, or run no kind that has a tool route.
 
-The tool endpoint opens one socket for the conversation, one for each started task, and one for each
-worker run, so a worker run's sandbox gets only the tools that the worker run was given. Only
-nixie's user can open the sockets' folder. Each socket's name is a hash of the writer epoch and the
-ID, so an older nixie process that stops never removes the socket of a newer one.
+The tool endpoint opens one socket for the conversation, one for each started task once the task
+acquires a sandbox, and one for each worker run, so a worker run's sandbox gets only the tools that
+the worker run was given. The endpoint creates a missing sockets' folder that only nixie's user can
+open, and leaves the access of a folder that already exists. Each socket's name is a hash of the
+writer epoch and the ID, so an older nixie process that stops never removes the socket of a newer
+one.
 
 Each endpoint accepts its own run token and a token for each step it started, and refuses any other.
 On imp, the route confines a guest to its own socket, so a token learned from another task opens
@@ -113,9 +115,10 @@ same task refuses an old token.
   refuse a call from a step that lost its task.
 - A worker guest gets the run token, because a worker run is one turn.
 
-The forward closes when the imp sleeps, and opens again when it wakes or before any command runs in
-it. impd can start an idle sleep between the forward's open and a command's start, so the adapter
-opens the forward once more after the command starts.
+The forward closes when the imp sleeps, which a task's imp does on release only when it suspends to
+memory. The forward opens again when it wakes or before any command runs in it. impd can start an
+idle sleep between the forward's open and a command's start, so the adapter opens the forward once
+more after the command starts.
 
 The test sandbox relays the route through a port on the host's loopback, which any local process can
 reach, so the binding of a connection to one sandbox holds only on imp.
@@ -129,24 +132,31 @@ record.
 
 Before it creates an imp, the adapter checks that impd holds each grant's secret and that the secret
 covers the grant's host and no other. Without the gateway, a grant that lists paths reaches only
-those paths, and a stored grant that lists none gets no path filter. When the model gateway counts
-requests, every grant must name a gateway route and hold a secret that sends to the gateway. The
-adapter limits the grant to the path of its own sandbox and route, so the gateway knows which
-sandbox sent each request. A sandbox whose grant lacks that path filter is retired.
+those paths, as every harness grant does, and a stored grant with no list of paths gets no path
+filter. When the model gateway counts requests, every grant must name a gateway route, which is the
+ID of the model profile it uses, and hold a secret that sends to the gateway. The adapter limits the
+grant to the path of its own sandbox and route, so the gateway knows which sandbox sent each
+request. A sandbox whose grant lacks that path filter, or whose secret sends anywhere but the
+gateway, is retired.
 
 The adapter records that it started to install a secret before it installs it in the broker, so a
 crash between the two leaves a name that the cleanup can find. A secret the broker held before the
 grant, such as a key the sandbox host keeps, gets no such record and no install.
 
 After each destroy and in the restart sweep, nixie removes each broker secret that its records show
-it installed, but keeps a name that a live sandbox's row grants, a name that the config's host-held
-profiles give, and a name this process added, because a runner caches a grant and may use it again
-after its last sandbox goes. A removal that fails is logged and left for the next cleanup.
+it installed or granted from a credential reference. The cleanup keeps these names:
+
+- a name that a live sandbox's row grants;
+- a name that the config's host-held profiles give;
+- a name this process added, because a runner caches a grant and may use it again after its last
+  sandbox goes.
+
+A removal that fails is logged and left for the next cleanup.
 
 A failed create takes its grants' names out of this process's added names, so the cleanup removes
-them, and the caller grants again on its next try. A create runs outside the queue that orders adds
-and removals, so a name is safe from the cleanup only while this process holds it as added or a
-sandbox row grants it.
+each one that nothing else keeps, and the caller grants again on its next try. A create runs outside
+the queue that orders adds and removals, so a failed create can drop the added name that another
+create still needs before its row is recorded.
 
 ## The wire
 
@@ -158,8 +168,9 @@ plain commands with their output capped.
 
 The server treats every guest frame as untrusted input, and each reader validates the messages it
 consumes. The frame decoder refuses a claimed size past the cap before it allocates the frame's
-buffer, and stops the guest, so a guest cannot make the server allocate one huge frame. Raise a cap
-only with a reason that holds for the largest message a hostile guest could claim to send.
+buffer, and the stream reader then stops the guest, so a guest cannot make the server allocate one
+huge frame. Raise a cap only with a reason that holds for the largest message a hostile guest could
+claim to send.
 
 The server encodes every frame of the harness turn protocol through one encoder, which throws before
 it writes any bytes when the harness lacks a frame or a field, such as a live message or a resume
@@ -185,11 +196,11 @@ cleanup would destroy it mid-call. A second fetch service in one process needs a
 
 - A task's cleanup fails while one of its sandboxes remains, so the next sweep tries again.
 - The fetch and render sandboxes last one use each. After a create or a destroy fails, each destroys
-  its owner's leftovers before its next create, so a failure on the last use leaves a sandbox for
+  its owner's leftovers before its next create, so a failure on the last use can leave a sandbox for
   the restart sweep.
 - A forget destroys the sandbox of each code run whose text it erases before it deletes the text's
-  key. A code run whose sandbox was still being created destroys it on arrival and runs nothing in
-  it.
+  key. A code run whose sandbox was still being created tries to destroy it on arrival, retries
+  until the destroy succeeds, and runs nothing in it.
 
 The restart sweep destroys each recorded sandbox whose owner it does not keep. It keeps the
 conversation, the checker, the computer and the desktop owners that the computer replaced, each
@@ -199,12 +210,13 @@ its sandbox. When you add a sandbox that must outlive a restart, add its owner t
 
 When the release names its images, the sweep also destroys a kept sandbox on an image the release no
 longer holds. The conversation's and the computer's sandboxes, the replaced desktop owners included,
-are the exception, because each moves its own state to a new sandbox: the computer keeps the old
-ones until a copy of the desktop's folders succeeds, and the conversation destroys the old one even
-when every copy of its session files fails. A destroy that fails is logged and its row stays, so the
-next sweep retries it while the sandbox still qualifies.
+are the exception, because each moves its own state to a sandbox on the current image: the computer
+keeps the old ones until a copy of the desktop's folders succeeds, and the conversation tries to
+destroy the old one even when every copy of its session files fails. A destroy that fails is logged
+and its row stays, so the next sweep retries it while the sandbox still qualifies.
 
 A server reset tries to destroy every recorded sandbox of the active adapter, and refuses to wipe
 the log when any destroy fails, because a sandbox that outlived its records would keep the
-conversation's transcript with nothing left to find it. A model session cleanup that finds a sandbox
-keeps it, and fails unless its guest confirms a purge of the harness's session state from the disk.
+conversation's transcript with nothing left to find it. A task's model session cleanup that finds a
+sandbox acquires the task's sandbox, which can replace the one it found, and fails unless its guest
+confirms a purge of the harness's session state from the disk.

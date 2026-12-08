@@ -4,9 +4,9 @@ nixie spends the user's money on model tokens, on paid tools such as web search,
 with the user's cards. The user sets each limit once, and nixie stops or asks when it would pass
 one, or when it can't count what it spends. nixie writes each charge in the same transaction as the
 record of the call, the action or its result, so the ledger never holds a charge without its record.
-The exception is a paid call that the user approved, which reaches its provider before nixie writes
-its result and its charge, so a crash between the two leaves the call uncharged. nixie credits a
-charge only when it knows nothing was spent, and when it can't read a count, the work waits.
+A paid call that the user approved charges with its result record, after it reaches its provider, so
+a crash before that write leaves neither the result nor the charge. nixie credits a charge only when
+it knows nothing was spent, and when it can't read a count, the work waits.
 
 A budget is a named dollar limit over a day, a week or a month, kept in nixie's own ledger. A charge
 is what one tool call, action or phone call minute takes from one budget, and each budget a request
@@ -36,9 +36,9 @@ A budget counts one paid tool's spend, or all spend. Budgets come from three sou
 
 A budget file with a built-in budget's ID replaces that budget's whole definition, its period and
 what it counts included, which is how the user changes a paid tool's limits. Removing the file
-brings the built-in definition back, so a paid tool always charges its two budgets. The seed refuses
-a budget file whose ID starts with a prefix that a feature keeps, whether the feature is on or not,
-and puts each edit in force at once, a raise as much as a cut, as
+brings the built-in definition back, so each charge of a paid tool goes to its two budgets. The seed
+refuses a budget file whose ID starts with a prefix that a feature keeps, whether the feature is on
+or not, and puts each edit in force at once, a raise as much as a cut, as
 [decision 0016](../../decisions/0016-trust-the-definitions-repo.md) records.
 
 Every period starts at midnight in the deployment's default zone, a week on Monday and a month on
@@ -65,12 +65,12 @@ ledger's sums per budget and period are a projection of the charge and credit re
 wrong amount with a credit or a new charge, never by editing the ledger, which the next rebuild
 would undo.
 
-| What charges               | When it charges                                      | No charge stays when                                                                           | The charge stays when                   |
-| -------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------- |
-| A paid tool inside a turn  | with the call record, before the tool runs           | the tool errs or refuses and its provider did not bill                                         | the call throws, or the provider billed |
-| A paid tool after approval | with the result record, after a room check before it | the tool errs or refuses and its provider did not bill                                         | the call throws, which counts as billed |
-| A lifted action            | with the record that queues the action               | the action fails, a Stop cancels it before its first attempt, or it never reached its provider | its outcome is done or unknown          |
-| A phone call minute        | after the minute starts, against both call budgets   | never                                                                                          | always                                  |
+| What charges               | When it charges                                      | No charge stays when                                   | The charge stays when                   |
+| -------------------------- | ---------------------------------------------------- | ------------------------------------------------------ | --------------------------------------- |
+| A paid tool inside a turn  | with the call record, before the tool runs           | the tool errs or refuses and its provider did not bill | the call throws, or the provider billed |
+| A paid tool after approval | with the result record, after a room check before it | the tool errs or refuses and its provider did not bill | the call throws, which counts as billed |
+| A lifted action            | with the record that queues the action               | its outcome is failed                                  | its outcome is done or unknown          |
+| A phone call minute        | after the minute starts, against both call budgets   | never                                                  | always                                  |
 
 When the user drops an action whose outcome is unknown, the action fails and keeps its lift charge,
 because the purchase may have gone through. When either call budget lacks room for a started phone
@@ -96,9 +96,10 @@ lift.
 
 A lifted call charges the lift's budget in the transaction that queues its action, and a repeat of a
 call that already queued an action gets that action back and charges nothing. When the budget lacks
-room, nothing is queued and nixie asks the user, and a retry gets the same question while it stays
-open. Once the user declines, nixie doesn't ask about the same purchase in the same task run while
-the budget still refuses it, and a later call queues once the budget has room.
+room or is no longer in force, nothing is queued and nixie asks the user, and a retry gets the same
+question while it stays open. Once the user declines, nixie doesn't ask about the same purchase in
+the same task run while the budget still refuses it, and a later call queues once the budget has
+room.
 
 A rule with a lift that starts inside nixie asks the user in its own risk class, because it widens
 what nixie may spend unasked, and [approvals](./approvals.md) owns which answers take a passkey. A
@@ -131,6 +132,16 @@ record never clicked, so its lift charge is credited. The approval binds the car
 page's total, and when it captured a total, the browser clicks only while the page still shows it.
 
 ## The spending stop
+
+```mermaid
+stateDiagram-v2
+  state "no stop" as NoStop
+  state "a stop stands" as Standing
+  [*] --> NoStop
+  NoStop --> Standing: trip
+  Standing --> Standing: clear and trip, when the stop changes
+  Standing --> NoStop: clear
+```
 
 The spending stop is on while the deployment config holds a `spendStop` section, which routes the
 model requests of every turn through [the model gateway](./model-gateway.md). Once a limit is
@@ -166,8 +177,9 @@ gateway counted its dollars. At each start, nixie counts the turn records that t
 such as those an older release wrote after a rollback.
 
 A step checks the turn count before its turn, so the step or the watcher can trip the stop. A stop
-that stands takes no second trip for the same cause, and a stop whose cause changed clears and trips
-again in one transaction.
+that stands takes no second trip while it stays the same, and a stop that changes clears and trips
+again in one transaction. A limit's stop changes when its cause, period, measure, limit or reset
+time does.
 
 Each read of the gateway takes a place in line before it goes out, and a settle writes no route or
 provider stop from facts older than the last settle's. For the stop of the whole of nixie, the
@@ -197,9 +209,9 @@ answer, nixie records nothing, though the gateway may have applied it.
 
 ## A task run's meters
 
-A started task's or a task definition's task run can carry a limit on its turns, a limit on its
-dollars, and a cap on calls to each paid tool. The conversation has no task runs, so only the
-spending stop binds its turns.
+A task run can carry a limit on its turns and a limit on its dollars, and a task definition's task
+run can cap the calls to each tool that the definition lists. The conversation has no task runs, so
+only the spending stop binds its turns.
 
 A task run's dollar meter is fixed when the task run opens. Behind the gateway, its dollars are the
 gateway's count of each sandbox it used. Without the gateway, the runner prices the guest's model
@@ -222,12 +234,13 @@ began, or less zero for a sandbox first read later, plus what its worker runs ch
 without checking the task's lease, so a step that lost its lease still counts what its turn spent. A
 worker run sets aside dollars from what its calling task run has left, and gives the reservation
 back as it unwinds, keeping what it charged. When the gateway doesn't answer the worker run's last
-read, the calling task run pays the worker run's planned dollars, because the guest's own tally can
-miss spend.
+read, the calling task run pays the higher of the worker run's planned dollars and the guest's own
+tally, because the guest's own tally can miss spend.
 
 A task run's end record commits only after each gateway sandbox that the task run used has a read
 for the end, and each answered read commits on its own. Each end attempt of a step reads every
-sandbox again, because a sandbox may have spent since an earlier attempt's read. A claim that would
+sandbox again, because a sandbox may have spent since an earlier attempt's read, and a step that
+loses its lease while it waits for a read stops, though the reads it saved stay. A claim that would
 end an idle task run accepts an end read that an earlier attempt saved, and claims nothing while a
 sandbox lacks one. A sandbox that the gateway no longer holds keeps its last count, since no later
 spend can land on it.
@@ -244,8 +257,9 @@ newest restart, so the task run that carries on gets the totals less what that w
 restart gets the full totals of the newest raise. A raise also resumes the task, except one that the
 user stopped, which stays stopped for a restart.
 
-When the task's sandbox has a limit at the gateway, the raise commits before nixie sets the new
-limit, because a limit set first would let the sandbox spend past a raise that failed to commit.
-nixie then sends the limit until the gateway takes it. It stops once a newer read of the sandbox has
-replaced it, because the next step sets its own limit from that read, or once the gateway no longer
-holds the sandbox.
+When the task's last task run counts on the gateway and has read its sandbox, the raise commits
+before nixie sets that sandbox's limit again, or clears it for a task with no dollar limit, because
+a limit set first would let the sandbox spend past a raise that failed to commit. nixie then sends
+the limit until the gateway takes it. It stops once a newer read of the sandbox has replaced it,
+because the next step sets its own limit from that read, or once the gateway no longer holds the
+sandbox.
