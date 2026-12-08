@@ -5,9 +5,10 @@ sealed under a key that only the key store holds, so once the key leaves the key
 server can no longer open the sealed bytes left in the log and in database copies. An older key
 backup can still open them until a newer key backup replaces it, and a model provider that already
 received the text in a turn keeps it. Every forget of a kind that a store registers with the erasure
-runner, and every expiry of old payloads, passes through that runner, which records the start,
-deletes the keys, cleans each copy of the text that the start captured, and records the finish. Each
-step repeats safely, so a forget that a crash cuts short finishes at the next start.
+runner, and every expiry of old tool results, connector results and helper notes, passes through
+that runner, which records the start, deletes the keys, cleans each copy of the text that the start
+captured, and records the finish. Each step repeats safely, so a forget that a crash cuts short
+finishes at the next start whose stores can run it.
 
 Erasable fields are the part of a record that nixie seals: the log keeps a record's envelope and
 payload in clear, and seals its erasable fields, and each of its attachments apart, under one key
@@ -19,8 +20,9 @@ at each step. Turn inputs are the copies nixie keeps of the requests it sends to
 turn-input log is on.
 
 [The event log](./event-log.md) owns records, the writer and write transactions.
-[The database](./database.md) owns the key store's file and why key IDs are random.
-[Memory](./memory.md) owns the forget of a memory item and the evidence purge.
+[The database](./database.md#the-key-store) owns the key store's file, why it takes no migrations,
+how a key delete leaves no bytes on disk, the order of a reset of the whole server, and why key IDs
+are random. [Memory](./memory.md) owns the forget of a memory item and the evidence purge.
 [Backups](../platform/backups.md) owns backup sets and their snapshots.
 [Conversation turns](./conversation-turns.md) owns sessions and turn inputs.
 
@@ -38,20 +40,13 @@ or `unreadable` when the key is there and the read still fails, because the depl
 unwrap the key or the blob does not decode. Treat only `shredded` as forgotten, because an
 unreadable record still has its key.
 
-The key store takes no migrations, because a copy of the file taken before a migration would keep
-every key deleted after it. Each key delete ends with a checkpoint that empties the key store's
-write-ahead log, and the delete fails when the checkpoint leaves a frame behind, because a deleted
-key in a leftover frame is still on disk. The store also runs with SQLite's secure delete, so a
-deleted key leaves no bytes in a free page.
-
 The key store holds more than the keys of log records: memory items, connection tokens, vault
 entries and turn inputs keep keys of their own. Several modules delete keys directly, outside the
 runner, such as for a spent mail arrival, a rejected memory proposal, a forgotten MCP sign-in or a
 replaced vault secret. A direct delete makes a backup due only when it writes a keys-destroyed
-record, as the vault's lock, unlock, sweep and copy replacements do. Any other direct delete leaves
-the key in the newest key backup until the next scheduled backup replaces it. A reset of the whole
-server deletes every key directly, and deletes the keys before the rows, so a crash between the two
-leaves every sealed record shredded and a second reset finishes the work.
+record, as the vault's lock, unlock, sweep and copy replacements do. After any other direct delete,
+a key backup that holds the key keeps it until the next scheduled backup replaces that backup. A
+reset of the whole server deletes every key directly too.
 
 ## Which records each forget takes
 
@@ -82,14 +77,13 @@ steps.
 ```mermaid
 flowchart TD
   begin[start transaction] --> remove[remove from reads]
-  remove --> revoke
+  remove --> children[find children]
+  children --> revoke
   revoke --> sandboxes[destroy sandboxes]
   sandboxes --> keys[delete keys]
   keys --> cleanup[clean each new member]
-  cleanup --> scan[scan for children and late keys]
-  scan -->|new child| revoke
-  scan -->|late key| late[delete late keys]
-  late --> scan
+  cleanup --> scan[add new children and delete late keys]
+  scan -->|found something new| children
   scan -->|nothing new| inputs[remove turn inputs]
   inputs --> finish[finish transaction]
 ```
@@ -104,8 +98,8 @@ its own.
 In the start transaction the store also captures what the erasure needs once the target can no
 longer be read: its keys, by ID or as a whole family or thread, the sandboxes that ran on it, the
 sessions and memory items that quote it, and the threads whose turn inputs hold it. After the keys
-go, nothing can find these again. The capture holds IDs, sequences and switches, and no erasable
-text, because the start record stays in the log after the forget.
+go, nothing can read these from the target's sealed fields. The capture holds IDs, sequences and
+switches, and no erasable text, because the start record stays in the log after the forget.
 
 Once the start commits, the store removes the target from the places a read would find it, such as
 the search index or a record's files. Some readers, such as the image gallery, also hide a target as
@@ -114,9 +108,12 @@ until its key goes. A crash can skip this removal, and a retry never runs it aga
 removal in the store's cleanup.
 
 Each step that needs the readable text runs before the runner deletes the keys, and each step that
-removes a copy of the text runs after them and repeats safely. The removal at the start is the one
-exception, and it already deletes some copies, such as a record's files and a connection's mail-wake
-keys.
+removes a copy of the text runs after them and repeats safely. There are 2 exceptions:
+
+- the removal at the start, which already deletes some copies, such as a record's files and a
+  connection's mail-wake keys;
+- the close of each open turn-input capture when the runner takes up the tree, which deletes the
+  capture's key before any sandbox goes.
 
 - The runner revokes a connection while the key that seals its token is still in place, because the
   revocation sends that token. The revocation sends at most once. It records its outcome in the log,
@@ -124,8 +121,8 @@ keys.
   before recording one.
 - The runner destroys the code sandboxes of each batch of erasures before it deletes the keys of
   that batch, because a code sandbox holds clear text. When a sandbox does not go, the keys of that
-  batch stay and the forget stays open, but keys that an earlier batch or the removal at the start
-  deleted stay deleted.
+  batch stay and the forget stays open, but keys that an earlier batch or either exception deleted
+  stay deleted.
 - The cleanup invalidates each session that can hold the text, removes the target from the search
   indexes and finishes the purge of the memory items that quote it. A read that raced the forget can
   add a search row after the removal at the start, so the cleanup of a record or of the conversation
@@ -133,23 +130,25 @@ keys.
   attempt.
 - After the cleanup, the runner looks again for children and for late keys: records that hold the
   target's text and were written after the start, such as a later record about the same place. A new
-  child goes through the revoke, the sandboxes, the keys and the cleanup in turn. A late key the
+  child goes through the revocation, the sandboxes, the keys and the cleanup in turn. A late key the
   runner deletes at once, with no cleanup after it, and the scan repeats until it finds nothing new.
   The finish transaction scans for late keys one last time and deletes any it finds, so no log write
   lands between that scan and the finish. It looks for no new child there.
 
 The runner holds turn-input capture closed from the moment it takes up a tree until it has removed
 the tree's turn inputs, so no new turn input records the text while the keys and copies go. It
-removes the turn inputs of the threads the capture named, and of the task threads the session
-cleanup reached, then releases the hold, and only then writes the finish records. A forget that
+removes the turn inputs of the threads the capture named, of the task threads the session cleanup
+reached, and of any other thread from the target's sequence on, or every turn input when the forget
+has no sequence, then releases the hold, and only then writes the finish records. A forget that
 cannot remove a turn input stays open.
 
 The finish transaction writes the finish record, any record the store adds, such as the conversation
-reset's own record, and, when backups are on, the backup floor. The log and the key store are 2
-files with no shared transaction, so the keys go before the finish record is written: a crash
-between them leaves an open erasure whose keys are already gone. A retry then runs every step again,
-the revoke, the sandboxes, the key deletes and the cleanup included, before it writes the finish, so
-make each step a store supplies safe to repeat.
+reset's own record, and, when backups are on, the backup floor, which marks the backup sets that can
+still hold a deleted key, as [Forgetting and backups](#forgetting-and-backups) says. The log and the
+key store are 2 files with no shared transaction, so the keys go before the finish record is
+written: a crash between them leaves an open erasure whose keys are already gone. A retry then runs
+every step again, the revocation, the sandboxes, the key deletes and the cleanup included, before it
+writes the finish, so make each step a store supplies safe to repeat.
 
 ## Children
 
@@ -164,7 +163,8 @@ parents reach also finishes once.
 Write a store's children step to return every target that holds the parent's text, because a target
 it misses keeps its keys. Refuse a child as stale only when it changed after the runner read it. The
 runner reads a stale child again, and treats every other refusal as a target that is gone, whose
-keys it never deletes.
+keys it never deletes. That includes a child that another caller began after the runner looked for
+an open erasure, so the parent can finish before that child's own erasure does.
 
 ## A forget cut short
 
@@ -185,18 +185,19 @@ tool that a turn calls only begins its forget and leaves the finish to its calle
 cleanup can wait for that turn to end.
 
 A watch retries each tree that holds an erasure open past the stuck threshold in the config, younger
-members included, and logs an alert for each erasure still open after the retry. It leaves a tree
-with no erasure that old alone, because the step that began it may still be running it. The user's
-screen and the assistant's tools show stuck forgets by kind and short ID, never by an erasure's own
-ID, and their retry takes every stuck tree at once.
+members included, and logs an alert for each erasure still open at or past the threshold after the
+retry. It leaves a tree with no erasure that old alone, because the step that began it may still be
+running it. The user's screen and the assistant's tools show stuck forgets by kind and any short ID,
+never by an erasure's own ID, and their retry takes every stuck tree at once.
 
 ## Expiry
 
 A sweep at each start, and on a timer after it, expires tool results, connector results and helper
 notes once they are older than the expiry age in the config. An expiry is an erasure with no
-children, no sessions and no indexes to clean. Nothing stops a session from reading such a payload
-later, such as a connector result that an action's outcome shows, and the session then finds it
-shredded. An expiry never takes a payload that a kept moment covers, a moment being a range of
+children, no sessions and no indexes to clean. It deletes the key of each record's erasable fields
+and leaves the clear payload readable. Nothing stops a session from reading such a record later,
+such as a connector result that an action's outcome shows, and the session then finds its erasable
+fields shredded. An expiry never takes a record that a kept moment covers, a moment being a range of
 records in one thread that nixie keeps whole. A moment kept after the expiry started spares its keys
 too: the runner reads the spared keys in the same write transaction that deletes the rest, so no
 write commits in between.
@@ -220,15 +221,16 @@ finish land together.
 
 A backup keeps the keys apart from the data: the sealed database goes to a data repository, and the
 key store to a key repository. When the backup job publishes a set, it removes every other key
-snapshot, so old data backups need no change after a forget. A forget is complete in backups once a
-set that started after its finish record publishes. Until then an older key snapshot can still open
-the forgotten data, and a job that fails before it removes the old snapshots leaves them in place.
-[Decision 0007](../../decisions/0007-crypto-shredding.md) gives the reasons for this design.
+snapshot, so old data backups need no change after a forget. A forget that deleted a key is complete
+in backups once a set that started after its finish record publishes. Until then an older key
+snapshot can still open the forgotten data, and a job that fails before it removes the old snapshots
+leaves them in place. [Decision 0007](../../decisions/0007-crypto-shredding.md) gives the reasons
+for this design.
 
 Each finish record makes a backup due at once, ahead of any scheduled backup, except while nixie is
 paused after a restore, when it stages no set. The finish transaction also writes the backup floor,
 the newest set that started before the newest finish record, because such a set's key copy can hold
 a key the forget deleted. The backup job checks the floor after each snapshot it writes, and
 withdraws a set that the floor covers. A floor that moves after the last check lets that set
-publish, and the forget stays pending in backups, because only a set that started after its finish
-counts.
+publish, and the forget stays incomplete in backups, because only a set that started after its
+finish counts.
