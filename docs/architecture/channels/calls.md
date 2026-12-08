@@ -155,16 +155,16 @@ only for the time the ring has left, so a device that comes online after the rin
 shows it. The service worker shows the ring under a tag of the call's own, so a notice never
 replaces it.
 
-The push reads the stored subscriptions, then asks the calls module for that time just before it
-sends. The calls module reads do not disturb and the call again for it, and when do not disturb is
-on by then, or the call no longer rings, the push sends nothing and tells the calls module why. When
-the push sends nothing, or no push service takes it, the call ends as `missed` at once. The tool
-then answers `ringing: true` when a device answered meanwhile, `do_not_disturb` when do not disturb
-stopped the push, and `no_device` otherwise. The calls module takes do not disturb from the push's
-own read, so a switch that changes after the push can't change the answer. The tool's own end wakes
-no thread, because the tool's answer already tells the thread that rang. A decline or a sweep that
-ended the ring before the push came back already woke that thread. When the removal of a gone
-subscription fails, the ring still counts each device that the push reached.
+The push reads the stored subscriptions, then asks the calls module how long the ring has left, just
+before it sends. To answer, the calls module reads do not disturb and the call again. When do not
+disturb is on by then, or the call no longer rings, the push sends nothing and tells the calls
+module why. When the push sends nothing, or no push service takes it, the call ends as `missed` at
+once. The tool then answers `ringing: true` when a device answered meanwhile, `do_not_disturb` when
+do not disturb stopped the push, and `no_device` otherwise. The calls module takes do not disturb
+from the push's own read, so a switch that changes after the push can't change the answer. The
+tool's own end wakes no thread, because the tool's answer already tells the thread that rang. A
+decline or a sweep that ended the ring before the push came back already woke that thread. When the
+removal of a gone subscription fails, the ring still counts each device that the push reached.
 
 A call's task runs no turn and starts no sandbox for a ring that no device answered, whether the
 call still rings or has ended, and `call.started` wakes no thread, so a ring asks the model for
@@ -184,8 +184,8 @@ leaves the answered call alone.
 
 A `ringing` call that ends has run no turn and opened no speech session. Its end writes `call.ended`
 with no minute charged and closes the call's task in the same transaction. It writes no
-`call.closing`, so the task runs no last turn, and it charges nothing. A hang up ends such a call as
-`declined`, and any other end keeps its own reason.
+`call.closing`, so the task runs no last turn. A hang up ends such a call as `declined`, and any
+other end keeps its own reason.
 
 The thread that rang wakes once, with the outcome of its ring: `call.answered` goes on that thread
 alone, and the end of a ring that nobody answered wakes it. Every end of a call that a started task
@@ -291,8 +291,9 @@ row of `call_do_not_disturb`.
 A call is `live` once its first `call_minute` charge exists, and its minute count is the number of
 its `call-day` charges, one per minute, so no record marks the connection. The kinds `call.started`,
 `call.answered` and `call.ended` change the `tasks` live topic, because a call is a task in the task
-list. Every call kind that changes a call's state, `call.reconnected` and `call.do_not_disturb_set`
-also change the `calls` topic, which `calls.get` and `calls.getDoNotDisturb` read under.
+list. Every call kind that changes a call's state, and also `call.reconnected` and
+`call.do_not_disturb_set`, changes the `calls` topic, which `calls.get` and `calls.getDoNotDisturb`
+read under.
 
 ## The call thread
 

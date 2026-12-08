@@ -27,7 +27,7 @@ so a late answer about an old send never removes the row that replaced it. A rev
 the session removes its rows in the same transaction, through the session hooks, so a revoked
 browser gets no more notices. A `subscribe` call stores its row only if the session is still live in
 the same write transaction, so a revoke that lands mid-call leaves no row. Only https endpoints are
-accepted, and the page hands its subscription over again each time it loads, so a failed write or a
+accepted. The page hands its subscription over again each time it loads, so a failed write or a
 sign-out never leaves the page saying notices are on.
 
 The service worker is a plain file, `service-worker.js`, because the browser loads it by its own

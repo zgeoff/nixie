@@ -1,9 +1,9 @@
 # Set up voice calls
 
 Give nixie an OpenAI API key for GPT-Live, turn on the `voice` section of its config, and set the
-price of a call minute in your definitions. nixie then creates a speech session for each call. The
-[calls](../architecture/channels/calls.md) doc covers how a call runs. Start a call from the call
-screen in the app.
+price of a call minute in your definitions. nixie then creates a speech session for each call. Start
+a call from the call screen in the app. For how a call runs, read the
+[calls](../architecture/channels/calls.md) doc.
 
 ## Before you start
 
@@ -61,8 +61,8 @@ nixie rings you through web push, so turn on [notices](../architecture/channels/
 `channels.push` section, and turn notices on in each browser that should ring. Without that section,
 nixie never rings.
 
-To change how a ring behaves, set these keys in the `voice` section, then restart nixie. The
-deployment config sets `quiet_hours`, as [defer](../architecture/policy/approvals.md#defer) says.
+To change how a ring behaves, set these keys in the `voice` section, then restart nixie. Set
+`quiet_hours` in the deployment config, as [defer](../architecture/policy/approvals.md#defer) says.
 
 ```yaml
 voice:
