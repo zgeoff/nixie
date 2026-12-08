@@ -116,11 +116,8 @@ flowchart LR
    calls the shared
    [`release-assets.yml`](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md)
    workflow, which checks `SHA256SUMS` against that sha256 and the binary against `SHA256SUMS`, then
-   attaches the binary and `SHA256SUMS` to the release and attests the binary. It attaches only when
-   release-please's tag for this release points at the run's own commit. The tag names the release
-   pull request's merge commit, so when the merge commit's own run failed and a later push's run
-   tagged the release, the job warns and attaches nothing, and that release ships without the
-   binary. No workflow attaches it later. The job never replaces an asset the release holds.
+   attaches the binary and `SHA256SUMS` to the release and attests the binary. A release gets all
+   its files or the main run goes red, and the fix is to ship the next release.
 4. **`release-images`.** The job pulls each sandbox image with no credentials, as impd does, and
    fails while a sandbox package is private. It adds the migration list, the config schema result
    and every image digest to the GitHub release, then gives the version tag to each stored digest:

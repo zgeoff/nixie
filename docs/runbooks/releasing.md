@@ -50,16 +50,10 @@ the job skips the token step and runs release-please with the workflow's own tok
    Expect every job to pass, ending with `publish`. Expect the GitHub release to list the
    migrations, the config schema result and the image digests, and to hold the assets
    `release.json`, `config.schema.json`, `definitions-manifest.schema.json`,
-   `model-gateway-linux-x64` and `SHA256SUMS`. When `release-assets` warns that the tag does not
-   point at the run's commit, a later push's run tagged the release, and the release ships without
-   the gateway binary and `SHA256SUMS`. No workflow attaches them to that release later. When
-   `release-assets` fails, re-run the failed jobs of the same run: it uploads only the files the
-   release lacks, then `release-images` and `publish` run. When it fails because the release already
-   holds a different `model-gateway-linux-x64` or `SHA256SUMS`, open that asset on the release. When
-   it is empty, a failed upload left it as a placeholder: delete it, then re-run the failed jobs.
-   When it holds content, leave it in place, because a host may pin it, and find which run uploaded
-   it. The first release, and any release that adds a sandbox image, stops at `release-images`
-   instead, as [Make a new sandbox image public](#make-a-new-sandbox-image-public) says.
+   `model-gateway-linux-x64` and `SHA256SUMS`. A release gets all its files or the main run goes
+   red, and the fix is to ship the next release. Do not upload files by hand. The first release, and
+   any release that adds a sandbox image, stops at `release-images` instead, as
+   [Make a new sandbox image public](#make-a-new-sandbox-image-public) says.
 
 ## Clear a failed config schema check
 
