@@ -96,9 +96,9 @@ test in `adapters/speech-gpt-live/evals/gpt-live/` opens 2 real sessions. In one
 and one short answer, and checks that `session.started` gives the expiry as a number. In the other,
 it sends an answer of about 2,400 characters, which goes as 7 commentaries. Each sentence holds one
 marker word, and the test checks that the transcript holds every marker, in order. A summary that
-keeps each marker passes, so the test shows that the speech layer dropped no commentary, and never
-that it spoke the answer whole. [The call thread](#the-call-thread) says what a real session did
-with an answer of that length.
+keeps each marker passes, so the test shows only that the speech layer dropped no commentary. It
+does not show that the speech layer spoke the answer whole. [The call thread](#the-call-thread) says
+what a real session did with an answer of that length.
 
 CI holds no model credential, so a person runs it by hand with `NIXIE_GPT_LIVE=1` and
 `OPENAI_API_KEY` set, through
