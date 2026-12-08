@@ -68,7 +68,7 @@ export async function countRingsAfter(db: Kysely<unknown>, afterMs: number): Pro
     .where('started_at', '>', afterMs)
     .executeTakeFirstOrThrow();
 
-  return Number(row.count);
+  return row.count;
 }
 
 const rowSchema = z.object({
