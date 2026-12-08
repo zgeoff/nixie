@@ -18,7 +18,8 @@ nothing wrong.
   prove that you asked for something.
 - Core asks you, whatever your rules say, in 2 cases only:
   - nixie tries to raise its own limits, by widening a rule or raising a budget;
-  - a secret would go somewhere you haven't approved, such as a password to a new site.
+  - a secret would go somewhere you haven't approved, such as a password to a new site. A rule that
+    allows a purchase approves the merchant's page as a place for the card.
 - nixie records what it did and why, and shows you without being asked.
 
 A tap that decrypts a locked entry stays, because no other key opens the entry. It is how the lock
@@ -28,8 +29,8 @@ works, and no rule could replace it.
 
 - A gate on every action trains you to approve without reading. Claude Code users approve 93% of
   permission prompts
-  ([Anthropic engineering](https://www.anthropic.com/engineering/claude-code-auto-mode)), so an ask
-  says little about what you want.
+  ([Anthropic engineering](https://www.anthropic.com/engineering/claude-code-auto-mode)), so a yes
+  to an ask is no sign that you read it.
 - A provider enforces its own limit better than nixie can copy it. The bank's limit on a card holds
   for every charge, including the charges nixie never sees, such as a merchant charging a saved card
   again.

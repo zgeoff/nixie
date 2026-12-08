@@ -5,8 +5,9 @@
 - **Work items:** [spending inside your limits](https://linear.app/zgeoff/issue/GEO-2973)
 
 nixie pays with a card whenever your rules allow the purchase, with no approval card and no tap.
-Your bank's limit on the card caps the spending, so nixie drops its own card budgets, and the card
-form asks for the card and its group alone. The wallet page shows what nixie spent, where, and why.
+Your bank's limit on the card caps the spending, so nixie drops its own card budgets and lifts, and
+the card form asks for the card and its group alone. The wallet page shows what nixie spent, where,
+and why.
 
 Build from this design and from the [wallet](../../architecture/connectors/wallet.md),
 [vault](../../architecture/connectors/vault.md) and
@@ -22,38 +23,41 @@ flowchart LR
   queue --> broker[payment broker]
   broker -->|"fill frame"| guest[browser guest]
   guest -->|"page and its direct frames"| page[checkout]
+  guest -->|"picked frame origins"| broker
   broker --> record[(purchase records)]
   record --> view[wallet page]
 ```
 
 ## Contracts
 
-### The decision point
+Every amount named `charged` or `spent` is in US dollars, as a decimal string. Every `pageTotal` and
+`cardCharge` carries its own currency code.
+
+### The decision point and rules
 
 ```ts
-// policy module: always-ask-effects
-export const alwaysAskEffects = [
+// policy module
+export const alwaysAskEffects: ReadonlySet<string> = new Set([
   'account_origin',
   'policy_widen',
   'budget_raise',
   'install_package',
-] as const;
-// `spend` leaves the set. A `wallet.pay` goes through stages 5 to 9 like any other call.
+]); // `spend` leaves the set
 ```
 
-A lift stays as an option for a rule that wants a cap on each purchase. Its `budget` names a budget
-that a definitions file defines, because the wallet fills no budgets any more.
-
-### The starter rule
-
 ```yaml
-# deploy/compose/definitions/rules/starter.yaml
+# the starter rules: a new rule
 allow-spending:
   outcome: allow
   tools: [wallet.pay]
-  destinations: ['*'] # names every site, so stage 5 gives each merchant the `rule` permission
+  destinations: ['*'] # a rule must name a destination to give it permission at stage 5
   note: Your bank's limit on each card caps the spending.
 ```
+
+Nothing asks about a spend any more, so a lift passes nothing. The `lift` field goes from the rule
+format, and the ledger stops charging spend. An allow rule that still holds `lift` is skipped whole
+at the seed, with a warning, as an allow rule with an unknown field is today. A rule that capped
+each purchase therefore stops allowing, and never allows more than it did.
 
 ### Paying
 
@@ -64,7 +68,8 @@ const result = await tools.call('wallet.pay', {
   item: 'Replacement kettle',
   submit: 'e12',
 });
-// → { status: 'paid', purchase: 'p7k2m9', merchant: 'shop.example', pageTotal: '42.50 AUD', charged: '28.31' }
+// → { status: 'paid', purchase: 'p7k2m9', merchant: 'shop.example',
+//     pageTotal: '42.50 AUD', charged: '28.31', cardCharge: '42.50 AUD' }
 //   or { refused: 'TOTAL_MISMATCH', pageTotal: '47.50 AUD' }
 ```
 
@@ -72,16 +77,43 @@ const result = await tools.call('wallet.pay', {
 // wallet module: the prepared call of `wallet.pay`
 interface PreparedPay {
   // …existing fields
-  alwaysAsk: boolean; // true only for a locked card, because only the user's tap opens its key
+  alwaysAsk: boolean; // true for a locked card: it asks even when a rule allows, because only a tap opens its key
   // `canLift` and `liftBudget` go
 }
 ```
 
 ```ts
-// wallet module: purchase.recorded
-interface PurchaseRecorded {
+// wallet module: purchase.submitting and purchase.recorded
+interface PurchaseFields {
   // …existing fields
-  allowedBy: { rule: string; revision: number } | { approval: string }; // replaces `approval`
+  pageTotal: string | null; // null when the guest found no total
+  origin: { kind: 'conversation' } | { kind: 'task'; task: string }; // from the action's task ID
+  allowedBy: AllowedBy; // replaces `approval`
+}
+
+type AllowedBy =
+  | { kind: 'rule'; rule: string; revision: number }
+  | { kind: 'consent' } // stage 8, while the decision point keeps it
+  | { kind: 'approval'; approval: string }
+  | { kind: 'lift' }; // only a record written before this change, whose `approval` was `lift`
+```
+
+### The fill
+
+```ts
+// libs/wire: the fill and inspect requests lose `frameOrigins`, for passwords too
+
+// libs/wire: a new guest message, sent once per card fill after the guest picks its fields and before it types
+interface CardFramesPicked {
+  kind: 'card_frames_picked';
+  fill: string; // the fill's ID
+  origins: string[]; // the origin of each frame that holds a picked card field, the top frame's included
+}
+
+// guests/computer: what the guest reads for each frame
+interface FrameFields {
+  // …existing fields
+  parentFrameIndex: number | null; // null for the top frame
 }
 ```
 
@@ -92,10 +124,10 @@ interface PurchaseRecorded {
 type CardAdd = {
   kind: 'card';
   label: string;
-  currency?: string;
+  currency?: string; // the card's billing currency, for `cardCharge`
   secret: { number: string; expiry: string; code: string };
   group?: string;
-  // `frameOrigins` and `monthlyBudget` go, and so does `BAD_BUDGET`
+  // `frameOrigins` and `monthlyBudget` go, from `vault.update` too, and so does `BAD_BUDGET`
 };
 ```
 
@@ -104,20 +136,6 @@ vault_entries (libs/db, a new migration)
   frame_origins   dropped
   budget          dropped
 wallet_budgets    dropped
-```
-
-```ts
-// libs/wire: the fill frame of a card
-interface CardFill {
-  // …existing fields
-  // `frameOrigins` goes
-}
-
-// guests/computer: what the guest reads for each frame
-interface FrameFields {
-  // …existing fields
-  parentFrameIndex: number | null; // null for the top frame
-}
 ```
 
 ### The spending view
@@ -135,15 +153,15 @@ const page = await nixie.client.wallet.purchases({ before: null });
 //       shortID: 'p7k2m9', at: '2026-12-08T10:42:00Z', merchant: 'shop.example',
 //       item: 'Replacement kettle', charged: '28.31', pageTotal: '42.50 AUD',
 //       card: 'c4', repeats: null,
-//       allowedBy: { rule: 'allow-spending' },
-//       origin: { kind: 'conversation', turn: 'u81' }, // or { kind: 'task', task: 'k2' }
+//       allowedBy: { kind: 'rule', rule: 'allow-spending', revision: 1 },
+//       origin: { kind: 'task', task: 'k2' },
 //     }],
 //     next: null,
 //   }
 ```
 
 ```ts
-// libs/contract: wallet contract. Amounts are US dollars as decimal strings, like `charged`.
+// libs/contract: the wallet contract
 type Spending = {
   cards: { shortID: string; label: string; spent: string }[]; // every card the vault holds, 0.00 included
   merchants: { merchant: string; spent: string; purchases: number }[]; // highest `spent` first
@@ -151,48 +169,64 @@ type Spending = {
 ```
 
 The web client shows both on a wallet page at `/wallet`: this month's total for each card, the
-merchants, and the purchases, newest first. A purchase links to the conversation turn or the task
-that made it.
+merchants, and the purchases, newest first. A purchase from a task links to the task, and one from
+the conversation links to the conversation. A purchase with no page total shows "no total found".
+The page reminds you that your bank's limit on each card is what caps the spending.
 
 ## Constraints
 
 - A `wallet.pay` that an allow rule matches runs with no approval card and no passkey, unless the
   card is locked.
-- A `wallet.pay` on a locked card asks whatever a rule says, and its answer takes a fresh tap.
-- A purchase that repeats needs no fresh tap. The rules decide it like a one-off purchase.
+- A `wallet.pay` on a locked card always asks, even when a rule allows it, and its answer takes a
+  fresh tap.
+- A purchase that repeats takes no fresh tap. The rules decide it like a one-off purchase.
 - When the page's total differs from the declared amount or names another currency, `prepare`
-  refuses with `TOTAL_MISMATCH` and the page's total, and nothing reaches the decision point.
-- When the guest finds no total on the page, the purchase goes ahead on the declared amount.
+  refuses with `TOTAL_MISMATCH` and the page's total, before the decision point.
+- When the guest finds no total on the page, the purchase goes ahead on the declared amount, and the
+  record's `pageTotal` is null.
 - The guest fills a card part only into a visible, enabled input in the top frame or in a frame
   whose parent is the top frame.
 - A card field in a frame nested deeper refuses the whole fill with `NO_CARD_FIELD`, and the guest
   types nothing.
-- When 2 fields name the same card part, the fill refuses with `NO_CARD_FIELD`, and the guest types
-  nothing.
+- When 2 visible fields name the same card part, the fill refuses with `NO_CARD_FIELD`, and the
+  guest types nothing.
 - The card's form posts to the top frame's origin, to the origin of the frame it sits in, or to
   none. Any other target refuses with `CROSS_ORIGIN_SUBMIT`.
-- The scan of the fill's requests passes the card number only in a request to the top frame's
-  origin, or in a request whose `Origin` header is the origin of a frame the guest typed a card part
-  into.
+- The guest sends `card_frames_picked` before it types the first card part. The broker refuses the
+  fill when the message is missing.
+- The scan of the fill's requests passes the card number and code only in a request to the top
+  frame's origin, or in a request whose `Origin` header is one of the picked origins.
+- A bank's check is a large frame whose origin is neither the top frame's nor a picked origin.
 - `wallet.read` returns each card's `spent` for the month in place of `liftBudget`, `liftSpent`,
   `left` and `approvedSpent`, and no longer lists lifts.
-- `wallet.budget_set` records already in the log replay with no error, and change nothing.
+- `wallet.budget_set` records and `purchase.recorded` records already in the log replay with no
+  error. A budget record changes nothing.
+
+## Decisions
+
+- **The rules are the consent.** A rule that allows a purchase approves the merchant's page and the
+  frames that page embeds directly as places for the card, so a card fill is not the "secret to a
+  place you haven't approved" case. [0059](../../decisions/0059-the-rules-are-the-consent.md)
 
 ## Designer's calls and assumptions
 
 - **Purchases that repeat follow the rules.** The bank's limit counts every monthly charge, so a
   subscription fits under the same cap. A rule can still ask for them, with a check on `repeats`.
 - **A total that differs refuses, and asks nothing.** The model declared a price the page doesn't
-  show, so it reads the page again and declares the right one. An approval card would only ask you
-  to spot the difference yourself.
+  show, so it reads the page again and declares the right one.
 - **A missing total goes ahead.** Some checkouts show no total the guest can read, and refusing
   would block them. The bank's limit caps a wrong amount.
-- **The card's currency stays.** The purchase record shows the approximate charge in it.
-- **Assumes a browser sets the `Origin` header on a request that a payment frame's script sends.**
-  The Fetch standard sets it on every CORS and POST request. Before building the scan, the builder
-  pays on a test checkout of one payment provider that embeds its card fields in a frame, and checks
-  that the request carrying the number has the frame's origin in `Origin`. When it doesn't, the
-  builder stops and brings the result to the owner.
+- **The guest reports the frames it picked.** Only the guest knows which frames hold the card
+  fields, and the scan runs in the broker. Moving the scan into the guest would put it beside the
+  page it guards.
+- **A lift on an allow rule fails closed.** Skipping the rule keeps the seed working for a
+  definitions repo written for the old format, and never widens what a rule allowed.
+- **Assumes the card fields of common payment providers sit in a frame whose parent is the top
+  frame, and that their requests carry the frame's origin in `Origin`.** The Fetch standard sets
+  `Origin` on every POST and every CORS request. Before building the fill and the scan, the builder
+  pays with a test card on the public test checkouts of 3 providers that embed card fields in a
+  frame, such as Stripe, Adyen and Braintree, and checks both facts in each. When a provider fails
+  either, the builder stops and brings the result to the owner.
 
 ## Accepted risks
 
@@ -203,19 +237,24 @@ that made it.
   charges on the card. You see them in your bank's app, and you freeze the card there. The
   merchant's own page could take the number without a frame, so a list of frames would stop nothing
   more.
-- **A card has no limit at the bank.** Nothing caps its spending. The card form tells you to set one
-  at your bank.
+- **A card has no limit at the bank.** Nothing caps its spending. The card form and the wallet page
+  tell you to set one at your bank.
+- **A page charges more than it showed, or shows no total.** It reaches you through the card. The
+  bank's limit caps it, and the purchase record shows the declared amount and "no total found".
 
 ## Builder decides
 
 - The names of internal functions, files and the migration.
 - How the wallet page lays out the totals and the list.
-- The wording of the card form's note about the bank's limit.
-- Whether `wallet_budgets` goes in the same migration as the columns.
+- The wording of the notes about the bank's limit.
+- How the broker waits for `card_frames_picked`, and its time limit.
 
 ## Out of scope
 
+- A cap on each purchase. A later rule feature can add one, such as a check on `charged`.
+- Adding `allow-spending` to an existing deployment's definitions. The starter rules apply only at
+  the first seed, so the release notes tell you to copy the rule.
 - The look of the vault's group picker. A separate issue covers the vault page.
-- Every other gate in the always-ask set and the decision point. Each one gets its own review
-  against [0059](../../decisions/0059-the-rules-are-the-consent.md).
+- The consent checker and the other gates in the always-ask set. Each gets its own review against
+  [0059](../../decisions/0059-the-rules-are-the-consent.md).
 - Reading the bank's own limit or statement. nixie shows only what nixie spent.
