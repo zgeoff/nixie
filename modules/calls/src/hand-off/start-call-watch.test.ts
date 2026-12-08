@@ -506,7 +506,7 @@ test('it writes no turn timing for a played answer that this process never sent'
   ctx.speech.emit(ctx.sessionID, {
     kind: 'answer_played',
     handOffID: 'h-before-restart',
-    firstAudioMs: null,
+    firstAudioMs: 900,
     isCutOffByLayer: true,
     isInterruptedByYou: false,
   });

@@ -30,7 +30,7 @@ export function buildNixieOperationSchemas() {
   const answerPlayedSchema = z.object({
     kind: z.literal('answer_played'),
     handOffID: z.string(),
-    firstAudioMs: z.number().nullable(),
+    firstAudioMs: z.number(),
     isCutOffByLayer: z.boolean(),
     isInterruptedByYou: z.boolean(),
   });

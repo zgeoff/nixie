@@ -1,22 +1,28 @@
 import { raiseSpeechEvent } from '../session/raise-speech-event';
 import type { GPTLiveSession, SpokenLine } from '../types';
-import { pickAnswerPlayed } from './pick-answer-played';
 
-// Tells the module how the speech layer played each answer that has started, gone quiet and has no
-// part left that the provider may still take or refuse, once per answer.
+// Tells the module how the speech layer played each answer it spoke words of, once the answer has
+// gone quiet with no part left that the provider may still take or refuse, once per answer. An
+// answer the layer spoke no words of has nothing to time.
 export function raiseAnswersPlayed(session: GPTLiveSession): void {
   for (const line of session.lines) {
     if (
       line.kind === 'answer' &&
       line.handOffID !== null &&
-      line.startMs !== null &&
+      line.firstSpokenAtMs !== null &&
       !line.isPlaying &&
       !line.isPlayedRaised &&
       !hasPendingPart(session, line)
     ) {
       line.isPlayedRaised = true;
 
-      raiseSpeechEvent(session, pickAnswerPlayed(line, line.handOffID));
+      raiseSpeechEvent(session, {
+        kind: 'answer_played',
+        handOffID: line.handOffID,
+        firstAudioMs: line.firstSpokenAtMs - line.sentAtMs,
+        isCutOffByLayer: line.isCutOffByLayer,
+        isInterruptedByYou: line.isCutting,
+      });
     }
   }
 }

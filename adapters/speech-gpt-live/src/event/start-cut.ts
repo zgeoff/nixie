@@ -2,23 +2,22 @@ import { cutSettleMs } from '../constants';
 import { raiseSpeechEvent } from '../session/raise-speech-event';
 import { pickHeardChars } from '../text/pick-heard-chars';
 import type { GPTLiveOptions, GPTLiveSession, SpokenLine } from '../types';
-import { findSpeakingLine } from './find-speaking-line';
 import { joinSlices } from './join-slices';
-import { raiseAnswersPlayed } from './raise-answers-played';
 
-// The provider reports no cut, so the user starting to talk while the speech layer speaks an answer
-// is one. After a short wait for the transcript of the last words, the event counts how much of the
-// sent answer the speech up to that point covers.
+// The provider reports no cut, so the user starting to talk while an answer plays is one. After a
+// short wait for the transcript of the last words, the event counts how much of the sent answer
+// the speech up to that point covers.
 export function startCut(options: GPTLiveOptions, session: GPTLiveSession, cutAtMs: number): void {
-  const line = findSpeakingLine(session.lines, cutAtMs);
+  const line = session.lines.find(
+    (candidate) =>
+      candidate.kind === 'answer' &&
+      candidate.isPlaying &&
+      !candidate.isCutting &&
+      candidate.startMs !== null &&
+      cutAtMs >= candidate.startMs,
+  );
 
-  if (
-    line === undefined ||
-    line.kind !== 'answer' ||
-    line.handOffID === null ||
-    !line.isPlaying ||
-    line.isCutting
-  ) {
+  if (line === undefined || line.handOffID === null) {
     return;
   }
 
@@ -43,17 +42,13 @@ async function raiseCut(
   await options.clock.sleep(cutSettleMs, session.stopping.signal);
 
   if (!session.isClosed) {
-    // the speech layer stops an answer where the user's speech starts, so the cut ends the line
     cut.line.isCut = true;
-    cut.line.isPlaying = false;
 
     raiseSpeechEvent(session, {
       kind: 'cut',
       handOffID: cut.handOffID,
       heardChars: pickHeardChars(cut.line.sentText, readSpokenBefore(cut.line, cut.cutAtMs)),
     });
-
-    raiseAnswersPlayed(session);
   }
 }
 

@@ -60,11 +60,12 @@ export interface SpokenLine {
   isCut: boolean;
   readonly spoken: TranscriptSlice[];
 
-  // on the adapter's clock: when the adapter sent the line, when the provider first acknowledged it,
-  // and when its first spoken words arrived
+  // on the adapter's clock: when the adapter sent the line, and when its first spoken words arrived
   readonly sentAtMs: number;
-  appendedAtMs: number | null;
   firstSpokenAtMs: number | null;
+
+  // the provider refused a part of the line, or ended the session while the line played
+  isCutOffByLayer: boolean;
 
   // set once an answer's `answer_played` event has gone out
   isPlayedRaised: boolean;

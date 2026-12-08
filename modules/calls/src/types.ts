@@ -76,10 +76,12 @@ export type SpeechEvent =
       readonly kind: 'answer_played';
       readonly handOffID: string;
 
-      // from the answer's send to its first spoken words, or null when the layer spoke none of it
-      readonly firstAudioMs: number | null;
+      // from the answer's send to its first spoken words; an answer the layer spoke none of raises
+      // no event
+      readonly firstAudioMs: number;
 
-      // the layer stopped before the end of the answer while the user was not talking over it
+      // the provider itself reported that the answer stopped before its end, such as by refusing a
+      // part of it or ending the session while it played
       readonly isCutOffByLayer: boolean;
       readonly isInterruptedByYou: boolean;
     }

@@ -8,8 +8,8 @@ export const callTurnTimedCodec = defineRecordCodec(
     callID: z.string(),
     handOffID: z.string(),
 
-    // from the answer's send to its first spoken words, or null when the speech layer spoke none
-    firstAudioMs: z.number().nonnegative().nullable(),
+    // from the answer's send to its first spoken words
+    firstAudioMs: z.number().nonnegative(),
 
     // from the hand-off to the answer's send
     handOffWaitMs: z.number().nonnegative(),

@@ -492,9 +492,9 @@ test('it reports how an answer played once the speech layer goes quiet, with the
 
   ctx.emit({
     type: 'session.output_transcript.delta',
-    delta: 'You have a dentist at nine.',
+    delta: 'You have a dentist at nine and a call at eleven.',
     start_ms: 5000,
-    end_ms: 6500,
+    end_ms: 7500,
   });
 
   await waitForCondition(() => ctx.clock.countPending() > 1);
@@ -508,73 +508,11 @@ test('it reports how an answer played once the speech layer goes quiet, with the
       kind: 'answer_played',
       handOffID: 'item_a1',
       firstAudioMs: 800,
-      isCutOffByLayer: true,
+      isCutOffByLayer: false,
       isInterruptedByYou: false,
     },
   ]);
 });
-
-test.each([
-  { wordsAfterMs: 1500, firstAudioMs: 2300 },
-  { wordsAfterMs: 5100, firstAudioMs: 5900 },
-  { wordsAfterMs: 30_000, firstAudioMs: 30_800 },
-])(
-  'it keeps an answer whose first words arrive $wordsAfterMs ms after its acknowledgement, and times them',
-  async (row) => {
-    const ctx = await setupTest();
-    const session = await ctx.openSession();
-
-    await ctx.speech.answer(
-      session.opened.sessionID,
-      'item_a1',
-      'You have a dentist at nine.',
-      true,
-    );
-
-    await waitForCondition(() => ctx.clientEvents.length === 1);
-
-    ctx.clock.advance(800);
-
-    const appendedAtMs = ctx.clock.now();
-
-    ctx.emit({
-      type: 'session.commentary.appended',
-      client_event_id: 'answer_1.0',
-      start_ms: 5000,
-      end_ms: 5200,
-    });
-
-    await waitForCondition(() => ctx.clock.readNextDueMs() === appendedAtMs + 1000);
-
-    await runClockUntil(ctx.clock, () => ctx.clock.now() >= appendedAtMs + row.wordsAfterMs, {
-      maxMs: row.wordsAfterMs,
-      stepMs: 100,
-    });
-
-    ctx.emit({
-      type: 'session.output_transcript.delta',
-      delta: 'You have a dentist at nine.',
-      start_ms: 5000 + row.wordsAfterMs,
-      end_ms: 6500 + row.wordsAfterMs,
-    });
-
-    await waitForCondition(() => ctx.clock.readNextDueMs() === ctx.clock.now() + 1000);
-
-    ctx.clock.advance(1000);
-
-    await waitForCondition(() => session.events.length === 1);
-
-    expect(session.events).toStrictEqual([
-      {
-        kind: 'answer_played',
-        handOffID: 'item_a1',
-        firstAudioMs: row.firstAudioMs,
-        isCutOffByLayer: false,
-        isInterruptedByYou: false,
-      },
-    ]);
-  },
-);
 
 test('it reports how an answer played when the provider refuses its last part after the speech layer went quiet', async () => {
   const ctx = await setupTest();
@@ -617,191 +555,6 @@ test('it reports how an answer played when the provider refuses its last part af
       handOffID: 'item_a1',
       firstAudioMs: 0,
       isCutOffByLayer: true,
-      isInterruptedByYou: false,
-    },
-  ]);
-});
-
-test('it gives the transcript and the cut to the same answer when 2 acknowledged answers overlap', async () => {
-  const ctx = await setupTest();
-  const session = await ctx.openSession();
-
-  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
-
-  await ctx.speech.answer(
-    session.opened.sessionID,
-    'item_b1',
-    'Your sister called about Sunday lunch.',
-    true,
-  );
-
-  await waitForCondition(() => ctx.clientEvents.length === 2);
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_1.0',
-    start_ms: 5000,
-    end_ms: 5200,
-  });
-
-  ctx.emit({
-    type: 'session.output_transcript.delta',
-    delta: 'You have a dentist at nine.',
-    start_ms: 5000,
-    end_ms: 5500,
-  });
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_2.0',
-    start_ms: 5600,
-    end_ms: 5800,
-  });
-
-  ctx.emit({
-    type: 'session.output_transcript.delta',
-    delta: ' Your sister',
-    start_ms: 5600,
-    end_ms: 6000,
-  });
-
-  ctx.emit({
-    type: 'session.input_transcript.delta',
-    delta: ' Wait',
-    start_ms: 5800,
-    end_ms: 6000,
-  });
-
-  await waitForCondition(() => ctx.clock.countPending() > 2);
-
-  ctx.clock.advance(500);
-
-  await waitForCondition(() => session.events.some((event) => event.kind === 'cut'));
-
-  ctx.clock.advance(1000);
-
-  await waitForCondition(
-    () => session.events.filter((event) => event.kind === 'answer_played').length === 2,
-  );
-
-  expect(
-    session.events.filter((event) => event.kind === 'cut' || event.kind === 'answer_played'),
-  ).toStrictEqual([
-    { kind: 'cut', handOffID: 'item_b1', heardChars: 11 },
-    {
-      kind: 'answer_played',
-      handOffID: 'item_b1',
-      firstAudioMs: 0,
-      isCutOffByLayer: false,
-      isInterruptedByYou: true,
-    },
-    {
-      kind: 'answer_played',
-      handOffID: 'item_a1',
-      firstAudioMs: 0,
-      isCutOffByLayer: false,
-      isInterruptedByYou: false,
-    },
-  ]);
-});
-
-test('it cuts no earlier answer when the user keeps talking after the later of 2 overlapping answers is cut', async () => {
-  const ctx = await setupTest();
-  const session = await ctx.openSession();
-
-  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
-
-  await ctx.speech.answer(
-    session.opened.sessionID,
-    'item_b1',
-    'Your sister called about Sunday lunch.',
-    true,
-  );
-
-  await waitForCondition(() => ctx.clientEvents.length === 2);
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_1.0',
-    start_ms: 5000,
-    end_ms: 5200,
-  });
-
-  ctx.emit({
-    type: 'session.output_transcript.delta',
-    delta: 'You have a dentist at nine.',
-    start_ms: 5000,
-    end_ms: 5500,
-  });
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_2.0',
-    start_ms: 5600,
-    end_ms: 5800,
-  });
-
-  ctx.emit({
-    type: 'session.output_transcript.delta',
-    delta: ' Your sister',
-    start_ms: 5600,
-    end_ms: 6000,
-  });
-
-  ctx.emit({
-    type: 'session.input_transcript.delta',
-    delta: ' Wait',
-    start_ms: 5800,
-    end_ms: 6000,
-  });
-
-  await waitForCondition(() => ctx.clock.countPending() > 2);
-
-  ctx.clock.advance(500);
-
-  await waitForCondition(() => session.events.some((event) => event.kind === 'cut'));
-
-  const timersBefore = ctx.clock.delays.length;
-
-  ctx.emit({
-    type: 'session.input_transcript.delta',
-    delta: ' a moment',
-    start_ms: 6300,
-    end_ms: 6600,
-  });
-
-  ctx.emit({
-    type: 'session.output_transcript.delta',
-    delta: ' Sure.',
-    start_ms: 6700,
-    end_ms: 6900,
-  });
-
-  // the input's quiet timer and the output's quiet timer show that both slices arrived
-  await waitForCondition(() => ctx.clock.delays.length >= timersBefore + 2);
-
-  await runClockUntil(
-    ctx.clock,
-    () => session.events.filter((event) => event.kind === 'answer_played').length === 2,
-    { maxMs: 5000 },
-  );
-
-  expect(
-    session.events.filter((event) => event.kind !== 'heard' && event.kind !== 'spoke'),
-  ).toStrictEqual([
-    { kind: 'cut', handOffID: 'item_b1', heardChars: 11 },
-    {
-      kind: 'answer_played',
-      handOffID: 'item_b1',
-      firstAudioMs: 0,
-      isCutOffByLayer: false,
-      isInterruptedByYou: true,
-    },
-    {
-      kind: 'answer_played',
-      handOffID: 'item_a1',
-      firstAudioMs: 0,
-      isCutOffByLayer: false,
       isInterruptedByYou: false,
     },
   ]);
@@ -861,6 +614,52 @@ test('it raises a cut with the characters heard when the user talks over an answ
 
   expect(session.events.filter((event) => event.kind === 'cut')).toStrictEqual([
     { kind: 'cut', handOffID: 'item_a1', heardChars: 41 },
+  ]);
+});
+
+test('it reports an answer the user talked over as interrupted, once the speech layer goes quiet', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'You have a dentist',
+    start_ms: 5000,
+    end_ms: 6000,
+  });
+
+  ctx.emit({
+    type: 'session.input_transcript.delta',
+    delta: ' Wait',
+    start_ms: 6000,
+    end_ms: 6200,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 2);
+
+  ctx.clock.advance(1000);
+
+  await waitForCondition(() => session.events.some((event) => event.kind === 'answer_played'));
+
+  expect(session.events.filter((event) => event.kind === 'answer_played')).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 0,
+      isCutOffByLayer: false,
+      isInterruptedByYou: true,
+    },
   ]);
 });
 
@@ -1028,12 +827,10 @@ test('it counts the speech that arrives after the output goes quiet, inside the 
 
   await waitForCondition(() => ctx.clock.countPending() === 4);
 
-  // the quiet timer of the output goes off here, 100 ms before the settle wait ends
+  // the quiet timer of the output ends here, 100 ms before the settle wait does
   ctx.clock.advance(400);
 
   await waitForCondition(() => ctx.clock.countPending() === 3);
-
-  const wordsStarts = ctx.clock.delays.length;
 
   ctx.emit({
     type: 'session.output_transcript.delta',
@@ -1042,7 +839,7 @@ test('it counts the speech that arrives after the output goes quiet, inside the 
     end_ms: 6000,
   });
 
-  await waitForCondition(() => ctx.clock.delays.length > wordsStarts);
+  await waitForCondition(() => ctx.clock.countPending() === 4);
 
   ctx.clock.advance(100);
 
@@ -1101,7 +898,7 @@ test('it raises the small talk not yet raised when a close ends the session befo
   expect(session.events).toStrictEqual([{ kind: 'spoke', text: 'Bye for now.', heardChars: 12 }]);
 });
 
-test('it reports how an answer played when the session closes while the answer plays', async () => {
+test('it reports an answer as cut off by the speech layer when the provider closes the session while the answer plays', async () => {
   const ctx = await setupTest();
   const session = await ctx.openSession();
 
@@ -1118,9 +915,9 @@ test('it reports how an answer played when the session closes while the answer p
 
   ctx.emit({
     type: 'session.output_transcript.delta',
-    delta: 'You have a dentist at nine.',
+    delta: 'You have a dentist',
     start_ms: 5000,
-    end_ms: 6500,
+    end_ms: 6000,
   });
 
   ctx.emit({ type: 'session.closed', reason: 'expired' });
@@ -1132,7 +929,7 @@ test('it reports how an answer played when the session closes while the answer p
       kind: 'answer_played',
       handOffID: 'item_a1',
       firstAudioMs: 0,
-      isCutOffByLayer: false,
+      isCutOffByLayer: true,
       isInterruptedByYou: false,
     },
     { kind: 'dropped' },
@@ -1193,202 +990,6 @@ test('it raises the small talk not yet raised when the provider never confirms a
   await waitForCondition(() => session.events.length === 1);
 
   expect(session.events).toStrictEqual([{ kind: 'spoke', text: 'Bye for now.', heardChars: 12 }]);
-});
-
-test('it ends an answer that never got its first words once a later answer speaks', async () => {
-  const ctx = await setupTest();
-  const session = await ctx.openSession();
-
-  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
-
-  await ctx.speech.answer(
-    session.opened.sessionID,
-    'item_b1',
-    'Your sister called about Sunday lunch.',
-    true,
-  );
-
-  await waitForCondition(() => ctx.clientEvents.length === 2);
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_1.0',
-    start_ms: 5000,
-    end_ms: 5200,
-  });
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_2.0',
-    start_ms: 5600,
-    end_ms: 5800,
-  });
-
-  ctx.emit({
-    type: 'session.output_transcript.delta',
-    delta: 'Your sister called about Sunday lunch.',
-    start_ms: 5600,
-    end_ms: 7000,
-  });
-
-  await waitForCondition(() => ctx.clock.countPending() > 1);
-
-  ctx.clock.advance(1000);
-
-  await waitForCondition(() => session.events.length === 2);
-
-  expect(session.events).toStrictEqual([
-    {
-      kind: 'answer_played',
-      handOffID: 'item_a1',
-      firstAudioMs: null,
-      isCutOffByLayer: true,
-      isInterruptedByYou: false,
-    },
-    {
-      kind: 'answer_played',
-      handOffID: 'item_b1',
-      firstAudioMs: 0,
-      isCutOffByLayer: false,
-      isInterruptedByYou: false,
-    },
-  ]);
-});
-
-test('it ends an answer that never got its first words once the next delegation comes', async () => {
-  const ctx = await setupTest();
-  const session = await ctx.openSession();
-
-  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
-
-  await waitForCondition(() => ctx.clientEvents.length === 1);
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_1.0',
-    start_ms: 5000,
-    end_ms: 5200,
-  });
-
-  ctx.emit({ type: 'session.delegation.created', offset_ms: 9000, delegation: { id: 'item_a2' } });
-
-  await waitForCondition(() => session.events.length === 2);
-
-  expect(session.events).toStrictEqual([
-    {
-      kind: 'answer_played',
-      handOffID: 'item_a1',
-      firstAudioMs: null,
-      isCutOffByLayer: true,
-      isInterruptedByYou: false,
-    },
-    { kind: 'hand_off', handOffID: 'item_a2', request: '' },
-  ]);
-});
-
-test('it closes after a short wait for an acknowledged answer that never gets its first words', async () => {
-  const ctx = await setupTest();
-  const session = await ctx.openSession();
-
-  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
-
-  await waitForCondition(() => ctx.clientEvents.length === 1);
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_1.0',
-    start_ms: 5000,
-    end_ms: 5200,
-  });
-
-  await waitForCondition(() => ctx.clock.countPending() > 1);
-
-  const startedAtMs = ctx.clock.now();
-  const closing = ctx.speech.close(session.opened.sessionID);
-
-  await runClockUntil(ctx.clock, () => ctx.clientEvents.length === 2, { maxMs: 10_000 });
-
-  expect({ event: ctx.clientEvents[1], waitedMs: ctx.clock.now() - startedAtMs }).toStrictEqual({
-    event: { type: 'session.close' },
-    waitedMs: expect.toBeWithin(5000, 5300),
-  });
-
-  ctx.emit({ type: 'session.closed', reason: 'closed' });
-
-  await closing;
-});
-
-test('it ends an answer the user cut at the quiet, even when a later part of it is acknowledged after the cut', async () => {
-  const ctx = await setupTest();
-  const session = await ctx.openSession();
-
-  const sentence = `${'word '.repeat(60).trim()}. `;
-
-  await ctx.speech.answer(session.opened.sessionID, 'item_a1', sentence.repeat(2).trim(), true);
-
-  await waitForCondition(() => ctx.clientEvents.length === 2);
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_1.0',
-    start_ms: 5000,
-    end_ms: 5200,
-  });
-
-  ctx.emit({
-    type: 'session.output_transcript.delta',
-    delta: 'Word word word',
-    start_ms: 5000,
-    end_ms: 6000,
-  });
-
-  ctx.emit({
-    type: 'session.input_transcript.delta',
-    delta: ' Stop',
-    start_ms: 6200,
-    end_ms: 6400,
-  });
-
-  await waitForCondition(() => ctx.clock.countPending() > 2);
-
-  ctx.clock.advance(500);
-
-  await waitForCondition(() => session.events.some((event) => event.kind === 'cut'));
-
-  const timersBefore = ctx.clock.delays.length;
-
-  ctx.emit({
-    type: 'session.commentary.appended',
-    client_event_id: 'answer_1.1',
-    start_ms: 7000,
-    end_ms: 7200,
-  });
-
-  // the acknowledgement starts the output's quiet timer again
-  await waitForCondition(() => ctx.clock.delays.length > timersBefore);
-
-  ctx.clock.advance(1000);
-
-  await waitForCondition(() => session.events.some((event) => event.kind === 'answer_played'));
-
-  const closing = ctx.speech.close(session.opened.sessionID);
-
-  await waitForCondition(() => ctx.clientEvents.length === 3);
-
-  ctx.emit({ type: 'session.closed', reason: 'closed' });
-
-  await closing;
-
-  expect(session.events.filter((event) => event.kind !== 'heard')).toStrictEqual([
-    { kind: 'cut', handOffID: 'item_a1', heardChars: 14 },
-    {
-      kind: 'answer_played',
-      handOffID: 'item_a1',
-      firstAudioMs: 0,
-      isCutOffByLayer: false,
-      isInterruptedByYou: true,
-    },
-  ]);
 });
 
 test('it records no spoke line for the second part of an answer after a gap between the parts', async () => {

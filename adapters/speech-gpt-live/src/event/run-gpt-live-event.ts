@@ -5,7 +5,6 @@ import { raiseSpeechEvent } from '../session/raise-speech-event';
 import { sendGPTLiveEvent } from '../session/send-gpt-live-event';
 import { startQuietTimer } from '../session/start-quiet-timer';
 import type { GPTLiveOptions, GPTLiveSession, SpokenLine } from '../types';
-import { findSpeakingLine } from './find-speaking-line';
 import { flushHeardSlices } from './flush-heard-slices';
 import { flushTalkSlices } from './flush-talk-slices';
 import type { GPTLiveEvent } from './gpt-live-event-schema';
@@ -93,7 +92,13 @@ function runOutputSlice(options: GPTLiveOptions, session: GPTLiveSession, slice:
 
   // a line that a cut waits on still takes the speech that reaches the session late, even when the
   // quiet timer has ended the line meanwhile
-  const line = findSpeakingLine(session.lines, slice.startMs);
+  const line = session.lines.findLast(
+    (candidate) =>
+      (candidate.isPlaying || candidate.isCutting) &&
+      !candidate.isCut &&
+      candidate.startMs !== null &&
+      slice.startMs >= candidate.startMs,
+  );
 
   if (line === undefined) {
     session.talkSlices.push(slice);
@@ -101,38 +106,16 @@ function runOutputSlice(options: GPTLiveOptions, session: GPTLiveSession, slice:
     line.firstSpokenAtMs ??= session.lastOutputAtMs;
 
     line.spoken.push(slice);
-
-    // the speech layer has moved past an earlier line that never got its first words
-    endWordlessLines(session, slice.startMs);
   }
 
   startOutputQuietTimer(options, session);
 }
 
-// Ends each line that started before `beforeMs` on the session's timeline with no words yet.
-function endWordlessLines(session: GPTLiveSession, beforeMs: number): void {
-  for (const line of session.lines) {
-    if (isAwaitingFirstWords(line) && line.startMs !== null && line.startMs < beforeMs) {
-      line.isPlaying = false;
-    }
-  }
-}
-
-// A line the user cut never waits for words: the speech layer stops it.
-function isAwaitingFirstWords(line: SpokenLine): boolean {
-  return (
-    line.isPlaying && !line.isCutting && line.startMs !== null && line.firstSpokenAtMs === null
-  );
-}
-
-// A line is over once the speech layer has said nothing for a while, unless it waits on its cut or
-// on its first words: those can arrive much later, and must stay the line's own, never small talk.
+// A line is over once the speech layer has said nothing for a while.
 function startOutputQuietTimer(options: GPTLiveOptions, session: GPTLiveSession): void {
   startQuietTimer(options.clock, session.outputQuiet, quietMs, () => {
     for (const line of session.lines) {
-      if (!(line.isCutting && !line.isCut) && !isAwaitingFirstWords(line)) {
-        line.isPlaying = false;
-      }
+      line.isPlaying = false;
     }
 
     raiseAnswersPlayed(session);
@@ -143,10 +126,6 @@ function startOutputQuietTimer(options: GPTLiveOptions, session: GPTLiveSession)
 function runDelegation(session: GPTLiveSession, delegationID: string, offsetMs: number): void {
   flushTalkSlices(session);
   flushHeardSlices(session, offsetMs);
-
-  // the user asked for something new, so a line from before it with no words yet never gets them
-  endWordlessLines(session, offsetMs);
-  raiseAnswersPlayed(session);
 
   const request = joinSlices(session.requestSlices.filter((slice) => slice.startMs <= offsetMs));
 
@@ -183,7 +162,6 @@ function runAppended(
   }
 
   line.startMs ??= startMs;
-  line.appendedAtMs ??= options.clock.now();
 
   // each part starts the line playing again, after a gap between the parts
   line.isPlaying = true;
@@ -217,6 +195,10 @@ function runProviderError(
   // a commentary that the provider refused is never spoken, and a close no longer waits on it
   if (clientEventID !== undefined) {
     session.pendingEventIDs.delete(clientEventID);
+  }
+
+  if (line !== undefined) {
+    line.isCutOffByLayer = true;
   }
 
   if (line !== undefined && line.startMs === null) {
