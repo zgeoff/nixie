@@ -20,6 +20,9 @@ export interface BrowserLaunch {
   readonly display?: string;
   readonly downloadsPath?: string;
   readonly executablePath?: string;
+
+  // more Chromium switches, which a test uses to trust its own certificate
+  readonly extraArgs?: readonly string[];
 }
 
 // Starts Chromium on the profile in the home folder. Every connection goes to the checking proxy,
@@ -57,6 +60,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
       '--disable-features=WebRtcHideLocalIpsWithMdns,PasswordManagerOnboarding,AutofillServerCommunication',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       '--webrtc-ip-handling-policy=disable_non_proxied_udp',
+      ...(launch.extraArgs ?? []),
       ...(launch.isHeadless
         ? []
         : [`--window-size=${viewport.width},${viewport.height}`, '--window-position=0,0']),

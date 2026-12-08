@@ -88,9 +88,6 @@ const inspectSchema = z.strictObject({
   tab: z.string(),
   kind: z.enum(['password', 'card']),
 
-  // for a card look: the origins of the payment frames the card allows; empty for a password look
-  frameOrigins: stringListSchema,
-
   // true asks for the page dump of the tab beside the report
   isDump: z.boolean(),
 });
@@ -120,12 +117,9 @@ const fillRequestSchema = z.strictObject({
   expectURL: z.string(),
   fields: z.array(fillValueSchema),
 
-  // the origins of the payment frames that a card fill may type into, besides the page's own; empty
-  // for a fill that holds no card part
-  frameOrigins: stringListSchema,
-
-  // expectTotal is the total the approval bound, which the guest compares with the page's total
-  // just before the click; null clicks with no total check
+  // expectTotal is the total the call was prepared on, which the guest compares with the page's
+  // total just before the click of a card fill; null means the page showed none, so a total that
+  // appears by the click cancels it. A fill with no card part clicks with no total check.
   submit: z.strictObject({ element: z.string(), expectTotal: z.string().nullable() }),
 });
 

@@ -64,6 +64,9 @@ const browser = browserModule.makeBrowserHandler({
   timeZone: process.env['NIXIE_TIME_ZONE'] ?? 'UTC',
   deniedRanges: [],
   isHeadless: true,
+
+  // a journey serves its own checkout over HTTPS with a certificate of its own
+  extraArgs: ['--ignore-certificate-errors'],
   screen: { makeDriver: (state) => makeStubDriver(state.tabs), settleMs: 150 },
 });
 

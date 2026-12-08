@@ -178,12 +178,14 @@ async function setupTest(options: SetupOptions) {
     async (stdin, stdout) => {
       await runComputerGuest(
         { input: stdin, write: (bytes) => stdout.write(bytes) },
-        (request, askScan, askScanText) => {
+        (request, askScan, askScanText, askCardFramesPicked) => {
           requests.push(request);
 
           const lookup = answerLookup(request);
 
-          return lookup === null ? answer(request, askScan, askScanText) : Promise.resolve(lookup);
+          return lookup === null
+            ? answer(request, askScan, askScanText, askCardFramesPicked)
+            : Promise.resolve(lookup);
         },
         10_000_000,
       );

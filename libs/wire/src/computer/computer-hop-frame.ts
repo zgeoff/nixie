@@ -7,4 +7,15 @@ export interface ComputerContentHop {
   readonly text: string;
 }
 
-export type ComputerHopFrame = FetchHop | ComputerContentHop;
+// Guest to server, once per card fill, after the guest picks its fields and before it types. The
+// origins are those of the frames that hold a picked card field, the top frame's included. The
+// server answers with a pass, or with a refusal that cancels the fill.
+export interface CardFramesPicked {
+  readonly kind: 'card_frames_picked';
+
+  // the fill's ID
+  readonly fill: string;
+  readonly origins: readonly string[];
+}
+
+export type ComputerHopFrame = FetchHop | ComputerContentHop | CardFramesPicked;

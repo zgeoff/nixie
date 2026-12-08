@@ -10,7 +10,17 @@ export interface FillScanFacts {
 
   // a card's code that the fill types, which counts only in a request's query or body
   readonly codes?: readonly string[];
-  readonly origins: readonly string[];
+
+  // the origins that a password's form posts to, which a request may carry the fill's secrets to
+  readonly origins?: readonly string[];
+
+  // For a card: the fill's secrets may leave in a request that comes from the page or from a frame
+  // that holds a picked field. A request comes from the origin in its `Origin` header, or from the
+  // top frame when it has none and goes to the top frame's origin.
+  readonly sender?: {
+    readonly top: string;
+    readonly picked: () => readonly string[];
+  };
 
   // every secret of the vault, the entries other than this one included
   readonly guard: Pick<VaultGuard, 'probeSecretHeld'>;
@@ -28,12 +38,16 @@ export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
   const secretPattern = buildSecretPattern(facts.secrets);
   const codePattern = buildSecretPattern(codes);
 
-  const origins = new Set(facts.origins.map((origin) => URL.parse(origin)?.origin ?? ''));
+  const origins = new Set((facts.origins ?? []).map((origin) => URL.parse(origin)?.origin ?? ''));
 
   return {
     scan: scans.scan,
     scanText: async (text) => {
-      const isOwn = origins.has(pickRequestOrigin(text));
+      const isOwn =
+        facts.sender === undefined
+          ? origins.has(pickRequestOrigin(text))
+          : isSentFromPage(text, facts.sender);
+
       const checked = isOwn ? removeSecrets(text, pattern) : text;
 
       const verdict = await scans.scanText(checked);
@@ -70,6 +84,33 @@ function pickRequestOrigin(text: string): string {
   const headerHost = hostLine?.slice('host:'.length).trim();
 
   return headerHost === undefined ? '' : (URL.parse(`http://${headerHost}`)?.origin ?? '');
+}
+
+function isSentFromPage(text: string, sender: NonNullable<FillScanFacts['sender']>): boolean {
+  const top = URL.parse(sender.top)?.origin ?? '';
+  const sentFrom = pickOriginHeader(text);
+
+  if (sentFrom === null) {
+    return pickRequestOrigin(text) === top;
+  }
+
+  return [top, ...sender.picked()].some((origin) => (URL.parse(origin)?.origin ?? '') === sentFrom);
+}
+
+// The origin in the request's `Origin` header, or null when it has none. A header's name has any case.
+function pickOriginHeader(text: string): string | null {
+  const headerEnd = text.indexOf('\n\n');
+  const head = headerEnd === -1 ? text : text.slice(0, headerEnd);
+
+  for (const line of head.split('\n').slice(1)) {
+    const colon = line.indexOf(':');
+
+    if (colon !== -1 && line.slice(0, colon).trim().toLowerCase() === 'origin') {
+      return URL.parse(line.slice(colon + 1).trim())?.origin ?? line.slice(colon + 1).trim();
+    }
+  }
+
+  return null;
 }
 
 function removeSecrets(text: string, pattern: RegExp | null): string {

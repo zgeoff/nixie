@@ -162,6 +162,7 @@ test('it passes each scan to the server once the channel is open', async () => {
 
       return Promise.reject(new Error('holds a secret'));
     },
+    askCardFramesPicked: () => Promise.resolve(),
   });
 
   await channel.scan('https://example.org/');

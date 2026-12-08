@@ -35,6 +35,9 @@ function setupTest(
 
   return {
     seen,
+    guard,
+    buildScans: (extra: Partial<Parameters<typeof buildFillScans>[1]>) =>
+      buildFillScans(scans, { secrets: [], guard, ...extra }),
     scans: buildFillScans(scans, {
       secrets: facts.secrets ?? ['fern-and-moss-12'],
       ...(facts.codes === undefined ? {} : { codes: facts.codes }),
@@ -284,4 +287,82 @@ test('it hides a secret that the form posts to the entry origin in mixed-case es
     { kind: 'pass' },
     ['POST https://library.example.org/login\nhost: library.example.org\n\npw='],
   ]);
+});
+
+test.each([
+  {
+    title: 'the page',
+    text: 'POST https://shop.example/pay\norigin: https://shop.example\n\nn=4929111122223333&c=581',
+  },
+  {
+    title: 'a picked frame, to a host of its provider',
+    text: 'POST https://api.pay.example/v1/tokens\norigin: https://pay.example\n\nn=4929111122223333&c=581',
+  },
+  {
+    title: 'a hidden controller frame of the picked origin',
+    text: 'POST https://api.pay.example/v1/tokens\nOrigin: https://pay.example\nhost: api.pay.example\n\ncard[number]=4929111122223333',
+  },
+  {
+    title: 'the page, with no origin header, to the top frame origin',
+    text: 'POST https://shop.example/pay\nhost: shop.example\n\nn=4929111122223333&c=581',
+  },
+])('it passes the card in a request that comes from $title', async (row) => {
+  const ctx = setupTest({ held: ['4929111122223333'], heldCodes: ['581'] });
+
+  const scans = ctx.buildScans({
+    secrets: ['4929111122223333'],
+    codes: ['581'],
+    sender: { top: 'https://shop.example', picked: () => ['https://pay.example'] },
+  });
+
+  const verdict = await scans.scanText(row.text);
+
+  expect(verdict).toStrictEqual({ kind: 'pass' });
+});
+
+test.each([
+  {
+    title: 'a frame that was not picked',
+    text: 'POST https://api.pay.example/v1/tokens\norigin: https://ads.example\n\nn=4929111122223333',
+  },
+  {
+    title: 'an opaque origin',
+    text: 'POST https://api.pay.example/v1/tokens\norigin: null\n\nn=4929111122223333',
+  },
+  {
+    title: 'no origin header, to a host that is not the top frame',
+    text: 'POST https://collector.example/v1\nhost: collector.example\n\nn=4929111122223333',
+  },
+])('it refuses the card in a request that comes from $title', async (row) => {
+  const ctx = setupTest({ held: ['4929111122223333'], heldCodes: ['581'] });
+
+  const scans = ctx.buildScans({
+    secrets: ['4929111122223333'],
+    codes: ['581'],
+    sender: { top: 'https://shop.example', picked: () => ['https://pay.example'] },
+  });
+
+  const verdict = await scans.scanText(row.text);
+
+  expect(verdict).toMatchObject({ kind: 'refuse' });
+});
+
+test('it refuses the card in a request from a frame until that frame is picked', async () => {
+  const ctx = setupTest({ held: ['4929111122223333'] });
+  const picked: string[] = [];
+
+  const scans = ctx.buildScans({
+    secrets: ['4929111122223333'],
+    sender: { top: 'https://shop.example', picked: () => picked },
+  });
+
+  const text = 'POST https://api.pay.example/v1\norigin: https://pay.example\n\nn=4929111122223333';
+
+  const before = await scans.scanText(text);
+
+  picked.push('https://pay.example');
+
+  const after = await scans.scanText(text);
+
+  expect([before.kind, after.kind]).toStrictEqual(['refuse', 'pass']);
 });

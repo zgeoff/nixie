@@ -52,7 +52,7 @@ export type { SecretGuard } from '../../utils/secret-guard';
 export { noSecretGuard } from '../../utils/secret-guard';
 export { prepareTabRead } from '../../computer/prepare-tab-read';
 export { refuseTabGone } from '../../computer/refuse-tab-gone';
-export type { CallResult } from '../../computer/types';
+export type { CallResult, ScanVerdict } from '../../computer/types';
 export type { ComputerOutcome } from '../../computer/run-computer-call';
 
 export {

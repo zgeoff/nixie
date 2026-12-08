@@ -7,7 +7,14 @@ import type { FrameFields, RawField } from './pick-field-roles';
 export function readFrameFields(page: Page): Promise<readonly FrameFields[]> {
   const frames = page.frames();
 
-  return Promise.all(frames.map((frame, frameIndex) => readOneFrame(frame, frameIndex)));
+  return Promise.all(
+    frames.map((frame, frameIndex) => {
+      const parent = frame.parentFrame();
+      const parentIndex = parent === null ? null : frames.indexOf(parent);
+
+      return readOneFrame(frame, frameIndex, parentIndex);
+    }),
+  );
 }
 
 // The script that runs inside a frame and lists its controls. It reads each control's marks and
@@ -43,6 +50,8 @@ const readFieldsScript = `(() => {
       formKey: form ? forms.indexOf(form) : -1,
       isVisible: isVisible(el),
       isDisabled: el.disabled === true || el.readOnly === true,
+      isAriaHidden: el.closest('[aria-hidden="true"]') !== null,
+      tabIndex: el.tabIndex,
     };
   }));
 })()`;
@@ -60,11 +69,17 @@ const rawFieldSchema = z.object({
   formKey: z.number(),
   isVisible: z.boolean(),
   isDisabled: z.boolean(),
+  isAriaHidden: z.boolean(),
+  tabIndex: z.number(),
 });
 
 const fieldsSchema = z.array(rawFieldSchema);
 
-async function readOneFrame(frame: Frame, frameIndex: number): Promise<FrameFields> {
+async function readOneFrame(
+  frame: Frame,
+  frameIndex: number,
+  parentFrameIndex: number | null,
+): Promise<FrameFields> {
   const origin = toOrigin(frame.url());
 
   try {
@@ -72,9 +87,9 @@ async function readOneFrame(frame: Frame, frameIndex: number): Promise<FrameFiel
 
     const fields: readonly RawField[] = fieldsSchema.parse(JSON.parse(String(json)));
 
-    return { frameIndex, origin, fields };
+    return { frameIndex, origin, parentFrameIndex, fields };
   } catch {
-    return { frameIndex, origin, fields: [] };
+    return { frameIndex, origin, parentFrameIndex, fields: [] };
   }
 }
 
