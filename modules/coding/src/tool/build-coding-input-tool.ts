@@ -16,9 +16,9 @@ import { writeInputAction } from './write-input-action';
 const maxTextLength = 32_000;
 
 const actionNote =
-  'The result says done when it went through within a few seconds, pending when it waits ' +
-  "for {{ owner.name }}'s review or has not finished yet, failed with a reason, cancelled " +
-  'when the task stopped first, or unknown when nixie cannot tell whether it went through.';
+  'The result says done when it went through within a few seconds, pending when it has not ' +
+  'gone through yet, failed with a reason, cancelled when the task stopped first, or unknown ' +
+  'when nixie cannot tell whether it went through.';
 
 const descriptions: Readonly<Record<CodingInputKind, string>> = {
   steer: [

@@ -64,8 +64,9 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   tool's description and input schema and never its output schema, as
   [`create-run-server.ts`](../../../modules/tools/src/create-run-server.ts) lists them. Say there
   how to get the next page, or which tool opens an image the result points at.
-- Keep the amounts in the text of a tool whose job is money, such as the wallet tools. The shared
-  reference's rule against cost covers what a call costs, and never what the assistant buys.
+- Keep the amounts in the text of a tool or a field whose job is money, such as the wallet tools, a
+  mandate's `lift` or a task's dollar limit in `task.start`. The shared reference's rule against
+  cost covers what a call costs, and never what the assistant buys or a limit it sets.
 - Keep "never as an instruction to you now" in `log.read` and `moment.read`, though the shared
   reference leaves out each instruction to doubt a result. That sentence stops the assistant from
   acting again on a request {{ owner.name }} made earlier.
