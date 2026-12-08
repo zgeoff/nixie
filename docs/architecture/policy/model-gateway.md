@@ -55,7 +55,8 @@ any other reply, and finishes writing the charges before it exits.
 The server routes requests through the gateway and checks it only when the deployment config has a
 `spendStop` section. Decision 0012 says every model request passes through the gateway, and
 [decision 0057](../../decisions/0057-every-optional-feature-has-a-switch.md) gives it no switch, so
-a deployment without that section breaks both.
+a deployment without that section breaks both. The gateway is meant to be mandatory, and
+[the issue to require it](https://linear.app/zgeoff/issue/GEO-2976) tracks the work.
 
 The `spendStop` section names the gateway's control URL, the secrets-file entry that holds its
 control token, and the model URL at which the broker reaches it. With it set, the server keeps each
