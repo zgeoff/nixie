@@ -7,7 +7,7 @@ import { refuseHarnessless } from './refuse-harnessless';
 import { throwRefusal } from './throw-refusal';
 
 const argsSchema = z.strictObject({
-  count: z.int().nonnegative(),
+  count: z.int().nonnegative().optional(),
   to: z.string().min(1).optional(),
   subject: z.string().min(1).optional(),
   text: z.string().min(1).optional(),
@@ -20,11 +20,12 @@ interface GmailSentContext {
 }
 
 // The `gmail sent` command reads the mails that the fake Gmail took through its send call, and fails
-// with `check-failed` when their count, or the address of the only one, differs from the expected ones.
+// with `check-failed` when their count, or the address, subject, text or HTML part of the last one,
+// differs from the expected ones. With no --count, it checks only the last mail.
 export const gmailSentCommand = {
   path: ['gmail', 'sent'],
   summary:
-    'Check that the fake Gmail took --count sent mails, and that the only one went to --to, has the --subject and --text, and has an HTML part when --html is `with`, and none when it is `without`',
+    'Check that the last mail the fake Gmail sent went to --to, has the --subject and --text, and has an HTML part when --html is `with` and none when it is `without`, and, with --count, that it sent that many mails since the run started',
   effect: 'read',
   args: argsSchema,
   data: controlRoutes.gmailSent.output,

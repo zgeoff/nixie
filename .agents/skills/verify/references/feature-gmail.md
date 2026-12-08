@@ -37,20 +37,23 @@ bun verify action script-reply --text 'The reply is sent.'
 bun verify browser goto /proposals
 ```
 
-Expand the entry by its ref, press "Edit", change the text, press "Send reply", and read what the
-fake Gmail got:
+Expand the entry by its ref, press "Edit", change the text, press "Send reply", and read the last
+mail the fake Gmail sent:
 
 ```wringer
 bun verify browser type --role textbox --name 'Text' --value 'Thanks, I read the sheet and it is fine.'
 bun verify browser click --role button --name 'Send reply'
-bun verify gmail sent --count 1 --to reports@example.org --subject 'Re: Q3 numbers' --text 'Thanks, I read the sheet and it is fine.' --html without
+bun verify gmail sent --to reports@example.org --subject 'Re: Q3 numbers' --text 'Thanks, I read the sheet and it is fine.' --html without
 ```
 
-For a wake, queue `--gmail-watch '{"from":"@library.example.org"}'` and send a message, approve the
-routine proposal with "Approve all routine", then deliver a mail and move the clock to the next
-poll:
+For a wake, queue `--gmail-watch '{"from":"@library.example.org"}'` and send a message. Queue the
+reply for the turn that the approval starts, and approve the routine proposal with "Approve all
+routine". Then queue the reply for the wake, deliver a mail and move the clock to the next poll:
 
 ```wringer
+bun verify action script-reply --text 'Thanks, I have your answer.'
+bun verify browser goto /proposals
+bun verify browser click --role button --name 'Approve all routine'
 bun verify action script-reply --text 'I saw the library mail.'
 bun verify action deliver-gmail --from hello@library.example.org --subject 'Your sign-in code'
 bun verify action advance-clock --minutes 3
@@ -63,4 +66,5 @@ bun verify model received --text 'Your sign-in code'
   connection, so the first poll sets its cursor, and again after each delivery.
 - A sent reply sets a wake rule on its own thread, so `wake_rules` holds a row with a `thread` match
   beside the one you set.
-- `gmail sent` and `gmail requests` count from the start of the run.
+- `gmail sent` lists every mail since the run started, and checks the flags against the last one.
+- Queue a reply before each approval: the approval starts a turn, which takes the next queued reply.

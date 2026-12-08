@@ -131,7 +131,8 @@ command runs on the registry's first target.
 
 <!-- repo: targets -->
 
-Push your edits to get them onto `preview`. They never reach `prod`.
+Push a fix to reach `preview`, and run `attach` again where a step says `up --restart`. A push never
+reaches `prod`.
 
 | Target    | Start with                                                  | Access     | Notes                                                               |
 | --------- | ----------------------------------------------------------- | ---------- | ------------------------------------------------------------------- |
@@ -139,9 +140,8 @@ Push your edits to get them onto `preview`. They never reach `prod`.
 | `preview` | `bun verify use --target preview`, then `bun verify attach` | read-write | The PR's preview, real model; [setup](references/preview-setup.md). |
 | `prod`    | `bun verify use --target prod`, then `bun verify attach`    | read-only  | [The prod check](references/prod-check.md).                         |
 
-When a map names a start variable, such as `NIXIE_VERIFY_MAIL=1`, run `up --restart` with it set.
-Several combine on one `up`. A `NIXIE_VERIFY_NO_` variable turns a feature off until the next
-`up --restart`.
+On `local`, run `up --restart` with each start variable a map names, such as `NIXIE_VERIFY_MAIL=1`.
+A `NIXIE_VERIFY_NO_` variable turns a feature off until the next `up --restart`.
 
 <!-- /repo -->
 
@@ -158,11 +158,11 @@ with `bun verify <group> --help`. A read-only target refuses each `[write]` comm
 
 <!-- repo: commands -->
 
-- Run `bun verify sign-in` before you open a page. It signs the browser in as the device
-  `hallway tablet`. Add `--reset` to start from a browser with no cookies, storage or tabs.
-- On `local`, queue the scripted model's reply with an action, such as `action script-reply`, before
-  you send the message it answers. Every turn takes the next reply from one queue, so a leftover
-  reply answers the next turn: run `up --restart` when that happens.
+- Run `bun verify sign-in` before you open a page, to sign the browser in as `hallway tablet`.
+  `--reset` first clears its cookies, storage and tabs.
+- On `local`, queue the scripted model's reply, such as with `action script-reply`, before the
+  message or approval that starts its turn. Turns take replies from one queue: when a leftover reply
+  answers the wrong turn, run `up --restart`.
 - Before `bun verify publish`, read [Publish the report](references/publish.md).
 
 <!-- /repo -->
@@ -172,9 +172,9 @@ with `bun verify <group> --help`. A read-only target refuses each `[write]` comm
 <!-- repo: registry -->
 
 The registry, [`create-verify-registry.ts`](../../../verify/src/verify/create-verify-registry.ts),
-declares the targets, actions, commands and doctor checks. Each feature's name, summary and area sit
-in [`verify-features.ts`](../../../verify/src/verify/verify-features.ts) beside it. The `checks` job
-of CI runs `bun verify lint` on each PR.
+declares the targets, actions, commands and doctor checks, and
+[`verify-features.ts`](../../../verify/src/verify/verify-features.ts) beside it holds each feature's
+name, summary and area. The `checks` job of CI runs `bun verify lint` on each PR.
 
 <!-- /repo -->
 

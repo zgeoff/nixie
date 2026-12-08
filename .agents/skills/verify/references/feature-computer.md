@@ -3,8 +3,8 @@
 The assistant has a computer of its own: a shell, a browser and a desktop in the computer sandbox.
 The model writes and reads files in the shell, opens and drives pages in the browser, takes
 screenshots and clicks the screen. A call that only reads runs at once, and a screen act that sends
-to a site waits for the user's approval. The computer page shows the desktop live, and the user can
-take it over and hand it back.
+to a site waits for the user's approval, unless the places directory trusts the site to act. The
+computer page shows the desktop live, and the user can take it over and hand it back.
 
 ## Sub-features
 

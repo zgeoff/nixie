@@ -6,7 +6,9 @@ type Write = Readonly<
 > & { readonly guests: readonly string[] };
 
 interface ExpectedWrites {
-  readonly count: number;
+  // every write since the run started; checked only when given, because an earlier check in the
+  // same run leaves its writes
+  readonly count?: number | undefined;
 
   // the `sendUpdates` that the last write asked Google for; checked when any write is expected
   readonly sendUpdates?: string | undefined;
@@ -21,14 +23,16 @@ export function pickCalendarWrittenRefusal(
   writes: readonly Write[],
   expected: ExpectedWrites,
 ): string | null {
-  if (writes.length !== expected.count) {
+  if (expected.count !== undefined && writes.length !== expected.count) {
     return `the fake Calendar took ${writes.length} event writes, not ${expected.count}`;
   }
 
   const last = writes.at(-1);
 
   if (last === undefined) {
-    return null;
+    return expected.sendUpdates === undefined && expected.guest === undefined
+      ? null
+      : 'the fake Calendar took no event write';
   }
 
   if (expected.sendUpdates !== undefined && last.sendUpdates !== expected.sendUpdates) {

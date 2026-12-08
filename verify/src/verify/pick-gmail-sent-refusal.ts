@@ -4,12 +4,14 @@ import type { controlRoutes } from './harness/control-routes';
 type SentMail = z.output<typeof controlRoutes.gmailSent.output>['sent'][number];
 
 interface ExpectedSent {
-  readonly count: number;
+  // every mail sent since the run started; checked only when given, because an earlier check in the
+  // same run leaves its mails
+  readonly count?: number | undefined;
 
-  // the To header that the one mail carries; checked only when exactly one mail is expected
+  // the To header that the last mail carries
   readonly to?: string | undefined;
 
-  // the Subject and the plain text that the one mail carries, and whether it holds an HTML part
+  // the Subject and the plain text that the last mail carries, and whether it holds an HTML part
   readonly subject?: string | undefined;
   readonly text?: string | undefined;
   readonly hasHTML?: boolean | undefined;
@@ -21,26 +23,34 @@ export function pickGmailSentRefusal(
   sent: readonly SentMail[],
   expected: ExpectedSent,
 ): string | null {
-  if (sent.length !== expected.count) {
+  if (expected.count !== undefined && sent.length !== expected.count) {
     return `the fake Gmail took ${sent.length} sent mails, not ${expected.count}`;
   }
 
-  const [only] = sent;
+  const last = sent.at(-1);
 
-  if (expected.to !== undefined && only?.to.toLowerCase() !== expected.to.toLowerCase()) {
-    return `the sent mail went to ${only?.to ?? 'no one'}, not ${expected.to}`;
+  const expectsMail = [expected.to, expected.subject, expected.text, expected.hasHTML].some(
+    (field) => field !== undefined,
+  );
+
+  if (last === undefined) {
+    return expectsMail ? 'the fake Gmail sent no mail' : null;
   }
 
-  if (expected.subject !== undefined && only?.subject !== expected.subject) {
-    return `the sent mail has the subject ${only?.subject ?? ''}, not ${expected.subject}`;
+  if (expected.to !== undefined && last.to.toLowerCase() !== expected.to.toLowerCase()) {
+    return `the sent mail went to ${last.to}, not ${expected.to}`;
   }
 
-  if (expected.text !== undefined && only?.text !== expected.text) {
-    return `the sent mail has the text ${only?.text ?? ''}, not ${expected.text}`;
+  if (expected.subject !== undefined && last.subject !== expected.subject) {
+    return `the sent mail has the subject ${last.subject}, not ${expected.subject}`;
   }
 
-  if (expected.hasHTML !== undefined && only?.hasHTML !== expected.hasHTML) {
-    return `the sent mail ${only?.hasHTML === true ? 'has' : 'has no'} HTML part, not the other way`;
+  if (expected.text !== undefined && last.text !== expected.text) {
+    return `the sent mail has the text ${last.text}, not ${expected.text}`;
+  }
+
+  if (expected.hasHTML !== undefined && last.hasHTML !== expected.hasHTML) {
+    return `the sent mail ${last.hasHTML ? 'has' : 'has no'} HTML part, not the other way`;
   }
 
   return null;

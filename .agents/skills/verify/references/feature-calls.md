@@ -44,10 +44,11 @@ bun verify action call-step --step show
 bun verify browser click --role link --name 'Device view'
 ```
 
-Each step returns what the speech layer said in `data.speech`. Hang up on the page, and read how the
-call ended:
+Each step returns what the speech layer said in `data.speech`. Queue the reply of the call's closing
+turn, hang up on the page, and read how the call ended:
 
 ```wringer
+bun verify action script-reply --text 'The call is over.'
 bun verify browser click --role link --name 'Back to the call'
 bun verify browser click --role button --name 'Hang up'
 bun verify db query "select kind, payload from records where kind like 'call.%' order by sequence"
@@ -60,9 +61,10 @@ For a hand-off with a holding line, play a call that the speech layer starts: `c
 
 - The browser call's steps act on the first call of the run. Drive a browser call before any
   `--step start`, or start a new run.
-- Replies stay queued after a browser call: a hang-up starts the call's closing turn and the
-  conversation's turn on its report, and a later turn takes what is left. Start a new run before a
-  check that queues replies.
+- `--step prepare` queues replies for the conversation's turns alone. Queue the closing turn's reply
+  with `action script-reply` before you press "Hang up", or the closing turn waits for one.
+- Replies stay queued after a browser call, and a later turn takes what is left. Start a new run
+  before a check that queues replies.
 - `data.speech` lists every utterance of the call so far, not only the step's own.
 - The speech of the `show` step can take a few seconds: read it with `--step read` before you judge
   the device view.

@@ -25,24 +25,25 @@ guests asks Google to email no one.
 ## How to drive it
 
 Connect the fake Google account first. Queue a reply that invites a guest, send a message as the
-`chat` map says, and read that nothing reached Google yet:
+`chat` map says, and read the writes the fake Calendar holds, in `data.writes`:
 
 ```wringer
 bun verify action script-reply --text 'The invitation waits for your approval.' --calendar-invite '{"title":"Lunch with Lee","start":"2026-12-02T12:00:00+11:00","end":"2026-12-02T13:00:00+11:00","guest":"lee@example.org"}'
 bun verify proposals --tool calendar.create_event_with_guests --waiting pending
-bun verify calendar written --count 0
+bun verify calendar written
 ```
 
 Queue the turn after the approval, expand the entry by its ref on `/proposals`, press "Send
-invitations", and read the write:
+invitations", and read that one more write came, with the emails and the guest:
 
 ```wringer
 bun verify action script-reply --text 'The invitation is sent.'
 bun verify browser click --role button --name 'Send invitations'
-bun verify calendar written --count 1 --send-updates all --guest lee@example.org
+bun verify calendar written --send-updates all --guest lee@example.org
 ```
 
 ## Gotchas
 
 - The card shows the time in the deployment's time zone, which the test build sets to Sydney.
-- `calendar written` counts every write since the run started.
+- `calendar written` lists every write since the run started, and checks the flags against the last
+  one. Compare `data.writes` before and after the approval.

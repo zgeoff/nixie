@@ -39,11 +39,15 @@ bun verify browser goto /settings/connections
 bun verify browser snapshot --until-text 'This feature is off in this nixie'
 ```
 
-Visit the other pages in the list above the same way.
+Visit the other pages in the list above the same way. Then read the tools that nixie offered the
+model at its last start, and look for the tools of each feature you turned off:
+
+```wringer
+bun verify db query "select json_extract(payload, '$.given.tools') as tools from records where kind = 'server.started' order by sequence desc limit 1"
+```
 
 ## Gotchas
 
-- `bun verify` can't read what `nixie.read` reports or which tools the model has. Say so in
-  `--not-reached` of `done`. The repo's e2e suites for each feature switched off cover them.
+- `bun verify` can't read what `nixie.read` reports: say so in `--not-reached` of `done`.
 - Start the next run without the `NO_*` variables, because each one stays until the next
   `up --restart`.

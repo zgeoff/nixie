@@ -94,3 +94,33 @@ test.each([
     ),
   ).toBe(row.message);
 });
+
+test('#pickGmailSentRefusal judges only the last mail when no count is given', () => {
+  expect(
+    pickGmailSentRefusal(
+      [
+        {
+          to: 'sam@example.org',
+          messageID: '<a@example.test>',
+          subject: 'Re: Swim',
+          text: 'See you.',
+          hasHTML: true,
+        },
+        {
+          to: 'reports@example.org',
+          messageID: '<b@example.test>',
+          subject: 'Re: Q3',
+          text: 'Hi.',
+          hasHTML: false,
+        },
+      ],
+      { to: 'reports@example.org', subject: 'Re: Q3', text: 'Hi.', hasHTML: false },
+    ),
+  ).toBeNull();
+});
+
+test('#pickGmailSentRefusal refuses an expected mail when the fake Gmail sent none', () => {
+  expect(pickGmailSentRefusal([], { to: 'reports@example.org' })).toBe(
+    'the fake Gmail sent no mail',
+  );
+});

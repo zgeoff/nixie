@@ -52,8 +52,9 @@ The browser shows the device: read it with `browser snapshot` after each step.
 
 ## Gotchas
 
-- Each step acts on the first device enrolled with a code. Drive the steps in the order `--help`
-  gives, in one run, because each step expects the layout the step before left.
+- Each step acts on the first device enrolled with a code, and expects the layout the step before
+  left. Drive them in one run, in this order: `set`, `update`, `save`, `change`, `restore`,
+  `preview`, `page`, `message`, `install`, `approve-install`, `package` and `approve`.
 - The `set` step's first region lasts 1 minute. Move the clock with
   `action advance-clock --minutes 2` to see it go.
 - The approve steps answer as the user would, because the approvals page refuses a device session.

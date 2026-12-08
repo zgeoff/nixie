@@ -7,7 +7,7 @@ import { refuseHarnessless } from './refuse-harnessless';
 import { throwRefusal } from './throw-refusal';
 
 const argsSchema = z.strictObject({
-  count: z.int().nonnegative(),
+  count: z.int().nonnegative().optional(),
   sendUpdates: z.enum(['all', 'none']).optional(),
   guest: z.string().min(1).optional(),
 });
@@ -19,11 +19,11 @@ interface CalendarWrittenContext {
 
 // The `calendar written` command reads the event writes that the fake Calendar took, and fails with
 // `check-failed` when their count, the emails the last one asked for, or the guest it holds differ
-// from the expected ones.
+// from the expected ones. With no --count, it checks only the last write.
 export const calendarWrittenCommand = {
   path: ['calendar', 'written'],
   summary:
-    'Check that the fake Calendar took --count event writes, that the last asked for --send-updates, and that its event has the guest --guest',
+    'Check that the last event write the fake Calendar took asked for --send-updates and has the guest --guest, and, with --count, that it took that many writes since the run started',
   effect: 'read',
   args: argsSchema,
   data: controlRoutes.calendarWrites.output,

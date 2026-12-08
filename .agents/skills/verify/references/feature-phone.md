@@ -2,7 +2,7 @@
 
 The assistant has a phone number of its own. A text wakes the conversation only when a wake rule
 that the model set matches its sender, and the model then reads it with its phone tools. A text the
-model sends waits for the user's approval, as a send to a number.
+model sends waits for the user's approval, unless an "Always allow" rule covers that number.
 
 ## Sub-features
 
@@ -10,7 +10,9 @@ model sends waits for the user's approval, as a send to a number.
   window.
 - no-wake: a text from a number that no rule names is stored and wakes nothing.
 - wake: a matching text starts a turn, and the model reads it as outside content.
-- send: `phone.send` waits on the approvals page as "Run phone.send to <number> (send).".
+- send: `phone.send` waits on the approvals page as "Run phone.send to <number> (send).". "Always
+  allow" on the card lets later sends to that number run without a card, and a send to another
+  number still waits.
 
 ## How a user reaches it
 

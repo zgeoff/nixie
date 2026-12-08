@@ -39,3 +39,21 @@ test.each([
     }),
   ).toBe(row.expected);
 });
+
+test('#pickCalendarWrittenRefusal judges only the last write when no count is given', () => {
+  expect(
+    pickCalendarWrittenRefusal(
+      [
+        { method: 'POST', sendUpdates: 'none', title: 'Swim', guests: [] },
+        { method: 'POST', sendUpdates: 'all', title: 'Lunch', guests: ['lee@example.org'] },
+      ],
+      { sendUpdates: 'all', guest: 'lee@example.org' },
+    ),
+  ).toBeNull();
+});
+
+test('#pickCalendarWrittenRefusal refuses an expected write when the fake Calendar took none', () => {
+  expect(pickCalendarWrittenRefusal([], { sendUpdates: 'all' })).toBe(
+    'the fake Calendar took no event write',
+  );
+});
