@@ -137,9 +137,7 @@ unless the list already has it: the selector takes only the entry names of the s
 refuses to start on a name it does not know, and a list that names only `atc_token` would scan
 nothing once the name is gone. The `connector_credentials` name scans every value of that group, so
 the moved token stays in the scan. A feature that is off starts none of its parts, needs none of its
-images and offers none of its tools or pages. The code still breaks the rules below in a few places.
-Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
-[the ports doc](../ports.md).
+images and offers none of its tools or pages.
 
 - The sandbox host, the conversation, tasks, memory and the notebook, web fetch, policy, the model
   gateway and the event log are core and have no switch.

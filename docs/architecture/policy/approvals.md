@@ -153,7 +153,10 @@ asking task, which is the last step. The host builds it from the asking task and
 which names the thread that started each task. The walk stops at a conversation, at a task that
 nothing started, at an ID with no row, and on an ID it has already seen.
 
-Each step has a `kind`, an `id` and a `name`, and never a UUID:
+Each step has a `kind`, a `label`, an `id` and a `name`, and never a UUID. The card shows the
+`label` before the step's `id`. The host gives a `message` step the label `Message` and a `task`
+step the label `Task`. A feature that adds a step gives that step its kind and its label, so the
+contract names no feature:
 
 - A `message` step is the conversation, so the chain starts at the thread that the user's messages
   reach. Its `id` is `conversation`. Its `name` is the cause that woke the conversation step that
@@ -171,8 +174,9 @@ Each step has a `kind`, an `id` and a `name`, and never a UUID:
   task that nothing started, such as a definition's task that a trigger woke, has no conversation
   step. When outside content woke the step of that task that asked, its chain starts with a
   `message` step whose `id` is `outside-content` and whose name is `Outside content`.
-- A `coding` step is a task that binds a coding session. Its `id` is the session's short ID, which
-  the read gives to a session that no listing has named yet.
+- A `coding` step is a task that binds a coding session, and the coding feature adds it with the
+  label `Coding session`. Its `id` is the session's short ID, which the read gives to a session that
+  no listing has named yet.
 - A `task` step is any other task. Its `id` is the task ID, which is a short ID for a started task.
 
 A step's `name` is its entry in the task directory, or else the name its `task.created` record

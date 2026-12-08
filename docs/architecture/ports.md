@@ -98,16 +98,9 @@ The code breaks a rule in these places. New code follows the rules.
 The wire lib's `harnessIDs` is a second list of the models module's `harnesses`, which rule 10
 allows: a test in the models module fails when the two lists differ.
 
-Each row of this table is a place where a core module names a feature ID or an outside service, or
-depends on a feature module. In the middle column, a name in code font is a feature ID or an outside
-service that the place names, and a module's name in plain words is a feature module that the place
-imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`, which
-`chex.config.ts` passes to `chex name-leaks`. Remove a row and its entries together when the row's
-work item lands.
-
-| Place           | Names or depends on | Work item                                            |
-| --------------- | ------------------- | ---------------------------------------------------- |
-| `libs/contract` | `coding`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+No core module names a feature ID or an outside service, or depends on a feature module.
+`apps/server/src/leak/leak-exceptions.ts`, which `chex.config.ts` passes to `chex name-leaks`, lists
+only a feature's own paths in a core package and the words that match a feature's name by chance.
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
