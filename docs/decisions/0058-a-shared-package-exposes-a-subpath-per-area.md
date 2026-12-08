@@ -1,6 +1,7 @@
 # 0058: A shared package exposes a subpath per area
 
 - Date: 2026-11-28
+- Updated: 2026-12-08
 - Status: decided
 
 ## Decision
@@ -29,7 +30,13 @@ The [code layout](../architecture/code-layout.md#packages) holds the current rul
 
 ## Consequences
 
-- A feature that needs one area of a package reaches that area's files, and the files the area
+- An importer that needs one area of a package reaches that area's files, and the files the area
   imports, and no more.
 - A change that adds an export picks the area it belongs to, and adds an entry file only for a new
   area.
+
+## Changes
+
+- 2026-12-08: verify no longer maps each feature to the files it imports, so a narrow import no
+  longer narrows which features a change flags. The decision stands on the reviewer's view of each
+  package's boundary.
