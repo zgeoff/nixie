@@ -1,10 +1,10 @@
 # Spike: pi-durable with a file of its own, copied into the event log
 
-This spike runs `@earendil-works/pi-durable` in a guest process, with the library's store in a
-SQLite file of its own on the host, and copies each entry into nixie's event log as a record. The
-[thin-loop spike](../thin-loop-on-the-log/README.md) runs the same kill points on the other design,
-the [study](https://github.com/zgeoff/nixie/pull/1864) sets out both, and
-[GEO-2967](https://linear.app/zgeoff/issue/GEO-2967) holds this one's open questions.
+In this spike, `@earendil-works/pi-durable` runs in a guest process, with the library's store in a
+SQLite file of its own on the host. The host copies each entry into nixie's event log as a record.
+The [thin-loop spike](../thin-loop-on-the-log/README.md) runs the same kill points on the other
+design. Compare the 2 designs in the [study](https://github.com/zgeoff/nixie/pull/1864), and find
+this spike's open questions in [GEO-2967](https://linear.app/zgeoff/issue/GEO-2967).
 
 ## Question
 
@@ -37,8 +37,8 @@ new guest process read the prompt cache, and does a ChatGPT plan login work thro
   and on the ChatGPT plan. The plan login worked behind a stand-in token after 4 changes between the
   provider's request and the model gateway.
 
-The [results](results.md) hold every table, and
-[answers for the design](results.md#answers-for-the-design) give each question with its evidence.
+Find every table in the [results](results.md), and each question with its evidence in
+[answers for the design](results.md#answers-for-the-design).
 
 ## Run it
 

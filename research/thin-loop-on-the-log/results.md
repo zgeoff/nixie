@@ -1,6 +1,6 @@
 # Results: a thin model loop on the event log
 
-This report holds every table of the spike. Each claim carries a tag:
+Each claim carries a tag:
 
 - [measured] means this spike ran it and read the output.
 - [code] means a reader read it in source and nothing here ran it.
@@ -20,8 +20,8 @@ This report holds every table of the spike. Each claim carries a tag:
 
 The host owns the transcript, the tools and every decision. The guest holds one model loop and no
 storage. At the start of each guest process the host builds the whole model input from records and
-sends it. The guest tells the host each thing that happens and waits for the host's answer before it
-goes on:
+sends it. The guest sends the host a frame for each thing that happens, and waits for the host's
+answer before it goes on:
 
 | Frame from the guest | What the host stores before it answers                                      |
 | -------------------- | --------------------------------------------------------------------------- |
@@ -31,9 +31,9 @@ goes on:
 | `turn_end`           | a `step_commit` record with the step's number and the last record it read   |
 | `steering`           | a `user` record for each message that arrived since the last step, in order |
 
-A step is one model call and its tool calls. After any death, of the guest or of the host, the host
-reads the records and does one of 5 things: commits a step whose outcomes are all stored, settles an
-open tool round, marks an unanswered request as interrupted, fails the turn, or starts a guest
+A step is one model call and its tool calls. After the guest or the host dies, the host reads the
+records, then commits a step whose outcomes are all stored, settles an open tool round, marks an
+unanswered request as interrupted, fails the turn, or starts a guest
 ([`pickTurnState`](build-input.ts)).
 
 The scenario is one turn: a user message asks a question, the model calls `lookup_a`, `lookup_b` and
@@ -48,7 +48,7 @@ except in K11. `K0` is the turn with no kill. Every row ran on the scripted mode
 package. [measured] The [pi-durable spike](../pi-durable-own-file/results.md#kill-points) has the
 same rows and the same columns.
 
-Both spikes place these kills on the state the name gives, never on a length of time:
+In both spikes, each of these kills waits for the state its name gives, never for a length of time:
 
 - K2 and K11 kill once the scripted model has sent the third text piece of the first answer, and
   before any partial answer is stored.
@@ -58,7 +58,7 @@ Both spikes place these kills on the state the name gives, never on a length of 
   running. "1 of 3 stored" means that state.
 - K10 kills while a failed request's retry time is still ahead.
 
-Both spikes define these columns the same way:
+These columns mean the same in both spikes:
 
 - **Requests repeated** counts each request sent for an answer that an earlier request had already
   asked for.
@@ -123,7 +123,7 @@ Read the rows this way:
 - **A model request cut before its answer is committed is sent again in full**, in K2 and K4 alike.
   The cut request cost 422 input tokens and 5 output tokens in K2. In K4 the provider had finished
   the answer, the client had seen all of its text, and the cut request cost 422 and 25. [measured]
-- **The log knows which request has no usage.** Each request writes `request_started` before it
+- **The log records which request has no usage.** Each request writes `request_started` before it
   leaves, and recovery writes `request_interrupted` beside it. The tokens of that request are paid
   and not recorded. [measured]
 - **A client sees a reset for each request that was cut or refused**, with no text before it in K1
@@ -139,8 +139,8 @@ Read the rows this way:
   full. The scripted rows passed no session ID, so the provider package sent no continuation.
   [measured]
 
-2 invariants held on every request of all 39 scripted rows: no request carried a tool call without
-its result, and the text "No result provided" appeared in none. [measured]
+In all 39 scripted rows, no request carried a tool call without its result, and the text "No result
+provided" appeared in no request. [measured]
 
 ## 2. The commits inside a step, and the step commit
 
@@ -199,10 +199,10 @@ spike's key is a fixture in its source. [measured]
 | 5 records                                                                                                                     | 5 different IDs                             |
 | A block whose text holds 19 closing markers: each earlier block's ID, each record number, and 2 unkeyed hashes of each number | the block's own closing marker appears once |
 
-The check shows that none of the 19 markers it tried closed the block. Text written before a block
-cannot work out the block's ID without the key, and the IDs of earlier blocks tell a reader nothing
-about a later one. [code] That holds only while the key is secret, which is a condition on a design
-and nothing this spike measured: keep the key on the host, out of every prompt and every tool.
+None of the 19 markers that the check tried closed the block. Without the key, nobody who writes
+text before a block can work out the block's ID, and the IDs of earlier blocks give no clue to a
+later one. [code] That holds only while the key stays secret, which this spike did not measure. A
+design must keep the key on the host, out of every prompt and every tool.
 
 ## 4. The spike's own loop
 
@@ -219,8 +219,8 @@ about 60 lines over the provider package. It speaks the same frames. [measured]
 | K9                           | host    | 1/1/1/1   | 3        | 0        | resumed, nothing repeated                                     |
 | interrupting message         | nothing | 1/1/1/1   | 4        | 1        | the cut answer dropped, the new message answered              |
 
-The own loop ran these 7 rows and no others, and each came out as the same row on the loop package.
-The loop package did not get in the way of a row. It did these things that a design has to know:
+The spike's own loop ran these 7 rows and no others, and each came out as the same row on the loop
+package. The loop package did not get in the way of a row. Allow for these things that it does:
 
 - It adds a system message that declares the tools when the transcript's declared tools differ from
   the tools the guest passes, and stamps it with the wall clock. The summary request got one until
@@ -260,9 +260,9 @@ would not. The 10 scripted model calls left for the server about 40 ms apart, wr
 
 ## 7. Messages that arrive mid-turn
 
-The host stores a message that arrives while an answer streams at once, as a pending record. The
-message becomes a `user` record, and takes its place in the transcript, only when a step boundary
-delivers it. [measured]
+When a message arrives while an answer streams, the host stores it at once as a pending record. The
+message becomes a `user` record, and takes its place in the transcript, only when the host delivers
+it at a step boundary. [measured]
 
 | row                     | What happened                                                                                                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -331,7 +331,7 @@ scenario's system prompt and about 19,500 characters of filler, so the cache had
   sent it back in request 2, and the model answered. The answer held no text beside the calls, so
   the row covers reasoning and calls and not text. [measured]
 - **In the second row, request 2 read 8,327 tokens and wrote none**, though its tool call IDs differ
-  from the first row's. This spike has no explanation. [measured]
+  from the first row's. Nobody has explained it. [measured]
 - **One live row killed the host**, at K9, between 2 requests. No live row cut a stream. [measured]
 - **The first row's request kinds are missing.** The spike read them from a hook that the provider
   package calls before it adds the thread field. The later rows read the request body at `fetch`.
@@ -382,7 +382,8 @@ The plan login worked behind a stand-in token, with 3 changes in the guest
 
 ## 10. The questions of the Linear issue
 
-The [thin-loop issue](https://linear.app/zgeoff/issue/GEO-2968) asks 4 things of the spike.
+These are the 4 questions of the [thin-loop issue](https://linear.app/zgeoff/issue/GEO-2968), each
+with its answer.
 
 **Who resumes an unfinished tool round?** The host, before any guest starts. It reads the call list
 and gives every call an outcome: a call with no intent runs, a call with an intent and no outcome
@@ -398,13 +399,13 @@ outcome. The host writes a fifth record, the request's start, before the request
 K9 and B1 kill between each pair. [measured]
 
 **How does a block ID stay unguessable and still render the same?** Make it a keyed hash of the
-record's number, with a key that stays on the host. [Block IDs](#block-ids) has the checks.
+record's number, with a key that stays on the host. Find the checks in [Block IDs](#block-ids).
 
 **Does the loop sit on the loop package or on nixie's own loop?** Either works on the rows both ran.
 The spike's own loop, about 60 lines, ran 7 of the rows, matched the loop package on each, and sent
-the same bytes in the 2 unkilled ones. [The spike's own loop](#4-the-spikes-own-loop) lists what the
-loop package does that a design has to work round. For these rows the loop package did nothing that
-the own loop lacks. [measured]
+the same bytes in the 2 unkilled ones. See [The spike's own loop](#4-the-spikes-own-loop) for what
+the loop package does that a design has to work round. For these rows the loop package did nothing
+that the spike's own loop lacks. [measured]
 
 ## Verdict
 
@@ -424,7 +425,7 @@ attempts.
 A design still has to settle these, and the
 [thin-loop issue](https://linear.app/zgeoff/issue/GEO-2968) holds them:
 
-- A cut request's tokens are paid and not recorded. The log knows which request it was.
+- A cut request's tokens are paid and not recorded. The log records which request it was.
 - An unsafe tool that finished just before the host died is reported as interrupted.
 - A client sees partial text and then a reset, because the log holds no partial.
 - The cache after an erasure and after a compaction was not measured live.

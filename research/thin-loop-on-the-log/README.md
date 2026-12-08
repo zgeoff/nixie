@@ -1,10 +1,11 @@
 # Spike: a thin model loop on the event log
 
-This spike runs one model loop in a guest process that keeps nothing. The host builds each model
+In this spike, one model loop runs in a guest process that keeps nothing. The host builds each model
 input from records in `nixie.db`, and stores the assistant's call list, each tool's intent and each
 outcome as they happen. The [pi-durable spike](../pi-durable-own-file/README.md) runs the same kill
-points on the other design, the [study](https://github.com/zgeoff/nixie/pull/1864) sets out both,
-and [GEO-2968](https://linear.app/zgeoff/issue/GEO-2968) holds this one's open questions.
+points on the other design. Compare the 2 designs in the
+[study](https://github.com/zgeoff/nixie/pull/1864), and find this spike's open questions in
+[GEO-2968](https://linear.app/zgeoff/issue/GEO-2968).
 
 ## Question
 
@@ -22,7 +23,7 @@ kill left open? Does the loop need the loop package?
   a tool only when its intent is stored and its outcome is not, and only a tool that is safe to
   repeat. The model is told that an unsafe one was interrupted.
 - A model request that is cut before its answer is committed goes out again in full. Its tokens are
-  paid and not recorded, and the log knows which request it was.
+  paid and not recorded, and the log records which request it was.
 - Yes, the bytes are equal. 2 processes built the same input from one log, a longer log kept the
   earlier messages byte for byte, and both held after an erasure. In the 7 rows the check compared,
   a turn's 3 request bodies hashed the same in 1 process, in 3, and across a kill of the host.
@@ -57,8 +58,8 @@ MODEL_API_KEY=<plan_route_key> bun run-live.ts openai one-process process-per-st
 ```
 
 Expect 3 requests for each row, with the cache-read tokens of each. The `openai` rows need a model
-gateway with a ChatGPT plan route on `127.0.0.1:18789`, as the
-[plan login runbook](../../docs/runbooks/chatgpt-plan-login.md) sets one up.
+gateway with a ChatGPT plan route on `127.0.0.1:18789`. Set one up with the
+[plan login runbook](../../docs/runbooks/chatgpt-plan-login.md).
 
 ## Results
 
@@ -66,5 +67,5 @@ Find every table and the answer to each question of the issue in the [results](r
 
 ## Untested
 
-No sandbox ran, and no scripted kill-point row called a live model. The
-[results](results.md#untested) list the rest.
+No sandbox ran, and no scripted kill-point row called a live model. See the
+[untested list](results.md#untested) for the rest.

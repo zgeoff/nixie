@@ -33,7 +33,7 @@ is `[measured]` against the scripted model, and the 2 rows of each point came ou
 [thin-loop spike](../thin-loop-on-the-log/results.md#1-the-kill-points) has the same rows and the
 same columns.
 
-Both spikes place these kills on the state the name gives, never on a length of time:
+In both spikes, each of these kills waits for the state its name gives, never for a length of time:
 
 - K2 and K11 kill once the scripted model has sent the third text piece of the first answer, and
   before any partial answer is stored.
@@ -43,7 +43,7 @@ Both spikes place these kills on the state the name gives, never on a length of 
   running. "1 of 3 stored" means that state.
 - K10 kills while a failed request's retry time is still ahead.
 
-Both spikes define these columns the same way:
+These columns mean the same in both spikes:
 
 - **Requests repeated** counts each request sent for an answer that an earlier request had already
   asked for.
@@ -96,7 +96,7 @@ calls tools, and `result(b error)` is an error result for `lookup_b`. The script
 input tokens for each request it answers and 1 output token for each text or argument piece it
 sends.
 
-Notes on the rows:
+Read the rows this way:
 
 - **K2 to K4.** The library stores a partial answer about 100 ms after the first piece arrives. A
   request cut before that write, as in K2, leaves no entry, and its 100 input tokens and 3 output
@@ -201,10 +201,10 @@ request ID.
 | library file from mid turn 2, log after turn 2 | 0                               | 0/0/0/1                           | 2              | 3                                |
 | library file after turn 2, log after turn 1    | 8                               | 0/0/0/0                           | 0              | 0                                |
 
-An older library file repeats work that the log already records, unsafe tools included, and it gives
-the new entries IDs that the log holds for other content. The copy skips those IDs, so the log keeps
-the first version and the 2 files disagree. A newer library file is harmless: the host copied the 8
-missing entries when it started.
+With an older library file, the library repeats work that the log already records, unsafe tools
+included, and gives the new entries IDs that the log holds for other content. The copy skips those
+IDs, so the log keeps the first version and the 2 files disagree. A newer library file is harmless:
+the host copied the 8 missing entries when it started.
 
 ### An upgrade of the library with work in flight
 
@@ -319,12 +319,12 @@ ChatGPT plan every request is full. The second guest process sent the same `prom
 first `[measured]`, so the library keeps that ID in its store `[guess]`. The 665 tokens that a first
 request reads on Claude are the part of the prompt that every row shares `[guess]`.
 
-Facts of the effective prompt on the Claude token `[measured]`: pi-ai sends a fixed first system
-block, "You are Claude Code, Anthropic's official CLI for Claude.", and puts the instructions in a
-second block inside `<instructions>` tags. Both blocks, the last scenario tool and the last message
-carry a cache mark. It adds a fifth tool, `__pi_deferred_placeholder__`, marked for deferred
-loading, and sent the 4 scenario tools under their own names. pi-ai changes the letter case of a
-tool name that matches one in a fixed list of 17 names `[code]`, and none of the 4 did.
+On the Claude token `[measured]`, pi-ai sends a fixed first system block, "You are Claude Code,
+Anthropic's official CLI for Claude.", and puts the instructions in a second block inside
+`<instructions>` tags. Both blocks, the last scenario tool and the last message carry a cache mark.
+It adds a fifth tool, `__pi_deferred_placeholder__`, marked for deferred loading, and sent the 4
+scenario tools under their own names. pi-ai changes the letter case of a tool name that matches one
+in a fixed list of 17 names `[code]`, and none of the 4 did.
 
 With `maxRetries: 0`, the second guest at K9 sent nothing and settled the turn `unanswered`,
 `interrupted` `[measured]`: a restart uses an attempt even when no request had left.
