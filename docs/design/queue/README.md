@@ -16,15 +16,15 @@ built design left here would describe code that has since changed, and a reader 
 from one still to build. When only part is built, move the built part's facts and trim the design to
 what is still to build.
 
-| Area            | Designs                                                       |
-| --------------- | ------------------------------------------------------------- |
-| Definitions     | [calendar polls](calendar-polls.md)                           |
-| The computer    | [the rest of the browser and the shell](computer.md)          |
-| Vault           | [trusted places](trusted-places.md)                           |
-| Wallet          | [spending inside your limits](spending-inside-your-limits.md) |
-| Forgetting      | [one way to forget](erasure.md)                               |
-| Model harnesses | [the turn-input log](turn-input-log.md)                       |
-| Devices         | [the camera, the speaker and the microphone](devices.md)      |
+| Area            | Designs                                                                             |
+| --------------- | ----------------------------------------------------------------------------------- |
+| Definitions     | [calendar polls](calendar-polls.md)                                                 |
+| The computer    | [the rest of the browser and the shell](computer.md)                                |
+| Vault           | [trusted places](trusted-places.md)                                                 |
+| Wallet          | [spending inside your limits](spending-inside-your-limits.md)                       |
+| Forgetting      | [one way to forget](erasure.md)                                                     |
+| Model harnesses | [the turn-input log](turn-input-log.md), [the loop harness](loop-harness/README.md) |
+| Devices         | [the camera, the speaker and the microphone](devices.md)                            |
 
 Work that no design covers, such as the port rules and the voice and typing design sessions, lives
 in its Linear issue alone and has no row here. The decision records these designs follow are in
