@@ -4,15 +4,16 @@ A call is a live voice conversation between the user and nixie. The `modules/cal
 call's state, its records, its price and the rule that a call ends when its budget runs out. It
 never talks to a speech provider. It holds the `SpeechLayer` interface, and the server passes in an
 adapter that implements it. [Decision 0014](../../decisions/0014-voice-pipeline.md) gives the reason
-for the split: the speech layer answers small talk, and nixie's own turn answers every request. The
-server wires the [GPT-Live adapter](#the-gpt-live-adapter) when the config's `voice` section sets
-the `gpt-live` provider and the secrets file holds its credential. When the config has no `voice`
-section, calls are off. The server starts no calls part, offers the model no call tool, leaves
-`voice` out of `nixie.read`, and answers each `calls` procedure with `FEATURE_OFF` to a signed-in
-session. When the secrets file lacks the `voice` section's credential, the server wires no adapter,
-and `calls.start` answers `SPEECH_UNAVAILABLE`. Only the `voice` section switches calls on. The
-`devices` section switches [devices](devices.md) on its own, and a call needs no `devices` section
-to run. A test build wires the fake that the next section describes in place of the adapter.
+for the split: the speech layer answers small talk, and nixie's own turn answers every request.
+
+The server wires the [GPT-Live adapter](#the-gpt-live-adapter) when the config's `voice` section
+sets the `gpt-live` provider and the secrets file holds its credential. When the config has no
+`voice` section, calls are off. The server starts no calls part, offers the model no call tool,
+leaves `voice` out of `nixie.read`, and answers each `calls` procedure with `FEATURE_OFF` to a
+signed-in session. When the secrets file lacks the `voice` section's credential, the server wires no
+adapter, and `calls.start` answers `SPEECH_UNAVAILABLE`. Only the `voice` section switches calls on.
+The `devices` section switches [devices](devices.md) on its own, and a call needs no `devices`
+section to run. A test build wires the fake that the next section describes in place of the adapter.
 
 ## The speech layer
 
@@ -97,8 +98,10 @@ it sends an answer of about 2,400 characters, which goes as 7 commentaries. Each
 marker word, and the test checks that the transcript holds every marker, in order. A summary that
 keeps each marker passes, so the test shows that the speech layer dropped no commentary, and never
 that it spoke the answer whole. [The call thread](#the-call-thread) says what a real session did
-with an answer of that length. CI holds no model credential, so a person runs it by hand with
-`NIXIE_GPT_LIVE=1` and `OPENAI_API_KEY` set, through
+with an answer of that length.
+
+CI holds no model credential, so a person runs it by hand with `NIXIE_GPT_LIVE=1` and
+`OPENAI_API_KEY` set, through
 `bun run test:gpt-live adapters/speech-gpt-live/evals/gpt-live/say-and-answer.gpt-live.test.ts`. The
 test starts a headless browser, so run `bun run test:chromium` first on a fresh checkout.
 
