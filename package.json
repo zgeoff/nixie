@@ -21,12 +21,12 @@
       "!research/encoder",
       "!research/fetch-headless",
       "!research/pi-durable-guest",
+      "!research/pi-durable-own-file",
       "!research/sandbox-memory",
       "!research/sdk-first-token",
       "!research/sdk-long-hold",
       "!research/sdk-reasoning",
       "!research/sdk-skills",
-      "!research/pi-durable-own-file",
       "!research/thin-loop-on-the-log",
       "!research/voice-latency"
     ],
