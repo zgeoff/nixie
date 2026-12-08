@@ -4,6 +4,7 @@ import { ApprovalCard } from '../approval/approval-card';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { useNow } from '../device/use-now';
 import { css } from '../styled-system/css';
+import { CallCaptions } from './call-captions';
 import { useCall } from './call-context';
 import { CallControls } from './call-controls';
 import { DoNotDisturbToggle } from './do-not-disturb-toggle';
@@ -39,9 +40,9 @@ export interface CallScreenProps {
   readonly ring?: string;
 }
 
-// The call screen: start a call or answer one that rings, see its connection state and time, mute,
-// hang up, and approve the proposals that the call made. The call itself lives above the router,
-// so leaving this page keeps it live.
+// The call screen: start a call or answer one that rings, see its state, time and captions, mute,
+// hang up, and approve the proposals that the call made. The call lives above the router, so
+// leaving this page keeps it live.
 export function CallScreen(props: CallScreenProps): ReactNode {
   const call = useCall();
   const phase = call.snapshot.phase;
@@ -109,6 +110,7 @@ export function CallScreen(props: CallScreenProps): ReactNode {
         </>
       ) : null}
       {phase === 'connecting' || phase === 'live' || phase === 'reconnecting' ? <LiveCall /> : null}
+      {call.snapshot.thread === null ? null : <CallCaptions thread={call.snapshot.thread} />}
       <DoNotDisturbToggle />
     </main>
   );

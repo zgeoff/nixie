@@ -27,11 +27,20 @@ export function buildNixieOperationSchemas() {
     heardChars: z.number(),
   });
 
+  const answerPlayedSchema = z.object({
+    kind: z.literal('answer_played'),
+    handOffID: z.string(),
+    firstAudioMs: z.number(),
+    isCutOffByLayer: z.boolean(),
+    isInterruptedByYou: z.boolean(),
+  });
+
   const speechEventSchema = z.discriminatedUnion('kind', [
     heardSchema,
     spokeSchema,
     handOffSchema,
     cutSchema,
+    answerPlayedSchema,
   ]);
 
   // the fake provider a credential test reaches, and the credentials it connects

@@ -1,13 +1,13 @@
-import { sessionHooks } from '@heynixie/api';
-import { buildCallSessionHook, startCallSweep } from '@heynixie/calls';
+import { messageRecordKinds, sessionHooks } from '@heynixie/api';
+import { buildCallSessionHook, callMessageKinds, startCallSweep } from '@heynixie/calls';
 import type { AnyPartDeclaration } from '../types';
 import type { ServerPartValues } from './server-part-values';
 import { startCallsPart } from './start-calls-part';
 
 export const callsPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>[] = [
   {
-    // The calls module: the speech layer, the call tasks' context, the ring's web push and the
-    // hang-up on sign-out.
+    // The calls module: the speech layer, the call tasks' context, the ring's web push, the
+    // hang-up on sign-out, and the lines the API carries as messages for the call screen's captions.
     name: 'calls',
     feature: 'voice',
     needs: ['inputs', 'context', 'push_send'],
@@ -15,11 +15,14 @@ export const callsPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       const inputs = reader.get('inputs');
       const calls = startCallsPart(inputs, reader.get('context'), reader.get('push_send'));
       const earlier = sessionHooks.list();
+      const earlierMessageKinds = messageRecordKinds.list();
 
       sessionHooks.set([...earlier, buildCallSessionHook(calls.context)]);
+      messageRecordKinds.set([...earlierMessageKinds, ...callMessageKinds]);
 
       await inputs.work.defer(() => {
         sessionHooks.set(earlier);
+        messageRecordKinds.set(earlierMessageKinds);
       });
 
       return calls;

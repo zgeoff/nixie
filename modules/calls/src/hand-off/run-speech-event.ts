@@ -1,14 +1,16 @@
+import { writeRecords } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
-import type { Call, CallsContext, HandOff, SpeechEvent, SpeechOrigin } from '../types';
+import type { Call, CallsContext, SpeechEvent, SpeechOrigin } from '../types';
 import { startReconnectWait } from '../utils/start-reconnect-wait';
+import { buildSpokeRecord } from './build-spoke-record';
 import { startHoldingLine } from './start-holding-line';
 import { writeHandOff } from './write-hand-off';
 import { writeHeardCut } from './write-heard-cut';
 import { writeHeardLine } from './write-heard-line';
+import { writeTurnTimed } from './write-turn-timed';
 
-// Takes one event of the call's speech session into the call's thread: a `heard` line is the user's
-// message, small talk waits for the next hand-off, a hand-off starts the turn, a cut interrupts it
-// or marks the reply, and a dropped session or one near its limit waits for the device's new offer.
+// Takes one event of the call's speech session into the call's thread. Small talk is a `call.spoke`
+// line at once, a cut interrupts the turn or marks the reply, and a played answer times its turn.
 export function runSpeechEvent(
   context: CallsContext,
   call: Call,
@@ -17,18 +19,14 @@ export function runSpeechEvent(
 ): Promise<void> {
   return match(event)
     .with({ kind: 'heard' }, (heard) => writeHeardLine(context, call, heard.text))
-    .with({ kind: 'spoke' }, (spoke) => {
-      const lines = context.runtime.smallTalk.get(call.callID) ?? [];
-
-      context.runtime.smallTalk.set(call.callID, [
-        ...lines,
-        { text: spoke.text, heardChars: spoke.heardChars },
+    .with({ kind: 'spoke' }, async (spoke) => {
+      await writeRecords(context.log, [
+        buildSpokeRecord(context, call, { text: spoke.text, heardChars: spoke.heardChars }),
       ]);
-
-      return Promise.resolve();
     })
     .with({ kind: 'hand_off' }, (handOff) => runHandOff(context, call, handOff, origin))
-    .with({ kind: 'cut' }, (cut) => runCut(context, call, cut))
+    .with({ kind: 'cut' }, (cut) => runCut(context, call, cut, origin))
+    .with({ kind: 'answer_played' }, (played) => writeTurnTimed(context, call, played, origin))
     .with({ kind: 'session_ending' }, () => {
       startReconnectWait(context, call.callID, 'session_limit');
 
@@ -51,28 +49,18 @@ async function runHandOff(
   handOff: Extract<SpeechEvent, { kind: 'hand_off' }>,
   origin: SpeechOrigin,
 ): Promise<void> {
-  const smallTalk = context.runtime.smallTalk.get(call.callID) ?? [];
-
-  context.runtime.smallTalk.set(call.callID, []);
-
-  const handOffs = context.runtime.handOffs.get(call.callID) ?? new Map<string, HandOff>();
-
   const holding = new AbortController();
 
-  handOffs.set(handOff.handOffID, {
+  origin.handOffs.set(handOff.handOffID, {
     sessionID: origin.sessionID,
+    handedOffAtMs: context.clock.now(),
+    answeredAtMs: null,
     isAnswered: false,
     replyRecordID: null,
     holding,
   });
 
-  context.runtime.handOffs.set(call.callID, handOffs);
-
-  await writeHandOff(context, call, {
-    handOffID: handOff.handOffID,
-    request: handOff.request,
-    smallTalk,
-  });
+  await writeHandOff(context, call, { handOffID: handOff.handOffID, request: handOff.request });
 
   // the clock of the holding line runs beside the turn, so the next event never waits on it
   void startHoldingLine(
@@ -87,8 +75,9 @@ async function runCut(
   context: CallsContext,
   call: Call,
   cut: Extract<SpeechEvent, { kind: 'cut' }>,
+  origin: SpeechOrigin,
 ): Promise<void> {
-  const handOff = context.runtime.handOffs.get(call.callID)?.get(cut.handOffID);
+  const handOff = origin.handOffs.get(cut.handOffID);
 
   if (handOff === undefined) {
     return;

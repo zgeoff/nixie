@@ -59,9 +59,9 @@ export interface SpeechRefused {
   readonly error: 'VOICE_CREDENTIAL_REFUSED' | 'SPEECH_UNAVAILABLE';
 }
 
-// `heard` is the user's speech, as the input transcript's slices up to a hand-off's offset or up to
-// 1 s of quiet. `spoke` is the speech layer's own small talk. `hand_off` carries the user's speech
-// since the last hand-off, and `cut` marks a reply that the user talked over.
+// `heard` is the user's speech up to a hand-off's offset or 1 s of quiet, and `hand_off` the speech
+// since the last hand-off. `cut` marks a reply the user talked over, and `answer_played` says how
+// the speech layer spoke an answer once it went quiet.
 export type SpeechEvent =
   | {
       readonly kind: 'heard';
@@ -72,6 +72,19 @@ export type SpeechEvent =
   | { readonly kind: 'spoke'; readonly text: string; readonly heardChars: number }
   | { readonly kind: 'hand_off'; readonly handOffID: string; readonly request: string }
   | { readonly kind: 'cut'; readonly handOffID: string; readonly heardChars: number }
+  | {
+      readonly kind: 'answer_played';
+      readonly handOffID: string;
+
+      // from the answer's send to its first spoken words; an answer the layer spoke none of raises
+      // no event
+      readonly firstAudioMs: number;
+
+      // the provider itself reported that the answer stopped before its end, such as by refusing a
+      // part of it or ending the session while it played
+      readonly isCutOffByLayer: boolean;
+      readonly isInterruptedByYou: boolean;
+    }
   | { readonly kind: 'session_ending' }
   | { readonly kind: 'dropped' };
 
@@ -111,11 +124,8 @@ export interface CallRuntime {
   // stops each call's watch of its speech session, by call ID
   readonly watches: Map<string, AbortController>;
 
-  // the hand-offs of each call, by call ID and hand-off ID
+  // the hand-offs of each call's current speech session, by call ID and hand-off ID
   readonly handOffs: Map<string, Map<string, HandOff>>;
-
-  // the speech layer's own lines since the call's last hand-off, by call ID
-  readonly smallTalk: Map<string, SmallTalkLine[]>;
 
   // the calls whose turn asked to hang up, which end once the turn's answer is sent
   readonly hangUps: Set<string>;
@@ -131,15 +141,22 @@ interface ReconnectWait {
   readonly sinceMs: number;
 }
 
-// Where a speech event comes from: the session that made it, and the signal that ends its watch.
+// Where a speech event comes from: the session that made it, the signal that stops its watch, and
+// the session's hand-offs, which its watch keeps after it stops so a turn that played during the
+// session's close is still timed.
 export interface SpeechOrigin {
   readonly sessionID: string;
   readonly signal: AbortSignal;
+  readonly handOffs: Map<string, HandOff>;
 }
 
 export interface HandOff {
   // the speech session that made the hand-off, which alone may take its answer
   readonly sessionID: string;
+
+  // when the module took the hand-off, and when it sent the answer, on the module's clock
+  readonly handedOffAtMs: number;
+  answeredAtMs: number | null;
 
   // set once the module has sent nixie's answer for the hand-off
   isAnswered: boolean;
@@ -149,11 +166,6 @@ export interface HandOff {
 
   // cancels the holding line's timer
   readonly holding: AbortController;
-}
-
-export interface SmallTalkLine {
-  readonly text: string;
-  readonly heardChars: number;
 }
 
 export interface CallsContext {

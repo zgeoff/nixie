@@ -5,6 +5,9 @@ import { readCall } from '../utils/read-call';
 export interface CallView {
   readonly callID: string;
   readonly state: CallState;
+
+  // the call's own thread
+  readonly thread: string;
   readonly endedBy: CallEndedBy | null;
 
   // set while a live call needs a new offer from the carrying device
@@ -25,7 +28,7 @@ export async function readCallView(
 
   const reconnect = call.state === 'live' ? pickReconnect(context, callID) : null;
 
-  return { callID, state: call.state, endedBy: call.endedBy, reconnect };
+  return { callID, state: call.state, thread: call.taskID, endedBy: call.endedBy, reconnect };
 }
 
 function pickReconnect(context: CallsContext, callID: string): ReconnectCause | null {

@@ -36,7 +36,8 @@ export interface CallSession {
   // forgets an ended or refused call, so the screen offers a new one
   readonly dismiss: () => void;
 
-  // takes what the server says of the call: that it ended, or that it waits for a new offer
+  // takes what the server says of the call: its thread, that it ended, or that it waits for a new
+  // offer
   readonly observe: (view: CallView) => void;
 
   // stops the microphone and the peer, for a page that goes away with the call still open
@@ -282,8 +283,8 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     return running;
   };
 
-  // Answering a ring is a start whose call exists already. The answer names no thread, so the
-  // call screen shows no proposals of an answered call.
+  // Answering a ring is a start whose call exists already. The answer names no thread, so the call
+  // takes its thread from the server's read of it once the device follows the call.
   const answerRing = (callID: string): Promise<void> => {
     if (snapshot.phase !== 'idle') {
       return Promise.resolve();
@@ -480,6 +481,11 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       }
     },
     observe: (view) => {
+      // an answered call has no thread until its first read
+      if (snapshot.thread === null && snapshot.callID !== null) {
+        change({ thread: view.thread });
+      }
+
       match(view)
         .with({ state: 'ended' }, (ended) => {
           if (snapshot.phase !== 'ended') {

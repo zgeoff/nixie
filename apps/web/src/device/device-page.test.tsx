@@ -274,7 +274,7 @@ test('it ends a live call and stops its microphone before it signs the device ou
     ),
     http.post('*/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'c1', state: 'live', endedBy: null, reconnect: null },
+        json: { callID: 'c1', state: 'live', thread: 't1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),
@@ -317,7 +317,7 @@ test('it signs the device out when the hang-up request of a live call fails', as
     ),
     http.post('*/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'c1', state: 'live', endedBy: null, reconnect: null },
+        json: { callID: 'c1', state: 'live', thread: 't1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),

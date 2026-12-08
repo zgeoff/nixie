@@ -81,7 +81,14 @@ function setupTest(options: SetupOptions = {}) {
         endedBy: options.hangUpEndedBy ?? 'you',
       }));
     },
-    get: () => Promise.resolve({ callID: 'c1', state: 'live', endedBy: null, reconnect: null }),
+    get: () =>
+      Promise.resolve({
+        callID: 'c1',
+        state: 'live',
+        thread: 't1',
+        endedBy: null,
+        reconnect: null,
+      }),
     answer: (input) => {
       record.answers.push(input.callID);
 
@@ -171,6 +178,26 @@ test.each([
   },
 );
 
+test('#observe gives an answered call the thread that the read of the call names', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.answer('ring-1');
+
+  ctx.session.observe({ thread: 'rt1', state: 'live', endedBy: null, reconnect: null });
+
+  expect(ctx.session.getSnapshot().thread).toBe('rt1');
+});
+
+test('#observe keeps the thread that the start of a call named', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start();
+
+  ctx.session.observe({ thread: 'other', state: 'live', endedBy: null, reconnect: null });
+
+  expect(ctx.session.getSnapshot().thread).toBe('t1');
+});
+
 test('#answer refuses a ring that is over, releases the microphone and hangs nothing up', async () => {
   const ctx = setupTest({ answerError: 'WRONG_STATE' });
 
@@ -254,7 +281,7 @@ test('#observe sends an ICE-restart offer on the open peer and a fresh connect w
 
   await ctx.session.start();
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'restart' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
     expect(ctx.peers[0]?.answers).toHaveLength(2);
@@ -281,7 +308,7 @@ test('#observe sends the new offer again after the timer when the server refuses
 
   await ctx.session.start();
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'dropped' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'dropped' });
 
   await waitFor(() => {
     expect(ctx.timer.countPending()).toBe(2);
@@ -309,7 +336,7 @@ test('#observe keeps the call reconnecting while the server refuses the new offe
 
   await ctx.session.start();
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'dropped' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'dropped' });
 
   await waitFor(() => {
     expect(ctx.timer.countPending()).toBe(2);
@@ -328,7 +355,7 @@ test('#observe gives up a call that is not back after 30 s, stops the microphone
 
   await ctx.session.start();
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'dropped' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'dropped' });
 
   await waitFor(() => {
     expect(ctx.timer.countPending()).toBe(2);
@@ -452,7 +479,7 @@ test('#hangUp during a pending reconnect keeps the call ended when the reconnect
 
   await ctx.session.start();
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'restart' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
     expect(ctx.readCalls().connects).toHaveLength(2);
@@ -537,7 +564,7 @@ test.each([['CALL_NOT_FOUND'], ['NOT_CARRYING_SESSION']])(
 
     await ctx.session.start();
 
-    ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'dropped' });
+    ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'dropped' });
 
     await waitFor(() => {
       expect(ctx.session.getSnapshot().phase).toBe('ended');
@@ -559,7 +586,7 @@ test('#observe gives up a call whose new offer was answered but whose connection
 
   await ctx.session.start();
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'restart' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
     expect(ctx.peers[0]?.answers).toHaveLength(2);
@@ -589,7 +616,7 @@ test('#observe keeps a call that connected after its new offer live past 30 s', 
 
   await ctx.session.start();
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'restart' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
     expect(ctx.peers[0]?.answers).toHaveLength(2);
@@ -636,7 +663,7 @@ test('#observe ends the call when the server says it ended, and says who ended i
 
   await ctx.session.start();
 
-  ctx.session.observe({ state: 'ended', endedBy: 'budget', reconnect: null });
+  ctx.session.observe({ thread: 't1', state: 'ended', endedBy: 'budget', reconnect: null });
 
   expect({
     phase: ctx.session.getSnapshot().phase,
@@ -663,7 +690,7 @@ test('#observe notes when the reconnect finished, so a read of the call from bef
 
   const before = ctx.session.getSnapshot().reconnectedAtMs;
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'restart' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
     expect(ctx.peers[0]?.answers).toHaveLength(2);
@@ -704,12 +731,12 @@ test('#hangUp starts no reconnect when the server reports a dropped session whil
 
   const hangingUp = ctx.session.hangUp();
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'dropped' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'dropped' });
   heldHangUp.resolve();
 
   await hangingUp;
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'dropped' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'dropped' });
 
   expect({
     connects: ctx.readCalls().connects,
@@ -730,7 +757,7 @@ test('#hangUp keeps the reason the server gave for an end that came while the ha
 
   const hangingUp = ctx.session.hangUp();
 
-  ctx.session.observe({ state: 'ended', endedBy: 'budget', reconnect: null });
+  ctx.session.observe({ thread: 't1', state: 'ended', endedBy: 'budget', reconnect: null });
   heldHangUp.resolve();
 
   await hangingUp;
@@ -756,7 +783,7 @@ test('#observe keeps the call reconnecting when the peer still reports the conne
   await ctx.session.start();
 
   ctx.peers[0]?.emitConnectionState('connected');
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'restart' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'restart' });
 
   await waitFor(() => {
     expect(ctx.peers[0]?.answers).toHaveLength(2);
@@ -773,7 +800,7 @@ test('#observe gives up 30 s after the first loss, however many offers and losse
 
   await ctx.session.start();
 
-  ctx.session.observe({ state: 'live', endedBy: null, reconnect: 'dropped' });
+  ctx.session.observe({ thread: 't1', state: 'live', endedBy: null, reconnect: 'dropped' });
 
   await waitFor(() => {
     expect(ctx.timer.countPending()).toBe(2);
