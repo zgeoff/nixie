@@ -74,7 +74,7 @@ async function setupTest() {
         html,
       ),
       '/nested-frame': new Response(
-        `<html><body><iframe src="${'/card-frame'}"></iframe></body></html>`,
+        '<html><body><iframe src="/card-frame"></iframe></body></html>',
         html,
       ),
     },

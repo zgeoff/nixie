@@ -46,10 +46,11 @@ test('it drops the card limit columns of the vault entries and the wallet budget
   const entryColumns = await ctx.readColumns('vault_entries');
   const budgetColumns = await ctx.readColumns('wallet_budgets');
 
-  expect([entryColumns, budgetColumns]).toStrictEqual([
-    expect.not.arrayContaining(['frame_origins', 'currency', 'budget']),
-    [],
-  ]);
+  expect(
+    entryColumns.filter((name) => ['frame_origins', 'currency', 'budget'].includes(name)),
+  ).toStrictEqual([]);
+
+  expect(budgetColumns).toStrictEqual([]);
 });
 
 test('it keeps each purchase and says what allowed it', async () => {
