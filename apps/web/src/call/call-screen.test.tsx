@@ -9,6 +9,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { fireEvent, within } from '@testing-library/react';
+import { waitFor } from '@zgeoff/testing';
 import { HttpResponse, http } from 'msw';
 import { store } from '../mocks/store';
 import { buildStubCallEnvironment } from '../test-utils/build-stub-call-environment';
@@ -462,6 +463,71 @@ test('it says the budget ran out when the hang-up reply names the budget before 
 
   expect(ended).toBeTruthy();
   expect(rendered.queryByText('You hung up.')).toBeNull();
+});
+
+test('it shows the captions of both speakers as they arrive, and keeps them coming after a reconnect', async () => {
+  await createDeviceSession();
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/start', () =>
+      HttpResponse.json({ json: { callID: 'c1', state: 'connecting', thread: 't1' }, meta: [] }),
+    ),
+    http.post('https://nixie.test/rpc/calls/connect', () =>
+      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+    ),
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: { callID: 'c1', state: 'live', endedBy: null, reconnect: null },
+        meta: [],
+      }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount();
+
+  const start = await rendered.findByRole('button', { name: 'Start a call' });
+
+  fireEvent.click(start);
+
+  await rendered.findByRole('button', { name: /hang up/iu });
+  await store.records.create({ thread: 't1', kind: 'call.spoke', message: { text: 'Hi there!' } });
+
+  await store.records.create({
+    thread: 't1',
+    kind: 'owner_message',
+    message: { text: 'what is on today', spans: [{ start: 0, end: 16, source: 'dictated' }] },
+  });
+
+  await rendered.findByText('what is on today');
+
+  ctx.peers[0]?.emitConnectionState('failed');
+
+  await rendered.findByText('Reconnecting');
+
+  await waitFor(() => {
+    expect(ctx.peers[1]?.answers).toStrictEqual(['answer-1']);
+  });
+
+  ctx.peers[1]?.emitConnectionState('connected');
+
+  await rendered.findByText('Connected');
+
+  await store.records.create({
+    thread: 't1',
+    kind: 'call.spoke',
+    message: { text: 'Back again.' },
+  });
+
+  await rendered.findByText('Back again.');
+
+  const captions = rendered.getByRole('region', { name: 'Captions' });
+
+  expect(
+    within(captions)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toStrictEqual(['nixie: Hi there!', 'You: what is on today', 'nixie: Back again.']);
 });
 
 test('it shows the code block in the card of a code run proposal that the call made', async () => {

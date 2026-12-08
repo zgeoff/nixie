@@ -3,7 +3,7 @@ import { handoverAskedFieldsSchema } from '@heynixie/connectors/computer';
 import type { LogRecord as ContractRecord, DefinitionNotice } from '@heynixie/contract';
 import { spanSchema } from '@heynixie/contract';
 import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log/erasure';
-import type { JSONObject, JSONValue, LogRecord, RecordKind } from '@heynixie/log/records';
+import type { JSONObject, JSONValue, LogRecord } from '@heynixie/log/records';
 import { momentKeptCodec, recordForgetStartedCodec, recordForgottenCodec } from '@heynixie/memory';
 import {
   modelCompactedCodec,
@@ -35,14 +35,13 @@ import {
 import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import { z } from 'zod';
 import { forgetToolName } from '../proposal/read-forget-body-fields';
+import { messageRecordKinds } from './message-record-kinds';
 import { toContractAudio } from './to-contract-audio';
 import { toGap } from './to-gap';
 import { toPlaceActed } from './to-place-acted';
 import { toPlaceNarrowed } from './to-place-narrowed';
 import { toRebuild } from './to-rebuild';
 import { toWorkerView } from './to-worker-view';
-
-const messageKinds: ReadonlySet<RecordKind> = new Set(['owner_message', 'model.reply']);
 
 export interface RecordLookups {
   readonly actions: ReadonlyMap<string, ActionCall>;
@@ -98,7 +97,7 @@ export function toContractRecord(
     return null;
   }
 
-  const message = messageKinds.has(record.kind) ? toMessage(record, lookups) : undefined;
+  const message = messageRecordKinds.has(record.kind) ? toMessage(record, lookups) : undefined;
   const task = toTask(record);
   const toolCall = toToolCall(record, lookups.cancelledActionIDs);
   const taskMessage = record.kind === 'task_message' ? toTaskMessage(record, lookups) : undefined;

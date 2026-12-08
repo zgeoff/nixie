@@ -100,6 +100,31 @@ test('it carries the model reply with its text', () => {
   });
 });
 
+test('it carries a line the speech layer of a call said with its text', () => {
+  const record = buildMockLogRecord({
+    sequence: 11,
+    recordedAt: new Date('2026-10-10T12:00:02Z'),
+    kind: 'call.spoke',
+    thread: 'call-task-1',
+    payload: {
+      callID: 'cq4t7w',
+      lineID: 'k3vq8m2xpa',
+      speaker: 'speech_layer',
+      model: 'fake-speech-1',
+      heardChars: 8,
+    },
+    erasable: { status: 'readable', fields: { text: 'Morning!' } },
+  });
+
+  expect(toContractRecord(record)).toStrictEqual({
+    kind: 'call.spoke',
+    message: { text: 'Morning!' },
+    recordedAt: new Date('2026-10-10T12:00:02Z'),
+    sequence: 11,
+    thread: 'call-task-1',
+  });
+});
+
 test('it keeps a forgotten message in place with no text', () => {
   const record = buildMockLogRecord({
     sequence: 7,
