@@ -610,11 +610,11 @@ procedures of the `admin` namespace and the `connections` namespace, and its Adm
 app shell's bar.
 
 - **Health** reads `admin.readHealth` and asks for no passkey. It shows whether the model gateway
-  answers and which routes sit at a limit, the status of each ChatGPT plan login, and the time of
-  the last backup that reached the repository. The plan logins come from the gateway's
-  `GET /chatgpt-logins`, and the page never shows a token, an email address or an account ID. A
-  deployment with no gateway reads "Off", and one whose gateway does not answer reads "Not
-  answering".
+  answers and which routes sit at a limit, the status of each plan login under the heading "Plan
+  logins", and the time of the last backup that reached the repository. The plan logins come from
+  the gateway's `GET /chatgpt-logins`, and the page never shows a token, an email address or an
+  account ID. A deployment with no gateway reads "Off", and one whose gateway does not answer reads
+  "Not answering".
 - **Model keys** lists each name that a model profile holds as `stored:<name>`, with the profiles
   that use it and the fingerprint of its key. A password field adds or replaces the key through
   `admin.setModelKey`. The key goes to the server and never comes back: the page shows the

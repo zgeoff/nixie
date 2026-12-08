@@ -4,10 +4,10 @@ Contents: [Journey](#journey), [End state](#end-state).
 
 The admin page at `/admin` holds the controls that correct nixie's own state: keys for model
 profiles, a switch for each connection, and links to the pages that correct state in place. It also
-reads the health of the model gateway, of each ChatGPT plan login and of the backups. Reading asks
-for no passkey. Each control that changes something does, so a nixie with no passkey refuses the
-change and keeps its state. A journey cannot give a passkey, so this journey checks the reading and
-the refusal. The unit and browser tests cover the change itself.
+reads the health of the model gateway, of each plan login and of the backups. Reading asks for no
+passkey. Each control that changes something does, so a nixie with no passkey refuses the change and
+keeps its state. A journey cannot give a passkey, so check the reading and the refusal here. The
+unit and browser tests cover the change itself.
 
 Run this journey on `local` only, on an `up` of its own, because it registers the fake Google
 client, which a deployment does once. The local test build has no model gateway and no backup, so
@@ -27,7 +27,7 @@ Before you start, run `bun verify up --restart` and `bun verify doctor`.
    S=$(bun verify browser snapshot --until-text 'heading "Admin"' --until-text 'region "Health"' --until-text 'region "Model keys"' --until-text 'region "Connections"' --until-text 'region "Pages that correct state in place"' --get snapshot)
    [[ $S != *'- alert'* && $S != *'- dialog'* ]]
    H=${S#*'region "Health"'}; H=${H%%'region "'*}
-   [[ $H == *': Model gateway'* && $H == *': ChatGPT plan logins'* && $H == *': Backup'* ]]
+   [[ $H == *': Model gateway'* && $H == *': Plan logins'* && $H == *': Backup'* ]]
    [[ $(grep -c 'Off: ' <<<"$H") -eq 3 ]]
    K=${S#*'region "Model keys"'}; K=${K%%'region "'*}
    [[ $K == *'No model profile names a stored key'* ]]

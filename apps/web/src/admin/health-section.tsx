@@ -26,7 +26,7 @@ export function HealthSection(): ReactNode {
     <dl aria-label="Health" className={facts}>
       <dt className={term}>Model gateway</dt>
       <dd>{text.gateway}</dd>
-      <dt className={term}>ChatGPT plan logins</dt>
+      <dt className={term}>Plan logins</dt>
       <dd>
         {text.planLogins.map((line) => (
           <p key={line}>{line}</p>
