@@ -40,10 +40,12 @@ credential in each handler that requires one. Keep a procedure in the contract w
 replaces its handler with a typed `FEATURE_OFF` refusal. The server uses a separate contract and
 router for host commands and controls access through the local control socket.
 
-A refused call answers with the HTTP status that one table in the contract package holds for the
-error's code, and the host control socket answers from the same table. A test fails when the
-contract declares a code that the table lacks. A failure with no declared code answers
-`INTERNAL_SERVER_ERROR` with HTTP 500.
+When a procedure refuses a call, the API answers with the HTTP status for the error's code from
+`ERROR_STATUS_MAP` in the contract package, and the host control socket answers from the same
+table. Give the table a status for each code the contract declares, or a test fails. When a
+procedure fails with an error that has no declared code, the API answers `INTERNAL_SERVER_ERROR`
+with HTTP 500. A call without the client header gets a plain-text 403 with no error code, because
+the API refuses it before any procedure runs.
 
 ## Credentials and scope
 

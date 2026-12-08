@@ -14,8 +14,8 @@
 
 **contract** is the typed nixie API: build a client of it and every call is checked.
 
-Each release of nixie publishes the contract at its own version, so a client takes a change to the
-API with a version bump. To start, install the package beside `@orpc/client`, build a client of the
+Each release of nixie publishes the contract at that release's version, so bump the package to take
+a change to the API. To start, install the package beside `@orpc/client`, build a client of the
 `ContractClient` type on the link that `buildRPCLink` makes for your nixie's address, and send the
 client header on every call.
 
@@ -53,9 +53,9 @@ An oRPC error holds no HTTP status, so read the status of a failed call with
   server's local socket.
 - **The client types.** `ContractClient`, `ContractInputs` and `ContractOutputs` give each
   procedure's call, input and output.
-- **The link.** `buildRPCLink` builds the oRPC link of a client. It keeps a path prefix and a query
-  string of the address you give it, follows no redirect, and names a refusal that is not an oRPC
-  answer, such as the API's plain-text 403, as the oRPC error of its HTTP status.
+- **The link.** `buildRPCLink` builds the oRPC link of a client. It keeps the path prefix and the
+  query string of the address you give it, follows no redirect, and turns a refusal that is not an
+  oRPC answer, such as the API's plain-text 403, into the oRPC error for its HTTP status.
 - **The error statuses.** `ERROR_STATUS_MAP` holds the HTTP status the API answers for each error
   code, and `readErrorStatus` reads the status of a failed call.
 - **The call headers.** `clientHeaderName` holds the name of the header the API needs on every call,
@@ -63,5 +63,5 @@ An oRPC error holds no HTTP status, so read the status of a failed call with
 
 ## Configuration
 
-`buildRPCLink` points a client at the API's `/rpc` path under the address you give it, and
-[the API](../../docs/architecture/channels/api.md) describes how a call carries its device session.
+`buildRPCLink` points a client at the API's `/rpc` path under the address you give it. See
+[the API](../../docs/architecture/channels/api.md) for how a call carries its device session.
