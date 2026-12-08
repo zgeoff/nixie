@@ -84,7 +84,7 @@ export function createTaskProcedures(context: APIContext) {
       const refusal = await readResumeRefusal(context);
 
       if (refusal !== null) {
-        throw refusal;
+        throw options.errors[refusal.code]({ message: refusal.message });
       }
 
       return runControl(context, 'resume', options);

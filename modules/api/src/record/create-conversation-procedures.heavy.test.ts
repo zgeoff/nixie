@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { readErrorStatus } from '@heynixie/contract';
 import { readRecords, writeRecords } from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import { readOwnerAudio } from '@heynixie/tasks/inbox';
@@ -570,9 +571,11 @@ test.each([
 
     expect({
       error: result.error,
+      status: readErrorStatus(result.error),
       written: records.map((read) => read.record.kind).includes('owner_message'),
     }).toStrictEqual({
-      error: expect.objectContaining({ code: 'AUDIO_REFUSED', status: 422, data }),
+      error: expect.objectContaining({ code: 'AUDIO_REFUSED', data }),
+      status: 422,
       written: false,
     });
   },

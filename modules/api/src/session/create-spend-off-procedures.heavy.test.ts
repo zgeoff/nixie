@@ -13,7 +13,7 @@ async function setupTest() {
 test('#read answers FEATURE_OFF when no spend feature is mounted', async () => {
   const ctx = await setupTest();
 
-  const read = ctx.client.spend.read({});
+  const read = ctx.client.spend.read();
 
   await Promise.allSettled([read]);
 
@@ -23,7 +23,7 @@ test('#read answers FEATURE_OFF when no spend feature is mounted', async () => {
 test('#counts answers FEATURE_OFF when no spend feature is mounted', async () => {
   const ctx = await setupTest();
 
-  const counts = ctx.client.spend.counts({});
+  const counts = ctx.client.spend.counts();
 
   await Promise.allSettled([counts]);
 
@@ -59,7 +59,7 @@ test('it refuses spend.read from a caller with no session when no spend feature 
   const ctx = await setupTest();
 
   const client = buildTestClient(ctx.api.url, 'no-such-token', 'https://nixie.example.org');
-  const answer = client.spend.read({});
+  const answer = client.spend.read();
 
   await Promise.allSettled([answer]);
 

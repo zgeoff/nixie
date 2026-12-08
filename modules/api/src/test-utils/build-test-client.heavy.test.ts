@@ -20,5 +20,8 @@ test('it calls the API signed out when it holds no token', async () => {
   const ctx = await setupTest();
   const result = await safe(buildTestClient(ctx.url).sessions.list());
 
-  expect(result.error).toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+  expect(result.error).toMatchObject({
+    code: 'UNAUTHORIZED',
+    cause: { response: { status: 401 } },
+  });
 });

@@ -1336,7 +1336,6 @@
         "@heynixie/periods": "workspace:*",
         "@heynixie/sessions": "workspace:*",
         "@heynixie/tasks": "workspace:*",
-        "@orpc/server": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
@@ -1344,6 +1343,7 @@
       "devDependencies": {
         "@heynixie/testing": "workspace:*",
         "@heynixie/triggers": "workspace:*",
+        "@orpc/server": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },

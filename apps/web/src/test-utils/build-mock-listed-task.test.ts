@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
-import { contract } from '@heynixie/contract';
+import { contract, findOnlySchema } from '@heynixie/contract';
 import { buildMockListedTask } from './build-mock-listed-task';
 
 test('it builds a waiting task with no actions that the task list output accepts', () => {
   const task = buildMockListedTask();
 
-  const parsed = contract.tasks.list['~orpc'].outputSchema?.['~standard'].validate({
+  const parsed = findOnlySchema(contract.tasks.list['~orpc'].outputSchemas, 'tasks.list')?.[
+    '~standard'
+  ].validate({
     readAtSequence: 0,
     tasks: [task],
     changesAt: null,

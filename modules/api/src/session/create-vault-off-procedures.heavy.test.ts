@@ -14,7 +14,7 @@ async function setupTest() {
 test('#list answers FEATURE_OFF when no vault feature is mounted', async () => {
   const ctx = await setupTest();
 
-  const listed = ctx.client.vault.list({});
+  const listed = ctx.client.vault.list();
 
   await Promise.allSettled([listed]);
 
@@ -112,7 +112,7 @@ test('it refuses vault.list from a caller with no session when no vault feature 
   const ctx = await setupTest();
 
   const client = buildTestClient(ctx.api.url, 'no-such-token', 'https://nixie.example.org');
-  const answer = client.vault.list({});
+  const answer = client.vault.list();
 
   await Promise.allSettled([answer]);
 

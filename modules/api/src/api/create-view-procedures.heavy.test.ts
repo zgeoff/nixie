@@ -125,7 +125,7 @@ test('#tasks.listEnded keeps only the runs of the definition that the query name
   await ctx.runSeed();
 
   const [definition] = await ctx.readDefinitions();
-  const defined = await ctx.client.definitions.listTasks({});
+  const defined = await ctx.client.definitions.listTasks();
 
   const taskID = defined.definitions[0]?.taskID;
 
@@ -162,7 +162,7 @@ test('#tasks.listEnded lists a task whose definition left force, under the name 
   await ctx.runSeed();
 
   const [definition] = await ctx.readDefinitions();
-  const defined = await ctx.client.definitions.listTasks({});
+  const defined = await ctx.client.definitions.listTasks();
 
   const taskID = defined.definitions[0]?.taskID;
 
@@ -199,7 +199,7 @@ test('#tasks.listEnded names a withdrawn task as tasks.read does, by the version
   await ctx.runSeed();
 
   const [first] = await ctx.readDefinitions();
-  const defined = await ctx.client.definitions.listTasks({});
+  const defined = await ctx.client.definitions.listTasks();
 
   const taskID = defined.definitions[0]?.taskID;
 
@@ -260,7 +260,7 @@ test('#tasks.listEnded gives the profile of its one task when newer withdrawn ta
   await ctx.runSeed();
 
   const [tomatoes] = await ctx.readDefinitions();
-  const defined = await ctx.client.definitions.listTasks({});
+  const defined = await ctx.client.definitions.listTasks();
 
   const tomatoesTask = defined.definitions[0]?.taskID;
 
@@ -323,7 +323,7 @@ test('#triggers.report holds a skipped fire and a late catch-up from the date, a
   await ctx.runSeed();
 
   const [definition] = await ctx.readDefinitions();
-  const defined = await ctx.client.definitions.listTasks({});
+  const defined = await ctx.client.definitions.listTasks();
 
   const taskID = defined.definitions[0]?.taskID;
 
@@ -401,7 +401,7 @@ test('#triggers.report names a skip by the definition in force, and by its ID wh
 
   await ctx.runSeed();
 
-  const defined = await ctx.client.definitions.listTasks({});
+  const defined = await ctx.client.definitions.listTasks();
 
   const taskID = defined.definitions[0]?.taskID;
 
@@ -429,7 +429,7 @@ test('#definitions.listTasks holds a spent one-shot with a null next', async () 
   );
 
   const seeded = await ctx.runSeed();
-  const before = await ctx.client.definitions.listTasks({});
+  const before = await ctx.client.definitions.listTasks();
 
   const dentistTask = before.definitions.find((entry) => entry.definitionID === 'dentist')?.taskID;
 
@@ -450,7 +450,7 @@ test('#definitions.listTasks holds a spent one-shot with a null next', async () 
     firedAt: '2027-03-09T03:00:00.000Z',
   });
 
-  const listed = await ctx.client.definitions.listTasks({});
+  const listed = await ctx.client.definitions.listTasks();
 
   expect(listed.definitions).toStrictEqual([
     {
@@ -479,7 +479,7 @@ test('#definitions.listTasks gives the next fire of a definition whose trigger i
 
   await ctx.runSeed();
 
-  const listed = await ctx.client.definitions.listTasks({});
+  const listed = await ctx.client.definitions.listTasks();
 
   expect(listed.definitions[0]).toMatchObject({
     rendered: 'every day at 08:00 (UTC)',
@@ -498,7 +498,7 @@ test.each([
   },
   {
     procedure: 'definitions.listTasks',
-    call: (client: ContractClient) => client.definitions.listTasks({}),
+    call: (client: ContractClient) => client.definitions.listTasks(),
   },
 ])('it refuses a caller with no session on $procedure', async (row) => {
   const ctx = await setupTest();

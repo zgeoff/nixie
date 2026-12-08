@@ -317,7 +317,10 @@ test('#memory.keepMoment answers a signed-in caller with MEMORY_NOT_STARTED befo
 
   await keep.catch(() => {});
 
-  expect(keep).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED', status: 503 });
+  expect(keep).rejects.toMatchObject({
+    code: 'MEMORY_NOT_STARTED',
+    cause: { response: { status: 503 } },
+  });
 });
 
 test('#memory.previewMomentDestroy shows the text the destroy shreds and the span records it keeps', async () => {
@@ -471,7 +474,10 @@ test('#memory.previewMomentDestroy answers a signed-in caller with MEMORY_NOT_ST
 
   await preview.catch(() => {});
 
-  expect(preview).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED', status: 503 });
+  expect(preview).rejects.toMatchObject({
+    code: 'MEMORY_NOT_STARTED',
+    cause: { response: { status: 503 } },
+  });
 });
 
 test('#memory.previewMomentDestroy refuses a moment that does not exist', async () => {
@@ -500,7 +506,10 @@ test('#memory.destroyMoment answers a signed-in caller with MEMORY_NOT_STARTED b
 
   await destroy.catch(() => {});
 
-  expect(destroy).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED', status: 503 });
+  expect(destroy).rejects.toMatchObject({
+    code: 'MEMORY_NOT_STARTED',
+    cause: { response: { status: 503 } },
+  });
 });
 
 test('#memory.destroyMoment shreds the title, cleans up the sessions and records the destroy as complete', async () => {

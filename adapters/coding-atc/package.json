@@ -20,6 +20,6 @@
   },
   "devDependencies": {
     "@heynixie/testing": "workspace:*",
-    "@orpc/server": "catalog:"
+    "@orpc/server-v1": "catalog:"
   }
 }

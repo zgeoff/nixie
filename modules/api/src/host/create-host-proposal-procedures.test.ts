@@ -91,7 +91,6 @@ test('#list refuses a request before the memory store starts with MEMORY_NOT_STA
 
   expect(listed).rejects.toMatchObject({
     code: 'MEMORY_NOT_STARTED',
-    status: 503,
     message: 'the memory store has not started yet',
   });
 });
@@ -125,7 +124,6 @@ test('#approve refuses an edited text of 2,001 characters for an owner note with
 
   expect(approve).rejects.toMatchObject({
     code: 'TEXT_TOO_LONG',
-    status: 400,
     message: 'data/text is 2,001 characters, 1 over the 2,000 limit',
   });
 
@@ -174,7 +172,7 @@ test('#approve refuses a pin with edited text with PIN_EDIT, and pins nothing', 
 
   const core = await ctx.memory.store.readPinnedCore();
 
-  expect(approve).rejects.toMatchObject({ code: 'PIN_EDIT', status: 400 });
+  expect(approve).rejects.toMatchObject({ code: 'PIN_EDIT' });
   expect(core).toStrictEqual([]);
 });
 
@@ -216,7 +214,7 @@ test('#approve refuses an answer under another action hash with PROPOSAL_HASH, a
 
   const history = await ctx.memory.store.readHistory(proposal.itemID);
 
-  expect(approved).rejects.toMatchObject({ code: 'PROPOSAL_HASH', status: 409 });
+  expect(approved).rejects.toMatchObject({ code: 'PROPOSAL_HASH' });
   expect(history).toBeNull();
 });
 
@@ -230,7 +228,7 @@ test('#approve refuses a proposal that does not exist with NOT_FOUND', async () 
 
   await approved.catch(() => {});
 
-  expect(approved).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+  expect(approved).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('#approve refuses an answer with no action hash as a bad request', async () => {
@@ -241,7 +239,7 @@ test('#approve refuses an answer with no action hash as a bad request', async ()
 
   await approved.catch(() => {});
 
-  expect(approved).rejects.toMatchObject({ code: 'BAD_REQUEST', status: 400 });
+  expect(approved).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });
 
 test('#approve refuses an approval that gives a reason as a bad request, and applies nothing', async () => {
@@ -260,7 +258,7 @@ test('#approve refuses an approval that gives a reason as a bad request, and app
 
   const history = await ctx.memory.store.readHistory(proposal.itemID);
 
-  expect(approved).rejects.toMatchObject({ code: 'BAD_REQUEST', status: 400 });
+  expect(approved).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   expect(history).toBeNull();
 });
 
@@ -294,7 +292,7 @@ test('#reject refuses a blank reason as a bad request, and rejects nothing', asy
 
   const pending = await ctx.memory.store.proposals.listPending();
 
-  expect(rejected).rejects.toMatchObject({ code: 'BAD_REQUEST', status: 400 });
+  expect(rejected).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   expect(pending).toMatchObject([{ proposalID: proposal.proposalID }]);
 });
 
@@ -314,6 +312,6 @@ test('#reject refuses a rejection that carries edited text as a bad request, and
 
   const pending = await ctx.memory.store.proposals.listPending();
 
-  expect(rejected).rejects.toMatchObject({ code: 'BAD_REQUEST', status: 400 });
+  expect(rejected).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   expect(pending).toMatchObject([{ proposalID: proposal.proposalID }]);
 });

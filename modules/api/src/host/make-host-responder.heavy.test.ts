@@ -1,16 +1,16 @@
 import { expect, mock, test } from 'bun:test';
-import type { HostContractClient } from '@heynixie/contract';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
-import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
+import { buildHostTestClient } from '../test-utils/build-host-test-client';
+import { collectRepeatedMiddleware } from '../test-utils/collect-repeated-middleware';
 import { startTestAPI } from '../test-utils/start-test-api';
+import { createHostRouter } from './create-host-router';
 import { makeHostResponder } from './make-host-responder';
 
 function setupTest() {
   return startTestAPI();
 }
 
-test('it answers a host procedure call with its output, dates included', async () => {
+test('#makeHostResponder answers a host procedure call with its output, dates included', async () => {
   const ctx = await setupTest();
 
   const respond = makeHostResponder({
@@ -33,9 +33,7 @@ test('it answers a host procedure call with its output, dates included', async (
     gate: { runCall: (call) => call() },
   });
 
-  const client = createORPCClient<HostContractClient>(
-    new RPCLink({ url: 'http://localhost/rpc', fetch: respond }),
-  );
+  const client = buildHostTestClient(respond);
 
   const reset = await client.reset();
 
@@ -46,7 +44,7 @@ test('it answers a host procedure call with its output, dates included', async (
   });
 });
 
-test('it answers 404 to a request outside the procedures', async () => {
+test('#makeHostResponder answers 404 to a request outside the procedures', async () => {
   const ctx = await setupTest();
 
   const respond = makeHostResponder({
@@ -71,7 +69,7 @@ test('it answers 404 to a request outside the procedures', async () => {
   expect(response.status).toBe(404);
 });
 
-test('it answers 500 with the reason when a procedure fails', async () => {
+test('#makeHostResponder answers 500 with the reason when a procedure fails', async () => {
   const ctx = await setupTest();
 
   const respond = makeHostResponder({
@@ -89,22 +87,19 @@ test('it answers 500 with the reason when a procedure fails', async () => {
     gate: { runCall: (call) => call() },
   });
 
-  const client = createORPCClient<HostContractClient>(
-    new RPCLink({ url: 'http://localhost/rpc', fetch: respond }),
-  );
-
+  const client = buildHostTestClient(respond);
   const reset = client.reset();
 
   await reset.catch(() => {});
 
   expect(reset).rejects.toMatchObject({
     code: 'INTERNAL_SERVER_ERROR',
-    status: 500,
+    cause: { response: { status: 500 } },
     message: 'the database is locked',
   });
 });
 
-test('it answers 503 to a memory procedure before the memory store starts', async () => {
+test('#makeHostResponder answers 503 to a memory procedure before the memory store starts', async () => {
   const ctx = await setupTest();
 
   const respond = makeHostResponder({
@@ -122,18 +117,18 @@ test('it answers 503 to a memory procedure before the memory store starts', asyn
     gate: { runCall: (call) => call() },
   });
 
-  const client = createORPCClient<HostContractClient>(
-    new RPCLink({ url: 'http://localhost/rpc', fetch: respond }),
-  );
-
+  const client = buildHostTestClient(respond);
   const listed = client.memory.proposals.list();
 
   await listed.catch(() => {});
 
-  expect(listed).rejects.toMatchObject({ code: 'MEMORY_NOT_STARTED', status: 503 });
+  expect(listed).rejects.toMatchObject({
+    code: 'MEMORY_NOT_STARTED',
+    cause: { response: { status: 503 } },
+  });
 });
 
-test('it refuses a session, memory, skill or prompt procedure with 503 while the gate is closed', async () => {
+test('#makeHostResponder refuses a session, memory, skill or prompt procedure with 503 while the gate is closed', async () => {
   const ctx = await setupTest();
 
   const respond = makeHostResponder({
@@ -151,9 +146,7 @@ test('it refuses a session, memory, skill or prompt procedure with 503 while the
     gate: { runCall: (_call, onClosed) => onClosed() },
   });
 
-  const client = createORPCClient<HostContractClient>(
-    new RPCLink({ url: 'http://localhost/rpc', fetch: respond }),
-  );
+  const client = buildHostTestClient(respond);
 
   const calls = [
     client.sessions.list(),
@@ -165,24 +158,40 @@ test('it refuses a session, memory, skill or prompt procedure with 503 while the
   expect(Promise.allSettled(calls)).resolves.toMatchObject([
     {
       status: 'rejected',
-      reason: { code: 'SERVICE_UNAVAILABLE', status: 503, message: 'nixie is resetting' },
+      reason: {
+        code: 'SERVICE_UNAVAILABLE',
+        cause: { response: { status: 503 } },
+        message: 'nixie is resetting',
+      },
     },
     {
       status: 'rejected',
-      reason: { code: 'SERVICE_UNAVAILABLE', status: 503, message: 'nixie is resetting' },
+      reason: {
+        code: 'SERVICE_UNAVAILABLE',
+        cause: { response: { status: 503 } },
+        message: 'nixie is resetting',
+      },
     },
     {
       status: 'rejected',
-      reason: { code: 'SERVICE_UNAVAILABLE', status: 503, message: 'nixie is resetting' },
+      reason: {
+        code: 'SERVICE_UNAVAILABLE',
+        cause: { response: { status: 503 } },
+        message: 'nixie is resetting',
+      },
     },
     {
       status: 'rejected',
-      reason: { code: 'SERVICE_UNAVAILABLE', status: 503, message: 'nixie is resetting' },
+      reason: {
+        code: 'SERVICE_UNAVAILABLE',
+        cause: { response: { status: 503 } },
+        message: 'nixie is resetting',
+      },
     },
   ]);
 });
 
-test('it runs both resets while the gate is closed', async () => {
+test('#makeHostResponder runs both resets while the gate is closed', async () => {
   const ctx = await setupTest();
 
   const respond = makeHostResponder({
@@ -212,9 +221,7 @@ test('it runs both resets while the gate is closed', async () => {
     gate: { runCall: (_call, onClosed) => onClosed() },
   });
 
-  const client = createORPCClient<HostContractClient>(
-    new RPCLink({ url: 'http://localhost/rpc', fetch: respond }),
-  );
+  const client = buildHostTestClient(respond);
 
   const [reset, conversationReset] = await Promise.all([
     client.reset(),
@@ -234,4 +241,97 @@ test('it runs both resets while the gate is closed', async () => {
     shreddedRecords: 14,
     backup: { state: 'pending' },
   });
+});
+
+test('#makeHostResponder answers an error that carries a code no host procedure declares as an internal error with 500', async () => {
+  const ctx = await setupTest();
+
+  const respond = makeHostResponder({
+    context: ctx.context,
+    readMemory: () => null,
+    readBackups: () => null,
+    decide: buildAllowingDecisionPoint(),
+    runInForceSeed: () => Promise.resolve(),
+    readDefinitions: () => null,
+    readPlaces: () => null,
+    readInForce: () => null,
+    wakeExports: () => {},
+    runReset: () =>
+      Promise.reject(
+        Object.assign(new Error('no such file or directory, open seeds.txt'), { code: 'ENOENT' }),
+      ),
+    runConversationReset: mock(),
+    gate: { runCall: (call) => call() },
+  });
+
+  const response = await respond(
+    new Request('http://localhost/rpc/reset', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    }),
+  );
+
+  expect([response.status, await response.json()]).toStrictEqual([
+    500,
+    {
+      json: {
+        defined: false,
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'no such file or directory, open seeds.txt',
+      },
+    },
+  ]);
+});
+
+test('#makeHostResponder runs the gate once for a gated call', async () => {
+  const ctx = await setupTest();
+
+  const gate = { calls: 0 };
+
+  const respond = makeHostResponder({
+    context: ctx.context,
+    readMemory: () => null,
+    readBackups: () => null,
+    decide: buildAllowingDecisionPoint(),
+    runInForceSeed: () => Promise.resolve(),
+    readDefinitions: () => null,
+    readPlaces: () => null,
+    readInForce: () => null,
+    wakeExports: () => {},
+    runReset: mock(),
+    runConversationReset: mock(),
+    gate: {
+      runCall: (call) => {
+        gate.calls += 1;
+
+        return call();
+      },
+    },
+  });
+
+  await buildHostTestClient(respond).sessions.list();
+
+  expect(gate.calls).toBe(1);
+});
+
+test('#createHostRouter gives no procedure the same middleware twice', async () => {
+  const ctx = await setupTest();
+
+  const router = createHostRouter({
+    context: ctx.context,
+    readMemory: () => null,
+    readBackups: () => null,
+    decide: buildAllowingDecisionPoint(),
+    runInForceSeed: () => Promise.resolve(),
+    readDefinitions: () => null,
+    readPlaces: () => null,
+    readInForce: () => null,
+    wakeExports: () => {},
+    runReset: mock(),
+    runConversationReset: mock(),
+    gate: { runCall: (call) => call() },
+  });
+
+  expect(collectRepeatedMiddleware(router)).toStrictEqual([]);
 });
