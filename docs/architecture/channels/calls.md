@@ -158,8 +158,8 @@ One write transaction checks the refusals, in this order:
 | a tool error                | nixie rang 3 times in the last hour, or any other `calls.start` refusal applies.           |
 
 The bound of 3 rings an hour stops a thread that rings again each time a ring is missed, because the
-wake that a missed ring sends starts a new hop count. The tool's description tells the model to send
-a message when a ring is refused, so a refusal falls back to a message.
+wake that a missed ring sends starts a new hop count. A refused ring sends nothing by itself: the
+tool returns the refusal, and its description tells the model to send a message then.
 
 With no refusal, the same transaction creates the call and its task, writes `call.started` with
 `startedBy: 'nixie'` on the conversation's thread, and writes `call.rang` on the thread that rang,
@@ -184,9 +184,11 @@ removal of a gone subscription fails, the ring still counts each device that the
 
 A call's task runs no turn and starts no sandbox for a ring that no device answered, whether the
 call still rings or has ended, and `call.started` wakes no thread, so a ring asks the model for
-nothing until the user answers. Once the answered ring connects, the speech layer says the reason
-first, and the module then writes it as a `call.spoke` line on the call's thread. A reason that the
-user had nixie forget is not said, and a reason that the speech layer fails to take gets no line.
+nothing until the user answers. Once the answered ring connects, the module sends the reason to the
+speech layer as its first line, and then writes it as a `call.spoke` line on the call's thread. The
+line can be written before the user hears it, because the module does not wait for the provider to
+play it. A reason that the user had nixie forget is not sent, and a reason whose send fails gets no
+line.
 
 ### A ring that nobody answers
 
@@ -334,9 +336,8 @@ with these differences:
   call's turn: keep a spoken reply to about 3 sentences, put a longer answer on a device with the
   device tools, and say where it is. The rule goes to the call's turn only. The speech layer's
   instructions hold the voice prompt without that rule. The turn keeps a reply short because a real
-  GPT-Live session summarises or cuts short an answer of about 2,400 characters, and speaks a short
-  answer whole. [Devices](devices.md#the-calls-device) describes how the turn finds the call's
-  device.
+  GPT-Live session can summarise or cut short an answer of about 2,400 characters.
+  [Devices](devices.md#the-calls-device) describes how the turn finds the call's device.
 - A new session opens with two threads: the conversation's summary and recent turns through
   `seedThrough`, then the call's own thread. The call's thread shows the user's speech, the speech
   layer's small talk and the replies.

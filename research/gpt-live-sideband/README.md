@@ -3,8 +3,8 @@
 This spike holds a GPT-Live call from headless Chromium, which carries the audio over WebRTC, while
 a server joins the same session over the sideband WebSocket.
 [Voice calls](../../docs/architecture/channels/calls.md) describes that transport as nixie uses it
-from a browser. It checks what the speech layer contract assumes about hand-offs, cuts, session
-fields and a second session for the same call.
+from a browser. The spike checks what the speech layer contract assumes about hand-offs, cuts,
+session fields and a second session for the same call.
 
 ## Question
 
