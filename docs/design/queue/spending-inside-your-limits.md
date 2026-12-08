@@ -1,6 +1,6 @@
 # Spending inside your limits
 
-- **Status:** draft
+- **Status:** agreed
 - **Decision records:** [0059](../../decisions/0059-the-rules-are-the-consent.md)
 - **Work items:** [spending inside your limits](https://linear.app/zgeoff/issue/GEO-2973)
 
