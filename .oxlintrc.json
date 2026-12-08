@@ -117,7 +117,7 @@
           // the @orpc/server-v1 catalog alias once nixie takes atc 10.0.0.
           {
             "name": "orpc-server-v1",
-            "modules": ["@orpc/server-v1", "@orpc/server-v1/fetch"],
+            "modules": ["@orpc/server-v1"],
             "allow": ["fake-atc-gateway"],
             "reason": "only the fake atc gateway of adapters/coding-atc's tests runs the oRPC 1.x server; build on @orpc/server"
           },
