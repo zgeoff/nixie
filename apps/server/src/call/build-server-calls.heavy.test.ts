@@ -145,14 +145,18 @@ test('it rings each subscribed browser with the fixed sentence, and answers the 
 
   await waitForCondition(() => ctx.requests.length === 2);
 
+  const states = await nixie.readCallTaskStates();
+
   expect({
     results: nixie.readRingResults().map((result) => result.structuredContent),
     endpoints: ctx.requests.map((request) => request.endpoint).toSorted(),
     texts: ctx.readNoticeTexts(),
+    states: states.length,
   }).toStrictEqual({
     results: [{ callID: expect.any(String), ringing: true }],
     endpoints: ['https://push.example.test/send/laptop', 'https://push.example.test/send/phone'],
     texts: ['nixie is calling', 'nixie is calling'],
+    states: 1,
   });
 });
 

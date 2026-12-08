@@ -134,13 +134,13 @@ with the effect `note`, so a rule that names the tool can hold the ring for revi
 lists it, a started task holds it only when its start grants it, and a call's thread never holds it.
 One write transaction checks the refusals, in this order:
 
-| Answer                      | When                                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| `refused: 'do_not_disturb'` | The user turned do not disturb on.                                                            |
-| `refused: 'quiet_hours'`    | The time falls in the config's `quiet_hours`, and `voice.ring_in_quiet_hours` is false.       |
-| `refused: 'call_running'`   | Another call, ringing ones included, has not ended.                                           |
-| `refused: 'no_device'`      | No device session holds a push subscription, or the config has no `channels.push` section.    |
-| a tool error                | nixie rang 3 times in the last hour, or a `calls.start` refusal after `CALL_RUNNING` applies. |
+| Answer                      | When                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `refused: 'do_not_disturb'` | The user turned do not disturb on.                                                         |
+| `refused: 'quiet_hours'`    | The time falls in the config's `quiet_hours`, and `voice.ring_in_quiet_hours` is false.    |
+| `refused: 'call_running'`   | Another call, ringing ones included, has not ended.                                        |
+| `refused: 'no_device'`      | No device session holds a push subscription, or the config has no `channels.push` section. |
+| a tool error                | nixie rang 3 times in the last hour, or any other `calls.start` refusal applies.           |
 
 The bound of 3 rings an hour stops a thread that rings again each time a ring is missed, because the
 wake that a missed ring sends starts a new hop count.
