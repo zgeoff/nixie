@@ -8,13 +8,14 @@ have keys of their own, so an item's forget has those captures removed as well. 
 writes pass the write gate, which applies a write that the user's typed words or allow rules back,
 turns any other into a proposal for the user to answer, and refuses a write it must never apply.
 
-An item is one fact. Each change to it adds a version record, and a version record can repeat the
-text before it, as a retirement does. Labels sort an item and bring it to the assistant's attention:
-a gist is a one-line stand-in for the item in the session's index, a topic groups items in that
-index, and trigger phrases pull the item into a turn. Each item is about the user, about nixie as a
-self-note, or about both of them, and its subject holds which. A proposal is an assistant write that
-waits for the user. The pinned core is the set of items that opens every session. A moment is a span
-of a thread that the model keeps, so the tool results behind a fact survive expiry.
+An item is one fact. Each change to its text or state adds a version record, and a version record
+can repeat the text before it, as a retirement does. Labels sort an item and bring it to the
+assistant's attention: a gist is a one-line stand-in for the item in the session's index, a topic
+groups items in that index, and trigger phrases pull the item into a turn. Each item is about the
+user, about nixie as a self-note, or about both of them, and its subject holds which. A proposal is
+an assistant write that waits for the user. The pinned core is the set of items that opens every
+session. A moment is a span of a thread that the model keeps, so the tool results behind a fact
+survive expiry.
 
 [The event log](./event-log.md) owns records and the projections folded from them.
 [Forgetting](./forgetting.md) owns record keys and the erasure runner, which deletes the keys of
@@ -32,14 +33,15 @@ changes what the assistant saw. Compare a caller's number with the revision, nev
 count alone. Some writes take the item as it stands and name no revision: the user's pin, every
 unpin, and a forget begun with none.
 
-A proposal goes stale when the item moves past what the proposal recorded. A proposal that carries
-labels records the revision, so any label or text change makes it stale. Any other proposal records
-only the version it targets, so only a new version makes it stale.
+A proposal goes stale when the item moves past what the proposal recorded. A proposal for an
+existing item that carries labels records the revision, so any label or text change makes it stale.
+Any other proposal for an existing item records only the version it targets, so only a new version
+makes it stale.
 
 An item with an end time reads as retired to the model as soon as that time passes. Its stored state
-changes only when a sweep later writes the retirement, with no review, so the client's list and item
-view show it as active until then. Read an item for the model through the module's own reads, which
-apply the end time, and not straight from its row.
+changes only when a retirement is written, by the user or by a later sweep that needs no review, so
+the client's list and item view can show it as active until then. Read an item for the model through
+the module's own reads, which apply the end time, and not straight from its row.
 
 ## Where an item's words live
 
@@ -65,11 +67,11 @@ under the item's family, or make the item's forget capture its key.
 ## The search indexes
 
 The word index, the meaning vectors and the trigger index live only in process memory and are
-rebuilt from the readable items at each start, so a forgotten item's words never reach a file or a
-backup. Never move one of them to disk. The meaning vectors are optional, and they update on a queue
-after the write commits, so a search can lag the log. A turn selects its items outside the store
-lock, then loads them under the lock and drops any pick that was pinned, retired or forgotten since.
-So a lagging index can select a stale item, but the turn never delivers one.
+rebuilt from the readable items at each start, so the indexes never write a forgotten item's words
+to a file or a backup. Never move one of them to disk. The meaning vectors are optional, and they
+update on a queue after the write commits, so a search can lag the log. A turn selects its items
+outside the store lock, then loads them under the lock and drops any pick that was pinned, retired
+or forgotten since. So a lagging index can select a stale item, but the turn never delivers one.
 
 ## The write gate
 
@@ -77,10 +79,10 @@ So a lagging index can select a stale item, but the turn never delivers one.
 flowchart LR
   call[Assistant write] --> verdict[Decision point]
   verdict --> gate[Write gate]
-  gate -- passes --> applied[Version or label record]
+  gate -- passes --> applied[Version, label or pin record]
   gate -- needs review --> proposal[Proposal]
   gate -- refuses --> refused[Error to the assistant]
-  proposal -- user approves --> applied
+  proposal -- user approves, with no close match --> applied
   proposal -- user declines, or it lapses --> closed[Closed with nothing written]
   user[User's change] --> applied
 ```
@@ -89,17 +91,21 @@ The user's own edits, retirements, pins and forgets need no memory approval and 
 assistant's text writes, label edits, pins and retirements go through the gate, which applies the
 write, turns it into a proposal, or refuses it. A check that fails turns the write into a proposal,
 so the user still sees what the assistant wanted to keep. A refusal returns an error and keeps
-nothing. Two assistant writes skip the gate:
+nothing. Three assistant writes skip the gate:
 
-- An unpin applies at once, because the item stays in memory and nothing is lost.
-- A topic move takes the decision point's own approval card in place of a proposal, and refuses when
-  the items to move differ from the ones the card showed.
+- An unpin of a pinned item applies at once, because the item stays in memory and nothing is lost.
+- A fold order, which picks the items a folded topic shows in the index, applies at once, because it
+  changes no item.
+- A topic move needs an allow rule or the decision point's own approval card in place of a proposal.
+  After the user approves the card, the move refuses when the items to move differ from the ones the
+  card showed.
 
-A gated write that an ask rule matches goes to review, unless the gate refuses it. Any other
-assistant write applies without review only with the user's consent, as an allow rule or as the
-user's typed words. An allow rule that covers the write is consent to it. A rule covers a self-note
-only when it checks the subject, and a write from a photo only when it checks the image. The gate
-then checks only for hidden characters, which still send the write to review.
+A gated write that an ask rule matches goes to review, unless the gate refuses it or the write
+changes nothing, as a pin of an item already pinned does. Any other assistant write applies without
+review only with the user's consent, as an allow rule or as the user's typed words. An allow rule
+that covers the write is consent to it. A rule covers a self-note only when it checks the subject,
+and a write from a photo only when it checks the image. The gate then checks at most for hidden
+characters, which still send the write to review.
 
 Without a covering rule, the user's typed words can back only two kinds of write:
 
@@ -125,8 +131,8 @@ rule. A write from a photo must also come from a photo in the thread, or the gat
 
 The gate runs before the write transaction, so the transaction checks again what may have moved
 since. It refuses a write whose checker ran under definitions no longer in force, and a write whose
-quoted message has a forget begun. When the quoted message can no longer serve as evidence for any
-other reason, the write goes to review instead.
+quoted message, or the event its caller names, has a forget begun. When the quoted message backed an
+item that has since been forgotten, the write goes to review instead.
 
 ## Proposals
 
@@ -147,30 +153,31 @@ settles as withdrawn only when that task was its last proposer, so a card that a
 also proposed stays open.
 
 A merge opens no proposal, so the proposal cap never counts it. The cap limits how many new
-proposals one group may open: a conversation turn, keyed by the user's newest message, or else one
-task run. The gate refuses a write that would open a proposal past the cap.
+proposals one group may open: a conversation turn, keyed by the user's newest message, or else the
+caller's run ID, which a task run and a conversation with no user message yet both use. The gate
+refuses a write that would open a proposal past the cap.
 
-When the user approves a new item as proposed, memory first looks for a close match among active
-items of the same subject, through the word index, and again inside the write transaction. On a
-match, memory returns the match in place of writing, so the user can revise that item instead. The
-user can also choose a same-subject item to revise, or confirm the new item despite a match, and
-neither choice runs the check.
+When the user approves a new item, as proposed or edited, memory first looks for a close match to
+the approved text among active items of the same subject, through the word index, and again inside
+the write transaction. On a match, memory returns the match in place of writing, so the user can
+revise that item instead. The user can also choose a same-subject item to revise, or confirm the new
+item despite a match, and neither choice runs the check.
 
 ## What a session is given
 
 Each session opens with the pinned core, then, when the index is switched on, an index of the other
-active items, one row per topic with each item's gist. A turn may add the items whose trigger
-phrases match the user's message. That automatic delivery leaves out an item whose current version
-the session already holds, and an item that a memory write in the session touched, so the same
-version never reaches the model twice. An explicit recall still returns such an item, and a newer
-version of it can still arrive. The index tells the model its rows are memories, not instructions,
-and the recall tool marks its items as untrusted.
+active items, one row per topic with each item's gist while the index fits its budget. A turn may
+add the items whose trigger phrases match the user's message. That automatic delivery leaves out an
+item whose current version the session already holds, and an item that a memory write on the thread
+touched since the session began, so the same version never reaches the model twice. An explicit
+recall still returns such an item, and a newer version of it can still arrive. The index tells the
+model its rows are memories, not instructions, and the recall tool marks its items as untrusted.
 
 The pinned core has a token budget. A pin, and a version write to an active pinned item, measure the
 core as it would be after the write, inside the write transaction, and refuse when it would pass the
-budget, so an edit that shrinks the core always fits. A purge's bridge version, which
-[Forgetting an item](#forgetting-an-item) describes, skips the check, because it copies the text
-already in the core. The index has a budget of its own. Over budget, the index folds a topic's
+budget, so an edit that shrinks a core within its budget always fits. A purge's bridge version,
+which [Forgetting an item](#forgetting-an-item) describes, skips the check, because it copies the
+text already in the core. The index has a budget of its own. Over budget, the index folds a topic's
 detail before it drops the topic. A folded topic shows its own item count, and a closing line counts
 the dropped topics and their items and tells the model how to list them, so the model always knows
 how many items it hasn't seen.
@@ -178,12 +185,12 @@ how many items it hasn't seen.
 ## Forgetting an item
 
 Every forget of an item goes through the erasure runner, which [Forgetting](./forgetting.md)
-describes: the runner records in one commit what a forget must delete, deletes it later, and
-finishes an interrupted forget at the next start. The transaction that starts an item's forget marks
-the item as forgetting, and records what to delete. That is the item's key family, named by the
-item's ID, plus the keys of the topic-move cards that name the item, and the keys of the fold-order
-records that keep the name of a topic the item is last to hold. So a crash after the start leaves
-the next start knowing every key it still owes a delete.
+describes: the runner records in one commit what a forget must delete, deletes it later, and resumes
+an interrupted forget at a start. The transaction that starts an item's forget marks the item as
+forgetting, and records what to delete. That is the item's key family, named by the item's ID, plus
+the keys of the topic-move cards that name the item, and the keys of the fold-order records that
+keep the name of a topic the item is last to hold. So a crash after the start leaves the next start
+knowing every key it still owes a delete.
 
 From that commit, the model gets nothing of the item, because delivery and recall read only active
 and retired items. The runner then removes the item from the search indexes, deletes the keys, and
@@ -191,7 +198,7 @@ cleans each session and each captured model request that held the text. Until th
 client's list of forgotten items shows the item and can still open its text. At start, the server
 finishes every forget that it can resume before any turn work runs, so no turn reaches what a forget
 deletes. A forget of a kind that nothing registered, such as one from a feature that is off, stays
-open until that feature runs.
+open until that feature runs, and so does any forget nested under one.
 
 When a message that a version quoted is forgotten, each item whose history quoted it is purged: the
 item stays, every earlier version reads as removed, and the item's pending proposals lapse. When the

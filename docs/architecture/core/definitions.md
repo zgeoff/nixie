@@ -4,10 +4,11 @@ The definitions are what the user writes to shape nixie: the persona, the task d
 skills, the prompt overrides, the rules, the tool effects, the budgets and the places. They live as
 files in a repo that the user owns, and nixie reads them from a directory, checks them, and puts
 them in force as one snapshot named by the hash of its content. Every record nixie writes names the
-snapshot it was written under, so nixie can always say which version of the definitions it acted on.
+snapshot it was written under, so a record shows which version of the definitions nixie acted on.
 The repo stays the source of truth: a change made inside nixie lies over the repo's version, and
-nixie offers the change back to the repo as a pull request. The repo's version takes over again once
-the user merges that pull request, so the user's merge is what keeps a change.
+when an export is configured, nixie offers the change back to the repo as a pull request. The repo's
+version takes over again once the user merges that pull request, so the user's merge is what keeps a
+change. Without an export, a change stays in force over the repo until the user resolves it.
 
 ```mermaid
 flowchart LR
@@ -22,6 +23,8 @@ A seed reads the definitions directory and puts a new snapshot in force. An in-f
 snapshot from what nixie stores, the repo's version from the last seed plus each change made inside
 nixie, and never reads the directory. A change is adopted when the repo comes to hold the change's
 exact version: from then on the repo's version is in force, and the change is no longer nixie's own.
+The content hash covers the files the seed reads, byte for byte, and the snapshot hash covers what
+the seed built from them.
 
 The [event log](./event-log.md) owns records, the single writer and write transactions.
 [Tasks](./tasks.md) owns what a task definition starts once it is in force.
@@ -32,17 +35,19 @@ directory stays in sync with the repo, and the config.
 
 ## The definitions directory
 
-nixie reads the definitions from one local directory, and never fetches the repo itself: the
-deployment keeps the directory in sync. When the directory is a git checkout, the seed records its
-commit as the revision and its origin as the repository, with any user name, password or query taken
-out of the URL. Otherwise the revision is the content hash.
+The seed reads the definitions from one local directory, and never fetches the repo: the deployment
+keeps the directory in sync. When the directory is a git worktree whose `HEAD` holds a commit, as a
+git-sync checkout does, the seed records that commit as the revision and the origin as the
+repository, with any user name, password or query taken out of the URL. Otherwise, a plain clone
+included, the revision is the content hash.
 
 The seed reads only `nixie.yaml`, `persona.md` and `places.yaml` at the root, and the files in the
 definitions folders, which are the core folders and the folder of each feature that is on. It lists
 every other file and every dotfile as skipped, and leaves them out of the content hash, so an edit
-to a README in the repo seeds nothing. A symlink that stays inside the directory is skipped as well.
-A symlink that leads outside the directory refuses the whole snapshot, and so does a file past the
-size limit for one file or a set of files past the limit for all of them.
+to a README in the repo changes neither the content hash nor the snapshot hash. A symlink that stays
+inside the directory is skipped as well. A symlink that leads outside the directory refuses the
+whole snapshot, and so does a file past the size limit for one file or a set of files past the limit
+for all of them.
 
 The server probes the directory every `probe_interval_ms`, and seeds when the probe sees a change.
 After a refused seed, it probes again sooner, with a backoff, until a seed succeeds.
@@ -58,9 +63,11 @@ Below a kind's first format, the seed reads none of its files, lists each one as
 still refuses a YAML or JSON file that fails to parse. A file a newer release would read therefore
 never applies by accident under an older format.
 
-When an export writes a file that needs a newer format, it raises the `format` line in its pull
-request. It edits only that line, keeps the user's comment on it, and refuses when the manifest has
-a layout it can't edit that way.
+When a task definition export or a prompt override export needs a newer format, it raises the
+`format` line in its pull request. It edits only that line and keeps the user's comment on it. It
+refuses when the manifest has a layout it can't edit that way, and the task definition export also
+refuses when the raise would apply a file that the older format left unapplied, because nobody
+reviewed that file for the newer format.
 
 ## Seeding
 
@@ -72,7 +79,8 @@ force.
 These faults leave the seed to go on:
 
 - A task definition that holds a field this release doesn't know is skipped with a warning, because
-  the file may be written for a newer release. The rest of the definitions still load.
+  the file may be written for a newer release. The skipped definition leaves force, and the rest of
+  the definitions still load.
 - A tool that a task definition lists and nothing registers is dropped from that definition with a
   warning.
 - A rule field this release doesn't know is reported, and the rule still loads.
@@ -85,9 +93,10 @@ release doesn't declare.
 
 A seed runs in one write transaction. In that transaction it writes the seed record, stores each
 version, and runs two hooks: one binds a task to each task definition in force, and the other arms
-the trigger of each one that has a trigger. A trigger is therefore armed exactly when its definition
-is in force, and a refused seed arms nothing. A seed that would change nothing writes no record and
-no new snapshot, though its hooks still run.
+the trigger of each one that has a trigger. A trigger is therefore armed only while its definition
+is in force, and a refused seed arms nothing. A one-shot that already fired gets neither a task nor
+a trigger, though its definition can still be in force. A seed that would change nothing writes no
+record and no new snapshot, though its hooks still run.
 
 Run one seed at a time. The server queues each seed behind the one before, because an older revision
 that commits after a newer one would put the older definitions back in force.
@@ -117,8 +126,9 @@ spaces stay, because a markdown line break is part of the text.
 Each record carries the snapshot hash and the persona version it was written under. A tool call's
 decision reads the policy of the snapshot that the call started under, never the latest one, so a
 seed during a call never changes the rules that check the call. The form behind a hash never
-changes, so the decision point keeps the last snapshot it read. A hash with no stored snapshot reads
-as an empty policy, and the reader never caches that miss, because the snapshot can be stored later.
+changes, so [the decision point](../policy/decision-point.md) keeps the last snapshot it read. A
+hash with no stored snapshot reads as an empty policy, and the reader never caches that miss,
+because the snapshot can be stored later.
 
 nixie stores each version of a skill, a task definition and a rule under the hash of its content,
 and never rewrites one. An older snapshot therefore keeps the versions it named after a seed
@@ -136,22 +146,28 @@ thing:
   otherwise wait for the user's approval;
 - rules, which [the user's rules](../policy/rules.md) covers.
 
-A change records two versions: the version it replaced, which is its base, and the repo's version
-when nixie last read the repo. It stays in force over the repo, keyed by the definition's ID, the
-skill's name or the rule's ID, until the repo holds the change's exact version, and then the seed
-adopts it. When the repo's version moves away from the change's base, the change stays in force and
-conflicts with the repo, and the user decides whether nixie's version or the repo's version stays.
-Compare versions by hash, never by ID alone, because only a matching hash shows that the repo took
-the change.
+A change records two versions of the repo's. Its base is the repo's version beneath it when the
+first change of the chain was made, and a later change that replaces an earlier one keeps that base.
+Beside it, the change records the repo's version when nixie last read the repo. It stays in force
+over the repo, keyed by the definition's ID, the skill's name or the rule's ID, until the repo holds
+the change's exact version, and then the seed adopts it. When the repo's version moves away from the
+change's base, the change stays in force and conflicts with the repo, and the user decides whether
+nixie's version or the repo's version stays. Compare versions by hash, never by ID alone, because
+only a matching hash shows that the repo took the change.
 
-A change and its in-force seed commit in one transaction. When the seed refuses, the transaction
-rolls back and leaves no record, no change and no armed trigger.
+A task definition change, an undo and a conflict resolution each commit with their in-force seed in
+one transaction. When the seed refuses, the transaction rolls back and leaves no record, no change
+and no armed trigger. A rule change and a skill write commit first and seed after the commit. When
+that seed doesn't run, the poll finds a skill in force that the snapshot lacks, and seeds.
 
-A skill write is checked against the base the assistant read. When the skill in force moved since
-then, a rule doesn't apply the write, and it becomes a proposal. An approval of a proposal whose
-base moved is refused, because applying it would replace a version the assistant never saw. Before a
-task definition is removed or a change is undone, nixie seeds from the directory first, so a merge
-that no seed has read yet counts.
+Other writes run the in-force seed too, in their own transaction, such as a change to the places
+directory, though they lay nothing over the repo.
+
+A skill write is checked against the version in force that the assistant read. When the skill in
+force moved since then, a rule doesn't apply the write, and it becomes a proposal. An approval of a
+proposal whose skill moved is refused, because applying it would replace a version the assistant
+never saw. Before a task definition is removed or a change is undone, nixie seeds from the directory
+first, so a merge that no seed has read yet counts.
 
 A task definition change has these limits:
 

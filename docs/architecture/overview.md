@@ -3,10 +3,11 @@
 nixie runs as one server process that owns one data directory, and every turn of the assistant runs
 in a sandbox apart from that process. The assistant acts on the world only by calling nixie's own
 tools, and the server decides each call before the tool changes anything, so the user's rules,
-approvals and spending limits apply to each action the assistant takes. A tool can read what the
-decision needs first, within the connections its task run may use. Each record the server appends to
-its one event log commits in the same write transaction as the state that record changes, and the
-assistant and the web client both take their account of what nixie did and why from that log.
+approvals and spending limits apply to each action the assistant takes. A tool can first read what
+the decision needs, within the connections its task run may use, and when that read gives the result
+on its own, the call ends with no decision. Each record the server appends to its one event log
+commits in the same write transaction as the state that record changes, and the assistant and the
+web client both take their account of what nixie did and why from that log.
 
 A sandbox runs one guest, a program such as the assistant's model loop, which reaches nixie only
 through the channels the server gives it. In a release, every sandbox is an [imp](../glossary.md), a
@@ -21,14 +22,14 @@ flowchart LR
   api -->|inbox record| log[(event log)]
   log -->|wakes| runner[task runner]
   runner -->|turn| guest[guest in a sandbox]
-  guest -->|model request| broker[broker]
+  guest -->|model request| broker[imp's broker]
   broker -->|when configured| gateway[model gateway]
   gateway --> provider[model provider]
   broker -.->|no gateway| provider
   guest -->|tool call| route[tool route]
   route --> decision[decision point]
   decision -->|allow| tool[tool]
-  decision -->|ask| proposal[proposal]
+  decision -->|ask| proposal[proposal for the user]
   decision -->|deny| refusal[refusal to the model]
   tool -->|queued action| action[action queue]
   tool -.->|direct call| outside[outside service]
@@ -68,9 +69,9 @@ limit, so usage that a crash keeps from reaching the server goes uncounted.
 [The model gateway](policy/model-gateway.md) owns the gateway and the account it charges.
 
 Each tool call comes back to the server over the tool route of the sandbox it came from, with a
-token the server issued for that step and revokes when the step ends. The server knows the caller by
-that route and token, never by a name the guest claims. A guest therefore never calls a tool as
-another conversation or task run, as
+token the server issued for that step or worker and revokes when the step or worker ends. The server
+knows the caller by that route and token, never by a name the guest claims. A guest therefore never
+calls a tool as another conversation or task run, as
 [decision 0020](../decisions/0020-the-tool-route-is-a-channel-per-sandbox.md) records.
 [Sandboxes](connectors/sandboxes.md) owns the guests, the tool route and the grants, and
 [tool calls](connectors/tool-calls.md) owns the tool registry and a call from the model to its
@@ -78,18 +79,20 @@ result.
 
 The [decision point](policy/decision-point.md) decides each tool call from the
 [user's rules](policy/rules.md), the places the user allowed and the consent the user's own message
-gives, and asks when none of them allows the call. A call that needs the user's answer becomes a
-[proposal](policy/approvals.md) that holds the action, and the model can keep working while it
+gives, and allows the call, refuses it or asks the user. A call that needs the user's answer becomes
+a [proposal](policy/approvals.md) that holds the action, and the model can keep working while it
 waits. The user approves a proposal in the client or with the nixie command, and a chat message
 never approves a proposal. Each tool declares whether it calls an outside service directly or queues
 an action. A queued action runs on the [action queue](core/actions.md), which hands each attempt an
-idempotency key, and settles an outcome it cannot know by checking with the outside service or by
-asking the user. A [connector](connectors/connectors.md) holds nixie's code for one outside service.
+idempotency key, and settles an outcome it cannot know by checking with the outside service,
+retrying under the same key, or asking the user. A [connector](connectors/connectors.md) holds
+nixie's code for one outside service.
 
-The API streams the records of a thread, in sequence order from the client's cursor, to each
-signed-in client that follows that thread, so the client shows what happened with no model in
-between. [Calls](channels/calls.md) covers phone and voice calls, where a speech layer hears the
-user and speaks, and each request it hands off runs as a turn through the same decision point.
+The API streams the records of a thread in sequence order, from the client's cursor or else from the
+head of the log, to each client that follows that thread while its device stays signed in, so the
+client shows what happened with no model in between. [Calls](channels/calls.md) covers phone and
+voice calls, where a speech layer hears the user and speaks, and the requests it hands off run in
+turns through the same decision point.
 
 ## Processes and hosts
 
@@ -110,12 +113,12 @@ flowchart LR
   backupjob --> restic[(restic repositories)]
 ```
 
-One origin serves the client, with the API on the server and the pages on the web container, so the
-browser's session cookie reaches both. The server's data directory must sit on a local filesystem,
-and the server holds a writer lock on it that refuses a second writer, so run one server per data
-directory and never scale it past one replica. A command that changes a running nixie, such as a
-rule or a memory command, sends its request through the control socket in the data directory to the
-server that holds the lock, and never writes the database itself.
+One origin serves the API and the pages, so the browser's session cookie reaches both. The server's
+data directory must sit on a local filesystem, and the server holds a writer lock on it that refuses
+a second writer, so run one server per data directory and never scale it past one replica. A command
+that changes a running nixie, such as a rule or a memory command, sends its request through the
+control socket in the data directory to the server that holds the lock, and never writes the
+database itself.
 
 The server reaches impd outbound by a URL in the deployment config, and impd runs as its own stack,
 outside the server's containers. When the deployment config gives the imps public egress, it can
@@ -152,10 +155,10 @@ erasure ends, and in the backups once the key backups drop their copies, as
 [decision 0007](../decisions/0007-crypto-shredding.md) records. [Forgetting](core/forgetting.md)
 owns the sealing, the erasure runner and what a forget destroys, backups included.
 
-The data directory also holds the server's sockets, the backup staging folder and, when the
-deployment config turns capture on, the captured model requests of each turn. Each backup set holds
-a copy of both databases, and the backup job ships it to two restic repositories, one for the data
-and one for the keys. [Backups](platform/backups.md) owns the backups and restores.
+The data directory also holds the server's sockets, the backup staging folder and the model requests
+captured while capture is on. Each backup set holds a copy of both databases, and the backup job
+ships it to two restic repositories, one for the data and one for the keys.
+[Backups](platform/backups.md) owns the backups and restores.
 
 The server reads the [definitions](core/definitions.md) from the source that the deployment config
 sets, such as a git repo or a local path, and can export changes to a GitHub repo when the config
@@ -164,23 +167,21 @@ decrypted output only in its own memory, as [deployment](platform/deployment.md)
 
 ## Policy, spending, credentials and feature switches
 
-The [decision point](policy/decision-point.md) decides the tool calls of the conversation, of task
-runs and of workers alike, because each reaches the server over a tool route. A tool declares its
-effects, such as read, send or spend, and the user's rules match those effects. The conversation is
-always untrusted, as [decision 0005](../decisions/0005-untrusted-conversation.md) records, so nixie
-asks before it sends to a destination that neither a standing permission nor the user's own message
-allows, whatever the conversation read.
+A tool declares its effects, such as read, send or spend, and the user's rules match those effects
+for the conversation, task runs and workers alike. The conversation is always untrusted, as
+[decision 0005](../decisions/0005-untrusted-conversation.md) records, so nixie asks before it sends
+to a destination that neither a standing permission nor the user's own message allows, whatever the
+conversation read.
 
 [Spending](policy/spending.md) owns the spend caps, budgets, the wallet and purchases. The check at
 the start of each step holds a task whose spend reached a limit.
 
 [Credentials](connectors/credentials.md) owns the vault and how a connector's credential reaches an
-outside call.
+outside call. [Outbound requests](connectors/outbound-requests.md) owns how nixie's checked fetcher
+resolves, checks and pins the address of each request sent through it, and the fetch and search
+tools.
 
-[Outbound requests](connectors/outbound-requests.md) owns how nixie's checked fetcher resolves,
-checks and pins the address of each request sent through it, and the fetch and search tools.
-
-[Feature switches](platform/feature-switches.md) owns how a feature turns on or off. The deployment
-config sets which features are on, and the server starts none of a feature's parts while it is off.
+[Feature switches](platform/feature-switches.md) owns how a feature turns on or off, and the
+deployment config sets which features are on.
 [Decision 0057](../decisions/0057-every-optional-feature-has-a-switch.md) sets the rule that a
 feature that is off leaves no tools, sweeps, required images or pages behind.
