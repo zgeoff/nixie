@@ -4,8 +4,8 @@ import type { controlRoutes } from './harness/control-routes';
 type SentMail = z.output<typeof controlRoutes.gmailSent.output>['sent'][number];
 
 interface ExpectedSent {
-  // every mail sent since the run started; checked only when given, because an earlier check in the
-  // same run leaves its mails
+  // every mail sent since the test build started; checked only when given, because an earlier check
+  // on the same test build leaves its mails
   readonly count?: number | undefined;
 
   // the To header that the last mail carries

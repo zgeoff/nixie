@@ -23,7 +23,7 @@ interface CalendarWrittenContext {
 export const calendarWrittenCommand = {
   path: ['calendar', 'written'],
   summary:
-    'Check that the last event write the fake Calendar took asked for --send-updates and has the guest --guest, and, with --count, that it took that many writes since the run started',
+    'Check that the last event write the fake Calendar took asked for --send-updates and has the guest --guest, and, with --count, that it took that many writes since the test build started',
   effect: 'read',
   args: argsSchema,
   data: controlRoutes.calendarWrites.output,

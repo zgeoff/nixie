@@ -6,8 +6,8 @@ type Write = Readonly<
 > & { readonly guests: readonly string[] };
 
 interface ExpectedWrites {
-  // every write since the run started; checked only when given, because an earlier check in the
-  // same run leaves its writes
+  // every write since the test build started; checked only when given, because an earlier check
+  // on the same test build leaves its writes
   readonly count?: number | undefined;
 
   // the `sendUpdates` that the last write asked Google for; checked when any write is expected

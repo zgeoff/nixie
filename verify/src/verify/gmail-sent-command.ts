@@ -25,7 +25,7 @@ interface GmailSentContext {
 export const gmailSentCommand = {
   path: ['gmail', 'sent'],
   summary:
-    'Check that the last mail the fake Gmail sent went to --to, has the --subject and --text, and has an HTML part when --html is `with` and none when it is `without`, and, with --count, that it sent that many mails since the run started',
+    'Check that the last mail the fake Gmail sent went to --to, has the --subject and --text, and has an HTML part when --html is `with` and none when it is `without`, and, with --count, that it sent that many mails since the test build started',
   effect: 'read',
   args: argsSchema,
   data: controlRoutes.gmailSent.output,

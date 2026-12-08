@@ -141,7 +141,8 @@ reaches `prod`.
 | `prod`    | `bun verify use --target prod`, then `bun verify attach`    | read-only  | [The prod check](references/prod-check.md).                         |
 
 On `local`, run `up --restart` with each start variable a map names, such as `NIXIE_VERIFY_MAIL=1`.
-A `NIXIE_VERIFY_NO_` variable turns a feature off until the next `up --restart`.
+Several combine on one `up`. A `NIXIE_VERIFY_NO_` variable turns a feature off until the next
+`up --restart`.
 
 <!-- /repo -->
 
