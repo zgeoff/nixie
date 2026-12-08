@@ -3,10 +3,10 @@
 The user's rules say which tool calls nixie makes without asking, which it asks the user about, and
 which it refuses. A rule is plain data: an outcome of allow, ask or deny, and a fixed set of fields
 that each narrow the calls it matches, with an optional condition in CEL. Keep the fields fixed, so
-that nixie can compare two versions of one rule and tell whether the change makes the rule match or
-grant more, as [decision 0004](../../decisions/0004-rule-engine.md) chose. A repo edit needs no
-separate yes, because the user wrote it, while a change that starts inside nixie and widens a rule
-goes in only on the user's answer.
+that nixie can compare two versions of one rule and tell whether the change lets more calls through,
+as [decision 0004](../../decisions/0004-rule-engine.md) chose. A repo edit needs no separate yes,
+because the user wrote it, while a change that starts inside nixie and widens a rule goes in only on
+the user's answer.
 
 ```mermaid
 flowchart LR
@@ -22,21 +22,18 @@ flowchart LR
 ```
 
 The definitions repo is the git repo the user keeps for their definitions, and its `rules/` folder
-holds the rule files. A runtime change is a version of one rule that nixie wrote, or its removal,
-which stays over the repo's version of that rule until the repo catches up. The rules in force are
-the repo's rules with each active runtime change laid over them. The decision point reads the user's
-rules only from the snapshot that a call names, and adds the release's fixed rules to them.
+holds the rule files, apart from a file there that the prompts use as a prompt part. A runtime
+change is a version of one rule that nixie wrote, or its removal, which stays over the repo's
+version of that rule until the repo catches up. The rules in force are the repo's rules with each
+active runtime change laid over them. The decision point reads the user's rules only from the
+snapshot that a call names, and adds the release's fixed rules to them.
 
-What this doc does not own:
-
-- [The decision point](./decision-point.md) owns the order of the checks around the rules, and what
-  an errored condition does to a deny.
-- [Definitions](../core/definitions.md) owns seeding, the definitions snapshot, and the pull request
-  that carries runtime changes back to the repo.
-- [Approvals](./approvals.md) owns the card that offers Always allow, and the answer that applies a
-  proposed rule or a mandate.
-- [Spending](./spending.md) owns lifts, the field that lets an allow rule pass a purchase without
-  asking.
+[The decision point](./decision-point.md) owns the order of the checks around the rules, and what an
+errored condition does to a deny. [Definitions](../core/definitions.md) owns seeding, the
+definitions snapshot, and the pull request that carries runtime changes back to the repo.
+[Approvals](./approvals.md) owns the card that offers Always allow, and the answer that applies a
+proposed rule or a mandate. [Spending](./spending.md) owns lifts, the field that lets an allow rule
+pass a purchase without asking.
 
 ## Matching a call
 
@@ -56,16 +53,18 @@ how they are read:
 A pattern check on the command argument of a command tool follows the same split. An allow rule
 reads the command line as a syntax tree, and matches only a line of plain commands joined by `;`,
 `&&`, `||` or `|`, each of whose words fit the pattern, so `git status *` never allows
-`git status; rm x`. An ask or a deny rule matches any command or any piece of the line that fits, so
-a line the strict reading refuses still meets the rule that stops it.
+`git status; rm x`. An ask or a deny rule matches when any command, or any piece of the line between
+those separators, brackets and backticks, fits, so a line the strict reading refuses can still meet
+the rule that stops it. A command that follows a shell keyword, such as `then git status`, fits
+neither reading.
 
 `*` is the one wildcard character, and a pattern can hold it more than once. Patterns compare text
-in Unicode normal form NFC. A destination compares in lower case, except a handle or a destination
-nixie can't parse, which compares exactly. A tool pattern matches the full tool name with its
-variant, such as `task.start/sandbox`, and the name before the variant. The memory tool that moves
-many items at once also matches a rule that names `memory.edit`, so a rule the user wrote for memory
-edits covers it. A move that touches a self-note meets only the allow rules that check that the
-subject is `self`.
+in Unicode Normalization Form C (NFC). A destination compares in lower case, except a handle or a
+destination nixie can't parse, which keeps its case. A tool pattern matches the full tool name with
+its variant, such as `task.start/sandbox`, and the name before the variant. The memory tool that
+moves many items at once also matches a rule that names `memory.edit`, so a rule the user wrote for
+memory edits covers it. A move that touches a self-note meets only the allow rules that check that
+the subject is `self`.
 
 When you add a field to the rule format, decide how an allow reads it and how an ask or a deny reads
 it, and add it to [the widening check](#the-widening-check) as well.
@@ -75,9 +74,9 @@ it, and add it to [the widening check](#the-widening-check) as well.
 Of the rules that match a call, deny wins over ask, and ask wins over allow. Among the rules of the
 winning outcome, the rule with the lowest ID decides, and the decision lists the others, so the same
 rules give the same decision whatever order they load in. One exception: when a deny's condition
-errors and the decision asks, that deny decides the ask ahead of every ask rule. The lowest ID also
-picks a value wherever several matching allow rules could supply one: the rule that covers a
-destination, the lift that names the budget, and the rule that authorizes a skill write.
+errors and the call reaches the ask rules, that deny decides the ask ahead of every ask rule. The
+lowest ID also picks a value wherever several matching allow rules could supply one: the rule that
+covers a destination, the lift that names the budget, and the rule that authorizes a skill write.
 
 Rule IDs share one namespace across every rule file and every runtime change. The parser refuses an
 ID that two kept rules hold, and a runtime change with a repo rule's ID replaces or hides that rule.
@@ -120,16 +119,18 @@ A seed refuses the whole definitions snapshot when one rule file fails to parse,
 snapshot, when there is one, stays in force and no half-read set of rules applies.
 
 A rule file from a newer release can hold a field this release does not know. At the top level of a
-rule, an allow rule with an unknown field is skipped whole, so it matches nothing. An ask or a deny
-rule drops the field and keeps the rest, so it matches more calls. Either way, the affected rule
-never allows more under an older release. An unknown field nested deeper still fails the file. A
-lift that names the budget of a feature item that is gone, such as an item the user forgot, is
-dropped, so that rule's lift no longer passes a purchase.
+rule, an allow rule with an unknown field is skipped whole, so it matches nothing, though its known
+fields must still be valid or the file fails. An ask or a deny rule drops the field and keeps the
+rest, so it matches more calls. Either way, the affected rule never allows more under an older
+release. An unknown field nested deeper still fails the file. A lift that names the budget of a
+feature item that is gone, such as an item the user forgot, is dropped, so that rule's lift no
+longer passes a purchase.
 
-A rule file still reads the old names `jobs` and `job` as `definitions` and `task`, and a tool name
-from an earlier release as its current name, because nixie can't rewrite the user's repo. A
-condition that names an old tool keeps its text and gets a warning, because rewriting an expression
-is not safe. The parser for stored rules refuses the old `jobs` field and `job` context.
+In a rule file, nixie reads the old names `jobs` and `job` as `definitions` and `task`, and a tool
+name from an earlier release as its current name, because nixie can't rewrite the user's repo. A
+condition that quotes an old tool name keeps its text, and gets a warning when the name has no
+variant, because rewriting an expression is not safe. The rules nixie stores itself get no such
+reading: their parser refuses the old `jobs` field and `job` context.
 
 ## Runtime changes and conflicts
 
@@ -163,9 +164,10 @@ conflict is current.
 ## The widening check
 
 The widening check compares two versions of one rule and calls the change widening, narrowing or
-unchanged. A widening makes that rule match or grant more. The check looks at no other rule, so an
-unchanged deny can still stop a call that a widened allow now matches. Adding an allow rule widens
-and removing one narrows. Adding an ask or a deny rule narrows and removing one widens.
+unchanged. A widening lets more calls through that rule: an allow rule that matches or grants more,
+or an ask or a deny rule that matches less. The check looks at no other rule, so an unchanged deny
+can still stop a call that a widened allow now matches. Adding an allow rule widens and removing one
+narrows. Adding an ask or a deny rule narrows and removing one widens.
 
 For two versions of one rule, the check asks whether the calls one version matches lie inside the
 calls the other matches, field by field. It treats a change to the condition as a widening, even one
@@ -175,9 +177,10 @@ lift, a higher cap per purchase, or another budget widens. An allow rule that li
 its exact name grants that tool more than a match on its effect does, so adding the name widens even
 when the rest of the rule narrows.
 
-The seed records the check's answer for each repo edit it applies, and applies the edit either way,
-as [decision 0016](../../decisions/0016-trust-the-definitions-repo.md) says. The client's edits are
-the one place the check refuses a change.
+The seed records the check's answer for each repo edit it applies, or unchanged for an edit that
+adopts a runtime change, and applies the edit either way, as
+[decision 0016](../../decisions/0016-trust-the-definitions-repo.md) says. The client's edits are the
+one place the check refuses a change.
 
 ## Narrowing a rule from the client
 
@@ -213,17 +216,18 @@ can pin.
 After the user approves the same kind of call enough times, nixie proposes an allow rule for it. A
 call joins a group when it asked because nothing allowed it, and the group is its exact tool, its
 context and its set of destinations. nixie proposes the group's rule when the group holds enough
-approvals and no decline inside a recent window, no proposed rule of its own is open, and no quiet
-period after a lapsed or declined proposal is running. The policy settings hold the count, the
-window and the quiet period. A decline of a new call in the group withdraws the group's open
-proposed rule, because the habit it rested on has ended. An answer of Always allow never joins a
-group, because it writes its own rule.
+approvals whose calls a forget left readable, and no decline inside a recent window, no proposed
+rule of its own is open, and no quiet period after a lapsed or declined proposal is running. The
+policy settings hold the count, the window and the quiet period. A decline of a new call in the
+group withdraws the group's open proposed rule, because the habit it rested on has ended. An answer
+of Always allow never joins a group, because it writes its own rule.
 
 The rule pins the tool, the context, the task definition when every call shares one, the
 destinations, the sources when every call had some, and an equal check on each scalar argument whose
-value every call shares. It pins no list and no declared content, so it can match calls the user
-never approved. A destination that holds `*` gets no rule, because a pattern has no escape for it.
-The proposed rule waits in the log's erasable fields, so a forget removes its addresses.
+path is made of plain names and whose value every call shares. It pins no list and no declared
+content, so it can match calls the user never approved. A destination that holds `*` gets no rule,
+because a pattern has no escape for it. The proposed rule waits in fields of the log that a forget
+erases, so a forget removes its addresses.
 
 The user can edit a proposed rule before approving it. The edit stays an allow rule, passes the
 condition check, and replaces the proposal with a new one that keeps the group and its approvals.
@@ -238,8 +242,8 @@ Every rule of a mandate holds the mandate's ID and its end, so the decision poin
 the end even before the expiry timer runs.
 
 A mandate's rule IDs belong to the mandate. nixie refuses a runtime change with no mandate field
-that would write over one, and the client can't edit one, so a mandate's rules change when the
-mandate ends, at its end or when the user ends it early. The export leaves out every runtime change
-whose rule holds a mandate field, because a mandate ends on its own. A rule in the repo that holds a
-mandate field is an ordinary rule, though a runtime change to it that keeps the field stays out of
-the export.
+that would write over one, and the client can't edit one, so Always allow, a proposed rule and the
+client never replace a mandate's rule before the mandate ends, at its end or when the user ends it
+early. The export leaves out every runtime change whose rule holds a mandate field, because a
+mandate ends on its own. A rule in the repo that holds a mandate field is an ordinary rule, though a
+runtime change to it that keeps the field stays out of the export.
