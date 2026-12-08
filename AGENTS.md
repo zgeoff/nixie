@@ -114,6 +114,8 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the pa
 - The Agent SDK: `guests/conversation`.
 - imp's client: `adapters/sandbox-imp`.
 - atc's client: `adapters/coding-atc`.
+- oRPC 1.x's server, installed as `@orpc/server-v1`: the test helpers of `adapters/coding-atc`,
+  whose fake atc gateway serves atc's 1.x contract.
 - `bun:sqlite`: `libs/db`. Keep the Kysely dialect in `libs/db` yourself, because the rule has no
   zone for it.
 - ONNX Runtime and its tokenizer: `adapters/encoder-onnx`.
