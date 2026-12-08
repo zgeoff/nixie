@@ -6,9 +6,9 @@ The call screen, `/call`, starts a call in the browser. The browser asks for the
 the call and connects it to the speech layer over WebRTC. The screen shows the connection state, the
 length of the call, a mute button and a hang up button. It also holds the do-not-disturb switch,
 whose setting the server keeps. A ring from nixie opens the answer screen at `/call?ring=<callID>`.
-When the browser started the call, the screen shows the call's captions, what the user said and what
-the speech layer said in its own words, and the card of a proposal that the call's turn makes. A
-hang up ends the call with `endedBy: 'you'`.
+On a call the browser started or answered, the screen shows the call's captions, what the user said
+and what the speech layer said in its own words, and the card of a proposal that the call's turn
+makes. A hang up ends the call with `endedBy: 'you'`.
 
 Run this journey on `local` only, on an `up` of its own:
 
@@ -101,7 +101,7 @@ Before you start:
 8. Have nixie ring you. The `ring` step stores a browser's subscription on the test build's own push
    service, has the conversation's turn call `call.ring`, and fails unless that push service took
    one push, "nixie is calling", with a link to the answer screen. Open the link, answer, and wait
-   for the call to connect. The speech layer says the reason first.
+   for the call to connect. The speech layer says the reason first, and the captions show it.
 
    ```bash
    RING=$(bun verify action call-step --step ring --get callID)
@@ -111,6 +111,7 @@ Before you start:
    bun verify browser snapshot --until-text 'Connected' --until-text 'button "Hang up"'
    bun verify db query "select json_extract(payload, '$.deviceCount') as devices from records where kind = 'call.rang'" --expect-data '{"rows":[{"devices":1}]}'
    bun verify action call-step --step read --get speech | grep -q 'The parcel is out for delivery and needs a signature.'
+   bun verify browser snapshot --until-text 'region "Captions"' --until-text 'The parcel is out for delivery and needs a signature.'
    ```
 
 9. Hang up the answered ring.
@@ -130,5 +131,5 @@ Before you start:
 - After step 6, the call is still live, and the call bar shows on the other page.
 - After step 7, the call has ended with `endedBy: 'you'`, and the screen offers a new call.
 - After step 8, one `call.rang` record names 1 device, the push held no reason, the answered ring is
-  connected, and the speech layer said the reason.
+  connected, the speech layer said the reason, and the call screen captions it.
 - After step 9, the ring's call has ended with `endedBy: 'you'`.

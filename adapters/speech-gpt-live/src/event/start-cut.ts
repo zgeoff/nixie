@@ -2,22 +2,22 @@ import { cutSettleMs } from '../constants';
 import { raiseSpeechEvent } from '../session/raise-speech-event';
 import { pickHeardChars } from '../text/pick-heard-chars';
 import type { GPTLiveOptions, GPTLiveSession, SpokenLine } from '../types';
+import { findSpeakingLine } from './find-speaking-line';
 import { joinSlices } from './join-slices';
 
-// The provider reports no cut, so the user starting to talk while an answer plays is one. After a
-// short wait for the transcript of the last words, the event counts how much of the sent answer
-// the speech up to that point covers.
+// The provider reports no cut, so the user starting to talk while the speech layer speaks an answer
+// is one. After a short wait for the transcript of the last words, the event counts how much of the
+// sent answer the speech up to that point covers.
 export function startCut(options: GPTLiveOptions, session: GPTLiveSession, cutAtMs: number): void {
-  const line = session.lines.find(
-    (candidate) =>
-      candidate.kind === 'answer' &&
-      candidate.isPlaying &&
-      !candidate.isCutting &&
-      candidate.startMs !== null &&
-      cutAtMs >= candidate.startMs,
-  );
+  const line = findSpeakingLine(session.lines, cutAtMs);
 
-  if (line === undefined || line.handOffID === null) {
+  if (
+    line === undefined ||
+    line.kind !== 'answer' ||
+    line.handOffID === null ||
+    !line.isPlaying ||
+    line.isCutting
+  ) {
     return;
   }
 

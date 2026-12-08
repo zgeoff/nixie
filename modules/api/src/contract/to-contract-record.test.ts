@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
+import { messageRecordKinds } from './message-record-kinds';
 import type { RecordLookups } from './to-contract-record';
 import { toContractRecord } from './to-contract-record';
 
@@ -100,28 +101,46 @@ test('it carries the model reply with its text', () => {
   });
 });
 
-test('it carries a line the speech layer of a call said with its text', () => {
+test('it carries the text of a kind that a feature added as a message kind', () => {
+  messageRecordKinds.set(['session_kept']);
+
+  onTestFinished(() => {
+    messageRecordKinds.set([]);
+  });
+
   const record = buildMockLogRecord({
     sequence: 11,
     recordedAt: new Date('2026-10-10T12:00:02Z'),
-    kind: 'call.spoke',
-    thread: 'call-task-1',
-    payload: {
-      callID: 'cq4t7w',
-      lineID: 'k3vq8m2xpa',
-      speaker: 'speech_layer',
-      model: 'fake-speech-1',
-      heardChars: 8,
-    },
-    erasable: { status: 'readable', fields: { text: 'Morning!' } },
+    kind: 'session_kept',
+    thread: 'other-task-1',
+    payload: {},
+    erasable: { status: 'readable', fields: { text: 'Kept going.' } },
   });
 
   expect(toContractRecord(record)).toStrictEqual({
-    kind: 'call.spoke',
-    message: { text: 'Morning!' },
+    kind: 'session_kept',
+    message: { text: 'Kept going.' },
     recordedAt: new Date('2026-10-10T12:00:02Z'),
     sequence: 11,
-    thread: 'call-task-1',
+    thread: 'other-task-1',
+  });
+});
+
+test('it carries no message for a kind that no feature added', () => {
+  const record = buildMockLogRecord({
+    sequence: 11,
+    recordedAt: new Date('2026-10-10T12:00:02Z'),
+    kind: 'session_kept',
+    thread: 'other-task-1',
+    payload: {},
+    erasable: { status: 'readable', fields: { text: 'Kept going.' } },
+  });
+
+  expect(toContractRecord(record)).toStrictEqual({
+    kind: 'session_kept',
+    recordedAt: new Date('2026-10-10T12:00:02Z'),
+    sequence: 11,
+    thread: 'other-task-1',
   });
 });
 

@@ -122,11 +122,8 @@ export interface CallRuntime {
   // stops each call's watch of its speech session, by call ID
   readonly watches: Map<string, AbortController>;
 
-  // the hand-offs of each call, by call ID and hand-off ID
+  // the hand-offs of each call's current speech session, by call ID and hand-off ID
   readonly handOffs: Map<string, Map<string, HandOff>>;
-
-  // the speech layer's own lines since the call's last hand-off, by call ID
-  readonly smallTalk: Map<string, SmallTalkLine[]>;
 
   // the calls whose turn asked to hang up, which end once the turn's answer is sent
   readonly hangUps: Set<string>;
@@ -142,10 +139,13 @@ interface ReconnectWait {
   readonly sinceMs: number;
 }
 
-// Where a speech event comes from: the session that made it, and the signal that ends its watch.
+// Where a speech event comes from: the session that made it, the signal that stops its watch, and
+// the session's hand-offs, which its watch keeps after it stops so a turn that played during the
+// session's close is still timed.
 export interface SpeechOrigin {
   readonly sessionID: string;
   readonly signal: AbortSignal;
+  readonly handOffs: Map<string, HandOff>;
 }
 
 export interface HandOff {
@@ -164,11 +164,6 @@ export interface HandOff {
 
   // cancels the holding line's timer
   readonly holding: AbortController;
-}
-
-export interface SmallTalkLine {
-  readonly text: string;
-  readonly heardChars: number;
 }
 
 export interface CallsContext {

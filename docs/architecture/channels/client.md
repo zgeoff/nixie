@@ -119,15 +119,15 @@ speech layer and its state. A change of route never ends the call, and a page lo
   Decline in place of the start button. Answer asks for the microphone, calls `calls.answer`, then
   connects the call as a started call connects. Decline calls `calls.hangUp` and opens no
   microphone. When the call no longer rings, because another device answered it or it ended, the
-  screen says so and offers to start a call. The screen of an answered call lists no proposal cards,
-  as "Approvals during a call" says.
-- **Captions.** The call screen of a call that the browser started reads the call's thread with
-  `conversation.read` and follows it on the live stream, and shows each line as it arrives: a
-  dictated `owner_message` as what the user said, and a `call.spoke` line as what the speech layer
-  said in its own words. The API carries a `call.spoke` line's text as a message. The screen reads
-  nothing from the provider's data channel, so a reconnect of the call or of the stream never cuts
-  the captions off. nixie's answers, the `model.reply` records, are not captioned. A call that a
-  device answered has no thread there, so its screen shows no captions.
+  screen says so and offers to start a call.
+- **Captions.** The call screen reads the call's thread with `conversation.read` and follows it on
+  the live stream, and shows each line as it arrives: an `owner_message` whose every span was
+  dictated as what the user said, and a `call.spoke` line as what the speech layer said in its own
+  words. A message typed to the call's task is not captioned. With voice on, the API carries a
+  `call.spoke` line's text as a message. The screen reads nothing from the provider's data channel,
+  so a reconnect of the call or of the stream never cuts the captions off. nixie's answers, the
+  `model.reply` records, are not captioned. A call that the browser started takes its thread from
+  `calls.start`, and a call that it answered takes it from the first `calls.get`.
 - **Do not disturb.** The call screen holds a switch that reads `calls.getDoNotDisturb` and writes
   `calls.setDoNotDisturb`. The server holds the setting, so every device shows the same value.
 - **The call bar.** On every route but the call screen, the device view included, a bar shows while
@@ -147,15 +147,14 @@ speech layer and its state. A change of route never ends the call, and a page lo
   the same way at once. The client discards a read of the call from before a reconnect and reads
   again, so a finished reconnect does not start another. After a server restart the live stream's
   first open reads every topic again, which is how the client learns that the call waits.
-- **Approvals during a call.** The call screen of a call that the browser started lists the cards of
-  the proposals on the call's thread, read through `approvals.listItems` and
-  `approvals.readProposals`, so a card follows its proposal through an answer. The provider holds
-  the IDs the screen has seen for the call's thread, so leaving the screen and coming back keeps the
-  cards. Only the device that started the call has the call's thread, so the card shows on its call
-  screen and on no other device's. A call that a device answered has no thread there, so its screen
-  lists no cards. Every card stays on the approval digest. The browser's passkey prompt shows over
-  the call screen when a card needs the passkey, the session's
-  [passkey window](../policy/passkeys.md#the-window) is closed, and the user has a passkey.
+- **Approvals during a call.** The call screen lists the cards of the proposals on the call's
+  thread, read through `approvals.listItems` and `approvals.readProposals`, so a card follows its
+  proposal through an answer. The provider holds the IDs the screen has seen for the call's thread,
+  so leaving the screen and coming back keeps the cards. Only the device that carries the call
+  follows its thread, so the card shows on its call screen and on no other device's. Every card
+  stays on the approval digest. The browser's passkey prompt shows over the call screen when a card
+  needs the passkey, the session's [passkey window](../policy/passkeys.md#the-window) is closed, and
+  the user has a passkey.
 
 The state reads "Connected" only while the peer connection reports `connected`, and "Connecting"
 before that. A call that a hang-up, an end or a give-up closed ignores each answer that arrives

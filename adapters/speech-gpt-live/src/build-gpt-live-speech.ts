@@ -110,6 +110,7 @@ function buildLine(
     isCutting: false,
     isCut: false,
     spoken: [],
+    appendedAtMs: null,
     firstSpokenAtMs: null,
     isPlayedRaised: false,
   };

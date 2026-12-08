@@ -1,10 +1,11 @@
 import { match } from 'ts-pattern';
-import { quietMs } from '../constants';
+import { firstWordsLimitMs, quietMs } from '../constants';
 import { endGPTLiveSession } from '../session/end-gpt-live-session';
 import { raiseSpeechEvent } from '../session/raise-speech-event';
 import { sendGPTLiveEvent } from '../session/send-gpt-live-event';
 import { startQuietTimer } from '../session/start-quiet-timer';
 import type { GPTLiveOptions, GPTLiveSession, SpokenLine } from '../types';
+import { findSpeakingLine } from './find-speaking-line';
 import { flushHeardSlices } from './flush-heard-slices';
 import { flushTalkSlices } from './flush-talk-slices';
 import type { GPTLiveEvent } from './gpt-live-event-schema';
@@ -89,13 +90,7 @@ function runOutputSlice(options: GPTLiveOptions, session: GPTLiveSession, slice:
 
   // a line that a cut waits on still takes the speech that reaches the session late, even when the
   // quiet timer has ended the line meanwhile
-  const line = session.lines.findLast(
-    (candidate) =>
-      (candidate.isPlaying || candidate.isCutting) &&
-      !candidate.isCut &&
-      candidate.startMs !== null &&
-      slice.startMs >= candidate.startMs,
-  );
+  const line = findSpeakingLine(session.lines, slice.startMs);
 
   if (line === undefined) {
     session.talkSlices.push(slice);
@@ -108,17 +103,38 @@ function runOutputSlice(options: GPTLiveOptions, session: GPTLiveSession, slice:
   startOutputQuietTimer(options, session);
 }
 
-// A line is over once the speech layer has said nothing for a while.
+// A line is over once the speech layer has said nothing for a while. A line whose first words have
+// not arrived yet keeps playing until they do or its wait for them runs out, so late words stay its
+// own and never become small talk.
 function startOutputQuietTimer(options: GPTLiveOptions, session: GPTLiveSession): void {
   startQuietTimer(options.clock, session.outputQuiet, quietMs, () => {
-    raiseAnswersPlayed(session);
+    const nowMs = options.clock.now();
+    let isWaitingForWords = false;
 
     for (const line of session.lines) {
-      line.isPlaying = false;
+      if (isAwaitingFirstWords(line, nowMs)) {
+        isWaitingForWords = true;
+      } else {
+        line.isPlaying = false;
+      }
     }
 
+    raiseAnswersPlayed(session);
     flushTalkSlices(session);
+
+    if (isWaitingForWords) {
+      startOutputQuietTimer(options, session);
+    }
   });
+}
+
+function isAwaitingFirstWords(line: SpokenLine, nowMs: number): boolean {
+  return (
+    line.isPlaying &&
+    line.firstSpokenAtMs === null &&
+    line.appendedAtMs !== null &&
+    nowMs - line.appendedAtMs < firstWordsLimitMs
+  );
 }
 
 function runDelegation(session: GPTLiveSession, delegationID: string, offsetMs: number): void {
@@ -160,6 +176,7 @@ function runAppended(
   }
 
   line.startMs ??= startMs;
+  line.appendedAtMs ??= options.clock.now();
 
   // each part starts the line playing again, after a gap between the parts
   line.isPlaying = true;
@@ -198,6 +215,9 @@ function runProviderError(
   if (line !== undefined && line.startMs === null) {
     session.lines = session.lines.filter((candidate) => candidate !== line);
   }
+
+  // the refused part may have been the last one an answer that went quiet waited on
+  raiseAnswersPlayed(session);
 
   options.logEvent(
     'calls.speech_provider_error',

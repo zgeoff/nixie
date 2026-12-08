@@ -71,7 +71,7 @@ test('it keeps the call live on the device view and brings the user back to the 
     ),
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'c1', state: 'live', endedBy: null, reconnect: null },
+        json: { callID: 'c1', state: 'live', thread: 't1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),

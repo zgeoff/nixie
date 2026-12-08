@@ -6,22 +6,30 @@ export interface Caption {
   readonly text: string;
 }
 
-// what the user said is a dictated owner message, and what the speech layer said in its own words
-// is a `call.spoke` line
-const speakers = new Map<string, Caption['speaker']>([
-  ['owner_message', 'you'],
-  ['call.spoke', 'nixie'],
-]);
-
-// The captions of a call, from the records of its thread. A line whose text was forgotten shows no
-// caption.
+// The captions of a call, from the records of its thread: an owner message whose every span was
+// dictated, so a typed message is none, and a `call.spoke` line of the speech layer's own words. A
+// line whose text was forgotten shows no caption.
 export function collectCaptions(records: readonly LiveRecord[]): Caption[] {
   return records.flatMap((record): Caption[] => {
-    const speaker = speakers.get(record.kind);
+    const speaker = pickSpeaker(record);
     const text = record.message?.text;
 
-    return speaker === undefined || text === undefined
+    return speaker === null || text === undefined
       ? []
       : [{ sequence: record.sequence, speaker, text }];
   });
+}
+
+function pickSpeaker(record: LiveRecord): Caption['speaker'] | null {
+  if (record.kind === 'call.spoke') {
+    return 'nixie';
+  }
+
+  const spans = record.message?.spans ?? [];
+
+  return record.kind === 'owner_message' &&
+    spans.length > 0 &&
+    spans.every((span) => span.source === 'dictated')
+    ? 'you'
+    : null;
 }

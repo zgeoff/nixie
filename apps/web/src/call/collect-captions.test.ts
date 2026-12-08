@@ -30,12 +30,50 @@ test('it captions what the user said and what the speech layer said, in order, a
   ]);
 });
 
+test.each([
+  {
+    name: 'typed',
+    spans: [{ start: 0, end: 15, source: 'typed' }],
+  },
+  {
+    name: 'partly typed',
+    spans: [
+      { start: 0, end: 8, source: 'dictated' },
+      { start: 8, end: 15, source: 'typed' },
+    ],
+  },
+  {
+    name: 'with no spans',
+    spans: undefined,
+  },
+] as const)('it leaves out an owner message that was $name', (row) => {
+  const recordedAt = new Date('2026-12-08T10:00:00Z');
+
+  const records = [
+    {
+      kind: 'owner_message',
+      sequence: 5,
+      thread: 't1',
+      recordedAt,
+      message: { text: 'add milk please', spans: row.spans },
+    },
+  ] as const;
+
+  expect(collectCaptions(records)).toStrictEqual([]);
+});
+
 test('it leaves out a line whose text was forgotten', () => {
   const recordedAt = new Date('2026-12-08T10:00:00Z');
 
   const records = [
     { kind: 'call.spoke', sequence: 4, thread: 't1', recordedAt },
-    { kind: 'owner_message', sequence: 5, thread: 't1', recordedAt, message: { text: 'hello?' } },
+    {
+      kind: 'owner_message',
+      sequence: 5,
+      thread: 't1',
+      recordedAt,
+      message: { text: 'hello?', spans: [{ start: 0, end: 6, source: 'dictated' }] },
+    },
   ] as const;
 
   expect(collectCaptions(records)).toStrictEqual([{ sequence: 5, speaker: 'you', text: 'hello?' }]);

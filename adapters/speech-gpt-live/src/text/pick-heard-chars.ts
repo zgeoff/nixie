@@ -1,4 +1,5 @@
-import { numberWords } from './number-words';
+import type { Word } from './collect-words';
+import { collectWords } from './collect-words';
 
 // Counts how much of the sent text the user heard. The speech layer paraphrases, so the spoken words
 // are aligned to the sent words by their longest common subsequence, and the count ends at the last
@@ -23,19 +24,6 @@ export function pickHeardChars(sentText: string, spokenText: string): number {
   const last = inRun ?? pairs[0];
 
   return last === undefined ? 0 : (sent[last.sentIndex]?.endChar ?? 0);
-}
-
-interface Word {
-  readonly endChar: number;
-  readonly normal: string;
-}
-
-function collectWords(text: string): Word[] {
-  return [...text.matchAll(/[\p{L}\p{N}'’]+/gu)].map((found) => {
-    const lower = found[0].toLowerCase().replaceAll('’', "'");
-
-    return { endChar: found.index + found[0].length, normal: numberWords[lower] ?? lower };
-  });
 }
 
 interface WordPair {

@@ -1,0 +1,55 @@
+import { expect, test } from 'bun:test';
+import { isAnswerCutShort } from './is-answer-cut-short';
+
+test.each([
+  {
+    name: 'the answer spoken word for word',
+    sent: 'You have a dentist at nine.',
+    spoken: 'You have a dentist at nine.',
+    expected: false,
+  },
+  {
+    name: 'the answer paraphrased to its end',
+    sent: 'You have a dentist at nine.',
+    spoken: "You've got the dentist at 9.",
+    expected: false,
+  },
+  {
+    name: 'the answer paraphrased with its facts in another order and another ending',
+    sent: 'You have a dentist at nine and a call at eleven.',
+    spoken: "At eleven there's a call, and the dentist is at nine.",
+    expected: false,
+  },
+  {
+    name: 'the answer stopped partway through its only sentence',
+    sent: 'You have a dentist at nine.',
+    spoken: 'You have a dentist',
+    expected: true,
+  },
+  {
+    name: 'only the last sentence of the answer spoken',
+    sent: 'You have a dentist at nine. Your sister called about Sunday lunch.',
+    spoken: 'Your sister called about Sunday lunch.',
+    expected: true,
+  },
+  {
+    name: 'only the first sentence of the answer spoken',
+    sent: 'You have a dentist at nine. Your sister called about Sunday lunch.',
+    spoken: "You've got the dentist at nine.",
+    expected: true,
+  },
+  {
+    name: 'a short answer of filler words spoken in full',
+    sent: 'Yes, I can.',
+    spoken: 'Yes I can!',
+    expected: false,
+  },
+  {
+    name: 'nothing spoken',
+    sent: 'Yes, I can.',
+    spoken: '',
+    expected: true,
+  },
+])('it estimates whether the speech layer left part of the answer unsaid: $name', (row) => {
+  expect(isAnswerCutShort(row.sent, row.spoken)).toBe(row.expected);
+});
