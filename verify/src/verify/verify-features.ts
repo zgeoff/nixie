@@ -17,7 +17,11 @@ export const verifyFeatures = [
   { name: 'memory', summary: 'Approve a proposed memory, and browse memory', area: 'Conversation' },
   { name: 'notebook', summary: 'Browse, retire and forget notes', area: 'Conversation' },
   { name: 'images', summary: 'Draw and edit a picture, and browse images', area: 'Conversation' },
-  { name: 'approvals', summary: 'Approve a call that an ask rule held', area: 'Approvals' },
+  {
+    name: 'approvals',
+    summary: 'Approve a call that an ask rule held, or see that nothing waits',
+    area: 'Approvals',
+  },
   { name: 'mandates', summary: 'Approve a mandate with a conditional rule', area: 'Approvals' },
   {
     name: 'rules',

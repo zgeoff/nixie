@@ -8,6 +8,7 @@ deletes, such as `forget.message`.
 
 ## Sub-features
 
+- empty: with nothing waiting, the approvals page reads "Nothing waits for your answer."
 - held-call: the approvals page, `/proposals`, lists the call under its risk group, such as
   "Routine", then under the task that made it, such as "Conversation", as a collapsed entry like
   "Run forget.message (delete).".
@@ -28,8 +29,8 @@ deletes, such as `forget.message`.
 
 ## How to drive it
 
-On `local`, find the sequence of a message to erase, such as the first message you sent. Queue a
-reply that calls `forget.message` on it with
+On `local`, send a message as the `chat` map says, so the conversation has one to erase, and read
+its sequence with the query below. Queue a reply that calls `forget.message` on it with
 `action script-reply --forget-message <sequence> --text '<reply>'`, then send a message as the
 `chat` map says. Check that nixie holds the call, and queue the reply for the turn that the answer
 starts:
@@ -64,5 +65,6 @@ bun verify db query "select kind from records where kind in ('proposals.settled'
   is `action`.
 - `proposals --waiting pending` passes only when one call of the tool waits. Earlier checks since
   the last `up` may leave calls; run `up --restart` when you need a clean count.
+- After an answer, the page keeps the entry, marked "Approved, applied", until you open it again.
 - A proposal lapses in less than a minute on `local`, so answer it soon after the turn.
 - The `proposals` command reads a list that only the test build serves, so it runs on `local` only.
