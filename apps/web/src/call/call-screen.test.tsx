@@ -162,6 +162,112 @@ test('it shows Answer and Decline again after an answer that failed while the ca
   ).toStrictEqual(['Answer', 'Decline']);
 });
 
+test('it answers again with the same action ID after the reply to an answer got lost, and connects the call', async () => {
+  await createDeviceSession();
+
+  const answered: unknown[] = [];
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: {
+          callID: 'r1',
+          state: answered.length === 0 ? 'ringing' : 'connecting',
+          endedBy: null,
+          reconnect: null,
+        },
+        meta: [],
+      }),
+    ),
+    http.post('https://nixie.test/rpc/calls/answer', async (options) => {
+      const body = await options.request.json();
+
+      answered.push(body);
+
+      return answered.length === 1
+        ? HttpResponse.error()
+        : HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
+    }),
+    http.post('https://nixie.test/rpc/calls/connect', () =>
+      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  fireEvent.click(answer);
+
+  const again = await rendered.findByRole('button', { name: 'Try again' });
+
+  fireEvent.click(again);
+
+  await rendered.findByText('The call did not connect. Answer again to connect it.');
+
+  fireEvent.click(rendered.getByRole('button', { name: 'Answer' }));
+
+  await rendered.findByRole('button', { name: /hang up/iu });
+
+  expect(answered).toStrictEqual([
+    { json: { callID: 'r1', clientActionID: expect.any(String) } },
+    answered[0],
+  ]);
+});
+
+test('it says a call that this device answered and could not connect has ended, with no hang-up text', async () => {
+  await createDeviceSession();
+
+  const answered: unknown[] = [];
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json:
+          answered.length === 0
+            ? { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null }
+            : { callID: 'r1', state: 'ended', endedBy: 'you', reconnect: null },
+        meta: [],
+      }),
+    ),
+    http.post('https://nixie.test/rpc/calls/answer', async (options) => {
+      const body = await options.request.json();
+
+      answered.push(body);
+
+      return HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
+    }),
+    http.post('https://nixie.test/rpc/calls/connect', () =>
+      HttpResponse.json(
+        { json: { defined: false, code: 'INTERNAL_SERVER_ERROR', status: 500, message: 'no' } },
+        { status: 500 },
+      ),
+    ),
+    http.post('https://nixie.test/rpc/calls/hangUp', () =>
+      HttpResponse.json({ json: { callID: 'r1', state: 'ended', endedBy: 'you' }, meta: [] }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  fireEvent.click(answer);
+
+  const again = await rendered.findByRole('button', { name: 'Try again' });
+
+  fireEvent.click(again);
+
+  const over = await rendered.findByText('The call did not connect, and it has ended.');
+
+  expect([over.textContent, rendered.queryByText('You hung up.')]).toStrictEqual([
+    'The call did not connect, and it has ended.',
+    null,
+  ]);
+});
+
 test('it declines the ringing call when the user presses Decline, and opens no microphone', async () => {
   await createDeviceSession();
 

@@ -11,6 +11,9 @@ export interface RingingCallProps {
   readonly callID: string;
   readonly onAnswer: () => void;
 
+  // this device sent an answer for the call, so a call that waits to connect waits for this device
+  readonly isAnsweredHere: boolean;
+
   // the user is done with this ring and wants the plain call screen back
   readonly onDismiss: () => void;
 }
@@ -66,17 +69,34 @@ export function RingingCall(props: RingingCallProps): ReactNode {
     return <p>Looking for the call…</p>;
   }
 
+  // A call that this device answered ends as `you` when its connect fails, because the device then
+  // hangs it up. The person never pressed Hang up, so the screen leaves out "You hung up."
   if (view.data.state === 'ended') {
-    return <RingOver onDismiss={props.onDismiss} text={formatCallEnd(view.data.endedBy)} />;
+    return (
+      <RingOver
+        onDismiss={props.onDismiss}
+        text={
+          props.isAnsweredHere && view.data.endedBy === 'you'
+            ? 'The call did not connect, and it has ended.'
+            : formatCallEnd(view.data.endedBy)
+        }
+      />
+    );
   }
 
-  if (view.data.state !== 'ringing') {
+  const isWaitingHere = view.data.state === 'connecting' && props.isAnsweredHere;
+
+  if (view.data.state !== 'ringing' && !isWaitingHere) {
     return <RingOver onDismiss={props.onDismiss} text="Another device answered this call." />;
   }
 
   return (
     <section aria-label="Incoming call">
-      <p className={css({ fontSize: 'lg', marginBlock: '3' })}>nixie is calling you.</p>
+      <p className={css({ fontSize: 'lg', marginBlock: '3' })}>
+        {isWaitingHere
+          ? 'The call did not connect. Answer again to connect it.'
+          : 'nixie is calling you.'}
+      </p>
       <div className={row}>
         <button
           className={button}

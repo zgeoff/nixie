@@ -70,6 +70,7 @@ export function CallScreen(props: CallScreenProps): ReactNode {
       {ring === null ? null : (
         <RingingCall
           callID={ring}
+          isAnsweredHere={call.session.hasAnswered(ring)}
           onAnswer={() => {
             void call.session.answer(ring);
           }}

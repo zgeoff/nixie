@@ -27,6 +27,9 @@ export interface CallSession {
 
   // answers a ringing call and connects it, as `start` does for a new call
   readonly answer: (callID: string) => Promise<void>;
+
+  // true once this device has sent an answer for the ring, whether or not its reply arrived
+  readonly hasAnswered: (callID: string) => boolean;
   readonly hangUp: () => Promise<void>;
   readonly toggleMute: () => void;
 
@@ -84,6 +87,10 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
   // Counts each release of the microphone and the peer, so an answer that arrives after a hang-up,
   // an end or a give-up finds the call changed and does nothing.
   let epoch = 0;
+
+  // The last ring this device answered, with the action ID that each try of its answer sends, so a
+  // retry after a lost reply gets the server's stored answer.
+  let answeredRing: { readonly callID: string; readonly clientActionID: string } | null = null;
 
   const change = (patch: Partial<CallSnapshot>): void => {
     snapshot = { ...snapshot, ...patch };
@@ -282,10 +289,15 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
       return Promise.resolve();
     }
 
-    const clientActionID = crypto.randomUUID();
+    const ring =
+      answeredRing?.callID === callID
+        ? answeredRing
+        : { callID, clientActionID: crypto.randomUUID() };
 
     const running = runStart(async () => {
-      const answered = await dependencies.calls.answer({ callID, clientActionID });
+      answeredRing = ring;
+
+      const answered = await dependencies.calls.answer(ring);
 
       return { callID: answered.callID, thread: null };
     });
@@ -444,6 +456,7 @@ export function createCallSession(dependencies: CallSessionDependencies): CallSe
     getSnapshot: () => snapshot,
     start,
     answer: answerRing,
+    hasAnswered: (callID) => answeredRing?.callID === callID,
     hangUp,
     toggleMute: () => {
       const isMuted = !snapshot.isMuted;
