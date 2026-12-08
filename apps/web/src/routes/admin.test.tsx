@@ -52,6 +52,26 @@ test('it shows the gateway, each plan login and the last good backup', async () 
   expect(list.closest('dl')?.textContent).toInclude('Last good backup: 2026-12-01 09:30 UTC.');
 });
 
+test('it heads the plan logins with no provider name', async () => {
+  await setupTest();
+
+  adminStore.health.current = {
+    gateway: { state: 'reachable', isLost: false, routes: [] },
+    planLogins: { state: 'read', logins: [] },
+    backup: { state: 'off' },
+  };
+
+  const rendered = renderRoute('/admin');
+
+  const terms = await rendered.findAllByRole('term');
+
+  expect(terms.map((term) => term.textContent)).toStrictEqual([
+    'Model gateway',
+    'Plan logins',
+    'Backup',
+  ]);
+});
+
 test('it links to the pages that correct state in place', async () => {
   await setupTest();
 

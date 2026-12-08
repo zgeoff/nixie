@@ -16,6 +16,8 @@ metadata:
 
 - [The browser lane](./references/browser-lane.md): read it before you write, run or debug a
   `*.browser.test.ts` suite.
+- [The userns lane](./references/userns-lane.md): read it before you write, run or debug a
+  `*.userns.test.ts` suite.
 - [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md): read it
   before you write, run or debug a suite in an app's `e2e/` folder, including a `*.restic.test.ts`
   suite and a journey, or a `*.bundle.test.ts` suite.
@@ -63,8 +65,10 @@ a lib.
   `addMockHandlers` calls `network.use` before each test, and `network.use` puts the handlers it
   gets in front.
 - For one test's handler, call `network.use(...)`, as the `testing` skill's "Per-test handlers"
-  section says. After each test, `@heynixie/mock-server` resets the handlers to those that
-  `addMockHandlers` added.
+  section says. After each test, `@heynixie/mock-server` drops every handler, and each preload's
+  `addMockHandlers` adds its defaults again before the next test. Stop a server that keeps sending
+  requests in the test body, because a request sent after the test ends meets no handler and fails a
+  later test.
 - When the code under test takes a resolver for host names, as the code in `guests/fetch/` does, use
   a `.test` host. Map it to a loopback address with
   [`buildStubResolver`](../../../libs/egress/src/test-utils/build-stub-resolver.ts), and serve the
@@ -121,18 +125,6 @@ Give a unit test file that starts a server, spawns a process, runs Docker or dri
   minutes in the bundle step, so a run with no test output yet is still preparing. A new worktree
   reuses some templates and builds the rest, as
   [the test prep and templates](./references/nixie-harnesses.md#the-test-prep-and-templates) says.
-
-### The userns lane
-
-The shell guest runs each command in new user, network and process namespaces, through `unshare`.
-Its `*.userns.test.ts` suites need a Linux host that allows unprivileged user namespaces.
-
-- Check your host with `unshare --user --map-root-user true`. When it fails, run
-  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, the step CI runs before the lane.
-- Never add a skip for a host that refuses them. A skipped suite has not passed, and CI's runner
-  allows them.
-- Put a test in a `*.userns.test.ts` file only when it runs a command through `unshare`. Test the
-  rest of the shell guest in its unit tests.
 
 ## Time limits
 

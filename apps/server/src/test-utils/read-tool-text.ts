@@ -176,5 +176,11 @@ export async function readToolText() {
 
   const status = await api.client.nixie.read();
 
+  // The test network drops its handlers when a test ends, before the hook that stops nixie runs,
+  // and the coding runner keeps requesting the gateway until nixie stops.
+  nixie.signalStop();
+
+  await nixie.exited;
+
   return { tools, features: status.features };
 }

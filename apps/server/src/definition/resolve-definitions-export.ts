@@ -1,6 +1,9 @@
 import type { DefinitionsExportConfig, SkillExportText } from '@heynixie/definitions';
 import type { GitHubDefinitionsOptions } from '@heynixie/definitions-repo-github';
-import { makeInstallationTokenReader } from '@heynixie/definitions-repo-github';
+import {
+  githubDefinitionsAPI,
+  makeInstallationTokenReader,
+} from '@heynixie/definitions-repo-github';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
 
 export interface DefinitionsExportSettings {
@@ -23,13 +26,14 @@ export function resolveDefinitionsExport(
     return null;
   }
 
-  const readToken = pickTokenReader(exportConfig, secrets);
+  const apiURL = exportConfig.apiURL ?? githubDefinitionsAPI.url;
+  const readToken = pickTokenReader(exportConfig, apiURL, secrets);
 
   return {
     repo: {
       repository: exportConfig.repository,
       base: exportConfig.base,
-      apiURL: exportConfig.apiURL,
+      apiURL,
       readToken,
     },
     text: {
@@ -43,6 +47,7 @@ export function resolveDefinitionsExport(
 
 function pickTokenReader(
   exportConfig: DefinitionsExportConfig,
+  apiURL: string,
   secrets: DefinitionsExportSecrets,
 ): () => Promise<string> {
   const app = exportConfig.app;
@@ -80,7 +85,7 @@ function pickTokenReader(
   }
 
   return makeInstallationTokenReader({
-    apiURL: exportConfig.apiURL,
+    apiURL,
     clientID: app.clientID,
     installationID: app.installationID,
     privateKey: secrets.appKey,

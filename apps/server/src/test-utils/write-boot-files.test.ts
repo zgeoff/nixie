@@ -231,7 +231,7 @@ test('it writes the extra definitions lines under the definitions section', asyn
   expect(config.definitions.export).toStrictEqual({
     repository: 'harbour/definitions',
     base: 'main',
-    apiURL: 'https://api.github.com',
+    apiURL: null,
     app: null,
     title: null,
     message: null,
