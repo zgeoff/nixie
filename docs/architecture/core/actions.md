@@ -6,7 +6,7 @@ puts the action on the action queue, and an action runner later attempts it agai
 the outside service that carries it out.
 
 nixie cannot take back a second email or a second payment. So the queue never sends an action again
-after an attempt that may have reached the provider, unless the provider can ignore the duplicate, a
+after an attempt that ended with no recorded result, unless the provider can ignore the duplicate, a
 check with the provider finds that nothing happened, or the user chooses to retry, as
 [decision 0019](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md) records. The
 rest of the queue follows from that rule: each attempt is recorded before the provider hears of it,
@@ -49,9 +49,12 @@ The [event log](./event-log.md) owns the records an action writes and the projec
 action's state, so change that state by writing a record, never by editing the row.
 [Tasks](./tasks.md) own the leases that action runners claim, and the stops and pauses that hold an
 action. The [decision point](../policy/decision-point.md) decides each call before it queues, and
-decides it again before each attempt. [Approvals](../policy/approvals.md) own the proposals that
-hold an action and the action hash, [spending](../policy/spending.md) owns the budget charge an
-action carries, and [connectors](../connectors/connectors.md) own what each connector declares.
+decides it again before each attempt. [Tool calls](../connectors/tool-calls.md) own how long the
+call waits for its action and what the assistant reads meanwhile, and [forgetting](./forgetting.md)
+owns how a forget destroys a queued call's arguments. [Approvals](../policy/approvals.md) own the
+proposals that hold an action and the action hash, [spending](../policy/spending.md) owns the budget
+charge an action carries, and [connectors](../connectors/connectors.md) own what each connector
+declares.
 
 ## Queue entries
 
@@ -75,26 +78,22 @@ guess. A call that a lift allowed charges the lift's budget in the same transact
 record. When the budget cannot take the charge, nothing queues and the user is asked instead, as
 [spending](../policy/spending.md) describes.
 
-The tool call waits a short time for the action to settle, and hands the assistant the result when
-it does. Otherwise the assistant reads that the action is queued, under its ID. Every outcome lands
-in the task's inbox, so the task hears of a late result at its next step.
+Every outcome lands in the task's inbox, so the task hears of a result that came after its tool call
+stopped waiting.
 
 ## Attempts
 
 Action runners claim a due action under an action lease, and each claim starts one attempt, one
-reconcile check, or the settling of an attempt left open. Before an attempt, the runner fails an
-action past its deadline, and the decision point decides the action again on its stored call and the
-rules in force now. A deny fails the action. An ask holds an action that a rule allowed behind a new
-proposal, and lets an approved action go ahead unless the action newly falls in the always-ask set.
-A call recorded before the decision point stored its inputs goes ahead as it was decided. A claim
-that finds an attempt left open, and a reconcile check, skip this decision, because neither sends
-anything new.
+reconcile check, or the settling of an attempt left open. Before a new attempt, the
+[decision point](../policy/decision-point.md) decides the action again. A deny fails the action, and
+an ask holds it behind a proposal, except that an approved action asks again only when it newly
+falls in the always-ask set.
 
 The runner then writes the attempt record in its own transaction, and calls the provider only after
 that commits. The transaction reads again the task's stop, pause and limit, nixie's pause, the
 spending stop, every hold, and the deadline, because any of them can land while the decision point
 runs. A runner that finds a passed deadline fails the action. A runner that finds anything else
-releases its lease and leaves the action pending, so a later claim picks it up.
+releases its lease and sends nothing, so the action waits as that hold or stop decides.
 
 Write the attempt record before anything that can reach the provider, and never clear it without a
 result. The record is the only trace that an attempt began, so a crash after the provider acted and
@@ -104,13 +103,14 @@ the next claim to settle.
 
 Treat any error a connector throws as a possible send, because a dropped connection can follow a
 request the provider received. The runner records such an attempt as an unknown outcome, never as a
-failure or a retry.
+refusal, so only a way to reconcile can send the action again.
 
 An action whose attempt has started runs to its outcome whatever its task does next. A stop, a
 pause, a close or the task's limit affects only an action that has never started, so nixie never
 abandons an action halfway between the provider and its result. nixie's pause and the spending stop
-are the exceptions: each holds every action, started or not. The actions that a task's end hook
-queues after the task has ended count as started for the task's own holds, so the end of a task
+are the exceptions. The spending stop holds started actions too, and so does nixie's pause, apart
+from the actions of a task that [tasks](./tasks.md) exempts from it. The actions that a task's end
+hook queues after the task has ended count as started for the task's own holds, so the end of a task
 never holds the actions that close it.
 
 ## Holds and cancellation
@@ -135,8 +135,8 @@ some providers, so each refused attempt moves the next attempt to a new key deri
 ID. Never derive the key from the attempt number: a retry after an unknown outcome must send the key
 of the attempt that may have landed.
 
-A connector that finds its own sends, such as the Gmail send's check, matches on the action's ID,
-which a refusal never changes. Make a new connector's check match on the ID as well.
+The action's ID never changes, even when a refusal moves the key, so a connector can mark each send
+with the ID and find it later. The Gmail send does this, and its check looks for the mark.
 
 A provider keeps a key for a limited time, which the connector declares. A retry that relies on the
 key waits only while the provider still keeps it, counted from the first attempt under that key.
@@ -166,9 +166,9 @@ it until the user answers. A dropped action keeps its charge too, because the pu
 through.
 
 An unknown outcome has 2 phases. While nixie reconciles it, no outcome record exists, and the task
-and the assistant see the action as pending. Asking the user writes the first outcome record, and
-the user's answer writes a second one. Code that reads an action's outcome must take the latest
-outcome record, never the first.
+and the assistant see the action as pending. Asking the user writes the first outcome record. An
+answer that settles the action writes a second one, and a retry leaves the next attempt to write it.
+Code that reads an action's outcome must take the latest outcome record, never the first.
 
 ## Reconciling an unknown outcome
 
@@ -199,11 +199,12 @@ answers stay open.
 
 ## The restart sweep
 
-When nixie starts, the [tasks](./tasks.md) restart sweep settles every attempt left open, after it
-frees stale leases and marks interrupted steps, and before it fires late timers. The sweep settles
-each one as an unknown outcome, by its connector's declaration, unless a settler finds that the
-attempt never reached its provider. A claim that finds an attempt left open, as after a lost lease,
-settles it the same way. Neither ever sends the action again on its own.
+When nixie starts, the [tasks](./tasks.md) restart sweep settles every attempt left open. The sweep
+settles each one as an unknown outcome, by its connector's declaration, unless a settler finds that
+the attempt never reached its provider. The sweep finds only the connectors built into nixie, so an
+action whose connector it cannot find, such as one from an MCP server, goes to the user. A claim
+that finds an attempt left open, as after a lost lease, settles it as an unknown outcome too.
+Neither ever sends the action again on its own.
 
 ## Actions a step runs
 

@@ -1,12 +1,11 @@
 # Code layout
 
 nixie is one Bun workspace, and each folder kind holds one kind of package: deployable apps, domain
-modules, adapters to outside systems, guest programs that run in a sandbox, and shared libs. The one
-idea the layout follows is that a dependency points from the specific to the general: an app reaches
-modules, adapters and libs, a feature module reaches core modules, and a core module or a lib never
-depends on a feature module or an adapter. So a core module never needs a feature module's code, and
-a deployment that leaves a feature out still builds. The server is the composition root: it chooses
-the provider behind each interface, and a module sees only the interface it owns.
+modules, adapters that each implement a module's interface, guest programs that run in a sandbox,
+and shared libs. The one idea the layout follows is that a dependency points from the specific to
+the general, so a core module never needs a feature module's or an adapter's code. The server is the
+composition root: it chooses the provider behind each interface, and a module sees only the
+interface it owns.
 
 ```mermaid
 flowchart TD
@@ -25,17 +24,19 @@ flowchart TD
   guest[guests] --> lib
   sidecar[backup job] --> lib
   sidecar -. tests .-> core
+  app -. tests .-> client
+  app -. tests .-> sidecar
   verify[verify CLI] --> app
-  verify --> adapter
+  verify -. test utils .-> adapter
 ```
 
 A tag is a word in a package's `turbo.json`, such as `core` or `adapter`. Each tag's entry in the
-root `turbo.json` holds the tags a package with it may depend on, or the tags of the packages that
-may depend on it. A core module is a module nixie can't run without, such as tasks or policy. A
-feature module is one that a deployment turns on with a section of its config, such as mail or the
-vault. An adapter implements an interface that a module owns, on one system the module doesn't hold,
-such as imp, Fastmail, ONNX Runtime or nixie's own model gateway. A guest is a program that runs
-inside a sandbox, such as the conversation guest that runs the Agent SDK.
+root `turbo.json` allows or denies tags, either for the packages a package with it depends on or for
+the packages that depend on it. A core module is a module nixie can't run without, such as tasks or
+policy. A feature module is one that a deployment turns on with a section of its config, such as
+mail or the vault. An adapter implements an interface that a module owns, on one system the module
+doesn't hold, such as imp, Fastmail, ONNX Runtime or nixie's own model gateway. A guest is a program
+that runs inside a sandbox, such as the conversation guest that runs the Agent SDK.
 
 [Feature switches](platform/feature-switches.md) owns what turns a feature on and what an off
 feature leaves behind. [Deployment](platform/deployment.md) owns the server process and its config,
@@ -68,15 +69,17 @@ These rules hold through the tags:
   module it serves.
 - A lib tagged `server-only`, such as the database lib, refuses a dependent tagged `client`, `guest`
   or plain `lib`. So the web client and the guests never bundle SQLite access or the secret rules.
-- No tag allows a dependency on a guest, on the verify CLI or on the Kubernetes component, so
-  nothing in the workspace imports one.
+- No tag allows a dependency on a guest, on the verify CLI or on the Kubernetes component, so no
+  product package imports one.
 
 The `leaking` tag is for a core module that reaches a feature module, directly or through another
-`leaking` module. A test in `apps/server/src/leak/` fails on a module that isn't `feature` and
-depends directly on a feature module, unless the exceptions file in that folder lists it. It also
-fails on a `leaking` module that depends on no feature module and no other `leaking` module, so drop
-the tag when the module drops its last such dependency. Loosen a tag, add a `leaking` tag or add an
-exception only when the user agrees, because each one changes the architecture.
+`leaking` module. Two tests in `apps/server/src/leak/` read the dependencies and dev dependencies
+that each module's manifest declares, whether or not its source imports them. One fails on a module
+that isn't `feature` and declares a feature module, unless the exceptions file in that folder lists
+it. The other fails on a `leaking` module that declares no feature module and no other `leaking`
+module, so drop the tag when the module's manifest drops its last such dependency. Loosen a tag, add
+a `leaking` tag or add an exception only when the user agrees, because each one changes the
+architecture.
 
 The memory module carries a second tag that refuses a dependency on the notebook, so memory never
 imports the notebook. The server hands memory a reader of how many notes dispute or supersede each
@@ -87,13 +90,14 @@ Keep the modules free of a dependency cycle. The tags alone allow one between tw
 
 ## Feature and service names in core code
 
-`chex name-leaks` reads the production source of every module that is not a feature, and of the API
-contract, and fails on a feature's ID or an outside service's name that nothing approves there.
-Tests and test utils may name either. The check takes each service's name from the last word of an
-adapter's folder name, so an adapter named `<interface>-<system>` bans `<system>` from core code. A
-folder whose last word names no service, such as `speech-gpt-live`, needs an override in the
-server's test utils. A name that is an ordinary word, such as `code` or `search`, counts only inside
-a longer identifier or a string.
+`chex name-leaks` reads the git-tracked TypeScript production source of every module that is not a
+feature, and of the API contract, and fails on a feature's ID or an outside service's name that
+nothing approves there. Its config in `chex.config.ts` skips the contract's file of feature IDs and
+a few platform identifiers. Tests and test utils may name either. The check takes each service's
+name from the last word of an adapter's folder name, so an adapter named `<interface>-<system>` bans
+`<system>` from core code. A folder whose last word names no service, such as `speech-gpt-live`,
+needs an override in the server's test utils. A name that is an ordinary word, such as `code` or
+`search`, counts only inside a longer identifier or a string.
 
 The exceptions file in `apps/server/src/leak/` approves a match in 2 ways. An owned path marks code
 that is the feature's own and still sits in a core package. An exception marks a place where the
@@ -106,24 +110,24 @@ an exception only for a word that names no feature there.
 
 A package that others import exposes its source through an `exports` map, with a subpath for each
 area it offers, as [decision 0058](../decisions/0058-a-shared-package-exposes-a-subpath-per-area.md)
-records. The type check resolves imports the way a bundler does, so it refuses an import of a file
-the map doesn't list. In a package that offers several areas, each subpath points at an entry file
-under `src/entries/<area>/` that re-exports that area alone, and a test utils subpath points at
-`src/test-utils/`. Such a package has no `.`, so each import names the area it uses and a feature
-reaches only that area's files. A package that is one area keeps `.`, pointing at `src/index.ts`.
+records. The type check resolves imports the way a bundler does, so it refuses an import by package
+name of a file the map doesn't list. In a package that offers several areas, each subpath points at
+an entry file under `src/entries/<area>/` that re-exports that area alone, and a test utils subpath
+points at `src/test-utils/`. Such a package has no `.`, so each import names the area it uses and a
+feature reaches only that area's files. A package that is one area keeps `.`, pointing at
+`src/index.ts`.
 
 Some packages keep `.` or a file of their own beside a named subpath that serves another caller,
 such as an adapter's `./mocks` for tests. Add an export to the area it belongs to, and add an entry
 file only for a new area. A test in the server's test utils checks only a fixed set of split
 packages and subpaths, so it lets through a new subpath that skips its entry file.
 
-Two packages leave the workspace as npm packages: the API contract and the Kubernetes component. A
-dependency on another workspace package would ship a name that npm doesn't hold, so keep both free
-of workspace dependencies. The Kubernetes component's tag allows no workspace dependency, and the
-release refuses a packed package that still names a workspace version or imports a package it
-doesn't declare. [Releases](platform/releases.md) owns how each is built. A deployment's own program
-supplies the Pulumi SDKs, so the component declares them as peer dependencies with a range, the one
-exception to exact pins.
+Keep each package that a release publishes to npm free of workspace dependencies, because the
+published package would name a package that npm doesn't hold. The Kubernetes component's tag allows
+no workspace dependency, and the release refuses a packed package that still names a workspace
+version or imports a package it doesn't declare. [Releases](platform/releases.md) owns which
+packages publish and how each is built. A deployment's own program supplies the Pulumi SDKs, so the
+component declares them as peer dependencies with a range, the one exception to exact pins.
 
 ## Import zones
 
@@ -137,9 +141,8 @@ package reaches the database through it. A library whose version bump would ripp
 library, stays in the one module that uses it.
 
 A zone for a library also covers each subpath of it. The rule also refuses an import of a workspace
-package's subpath that its `exports` map doesn't list, or of a file that isn't there, because it
-can't judge the import. The rule has no zone for Kysely's SQLite dialect, so keep that dialect in
-the database lib by review.
+package's subpath that its `exports` map doesn't list, because it can't judge the import. The rule
+has no zone for Kysely's SQLite dialect, so keep that dialect in the database lib by review.
 
 ## Guests and other programs
 
@@ -174,12 +177,12 @@ session hooks. Add a feature's contribution to a core module this way, and never
 feature.
 
 The server starts its long-lived pieces as parts. Each part declares the parts it needs, which start
-before it, and the parts it uses, which it reads only if they are there. A used part doesn't start
-first, so a lookup finds nothing before that part starts, even when its feature is on. A part may
-declare its feature and the other features it requires. The plan leaves out the parts of a feature
-that is off, and checks only a core part's needs before it does. So a part of a feature that is off
-can break the rules below unseen until the feature is turned on. The plan fails at start on each of
-these:
+before it, and the parts it uses, which it reads only if they are there. The start order ignores a
+part's uses, so a used part may start after the part that uses it, and a lookup then finds nothing,
+even when its feature is on. A part may declare its feature and the other features it requires. The
+plan leaves out the parts of a feature that is off, and checks only a core part's needs before it
+does. So a part of a feature that is off can break the rules below, name a part that doesn't exist
+or close a cycle, unseen until the feature is turned on. The plan fails at start on each of these:
 
 - a core part that needs a feature part;
 - a part that requires a feature that is off;

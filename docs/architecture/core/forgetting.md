@@ -5,11 +5,9 @@ sealed under a key that only the key store holds, so once the key leaves the key
 server can no longer open the sealed bytes left in the log and in database copies. An older key
 backup can still open them until a newer key backup replaces it, and a model provider that already
 received the text in a turn keeps it. Every forget of a kind that a store registers with the erasure
-runner, and every expiry of old payloads, passes through that runner, which records the start in the
-log, deletes the keys, cleans each copy of the text that the start captured, and records the finish.
-Each step repeats safely, so a forget that a crash cuts short finishes at the next start. A forget
-is done locally when its finish record lands, and done in backups only when a key backup taken after
-it publishes.
+runner, and every expiry of old payloads, passes through that runner, which records the start,
+deletes the keys, cleans each copy of the text that the start captured, and records the finish. Each
+step repeats safely, so a forget that a crash cuts short finishes at the next start.
 
 Erasable fields are the part of a record that nixie seals: the log keeps a record's envelope and
 payload in clear, and seals its erasable fields, and each of its attachments apart, under one key
@@ -38,7 +36,7 @@ sits in the payload, and only the item is sealed.
 A reader of a sealed record sees its erasable fields as `readable`, `shredded` when the key is gone,
 or `unreadable` when the key is there and the read still fails, because the deployment key does not
 unwrap the key or the blob does not decode. Treat only `shredded` as forgotten, because an
-unreadable record says nothing about whether its key was deleted.
+unreadable record still has its key.
 
 The key store takes no migrations, because a copy of the file taken before a migration would keep
 every key deleted after it. Each key delete ends with a checkpoint that empties the key store's
@@ -46,18 +44,14 @@ write-ahead log, and the delete fails when the checkpoint leaves a frame behind,
 key in a leftover frame is still on disk. The store also runs with SQLite's secure delete, so a
 deleted key leaves no bytes in a free page.
 
-The key store holds more than the keys of log records. Memory items keep a family of keys,
-connection tokens and vault entries keep keys of their own, and so does each turn input.
-
-Several modules delete keys directly, outside the runner: a spent mail arrival, a closed turn-input
-capture, a turn input that aged out or that the user dropped with the turn-input log, a rejected
-memory proposal, a forgotten MCP sign-in and a replaced vault secret. Such a delete writes no
-erasure records, so it makes no backup due, and when the newest key backup holds the key, the key
-stays there until the next scheduled backup replaces it. The vault's lock, unlock, sweep and copy
-replacements are the exception: each writes a keys-destroyed record, which makes a backup due as a
-finish record does. A reset of the whole server also deletes every key directly, and deletes the
-keys before the rows, so a crash between the two leaves every sealed record shredded and a second
-reset finishes the work.
+The key store holds more than the keys of log records: memory items, connection tokens, vault
+entries and turn inputs keep keys of their own. Several modules delete keys directly, outside the
+runner, such as for a spent mail arrival, a rejected memory proposal, a forgotten MCP sign-in or a
+replaced vault secret. A direct delete makes a backup due only when it writes a keys-destroyed
+record, as the vault's lock, unlock, sweep and copy replacements do. Any other direct delete leaves
+the key in the newest key backup until the next scheduled backup replaces it. A reset of the whole
+server deletes every key directly, and deletes the keys before the rows, so a crash between the two
+leaves every sealed record shredded and a second reset finishes the work.
 
 ## Which records each forget takes
 
@@ -73,11 +67,14 @@ descriptor:
 A server test fails the build until a new kind sits in exactly one list, and fails a kind with no
 erasable fields that sits in any list. The kinds that a record forget may target also live in a
 generated list in the API contract, and a check fails when the committed list differs from the
-descriptors. A record forget refuses a kind outside that list. It also refuses a record of a site or
-mail-domain place, because such a place keeps its IDs in clear in the payload, so a forget would
-erase nothing. It refuses a record of a queued action that has neither an outcome nor a cancel too,
-because the action still reads its arguments when it runs. The
-[runbook for declaring an erasable kind](../../runbooks/declare-an-erasable-kind.md) gives the
+descriptors. A record forget refuses a kind outside that list, and 2 records of listed kinds:
+
+- a record of a site or mail-domain place, because the place keeps its IDs in clear in the payload,
+  so a forget would erase nothing;
+- a record of a queued action with neither an outcome nor a cancel, because the action still reads
+  its arguments when it runs.
+
+The [runbook for declaring an erasable kind](../../runbooks/declare-an-erasable-kind.md) gives the
 steps.
 
 ## The order of an erasure
@@ -102,17 +99,19 @@ together, or none of them. A store refuses a target that is gone, changed since 
 or already being forgotten, and the refusal rolls back whatever the caller wrote in the same
 transaction, such as the client action that asked for the forget. A record forget that finds its
 start already written accepts it instead, and commits the caller's client action in a transaction of
-its own. In the start transaction the store also captures what the erasure needs once the target can
-no longer be read: its keys, by ID or as a whole family or thread, the sandboxes that ran on it, the
+its own.
+
+In the start transaction the store also captures what the erasure needs once the target can no
+longer be read: its keys, by ID or as a whole family or thread, the sandboxes that ran on it, the
 sessions and memory items that quote it, and the threads whose turn inputs hold it. After the keys
 go, nothing can find these again. The capture holds IDs, sequences and switches, and no erasable
 text, because the start record stays in the log after the forget.
 
 Once the start commits, the store removes the target from the places a read would find it, such as
 the search index or a record's files. Some readers, such as the image gallery, also hide a target as
-soon as a start record names it. Neither makes the text unreadable: a reader that goes straight to
-the log can still open it until its key goes. A crash can skip this removal, and a retry never runs
-it again, so repeat each removal in the store's cleanup.
+soon as a start record names it. A reader that goes straight to the log can still open the text
+until its key goes. A crash can skip this removal, and a retry never runs it again, so repeat each
+removal in the store's cleanup.
 
 Each step that needs the readable text runs before the runner deletes the keys, and each step that
 removes a copy of the text runs after them and repeats safely. The removal at the start is the one
@@ -160,10 +159,12 @@ and finishes each child before any parent that reaches it, so a parent's finish 
 children's keys are gone. A cycle, such as an image and its record, breaks that rule at one edge:
 the runner walks the tree from the root and visits each member once, so every member finishes once
 and the root finishes last, whatever order the open erasures read in after a crash. A child that two
-parents reach also finishes once. Write a store's children step to return every target that holds
-the parent's text, because a target it misses keeps its keys. Refuse a child as stale only when it
-changed after the runner read it. The runner reads a stale child again, and treats every other
-refusal as a target that is gone, whose keys it never deletes.
+parents reach also finishes once.
+
+Write a store's children step to return every target that holds the parent's text, because a target
+it misses keeps its keys. Refuse a child as stale only when it changed after the runner read it. The
+runner reads a stale child again, and treats every other refusal as a target that is gone, whose
+keys it never deletes.
 
 ## A forget cut short
 
@@ -178,10 +179,10 @@ that an earlier release's pipelines left open, for each store that can read them
 
 The runner runs one tree at a time, so a retry of a forget, or the pass at start beside it, waits,
 reads the open erasures again and runs only what is still open. A start runs at once, outside that
-queue. A tree that calls the runner itself, such as the purge of a memory item whose own forget is
-open, runs at once instead of waiting on itself. For the same reason, a tool that a turn calls only
-begins its forget and leaves the finish to its caller, because the cleanup can wait for that turn to
-end.
+queue, and so does a call from inside a tree the runner is already running, such as the purge of a
+memory item whose own forget is open, which would otherwise wait on itself. For the same reason, a
+tool that a turn calls only begins its forget and leaves the finish to its caller, because the
+cleanup can wait for that turn to end.
 
 A watch retries each tree that holds an erasure open past the stuck threshold in the config, younger
 members included, and logs an alert for each erasure still open after the retry. It leaves a tree
@@ -198,9 +199,11 @@ later, such as a connector result that an action's outcome shows, and the sessio
 shredded. An expiry never takes a payload that a kept moment covers, a moment being a range of
 records in one thread that nixie keeps whole. A moment kept after the expiry started spares its keys
 too: the runner reads the spared keys in the same write transaction that deletes the rest, so no
-write commits in between. The log keeps a table of the keys each expiry named at its start, and a
-thread on screen shows a record as expired when an expiry named its key and the key is gone. A key
-that a moment spared stays in that table, so a key in it did not always age out.
+write commits in between.
+
+The log keeps a table of the keys each expiry named at its start, and a thread on screen shows a
+record as expired when an expiry named its key and the key is gone. A key that a moment spared stays
+in that table, so a key in it did not always age out.
 
 ## Resetting the conversation
 

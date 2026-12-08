@@ -72,8 +72,8 @@ new model key or a new spec, it copies the transcript at the stored point into t
 failed copy only logs, because the next turn rebuilds from the log.
 
 A harness without a session, such as Codex, never stores a point, so every step after the first
-opens an unkept session from the log. Such a harness can't compact, take messages during a turn or
-summarize, so the rules that need those capabilities skip it.
+opens an unkept session from the log. Such a harness can't summarize or take messages during a turn,
+so the rules that need those capabilities skip it.
 
 A started task runs on the same session code with its own thread and frame. Its session pins the
 task's brief, and a definition's task gives each of its task runs a fresh session by reading the log
@@ -86,12 +86,13 @@ and it never compacts, because a call speaks each answer at once and can't wait 
 
 A new session starts with an opening that nixie builds from the log alone: a status block, the
 pinned memory and the memory index, the summary if one exists, the recent turns after it, and the
-events those turns noted. Build each part of an opening from the log, because two rebuilds from one
-log, with the clock and the status lines fixed, must give the same opening.
+events note those turns carried. An events note lists what happened in nixie between turns, such as
+a proposal the user settled. Build each part of an opening from the log, because two rebuilds from
+one log, with the clock and the status lines fixed, must give the same opening.
 
 The recent turns hold the user's messages, the task messages and the assistant's replies, read back
 from the newest until a token budget is spent, and never a tool call or a tool result. A rebuilt
-session therefore knows what was said and what the events note replays, and loses the detail of the
+session therefore holds what was said and the events of those turns, and loses the detail of the
 tools a turn used. The recent turns skip a voided reply, and stop at the turn a summary covers and
 at a conversation reset. With no summary, a rebuild reaches back only as far as the token budget.
 
@@ -99,9 +100,9 @@ The opening carries a cue that the assistant wrote the summary from recollection
 decision's note or event ID before relying on it, because the summary is a model's own reading of
 the session.
 
-nixie sends the system prompt with every turn and never lets the harness keep its own copy. A change
-to a prompt override therefore takes effect at the next turn of the open session. A change to the
-persona invalidates the session, so the next step opens a new one under the new persona.
+nixie sends the system prompt with every turn, so a change to a prompt override takes effect at the
+next turn of the open session. A change to the persona invalidates the session, so the next step
+opens a new one under the new persona.
 
 ## System prompts
 
@@ -110,7 +111,7 @@ memory checkers' prompts from templates with named parts. The user's definitions
 or a whole template. A template reads only the values its prompt declares, and the definitions parse
 refuses an override that reads any other. Add a new value to a prompt by declaring it, so an
 override can read it. nixie logs each prompt whose override replaces or drops the safety part,
-because that part tells the assistant which text in a turn is not the user's own words.
+because the assistant learns from that part which text in a turn is not the user's own words.
 
 ## Replies
 
@@ -125,11 +126,11 @@ its next session doesn't hold. These cases void a reply:
   that result and its session never held them.
 - A turn that overflowed voids its replies, and the step reruns it on a summarized session.
 - A runner that lost its lease writes nothing, so the next step that takes the conversation voids,
-  before it does anything else, every reply after the last commit that no void names.
+  before it does anything else, every reply after the last commit that has no void.
 
-A turn that a session cleanup aborted is the one exception: its replies stand, because the user
-already read them. Each reply names the inbox messages the turn had read when it wrote it, and the
-rerun of that step skips those messages, so the user gets no second answer.
+A turn that a session cleanup aborted is the one exception: its replies stand, because the user has
+read them. Each reply records the inbox messages the turn had read when it wrote it, and the rerun
+of that step skips those messages, so the user gets no second answer.
 
 A reply with an error text, such as the model API's refusal, is held by the turn and written only at
 the commit.
@@ -154,10 +155,14 @@ can cut, so the assistant reads it before it finishes a reply that ignores it. T
 at a message that would pass the image budget, and the next step rebuilds the session, because the
 Agent SDK repeats every image in every later request and the model API caps a request's images.
 
-A turn may end silently through the end-silently tool when only a task message or a timer woke it.
-The tool refuses when the turn holds a message from the user, so the user always gets a reply. After
-a silent end, the live feed passes no more messages, so a message that lands then stays unread and
-wakes the next step.
+Each message and each listed event adds where its content came from to the step's sources before the
+model reads it, so the [decision point](../policy/decision-point.md) judges each tool call on
+everything the turn has read.
+
+The assistant can end a turn silently through the end-silently tool when only a task message or a
+timer woke it. The tool refuses when the turn holds a message from the user, so the user always gets
+a reply. After a silent end, the live feed passes no more messages, so a message that lands then
+stays unread and wakes the next step.
 
 ## Compaction
 
@@ -179,8 +184,8 @@ messages unread for a rerun on the summarized session. A turn that passes the wi
 compaction in its own step fails the step, so a broken compactor stops the conversation where the
 user sees it.
 
-Past a lower heads-up share of the window, the next turn's events note tells the assistant that a
-compaction is near, once per session, so it can save what it wants to keep.
+Past a lower heads-up share of the window, the next turn's events note carries a warning that a
+compaction is near, once per session, so the assistant can save what it wants to keep.
 
 ## A session cleanup
 
@@ -202,16 +207,16 @@ only the roles the config lists. The user can switch it off, or on for a window 
 bounds, and the newest switch wins over the config's default.
 
 Each step opens a capture with a fresh key pair, and hands the harness a base URL with a tag that
-names the capture and its public key. A gateway that the config names as a capture point writes each
-request it forwards, sealed to that key, into a spool folder, and nixie takes each file in, seals it
-again under a key of its own, and stores it. The step's end closes the capture and destroys its
-private key, so a file that arrives after the close can't be opened.
+holds the capture's ID and its public key. A gateway that the config lists as a capture point writes
+each request it forwards, sealed to that key, into a spool folder, and nixie takes each file in,
+seals it again under a key of its own, and stores it. The step's end closes the capture and destroys
+its private key, so a file that arrives after the close can't be opened.
 
 These rules keep the log safe:
 
-- Opening a capture never fails or slows a turn: any fault hands the step the profile's own base
-  URL, and the model call goes on untagged. A fault in the key store leaves neither a request nor a
-  miss, only a log line.
+- Opening a capture never fails a turn: any fault hands the step the profile's own base URL, and the
+  model call goes on untagged. A fault in the key store leaves neither a request nor a miss, only a
+  log line.
 - A step that can't be captured, such as one on a harness that doesn't keep the tag, or behind a
   gateway that answered that it can't capture, records a miss. The close also counts every model
   call that no request covers, so the log states what it lacks.

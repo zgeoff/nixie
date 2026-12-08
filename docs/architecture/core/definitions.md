@@ -37,13 +37,12 @@ deployment keeps the directory in sync. When the directory is a git checkout, th
 commit as the revision and its origin as the repository, with any user name, password or query taken
 out of the URL. Otherwise the revision is the content hash.
 
-The seed reads only the files the layout names: `nixie.yaml`, `persona.md` and `places.yaml` at the
-root, and the files in the definitions folders, which are the core folders and the folder of each
-feature that is on. It lists every other file and every dotfile as skipped, and leaves them out of
-the content hash, so an edit to a README in the repo seeds nothing. A symlink that stays inside the
-directory is skipped as well. A symlink that leads outside the directory refuses the whole snapshot,
-and so does a file past the size limit for one file or a set of files past the limit for all of
-them.
+The seed reads only `nixie.yaml`, `persona.md` and `places.yaml` at the root, and the files in the
+definitions folders, which are the core folders and the folder of each feature that is on. It lists
+every other file and every dotfile as skipped, and leaves them out of the content hash, so an edit
+to a README in the repo seeds nothing. A symlink that stays inside the directory is skipped as well.
+A symlink that leads outside the directory refuses the whole snapshot, and so does a file past the
+size limit for one file or a set of files past the limit for all of them.
 
 The server probes the directory every `probe_interval_ms`, and seeds when the probe sees a change.
 After a refused seed, it probes again sooner, with a backoff, until a seed succeeds.
