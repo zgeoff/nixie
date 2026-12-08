@@ -1,4 +1,4 @@
-import type { CallState } from '../types';
+import type { CallState, RingSendCheck } from '../types';
 
 export interface RingSendFacts {
   // the state of the call just before the push sends
@@ -10,12 +10,16 @@ export interface RingSendFacts {
 }
 
 // How long a push service keeps the ring's push, in whole seconds of the time the ring has left, or
-// null when the push must send nothing: do not disturb is on, or the call no longer rings, or its
-// time is up.
-export function pickRingTimeToLiveSeconds(facts: RingSendFacts): number | null {
-  if (facts.isDoNotDisturbOn || facts.state !== 'ringing' || facts.leftMs === 0) {
-    return null;
+// why the push must send nothing: do not disturb is on, or the call no longer rings, or its time is
+// up.
+export function pickRingTimeToLiveSeconds(facts: RingSendFacts): RingSendCheck {
+  if (facts.isDoNotDisturbOn) {
+    return { kind: 'hold', reason: 'do_not_disturb' };
   }
 
-  return Math.ceil(facts.leftMs / 1000);
+  if (facts.state !== 'ringing' || facts.leftMs === 0) {
+    return { kind: 'hold', reason: 'not_ringing' };
+  }
+
+  return { kind: 'send', timeToLiveSeconds: Math.ceil(facts.leftMs / 1000) };
 }

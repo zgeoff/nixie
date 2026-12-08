@@ -5,33 +5,41 @@ test.each([
   {
     name: 'ringing for a call a device answered first',
     state: 'connecting',
-    isDoNotDisturbOn: false,
+    hold: null,
     result: { kind: 'ringing', callID: 'cq4t7w' },
   },
   {
     name: 'ringing for a call that went live first',
     state: 'live',
-    isDoNotDisturbOn: false,
+    hold: null,
     result: { kind: 'ringing', callID: 'cq4t7w' },
   },
   {
-    name: 'no_device for a call that ended',
+    name: 'ringing for a call a device answered while do not disturb held the push',
+    state: 'connecting',
+    hold: 'do_not_disturb',
+    result: { kind: 'ringing', callID: 'cq4t7w' },
+  },
+  {
+    name: 'no_device for a call whose push no device took',
     state: 'ended',
-    isDoNotDisturbOn: false,
+    hold: null,
     result: { kind: 'refused', refusal: 'no_device' },
   },
   {
-    name: 'do_not_disturb for a call that ended while do not disturb is on',
+    name: 'no_device for a call that ended before its push',
     state: 'ended',
-    isDoNotDisturbOn: true,
+    hold: 'not_ringing',
+    result: { kind: 'refused', refusal: 'no_device' },
+  },
+  {
+    name: 'do_not_disturb for a call whose push do not disturb held',
+    state: 'ended',
+    hold: 'do_not_disturb',
     result: { kind: 'refused', refusal: 'do_not_disturb' },
   },
 ] as const)('it answers $name', (row) => {
-  expect(
-    pickUnreachedRing({
-      callID: 'cq4t7w',
-      state: row.state,
-      isDoNotDisturbOn: row.isDoNotDisturbOn,
-    }),
-  ).toStrictEqual(row.result);
+  expect(pickUnreachedRing({ callID: 'cq4t7w', state: row.state, hold: row.hold })).toStrictEqual(
+    row.result,
+  );
 });

@@ -3,46 +3,53 @@ import { pickRingTimeToLiveSeconds } from './pick-ring-time-to-live-seconds';
 
 test.each([
   {
-    name: '45 for a ring with 45 s left',
+    name: '45 s for a ring with 45 s left',
     state: 'ringing',
     isDoNotDisturbOn: false,
     leftMs: 45_000,
-    seconds: 45,
+    check: { kind: 'send', timeToLiveSeconds: 45 },
   },
   {
-    name: '1 for a ring with 200 ms left',
+    name: '1 s for a ring with 200 ms left',
     state: 'ringing',
     isDoNotDisturbOn: false,
     leftMs: 200,
-    seconds: 1,
+    check: { kind: 'send', timeToLiveSeconds: 1 },
   },
   {
-    name: 'null for a ring whose time is up',
+    name: 'a hold as not ringing for a ring whose time is up',
     state: 'ringing',
     isDoNotDisturbOn: false,
     leftMs: 0,
-    seconds: null,
+    check: { kind: 'hold', reason: 'not_ringing' },
   },
   {
-    name: 'null while do not disturb is on',
+    name: 'a hold as do_not_disturb while do not disturb is on',
     state: 'ringing',
     isDoNotDisturbOn: true,
     leftMs: 45_000,
-    seconds: null,
+    check: { kind: 'hold', reason: 'do_not_disturb' },
   },
   {
-    name: 'null for a ring a device answered',
+    name: 'a hold as do_not_disturb while do not disturb is on for a ring a device answered',
+    state: 'connecting',
+    isDoNotDisturbOn: true,
+    leftMs: 45_000,
+    check: { kind: 'hold', reason: 'do_not_disturb' },
+  },
+  {
+    name: 'a hold as not ringing for a ring a device answered',
     state: 'connecting',
     isDoNotDisturbOn: false,
     leftMs: 45_000,
-    seconds: null,
+    check: { kind: 'hold', reason: 'not_ringing' },
   },
   {
-    name: 'null for a ring that ended',
+    name: 'a hold as not ringing for a ring that ended',
     state: 'ended',
     isDoNotDisturbOn: false,
     leftMs: 45_000,
-    seconds: null,
+    check: { kind: 'hold', reason: 'not_ringing' },
   },
 ] as const)('it picks $name', (row) => {
   expect(
@@ -51,5 +58,5 @@ test.each([
       isDoNotDisturbOn: row.isDoNotDisturbOn,
       leftMs: row.leftMs,
     }),
-  ).toBe(row.seconds);
+  ).toStrictEqual(row.check);
 });

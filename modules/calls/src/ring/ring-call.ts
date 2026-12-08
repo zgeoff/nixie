@@ -8,7 +8,7 @@ import { callRangCodec } from '../record/call-rang-codec';
 import { callStartedCodec } from '../record/call-started-codec';
 import { readCallBudgets } from '../start/read-call-budgets';
 import { readHeadSequence } from '../start/read-head-sequence';
-import type { CallsContext } from '../types';
+import type { CallsContext, RingSendCheck, RingSendResult } from '../types';
 import { endCall } from '../utils/end-call';
 import { countRingsAfter, readCall, readRunningCall } from '../utils/read-call';
 import { pickRingRefusal } from './pick-ring-refusal';
@@ -96,49 +96,44 @@ export async function ringCall(context: CallsContext, input: RingCall): Promise<
 }
 
 // A push that reached no device ends the ring as missed, and the ring answers from the call as it
-// is after that end.
+// is after that end, with the reason the push held back, if it did.
 async function sendRing(
   context: CallsContext,
   ringPush: NonNullable<CallsContext['ringPush']>,
   callID: string,
 ): Promise<RingResult> {
-  const reached = await ringPush
-    .send({ callID, readTimeToLiveSeconds: () => readRingTimeToLiveSeconds(context, callID) })
-    .catch((error: unknown) => {
+  const sent = await ringPush
+    .send({ callID, readSendCheck: () => readRingSendCheck(context, callID) })
+    .catch((error: unknown): RingSendResult => {
       context.logEvent('calls.ring_send_failed', {
         callID,
         error: error instanceof Error ? error.message : String(error),
       });
 
-      return 0;
+      return { kind: 'sent', reached: 0 };
     });
 
-  if (reached > 0) {
+  if (sent.kind === 'sent' && sent.reached > 0) {
     return { kind: 'ringing', callID };
   }
 
   await endCall(context, callID, 'missed', { isRingerTold: true });
 
-  const db = context.log.writer.db;
-
-  const call = await readCall(db, callID);
+  const call = await readCall(context.log.writer.db, callID);
 
   invariant(call !== null, `the ring ${callID} wrote no call`);
 
   return pickUnreachedRing({
     callID,
     state: call.state,
-    isDoNotDisturbOn: await readDoNotDisturb(db),
+    hold: sent.kind === 'held' ? sent.reason : null,
   });
 }
 
 // The push reads this after the subscriptions, just before it sends, so do not disturb turned on
 // or a ring that ended while the push got ready sends nothing. The push lives only as long as the
 // ring has left, so a device that comes online after the ring is over never shows it.
-async function readRingTimeToLiveSeconds(
-  context: CallsContext,
-  callID: string,
-): Promise<number | null> {
+async function readRingSendCheck(context: CallsContext, callID: string): Promise<RingSendCheck> {
   const db = context.log.writer.db;
 
   const call = await readCall(db, callID);

@@ -265,9 +265,11 @@ test('it reads do not disturb that turned on while the push got ready, sends not
       send: async (ring) => {
         await writeDoNotDisturb(ctx.context, true);
 
-        const timeToLiveSeconds = await ring.readTimeToLiveSeconds();
+        const check = await ring.readSendCheck();
 
-        return timeToLiveSeconds === null ? 0 : 1;
+        return check.kind === 'hold'
+          ? { kind: 'held', reason: check.reason }
+          : { kind: 'sent', reached: 1 };
       },
     },
   };
@@ -281,6 +283,52 @@ test('it reads do not disturb that turned on while the push got ready, sends not
       ['task-garden', 'missed', false],
     ],
   });
+});
+
+test('it answers do_not_disturb for a ring that do not disturb held at its push, though do not disturb turned off again before the ring answers', async () => {
+  const ctx = await setupTest();
+
+  const context: CallsContext = {
+    ...ctx.context,
+    ringPush: {
+      countDevices: () => Promise.resolve(1),
+      send: async (ring) => {
+        await writeDoNotDisturb(ctx.context, true);
+
+        const check = await ring.readSendCheck();
+
+        await writeDoNotDisturb(ctx.context, false);
+
+        return check.kind === 'hold'
+          ? { kind: 'held', reason: check.reason }
+          : { kind: 'sent', reached: 1 };
+      },
+    },
+  };
+
+  const rung = await ringCall(context, { thread: conversationTaskID, reason: 'Frost.' });
+
+  expect(rung).toStrictEqual({ kind: 'refused', refusal: 'do_not_disturb' });
+});
+
+test('it answers no_device for a push that reached no device, though do not disturb turned on before the ring answers', async () => {
+  const ctx = await setupTest();
+
+  const context: CallsContext = {
+    ...ctx.context,
+    ringPush: {
+      countDevices: () => Promise.resolve(1),
+      send: async () => {
+        await writeDoNotDisturb(ctx.context, true);
+
+        return { kind: 'sent', reached: 0 };
+      },
+    },
+  };
+
+  const rung = await ringCall(context, { thread: conversationTaskID, reason: 'Frost.' });
+
+  expect(rung).toStrictEqual({ kind: 'refused', refusal: 'no_device' });
 });
 
 test.each([
@@ -310,7 +358,7 @@ test.each([
         send: async (ring) => {
           await row.end(ctx, ring.callID);
 
-          return 0;
+          return { kind: 'sent', reached: 0 };
         },
       },
     };
@@ -337,7 +385,7 @@ test('it answers ringing for a push that reached no device after a device answer
       send: async (ring) => {
         await answerCall(ctx.context, { callID: ring.callID, session: 'identity-1' });
 
-        return 0;
+        return { kind: 'sent', reached: 0 };
       },
     },
   };

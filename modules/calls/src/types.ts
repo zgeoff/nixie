@@ -213,18 +213,29 @@ export interface RingPush {
   readonly countDevices: (tx: Transaction<unknown>) => Promise<number>;
 
   // Sends the ring's notice, which links to the answer screen of the call, to every device, and
-  // returns how many push services took it.
-  readonly send: (ring: RingSend) => Promise<number>;
+  // returns how many push services took it, or why the ring held the notice back.
+  readonly send: (ring: RingSend) => Promise<RingSendResult>;
 }
 
 export interface RingSend {
   readonly callID: string;
 
   // Read after the subscriptions and just before the sends: how long a push service keeps the
-  // notice for an offline device, which is the time the ring has left, or null when the ring sends
-  // nothing because do not disturb is on or the call no longer rings.
-  readonly readTimeToLiveSeconds: () => Promise<number | null>;
+  // notice for an offline device, which is the time the ring has left, or why the ring sends
+  // nothing.
+  readonly readSendCheck: () => Promise<RingSendCheck>;
 }
+
+// why a ring sends no push: do not disturb is on, or the call no longer rings
+export type RingHold = 'do_not_disturb' | 'not_ringing';
+
+export type RingSendCheck =
+  | { readonly kind: 'send'; readonly timeToLiveSeconds: number }
+  | { readonly kind: 'hold'; readonly reason: RingHold };
+
+export type RingSendResult =
+  | { readonly kind: 'sent'; readonly reached: number }
+  | { readonly kind: 'held'; readonly reason: RingHold };
 
 export interface CallRow {
   readonly call_id: string;

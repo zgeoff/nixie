@@ -165,15 +165,15 @@ export function buildTestCallsContext(
         : {
             countDevices: () => Promise.resolve(pushDevices),
             send: async (ring) => {
-              const timeToLiveSeconds = await ring.readTimeToLiveSeconds();
+              const check = await ring.readSendCheck();
 
-              if (timeToLiveSeconds === null) {
-                return 0;
+              if (check.kind === 'hold') {
+                return { kind: 'held', reason: check.reason };
               }
 
-              ringsSent.push({ callID: ring.callID, timeToLiveSeconds });
+              ringsSent.push({ callID: ring.callID, timeToLiveSeconds: check.timeToLiveSeconds });
 
-              return reach.count;
+              return { kind: 'sent', reached: reach.count };
             },
           },
     probeQuietHours: () => Promise.resolve(options.isQuietHours ?? false),
