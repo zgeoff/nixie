@@ -16,8 +16,8 @@
 
 Each release of nixie publishes the contract at its own version, so a client takes a change to the
 API with a version bump. To start, install the package beside `@orpc/client`, build a client of the
-`ContractClient` type on an oRPC link to your nixie's `/rpc` path, and send the client header on
-every call.
+`ContractClient` type on the link that `buildRPCLink` makes for your nixie's address, and send the
+client header on every call.
 
 ## Install
 
@@ -30,18 +30,31 @@ bun add @heynixie/contract @orpc/client
 
 ## Usage
 
-Build a client on an oRPC link to your nixie's `/rpc` path, and send the client header on every
-call:
+Build a client on the link that `buildRPCLink` makes, and send the client header on every call. Give
+`buildRPCLink` your nixie's address without `/rpc`:
 
 ```ts
 import type { ContractClient } from '@heynixie/contract';
-import { clientHeaderName } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 
 const nixie = createORPCClient<ContractClient>(
-  new RPCLink({ headers: { [clientHeaderName]: 'web' }, url: 'https://nixie.example.test/rpc' }),
+  buildRPCLink({ baseURL: 'https://nixie.example.test', headers: { [clientHeaderName]: 'web' } }),
 );
+```
+
+Read the HTTP status of a failed call with `readErrorStatus`, because an oRPC error holds none:
+
+```ts
+import { readErrorStatus } from '@heynixie/contract';
+
+try {
+  await nixie.sessions.list();
+} catch (error) {
+  if (readErrorStatus(error) === 401) {
+    // the device session is missing, lapsed or revoked
+  }
+}
 ```
 
 ## Features
@@ -51,10 +64,15 @@ const nixie = createORPCClient<ContractClient>(
   server's local socket.
 - **The client types.** `ContractClient`, `ContractInputs` and `ContractOutputs` give each
   procedure's call, input and output.
+- **The link.** `buildRPCLink` builds the oRPC link of a client. It keeps a path prefix and a query
+  string of the address you give it, follows no redirect, and names a refusal that is not an oRPC
+  answer, such as the API's plain-text 403, as the oRPC error of its HTTP status.
+- **The error statuses.** `ERROR_STATUS_MAP` holds the HTTP status the API answers for each error
+  code, and `readErrorStatus` reads the status of a failed call.
 - **The call headers.** `clientHeaderName` holds the name of the header the API needs on every call,
   and `sessionCookieName` holds the name of the cookie that carries a device session.
 
 ## Configuration
 
-A client points its oRPC link at the API's `/rpc` path, and
+`buildRPCLink` points a client at the API's `/rpc` path under the address you give it, and
 [the API](../../docs/architecture/channels/api.md) describes how a call carries its device session.

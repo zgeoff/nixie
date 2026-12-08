@@ -78,8 +78,8 @@ export const adminContract = {
   // Adds or replaces the key that profiles name as `stored:<name>`.
   setModelKey: adminChange
     .errors({
-      MODEL_KEY_UNKNOWN: { message: 'No model profile names this stored credential', status: 404 },
-      NOT_STARTED: { message: 'The credential store is not ready yet', status: 503 },
+      MODEL_KEY_UNKNOWN: { message: 'No model profile names this stored credential' },
+      NOT_STARTED: { message: 'The credential store is not ready yet' },
     })
     .input(
       z.object({

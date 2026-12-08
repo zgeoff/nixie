@@ -6,13 +6,13 @@ import { reusedIDErrors } from './reused-id-errors';
 import { signedIn } from './signed-in';
 
 const memoryView = signedIn.errors({
-  MEMORY_NOT_STARTED: { message: 'The memory store has not started yet', status: 503 },
+  MEMORY_NOT_STARTED: { message: 'The memory store has not started yet' },
 });
 
 const memoryChange = memoryView.errors(reusedIDErrors).errors({
-  MEMORY_ITEM_NOT_FOUND: { message: 'No memory item has this ID', status: 404 },
-  STALE_VERSION: { message: 'The memory item has moved past that version', status: 409 },
-  WRONG_STATE: { message: 'The memory item is not in a state that change takes', status: 409 },
+  MEMORY_ITEM_NOT_FOUND: { message: 'No memory item has this ID' },
+  STALE_VERSION: { message: 'The memory item has moved past that version' },
+  WRONG_STATE: { message: 'The memory item is not in a state that change takes' },
 });
 
 const itemIDSchema = z.string().min(1).max(200);
@@ -219,7 +219,7 @@ const memoryNoticeSchema = z.object({
 
 export const memoryViewContract = {
   listItems: memoryView
-    .errors({ INVALID_CURSOR: { message: 'No page returned this cursor', status: 400 } })
+    .errors({ INVALID_CURSOR: { message: 'No page returned this cursor' } })
     .input(
       z.object({
         after: z.string().max(20).optional(),
@@ -246,7 +246,7 @@ export const memoryViewContract = {
   ),
 
   readItem: memoryView
-    .errors({ MEMORY_ITEM_NOT_FOUND: { message: 'No memory item has this ID', status: 404 } })
+    .errors({ MEMORY_ITEM_NOT_FOUND: { message: 'No memory item has this ID' } })
     .input(z.object({ itemID: itemIDSchema }))
     .output(memoryItemDetailSchema),
 
@@ -260,10 +260,9 @@ export const memoryViewContract = {
 
   undo: memoryChange
     .errors({
-      PINNED_CORE_FULL: { message: 'The undo takes the pinned core past its budget', status: 409 },
+      PINNED_CORE_FULL: { message: 'The undo takes the pinned core past its budget' },
       VERSION_REMOVED: {
         message: 'The earlier version was removed with a message it quoted',
-        status: 409,
       },
     })
     .input(versionTargetSchema)
@@ -273,8 +272,8 @@ export const memoryViewContract = {
 
   previewForget: memoryView
     .errors({
-      MEMORY_ITEM_NOT_FOUND: { message: 'No memory item has this ID', status: 404 },
-      STALE_VERSION: { message: 'The memory item has moved past that version', status: 409 },
+      MEMORY_ITEM_NOT_FOUND: { message: 'No memory item has this ID' },
+      STALE_VERSION: { message: 'The memory item has moved past that version' },
     })
     .input(z.object({ itemID: itemIDSchema, version: z.int().positive() }))
     .output(forgetPreviewSchema),
@@ -293,7 +292,7 @@ export const memoryViewContract = {
 
   pin: memoryChange
     .errors({
-      PINNED_CORE_FULL: { message: 'The pin takes the pinned core past its budget', status: 409 },
+      PINNED_CORE_FULL: { message: 'The pin takes the pinned core past its budget' },
     })
     .input(versionTargetSchema.extend({ isPinned: z.boolean() }))
     .output(z.object({ isPinned: z.boolean(), itemID: z.string() })),

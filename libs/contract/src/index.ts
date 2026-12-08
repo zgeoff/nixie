@@ -121,3 +121,9 @@ export { screenContentSchema, screenMarkdownLimit } from './contract/screen-cont
 export type { FeatureID } from './contract/feature-ids';
 export { featureIDs } from './contract/feature-ids';
 export { featureOffErrors } from './contract/feature-off-errors';
+export type { NixieLinkOptions } from './contract/build-rpc-link';
+export { buildRPCLink } from './contract/build-rpc-link';
+export { ERROR_STATUS_MAP } from './contract/error-status-map';
+export { readErrorStatus } from './contract/read-error-status';
+export { sendInputSchema } from './contract/send-input-schema';
+export { findOnlySchema } from './contract/find-only-schema';

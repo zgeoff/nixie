@@ -97,8 +97,8 @@ export const walletContract = {
   // Marks an unconfirmed purchase that the user's bank never charged, so no total counts it
   markNotCharged: walletProcedure
     .errors({
-      UNKNOWN_PURCHASE: { message: 'No purchase has this ID', status: 404 },
-      NOT_UNCONFIRMED: { message: 'Only an unconfirmed purchase can be marked', status: 409 },
+      UNKNOWN_PURCHASE: { message: 'No purchase has this ID' },
+      NOT_UNCONFIRMED: { message: 'Only an unconfirmed purchase can be marked' },
     })
     .input(z.object({ purchase: z.string() }))
     .output(z.object({})),

@@ -1,7 +1,7 @@
 import { oc } from '@orpc/contract';
+import { openapi } from '@orpc/openapi';
 import { z } from 'zod';
 import { codeFileSchema } from '../file/code-file-schema';
-import { sentSpanSchema } from '../span/span-schema';
 import { adminContract } from './admin-contract';
 import { approvalContract } from './approval-contract';
 import { audioRefusedError } from './audio-refused-error';
@@ -42,6 +42,7 @@ import { recoverySchema } from './recovery-schema';
 import { remindersContract } from './reminders-contract';
 import { reusedIDErrors } from './reused-id-errors';
 import { ruleContract } from './rule-contract';
+import { sendInputSchema } from './send-input-schema';
 import { sequenceSchema } from './sequence-schema';
 import { signedIn } from './signed-in';
 import { spendSetCountInputSchema } from './spend-set-count-input-schema';
@@ -60,8 +61,6 @@ import { walletContract } from './wallet-contract';
 
 const clientActionIDSchema = z.uuid();
 const sessionScopeSchema = z.enum(['full', 'device']);
-const imageFilesSchema = z.array(z.file());
-const audioFilesSchema = z.array(z.file());
 
 const imageRefSchema = z.object({
   position: z.int().nonnegative(),
@@ -104,15 +103,13 @@ const controlledTaskSchema = z.object({
 
 const taskControl = checkedAction
   .errors({
-    TASK_NOT_FOUND: { message: 'No task has this ID', status: 404 },
+    TASK_NOT_FOUND: { message: 'No task has this ID' },
     TASK_STATE_REFUSED: {
       message: 'The task is in a state that does not take this control',
-      status: 409,
       data: z.object({ isPauseRequested: z.boolean(), state: taskStateSchema }),
     },
     RUNNER_LACKS_CONTROL: {
       message: 'The runner of the task does not take this control',
-      status: 409,
     },
   })
   .input(z.object({ clientActionID: clientActionIDSchema, taskID: threadSchema }))
@@ -145,7 +142,7 @@ const nixieReadSchema = z.object({
 export const contract = {
   conversation: {
     read: signedIn
-      .errors({ THREAD_NOT_FOUND: { message: 'No thread has this ID', status: 404 } })
+      .errors({ THREAD_NOT_FOUND: { message: 'No thread has this ID' } })
       .input(
         z.object({
           beforeSequence: sequenceSchema.optional(),
@@ -168,30 +165,15 @@ export const contract = {
       .errors({
         AUDIO_REFUSED: audioRefusedError,
         IMAGE_REFUSED: imageRefusedError,
-        THREAD_NOT_FOUND: { message: 'No thread has this ID', status: 404 },
+        THREAD_NOT_FOUND: { message: 'No thread has this ID' },
       })
-      .input(
-        z.object({
-          clientMessageId: clientActionIDSchema,
-
-          audio: audioFilesSchema.optional(),
-          images: imageFilesSchema.optional(),
-          spans: z.array(sentSpanSchema).max(100_000),
-          text: z.string().min(1).max(100_000),
-          thread: threadSchema,
-
-          timeZone: z.string().min(1).max(100).optional(),
-
-          writtenAt: z.iso.datetime().optional(),
-        }),
-      )
+      .input(sendInputSchema)
       .output(z.object({ duplicate: z.boolean(), sequence: sequenceSchema })),
 
     retry: checkedAction
       .errors({
         NOTHING_TO_RETRY: {
           message: 'The last turn of the conversation did not fail, or it runs again already',
-          status: 409,
         },
       })
       .input(z.object({ clientActionID: clientActionIDSchema }))
@@ -207,7 +189,6 @@ export const contract = {
         RECORD_NOT_FOUND: {
           message:
             'No record on this thread with its own text that a forget removes has this sequence',
-          status: 404,
         },
       })
       .input(z.object({ thread: threadSchema, sequence: sequenceSchema }))
@@ -218,11 +199,9 @@ export const contract = {
         RECORD_NOT_FOUND: {
           message:
             'No record on this thread with its own text that a forget removes has this sequence',
-          status: 404,
         },
         ACTION_NOT_FINISHED: {
           message: 'The queued action has not run yet. Cancel it, or wait for it to run.',
-          status: 409,
         },
       })
       .input(
@@ -261,11 +240,11 @@ export const contract = {
         }),
       ),
     read: signedIn
-      .errors({ TASK_NOT_FOUND: { message: 'No task has this ID', status: 404 } })
+      .errors({ TASK_NOT_FOUND: { message: 'No task has this ID' } })
       .input(z.object({ taskID: threadSchema }))
       .output(listedTaskSchema),
     readActions: signedIn
-      .errors({ TASK_NOT_FOUND: { message: 'No task has this ID', status: 404 } })
+      .errors({ TASK_NOT_FOUND: { message: 'No task has this ID' } })
       .input(z.object({ taskID: threadSchema }))
       .output(
         z.object({
@@ -278,20 +257,18 @@ export const contract = {
     stop: taskControl,
     restart: taskControl,
     close: taskControl.errors({
-      CONVERSATION_NEVER_CLOSES: { message: 'The conversation is never closed', status: 409 },
+      CONVERSATION_NEVER_CLOSES: { message: 'The conversation is never closed' },
       DEFINITION_TASK_NEVER_CLOSES: {
         message: 'The task of a definition is never closed',
-        status: 409,
       },
     }),
     interrupt: taskControl,
     setDisposable: checkedAction
       .errors({
-        TASK_NOT_FOUND: { message: 'No task has this ID', status: 404 },
-        TASK_HAS_NO_MARK: { message: 'The task has no disposable mark', status: 409 },
+        TASK_NOT_FOUND: { message: 'No task has this ID' },
+        TASK_HAS_NO_MARK: { message: 'The task has no disposable mark' },
         TASK_STATE_REFUSED: {
           message: 'The task is in a state that does not take this change',
-          status: 409,
           data: z.object({ state: taskStateSchema }),
         },
       })
@@ -311,7 +288,7 @@ export const contract = {
       .input(z.object({ versions: z.array(versionRefSchema).min(1).max(100) }))
       .output(z.object({ versions: z.array(versionTextSchema) })),
 
-    writerStatus: signedIn.route({ deprecated: true }).output(
+    writerStatus: signedIn.meta(openapi({ deprecated: true })).output(
       z.object({
         isEnabled: z.boolean(),
         backlog: z.int().nonnegative(),
@@ -337,8 +314,8 @@ export const contract = {
   files: {
     read: signedIn
       .errors({
-        FILE_NOT_FOUND: { message: 'No code-run file or image has this ID', status: 404 },
-        FILE_FORGOTTEN: { message: 'A forget made this file unreadable', status: 410 },
+        FILE_NOT_FOUND: { message: 'No code-run file or image has this ID' },
+        FILE_FORGOTTEN: { message: 'A forget made this file unreadable' },
       })
       .input(z.object({ file: z.string().min(1).max(100) }))
       .output(z.file()),
@@ -396,7 +373,6 @@ export const contract = {
       .errors({
         ENROLMENT_CODE_INVALID: {
           message: 'The enrolment code is unknown, used or lapsed',
-          status: 400,
         },
       })
       .input(
@@ -428,7 +404,7 @@ export const contract = {
     list: signedIn.output(z.object({ sessions: z.array(sessionSchema) })),
 
     revoke: checkedAction
-      .errors({ SESSION_NOT_FOUND: { message: 'No session has this ID', status: 404 } })
+      .errors({ SESSION_NOT_FOUND: { message: 'No session has this ID' } })
       .input(z.object({ clientActionID: clientActionIDSchema, sessionID: z.uuid() }))
       .output(z.object({ revokedAt: z.date() })),
   },

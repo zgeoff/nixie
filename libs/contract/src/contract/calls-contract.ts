@@ -12,11 +12,11 @@ const reconnectCauseSchema = z.enum(['session_limit', 'dropped', 'restart']);
 const doNotDisturbSchema = z.object({ on: z.boolean() });
 
 const speechUnavailable = {
-  SPEECH_UNAVAILABLE: { message: 'This nixie has no speech layer to call through', status: 503 },
+  SPEECH_UNAVAILABLE: { message: 'This nixie has no speech layer to call through' },
 };
 
 const budgetReached = {
-  CALL_BUDGET_REACHED: { message: 'A call budget has no room for another minute', status: 409 },
+  CALL_BUDGET_REACHED: { message: 'A call budget has no room for another minute' },
 };
 
 export const callsContract = {
@@ -25,12 +25,11 @@ export const callsContract = {
     .errors({
       ...speechUnavailable,
       ...budgetReached,
-      VOICE_OFF: { message: 'Voice calls are off on this nixie', status: 409 },
+      VOICE_OFF: { message: 'Voice calls are off on this nixie' },
       VOICE_PRICE_MISSING: {
         message: 'voice/voice.yaml in the definitions has no price_per_minute',
-        status: 409,
       },
-      CALL_RUNNING: { message: 'A call is already running', status: 409 },
+      CALL_RUNNING: { message: 'A call is already running' },
     })
     .input(z.object({ clientActionID: z.uuid() }))
     .output(
@@ -46,7 +45,7 @@ export const callsContract = {
   // Reads one call as the carrying device needs it: its state, its thread, who ended it, and whether
   // it waits for a fresh `connect` because its speech session ended or went with a restart.
   get: callsProcedure
-    .errors({ CALL_NOT_FOUND: { message: 'No call has this ID', status: 404 } })
+    .errors({ CALL_NOT_FOUND: { message: 'No call has this ID' } })
     .input(z.object({ callID: callIDSchema }))
     .output(
       z.object({
@@ -69,16 +68,14 @@ export const callsContract = {
     .errors({
       ...speechUnavailable,
       ...budgetReached,
-      CALL_NOT_FOUND: { message: 'No call has this ID', status: 404 },
+      CALL_NOT_FOUND: { message: 'No call has this ID' },
       VOICE_PRICE_MISSING: {
         message: 'voice/voice.yaml in the definitions has no price_per_minute',
-        status: 409,
       },
-      NOT_CARRYING_SESSION: { message: 'This device session does not carry the call', status: 403 },
-      CALL_CONNECTED: { message: 'The call is already connected', status: 409 },
+      NOT_CARRYING_SESSION: { message: 'This device session does not carry the call' },
+      CALL_CONNECTED: { message: 'The call is already connected' },
       VOICE_CREDENTIAL_REFUSED: {
         message: 'The speech provider refused the deployment credential',
-        status: 502,
       },
     })
     .input(z.object({ callID: callIDSchema, sdpOffer: z.string().min(1).max(65_536) }))
@@ -89,8 +86,8 @@ export const callsContract = {
   // refused as WRONG_STATE.
   answer: checkedAction
     .errors({
-      CALL_NOT_FOUND: { message: 'No call has this ID', status: 404 },
-      WRONG_STATE: { message: 'The call is not ringing', status: 409 },
+      CALL_NOT_FOUND: { message: 'No call has this ID' },
+      WRONG_STATE: { message: 'The call is not ringing' },
     })
     .input(z.object({ callID: callIDSchema, clientActionID: z.uuid() }))
     .output(z.object({ callID: callIDSchema, state: z.literal('connecting') })),
@@ -99,7 +96,7 @@ export const callsContract = {
   // `you` only when this request ended the call; a call the server ended first keeps its reason.
   // A hang-up of a ringing call declines it, and `endedBy` is `declined`.
   hangUp: checkedAction
-    .errors({ CALL_NOT_FOUND: { message: 'No call has this ID', status: 404 } })
+    .errors({ CALL_NOT_FOUND: { message: 'No call has this ID' } })
     .input(z.object({ callID: callIDSchema, clientActionID: z.uuid() }))
     .output(z.object({ callID: callIDSchema, state: callStateSchema, endedBy: endedBySchema })),
 

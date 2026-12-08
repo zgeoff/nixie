@@ -300,20 +300,17 @@ const refusedSchema = z.object({
 const answerErrors = signedIn.errors(reusedIDErrors).errors({
   CONFLICT: {
     message: 'The proposal changed since the card showed it',
-    status: 409,
     data: z.object({ current: hashesSchema }),
   },
   CLOSED: {
     message: 'The proposal is answered, withdrawn or lapsed',
-    status: 409,
     data: z.object({ state: stateSchema }),
   },
   NOT_ALLOWED: {
     message: 'The proposal does not take this answer',
-    status: 403,
     data: z.object({ reason: z.string() }),
   },
-  PASSKEY_REQUIRED: { message: 'This answer needs a passkey check', status: 403 },
+  PASSKEY_REQUIRED: { message: 'This answer needs a passkey check' },
   ...noPasskeyError,
   ...passkeyFailedError,
   ...lockedTapErrors,
@@ -353,10 +350,9 @@ const lockedHoldAnswerSchema = z.object({
 const unknownAnswerErrors = signedIn.errors(reusedIDErrors).errors({
   NOT_ALLOWED: {
     message: 'The action waits for no answer about its outcome',
-    status: 403,
     data: z.object({ reason: z.string() }),
   },
-  PASSKEY_REQUIRED: { message: 'This answer needs a passkey check', status: 403 },
+  PASSKEY_REQUIRED: { message: 'This answer needs a passkey check' },
   ...noPasskeyError,
   ...passkeyFailedError,
   ...lockedTapErrors,
@@ -365,10 +361,9 @@ const unknownAnswerErrors = signedIn.errors(reusedIDErrors).errors({
 const lockedHoldErrors = signedIn.errors(reusedIDErrors).errors({
   NOT_ALLOWED: {
     message: 'The action waits for no tap',
-    status: 403,
     data: z.object({ reason: z.string() }),
   },
-  PASSKEY_REQUIRED: { message: 'This answer needs a passkey check', status: 403 },
+  PASSKEY_REQUIRED: { message: 'This answer needs a passkey check' },
   ...noPasskeyError,
   ...passkeyFailedError,
   ...lockedTapErrors,

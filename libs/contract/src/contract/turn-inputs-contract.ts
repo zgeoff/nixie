@@ -12,13 +12,12 @@ const turnInputOff = z.strictObject({ state: z.literal('off'), drop: z.boolean()
 const turnInputSetSchema = z.discriminatedUnion('state', [turnInputOn, turnInputOff]);
 
 const turnInputs = oc.errors({
-  NOT_FOUND: { message: 'no logged request has that ID', status: 404 },
-  REMOVED: { message: 'that request is removed or its body is missing', status: 410 },
+  NOT_FOUND: { message: 'no logged request has that ID' },
+  REMOVED: { message: 'that request is removed or its body is missing' },
   OPEN_NOT_RECORDED: {
     message: 'the opening could not be recorded, so no body is read',
-    status: 503,
   },
-  NOT_CONFIGURED: { message: 'the turn-input log is not configured', status: 409 },
+  NOT_CONFIGURED: { message: 'the turn-input log is not configured' },
 });
 
 const listedInputsSchema = z.object({

@@ -24,8 +24,8 @@ export const remindersContract = {
   list: signedIn.output(z.object({ reminders: z.array(listedReminderSchema) })),
   cancel: signedIn
     .errors({
-      NOT_FOUND: { message: 'No reminder has this ID', status: 404 },
-      NOT_ACTIVE: { message: 'The reminder already fired or was cancelled', status: 409 },
+      NOT_FOUND: { message: 'No reminder has this ID' },
+      NOT_ACTIVE: { message: 'The reminder already fired or was cancelled' },
     })
     .input(z.object({ reminder: z.string().min(1).max(64) }))
     .output(z.object({ reminder: z.string() })),

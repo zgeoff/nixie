@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 import { collectProcedurePaths } from '../test-utils/collect-procedure-paths';
 import { readQueryKeyAt } from '../test-utils/read-query-key-at';
 import type { ContractClient } from '../types';
 import { buildQueryUtils } from './build-query-utils';
+import { buildRPCLink } from './build-rpc-link';
 import { contract } from './contract';
 import { liveTopicSchema } from './live-topic-schema';
 
@@ -28,7 +28,7 @@ function setupTest() {
 
   // the query utils that the web client builds, over a client that sends nothing
   const queryUtils = buildQueryUtils(
-    createORPCClient<ContractClient>(new RPCLink({ url: 'http://127.0.0.1/rpc' })),
+    createORPCClient<ContractClient>(buildRPCLink({ baseURL: 'http://127.0.0.1' })),
   );
 
   return { unfollowedRoots, queryUtils, roots: Object.keys(contract) };
