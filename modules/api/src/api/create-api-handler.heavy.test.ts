@@ -38,7 +38,7 @@ function setupTest() {
     }),
 
     count: base.output(eventIterator(z.number())).handler(async function* count() {
-      yield 1;
+      yield await Promise.resolve(1);
       yield 2;
     }),
 
@@ -46,7 +46,7 @@ function setupTest() {
       .errors(notReady)
       .output(eventIterator(z.number()))
       .handler(async function* wilt(options) {
-        yield 1;
+        yield await Promise.resolve(1);
         throw options.errors.NOT_READY();
       }),
 

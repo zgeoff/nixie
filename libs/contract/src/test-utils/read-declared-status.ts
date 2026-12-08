@@ -6,5 +6,9 @@ export function readDeclaredStatus(
   procedure: AnyProcedureContract,
   code: string,
 ): number | undefined {
-  return Object.hasOwn(procedure['~orpc'].errorMap, code) ? ERROR_STATUS_MAP[code] : undefined;
+  const errorMap: unknown = procedure['~orpc'].errorMap;
+
+  return typeof errorMap === 'object' && errorMap !== null && Object.hasOwn(errorMap, code)
+    ? ERROR_STATUS_MAP[code]
+    : undefined;
 }
