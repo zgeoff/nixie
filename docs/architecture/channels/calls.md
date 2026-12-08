@@ -3,16 +3,16 @@
 A call is a live voice conversation between the user and nixie. The `modules/calls` package owns the
 call's state, its records, its price and the rule that a call ends when its budget runs out. It
 never talks to a speech provider. It holds the `SpeechLayer` interface, and the server passes in an
-adapter that implements it. For the whole feature, see the
-[voice design](../../design/platform/channels/voice.md). The server wires the
-[GPT-Live adapter](#the-gpt-live-adapter) when the config's `voice` section sets the `gpt-live`
-provider and the secrets file holds its credential. When the config has no `voice` section, calls
-are off. The server starts no calls part, offers the model no call tool, leaves `voice` out of
-`nixie.read`, and answers each `calls` procedure with `FEATURE_OFF` to a signed-in session. When the
-secrets file lacks the `voice` section's credential, the server wires no adapter, and `calls.start`
-answers `SPEECH_UNAVAILABLE`. Only the `voice` section switches calls on. The `devices` section
-switches [devices](devices.md) on its own, and a call needs no `devices` section to run. A test
-build wires the fake that the next section describes in place of the adapter.
+adapter that implements it. [Decision 0014](../../decisions/0014-voice-pipeline.md) gives the reason
+for the split: the speech layer answers small talk, and nixie's own turn answers every request. The
+server wires the [GPT-Live adapter](#the-gpt-live-adapter) when the config's `voice` section sets
+the `gpt-live` provider and the secrets file holds its credential. When the config has no `voice`
+section, calls are off. The server starts no calls part, offers the model no call tool, leaves
+`voice` out of `nixie.read`, and answers each `calls` procedure with `FEATURE_OFF` to a signed-in
+session. When the secrets file lacks the `voice` section's credential, the server wires no adapter,
+and `calls.start` answers `SPEECH_UNAVAILABLE`. Only the `voice` section switches calls on. The
+`devices` section switches [devices](devices.md) on its own, and a call needs no `devices` section
+to run. A test build wires the fake that the next section describes in place of the adapter.
 
 ## The speech layer
 
@@ -93,8 +93,11 @@ Other rules of the adapter:
 The adapter's tests run against a fake GPT-Live as a loopback HTTPS and WebSocket site. The GPT-Live
 test in `adapters/speech-gpt-live/evals/gpt-live/` opens 2 real sessions. In one, it says one line
 and one short answer, and checks that `session.started` gives the expiry as a number. In the other,
-it sends an answer of about 2,400 characters, which goes as 7 commentaries, and checks that GPT-Live
-speaks each sentence in order. CI holds no model credential, so a person runs it by hand with
+it sends an answer of about 2,400 characters, which goes as 7 commentaries. Each sentence holds one
+marker word, and the test checks that the transcript holds every marker, in order. A summary that
+keeps each marker passes, so the test shows that the speech layer dropped no commentary, and never
+that it spoke the answer whole. [The call thread](#the-call-thread) says what a real session did
+with an answer of that length. CI holds no model credential, so a person runs it by hand with
 `NIXIE_GPT_LIVE=1` and `OPENAI_API_KEY` set, through
 `bun run test:gpt-live adapters/speech-gpt-live/evals/gpt-live/say-and-answer.gpt-live.test.ts`. The
 test starts a headless browser, so run `bun run test:chromium` first on a fresh checkout.
@@ -386,8 +389,9 @@ closed, does nothing: the speech layer spoke none of a reply, and the turn has e
 ### Timing a turn
 
 Each answer that the speech layer speaks words of gets one `call.turn_timed` record on the call's
-thread, for the tuning pass. The record holds timings and flags only, never audio or text, so the
-tuning pass can read it without reading what the user said:
+thread, for the planned [tuning pass on real calls](https://linear.app/zgeoff/issue/GEO-1868). The
+record holds timings and flags only, never audio or text, so the tuning pass can read it without
+reading what the user said:
 
 | Field              | What it holds                                                                                                     |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
@@ -456,6 +460,10 @@ charged before.
 - The speech layer answers small talk only, and hands every request to nixie's turn, so Claude
   writes each answer.
 - One call runs at a time, because nixie works for one person.
+- A call runs in nixie's client. nixie makes and takes no call over the phone network.
+- The speech layer speaks an answer in its own wording, and keeps its own turn-taking. The planned
+  [tuning pass](https://linear.app/zgeoff/issue/GEO-1868) measures how far its wording drifts from
+  the answer, and sets its turn-taking on real calls.
 - The user's call audio goes to OpenAI, as [decision 0014](../../decisions/0014-voice-pipeline.md)
   accepts.
 - A changed voice, prompt or call setting applies from the next call.

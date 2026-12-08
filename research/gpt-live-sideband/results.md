@@ -483,8 +483,9 @@ after `hold_after_ms` on the server's clock, before the device's playback delay.
 
 ## Contract lines that must change
 
-Each line below is quoted from [Voice calls](../../docs/design/platform/channels/voice.md), with the
-reason it no longer holds.
+Each line below is quoted from
+[the voice calls design](https://github.com/zgeoff/nixie/blob/dc77833e64fd3f31a209388ed644fdc3a4bfe7ef/docs/design/platform/channels/voice.md),
+which held an earlier text at the time of the spike, with the reason it no longer holds.
 
 1. The comment on `answer` in the `SpeechLayer` interface:
 

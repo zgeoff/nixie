@@ -1,7 +1,7 @@
 # Spike: GPT-Live's delegation and cuts over WebRTC with a sideband
 
 This spike holds a GPT-Live call in the setup that
-[Voice calls](../../docs/design/platform/channels/voice.md) designs: headless Chromium carries the
+[Voice calls](../../docs/architecture/channels/calls.md) describes: headless Chromium carries the
 audio over WebRTC, and a server joins the same session over the sideband WebSocket. It checks what
 the speech layer contract assumes about hand-offs, cuts, session fields and a second session for the
 same call.
