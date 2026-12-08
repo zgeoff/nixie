@@ -34,3 +34,15 @@ test.each([
 
   expect(isRingTurn(body)).toBe(row.isRing);
 });
+
+test('#isRingTurn reads the request to ring past the system message that lists the deferred tools after it', () => {
+  const body = {
+    tools: [{ name: 'mcp__nixie__task_start' }],
+    messages: [
+      { role: 'user', content: 'Ring me when the bread is out of the oven.' },
+      { role: 'system', content: 'mcp__nixie__call_ring\nmcp__nixie__reminder_cancel' },
+    ],
+  };
+
+  expect(isRingTurn(body)).toBe(true);
+});
