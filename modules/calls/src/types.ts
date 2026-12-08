@@ -215,7 +215,7 @@ export interface CallRow {
   readonly answered_at: number | null;
 }
 
-export interface DoNotDisturbRow {
+interface DoNotDisturbRow {
   readonly id: number;
   readonly is_on: number;
   readonly updated_sequence: number;
