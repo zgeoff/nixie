@@ -255,9 +255,10 @@ images and offers none of its tools or pages.
   is on again.
 - Put the exceptions to these rules in `apps/server/src/leak/leak-exceptions.ts`. The file holds no
   import exceptions, because a core module may never import a feature module. `chex.config.ts`
-  passes its entries to `chex name-leaks`, which fails on each listed name that matches nothing in
-  its `where`, and on each owned path it reads that holds no name of its feature.
-  [The ports doc](../ports.md#where-the-code-breaks-a-rule) says which names to list in the file.
+  passes its entries to `chex name-leaks`, which fails on a listed name that matches nothing in its
+  `where`, and on an owned path in the folders it reads that holds no name of its feature, such as a
+  path that no longer exists. [The ports doc](../ports.md#where-the-code-breaks-a-rule) says which
+  names to list in the file.
 - `turbo boundaries` reads no exceptions. It checks each module's tags in its `turbo.json` against
   the root `turbo.json`:
   - A `core` module depends only on `core` modules and libs.

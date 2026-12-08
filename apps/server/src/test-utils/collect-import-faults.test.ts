@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
 import { collectImportFaults } from './collect-import-faults';
-import type { ImportLeak } from './types';
 
 function setupTest() {
-  return { collectImportFaults: (leaks: readonly ImportLeak[]) => collectImportFaults(leaks) };
+  return { collectImportFaults };
 }
 
 test('it names the package and the import for a core module that depends on a feature module', () => {

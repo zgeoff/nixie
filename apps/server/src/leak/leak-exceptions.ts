@@ -1,8 +1,8 @@
 import type { LeakExceptions } from '../types';
 
-// `owned` lists the feature's own code that a core package hosts, and `names` lists each ordinary
-// word that matches a feature ID, with why it stays. `chex name-leaks` fails on each listed name
-// and each owned path it reads that matches nothing.
+// `owned` lists a feature's code in a core package; `names`, each ordinary word matching a feature
+// ID. `chex name-leaks` fails on a listed name that matches nothing in its `where`, and on an owned
+// path in the folders it reads that holds no name of its feature, such as a deleted path.
 export const leakExceptions: LeakExceptions = {
   owned: {
     google: ['modules/tools/src/deferral/tool-groups.ts', 'modules/api/src/connection'],
