@@ -134,10 +134,9 @@ passwords, so the server can't open the restic repositories, as
 [Deployment](platform/deployment.md) owns the containers, Compose, Kubernetes and the config, and
 [releases](platform/releases.md) owns what a release ships and what an older release can still read.
 
-At start, the server wires each adapter into the module that owns its interface, as a graph of named
-parts that each list the parts they need. A part of a feature that is off never starts, and a core
-part reads a feature's part only when that part is there. [The code layout](code-layout.md) owns the
-packages, the boundaries between them and that wiring.
+At start, the server wires each adapter into the module that owns its interface. A part of a feature
+that is off never starts, and a core part reads a feature's part only when that part is there.
+[The code layout](code-layout.md) owns the packages, the boundaries between them and that wiring.
 
 ## Where the data lives
 

@@ -3,16 +3,19 @@
 A task is a durable piece of work that nixie runs one step at a time, and the conversation is one of
 them. In each step, a claim loop takes the task's lease, hands the task's runner the unread part of
 the task's inbox, and commits what the runner returns in one write transaction. The task's state
-lives in rows that projections fold from records in the event log, and no code replays, so a task
-survives a crash, a restart or a deploy at any point between two records. The design follows from
-one rule: a step's work counts only when its commit finds the lease the step was claimed with still
-current. A step that lost its lease, through a crash, an expiry, a stop or a close, commits nothing,
-and the task's next step reads the same inbox again.
+lives in rows that projections fold from records in the event log, and nixie never replays a step's
+work to rebuild that state, so a task survives a crash, a restart or a deploy at any point between
+two records. The design follows from one rule: a step's result counts only when its commit finds the
+lease the step was claimed with still current. A step that lost its lease, through a crash, an
+expiry, a stop or a close, commits no result, and the task's next step reads its inbox again from
+the saved read cursor.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> ready: created
+  [*] --> ready: started
+  [*] --> waiting: created for the conversation or a definition
   ready --> running: claim starts a step
+  running --> ready: lease lost
   running --> ready: commit with more to do
   running --> waiting: commit that waits
   running --> done: commit that finishes
@@ -31,36 +34,39 @@ stateDiagram-v2
   stopped --> closed: close
 ```
 
-The diagram leaves out two edges for space: a stop also comes from ready, waiting and paused, and a
-close from every state but closed. A restart, like a resume, can also go back to waiting.
+The diagram shows the common paths. A stop also comes from ready, waiting and paused, a restart can
+go back to waiting as a resume can, and an explicit retry of the conversation or the start sweep in
+[wake-ups](#wake-ups) moves a waiting task to ready. Which states a close takes depends on the task
+and on who closes it, as [controls](#controls) says.
 
 A claim loop is one loop in the server that claims a task, runs its step, and claims again; the
 server runs several in pools. The task's runner is the code that does a step's work for one kind of
 task, such as the conversation runner or the sandbox runner, and the runner registry in
 `modules/tasks/src/runner/` picks it for each task. The inbox is the set of records on the task's
 thread that a step reads as input, such as the user's message, a fired timer, an action's outcome or
-a message from another task. The read cursor is the sequence of the last inbox record the task has
-read. A task run is one stretch of a task's work, from the claim that opens it to its one report, as
-the [glossary](../../glossary.md) says.
+a message from another task. The read cursor marks where the task's unread inbox begins: the task
+has read every inbox record up to it. A task run is one stretch of a task's work, from the claim
+that opens it to the record that ends it, as the [glossary](../../glossary.md) says.
 
 [The event log](./event-log.md) owns the single writer, write transactions and projections that this
 doc builds on. [Conversation turns](./conversation-turns.md) owns what a conversation step does
-inside its turn, and [actions](./actions.md) owns the action queue and the restart sweep.
-[Definitions](./definitions.md) owns task definitions and the fires of their triggers.
+inside its turn, and [actions](./actions.md) owns the action queue and how the restart sweep
+recovers an action's attempts. [Definitions](./definitions.md) owns task definitions and the fires
+of their triggers.
 
 ## Kinds of task
 
 The kinds differ in which pool claims them, which controls they take and how a step error ends:
 
 - The conversation never closes and never fails. A step error moves it back to ready after a
-  backoff, or to waiting when the failure waits for the user, and the next waking inbox record
-  clears the backoff, so the user's next message is never held behind a retry delay.
+  backoff, or to waiting when the failure waits for the user, and the first waking inbox record
+  after the error clears the backoff, so the user's next message is never held behind a retry delay.
 - A started task is one that another task started, such as one the assistant started from the
   conversation. It fails once its step errors in a row reach the error limit, and a task run's end
-  sends its report to its starter.
+  can send its report to its starter, as [task runs](#task-runs) says.
 - A definition's task is the one task a task definition owns, and nixie never closes it. Where a
   started task would be done, a definition's task waits for the next fire, and a fire revives it
-  when it failed, so one failed task run never stops a schedule.
+  when it failed and nothing else holds it, so one failed task run never stops a schedule.
 - A runner's fixed task, such as a system task that a module creates by a known ID, runs on that
   runner and takes the controls that runner lists.
 
@@ -68,12 +74,13 @@ The server runs three pools of claim loops. The conversation and the fixed tasks
 started and definition tasks claim through a second, and calls claim through a third when the calls
 feature is on. A long step of a started task then never holds every claim loop while the
 conversation waits. Keep each new kind of task in the pool its latency needs, and size the pools in
-the server's config.
+the server's config. Due timers fire from a separate loop, outside these pools.
 
-A task names its runner in its created record. A task whose runner no claim loop runs, such as a
-coding session's task while the coding feature is off, is never claimed and stays as it is until a
-release that runs it starts. A task that names a runner this release does not define fails each
-step, until the error limit fails the task.
+A started or definition task can name its runner in its created record, and takes the default runner
+when it names none. A task whose runner no claim loop runs, such as a coding session's task while
+the coding feature is off, is never claimed, though a control or the start sweep can still change
+its state. A task that names a runner this release does not define fails each step, until the error
+limit fails the task.
 
 ## Leases and generations
 

@@ -8,7 +8,7 @@ snapshot it was written under, so a record shows which version of the definition
 The repo stays the source of truth: a change made inside nixie lies over the repo's version, and
 when an export is configured, nixie offers the change back to the repo as a pull request. The repo's
 version takes over again once the user merges that pull request, so the user's merge is what keeps a
-change. Without an export, a change stays in force over the repo until the user resolves it.
+change. Without an export, nixie opens no pull request, and a change stays in force over the repo.
 
 ```mermaid
 flowchart LR
@@ -226,8 +226,8 @@ skill before it proposes one.
 A vendored skill is a third-party skill with an entry in `skills/skills.lock.json`. The seed refuses
 it when its folder no longer hashes to the entry's content hash, and refuses an entry with no
 folder. The vendor tool reads the skill from a public GitHub repository at one full commit SHA,
-because only a full SHA can't move. It reads the skill through the same path as the
-[web fetch tool](../connectors/outbound-requests.md), refuses a symlink or a submodule, and opens a
+because only a full SHA can't move. It reads the skill through a fetch sandbox of the
+[web fetch](../connectors/outbound-requests.md) part, refuses a symlink or a submodule, and opens a
 pull request with the folder, the lock entry and a review report. It refuses to replace a skill of
 the user's own that has no lock entry. The tool exists only when an export is configured.
 
