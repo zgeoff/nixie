@@ -66,9 +66,9 @@ a lib.
   gets in front.
 - For one test's handler, call `network.use(...)`, as the `testing` skill's "Per-test handlers"
   section says. After each test, `@heynixie/mock-server` drops every handler, and each preload's
-  `addMockHandlers` adds its defaults again before the next test. When a test starts a server that
-  keeps sending requests, stop that server in the test body: a request sent after the test ends
-  meets no handler and fails a later test.
+  `addMockHandlers` adds its defaults again before the next test. Stop a server that keeps sending
+  requests in the test body, because a request sent after the test ends meets no handler and fails a
+  later test.
 - When the code under test takes a resolver for host names, as the code in `guests/fetch/` does, use
   a `.test` host. Map it to a loopback address with
   [`buildStubResolver`](../../../libs/egress/src/test-utils/build-stub-resolver.ts), and serve the
