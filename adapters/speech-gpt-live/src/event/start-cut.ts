@@ -4,6 +4,7 @@ import { pickHeardChars } from '../text/pick-heard-chars';
 import type { GPTLiveOptions, GPTLiveSession, SpokenLine } from '../types';
 import { findSpeakingLine } from './find-speaking-line';
 import { joinSlices } from './join-slices';
+import { raiseAnswersPlayed } from './raise-answers-played';
 
 // The provider reports no cut, so the user starting to talk while the speech layer speaks an answer
 // is one. After a short wait for the transcript of the last words, the event counts how much of the
@@ -42,13 +43,17 @@ async function raiseCut(
   await options.clock.sleep(cutSettleMs, session.stopping.signal);
 
   if (!session.isClosed) {
+    // the speech layer stops an answer where the user's speech starts, so the cut ends the line
     cut.line.isCut = true;
+    cut.line.isPlaying = false;
 
     raiseSpeechEvent(session, {
       kind: 'cut',
       handOffID: cut.handOffID,
       heardChars: pickHeardChars(cut.line.sentText, readSpokenBefore(cut.line, cut.cutAtMs)),
     });
+
+    raiseAnswersPlayed(session);
   }
 }
 

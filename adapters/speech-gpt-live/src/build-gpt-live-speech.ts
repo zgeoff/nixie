@@ -1,5 +1,6 @@
 import type { SpeechEvent, SpeechLayer } from '@heynixie/calls';
-import { closeConfirmMs, closeIdleLimitMs, closePollMs } from './constants';
+import { closeConfirmMs, closeIdleLimitMs, closePollMs, firstWordsLimitMs } from './constants';
+import { raiseLastSpeech } from './event/raise-last-speech';
 import { openGPTLiveSession } from './open/open-gpt-live-session';
 import { endGPTLiveSession } from './session/end-gpt-live-session';
 import { sendGPTLiveEvent } from './session/send-gpt-live-event';
@@ -140,7 +141,11 @@ async function closeSession(options: GPTLiveOptions, session: GPTLiveSession): P
 
   const deadlineMs = options.clock.now() + closeIdleLimitMs;
 
-  while (!session.isClosed && isSpeaking(session) && options.clock.now() < deadlineMs) {
+  while (
+    !session.isClosed &&
+    isSpeaking(session, options.clock.now()) &&
+    options.clock.now() < deadlineMs
+  ) {
     await options.clock.sleep(closePollMs, session.stopping.signal);
   }
 
@@ -151,11 +156,23 @@ async function closeSession(options: GPTLiveOptions, session: GPTLiveSession): P
     await options.clock.sleep(closeConfirmMs, session.stopping.signal);
   }
 
+  raiseLastSpeech(session);
   endGPTLiveSession(session);
 }
 
-function isSpeaking(session: GPTLiveSession): boolean {
-  return session.pendingEventIDs.size > 0 || session.lines.some((line) => line.isPlaying);
+// An acknowledged line may never be spoken, so a close stops waiting for its first words after a
+// while.
+function isSpeaking(session: GPTLiveSession, nowMs: number): boolean {
+  return (
+    session.pendingEventIDs.size > 0 ||
+    session.lines.some(
+      (line) =>
+        line.isPlaying &&
+        (line.firstSpokenAtMs !== null ||
+          line.appendedAtMs === null ||
+          nowMs - line.appendedAtMs < firstWordsLimitMs),
+    )
+  );
 }
 
 async function* streamEvents(session: GPTLiveSession | undefined): AsyncGenerator<SpeechEvent> {

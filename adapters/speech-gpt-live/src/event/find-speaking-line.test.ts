@@ -59,6 +59,24 @@ test.each<{
     expected: undefined,
   },
   {
+    name: 'no line, once the later of 2 overlapping answers is cut',
+    lines: [
+      { name: 'a', isPlaying: true, isCutting: false, isCut: false, startMs: 5000 },
+      { name: 'b', isPlaying: true, isCutting: true, isCut: true, startMs: 5600 },
+    ],
+    atMs: 6200,
+    expected: undefined,
+  },
+  {
+    name: 'no line, once the later of 2 answers has ended',
+    lines: [
+      { name: 'a', isPlaying: true, isCutting: false, isCut: false, startMs: 5000 },
+      { name: 'b', isPlaying: false, isCutting: false, isCut: false, startMs: 5600 },
+    ],
+    atMs: 6200,
+    expected: undefined,
+  },
+  {
     name: 'no line, for one the provider has not acknowledged',
     lines: [{ name: 'a', isPlaying: true, isCutting: false, isCut: false, startMs: null }],
     atMs: 5400,

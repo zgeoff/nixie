@@ -2,8 +2,8 @@
 // line it has collected.
 export const quietMs = 1000;
 
-// How long a line the provider acknowledged waits for its first spoken words before it counts as
-// never spoken. The words usually follow within a second, and sometimes later.
+// How long a close waits for the first spoken words of a line the provider acknowledged. The words
+// usually follow within a second, and sometimes later, and an acknowledged line may never be spoken.
 export const firstWordsLimitMs = 5000;
 
 // How long a cut waits for the output transcript of the words spoken up to it, which arrives a

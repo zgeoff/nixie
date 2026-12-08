@@ -21,6 +21,30 @@ test.each([
     expected: false,
   },
   {
+    name: 'the answer paraphrased with other words',
+    sent: 'The meeting starts at noon.',
+    spoken: 'The meeting begins at midday.',
+    expected: false,
+  },
+  {
+    name: 'the answer shortened to its facts',
+    sent: 'You have a dentist at nine.',
+    spoken: 'Dentist at nine.',
+    expected: false,
+  },
+  {
+    name: 'the answer padded with filler and stopped short, which passes as whole',
+    sent: 'You have a dentist at nine.',
+    spoken: 'Okay, so, you have a dentist',
+    expected: false,
+  },
+  {
+    name: 'the answer shortened past its facts',
+    sent: 'You have a dentist appointment at nine tomorrow morning.',
+    spoken: 'Dentist tomorrow.',
+    expected: true,
+  },
+  {
     name: 'the answer stopped partway through its only sentence',
     sent: 'You have a dentist at nine.',
     spoken: 'You have a dentist',
@@ -29,6 +53,12 @@ test.each([
   {
     name: 'only the last sentence of the answer spoken',
     sent: 'You have a dentist at nine. Your sister called about Sunday lunch.',
+    spoken: 'Your sister called about Sunday lunch.',
+    expected: true,
+  },
+  {
+    name: 'only the last sentence spoken, after a first sentence of short words',
+    sent: 'Yes, it is. Your sister called about Sunday lunch.',
     spoken: 'Your sister called about Sunday lunch.',
     expected: true,
   },
