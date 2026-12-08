@@ -93,9 +93,9 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   same change. The list only shrinks.
 - Keep a tool deferred unless most turns need it, or the assistant must call it at once, as
   `call.hang_up` ends a call. The model reads the full text of each loaded tool on every turn, and
-  finds a deferred one by searching for it. To load a tool, add it to `loadedToolNames` in
-  [`is-tool-deferred.ts`](../../../modules/tools/src/deferral/is-tool-deferred.ts), and ask the user
-  first.
+  finds a deferred one by searching for it. To load a tool, ask the user first, then set
+  `loaded: true` in its definition, and add its name to the loaded tools that
+  [`read-tool-text.test.ts`](../../../apps/server/src/test-utils/read-tool-text.test.ts) lists.
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
   the assistant acts on what it remembers as well as quoting it:
 
