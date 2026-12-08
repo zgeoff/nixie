@@ -25,6 +25,7 @@ const timeNowOutput = z.strictObject({
 export function buildTimeTool(options: TimeToolOptions): ToolDefinition {
   return defineTool({
     name: 'time.now',
+    loaded: true,
     description:
       'Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC ' +
       'offset, with the local weekday and timeZone, the IANA zone. Call it whenever an answer ' +

@@ -46,6 +46,7 @@ export function buildRecallTool(
 ): ToolDefinition {
   return defineTool({
     name: 'memory.recall',
+    loaded: true,
     description:
       'Recalls what you know about a topic, your self-notes included, and returns each memory ' +
       'item word for word with its ID, version and date. Let it inform your answer and how you ' +

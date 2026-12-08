@@ -1,3 +1,4 @@
+import type { ToolRegistry } from '@heynixie/tools/definition';
 import { collectToolGroupLines, isToolDeferred } from '@heynixie/tools/groups';
 import type { ToolGroupContext, ToolGroupLine } from '@heynixie/tools/groups';
 import { collectHeldToolNames } from '@heynixie/tools/names';
@@ -6,11 +7,7 @@ export interface ToolGroupReads {
   // the names the conversation lists, with `<server>.*` for each MCP server
   readonly listed: readonly string[];
 
-  readonly registry: {
-    readonly toolNames: readonly string[];
-    readonly serverIDs: readonly string[];
-    readonly isOwnTool: (name: string) => boolean;
-  };
+  readonly registry: Pick<ToolRegistry, 'toolNames' | 'serverIDs' | 'isOwnTool' | 'findTool'>;
   readonly readHeldBackTools: () => Promise<readonly string[]>;
   readonly context: ToolGroupContext;
 }

@@ -1,20 +1,26 @@
 import { expect, test } from 'bun:test';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import { readToolGroups } from './read-tool-groups';
 
 function setupTest() {
+  const own = buildToolRegistry(
+    [
+      buildMockToolDefinition({ name: 'memory.recall', loaded: true }),
+      buildMockToolDefinition({ name: 'phone.send' }),
+      buildMockToolDefinition({ name: 'phone.read' }),
+      buildMockToolDefinition({ name: 'gmail.read' }),
+      buildMockToolDefinition({ name: 'image.draw' }),
+    ],
+    testToolTextValues,
+  );
+
   return {
     registry: {
-      toolNames: [
-        'memory.recall',
-        'phone.send',
-        'phone.read',
-        'gmail.read',
-        'tracker.open',
-        'tracker.close',
-        'image.draw',
-      ],
+      toolNames: [...own.toolNames, 'tracker.open', 'tracker.close'],
       serverIDs: ['tracker'],
-      isOwnTool: (name: string) => !name.startsWith('tracker.'),
+      isOwnTool: own.isOwnTool,
+      findTool: own.findTool,
     },
     context: { ownerName: 'Robin', serverDescriptions: {} },
     listed: ['memory.recall', 'phone.send', 'phone.read', 'gmail.read', 'image.draw', 'tracker.*'],
@@ -60,7 +66,12 @@ test('it uses the description that the config gives a server', async () => {
 test('it lists the group of a server whose tool shares the name of a loaded tool', async () => {
   const lines = await readToolGroups({
     listed: ['call.*'],
-    registry: { toolNames: ['call.hang_up'], serverIDs: ['call'], isOwnTool: () => false },
+    registry: {
+      toolNames: ['call.hang_up'],
+      serverIDs: ['call'],
+      isOwnTool: () => false,
+      findTool: () => null,
+    },
     context: { ownerName: 'Robin', serverDescriptions: { call: 'a phone line' } },
     readHeldBackTools: () => Promise.resolve([]),
   });

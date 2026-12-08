@@ -18,6 +18,7 @@ const outputSchema = z.strictObject({
 export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolDefinition {
   return defineTool({
     name: 'notebook.find',
+    loaded: true,
     description:
       'Finds notes in your notebook, 20 a page, and returns each with its ID, title, tags and ' +
       'version. With a query, it ranks notes by their words and their meaning, and shows the ' +

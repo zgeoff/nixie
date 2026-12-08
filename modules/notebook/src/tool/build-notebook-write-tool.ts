@@ -11,6 +11,7 @@ import { refuseNote } from './refuse-note';
 export function buildNotebookWriteTool(readStore: () => NotebookToolStore): ToolDefinition {
   return defineTool({
     name: 'notebook.write',
+    loaded: true,
     description:
       'Writes a new note in your notebook, your own workspace, and returns its ID. Use it for ' +
       'thinking too long or too unsettled for memory, such as research, a diary, or an ' +

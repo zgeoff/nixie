@@ -1397,10 +1397,10 @@ test('it refuses a call to a tool of a server that the run does not name', async
   expect(result.isError).toBe(true);
 });
 
-test('it marks each tool outside the loaded list as deferred, with its group as the search hint', async () => {
+test('it marks each tool whose definition is not loaded as deferred, with its group as the search hint', async () => {
   const ctx = await setupTest({
     tools: [
-      buildMockJsonToolDefinition({ name: 'memory.recall' }),
+      buildMockJsonToolDefinition({ name: 'memory.recall', loaded: true }),
       buildMockJsonToolDefinition({ name: 'phone.send' }),
       buildMockJsonToolDefinition({ name: 'moment.keep' }),
     ],

@@ -6,6 +6,7 @@ import { buildHangUpTool } from '@heynixie/calls';
 import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
 import { network } from '@heynixie/mock-server';
 import { waitForCondition } from '@heynixie/testing';
+import { isToolDeferred } from '@heynixie/tools/groups';
 import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
@@ -15,15 +16,23 @@ import { sendClientMessage } from './send-client-message';
 import { startInProcessNixie } from './start-in-process-nixie';
 import { startTestLog } from './start-test-log';
 
-const listedToolSchema = z.object({
-  name: z.string(),
-  description: z.string(),
-  inputSchema: z.record(z.string(), z.json()),
-});
+// A listed tool whose `_meta` turns its loading off is deferred; every other listed tool is loaded.
+const listedToolSchema = z
+  .object({
+    name: z.string(),
+    description: z.string(),
+    inputSchema: z.record(z.string(), z.json()),
+    _meta: z.object({ 'anthropic/alwaysLoad': z.boolean().optional() }).optional(),
+  })
+  .transform((listed) => {
+    const { _meta: meta, ...tool } = listed;
+
+    return { ...tool, loaded: meta?.['anthropic/alwaysLoad'] !== false };
+  });
 
 // Starts nixie with every feature that adds a tool, and reads the tools that a conversation turn
-// lists, filled as the registry fills them. The call tool joins them, because only a call's thread
-// lists it.
+// lists, filled as the registry fills them, with whether the session loads each one. The call tool
+// joins them, because only a call's thread lists it.
 export async function readToolText() {
   const stack = new AsyncDisposableStack();
 
@@ -131,10 +140,12 @@ export async function readToolText() {
 
   stack.defer(() => log.writer.stop());
 
-  const hangUp = buildToolRegistry(
+  const callRegistry = buildToolRegistry(
     [buildHangUpTool(() => {}, { log })],
     buildToolTextValues('your human'),
-  ).findTool('call.hang_up');
+  );
+
+  const hangUp = callRegistry.findTool('call.hang_up');
 
   invariant(hangUp, 'the registry holds call.hang_up');
 
@@ -143,11 +154,13 @@ export async function readToolText() {
       name: tool.name,
       description: tool.description,
       input: tool.inputSchema,
+      loaded: tool.loaded,
     })),
     {
       name: hangUp.definition.name,
       description: hangUp.definition.description,
       input: hangUp.definition.input,
+      loaded: !isToolDeferred(hangUp.definition.name, callRegistry),
     },
   ];
 

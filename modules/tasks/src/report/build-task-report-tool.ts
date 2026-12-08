@@ -23,6 +23,7 @@ export function buildTaskReportTool(
 ): ToolDefinition {
   return defineTool({
     name: taskReportToolName,
+    loaded: true,
     description:
       'Ends your task run with a report, which goes to whoever started the task, or as your ' +
       "task's definition says. Use it once the work your brief asks for is done, or cannot " +
