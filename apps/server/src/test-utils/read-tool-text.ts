@@ -1,22 +1,16 @@
-import { onTestFinished } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { buildHangUpTool } from '@heynixie/calls';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { buildFakeSpeechLayer } from '@heynixie/calls/test-utils';
 import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
 import { network } from '@heynixie/mock-server';
 import { waitForCondition } from '@heynixie/testing';
-import { isToolDeferred } from '@heynixie/tools/groups';
-import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createTestClient } from './create-test-client';
 import { sendClientMessage } from './send-client-message';
 import { startInProcessNixie } from './start-in-process-nixie';
-import { startTestLog } from './start-test-log';
 
-// A listed tool whose `_meta` turns its loading off is deferred; every other listed tool is loaded.
 const listedToolSchema = z
   .object({
     name: z.string(),
@@ -31,12 +25,10 @@ const listedToolSchema = z
   });
 
 // Starts nixie with every feature that adds a tool, and reads the tools that a conversation turn
-// lists, filled as the registry fills them, with whether the session loads each one. The call tool
-// joins them, because only a call's thread lists it.
+// lists, filled as the registry fills them, with whether the session loads each one. The tools that
+// only a call's thread lists join them, read from a turn of a live call.
 export async function readToolText() {
-  const stack = new AsyncDisposableStack();
-
-  onTestFinished(() => stack.disposeAsync());
+  const speech = buildFakeSpeechLayer();
 
   // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
   network.use(
@@ -103,6 +95,16 @@ export async function readToolText() {
       '  twilio_account_sid: AC00000000000000000000000000000000',
       '  twilio_key_sid: SK00000000000000000000000000000000',
     ],
+    speech,
+
+    // a call starts only with a price for its minutes, which the definitions' voice file sets
+    beforeStart: async (files) => {
+      const root = join(dirname(files.dataDir), 'definitions');
+
+      await mkdir(join(root, 'voice'));
+      await writeFile(join(root, 'nixie.yaml'), 'format: 5\n');
+      await writeFile(join(root, 'voice', 'voice.yaml'), 'price_per_minute: 0.05\n');
+    },
   });
 
   const api = await createTestClient(nixie);
@@ -132,37 +134,45 @@ export async function readToolText() {
 
   await sent;
 
-  const dataDir = await mkdtemp(join(tmpdir(), 'nixie-tool-text-'));
+  const callHeld = Promise.withResolvers<undefined>();
 
-  stack.defer(() => rm(dataDir, { recursive: true, force: true }));
+  nixie.guest.addKindReplies('worker', { text: 'Hello.', gate: () => callHeld.promise });
 
-  const log = await startTestLog(dataDir);
+  const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
 
-  stack.defer(() => log.writer.stop());
+  await api.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
 
-  const callRegistry = buildToolRegistry(
-    [buildHangUpTool(() => {}, { log })],
-    buildToolTextValues('your human'),
+  speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'hello' });
+
+  await waitForCondition(() =>
+    nixie.guest.received.some(
+      (received) => received.owner !== 'conversation' && received.frame.type === 'turn',
+    ),
   );
 
-  const hangUp = callRegistry.findTool('call.hang_up');
+  const callTurn = nixie.guest.received.findLast(
+    (received) => received.owner !== 'conversation' && received.frame.type === 'turn',
+  );
 
-  invariant(hangUp, 'the registry holds call.hang_up');
+  invariant(callTurn);
+
+  const callTools = await nixie.readTools(callTurn);
+
+  const callListed = z.array(listedToolSchema).parse(callTools);
+
+  callHeld.resolve(undefined);
+
+  await waitForCondition(() => speech.calls.some((call) => call.method === 'answer'));
 
   const tools = [
-    ...listed.map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      input: tool.inputSchema,
-      loaded: tool.loaded,
-    })),
-    {
-      name: hangUp.definition.name,
-      description: hangUp.definition.description,
-      input: hangUp.definition.input,
-      loaded: !isToolDeferred(hangUp.definition.name, callRegistry),
-    },
-  ];
+    ...listed,
+    ...callListed.filter((tool) => !listed.some((other) => other.name === tool.name)),
+  ].map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    input: tool.inputSchema,
+    loaded: tool.loaded,
+  }));
 
   const status = await api.client.nixie.read();
 
