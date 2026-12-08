@@ -4,9 +4,13 @@ import { collectPackageDependents } from './collect-package-dependents.ts';
 async function setupTest() {
   const repoRoot = new URL('../../', import.meta.url).pathname;
 
-  const paths = [...new Bun.Glob('*/*/package.json').scanSync({ cwd: repoRoot })].filter(
-    (path) => !path.startsWith('node_modules/'),
-  );
+  const scan = { cwd: repoRoot };
+
+  const paths = [
+    'package.json',
+    ...new Bun.Glob('*/package.json').scanSync(scan),
+    ...new Bun.Glob('*/*/package.json').scanSync(scan),
+  ].filter((path) => !path.startsWith('node_modules/'));
 
   const files = await Promise.all(
     paths.toSorted().map(async (path) => ({
@@ -34,7 +38,11 @@ test('it finds only adapters/coding-atc listing the oRPC 1.x server alias, resea
 
   const files = ctx.files;
 
-  expect(files.some((file) => file.path.startsWith('research/'))).toBe(true);
+  expect(
+    ['package.json', 'verify/package.json', 'research/cache-lifetime/package.json'].filter(
+      (path) => !files.some((file) => file.path === path),
+    ),
+  ).toStrictEqual([]);
 
   expect(collectPackageDependents('@orpc/server-v1', files)).toStrictEqual([
     'adapters/coding-atc/package.json',
