@@ -1,6 +1,5 @@
 import type { ImportLeak } from './types';
 
-// One fault per feature module that a core module depends on.
 export function collectImportFaults(leaks: readonly ImportLeak[]): string[] {
   return leaks.map(
     (leak) =>
