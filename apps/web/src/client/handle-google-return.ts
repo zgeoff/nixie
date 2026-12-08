@@ -1,7 +1,11 @@
 import type { ContractClient } from '@heynixie/contract';
-import { clientHeaderName, mcpSignInStatePrefix, sessionCookieName } from '@heynixie/contract';
+import {
+  buildRPCLink,
+  clientHeaderName,
+  mcpSignInStatePrefix,
+  sessionCookieName,
+} from '@heynixie/contract';
 import { ORPCError, createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 import { z } from 'zod';
 import { buildForwardHeaders } from './build-forward-headers';
 import { handleMcpReturn } from './handle-mcp-return';
@@ -26,9 +30,9 @@ export async function handleGoogleReturn(apiURL: string, request: Request): Prom
   );
 
   const client = createORPCClient<ContractClient>(
-    new RPCLink({
+    buildRPCLink({
+      baseURL: apiURL,
       headers: { ...buildForwardHeaders(sessionToken ?? undefined), [clientHeaderName]: 'web' },
-      url: `${apiURL}/rpc`,
     }),
   );
 

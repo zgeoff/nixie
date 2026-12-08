@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { ContractClient } from '@heynixie/contract';
+import { buildRPCLink } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
+import { sendToMockAPI } from '../test-utils/send-to-mock-api';
 import { runMockAPIRequest } from './run-mock-api-request';
 import { store } from './store';
 
@@ -9,11 +10,7 @@ function setupTest() {
   return {
     buildClient: (headers: Readonly<Record<string, string>>): ContractClient =>
       createORPCClient<ContractClient>(
-        new RPCLink({
-          fetch: runMockAPIRequest,
-          headers,
-          url: 'http://api.test/rpc',
-        }),
+        buildRPCLink({ baseURL: 'http://api.test', fetch: sendToMockAPI, headers }),
       ),
   };
 }

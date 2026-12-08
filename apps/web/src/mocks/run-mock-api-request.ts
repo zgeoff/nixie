@@ -1,9 +1,12 @@
-import { clientHeaderName, sessionCookieName } from '@heynixie/contract';
+import { ERROR_STATUS_MAP, clientHeaderName, sessionCookieName } from '@heynixie/contract';
 import { RPCHandler } from '@orpc/server/fetch';
 import { ResponseHeadersPlugin } from '@orpc/server/plugins';
 import { mockAPIRouter } from './mock-api-router';
 
-const handler = new RPCHandler(mockAPIRouter, { plugins: [new ResponseHeadersPlugin()] });
+const handler = new RPCHandler(mockAPIRouter, {
+  errorStatusMap: { ...ERROR_STATUS_MAP },
+  plugins: [new ResponseHeadersPlugin()],
+});
 
 export async function runMockAPIRequest(request: Request): Promise<Response> {
   if (request.headers.get(clientHeaderName) === null) {
