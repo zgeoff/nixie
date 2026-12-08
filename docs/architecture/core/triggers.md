@@ -1,24 +1,26 @@
 # Triggers and wake-ups
 
-A trigger wakes a task or the conversation without the user asking: a schedule comes due, a mail or
+A trigger wakes a task or the conversation without the user asking. A schedule comes due, a mail or
 a text arrives that a wake rule watches for, or a coding session reports an event. Every trigger
-reaches nixie through a source, a loop that reads one outside thing and hands what it found to the
-trigger core. The core writes each hand-off in one write transaction, with a key per event that
-marks it delivered and the source's new cursor, so a source can hand over the same event many times
-and nixie acts on it once.
+reaches nixie through a source, a loop that reads outside systems and hands the events it finds to
+the trigger core. The core writes each hand-off in one write transaction, which holds a delivery key
+for each event it delivers and the source's new cursor, so a source can hand over the same event
+many times and nixie acts on it once.
 
 A restart loses nothing a source needs: the schedule source reads its armed schedules from the
-database at each tick, and every other source resumes from its committed cursor. A wake rule wakes
-its target at most once per window, and the matches that arrive inside the window wait as held
-matches until a periodic flush wakes the target with all of them.
+database at each tick, and every other source resumes from its committed cursor. Each source still
+decides what it hands over after a gap: the phone source stores a text older than an hour and wakes
+nothing with it, and the Gmail source starts a connection that has no cursor at its newest mail. A
+wake rule never causes a wake while its window is open. The matches that arrive inside the window
+wait as held matches, until a periodic flush wakes the target with them.
 
 ```mermaid
 flowchart LR
   schedule[schedule source] --> core[trigger core]
   mail[mail and text sources] --> core
   coding[coding source] --> core
-  core -->|fire or skip| task[task inbox]
-  core -->|wake now| task
+  core -->|fire, wake now, waking task input| task[task inbox]
+  core -->|skip, task input that wakes nothing| thread[(task thread)]
   core -->|held match| held[(held matches)]
   flush[wake flush] --> held
   flush -->|wake once the window ends| task
@@ -27,194 +29,184 @@ flowchart LR
 A wake rule is a standing order on the assistant's mailbox, a connection's mailbox, or a text
 source: when an arrival matches it, wake this task or the conversation. A fire is a schedule slot
 that the core delivered to its target, and a skip is a slot that the core recorded and did not
-deliver. The watermark of an armed schedule is the time of the last slot it fired or skipped, and
-the next slot comes strictly after it. A task input is an event that names its task directly, such
-as a coding session's event. A cursor is a source's own record of how far it has read its outside
-system, such as a mail host's change token.
+deliver. The watermark of an armed recurring schedule is a cutoff, and only a slot strictly after it
+fires. A task input is an event that names its task directly, such as a coding session's event. A
+cursor is a source's own record of how far it has read its outside system.
 
 [The event log](./event-log.md) owns records, projections and the write transaction.
 [Tasks](./tasks.md) owns what a fire or a wake does once it lands in a task's inbox, and the holds
-that make a fire wait or skip. [Definitions](./definitions.md) owns the seed that decides which
-definitions are in force. [Forgetting](./forgetting.md) owns sealing text under a key and destroying
-the key. [The mailbox](../connectors/mailbox.md), [texts](../connectors/texts.md) and
+that make a fire wait or skip. [Definitions](./definitions.md) owns the seed, the operation that
+puts definitions in force. [Forgetting](./forgetting.md) owns sealing text under a key and
+destroying the key. [The mailbox](../connectors/mailbox.md), [texts](../connectors/texts.md) and
 [coding](../connectors/coding.md) own the sources that read mail, texts and coding sessions.
 
 ## Sources and delivery
 
 The core stores each source's cursor and its delivery keys under the source's ID, so give a source
-an ID that never changes. A source that takes a new ID starts with no cursor, and reads its outside
-system again from the start.
+an ID that never changes. A source under a new ID starts with no cursor and no keys, so it can skip
+events or deliver them again.
 
-One hand-off is one write transaction: each event's record and delivery key, and the cursor, commit
-together or not at all. Store an outside thing, such as a received mail, before the hand-off that
-delivers its event, as the mail and phone sources do. A crash between the two then delivers the
-event again, and the delivery key drops the copy.
+A hand-off commits all of its records, keys and cursor, or none of them. Store an outside thing,
+such as a received mail, before the hand-off that delivers its event, as the mail and phone sources
+do, so a crash between the two loses nothing stored.
 
 Only an event that writes a record takes a delivery key. A fire that waits, a mail that no rule
 matches and a task input for a stopped task take none, so the same event can land when it is
-delivered again. The delivery keys are never deleted, so the seed can tell that a one-shot fired, in
-a restored backup too.
+delivered again, though the cursor still moves past it. Delivery keys last as long as the log, so
+the seed can tell that a one-shot fired at its instant, in a restored backup that holds the fire
+too. A reset clears the keys, and a one-shot moved to another instant takes a new key.
 
-Drop an event that writes nothing, and throw only for a broken invariant. A throw rolls back the
-whole hand-off, every other event of its batch included, and the source delivers the same batch
-again at its next tick. The schedule source puts every due schedule into one batch, so one throwing
-event stops every schedule until the cause is fixed. The core throws for a schedule whose definition
-has no task, because the seed binds a task to each definition before it arms the definition.
+Drop an event that writes nothing, and throw only for a broken invariant. A throw from an event
+rolls back the whole hand-off, every other event of its batch included. The schedule source puts
+every due schedule into one batch, so one throwing event stops every schedule until the cause is
+fixed. A schedule at the task of a definition that has no task throws, because the seed binds a task
+to each definition before it arms it.
 
-A task input reads no definition and no wake rule. The core drops it when its task is missing,
-stopped or finished, and otherwise writes it on the task's thread, in the inbox when the event wakes
-the task. A dropped task input leaves its delivery key free, so the task that takes over the coding
-session next receives the same event.
+A task input reads no definition and no wake rule. The core writes it on its task's thread, and in
+the inbox when it wakes the task, and drops it when its key is taken or its task is missing, stopped
+or finished. A task input dropped for its task's state leaves its key free, so a task that takes
+over the coding session receives the event when the source reads the trail again from that task's
+cursor.
 
 ## Arming a schedule
 
-A schedule fires only while it is armed, which means its stored row holds the hash of the definition
-version in force. Two writers arm schedules, each in its own transaction:
+A schedule fires only while it is armed, which means its stored row holds the current version hash
+of its owner, a definition or a reminder. Two writers arm schedules, each in its own transaction:
 
-- The seed arms every task definition in force that is enabled and holds a trigger, and withdraws
-  every armed row it is not handed. A one-shot whose delivery key exists is left out, so a fired
-  one-shot stays withdrawn when its definition is enabled again.
-- A reminder arms its own trigger, which targets the conversation. Its ID carries a prefix with a
-  colon, which a definition ID never holds, so the two never collide.
+- The seed arms every task definition in force that is enabled and holds a trigger. A one-shot whose
+  delivery key for its instant exists is left out, so a fired one-shot stays withdrawn when its
+  definition is enabled again.
+- A reminder arms its own trigger, which targets the conversation. A reminder's ID never equals a
+  definition's ID, so the two never collide.
 
-The seed withdraws whatever it is not handed, so each seed passes the reminders' armed triggers into
-its arming step, and every seed in the server does. When you add a seed entry point or another
-writer that arms its own triggers, hand its triggers to the seed the same way, or the next seed
-withdraws them.
+The seed withdraws every armed row it is not handed, so a seed must hand its arming step the
+triggers of the active reminders, as the production seeds do. When you add a seed entry point or
+another writer that arms its own triggers, hand its triggers to the seed the same way, or the next
+seed withdraws them.
 
-The core drops a schedule event whose definition hash differs from the armed row, or whose row
-belongs to another source. A source computes each event from the row it read, so an event built from
-a version that an edit replaced lands nowhere.
+The core checks each schedule event against the armed row it was built from, and drops it when the
+hash differs, the row belongs to another source, or a recurring slot is at or before the row's
+watermark. So an event built from a version that an edit replaced, or for a slot that a reminder's
+skip passed while the event was in flight, never fires.
 
 ## The watermark and catch-up
 
-At each tick the schedule source walks the slots after each armed schedule's watermark up to now,
-and builds one event from them: the newest slot is the fire, and the earlier slots are listed as
-missed. Downtime of any length therefore ends in one fire or one skip per schedule, never a burst. A
-slot just past its time fires. A later slot fires as a catch-up only when catch-up is on and the
-slot is at most half the schedule's interval late, and is skipped otherwise. A schedule with hours
-skips a late slot that now falls outside them.
+At each tick the schedule source walks the slots after each armed recurring schedule's watermark up
+to now, and builds at most one event, for the newest slot, and counts the earlier slots as missed.
+So downtime of any length ends in at most one fire or skip per schedule. A slot more than a minute
+late fires as a catch-up only when catch-up is on and the slot is at most half the schedule's
+nominal interval late, and is skipped otherwise. A schedule with hours skips a late slot when the
+current local time falls outside them. An older window schedule can instead fire late inside its
+window, or wait there until the conversation has been quiet long enough.
 
-A fire or a skip moves the watermark forward to the slot it covers, and never back. Arming a
-schedule sets its watermark:
+A fire or a skip moves a recurring schedule's watermark forward to the slot it covers, and never
+back. Arming a schedule sets its watermark:
 
-- A new schedule, or one whose trigger changed, starts at the later of its old watermark and the
-  time it was armed, so it never fires a slot from before it existed.
+- A new schedule, one whose trigger changed, or one armed again after a withdrawal starts at the
+  later of its old watermark and the time it was armed, so it never fires a slot from before then.
 - An arming that carries its own watermark writes it as given. A definition that nixie turns into a
   reminder carries its old watermark this way, so the reminder fires no slot that the definition
   covered.
-- A one-shot never moves its watermark. It fires however late it is, and leaves force on its first
-  fire or skip.
+- A one-shot ignores its watermark, and fires once its time comes, however late.
 
 A daily, weekly, monthly or yearly slot takes its delivery key from its local date and time, and a
 minutely or hourly slot from its instant. A schedule in the user's zone resolves that zone at each
-tick, from the newest message the user sent. When the user moves to another zone, a calendar slot
-taken under the old zone keeps its key, so the user's morning schedule fires once that morning.
+tick, from the newest user message that carries a zone, or the configured default when none does.
+When the user moves to another zone, a calendar slot delivered under the old zone keeps its key, so
+nixie never delivers the same local slot twice.
 
-A reminder's snooze holds one slot until a time, and the slots after it wait behind it. The held
-slot fires when its hold ends, however late that is. A reminder's skip moves the watermark to the
-slot it drops. Arming a schedule with a new trigger drops its hold, and arming it again with the
-same trigger, such as after a rename, keeps the hold.
+Only a recurring reminder takes a snooze or a skip. A snooze holds the next slot until a time before
+the slot after it, and the later slots wait behind it. Once the hold ends, the held slot fires
+however late it is, unless a later slot is due before it lands, and then the later slot replaces it
+under the catch-up rules. A skip moves the watermark to the slot it drops. Arming with a new trigger
+drops the hold, and a rename keeps it.
 
 ## Where a fire lands
 
-A schedule with a task target fires into its definition's task. In the transaction that delivers the
-fire, the task's state decides what happens to it:
+A schedule with a task target fires into its definition's task, and the transaction that delivers
+the fire decides its outcome. A stopped, closed or done task skips the fire. Otherwise the fire
+waits while nixie's pause holds the task, unless the task is exempt, or while a hold that a feature
+adds stands, such as the spending stop. A waiting fire writes nothing and takes no key, and the
+source builds it again at each tick under the catch-up rules. A fire that does not wait is skipped
+when the task is paused or at a limit, or else when the source chose to skip the slot. Otherwise a
+failed task revives in the same transaction and takes the fire in its inbox, and any other task
+skips the fire while its last task run is pending or working.
+[Decision 0022](../../decisions/0022-a-busy-task-skips-a-fire.md) gives the reason a busy task skips
+a fire and never queues it.
 
-- The fire waits while nixie is paused or a hold that a feature adds stands, such as the spending
-  stop. The core writes nothing and takes no key, so the same slot comes back at the next tick and
-  fires once the hold lifts, under the catch-up rules.
-- The fire is skipped when the task is stopped, closed, done, paused or at a limit, or its last task
-  run is still pending or working. A stopped task skips even while nixie is paused.
-  [Decision 0022](../../decisions/0022-a-busy-task-skips-a-fire.md) gives the reason a busy task
-  skips a fire and never queues it.
-- A failed task is revived in the same transaction, and the fire opens a fresh task run.
-- Otherwise the fire lands in the task's inbox.
+A reminder's schedule, which targets the conversation, waits only for nixie's pause and the holds
+that features add, so a reminder lands even in a conversation that the user paused.
 
-A schedule with a conversation target, which is a reminder, waits only for nixie's pause and the
-spending stop. It fires into a conversation that the user paused, so a reminder still lands.
-
-A one-shot leaves force when it fires or is skipped, in the same transaction: the core withdraws its
-armed row and, for a definition, the definition's task. A one-shot that waits stays armed, and fires
-once the wait ends.
+A one-shot leaves force in the transaction that fires or skips it: the core withdraws its armed row
+and, for a definition, takes the definition's version out of force on its task. The task and the
+fire in its inbox stay. A one-shot that waits stays armed, and the core decides its outcome again at
+the next tick, so it can still skip.
 
 ## Wake rules
 
 A wake rule matches on the sender, the subject, the thread, or a text's body. Every field it sets
-must match, and a rule with no fields matches every arrival. A `from` match is a filter and never a
-check of trust, because a mail's From header proves nothing about who sent it. Each wake carries its
-mail as untrusted content.
+must match, and a rule with no fields matches every arrival in its mailbox that the host received
+while the rule ran. The core takes an arrival only from the source that owns its mailbox. A `from`
+match is a filter and never a check of trust, because a mail's From header proves nothing about who
+sent it. Each wake carries its mail as untrusted content.
 
-A rule takes mail that the host received from the rule's start up to its expiry, whenever the source
-delivers it. A rule that a send registers for its reply starts when the send began, so a reply that
-arrives before the rule is written still matches. The Gmail source reads a connection's mail again
-from the start of each new reply rule, so such a reply is not lost.
+A rule takes mail that the host received from the rule's start, or within the clock precision of the
+source before it, up to but not at its expiry time when it has one, whenever the source delivers it,
+so expiry does not end a rule and a late source loses no match. Cancelling a rule, its task ending
+and forgetting its connection end it. A rule that a send registers for its reply starts when the
+send began, so a reply that arrives before the rule is written still matches. The Gmail source reads
+a connection's mail again once for each unexpired reply rule, from the rule's start, so it finds
+such a reply unless the rule expires before the next poll.
 
-An expired rule still takes mail that the host received before its expiry, so a late source never
-loses a match. Nothing ends an expired rule, and the list tools leave it out.
-
-Setting a rule with the mailbox, match and target of a live rule replaces that rule in place. The
-rule keeps its ID, its short ID, its start and the time of its last wake, and takes the new expiry
-and window length.
-
-A rule's expiry and window are each at least one minute, and the window is never longer than the
-expiry. The deployment config's defaults and a send's reply expiry also have an upper limit, which
-keeps an expiry a valid date. A rule that a wake tool sets has no upper limit on either.
+Setting a rule with the mailbox, match and target of a live, unexpired rule replaces that rule in
+place, with the new expiry, window and origin. It keeps its identity, its start and its last wake,
+so its window runs on, and Gmail reads mail again for it only when no poll has done so for it yet.
 
 ## The window and held matches
 
-A rule is ready when it has never woken its target, or when its last wake was a window ago or
-longer. An arrival that matches a ready rule wakes the target at once. An arrival whose matching
-rules are all inside their windows becomes a held match for each rule, and wakes nothing yet. A
-target wakes once per arrival however many of its rules match, and every matching rule joins the
-wake. A wake restarts the window of every rule it lists, a rule that joined without causing it
-included.
+A rule is ready when it has never woken its target, or its last wake was a window ago or longer. An
+arrival wakes each target that has a ready matching rule at once, and becomes a held match for each
+matching rule of a target that has none. Every matching rule joins the wake and restarts its window.
 
-The wake flush runs on a fixed interval. It wakes each target that holds a match on a ready rule,
-once, with every ready held match of that target, oldest first. Mail and texts wake a target apart,
-because one wake shows one kind. The flush decides inside the write transaction that writes the
-wakes, and an arrival decides inside its own hand-off, so the two never both wake one rule inside
-its window. Keep both decisions inside their transactions.
+Each pass of the wake flush writes at most one wake of each kind per target, because one wake shows
+either mail or texts. Each wake shows every held arrival of that target that has at least one ready
+rule, in log order, and lists every rule that matched them. The flush decides inside the transaction
+that writes the wakes, and an arrival decides inside its own hand-off, so the two never both count
+one rule as ready inside its window. Keep both decisions inside their transactions.
 
-A held match on a mailbox of a feature that is off stays held, and wakes its target once the feature
-is on again. The flush learns which connection sources run from a list that the server builds by
-hand, which holds the Gmail source while the Google feature is on. When you add a source of
-connection mailboxes, add it to that list, or its held matches never wake.
+A held match on a mailbox whose source is off wakes nothing, and can wake its target once the source
+runs again. The server tells the flush which connection sources run, so register a new source of
+connection mailboxes there, or its held matches never wake.
 
 A held match ends when a wake shows its mail, when its rule's target task ends, or when its
-connection is forgotten. Cancelling a rule drops nothing: the arrivals it matched before the cancel
-still wake the target at the next flush.
+connection is forgotten. Cancelling a rule drops nothing, so its held matches keep their window and
+can still wake the target at a later flush.
 
 ## The text of an arrival
 
-An arrival record seals its sender, subject and body under a key of its own, and each wake seals a
-copy of what it shows under its own key. The core destroys an arrival's key once no held match
-points at it, so an arrival's text lasts only while a wake may still need it. A cleanup row is
-deleted only after its key is destroyed, so a crash between the two leaves the arrival for the next
-flush to clean.
+An arrival record seals a mail's sender and subject, or a text's sender and body, under a key of its
+own, and each wake seals a copy of what it shows under its own key. A cleanup after each hand-off of
+mail or texts and at each flush destroys an arrival's key once no held match points at it. It runs
+in its own transactions, so after a crash the text stays readable until the next cleanup.
 
-A text reaches a wake only while the phone feature still holds it. The core writes the sender and
-body that the feature holds at the time of the hand-off, never the copy in the event, and the flush
-reads them again in its own transaction. A text that the user forgot between the read and the wake
-wakes nothing and leaves no copy.
+A text reaches a wake only while the phone feature holds it. The core seals the sender and body that
+the feature holds at the hand-off, never the copy in the event, and the flush shows that sealed copy
+only after checking again, in its own transaction, that the feature still holds the text. A text
+that the user forgot, or began to forget, wakes nothing, and its held match can stay, because no
+wake shows it.
 
 Forgetting a connection ends each of its mailbox's rules, drops their held matches, and destroys the
-key of every wake and arrival that showed its mail. A wake keeps its record, which shows that mail
-as forgotten.
+key of every wake and arrival that showed its mail, and the wake record then shows that mail as
+forgotten. A wake seals the mail of all its mailboxes under one key, so its mail from the other
+mailboxes becomes unreadable too.
 
 ## When a target ends
 
-Each kind of trigger treats an ended task in its own way:
-
-- A schedule at a done or closed task is skipped, and a schedule at a failed task revives it.
-- A task input is dropped when its task is done, failed, closed or stopped.
-- A wake rule ends when its target task is done, failed or closed. A stopped task keeps its rules.
-
-A wake rule of an ended task ends lazily. The core ends it at the next arrival that matches it, or
-at the next flush that holds a match for its task, in that transaction, before it writes any wake.
-The order matters: a wake into a finished task's inbox throws, and the throw rolls back the whole
-hand-off. Until then the rule stays stored, and the list tools hide it. When you add a path that
-wakes a task from a rule, end the rules of ended tasks first, in the same transaction.
-
-A rule ends once, and its first end stands. A later end of the same rule, such as its task ending
-after the rule was cancelled, only drops the matches the rule still holds.
+A wake rule ends when its target task is done, failed or closed, and a stopped task keeps its rules.
+The core checks the task's state only at an arrival that matches one of the task's rules and at a
+flush that holds a match for the task, so a task that fails and revives between checks keeps its
+rules, and the list tools hide the rules of a finished task. A check that finds the task finished
+ends every rule of that task before any wake in that transaction, because a wake into a finished
+task's inbox throws and rolls back the whole hand-off. When you add a path that wakes a task from a
+rule, end the rules of finished tasks first, and release the held matches of their cancelled rules,
+in the same transaction.
