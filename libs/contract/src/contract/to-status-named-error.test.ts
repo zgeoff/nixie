@@ -30,3 +30,13 @@ test.each([
 ])('it passes %s through', (_title, error) => {
   expect(toStatusNamedError(error)).toBe(error);
 });
+
+test('it keeps the status and the headers of a plain-text refusal in its data', () => {
+  const headers = { 'content-type': 'text/plain' };
+
+  const refusal = new MalformedResponseError({
+    response: { status: 403, headers, body: 'the client header is missing' },
+  });
+
+  expect(toStatusNamedError(refusal)).toMatchObject({ data: { status: 403, headers } });
+});
