@@ -1,5 +1,5 @@
 import { FLEET_CONTRACT, toGatewaySessionID } from '@atcx/contract';
-import { ORPCError, implement } from '@orpc/server';
+import { ORPCError, implement } from '@orpc/server-v1';
 import type { FakeATCEvent, FakeATCSession, FakeATCState } from './fake-atc-state';
 
 export interface FakeATCContext {

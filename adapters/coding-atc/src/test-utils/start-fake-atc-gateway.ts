@@ -1,6 +1,6 @@
 import { GATEWAY_MAJOR_HEADER } from '@atcx/contract';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
-import { RPCHandler } from '@orpc/server/fetch';
+import { RPCHandler } from '@orpc/server-v1/fetch';
 import { buildError, createFakeATCRouter } from './create-fake-atc-router';
 import type { FakeATCContext } from './create-fake-atc-router';
 import type {

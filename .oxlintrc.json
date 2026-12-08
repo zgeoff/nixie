@@ -73,6 +73,7 @@
           "agent-sdk": ["guests/conversation/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
           "atc-client": ["adapters/coding-atc/**"],
+          "fake-atc-gateway": ["adapters/coding-atc/src/test-utils/**"],
           "db": ["libs/db/**"],
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "cel": ["modules/policy/**"],
@@ -111,6 +112,14 @@
             "modules": ["@atcx/client", "@atcx/client/connection", "@atcx/client/gateway"],
             "allow": ["atc-client"],
             "reason": "only adapters/coding-atc imports atc's client"
+          },
+          // atc 9 speaks oRPC 1.x, which no 2.0 server can serve. Remove this entry, its zone and
+          // the @orpc/server-v1 catalog alias once nixie takes atc 10.0.0.
+          {
+            "name": "orpc-server-v1",
+            "modules": ["@orpc/server-v1", "@orpc/server-v1/fetch"],
+            "allow": ["fake-atc-gateway"],
+            "reason": "only the fake atc gateway of adapters/coding-atc's tests runs the oRPC 1.x server; build on @orpc/server"
           },
           {
             "name": "sqlite",
