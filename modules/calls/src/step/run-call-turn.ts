@@ -304,7 +304,7 @@ function pickTurnOutcome(facts: TurnOutcomeFacts): TurnOutcome {
   return facts.isProposed ? 'proposed' : 'answered';
 }
 
-// A ring ends unanswered as missed or declined, and a ringing call has no answer yet.
-function isUnansweredRing(call: Pick<Call, 'state' | 'endedBy'>): boolean {
-  return call.state === 'ringing' || call.endedBy === 'missed' || call.endedBy === 'declined';
+// A call the user started is answered as it starts, so only a ring can lack an answer.
+function isUnansweredRing(call: Pick<Call, 'startedBy' | 'answeredAtMs'>): boolean {
+  return call.startedBy === 'nixie' && call.answeredAtMs === null;
 }

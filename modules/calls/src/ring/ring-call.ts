@@ -113,19 +113,18 @@ async function sendRing(
 
   const isDoNotDisturbOn = await readDoNotDisturb(db);
 
-  const reached =
-    isDoNotDisturbOn || leftMs === 0
-      ? 0
-      : await ringPush
-          .send({ callID, timeToLiveSeconds: Math.ceil(leftMs / 1000) })
-          .catch((error: unknown) => {
-            context.logEvent('calls.ring_send_failed', {
-              callID,
-              error: error instanceof Error ? error.message : String(error),
-            });
-
-            return 0;
+  const reached = isDoNotDisturbOn
+    ? 0
+    : await ringPush
+        .send({ callID, timeToLiveSeconds: Math.ceil(leftMs / 1000) })
+        .catch((error: unknown) => {
+          context.logEvent('calls.ring_send_failed', {
+            callID,
+            error: error instanceof Error ? error.message : String(error),
           });
+
+          return 0;
+        });
 
   if (reached > 0) {
     return { kind: 'ringing', callID };
