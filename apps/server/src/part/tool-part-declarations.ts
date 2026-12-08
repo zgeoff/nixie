@@ -1,4 +1,4 @@
-import { buildHangUpTool } from '@heynixie/calls';
+import { buildHangUpTool, buildRingTool } from '@heynixie/calls';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
 import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
 import { addCodingConnectors } from '../coding/add-coding-connectors';
@@ -383,6 +383,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             calls === null
               ? []
               : [buildHangUpTool(() => calls.context, parts.get('context').apiContext)],
+          ringTools: calls === null ? [] : [buildRingTool(() => calls.context)],
         },
       );
     },

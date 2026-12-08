@@ -75,6 +75,7 @@ test('it folds the started call into a connecting row that names its task', asyn
     endedAtMs: null,
     endedBy: null,
     minutes: 0,
+    rangSequence: null,
   });
 });
 

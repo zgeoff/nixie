@@ -97,7 +97,7 @@ async function setupTest() {
     // The user's tap on the notice on screen. Headless Chrome has no notification tray to tap, so
     // the worker is handed the click event itself and runs its own handler against the real
     // clients API.
-    tapNotice: async (): Promise<void> => {
+    tapNotice: async (tag = 'nixie-notice'): Promise<void> => {
       const workerMessageSchema = z.object({ sessionId: z.string(), message: z.string() });
       const answerSchema = z.object({ id: z.literal(1) });
 
@@ -134,7 +134,7 @@ async function setupTest() {
           params: {
             awaitPromise: true,
             expression: `(async () => {
-              const [notification] = await registration.getNotifications();
+              const [notification] = await registration.getNotifications({ tag: ${JSON.stringify(tag)} });
 
               dispatchEvent(new NotificationEvent('notificationclick', { notification }));
             })()`,
@@ -212,6 +212,53 @@ test('it shows the notice that a subscribed browser receives, and a tap opens th
   await ctx.tapNotice();
 
   await waitForPage(ctx.view, "location.pathname === '/proposals'");
+});
+
+test('it shows a ring under a tag of its own beside the notice on screen, and a tap opens the answer screen', async () => {
+  const ctx = await setupTest();
+
+  await ctx.view.navigate(`${ctx.appURL}/notices`);
+  await ctx.stubPushService();
+
+  await clickPageButton(ctx.view, 'Turn on notices');
+
+  await waitForPage(
+    ctx.view,
+    "document.body.innerText.includes('Notices are on for this browser.')",
+  );
+
+  await ctx.deliverPush({
+    text: 'nixie has 2 things for you.',
+    link: `${ctx.appURL}/proposals`,
+    isLoud: true,
+  });
+
+  await ctx.deliverPush({
+    text: 'nixie is calling',
+    link: `${ctx.appURL}/call?ring=cq4t7w`,
+    isLoud: true,
+  });
+
+  await waitFor(
+    async () => {
+      const notices = await ctx.readNotices();
+
+      expect(notices).toBe(
+        JSON.stringify([
+          ['nixie has 2 things for you.', false, `${ctx.appURL}/proposals`],
+          ['nixie is calling', false, `${ctx.appURL}/call?ring=cq4t7w`],
+        ]),
+      );
+    },
+    { timeout: 8000 },
+  );
+
+  await ctx.tapNotice('nixie-ring-cq4t7w');
+
+  await waitForPage(
+    ctx.view,
+    "location.pathname === '/call' && location.search === '?ring=cq4t7w'",
+  );
 });
 
 test('it offers the button again when nixie fails to store the subscription', async () => {

@@ -6,13 +6,14 @@ import { startCallsPart } from './start-calls-part';
 
 export const callsPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>[] = [
   {
-    // The calls module: the speech layer, the call tasks' context and the hang-up on sign-out.
+    // The calls module: the speech layer, the call tasks' context, the ring's web push and the
+    // hang-up on sign-out.
     name: 'calls',
     feature: 'voice',
-    needs: ['inputs', 'context'],
+    needs: ['inputs', 'context', 'push_send'],
     start: async (reader) => {
       const inputs = reader.get('inputs');
-      const calls = startCallsPart(inputs, reader.get('context'));
+      const calls = startCallsPart(inputs, reader.get('context'), reader.get('push_send'));
       const earlier = sessionHooks.list();
 
       sessionHooks.set([...earlier, buildCallSessionHook(calls.context)]);

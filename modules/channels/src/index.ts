@@ -19,3 +19,5 @@ export { buildPushSessionHook } from './subscription/build-push-session-hook';
 export type { NoticeRecord } from './notifier/pick-trigger';
 export type { Notifier, NotifierOptions, NoticeState } from './notifier/start-notifier';
 export { startNotifier } from './notifier/start-notifier';
+export type { NoticeSend } from './notice/send-notice-to-all';
+export { sendRingNotice } from './ring/send-ring-notice';

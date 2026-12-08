@@ -22,10 +22,11 @@ test('it registers no call tool when the config has no voice section', async () 
   expect({
     hasConversationTool: names.includes('task.start'),
     hasHangUp: names.includes('call.hang_up'),
-  }).toStrictEqual({ hasConversationTool: true, hasHangUp: false });
+    hasRing: names.includes('call.ring'),
+  }).toStrictEqual({ hasConversationTool: true, hasHangUp: false, hasRing: false });
 });
 
-test('it registers the hang-up tool when the config has a voice section, so the check above can fail', async () => {
+test('it registers the hang-up and ring tools when the config has a voice section, so the check above can fail', async () => {
   const nixie = await startE2ENixie({});
 
   const server = nixie.harness.start();
@@ -36,7 +37,7 @@ test('it registers the hang-up tool when the config has a voice section, so the 
 
   const names = z.array(z.string()).parse(reply);
 
-  expect(names).toContain('call.hang_up');
+  expect(names).toIncludeAllMembers(['call.hang_up', 'call.ring']);
 });
 
 test('it leaves voice out of the features that nixie.read reports', async () => {

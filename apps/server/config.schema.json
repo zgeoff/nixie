@@ -2328,6 +2328,16 @@
         "credential": {
           "type": "string",
           "pattern": "^deployment:.+$"
+        },
+        "ring_in_quiet_hours": {
+          "default": false,
+          "type": "boolean"
+        },
+        "ring_seconds": {
+          "default": 45,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [

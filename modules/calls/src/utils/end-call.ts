@@ -1,3 +1,4 @@
+import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { CallsContext } from '../types';
@@ -7,6 +8,7 @@ import { callEndedCodec } from './call-ended-codec';
 import { chargeOwedMinutes } from './charge-owed-minutes';
 import { closeSpeechSession } from './close-speech-session';
 import { readCall } from './read-call';
+import { readRingingThread } from './read-ringing-thread';
 
 // Ends the call once and returns the reason it ended with, or null when it was over. The ended
 // record goes on the conversation's thread and the speech session closes after it commits. The
@@ -23,6 +25,8 @@ export async function endCall(
       return null;
     }
 
+    const ringingThread = await readRingingThread(tx, call);
+
     // A ring that nobody answered charged nothing and has nothing to sum up. Its task closes here,
     // with no closing marker, so it runs no turn. The user's hang-up of a ring is a decline.
     if (call.state === 'ringing') {
@@ -30,14 +34,11 @@ export async function endCall(
 
       await context.closeTask(tx, call.taskID);
 
-      await writeRecordsInTransaction(tx, context.log, [
-        {
-          kind: callEndedCodec.kind,
-          definitions: context.definitions(),
-          thread: conversationTaskID,
-          payload: callEndedCodec.encode({ callID, endedBy: ringEndedBy, minutes: 0 }),
-        },
-      ]);
+      await writeRecordsInTransaction(
+        tx,
+        context.log,
+        buildEndedRecords(context, ringingThread, { callID, endedBy: ringEndedBy, minutes: 0 }),
+      );
 
       return ringEndedBy;
     }
@@ -65,16 +66,11 @@ export async function endCall(
               payload: callClosingCodec.encode({ callID }),
             },
           ]),
-      {
-        kind: callEndedCodec.kind,
-        definitions: context.definitions(),
-        thread: conversationTaskID,
-        payload: callEndedCodec.encode({
-          callID,
-          endedBy: finalEndedBy,
-          minutes: call.minutes + paid.charged,
-        }),
-      },
+      ...buildEndedRecords(context, ringingThread, {
+        callID,
+        endedBy: finalEndedBy,
+        minutes: call.minutes + paid.charged,
+      }),
     ]);
 
     return finalEndedBy;
@@ -87,6 +83,28 @@ export async function endCall(
   }
 
   return ended;
+}
+
+type CallEnded = ReturnType<typeof callEndedCodec.decode>;
+
+// The end goes on the conversation's thread. A started task that rang the call gets the same
+// record on its own thread, so the outcome of its ring wakes it.
+function buildEndedRecords(
+  context: CallsContext,
+  ringingThread: string | null,
+  ended: CallEnded,
+): RecordInput[] {
+  const threads =
+    ringingThread === null || ringingThread === conversationTaskID
+      ? [conversationTaskID]
+      : [conversationTaskID, ringingThread];
+
+  return threads.map((thread) => ({
+    kind: callEndedCodec.kind,
+    definitions: context.definitions(),
+    thread,
+    payload: callEndedCodec.encode(ended),
+  }));
 }
 
 function stopWatch(context: CallsContext, callID: string): void {

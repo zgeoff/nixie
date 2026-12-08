@@ -1,8 +1,10 @@
 import type { LogRecord } from '@heynixie/log/records';
 import type { InboxRenderContext } from '@heynixie/tasks/inbox';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import { capitalizeFirst, renderSystemMessage } from '@heynixie/wire/text';
 import { match } from 'ts-pattern';
 import { callAnsweredCodec } from '../record/call-answered-codec';
+import { callRangCodec } from '../record/call-rang-codec';
 import { callStartedCodec } from '../record/call-started-codec';
 import { callEndedCodec } from '../utils/call-ended-codec';
 
@@ -24,10 +26,19 @@ export function renderCallNotice(record: LogRecord, context: InboxRenderContext)
 
       return `[#${answered.callID}] ${capitalizeFirst(name)} answered the call.`;
     })
+    .with('call.rang', () => {
+      const rang = callRangCodec.decode(record.payload);
+
+      return `[#${rang.callID}] You rang ${name} on ${String(rang.deviceCount)} ${rang.deviceCount === 1 ? 'device' : 'devices'}, for this reason: ${renderReason(record)}`;
+    })
     .with('call.ended', () => {
       const ended = callEndedCodec.decode(record.payload);
+      const outcome = `[#${ended.callID}] The call ended ${renderEndedBy(ended.endedBy, name)}, after ${String(ended.minutes)} min.`;
 
-      return `[#${ended.callID}] The call ended ${renderEndedBy(ended.endedBy, name)}, after ${String(ended.minutes)} min. Its summary follows as a task report when it has one.`;
+      // a started task that rang reads the end of its ring, and the summary goes to the conversation
+      return record.thread === conversationTaskID
+        ? `${outcome} Its summary follows as a task report when it has one.`
+        : `${outcome} The call's summary goes to the conversation.`;
     })
     .otherwise((kind) => {
       throw new Error(`${kind} is no call notice`);
@@ -38,6 +49,13 @@ export function renderCallNotice(record: LogRecord, context: InboxRenderContext)
     at: context.at,
     body,
   });
+}
+
+function renderReason(record: LogRecord): string {
+  const reason =
+    record.erasable.status === 'readable' ? record.erasable.fields['reason'] : undefined;
+
+  return typeof reason === 'string' ? JSON.stringify(reason) : '[since forgotten]';
 }
 
 function renderEndedBy(endedBy: ReturnType<typeof callEndedCodec.decode>['endedBy'], name: string) {

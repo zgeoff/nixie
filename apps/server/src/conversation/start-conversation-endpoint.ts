@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import type { ErasureStuckPort } from '@heynixie/api';
 import { buildProposalCoreDeps } from '@heynixie/api';
 import { handoverToolNames } from '@heynixie/connectors/computer';
 import type { ActionConnector } from '@heynixie/connectors/connector';
@@ -7,15 +6,13 @@ import { buildImageTools } from '@heynixie/connectors/image';
 import { buildListenTool } from '@heynixie/connectors/listen';
 import { buildSearchTool } from '@heynixie/connectors/search';
 import { buildTimeTool, readMessageTimeZone } from '@heynixie/connectors/time';
-import type { RenderSandbox } from '@heynixie/connectors/web';
-import type { DefinitionsContext, DefinitionsInForce } from '@heynixie/definitions';
 import {
   buildTaskDefineTool,
   buildTaskUndefineTool,
   buildTasksDefinitionsTool,
   checkPromptProposal,
 } from '@heynixie/definitions';
-import type { DeviceStreams, DeviceToolOptions } from '@heynixie/devices';
+import type { DeviceToolOptions } from '@heynixie/devices';
 import {
   buildDevicePackageConnector,
   buildDeviceTools,
@@ -24,10 +21,7 @@ import {
 } from '@heynixie/devices';
 import { toErrorFields } from '@heynixie/logger';
 import { buildMcpServersTool } from '@heynixie/mcp';
-import type { Mcp } from '@heynixie/mcp';
-import type { ConversationMemoryStore, LogIndex } from '@heynixie/memory';
 import { buildRelatedMemoryLookup } from '@heynixie/memory';
-import type { NotebookToolStore } from '@heynixie/notebook';
 import { buildNotebookTools } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
 import { buildPromptReadTool, buildPromptWriteTool } from '@heynixie/prompts';
@@ -40,8 +34,6 @@ import {
   buildRemindersListTool,
 } from '@heynixie/reminders';
 import { buildSilentEndTool } from '@heynixie/sessions/turn';
-import type { WorkerTool } from '@heynixie/sessions/worker';
-import type { SkillVendorContext } from '@heynixie/skills';
 import { buildTaskStartTool } from '@heynixie/tasks/runner';
 import { buildTaskReportTool, buildTasksRunsTool } from '@heynixie/tasks/runs';
 import type { TaskStartBounds } from '@heynixie/tasks/task';
@@ -51,13 +43,7 @@ import {
   buildTasksListTool,
   readTaskNames,
 } from '@heynixie/tasks/task';
-import type {
-  ActionQueue,
-  ToolDefinition,
-  ToolEndpoint,
-  ToolRegistry,
-  ToolSource,
-} from '@heynixie/tools/definition';
+import type { ToolDefinition, ToolEndpoint, ToolRegistry } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import type { ToolGroupContext, ToolGroupLine } from '@heynixie/tools/groups';
 import {
@@ -65,7 +51,6 @@ import {
   buildToolTextValues,
   findToolDeclaration,
 } from '@heynixie/tools/registry';
-import type { ConnectionScope, WrittenAsk } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { readActionCallSource } from '../action/read-action-call-source';
 import { makeReadCallSession } from '../call/make-read-call-session';
@@ -80,118 +65,18 @@ import { buildMandateTool } from '../rule/build-mandate-tool';
 import { buildRulesListTool } from '../rule/build-rules-list-tool';
 import { makeReadZone } from '../server/make-read-zone';
 import { buildTaskStartBounds } from '../task/build-task-start-bounds';
-import type { BuildCodingStart, ServerParts } from '../types';
+import type { ServerParts } from '../types';
 import { buildTaskMessaging } from '../utils/build-task-messaging';
-import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import { assertNoServerIDClash } from './assert-no-server-id-clash';
 import { buildConversationMemoryTools } from './build-conversation-memory-tools';
 import { buildConversationSkillTools } from './build-conversation-skill-tools';
 import { buildConversationTools } from './build-conversation-tools';
 import { buildLogReaders } from './build-log-readers';
 import { collectConversationToolNames } from './collect-conversation-tool-names';
-import type { DeviceFetchingOptions } from './make-device-fetching';
 import { makeDeviceFetching } from './make-device-fetching';
 import { readToolGroups } from './read-tool-groups';
 import { requireStepHeld } from './require-step-held';
-import type { ConversationImages, ConversationListen, ConversationSearch } from './types';
-
-export interface ConversationEndpointTools {
-  readonly webFetch: ToolDefinition;
-  readonly computer: readonly ToolDefinition[];
-
-  // null when the sandbox manifest holds no render image, so a preview has no picture
-  readonly render: RenderSandbox | null;
-
-  // the tools on coding sessions, none without a coding runner
-  readonly coding: readonly ToolDefinition[];
-
-  // builds coding.start, which starts a coding task; null without a coding runner
-  readonly buildCodingStart: BuildCodingStart | null;
-
-  // the tools on the assistant's own mailbox, none without a mailbox
-  readonly mail: readonly ToolDefinition[];
-
-  // the tools on the assistant's own phone, none without a phone
-  readonly phone: readonly ToolDefinition[];
-
-  // the tools of the Google connector, which each run leaves out while its scopes are missing
-  readonly google: readonly ToolDefinition[];
-  readonly codeRun: ToolDefinition | null;
-  readonly fileSend: ToolDefinition | null;
-  readonly forget: ToolDefinition;
-  readonly readErasure: () => ErasureStuckPort | null;
-  readonly search: ConversationSearch | null;
-  readonly listen: ConversationListen | null;
-
-  // absent when the deployment sets no images block
-  readonly images: ConversationImages | null;
-
-  // the open streams of each device, which the API's device calls share; null while the devices
-  // feature is off
-  readonly deviceStreams: DeviceStreams | null;
-
-  // the fetch sandbox, backoff and registry that device pages reach the web through; null while the
-  // devices feature is off
-  readonly deviceFetch: Pick<
-    DeviceFetchingOptions,
-    'fetch' | 'registry' | 'backoff' | 'checkAddress' | 'findSecret' | 'logger'
-  > | null;
-
-  // absent when the deployment sets no worker role
-  readonly worker: WorkerTool | null;
-
-  readonly testTools: readonly ToolDefinition[];
-
-  // the test build's hold after a new ask commits; absent in a release and without a harness
-  readonly afterProposalCommit?: (ask: WrittenAsk) => Promise<void>;
-
-  // sources of more tools, which join the registry as they start
-  readonly toolSources: readonly ToolSource[];
-
-  // the MCP proxy, which `mcp.list_servers` reads once it starts
-  readonly readMcp: () => Mcp | null;
-
-  // the values nixie holds as its own, which every tool result is scanned for
-  readonly readOwnValues: () => readonly string[];
-
-  readonly queue: ActionQueue;
-  readonly makeDecide: DecisionPointFactory;
-  readonly logIndex: LogIndex;
-  readonly readStore: () => ConversationMemoryStore | null;
-  readonly readNotebook: () => NotebookToolStore | null;
-
-  // the tools that a run leaves out of its list; none before the connections start
-  readonly readHeldBackTools: () => Promise<readonly string[]>;
-
-  // the tools held back and the connections that are not forgotten, from one read; none before the
-  // connections start
-  readonly readConnectionScope: () => Promise<ConnectionScope>;
-
-  // the short IDs of the connections that hold every scope of each connector tool, by tool name;
-  // none before the connections start
-  readonly readToolConnections: () => Promise<Readonly<Record<string, readonly string[]>>>;
-
-  readonly readInForce: () => DefinitionsInForce | null;
-  readonly refreshDefinitions: () => Promise<DefinitionsInForce | null>;
-  readonly runInForceSeed: () => Promise<void>;
-
-  // the short ID of each vault group that a mandate names; none where the vault is off
-  readonly readVaultGroupShortIDs: Parameters<typeof buildMandateTool>[0]['readVaultGroupShortIDs'];
-
-  // the directory's write context, which the places tools read each call; null before the server
-  // parts start
-  readonly readPlaces: () => PlaceContext | null;
-
-  // null before the server parts start
-  readonly readDefinitions: () => DefinitionsContext | null;
-
-  readonly vendor: SkillVendorContext | null;
-
-  readonly isPromptExported: boolean;
-
-  // the tools that only a call's thread holds, which stay out of the conversation's own list
-  readonly callTools: readonly ToolDefinition[];
-}
+import type { ConversationEndpointTools } from './types';
 
 export interface ConversationEndpoint {
   readonly endpoint: ToolEndpoint;
@@ -463,6 +348,7 @@ export async function startConversationEndpoint(
     ...listen,
     ...images,
     ...devices,
+    ...tools.ringTools,
     ...definitionTools,
     remindersList,
     ...worker,

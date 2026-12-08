@@ -1,6 +1,7 @@
 import type { CheckedTables } from '@heynixie/db/migration';
 
-export type NoticeSentence = 'items' | 'nothing' | 'stop';
+// `ring` says that nixie is calling, and only a ring sends it
+export type NoticeSentence = 'items' | 'nothing' | 'stop' | 'ring';
 
 export type NoticeLevel = 'quiet' | 'loud';
 

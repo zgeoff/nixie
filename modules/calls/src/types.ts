@@ -191,6 +191,12 @@ export interface CallsContext {
   // Closes the task of a ring that nobody answered, in the transaction that ends the call, so the
   // task runs no turn.
   readonly closeTask: (tx: Transaction<unknown>, taskID: string) => Promise<void>;
+
+  // the web push that a ring sends, or null when the server sends no web push
+  readonly ringPush: RingPush | null;
+
+  // whether the time falls in the user's quiet hours
+  readonly probeQuietHours: (nowMs: number) => Promise<boolean>;
   readonly runtime: CallRuntime;
 
   // the speech sessions of the calls that run in this process, by call ID
@@ -198,6 +204,17 @@ export interface CallsContext {
 
   // the calls whose speech session is opening in this process, so one connect at a time opens
   readonly openings: Set<string>;
+}
+
+// How a ring reaches the user's devices. The server builds it from the web push that its channels
+// send, so this module names no push service.
+export interface RingPush {
+  // how many devices hold a push subscription, read in the ring's transaction
+  readonly countDevices: (tx: Transaction<unknown>) => Promise<number>;
+
+  // Sends the ring's notice, which links to the answer screen of the call, to every device, and
+  // returns how many push services took it.
+  readonly send: (callID: string) => Promise<number>;
 }
 
 export interface CallRow {
@@ -213,6 +230,7 @@ export interface CallRow {
   readonly minutes: number;
   readonly updated_sequence: number;
   readonly answered_at: number | null;
+  readonly rang_sequence: number | null;
 }
 
 interface DoNotDisturbRow {
@@ -239,4 +257,7 @@ export interface Call {
   readonly endedAtMs: number | null;
   readonly endedBy: CallEndedBy | null;
   readonly minutes: number;
+
+  // the sequence of the `call.rang` record of a call that nixie rang, or null for any other call
+  readonly rangSequence: number | null;
 }

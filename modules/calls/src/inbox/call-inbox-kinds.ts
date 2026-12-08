@@ -7,11 +7,16 @@ import { renderCallNotice } from './render-call-notice';
 import type { CallThreadExtra } from './render-call-thread-line';
 import { renderCallThreadLine } from './render-call-thread-line';
 
-// The inbox records of a call, which the server adds when the voice section is set. The 3 notices go
-// to the conversation. The hand-off, the cut and the closing marker go to the call's own thread, and
+// The inbox records of a call, which the server adds when the voice section is set. The notices go
+// to the conversation, and the ring and the end of a ring also go to a started task that rang. The hand-off, the cut and the closing marker go to the call's own thread, and
 // a cut wakes nothing: the next hand-off reads it.
 export const callInboxKinds: readonly InboxKind[] = [
-  { kind: 'call.started', wakes: () => true, render: renderCallNotice },
+  // A ring wakes no thread while it rings: its answer or its end does. A call the user starts writes
+  // its answer beside its start, so that one wake covers both.
+  { kind: 'call.started', wakes: () => false, render: renderCallNotice },
+
+  // the thread that rang reads its ring with the ring's outcome
+  { kind: 'call.rang', wakes: () => false, render: renderCallNotice },
   { kind: 'call.answered', wakes: () => true, render: renderCallNotice },
   { kind: 'call.ended', wakes: () => true, render: renderCallNotice },
   {

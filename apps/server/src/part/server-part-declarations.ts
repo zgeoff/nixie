@@ -1,6 +1,6 @@
 import type { AnyPartDeclaration } from '../types';
 import { callsPartDeclarations } from './calls-part-declarations';
-import { channelsPartDeclarations } from './channels-part-declarations';
+import { channelsPartDeclarations, pushSendPartDeclarations } from './channels-part-declarations';
 import { devicesPartDeclarations } from './devices-part-declarations';
 import { frontPartDeclarations } from './front-part-declarations';
 import { memoryPartDeclarations } from './memory-part-declarations';
@@ -14,6 +14,7 @@ export const serverPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
 
   // the feature parts that core parts read through uses come before them, because a part reads only
   // the parts that started ahead of it
+  ...pushSendPartDeclarations,
   ...callsPartDeclarations,
   ...devicesPartDeclarations,
   ...toolPartDeclarations,

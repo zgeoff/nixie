@@ -83,6 +83,7 @@ export interface NixieTables {
     readonly minutes: number;
     readonly updated_sequence: number;
     readonly answered_at: number | null;
+    readonly rang_sequence: number | null;
   };
   readonly client_actions: {
     readonly client_action_id: string;
