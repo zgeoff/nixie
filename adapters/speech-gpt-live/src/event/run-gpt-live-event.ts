@@ -112,19 +112,17 @@ function runOutputSlice(options: GPTLiveOptions, session: GPTLiveSession, slice:
 // Ends each line that started before `beforeMs` on the session's timeline with no words yet.
 function endWordlessLines(session: GPTLiveSession, beforeMs: number): void {
   for (const line of session.lines) {
-    if (
-      isAwaitingFirstWords(line) &&
-      !line.isCutting &&
-      line.startMs !== null &&
-      line.startMs < beforeMs
-    ) {
+    if (isAwaitingFirstWords(line) && line.startMs !== null && line.startMs < beforeMs) {
       line.isPlaying = false;
     }
   }
 }
 
+// A line the user cut never waits for words: the speech layer stops it.
 function isAwaitingFirstWords(line: SpokenLine): boolean {
-  return line.isPlaying && line.startMs !== null && line.firstSpokenAtMs === null;
+  return (
+    line.isPlaying && !line.isCutting && line.startMs !== null && line.firstSpokenAtMs === null
+  );
 }
 
 // A line is over once the speech layer has said nothing for a while, unless it waits on its cut or
@@ -132,7 +130,7 @@ function isAwaitingFirstWords(line: SpokenLine): boolean {
 function startOutputQuietTimer(options: GPTLiveOptions, session: GPTLiveSession): void {
   startQuietTimer(options.clock, session.outputQuiet, quietMs, () => {
     for (const line of session.lines) {
-      if (!line.isCutting && !isAwaitingFirstWords(line)) {
+      if (!(line.isCutting && !line.isCut) && !isAwaitingFirstWords(line)) {
         line.isPlaying = false;
       }
     }
@@ -146,8 +144,8 @@ function runDelegation(session: GPTLiveSession, delegationID: string, offsetMs: 
   flushTalkSlices(session);
   flushHeardSlices(session, offsetMs);
 
-  // the user asked for something new, so a line still waiting for its first words never gets them
-  endWordlessLines(session, Number.POSITIVE_INFINITY);
+  // the user asked for something new, so a line from before it with no words yet never gets them
+  endWordlessLines(session, offsetMs);
   raiseAnswersPlayed(session);
 
   const request = joinSlices(session.requestSlices.filter((slice) => slice.startMs <= offsetMs));

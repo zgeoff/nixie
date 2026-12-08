@@ -6,24 +6,35 @@ const shortShare = 3 / 4;
 // the share of a sentence's content words that must be spoken for the sentence to count as said
 const saidShare = 2 / 3;
 
-// Estimates whether the speech layer left part of an answer unsaid. It paraphrases with other words,
-// so a short reply is cut short only when some sentence also lost most of its content words. A reply
-// padded with words of its own can pass as whole, so the estimate errs that way.
+// Estimates whether the speech layer left part of an answer unsaid: a sentence with none of its words
+// spoken, or a short reply with a sentence that lost most of them. It paraphrases with other words, so
+// a padded reply can pass as whole, and the estimate errs that way.
 export function isAnswerCutShort(sentText: string, spokenText: string): boolean {
   const spokenWords = collectWords(spokenText);
+
+  const spoken = new Set(spokenWords.map((word) => word.normal));
+
+  const sentences = sentText
+    .split(/(?<=[.!?])\s+/u)
+    .map((sentence) => {
+      const words = [...new Set(collectSentenceWords(sentence))];
+
+      return {
+        wordCount: words.length,
+        saidCount: words.filter((word) => spoken.has(word)).length,
+      };
+    })
+    .filter((sentence) => sentence.wordCount > 0);
+
+  if (sentences.some((sentence) => sentence.saidCount === 0)) {
+    return true;
+  }
 
   if (spokenWords.length >= collectWords(sentText).length * shortShare) {
     return false;
   }
 
-  const spoken = new Set(spokenWords.map((word) => word.normal));
-
-  return sentText.split(/(?<=[.!?])\s+/u).some((sentence) => {
-    const words = [...new Set(collectSentenceWords(sentence))];
-    const saidCount = words.filter((word) => spoken.has(word)).length;
-
-    return saidCount < words.length * saidShare;
-  });
+  return sentences.some((sentence) => sentence.saidCount < sentence.wordCount * saidShare);
 }
 
 // Words of 4 or more letters that a paraphrase drops or swaps as freely as a short word, so they say

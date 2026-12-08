@@ -63,6 +63,13 @@ test.each([
     expected: true,
   },
   {
+    name: 'only a long last sentence spoken, after a short first sentence',
+    sent: 'You have a dentist at nine. Your sister called about Sunday lunch and asked whether you could bring the apple crumble and the folding chairs from the shed.',
+    spoken:
+      'Your sister called about Sunday lunch and asked whether you could bring the apple crumble and the folding chairs from the shed.',
+    expected: true,
+  },
+  {
     name: 'only the first sentence of the answer spoken',
     sent: 'You have a dentist at nine. Your sister called about Sunday lunch.',
     spoken: "You've got the dentist at nine.",

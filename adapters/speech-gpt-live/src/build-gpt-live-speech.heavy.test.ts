@@ -1139,6 +1139,258 @@ test('it reports how an answer played when the session closes while the answer p
   ]);
 });
 
+test('it raises the speech not yet raised when the sideband ends with no close from the provider', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  ctx.emit({
+    type: 'session.input_transcript.delta',
+    delta: ' Thanks',
+    start_ms: 2000,
+    end_ms: 2300,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'Talk to you soon.',
+    start_ms: 3000,
+    end_ms: 3800,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 2);
+
+  ctx.site.connections[0]?.close();
+
+  await waitForCondition(() => session.events.length === 3);
+
+  expect(session.events).toStrictEqual([
+    { kind: 'heard', text: 'Thanks', startedAtMs: 2000, endedAtMs: 2300 },
+    { kind: 'spoke', text: 'Talk to you soon.', heardChars: 17 },
+    { kind: 'dropped' },
+  ]);
+});
+
+test('it raises the small talk not yet raised when the provider never confirms a close', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'Bye for now.',
+    start_ms: 3000,
+    end_ms: 3600,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 1);
+
+  const closing = ctx.speech.close(session.opened.sessionID);
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.clock.advance(5000);
+
+  await closing;
+  await waitForCondition(() => session.events.length === 1);
+
+  expect(session.events).toStrictEqual([{ kind: 'spoke', text: 'Bye for now.', heardChars: 12 }]);
+});
+
+test('it ends an answer that never got its first words once a later answer speaks', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
+
+  await ctx.speech.answer(
+    session.opened.sessionID,
+    'item_b1',
+    'Your sister called about Sunday lunch.',
+    true,
+  );
+
+  await waitForCondition(() => ctx.clientEvents.length === 2);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_2.0',
+    start_ms: 5600,
+    end_ms: 5800,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'Your sister called about Sunday lunch.',
+    start_ms: 5600,
+    end_ms: 7000,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 1);
+
+  ctx.clock.advance(1000);
+
+  await waitForCondition(() => session.events.length === 2);
+
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: null,
+      isCutOffByLayer: true,
+      isInterruptedByYou: false,
+    },
+    {
+      kind: 'answer_played',
+      handOffID: 'item_b1',
+      firstAudioMs: 0,
+      isCutOffByLayer: false,
+      isInterruptedByYou: false,
+    },
+  ]);
+});
+
+test('it ends an answer that never got its first words once the next delegation comes', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  ctx.emit({ type: 'session.delegation.created', offset_ms: 9000, delegation: { id: 'item_a2' } });
+
+  await waitForCondition(() => session.events.length === 2);
+
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: null,
+      isCutOffByLayer: true,
+      isInterruptedByYou: false,
+    },
+    { kind: 'hand_off', handOffID: 'item_a2', request: '' },
+  ]);
+});
+
+test('it closes after a short wait for an acknowledged answer that never gets its first words', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 1);
+
+  const startedAtMs = ctx.clock.now();
+  const closing = ctx.speech.close(session.opened.sessionID);
+
+  await runClockUntil(ctx.clock, () => ctx.clientEvents.length === 2, { maxMs: 10_000 });
+
+  expect({ event: ctx.clientEvents[1], waitedMs: ctx.clock.now() - startedAtMs }).toStrictEqual({
+    event: { type: 'session.close' },
+    waitedMs: expect.toBeWithin(5000, 5300),
+  });
+
+  ctx.emit({ type: 'session.closed', reason: 'closed' });
+
+  await closing;
+});
+
+test('it ends an answer the user cut at the quiet, even when a later part of it is acknowledged after the cut', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  const sentence = `${'word '.repeat(60).trim()}. `;
+
+  await ctx.speech.answer(session.opened.sessionID, 'item_a1', sentence.repeat(2).trim(), true);
+
+  await waitForCondition(() => ctx.clientEvents.length === 2);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'Word word word',
+    start_ms: 5000,
+    end_ms: 6000,
+  });
+
+  ctx.emit({
+    type: 'session.input_transcript.delta',
+    delta: ' Stop',
+    start_ms: 6200,
+    end_ms: 6400,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 2);
+
+  ctx.clock.advance(500);
+
+  await waitForCondition(() => session.events.some((event) => event.kind === 'cut'));
+
+  const timersBefore = ctx.clock.delays.length;
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.1',
+    start_ms: 7000,
+    end_ms: 7200,
+  });
+
+  // the acknowledgement starts the output's quiet timer again
+  await waitForCondition(() => ctx.clock.delays.length > timersBefore);
+
+  ctx.clock.advance(1000);
+
+  await waitForCondition(() => session.events.some((event) => event.kind === 'answer_played'));
+
+  const closing = ctx.speech.close(session.opened.sessionID);
+
+  await waitForCondition(() => ctx.clientEvents.length === 3);
+
+  ctx.emit({ type: 'session.closed', reason: 'closed' });
+
+  await closing;
+
+  expect(session.events.filter((event) => event.kind !== 'heard')).toStrictEqual([
+    { kind: 'cut', handOffID: 'item_a1', heardChars: 14 },
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 0,
+      isCutOffByLayer: false,
+      isInterruptedByYou: true,
+    },
+  ]);
+});
+
 test('it records no spoke line for the second part of an answer after a gap between the parts', async () => {
   const ctx = await setupTest();
   const session = await ctx.openSession();
