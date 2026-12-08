@@ -135,18 +135,17 @@ reading: their parser refuses the old `jobs` field and `job` context.
 ## Starter rules
 
 The Compose recipe ships a rule file of starter rules in its definitions folder, at
-`rules/starter.yaml`, so a new deployment lets reads, notes and sends within the destination limits
-through, and asks before a permanent delete, an export or a coding session. The server holds no copy
-of them. The folder is the user's definitions repo, which the server mounts read-only and seeds from
+`rules/starter.yaml`, so a new deployment doesn't ask about every call. The server holds no copy of
+them. The folder is the user's definitions repo, which the server mounts read-only and seeds from
 like any other, so the first seed applies every starter rule at once, as
 [decision 0016](../../decisions/0016-trust-the-definitions-repo.md) says for any repo edit. From
 then on a starter rule is an ordinary rule of the user's, unlike the release's fixed rules, which
 the decision point adds to every set.
 
-The Kubernetes reference manifests ship no rule file, and their manifest declares format 2. The seed
-reads the `rules/` folder only from format 3 on, and lists a rule file in a repo of a lower format
-as unapplied. With no rule in force, every call that consent doesn't allow asks, and the server logs
-`policy.no_rules_in_force` at start to say so.
+The Kubernetes reference manifests ship no rule file. When no rule of the user's is in force, the
+server logs `policy.no_rules_in_force` at start, because most calls then ask. The decision point
+still applies the places, consent, the fixed rules and the memory write check to such a call, as
+[the decision point](./decision-point.md) describes.
 
 A deployment may have edited, removed or never had any starter rule, so never rest a feature's
 safety on one. Put a check that must hold into the release, such as an always-ask effect on the
@@ -221,35 +220,34 @@ explains.
 
 ## The places page
 
-The places page, at `/places` in the client, lists the places directory and changes it. The
-directory holds the sites, mail domains, addresses, numbers and handles that nixie deals with, each
-at one level: blocked, known, read or act. [The decision point](./decision-point.md) owns what each
-level lets a call do. The page also shows the address of each live connection at the level self,
-which it reads from the connection. The directory holds no entry for that address, so no change from
-the page touches one.
+The places page in the client lists the places directory and changes it. The directory gives each
+place nixie deals with one level: blocked, known, read or act.
+[The decision point](./decision-point.md) owns what each level lets a call do. The page also shows,
+at the level self, the readable address of each live connection. The directory holds no entry for
+that address, so no change from the page touches one.
 
-The server decides what a change needs from the directory as it stands inside the change's write
-transaction, never from a level the client sent:
+When a request arrives, the server refuses every change while the assistant acts in a browser, or
+did a moment ago, because the request may come from that act. Past that check, the server decides
+what a change needs from the directory as it stands inside the change's write transaction, never
+from a level the client sent:
 
-- An add or a raise to act, an unblock, the removal of a blocked entry, and an add whose key covers
-  subdomains each take a passkey tap, as [approvals](./approvals.md) describes. A block, a lower
-  level and a rename never do.
-- A lower level or a removal that would leave a destination at a higher level through another entry
-  is refused, so a narrowing from the page never widens.
-- Every change is refused while the assistant acts in a browser, or did a moment ago, because a
-  request the page sends then may come from that act. The page still lists the entries.
+- An add or a raise to act, an unblock, the removal of a blocked entry, and an add above blocked
+  whose key covers subdomains each take a passkey tap, as [approvals](./approvals.md) describes. A
+  block, a lower level and a rename never do.
+- A lower level, or the removal of an entry that isn't blocked, is refused when it would leave a
+  destination at a higher level through another entry, so a narrowing from the page never widens.
 
 Each change writes its record and puts a definitions snapshot that holds the new directory in force
 in the same transaction, so a seed that refuses rolls the change back. A tool call decides under the
 snapshot it started with, so a change applies from the next call, never to a call already deciding.
-A queued action is decided again before each attempt, under the snapshot in force then, so blocking
-a place stops a queued send that has not been attempted, and lowering one can make it ask again.
+A queued action can meet a place change before its next attempt, as
+[Attempts](../core/actions.md#attempts) says.
 
-An approval card, a proposal, the host's commands and the seed from the places file in the
-definitions repo write the directory too. The seed owns only the site and mail domain entries that
-it added and nobody changed since, so a page change to such an entry survives the next seed. A
-removal does not survive: when the places file still lists an entry the user removed on the page,
-the next seed adds it back. The export to the repo carries no change from the page.
+Approval cards, proposals, the host's commands and the seed from the repo's places file write the
+directory too. The seed owns only the site and mail domain entries it added that nobody changed
+since, so a page change to such an entry survives the next seed. A page removal doesn't: the next
+seed adds back an entry the places file still lists. The export to the repo carries no change from
+the page.
 
 ## Always allow
 
