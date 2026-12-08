@@ -253,18 +253,17 @@ images and offers none of its tools or pages.
   coding sweep is a coding part, and the spend watcher is a spend part. With coding off, no claim
   pool takes a task that names the coding runner, so such a task stays as it was left until coding
   is on again.
-- List each leak that the code still holds in `apps/server/src/leak/leak-exceptions.ts`, with the
-  work item whose retrofit removes it. Read the file for the retrofits still open. `chex.config.ts`
-  passes its name entries to `chex name-leaks`, and the imports test reads its import entries. Each
-  one fails when an exception matches nothing.
+- `apps/server/src/leak/leak-exceptions.ts` holds the exceptions to these rules, and its `imports`
+  list is empty, because no core module imports a feature module. `chex.config.ts` passes its name
+  entries to `chex name-leaks`, and the imports test reads its import entries. Each one fails when
+  an exception matches nothing. [The ports doc](../ports.md#where-the-code-breaks-a-rule) says which
+  names the file lists.
 - `turbo boundaries` reads no exceptions. It checks each module's tags in its `turbo.json` against
   the root `turbo.json`:
   - A `core` module depends only on `core` modules and libs.
   - A `feature` module depends on `core`, `leaking` and `feature` modules and libs.
-  - A `leaking` module is a core module that reaches a feature module today, directly or through
-    another `leaking` module. turbo checks every dependency down the tree and cannot take a rule for
-    each leak, so the tag sets no allow list. The tag only denies apps, adapters, guests and the
-    other outer packages. When a retrofit removes a module's last leak, tag the module `core` again.
+  - The root `turbo.json` also defines a `leaking` tag, for a core module that reaches a feature
+    module, and no module carries it.
 
 ## Health
 

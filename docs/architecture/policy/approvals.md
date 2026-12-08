@@ -177,12 +177,13 @@ contract names no feature:
 - A `coding` step is a task that binds a coding session, and the coding feature adds it with the
   label `Coding session`. Its `id` is the session's short ID, which the read gives to a session that
   no listing has named yet.
-- A `task` step is any other task. Its `id` is the task ID, which is a short ID for a started task.
+- A `task` step is any other task. Its `id` is the task's short ID.
 
-A step's `name` is its entry in the task directory, or else the name its `task.created` record
-holds, or else its `id`. The host reads only the tasks of the chain for those names. The card lists
-the steps when the chain has more than one or starts at a message, so the user sees when a message
-or outside content set off a chain of tasks before the call.
+The `name` of a `task` or `coding` step is its task's entry in the task directory, or else the name
+its task's `task.created` record holds, or else the task's ID. The host reads only the tasks of the
+chain for those names. The card lists the steps when the chain has more than one or starts at a
+message, so the user sees when a message or outside content set off a chain of tasks before the
+call.
 
 ## The answer
 
