@@ -15,14 +15,14 @@ the rules for ports, providers and adapters, and lists where the code departs fr
 ## When a port fits
 
 - Plug each outside service that the server reaches in as an adapter, behind an interface that a
-  nixie module owns. nixie's core never names an outside service or an optional feature. The rule
-  covers a service that nixie reaches as a client, with an account, a credential or an API of that
-  service. A core module may know how a public web address is shaped, as the web fetch tool's
-  [known sites](connectors/web-fetch.md#known-sites) rules do, because such a rule reads an address
-  that the user or a page gave and needs nothing from the site. Each optional feature is on only
-  when the deployment config switches it on, and the config key of a feature that is off leaves no
-  trace in nixie. A key that picks a test-only provider is allowed under rule 7: the sandbox
-  config's `adapter` key, `imp` or `test`, is one. Read
+  nixie module owns. nixie's core never names an outside service or an optional feature. Apply the
+  rule to a service that nixie reaches as a client, with an account, a credential or an API of that
+  service. A core module may know the shape of a public web address, as the web fetch tool's
+  [known sites](connectors/web-fetch.md#known-sites) rules do, because the address comes from the
+  user or a page and the rule needs nothing from the site. Each optional feature is on only when the
+  deployment config switches it on, and the config key of a feature that is off leaves no trace in
+  nixie. A key that picks a test-only provider is allowed under rule 7: the sandbox config's
+  `adapter` key, `imp` or `test`, is one. Read
   [Feature switches](deployment/server.md#feature-switches) for the switches and the two checks that
   hold the rule.
 - Search has `SearchProvider` and one real provider, so the config has no provider key for search,
