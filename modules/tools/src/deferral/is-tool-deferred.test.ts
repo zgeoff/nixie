@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '../build-tool-registry';
+import { buildMockJsonToolDefinition } from '../test-utils/build-mock-json-tool-definition';
 import { buildMockToolDefinition } from '../test-utils/build-mock-tool-definition';
-import { buildServerToolSource } from '../test-utils/build-server-tool-source';
 import { testToolTextValues } from '../test-utils/test-tool-text-values';
 import { isToolDeferred } from './is-tool-deferred';
 
@@ -29,12 +29,15 @@ test('it defers a name that no registered tool has', () => {
   expect(isToolDeferred('garden.water', registry)).toBe(true);
 });
 
-test('it defers a server tool that shares the name of a loaded tool of its own', () => {
-  const server = buildServerToolSource(['call.hang_up']);
+test('it defers a server tool whose definition says the session loads it', () => {
+  const served = buildToolRegistry(
+    [buildMockJsonToolDefinition({ name: 'call.hang_up', loaded: true })],
+    testToolTextValues,
+  );
 
-  server.expose(['call.hang_up']);
-
-  const registry = buildToolRegistry([], testToolTextValues, [server.source]);
+  const registry = buildToolRegistry([], testToolTextValues, [
+    { toolNames: () => ['call.hang_up'], findTool: served.findTool },
+  ]);
 
   expect(isToolDeferred('call.hang_up', registry)).toBe(true);
 });
