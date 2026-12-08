@@ -97,37 +97,48 @@ Each release job runs only on a push, after every test job passed or was skipped
 ```mermaid
 flowchart LR
   tests[checks, slow tests, images and pack] --> release[release-please]
-  release --> images[release-images]
+  release --> assets[release-assets]
+  assets --> images[release-images]
   images --> publish[publish]
 ```
 
 1. **release-please.** The shared `release` job opens or updates the release pull request, and
    merges it once its checks pass. It reports a release only in a passed run that holds the merge of
-   that pull request, and `release-images` runs only then.
+   that pull request, and `release-assets` and `release-images` run only then.
 2. **`pack`.** `pack` is a test job that runs on every push run, so a packaging failure stops the
    run before `release-please` tags anything. It reads the version in the tested commit's release
    manifest and, in a job with no credentials, packs the
    [Pulumi component](kubernetes.md#the-pulumi-component) and the API contract at that version. It
    writes the backup image's tag and digest into the component as its backup job's default, and
    outputs each tarball's folder, name, version, file and sha256.
-3. **`release-images`.** The job pulls each sandbox image with no credentials, as impd does, and
+3. **`release-assets`.** `model-gateway` builds the gateway binary in a job with no credentials,
+   writes a `SHA256SUMS` that lists it, and outputs the sha256 of `SHA256SUMS`. `release-assets`
+   calls the shared
+   [`release-assets.yml`](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md)
+   workflow, which checks `SHA256SUMS` against that sha256 and the binary against `SHA256SUMS`, then
+   attaches the binary and `SHA256SUMS` to the release and attests the binary. It attaches only when
+   the release's tag points at the run's commit. When a later push's run tagged the release, it
+   warns and attaches nothing, and that release lacks the binary. It never replaces an asset the
+   release holds.
+4. **`release-images`.** The job pulls each sandbox image with no credentials, as impd does, and
    fails while a sandbox package is private. It adds the migration list, the config schema result
    and every image digest to the GitHub release, then gives the version tag to each stored digest:
-   the sandbox images first, then the backup image, web, then nixie. It attaches the model gateway
-   binary that `model-gateway` built, after it checks the binary's sha256. It uploads the committed
+   the sandbox images first, then the backup image, web, then nixie. It uploads the committed
    `config.schema.json` and `definitions-manifest.schema.json`, then builds and uploads
-   `release.json`, replacing the assets of an earlier attempt. `release.json` goes last, so a reader
-   that finds it finds every image under its version tag.
-4. **`publish`.** `publish` calls the shared `npm-publish.yml` workflow on every passed push run. It
+   `release.json`, replacing the assets of an earlier attempt. `release.json` goes last, after
+   `release-assets` and the tag stage, so a reader that finds it finds every image under its version
+   tag and the gateway binary.
+5. **`publish`.** `publish` calls the shared `npm-publish.yml` workflow on every passed push run. It
    runs in the `release` environment, checks each tarball's sha256, and publishes the tarballs to
    npm with provenance. It installs nothing, and skips a version that npm holds already.
 
 The nixie image needs the sandbox digests, so the sandbox images go first. A failed nixie build
 stops the run before the release jobs start, so no release tags a web image that calls an API no
-tagged image serves. The tag stage comes after the notes and every image exist, and before the
-assets and the npm packages, because Renovate and every other reader find a release by its tag. A
-failure after the release is tagged leaves untagged digests that nothing pins, and re-running the
-failed jobs of that run resumes from the job that failed with the digests the `images` job recorded.
+tagged image serves. The tag stage comes after the notes, every image and the gateway binary exist,
+and before `release.json` and the npm packages, because Renovate and every other reader find a
+release by its tag. A failure after the release is tagged leaves untagged digests that nothing pins,
+and re-running the failed jobs of that run resumes from the job that failed with the digests the
+`images` job recorded.
 
 The tag stage copies each digest's manifest to the tag byte for byte, so the tag names the digest
 the build pushed. It refuses before it tags anything when a repository already gives the version to
@@ -135,10 +146,10 @@ another digest, because a deployment may pin that tag. A tag already on its own 
 is, so a re-run finishes a partly tagged release.
 
 The release jobs share one concurrency group that keeps every waiting job, so two runs never release
-at once. The `release`, `release-images` and `publish` jobs run in the `release` environment, which
-only `main` may deploy to. The shared release-please job in zgeoff/tools tags a merge commit of the
-release pull request only when that commit is the run's commit or an ancestor of it, so a tag never
-names a commit newer than the one the run tested.
+at once. The `release`, `release-assets`, `release-images` and `publish` jobs run in the `release`
+environment, which only `main` may deploy to. The shared release-please job in zgeoff/tools tags a
+merge commit of the release pull request only when that commit is the run's commit or an ancestor of
+it, so a tag never names a commit newer than the one the run tested.
 
 The sandbox manifest maps each image key to its image by digest, and no commit holds it. A committed
 manifest would need a second commit after the images exist, so the nixie image would come from a
@@ -182,7 +193,8 @@ A deployment of the server images reads two assets of the GitHub release and tak
 nixie: no copy of a file from the repo, and no parse of the release notes. Each release publishes
 both, and their shape is a contract that changes only in step with the readers. A host that runs the
 model gateway outside a container reads one more asset, `model-gateway-linux-x64`, the gateway's
-binary, which the host pins by its sha256.
+binary, which the host pins by its sha256. The release also holds `SHA256SUMS`, which lists that
+sha256, and a provenance attestation for the binary.
 
 - **`release.json`** holds the version, its tag and its commit; the server, web and backup images
   and the sandbox images, each by version tag and digest; the migrations the release adds since the
