@@ -6,8 +6,9 @@ The call screen, `/call`, starts a call in the browser. The browser asks for the
 the call and connects it to the speech layer over WebRTC. The screen shows the connection state, the
 length of the call, a mute button and a hang up button. It also holds the do-not-disturb switch,
 whose setting the server keeps. A ring from nixie opens the answer screen at `/call?ring=<callID>`.
-When the browser started the call, the card of a proposal that the call's turn makes shows on the
-call screen. A hang up ends the call with `endedBy: 'you'`.
+When the browser started the call, the screen shows the call's captions, what the user said and what
+the speech layer said in its own words, and the card of a proposal that the call's turn makes. A
+hang up ends the call with `endedBy: 'you'`.
 
 Run this journey on `local` only, on an `up` of its own:
 
@@ -67,13 +68,15 @@ Before you start:
    bun verify action call-step --step read --expect-data '{"callID":null,"speech":[{"method":"open","text":null}]}'
    ```
 
-5. Have the speech layer hand off a request whose reply proposes a memory item, then look at the
-   call screen. The `propose` step returns once the speech layer has the turn's answer, which is the
-   fixed line for a turn that ended on an open proposal.
+5. Have the user ask to remember something and the speech layer say a line of its own, then hand off
+   the request, whose reply proposes a memory item. Look at the call screen. The `propose` step
+   returns once the speech layer has the turn's answer, which is the fixed line for a turn that
+   ended on an open proposal. The captions show both speakers' lines.
 
    ```bash
    bun verify action call-step --step propose --expect-data "{\"speech\":[{\"method\":\"open\",\"text\":null},{\"method\":\"answer\",\"text\":\"That needs your approval. I've put it on your screen.\"}]}"
-   bun verify browser snapshot --until-text 'Proposals from this call' --until-text 'The user keeps bees on the allotment.'
+   bun verify browser snapshot --until-text 'region "Captions"' --until-text 'Remember my bees' --until-text 'Sure, one moment.' --until-text 'Proposals from this call' --until-text 'The user keeps bees on the allotment.'
+   bun verify judge 'The region "Captions" lists "You: Remember my bees", then "nixie: Sure, one moment.".'
    bun verify judge 'The region "Proposals from this call" holds the card of "The user keeps bees on the allotment.".'
    ```
 
@@ -121,8 +124,9 @@ Before you start:
 
 - After step 2, do not disturb is off, and the log holds 2 `call.do_not_disturb_set` records.
 - After step 3, the call is connected, and the speech layer holds one open session.
-- After step 5, the call's thread holds the proposal, its card shows on the call screen, and the
-  speech layer holds one `answer` call with the `needs_approval` line.
+- After step 5, the call screen captions the user's line and the speech layer's line, the call's
+  thread holds the proposal, its card shows on the call screen, and the speech layer holds one
+  `answer` call with the `needs_approval` line.
 - After step 6, the call is still live, and the call bar shows on the other page.
 - After step 7, the call has ended with `endedBy: 'you'`, and the screen offers a new call.
 - After step 8, one `call.rang` record names 1 device, the push held no reason, the answered ring is
