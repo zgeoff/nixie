@@ -186,10 +186,11 @@ A task run of a definition keeps the connections its definition names for its li
   `task.yaml` may carry the same map under `connections`.
 - A Google tool resolves its call against the pinned connections only. A call whose `connection`
   argument falls outside the pins fails with `NOT_PINNED` and lists the connections the task may
-  use. With no argument, the tool picks among the pinned connections that are live.
+  use.
 - When the pins of a tool leave one live connection, the tool list drops the `connection` argument
-  from that tool's schema. When they leave two or more, the schema lists each as one allowed value
-  described by its label and account, and requires the argument.
+  from that tool's schema, and the tool uses that connection. When they leave two or more, the
+  schema lists each as one allowed value described by its label and account, and requires the
+  argument.
 - A tool whose pins all name forgotten connections is not listed, and a call to it fails.
 - A worker run takes the pins of the run that started it, for the tools it holds, matched by the
   tool's registered name or the name the model sees. A task that a pinned run starts with
@@ -223,10 +224,11 @@ or `disconnected`, and never one that is `forgotten`. A connection is `forgotten
 its Forget begins, so a Forget that waits on its revocation never lists the connection. A
 connection's line holds its connector, label, account, status, reason, the time the status began,
 its last success, the removed tools and where to reconnect, which is Settings → Connections. The
-removed tools are the tools whose calls the status stops: a `needs_consent` connection stops every
-tool of its connector whose scopes it holds, a `disconnected` one stops every tool of its connector,
-and a `failing` or `expiring` one stops none. The line names up to 5 by name and counts the rest.
-Under the list, the message adds a rule for when to raise each kind of line.
+removed tools are the tools whose calls the status refuses outright: a `needs_consent` connection
+refuses every tool of its connector whose scopes it holds, a `disconnected` one refuses every tool
+of its connector, and a `failing` or `expiring` one refuses none, though a call through a `failing`
+connection can still fail on its token. The line names up to 5 by name and counts the rest. Under
+the list, the message adds a rule for when to raise each kind of line.
 
 - The entry renders nothing, and the session opens with no connections line, while every connection
   and the model credential work.
@@ -251,8 +253,8 @@ Under the list, the message adds a rule for when to raise each kind of line.
 
 A change into or out of `needs_consent`, `failing` or `expiring` reaches the model through the first
 message and the events block, and leaves the system prompt and the tool list as they were, so the
-cached prefix of the session holds. The status stops calls, and the tool list keeps listing the
-tools. A Forget removes the connection's tools at the next turn, as
+cached prefix of the session holds. A `needs_consent` status refuses calls, and the tool list keeps
+listing the tools. A Forget removes the connection's tools at the next turn, as
 [Tasks in flight](#tasks-in-flight) says.
 
 ## Status events
