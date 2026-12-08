@@ -3,24 +3,25 @@
 A nixie deployment is one server process on one host, and that process owns one data directory.
 While the server runs, it is the only writer of the SQLite database in that directory, and the rest
 of deployment follows from that: nixie runs as one replica, an upgrade stops the old process before
-it starts the new one, and every other long-running container holds no database and reaches nixie
-over HTTP or through one shared folder. The process reads its configuration, its secrets and its
-definitions source location once, at start, so a change to any of them takes a restart. nixie ships
-3 ways to run it, which share the image and differ in what starts around it: a Compose recipe,
-reference Kubernetes manifests, and a Pulumi component for Kubernetes.
+it starts the new one, a writer lock refuses a second process that starts early, and every other
+long-running container reaches nixie over HTTP or through one shared folder and never opens the live
+database. The process reads its configuration, its secrets and its definitions source location once,
+at start, so a change to any of them takes a restart. nixie ships 3 ways to run it, which by default
+run the same image and differ in what starts around it: a Compose recipe, reference Kubernetes
+manifests, and a Pulumi component for Kubernetes.
 
 ```mermaid
 flowchart LR
   browser[Browser] --> proxy[Proxy or ingress]
-  proxy -->|/rpc, and /health in Compose| nixie[nixie server]
+  proxy -->|/rpc, and /health/* in Compose| nixie[nixie server]
   proxy -->|every other path| web[Web client]
   web -->|API| nixie
   nixie --> data[(Data directory)]
-  backup[Backup job] -->|staging folder| data
+  backup[Backup job] -->|staging folder, by default| data
   gitsync[git-sync] -.->|Pulumi only| defs[Definitions checkout]
   defs --> nixie
   nixie -->|imp.url| impd[impd on the host]
-  nixie -.->|spendStop, when set| gateway[Model gateway on the host]
+  nixie -.->|spendStop, when set| gateway[Model gateway]
 ```
 
 The data directory is the one persistent writable folder of nixie's container, `/data` by default,
@@ -54,7 +55,8 @@ period and kills nixie mid-step.
 Most other commands, such as `enrol-code` or the memory commands, reach the running server through
 the control socket under `run/`, which they find through the config's data directory. Their
 container therefore mounts the same data volume and the same config as nixie, as the Compose
-recipe's `enrol` service does. `health` calls the HTTP port instead.
+recipe's `enrol` service does. `health` calls the HTTP port instead, and `check-encoder` and
+`sandbox-manifest` work with no server running.
 
 ## The deployment config
 
@@ -64,7 +66,7 @@ another section needs, such as the `imp` section when the imp sandbox adapter is
 A key the release does not know is the exception. When the config fails on unknown keys alone, the
 server strips each one, logs it as `config.unknown_key` at warn, and starts. A newer release's key
 therefore never stops an older release from starting after a rollback, but a misspelled key is
-dropped with only a warning.
+dropped with at most a warning, and with none when the log level is `error`.
 
 The config holds no secret. A credential or a secret setting is a reference that
 [credentials](../connectors/credentials.md) resolves, into the sops-encrypted secrets file or the
@@ -92,12 +94,10 @@ descriptor on `nixie.db` drops every POSIX lock the process holds on that file, 
 second server or a restore on the same directory fails with "writer lock held by another process".
 That lock is the last guard behind the single replica: keep both.
 
-The container that runs the default backup mounts only the `backup/` staging folder, so it never
-sees the live databases or nixie's secrets file, and nixie never holds the backup passwords. Two
-Pulumi containers mount the whole claim: the backup pod's init container, which holds no credentials
-and makes the staging folder, and the backup container of a custom backup script. Docker creates a
-named volume owned by root, so the Compose recipe's `setup` service gives the volume to nixie's
-user, UID 10001, and makes the staging folder before nixie starts.
+The default backup never sees the live databases or nixie's secrets file, and nixie never holds the
+backup passwords; [backups](backups.md) owns which folder each backup container mounts. Docker
+creates a named volume owned by root, so the Compose recipe's `setup` service gives the volume to
+nixie's user, UID 10001, and makes the staging folder before nixie starts.
 
 ## The three recipes
 
@@ -127,8 +127,9 @@ pulled the sandbox images and booted the conversation imp.
 The front serves nixie's API and the web client from one origin, so the browser's session cookie
 reaches both. HTTPS ends in front of the Compose proxy, and the proxy keeps the forwarded protocol
 and host from a proxy on a private address, because nixie builds the URLs of a device page's images
-from them. The proxy's log drops the bearer ticket from each request address it writes, because
-Caddy writes the address into its error log even with no access log.
+from them. The proxy's log drops a bearer ticket from a device page's image path and from a `ticket`
+query parameter in each request address it writes, because Caddy writes the address into its error
+log even with no access log. Add a pattern to that filter when a ticket moves anywhere else.
 
 Pulumi's backup CronJob mounts nixie's `ReadWriteOnce` claim, so a pod affinity holds it to nixie's
 node, the one node that can mount that claim.
@@ -147,10 +148,9 @@ itself. Each recipe fills the folder differently:
   swaps the `current` link to each new commit in one rename. The component passes the config through
   unread, so set `definitions.source.path` to `/etc/nixie/definitions/current` yourself.
 
-nixie records the commit of the definitions it seeded only from a checkout like git-sync's: a git
-worktree whose `.git` is a `gitdir:` file and whose `HEAD` holds a bare commit SHA. From any other
-folder, a plain clone or a branch checkout included, the snapshot's content hash stands in for the
-commit.
+nixie records the commit of the definitions it seeded only from a checkout like git-sync's, which
+[definitions](../core/definitions.md) describes, so from a plain clone the snapshot's content hash
+stands in for the commit.
 
 A seed refusal turns the definitions readiness check unready, and that check fails readiness
 outright. A seed is refused when the folder breaks a rule, and when the folder is missing, as
@@ -172,22 +172,25 @@ check that outlasts its timeout counts as unready:
 
 The endpoint returns 200 while a dependency fails, because the container runtime takes a 503
 endpoint out of routing and nixie is its only endpoint. Keep a new check that depends on an outside
-system in the dependency group, or an outage of that system takes nixie's API down with it.
+system in the dependency group, or an outage of that system takes nixie's API down with it. The imp
+host and disk checks read the result of their last refresh, so an impd that stops answering shows in
+the report only at the next refresh.
 
 The definitions check starts unready at every start. On an empty database the start seeds before it
 registers the sandbox images, and with definitions already in force it seeds again only after the
-conversation imp starts. Readiness therefore returns 503 after a restart until impd responds, even
-though the conversation imp is a dependency check once nixie runs. That dependency check also stays
-unready until the runners start.
+conversation imp starts, which waits for impd unless no model key is stored yet. Readiness therefore
+returns 503 after a restart until impd responds in that case, even though the conversation imp is a
+dependency check once nixie runs. That dependency check also stays unready until the runners start.
 
-The backups check turns unready before the backup schedule starts, and when no backup set has
-published within twice `backup.interval_minutes` of the later of the schedule's start and the last
-upload, unless the config sets `backup.enabled: false`. The reference manifests run no backup job
-and leave backups on, so they report `degraded` once twice the interval has passed after start.
+The backups check turns unready before the backup schedule starts, and once more than twice
+`backup.interval_minutes` has passed since the later of the schedule's start and the last upload,
+unless the config sets `backup.enabled: false`. The reference manifests run no backup job and leave
+backups on, so they report `degraded` once twice the interval has passed after start.
 
 The `nixie health` command, which the image's `HEALTHCHECK` runs, exits 0 only on `ready`, and exits
-1 on `degraded`. Compose therefore marks a degraded nixie unhealthy, holds the web client back on
-`up`, and fails `docker compose up --wait`, while a Kubernetes probe keeps routing to it.
+1 on `degraded`. Compose therefore marks a degraded nixie unhealthy. A nixie still degraded when
+`up` waits on it holds the web client back and fails `docker compose up --wait`, and one that
+degrades later leaves the running web client in place. A Kubernetes probe keeps routing to it.
 
 During a reset, nixie refuses each new `/rpc` call with 503, lets the calls already admitted finish,
 and lets health requests through, so nixie's own probes still read its report. The web client's
@@ -206,10 +209,11 @@ An error that escapes a claim loop stops its pool and fails the server, which ex
 so a pool never runs on silently with fewer loops.
 
 On a stop, each pool stops claiming and waits, up to a fixed grace, for its steps in flight to
-commit, and then the stop goes on to the parts after the pools. Set a container's stop grace period
-past the pools' grace, with room for the parts that stop after them, as each recipe does. A shorter
-grace kills steps in flight, and the next start's restart sweep recovers them, as
-[tasks](../core/tasks.md#leases-and-generations) explains.
+commit, and then the stop goes on to the parts after the pools. A claim that completes after the
+stop begins starts no step. Set a container's stop grace period past the pools' grace, with room for
+the parts that stop after them, as each recipe does. A shorter grace kills steps in flight, and the
+next start's restart sweep recovers them, as [tasks](../core/tasks.md#leases-and-generations)
+explains.
 
 ## impd and the model gateway
 
@@ -223,4 +227,5 @@ The model gateway is a separate program, which [releases](releases.md) ships, an
 recipes starts it. nixie uses the gateway only when the config has a `spendStop` section. With
 `spendStop` set, the start checks the gateway after it claims the writer and before any work starts.
 A refusal from the gateway stops the start. When the gateway gives no answer, the start goes on, and
-the spend watcher stops nixie until the gateway answers.
+once the gateway stays silent past a limit, the spend watcher sets the spending stop while the
+server stays up, as [the model gateway](../policy/model-gateway.md) explains.
