@@ -38,7 +38,7 @@ bun verify browser goto /
 bun verify browser click --role link --name 'Device view'
 ```
 
-For an enrolled device, start a new run, and enrol from the device page before any sign-in:
+For an enrolled device, run `up --restart`, and enrol from the device page before any sign-in:
 
 ```wringer
 bun verify browser goto /device
@@ -51,5 +51,5 @@ bun verify browser click --role button --name 'Switch on screen'
 - `show-on-device` sends the user's message and queues the turn. Pass `--device` to aim at a device
   other than the first one enrolled with a code.
 - The harness's own session is a client device, `laptop`, that comes first in the list.
-- Enrolling a device replaces the browser's session. Start a new run before any check that needs the
-  signed-in browser.
+- Enrolling a device replaces the browser's session. Run `up --restart` before any check that needs
+  the signed-in browser.

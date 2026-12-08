@@ -72,7 +72,7 @@ bun verify model received --text 'Your sign-in code'
   connection, so the first poll sets its cursor, and again after each delivery.
 - A sent reply sets a wake rule on its own thread, so `wake_rules` holds a row with a `thread` match
   beside the one you set.
-- `gmail sent` lists every mail since the run started, and checks `--to`, `--subject`, `--text` and
+- `gmail sent` lists every mail since the app started, and checks `--to`, `--subject`, `--text` and
   `--html` against the last one. Pass `--count` from a read taken before the message, so a mail sent
   before the approval, or no new mail, fails the check.
 - Queue a reply before each approval: the approval starts a turn, which takes the next queued reply.

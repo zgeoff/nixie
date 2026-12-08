@@ -49,6 +49,6 @@ write came, with the emails and the guest.
 ## Gotchas
 
 - The card shows the time in the deployment's time zone, which the test build sets to Sydney.
-- `calendar written` lists every write since the run started, and checks `--send-updates` and
+- `calendar written` lists every write since the app started, and checks `--send-updates` and
   `--guest` against the last one. Pass `--count` from a read taken before the message, so a write
   that came before the approval, or no write at all, fails the check.

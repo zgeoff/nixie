@@ -26,9 +26,9 @@ declared. A region call that needs the user's answer waits on a card.
 
 ## How to drive it
 
-Start a new run, enrol the browser as `hall display` and switch its screen on, as the `devices` map
-says. `action layout-on-device` sends the user's message and queues the model's turn for each step;
-its `--help` lists the steps. Lay the screen out and read the regions:
+Run `up --restart`, enrol the browser as `hall display` and switch its screen on, as the `devices`
+map says. `action layout-on-device` sends the user's message and queues the model's turn for each
+step; its `--help` lists the steps. Lay the screen out and read the regions:
 
 ```wringer
 bun verify action layout-on-device --step set --text 'The screen is laid out.'
@@ -53,8 +53,9 @@ The browser shows the device: read it with `browser snapshot` after each step.
 ## Gotchas
 
 - Each step acts on the first device enrolled with a code, and expects the layout the step before
-  left. Drive them in one run, in this order: `set`, `update`, `save`, `change`, `restore`,
-  `preview`, `page`, `message`, `install`, `approve-install`, `package` and `approve`.
+  left. The steps depend on each other in the order `set`, `update`, `save`, `change`, `restore`,
+  `preview`, `page`, `message`, `install`, `approve-install`, `package`, `approve`. Run
+  `up --restart` to begin again at `set`.
 - The `set` step's first region lasts 1 minute. Move the clock with
   `action advance-clock --minutes 2` to see it go.
 - The approve steps answer as the user would, because the approvals page refuses a device session.

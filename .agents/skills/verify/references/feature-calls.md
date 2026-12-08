@@ -32,9 +32,9 @@ line. When the call ends, a last turn writes a summary, and nixie reports it to 
 
 ## How to drive it
 
-Start the run with `NIXIE_VERIFY_CALLS=1`, which turns calls on with a fake speech layer and gives
-each page a silent microphone. `action call-step` plays the speech provider; its `--help` lists the
-steps. For a call the browser starts, queue its replies first, then start it on the page:
+Run `up --restart` with `NIXIE_VERIFY_CALLS=1`, which turns calls on with a fake speech layer and
+gives each page a silent microphone. `action call-step` plays the speech provider; its `--help`
+lists the steps. For a call the browser starts, queue its replies first, then start it on the page:
 
 ```wringer
 bun verify action call-step --step prepare
@@ -72,11 +72,11 @@ For a hand-off with a holding line, play a call that the speech layer starts: `c
 
 ## Gotchas
 
-- The browser call's steps act on the first call of the run. Drive a browser call before any
-  `--step start`, or start a new run.
+- The browser call's steps act on the first call since `up`. Drive a browser call before any
+  `--step start`, or run `up --restart`.
 - `--step prepare` queues replies for the conversation's turns alone. Queue the closing turn's reply
   with `action script-reply` before you press "Hang up", or the closing turn waits for one.
-- Replies stay queued after a browser call, and a later turn takes what is left. Start a new run
+- Replies stay queued after a browser call, and a later turn takes what is left. Run `up --restart`
   before a check that queues replies.
 - `data.speech` lists every utterance of the call so far, not only the step's own.
 - The speech of the `show` step can take a few seconds: read it with `--step read` before you judge

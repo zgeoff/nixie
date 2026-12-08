@@ -76,8 +76,8 @@ Other kinds of `use-computer` cover the rest: `browser-two-tabs`, `browser-navig
 
 ## Gotchas
 
-- Only the first computer call after `up` finds the disk new. Start a new run with `up --restart`
-  when your check needs `isDiskNew: true`.
+- Only the first computer call after `up` finds the disk new. Run `up --restart` when your check
+  needs `isDiskNew: true`.
 - A click lands on the tab that an earlier `--kind browser` left open. With no tab, the card names
   no host. Open a page before you click.
 - The test build runs the shell as a plain process and the browser headless, with no network limits,

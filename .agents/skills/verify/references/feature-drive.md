@@ -32,4 +32,4 @@ bun verify drive files --name 'Packing list' --text 'Passport and charger.'
 
 ## Gotchas
 
-- `drive files` lists every file the fake holds, "Trip plan" included.
+- `drive files` lists every file the fake holds, "Trip plan" included, so match a file by its name.

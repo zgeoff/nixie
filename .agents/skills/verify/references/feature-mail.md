@@ -23,7 +23,7 @@ number in place of its address.
 
 ## How to drive it
 
-Start the run with `NIXIE_VERIFY_MAIL=1`, which gives the assistant a mailbox on a mail host in
+Run `up --restart` with `NIXIE_VERIFY_MAIL=1`, which gives the assistant a mailbox on a mail host in
 memory. Queue a reply that sets the rule, send a message as the `chat` map says, and read the rule:
 
 ```wringer
@@ -51,6 +51,6 @@ bun verify db query "select number, url from web_fetch_links"
 
 - The host reads the mailbox on a poll, so a stored mail can take a few seconds. Read
   `mail_messages` again before you judge it.
-- The wake counts and the link numbers start from an empty mailbox. A second mail check in the same
-  run sees the first one's mail and links.
+- The wake counts and the link numbers start from an empty mailbox. A second mail check since `up`
+  sees the first one's mail and links.
 - The mailbox and the `deliver-mail` action need the test build, so mail runs on `local` only.

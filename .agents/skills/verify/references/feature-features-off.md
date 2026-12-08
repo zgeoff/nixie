@@ -27,8 +27,8 @@ page shows a page that says the feature is off.
 A plain `up` leaves out the sections of calls, spending, mail, coding, the vault and the wallet,
 because only their `NIXIE_VERIFY_*` variable adds them. The other features are on by default, and
 each has a `NIXIE_VERIFY_NO_*` variable that turns it off: `NO_COMPUTER`, `NO_DEVICES`, `NO_MCP`,
-`NO_IMAGES`, `NO_SEARCH` and `NO_GOOGLE`. They combine on one `up`. Start a run with all of them,
-sign in, and read the navigation and each page:
+`NO_IMAGES`, `NO_SEARCH` and `NO_GOOGLE`. They combine on one `up`. Run `up --restart` with all of
+them, sign in, and read the navigation and each page:
 
 ```wringer
 bun verify sign-in
@@ -49,5 +49,5 @@ bun verify db query "select json_extract(payload, '$.given.tools') as tools from
 ## Gotchas
 
 - `bun verify` can't read what `nixie.read` reports: say so in `--not-reached` of `done`.
-- Start the next run without the `NO_*` variables, because each one stays until the next
-  `up --restart`.
+- Run `up --restart` without the `NO_*` variables before the next check, because each one stays
+  until then.

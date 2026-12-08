@@ -58,5 +58,5 @@ waiting on the approvals page. Read `select state from memory_items` before and 
   give. Say in `--not-reached` of `done` that you started the mandate with
   `action approve-held-mandate`.
 - The test build's clock starts in 1970, so the mandate ends in 1970 on `local`.
-- Earlier checks in the same run may leave memory items. Compare the rows before and after, never
-  the count alone.
+- Earlier checks since `up` may leave memory items. Compare the rows before and after, never the
+  count alone.

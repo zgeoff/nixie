@@ -28,9 +28,9 @@ state on the tasks page as it changes. A stop of the task also stops its session
 
 ## How to drive it
 
-Start the run with `NIXIE_VERIFY_CODING=1`, which runs the coding gateway as a double. Queue a reply
-that starts a coding task, send a message as the `chat` map says, and queue the reply for the turn
-that the approval starts:
+Run `up --restart` with `NIXIE_VERIFY_CODING=1`, which runs the coding gateway as a double. Queue a
+reply that starts a coding task, send a message as the `chat` map says, and queue the reply for the
+turn that the approval starts:
 
 ```wringer
 bun verify action script-reply --text 'I asked to start the session.' --coding-task '{"name":"Login fix","brief":"Fix the login test.","repo":{"url":"https://example.net/acme/app.git","ref":"main"}}'
@@ -62,6 +62,6 @@ and read `unbound_at` again.
 - The conversation also has a "Stop" button. Click the one inside the group "Controls for <name>",
   by its ref.
 - Queue the reply for the turn after the approval before you approve, or that turn waits for one.
-- A second coding check in the same run sees 2 calls of `coding.start` and 2 sessions. Start a new
-  run, or compare before and after.
+- A second coding check since `up` sees 2 calls of `coding.start` and 2 sessions. Run
+  `up --restart`, or compare before and after.
 - The gateway double reads the session's state every second or two, so give a snapshot 10 s.

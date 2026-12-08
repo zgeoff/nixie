@@ -62,7 +62,7 @@ bun verify db query "select kind from records where kind in ('proposals.settled'
   queued reply waits for one.
 - The `proposals` table also holds memory proposals and rule changes: read the rows whose `family`
   is `action`.
-- `proposals --waiting pending` passes only when one call of the tool waits. Earlier checks in the
-  same run may leave calls; start a new run with `up --restart` when you need a clean count.
+- `proposals --waiting pending` passes only when one call of the tool waits. Earlier checks since
+  the last `up` may leave calls; run `up --restart` when you need a clean count.
 - A proposal lapses in less than a minute on `local`, so answer it soon after the turn.
 - The `proposals` command reads a list that only the test build serves, so it runs on `local` only.

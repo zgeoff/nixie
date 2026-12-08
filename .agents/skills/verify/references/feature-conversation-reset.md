@@ -41,8 +41,7 @@ bun verify browser snapshot --until-text 'note "reset"' --until-no-text 'Loading
 
 ## Gotchas
 
-- The reset restarts the server and empties the conversation, so drive it after the other checks of
-  the run.
+- The reset restarts the server and empties the conversation, so drive it last.
 - The page can load before the restart finishes and show no conversation yet. Reload it after a few
   seconds.
 - `erasure.finished` also comes from forgets of other things, such as an image. Filter on
