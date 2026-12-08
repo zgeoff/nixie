@@ -20,7 +20,8 @@ export interface ScriptedRequest {
 export interface ScriptedModel {
   url: string;
   readonly requests: ScriptedRequest[];
-  // where the first answer's stream stalls, and how many more times
+  // where the first answer's stream stalls, and how many more times: 'before-partial' stalls once
+  // the third text delta is sent, 'after-partial' once the seventh is
   stall: Stall;
   stallsLeft: number;
   // how many more requests get an overload answer in place of a stream
@@ -113,7 +114,7 @@ export function startScriptedModel(): ScriptedModel {
             record.paidOutput += 1;
           }
 
-          if ((stall === 'before-partial' && index === 0) || (stall === 'after-partial' && index === 8)) {
+          if ((stall === 'before-partial' && index === 4) || (stall === 'after-partial' && index === 8)) {
             publishEvent(`stalled ${stall}`);
             await new Promise(() => undefined);
           }

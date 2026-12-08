@@ -54,7 +54,8 @@ export function describeEntries(folder: string): string {
   return readEntries(folder).map(describeEntry).join(' ');
 }
 
-// Whether the library's file holds a partial answer: a document change with the answer's opening words.
+// Whether the library's file holds a partial answer: a revision of the live document whose content
+// has the answer's first words.
 export function hasStoredPartial(folder: string): boolean {
   if (!existsSync(join(folder, 'pi.db'))) {
     return false;
@@ -63,13 +64,9 @@ export function hasStoredPartial(folder: string): boolean {
   const db = new Database(join(folder, 'pi.db'), { readonly: true });
 
   try {
-    const row = db
-      .query<{ n: number }, []>("SELECT count(*) AS n FROM document_revisions WHERE content LIKE '%I will look%'")
-      .get();
+    const rows = db.query<{ content: string }, []>('SELECT content FROM document_revisions').all();
 
-    return (row?.n ?? 0) > 0;
-  } catch {
-    return false;
+    return rows.some((row) => row.content.includes('I will'));
   } finally {
     db.close();
   }

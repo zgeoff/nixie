@@ -1,9 +1,10 @@
 # Spike: pi-durable with a file of its own, copied into the event log
 
 This spike runs `@earendil-works/pi-durable` in a guest process, with the library's store in a
-SQLite file of its own on the host, and copies each entry into nixie's event log as a record. Read
-its answers to judge that design against the others in
-[GEO-2967](https://linear.app/zgeoff/issue/GEO-2967).
+SQLite file of its own on the host, and copies each entry into nixie's event log as a record. The
+[thin-loop spike](../thin-loop-on-the-log/README.md) runs the same kill points on the other design,
+the [study](https://github.com/zgeoff/nixie/pull/1864) sets out both, and
+[GEO-2967](https://linear.app/zgeoff/issue/GEO-2967) holds this one's open questions.
 
 ## Question
 
@@ -18,9 +19,11 @@ new guest process read the prompt cache, and does a ChatGPT plan login work thro
   twice at every point. A kill in a model stream repeated 1 request, and up to 22 of 61 paid output
   tokens were recorded nowhere. 4 kills in a row at one point failed the turn, because each kill
   uses one of the 4 attempts of the default retry setting.
-- A tool that declares `replay: 'safe'` ran twice after a kill. An unsafe tool never ran twice, and
-  the model read an error for one that had finished. 40 of the 97 nixie tool files that a scan could
-  sort would be unsafe by their declared effects.
+- A tool that declares `replay: 'safe'` ran twice after a kill. At the 11 kill points an unsafe tool
+  never ran twice, and the model read an error for one that had finished. Of the 97 nixie tool files
+  a scan could sort, 40 would be unsafe, and the 24 queued ones are safe only when
+  [the action queue](../../docs/architecture/core/actions.md) matches the rerun to the earlier
+  action.
 - The library does not stop a stale guest: one that outlived its takeover wrote a second answer and
   ran the note tool again. A host that answers only the newest connection stopped it.
 - The second file needs care. Erasing a log record left the text in the library's file until a hand
@@ -40,11 +43,11 @@ The [results](results.md) hold every table, and
 ## Run it
 
 Run `bun install` at the repo root first, because the host imports nixie's writer by path. Then run
-from this directory. The first 4 commands call no model.
+from this directory. None of these 5 commands calls a model.
 
 ```bash
 bun install
-ANTHROPIC_API_KEY=scripted-placeholder bun run.ts
+bun run.ts
 ANTHROPIC_API_KEY=scripted-placeholder bun --define NIXIE_TEST_BUILD=false probe-pair.ts stale erase backup upgrade
 bun probe-library.ts owners crash interrupt compaction
 bun map-replay.ts

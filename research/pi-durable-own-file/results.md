@@ -27,48 +27,88 @@ declare `replay: 'unsafe'`.
 
 ## Kill points
 
-Every row is `[measured]` against the scripted model, which charges 100 input tokens for each
-request and 1 output token for each text or argument piece it sends. A row named `K3-G` is a kill of
-the guest at K3, and `K3-H` is a kill of the host with its guest. The 2 rows of each point came out
-equal. In "request kind", `F` is a full request and `C` is a continuation of the provider's message
-thread, which sends only the new message. "Client saw" is the partial answer that a client watching
-the conversation held at the kill. "Log holds" lists the entries that the event log holds at the
-end, and every row ended with 0 entries missing from the log and 0 that differ. `answer(toolUse)` is
-an answer that calls tools, and `result(b error)` is an error result for `lookup_b`.
+Each row killed the guest (G) or the host (H) with `SIGKILL` at the point its name gives, once
+except in K11. A kill of the host takes its guest with it. `K0` is the turn with no kill. Every row
+is `[measured]` against the scripted model, and the 2 rows of each point came out equal. The
+[thin-loop spike](../thin-loop-on-the-log/results.md#1-the-kill-points) has the same rows and the
+same columns.
 
-| point | killed | tool runs (a/b/c/note) | model requests sent | requests repeated | repeated tokens in/out | effective prompt starts with the prior one | request kind | client saw                          | log holds                                                                                                           | usage recorded = usage paid      | outcome                              |
-| ----- | ------ | ---------------------- | ------------------- | ----------------- | ---------------------- | ------------------------------------------ | ------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------ |
-| none  | none   | 1/1/1/1                | 3                   | 0                 | 0/0                    | n-a                                        | F C C        | n-a                                 | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)                 | yes: 300/38                      | resumed, nothing repeated            |
-| K1-G  | guest  | 1/1/1/1                | 3                   | 0                 | 0/0                    | n-a                                        | F C C        | nothing                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)                 | yes: 300/38                      | resumed, nothing repeated            |
-| K1-H  | host   | 1/1/1/1                | 3                   | 0                 | 0/0                    | n-a                                        | F C C        | nothing                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)                 | yes: 300/38                      | resumed, nothing repeated            |
-| K2-G  | guest  | 1/1/1/1                | 4                   | 1                 | 100/0                  | yes                                        | F F C C      | nothing                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)                 | no: recorded 300/38, paid 400/38 | resumed, repeated 1 model request    |
-| K2-H  | host   | 1/1/1/1                | 4                   | 1                 | 100/0                  | yes                                        | F F C C      | nothing                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)                 | no: recorded 300/38, paid 400/38 | resumed, repeated 1 model request    |
-| K3-G  | guest  | 1/1/1/1                | 4                   | 1                 | 100/7                  | yes                                        | F F C C      | "I will look up all three values"   | user system answer(aborted) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop) | no: recorded 400/39, paid 400/45 | resumed, repeated 1 model request    |
-| K3-H  | host   | 1/1/1/1                | 4                   | 1                 | 100/7                  | yes                                        | F F C C      | "I will look up all three values"   | user system answer(aborted) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop) | no: recorded 400/39, paid 400/45 | resumed, repeated 1 model request    |
-| K4-G  | guest  | 1/1/1/1                | 4                   | 1                 | 100/23                 | yes                                        | F F C C      | the whole text and the 3 tool calls | user system answer(aborted) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop) | no: recorded 400/39, paid 400/61 | resumed, repeated 1 model request    |
-| K4-H  | host   | 1/1/1/1                | 4                   | 1                 | 100/23                 | yes                                        | F F C C      | the whole text and the 3 tool calls | user system answer(aborted) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop) | no: recorded 400/39, paid 400/61 | resumed, repeated 1 model request    |
-| K5-G  | guest  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)                 | yes: 300/38                      | resumed, nothing repeated            |
-| K5-H  | host   | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)                 | yes: 300/38                      | resumed, nothing repeated            |
-| K6-G  | guest  | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(b error) result(a) result(c) answer(toolUse) result(note) answer(stop)           | yes: 300/38                      | resumed, repeated lookup_a, lookup_c |
-| K6-H  | host   | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(b error) result(a) result(c) answer(toolUse) result(note) answer(stop)           | yes: 300/38                      | resumed, repeated lookup_a, lookup_c |
-| K7-G  | guest  | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(b error) result(a) result(c) answer(toolUse) result(note) answer(stop)           | yes: 300/38                      | resumed, repeated lookup_a, lookup_c |
-| K7-H  | host   | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(b error) result(a) result(c) answer(toolUse) result(note) answer(stop)           | yes: 300/38                      | resumed, repeated lookup_a, lookup_c |
-| K8-G  | guest  | 1/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(a) result(b error) result(c) answer(toolUse) result(note) answer(stop)           | yes: 300/38                      | resumed, repeated lookup_c           |
-| K8-H  | host   | 1/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(a) result(b error) result(c) answer(toolUse) result(note) answer(stop)           | yes: 300/38                      | resumed, repeated lookup_c           |
-| K9-G  | guest  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)                 | yes: 300/38                      | resumed, nothing repeated            |
-| K9-H  | host   | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | F F C        | nothing                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)                 | yes: 300/38                      | resumed, nothing repeated            |
-| K10-G | guest  | 1/1/1/1                | 4                   | 1                 | 0/0                    | yes                                        | F F C C      | nothing                             | user system answer(error) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)   | yes: 300/38                      | resumed, repeated 1 model request    |
-| K10-H | host   | 1/1/1/1                | 4                   | 1                 | 0/0                    | yes                                        | F F C C      | nothing                             | user system answer(error) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop)   | yes: 300/38                      | resumed, repeated 1 model request    |
-| K11-G | guest  | 0/0/0/0                | 4                   | 3                 | 300/0                  | yes                                        | F F F F      | nothing                             | user system                                                                                                         | no: recorded 0/0, paid 400/0     | failed `unanswered`, `interrupted`   |
-| K11-H | host   | 0/0/0/0                | 4                   | 3                 | 300/0                  | yes                                        | F F F F      | nothing                             | user system                                                                                                         | no: recorded 0/0, paid 400/0     | failed `unanswered`, `interrupted`   |
+Both spikes place these kills on the state the name gives, never on a length of time:
+
+- K2 and K11 kill once the scripted model has sent the third text piece of the first answer, and
+  before any partial answer is stored.
+- K3 kills only once the store holds a partial answer.
+- K6 kills once all 3 lookups have started and none has returned.
+- K8 kills once the result of `lookup_a` is stored, while `lookup_b` and `lookup_c` are still
+  running. "1 of 3 stored" means that state.
+- K10 kills while a failed request's retry time is still ahead.
+
+Both spikes define these columns the same way:
+
+- **Requests repeated** counts each request sent for an answer that an earlier request had already
+  asked for.
+- **Repeated tokens in/out** adds the input and the output tokens of every request that was sent and
+  whose answer was not used. A request that the scripted model refused counts 0.
+- **Effective prompt starts with the prior one** compares every request with the one before it: the
+  same system prompt and tools, and the earlier messages as the first messages of the later request.
+  A continuation sends only its new messages, and the provider appends them to the thread it holds,
+  so its effective prompt starts with the prior one by construction.
+- **Request kind** counts the full requests and the continuations.
+- **Client saw** is what a client received from the start of the turn through recovery: the
+  characters of each answer in flight that a kill or an error took away, and the count of finished
+  assistant messages.
+- **Usage recorded = usage paid** compares the input and output tokens in the stored records with
+  the tokens the scripted model sent.
+
+Each spike's token counts are its own. The 2 scripted models count tokens differently and the 2
+prompts differ in length, so compare what a row repeats across the spikes, and never the size of a
+token count.
+
+| point | killed   | tool runs (a/b/c/note) | model requests sent | requests repeated | repeated tokens in/out | effective prompt starts with the prior one | request kind           | client saw                                              | log holds                                                                                                                                | usage recorded = usage paid       | outcome                              |
+| ----- | -------- | ---------------------- | ------------------- | ----------------- | ---------------------- | ------------------------------------------ | ---------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------ |
+| K0    | nothing  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 1 full, 2 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ                 | recorded 300/38, paid 300/38: yes | resumed, nothing repeated            |
+| K1-G  | guest x1 | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 1 full, 2 continuation | 0 chars then a reset (interrupted); 3 messages          | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ                 | recorded 300/38, paid 300/38: yes | resumed, nothing repeated            |
+| K1-H  | host x1  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 1 full, 2 continuation | 0 chars then a reset (interrupted); 3 messages          | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ                 | recorded 300/38, paid 300/38: yes | resumed, nothing repeated            |
+| K2-G  | guest x1 | 1/1/1/1                | 4                   | 1                 | 100/3                  | yes                                        | 2 full, 2 continuation | 6 chars then a reset (interrupted); 3 messages          | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ                 | recorded 300/38, paid 400/41: no  | resumed, repeated 1 model request    |
+| K2-H  | host x1  | 1/1/1/1                | 4                   | 1                 | 100/3                  | yes                                        | 2 full, 2 continuation | 6 chars then a reset (interrupted); 3 messages          | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ                 | recorded 300/38, paid 400/41: no  | resumed, repeated 1 model request    |
+| K3-G  | guest x1 | 1/1/1/1                | 4                   | 1                 | 100/7                  | yes                                        | 2 full, 2 continuation | 31 chars then a reset (interrupted); 3 messages         | user system answer(aborted) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ | recorded 400/39, paid 400/45: no  | resumed, repeated 1 model request    |
+| K3-H  | host x1  | 1/1/1/1                | 4                   | 1                 | 100/7                  | yes                                        | 2 full, 2 continuation | 31 chars then a reset (interrupted); 3 messages         | user system answer(aborted) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ | recorded 400/39, paid 400/45: no  | resumed, repeated 1 model request    |
+| K4-G  | guest x1 | 1/1/1/1                | 4                   | 1                 | 100/23                 | yes                                        | 2 full, 2 continuation | 82 chars then a reset (interrupted); 3 messages         | user system answer(aborted) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ | recorded 400/39, paid 400/61: no  | resumed, repeated 1 model request    |
+| K4-H  | host x1  | 1/1/1/1                | 4                   | 1                 | 100/23                 | yes                                        | 2 full, 2 continuation | 82 chars then a reset (interrupted); 3 messages         | user system answer(aborted) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ | recorded 400/39, paid 400/61: no  | resumed, repeated 1 model request    |
+| K5-G  | guest x1 | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ                 | recorded 300/38, paid 300/38: yes | resumed, nothing repeated            |
+| K5-H  | host x1  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ                 | recorded 300/38, paid 300/38: yes | resumed, nothing repeated            |
+| K6-G  | guest x1 | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(b error) result(a) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ           | recorded 300/38, paid 300/38: yes | resumed, repeated lookup_a, lookup_c |
+| K6-H  | host x1  | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(b error) result(a) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ           | recorded 300/38, paid 300/38: yes | resumed, repeated lookup_a, lookup_c |
+| K7-G  | guest x1 | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(b error) result(a) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ           | recorded 300/38, paid 300/38: yes | resumed, repeated lookup_a, lookup_c |
+| K7-H  | host x1  | 2/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(b error) result(a) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ           | recorded 300/38, paid 300/38: yes | resumed, repeated lookup_a, lookup_c |
+| K8-G  | guest x1 | 1/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(a) result(b error) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ           | recorded 300/38, paid 300/38: yes | resumed, repeated lookup_c           |
+| K8-H  | host x1  | 1/1/2/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(a) result(b error) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ           | recorded 300/38, paid 300/38: yes | resumed, repeated lookup_c           |
+| K9-G  | guest x1 | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ                 | recorded 300/38, paid 300/38: yes | resumed, nothing repeated            |
+| K9-H  | host x1  | 1/1/1/1                | 3                   | 0                 | 0/0                    | yes                                        | 2 full, 1 continuation | no partial lost; 3 messages                             | user system answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ                 | recorded 300/38, paid 300/38: yes | resumed, nothing repeated            |
+| K10-G | guest x1 | 1/1/1/1                | 4                   | 1                 | 0/0                    | yes                                        | 2 full, 2 continuation | no partial lost; 3 messages                             | user system answer(error) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ   | recorded 300/38, paid 300/38: yes | resumed, repeated 1 model request    |
+| K10-H | host x1  | 1/1/1/1                | 4                   | 1                 | 0/0                    | yes                                        | 2 full, 2 continuation | no partial lost; 3 messages                             | user system answer(error) answer(toolUse) result(a) result(b) result(c) answer(toolUse) result(note) answer(stop); 0 missing, 0 differ   | recorded 300/38, paid 300/38: yes | resumed, repeated 1 model request    |
+| K11-G | guest x4 | 0/0/0/0                | 4                   | 3                 | 400/12                 | yes                                        | 4 full                 | 6 chars then a reset (interrupted), 4 times; 0 messages | user system; 0 missing, 0 differ                                                                                                         | recorded 0/0, paid 400/12: no     | failed `unanswered`, `interrupted`   |
+| K11-H | host x4  | 0/0/0/0                | 4                   | 3                 | 400/12                 | yes                                        | 4 full                 | 6 chars then a reset (interrupted), 4 times; 0 messages | user system; 0 missing, 0 differ                                                                                                         | recorded 0/0, paid 400/12: no     | failed `unanswered`, `interrupted`   |
+
+"Log holds" lists the entries that the event log holds at the end, with the count of entries missing
+from the log and of entries that differ from the library's file. `answer(toolUse)` is an answer that
+calls tools, and `result(b error)` is an error result for `lookup_b`. The scripted model counts 100
+input tokens for each request it answers and 1 output token for each text or argument piece it
+sends.
 
 Notes on the rows:
 
-- **K2 to K4.** The library stores a partial answer only after its first progress write, so a
-  request cut before that write leaves no entry, and the tokens it cost are recorded nowhere. A
-  request cut later leaves an aborted entry that holds the input tokens and the output tokens stored
-  so far. The output tokens that the provider sent after the last stored partial are paid and not
-  recorded.
+- **K2 to K4.** The library stores a partial answer about 100 ms after the first piece arrives. A
+  request cut before that write, as in K2, leaves no entry, and its 100 input tokens and 3 output
+  tokens are recorded nowhere. A request cut later leaves an aborted entry that holds the input
+  tokens and the output tokens stored so far. The output tokens that the provider sent after the
+  last stored partial are paid and not recorded: 6 of 45 in K3 and 22 of 61 in K4.
+- **Client saw.** The library sends a client no reset event. For the points that cut a request in
+  flight (K1 to K4 and K11), the column gives the characters that the client held when the kill
+  came, which the answer of the repeated request then replaced. In K3 and K4 the store kept part of
+  that text as an aborted entry. In K10 the scripted model refused the request before it sent any
+  text, so the client held nothing to lose. The thin-loop spike sends a reset event there and
+  reports it as "0 chars then a reset (error)".
 - **K5.** The `beforeTool` hook ran twice for each of the 3 lookups, once in each guest, and each
   tool ran once.
 - **K6.** A lookup with `replay: 'safe'` ran again, and its second call skipped `beforeTool`: the
@@ -83,11 +123,20 @@ Notes on the rows:
   case. The kill during the delay cost no further request.
 - **K11.** Only 4 kills happened. Each kill used one of the 4 attempts that the default retry
   setting allows (`maxRetries: 3`), and the fifth guest settled the turn as `unanswered` with the
-  reason `interrupted`. The restart limit of 5 never came into play. With `maxRetries: 10`, 6 kills
-  cost 6 repeated requests (600/0 tokens, recorded 300/38 against 900/38 paid), and the seventh
-  guest finished the turn with each tool called once.
+  reason `interrupted`. The spike's restart limit of 5 never came into play. The 4 cut requests cost
+  400 input tokens and 12 output tokens, and none is recorded. With `maxRetries: 10`, 6 kills cost 6
+  cut requests (600/18 tokens, recorded 300/38 against 900/56 paid), and the seventh guest finished
+  the turn with each tool called once.
+- **K8.** The result of `lookup_a` was stored, and `lookup_b` and `lookup_c` were still running. The
+  library ran `lookup_c` again and stored an error result for `lookup_b`.
 - **Threads off.** With thread continuation off, the unkilled turn and K9 sent 3 full requests each,
   and each request's prompt started with the one before it.
+
+Set these rows beside the [thin-loop spike's](../thin-loop-on-the-log/results.md#1-the-kill-points).
+The 2 designs differ at 4 places. The thin loop has no K3 and no K10 for the guest. A kill of the
+guest in K6 to K8 repeats no tool there, because its tools run on the host. Its cut request in K3
+and K4 leaves no partial answer. Its K11 fails at the spike's own limit of 5, where this one fails
+at the library's 4 attempts.
 
 ## What this design adds
 
@@ -184,20 +233,25 @@ none. A conversation is charged for a crash that another conversation caused.
 declares. It read 147 files and sorted 97. The counts are of files, and the scan reads no tool that
 builds its declaration elsewhere.
 
-| Group                                    | Tools | `replay`   | Reason                                                                                                          |
-| ---------------------------------------- | ----- | ---------- | --------------------------------------------------------------------------------------------------------------- |
-| queued                                   | 24    | `safe`     | the call only proposes an action, and the queue returns the earlier action for a call with the same action hash |
-| direct, effects `read` or `fetch` only   | 33    | `safe`     | the call changes nothing                                                                                        |
-| direct, another effect                   | 40    | `unsafe`   | the call changes something when it runs                                                                         |
-| direct, effects declared in another file | 50    | not sorted | the scan reads one file at a time                                                                               |
+| Group                                    | Tools | `replay`                 | Reason                                                                                                                     |
+| ---------------------------------------- | ----- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| queued                                   | 24    | `safe` under a condition | the call only proposes an action, and the queue returns the earlier action only for a rerun that meets the condition below |
+| direct, effects `read` or `fetch` only   | 33    | `safe`                   | the call changes nothing                                                                                                   |
+| direct, another effect                   | 40    | `unsafe`                 | the call changes something when it runs                                                                                    |
+| direct, effects declared in another file | 50    | not sorted               | the scan reads one file at a time                                                                                          |
 
 The 40 unsafe tools declare `note` (29), `memory_write` (5), `policy_widen` (2), `schedule` (2),
 `policy_narrow` (1) and `code_run` (1). Each is a tool that the library reports as interrupted when
 the process dies after the tool finished and before its result was stored, as `lookup_b` was at K7
-`[measured]`. The model then reads an error for a note or a memory write that happened. The queue's
-match by action hash is read from the actions architecture doc and was not run here. A tool whose
-own write is idempotent by a key the host derives from the call ID can declare `safe` instead
-`[guess]`.
+`[measured]`. The model then reads an error for a note or a memory write that happened.
+
+The 24 queued tools are safe only under a condition. nixie's queue returns the earlier action when
+the rerun comes from the same task with an equal action hash, and from the same step or while the
+earlier action is still pending or unknown, as
+[the actions doc](../../docs/architecture/core/actions.md) says `[code]`. The scan checks none of
+that, and no row here ran a queued tool twice. A rerun from another step after the action settled
+proposes a second action. A tool whose own write is idempotent by a key the host derives from the
+call ID can declare `safe` instead `[guess]`.
 
 ### Where nixie's policy decision sits
 
@@ -211,11 +265,13 @@ tool call ID so that a rerun of an allowed call reads the earlier decision.
 ### What stands in for a user message that interrupts
 
 `[measured]` A second message was sent 1 second into an answer that streams for about 5 seconds.
+Both time columns count from the moment the first message was submitted. The probe sent the second
+message at 1,001 ms in the first row and at 1,002 ms in the second.
 
-| Way                                     | Call returned after | Next request started at | First input             | Stored entries                     | Next request holds                                |
-| --------------------------------------- | ------------------- | ----------------------- | ----------------------- | ---------------------------------- | ------------------------------------------------- |
-| `submit` with `whenBusy: 'steer'`       | 2 ms                | 6285 ms                 | `done`                  | user, answer, user, answer         | both user messages and the whole first answer     |
-| `root.abort()`, then `submit`, together | 61 ms               | 1064 ms                 | `unanswered`, `aborted` | user, aborted answer, user, answer | both user messages, and no part of the cut answer |
+| Way                                     | Call returned at | Next request started at | First input             | Stored entries                     | Next request holds                                |
+| --------------------------------------- | ---------------- | ----------------------- | ----------------------- | ---------------------------------- | ------------------------------------------------- |
+| `submit` with `whenBusy: 'steer'`       | 1,003 ms         | 6,285 ms                | `done`                  | user, answer, user, answer         | both user messages and the whole first answer     |
+| `root.abort()`, then `submit`, together | 1,063 ms         | 1,064 ms                | `unanswered`, `aborted` | user, aborted answer, user, answer | both user messages, and no part of the cut answer |
 
 A steering input never cuts the model call in flight: it waits for the answer to end. An abort
 followed by a new input is the stand-in. The partial answer stays in the store as an aborted entry,
@@ -309,11 +365,12 @@ requests of the unkilled turn `[measured]`.
 2. **Where the policy decision sits.** In the host's handling of each tool call, not in
    `beforeTool`, which ran 2 times for 1 execution and 1 time for 2 executions `[measured]`.
 3. **What stands in for a user message that cuts the model call.** `root.abort()`, then a new input.
-   The abort and the new input together returned in 61 ms, and the next request left 1 ms later. A
-   steering input waited 5.3 seconds for the answer to end `[measured]`.
+   The abort and the new input together returned 61 ms after the probe sent them, and the next
+   request left 1 ms after that. A steering input returned in 2 ms, and its request waited 5.3
+   seconds for the answer to end `[measured]`.
 4. **Who compacts.** Either. With automatic compaction off, the host starts each compaction and a
    `beforeCompact` hook stores the host's summary with 0 model calls from the library `[measured]`,
-   which fits decision 0015.
+   which fits [decision 0015](../../docs/decisions/0015-own-compaction.md).
 5. **Whether the ChatGPT plan login works behind a stand-in token.** Yes, with 4 changes between the
    provider and the gateway `[measured]`. The stand-in token works as a shape only, and the account
    ID it carries must not reach the provider, or must be the real one.
@@ -338,5 +395,9 @@ gateway refused, 2 of the first kind and 1 of the second, reached no provider.
 - The library's automatic compaction, and a compaction cut by a kill.
 - Erasure of an entry that a compaction summary already quotes.
 - The 50 tools whose effects sit in another file, and whether each unsafe tool could declare `safe`.
+- A queued tool that runs twice. The condition under which nixie's queue returns the earlier action
+  is read from the actions doc and was not run.
+- A live kill inside a model stream. Every scripted kill-point row ran on the scripted model, and
+  the live rows killed only at K9.
 - A lint of the spike's files: the repo's lint config ignores `research/`. The folder has no
   `typecheck` script, and `tsc --noEmit -p .` passes in it.

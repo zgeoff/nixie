@@ -42,7 +42,6 @@ mkdirSync(runsFolder, { recursive: true });
 
 const points: readonly KillPoint[] = ['none', 'K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8', 'K9', 'K10', 'K11', 'KC'];
 const wanted = process.argv.slice(2);
-const rows: Row[] = [];
 
 for (const point of points) {
   if (wanted.length > 0 && !wanted.includes(point)) {
@@ -53,8 +52,7 @@ for (const point of points) {
 
   for (const target of targets) {
     const row = await runRow(point, target);
-    rows.push(row);
-    writeFileSync(join(runsFolder, `${point}${process.env['ROW_SUFFIX'] ?? ''}-${target}.json`), JSON.stringify(row, null, 2));
+    writeFileSync(join(runsFolder, `${row.point}${process.env['ROW_SUFFIX'] ?? ''}.json`), JSON.stringify(row, null, 2));
     const { detail: _detail, ...shown } = row;
     console.log(JSON.stringify(shown));
   }
@@ -63,7 +61,16 @@ for (const point of points) {
 async function runRow(point: KillPoint, target: Target): Promise<Row> {
   const folder = await mkdtemp(join(tmpdir(), 'pi-own-file-'));
   const model = startScriptedModel();
-  const env = { ...process.env, KILL_POINT: point, MODEL_URL: model.url };
+  // the matrix is scripted whatever the caller exported: no live mode and no real credential
+  const { ANTHROPIC_OAUTH_TOKEN: _token, ROUTE_KEY: _routeKey, ...inherited } = process.env;
+  const env = {
+    ...inherited,
+    LIVE: 'off',
+    PROVIDER: 'anthropic',
+    ANTHROPIC_API_KEY: 'scripted-placeholder',
+    KILL_POINT: point,
+    MODEL_URL: model.url,
+  };
   let killsLeft = point === 'none' ? 0 : point === 'K11' ? 6 : 1;
 
   if (point === 'K2' || point === 'K11') {
@@ -80,6 +87,7 @@ async function runRow(point: KillPoint, target: Target): Promise<Row> {
   let settled = 'never';
   let guestStarts = 0;
   const atKill: Record<string, unknown>[] = [];
+  const gate = { failure: '' };
   const guestErrors: string[] = [];
 
   while (settled === 'never' && guestStarts < 12) {
@@ -91,9 +99,15 @@ async function runRow(point: KillPoint, target: Target): Promise<Row> {
     });
     const stderr = new Response(guest.stderr).text();
 
-    if (killsLeft > 0 && (await waitForKillPoint(point, folder, model, guest))) {
+    if (killsLeft > 0 && (await waitForKillPoint(point, folder, model, guest, gate))) {
       killsLeft -= 1;
-      atKill.push({ entries: describeEntries(folder), clientSaw: readLastLine(join(folder, 'client-saw')), partialStored: hasStoredPartial(folder), missingFromLog: countMissing(folder) });
+      atKill.push({
+        entries: describeEntries(folder),
+        clientSaw: readLastLine(join(folder, 'client-saw')),
+        clientLines: readLines(join(folder, 'client-saw')).length,
+        partialStored: hasStoredPartial(folder),
+        missingFromLog: countMissing(folder),
+      });
 
       if (target === 'G') {
         guest.kill('SIGKILL');
@@ -138,14 +152,35 @@ async function runRow(point: KillPoint, target: Target): Promise<Row> {
   await host.exited;
   await model.stop();
 
-  const row = buildRow({ point, target, folder, model, settled, guestStarts, atKill, guestErrors });
+  const row = buildRow({ point, target, folder, model, settled, guestStarts, atKill, guestErrors, gateFailure: gate.failure });
   await rm(folder, { recursive: true, force: true });
 
   return row;
 }
 
+// Polls until the check holds, and says whether it did within the limit.
+async function waitUntilHeld(check: () => boolean, limitMs: number): Promise<boolean> {
+  for (let waitedMs = 0; waitedMs < limitMs; waitedMs += 20) {
+    if (check()) {
+      return true;
+    }
+
+    await Bun.sleep(20);
+  }
+
+  return check();
+}
+
 // Waits until the scenario reaches the kill point, and says whether it did before the guest ended.
-async function waitForKillPoint(point: KillPoint, folder: string, model: ScriptedModel, guest: Guest): Promise<boolean> {
+// Each kill waits on the state its row names, never on a length of time. When that state does not
+// arrive, the row is marked as failed at its gate and no kill happens.
+async function waitForKillPoint(
+  point: KillPoint,
+  folder: string,
+  model: ScriptedModel,
+  guest: Guest,
+  gate: { failure: string },
+): Promise<boolean> {
   let hasExited = false;
   void guest.exited.then(() => {
     hasExited = true;
@@ -159,21 +194,27 @@ async function waitForKillPoint(point: KillPoint, folder: string, model: Scripte
     }
 
     if (point === 'K3') {
-      // the library stores a partial answer within 1 s
-      for (let waitedMs = 0; waitedMs < 3000 && !hasStoredPartial(folder); waitedMs += 50) {
-        await Bun.sleep(50);
+      // the store must hold a partial answer before the kill
+      if (!(await waitUntilHeld(() => hasStoredPartial(folder), 5000))) {
+        gate.failure = 'no partial was stored within 5 s of the stall';
       }
     } else if (point === 'K10') {
-      await Bun.sleep(500);
+      // the task must be parked in its retry delay before the kill
+      const isParked = () => readLines(join(folder, 'commits')).some((line) => line.includes(':sleeping:retry'));
+
+      if (!(await waitUntilHeld(isParked, 5000))) {
+        gate.failure = 'the task was not parked in a retry delay within 5 s of the overload';
+      }
+    } else if (hasStoredPartial(folder)) {
+      gate.failure = 'a partial was already stored when the third text delta was sent';
     }
 
-    return true;
+    return gate.failure === '';
   }
 
+  // the host writes `fired` when the call that the point names is in its hands and held there
   while (!hasExited) {
     if (existsSync(join(folder, 'fired'))) {
-      await Bun.sleep(150);
-
       return true;
     }
 
@@ -195,33 +236,68 @@ function normalizeMessages(messages: unknown): unknown[] {
   );
 }
 
-// Compares each full request with the full request before it: the same system prompt and tools, and
-// the earlier messages as the start of the later ones, with the cache markers left out.
+// Compares every request with the one before it. A full request must hold the same system prompt
+// and tools, and the earlier request's effective messages as the start of its own. A continuation
+// carries only the new messages, and the provider appends them to the thread it holds, so its
+// effective prompt is the earlier one, the earlier answer and the new messages: it starts with the
+// prior one by construction. The runner never sees an answer as the provider stores it, so `null`
+// stands for one and matches any assistant message.
 function comparePrompts(requests: readonly ScriptedRequest[]): string {
-  const full = requests.filter((request) => request.kind === 'full');
-
-  if (full.length < 2) {
+  if (requests.length < 2) {
     return 'n-a';
   }
 
+  let effective: (unknown | null)[] = [];
+  let lastFull: Record<string, unknown> | null = null;
   let failures = 0;
 
-  for (let index = 1; index < full.length; index += 1) {
-    const before = full[index - 1]!.body;
-    const after = full[index]!.body;
-    const earlier = normalizeMessages(before['messages']);
-    const later = normalizeMessages(after['messages']);
-    const isPrefix =
-      JSON.stringify(normalizeMessages(before['system'])) === JSON.stringify(normalizeMessages(after['system'])) &&
-      JSON.stringify(normalizeMessages(before['tools'])) === JSON.stringify(normalizeMessages(after['tools'])) &&
-      earlier.every((message, position) => JSON.stringify(message) === JSON.stringify(later[position]));
+  for (const [index, request] of requests.entries()) {
+    const messages = normalizeMessages(request.body['messages']);
 
-    if (!isPrefix) {
-      failures += 1;
+    if (request.kind === 'continuation') {
+      effective = [...effective, null, ...messages];
+      continue;
     }
+
+    if (index > 0 && lastFull !== null) {
+      const isPrefix =
+        JSON.stringify(normalizeMessages(lastFull['system'])) === JSON.stringify(normalizeMessages(request.body['system'])) &&
+        JSON.stringify(normalizeMessages(lastFull['tools'])) === JSON.stringify(normalizeMessages(request.body['tools'])) &&
+        effective.every((message, position) => {
+          const later = messages[position] as { role?: string } | undefined;
+
+          return message === null ? later?.role === 'assistant' : JSON.stringify(message) === JSON.stringify(later);
+        });
+
+      if (!isPrefix) {
+        failures += 1;
+      }
+    }
+
+    effective = messages;
+    lastFull = request.body;
   }
 
-  return failures === 0 ? 'yes' : `no (${failures} of ${full.length - 1})`;
+  return failures === 0 ? 'yes' : `no (${failures} of ${requests.length - 1})`;
+}
+
+// What a client received from the start of the turn through recovery: the text of each answer in
+// flight that went away at a kill, and the count of finished assistant messages.
+function describeClient(input: RowInput, finishedMessages: number): string {
+  const lines = readLines(join(input.folder, 'client-saw'));
+  const isRequestCut = ['K1', 'K2', 'K3', 'K4', 'K11'].includes(input.point);
+  const resets = isRequestCut
+    ? input.atKill.map((kill) => {
+        const upTo = lines.slice(0, Number(kill['clientLines'] ?? 0));
+        const last = upTo.at(-1) ?? 'null';
+        const blocks = (JSON.parse(last) ?? []) as { type?: string; text?: string }[];
+        const chars = blocks.reduce((sum, block) => sum + (block.type === 'text' ? (block.text?.length ?? 0) : 0), 0);
+
+        return `${chars} chars then a reset (interrupted)`;
+      })
+    : [];
+
+  return `${resets.length === 0 ? 'no partial lost' : resets.join('; ')}; ${finishedMessages} message${finishedMessages === 1 ? '' : 's'}`;
 }
 
 interface RowInput {
@@ -233,6 +309,7 @@ interface RowInput {
   readonly guestStarts: number;
   readonly atKill: readonly Record<string, unknown>[];
   readonly guestErrors: readonly string[];
+  readonly gateFailure: string;
 }
 
 function buildRow(input: RowInput): Row {
@@ -246,6 +323,9 @@ function buildRow(input: RowInput): Row {
   }
 
   const repeated = model.requests.filter((request) => lastOfCall.get(request.call) !== request);
+  // a request whose answer was not used: every request of a call but the last, and the last one too
+  // when its answer never finished, as in a turn that failed
+  const unused = model.requests.filter((request) => lastOfCall.get(request.call) !== request || !request.finished);
   const entries = readEntries(folder);
   const copied = new Set(readCopiedIDs(folder));
   const recorded = entries
@@ -274,16 +354,27 @@ function buildRow(input: RowInput): Row {
     outcome = `failed ${settled.status}${settled.reason === undefined ? '' : ` ${settled.reason}`}`;
   }
 
+  if (input.gateFailure !== '') {
+    outcome = `invalid row: ${input.gateFailure}`;
+  }
+
+  const finishedMessages = entries.filter((entry) => {
+    const stop = entry.model?.[0]?.stopReason;
+
+    return entry.kind === 'pi.assistant' && stop !== undefined && stop !== 'aborted' && stop !== 'error';
+  }).length;
+  const kills = input.atKill.length;
+
   return {
-    point: input.point,
-    killed: input.target,
+    point: input.point === 'none' ? 'K0' : `${input.point}-${input.target}`,
+    killed: input.target === 'none' ? 'nothing' : `${input.target === 'G' ? 'guest' : 'host'} x${kills}`,
     toolRuns: ['lookup_a', 'lookup_b', 'lookup_c', 'write_note'].map(countRuns).join('/'),
     modelRequests: model.requests.length,
     requestsRepeated: repeated.length,
-    repeatedTokens: `${repeated.reduce((sum, request) => sum + request.paidInput, 0)}/${repeated.reduce((sum, request) => sum + request.paidOutput, 0)}`,
+    repeatedTokens: `${unused.reduce((sum, request) => sum + request.paidInput, 0)}/${unused.reduce((sum, request) => sum + request.paidOutput, 0)}`,
     promptStartsWithPrior: comparePrompts(model.requests),
-    requestKinds: model.requests.map((request) => (request.kind === 'full' ? 'F' : 'C')).join(' '),
-    clientSaw: String(input.atKill.at(-1)?.['clientSaw'] ?? '').slice(0, 160),
+    requestKinds: model.requests.map((request) => (request.kind === 'full' ? 'full' : 'continuation')).join(', '),
+    clientSaw: describeClient(input, finishedMessages),
     logHolds: `${entries.map((entry) => `${describeEntry(entry)}${copied.has(entry.id) ? '' : '[not in log]'}`).join(' ')}; ${missing} missing, ${copies.filter((line) => line.endsWith('differs')).length} differ`,
     usage: `recorded ${recorded.input}/${recorded.output}, paid ${paid.input}/${paid.output}: ${recorded.input === paid.input && recorded.output === paid.output ? 'yes' : 'no'}`,
     outcome,

@@ -5,8 +5,10 @@ import { join } from 'node:path';
 // declares in its source file: how it runs, `direct` or `queued`, and its effects. It reads source
 // text and runs no tool, so a direct tool whose effects sit in another file is listed apart.
 //
-// - A queued tool only writes an action proposal, and nixie's action queue runs the act later with
-//   its own idempotency key, so a rerun of the call finds the open proposal: `safe`.
+// - A queued tool only writes an action proposal. nixie's action queue returns the earlier action
+//   for a rerun of the call only when the rerun comes from the same task, with an equal action
+//   hash, and from the same step or while the action is pending or unknown: `safe` under that
+//   condition. The scan checks none of it.
 // - A direct tool whose effects are `read` or `fetch` changes nothing: `safe`.
 // - Any other direct tool changes something when it runs: `unsafe`. The library never reruns it,
 //   and writes an `interrupted` error result when a process dies after the tool finished and
@@ -18,7 +20,7 @@ const listed = Bun.spawnSync(
 );
 const files = listed.stdout.toString().trim().split('\n');
 const groups: Record<string, string[]> = {
-  'queued: safe': [],
+  'queued: safe under a condition': [],
   'direct, reads only: safe': [],
   'direct, changes something: unsafe': [],
   'direct, effects declared in another file: not sorted': [],
@@ -32,7 +34,7 @@ for (const file of files) {
   const name = /name: '([a-z_.]+)'/u.exec(source)?.[1] ?? file;
 
   if (execution === 'queued') {
-    groups['queued: safe']?.push(name);
+    groups['queued: safe under a condition']?.push(name);
   } else if (effects === undefined || effects.includes('...')) {
     groups['direct, effects declared in another file: not sorted']?.push(name);
   } else {
