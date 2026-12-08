@@ -1,7 +1,9 @@
 # Runs on each push to main, each day and on dispatch: pick-tests and the shared checks of the commit,
 # then the slow tests that pick-tests chose, and on a push the release jobs, once every test passed.
 # An agent runs it on its own branch with `gh workflow run main.yml --ref <branch>`, and names the
-# tests it needs with `-f tests='<job> <job>'`; a branch run never reaches a release job.
+# tests it needs with `-f tests='<job> <job>'`; a branch run never reaches a release job. A person
+# who recovers a release dispatches it on main with `-f tag=<tag>`, which runs only `release-assets`
+# of the release jobs.
 name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
@@ -13,6 +15,10 @@ on:
     inputs:
       tests:
         description: Space-separated slow-test job names; empty runs every test but the daily ones
+        type: string
+        default: ''
+      tag:
+        description: The release to attach this run's model gateway binary to, for recovery
         type: string
         default: ''
 
@@ -557,15 +563,16 @@ jobs:
           WEB: ${{ env.REGISTRY }}/nixie-web@${{ steps.web.outputs.digest }}
         run: bun run --silent ci:images:rehearse-release-assets
 
-  # The model gateway binary, which a host runs outside a container and pins by its sha256. The
-  # release attaches this build after it checks the sha256, and never compiles it again.
+  # The model gateway binary, which a host runs outside a container and pins by its sha256, with the
+  # SHA256SUMS that lists it. `release-assets` attaches this build after it checks SHA256SUMS against
+  # the sha256 this job outputs, and never compiles it again.
   model-gateway:
     needs: [pick-tests, checks]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['model-gateway'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      sha256: ${{ steps.build.outputs.sha256 }}
+      sums-sha256: ${{ steps.build.outputs.sums-sha256 }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -584,11 +591,14 @@ jobs:
         id: build
         run: bun run --silent ci:release:build-model-gateway
 
-      - name: Upload the binary
+      # the artifact holds the binary and SHA256SUMS and nothing else, as release-assets requires
+      - name: Upload the binary and its SHA256SUMS
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: model-gateway
-          path: dist/model-gateway/model-gateway-linux-x64
+          name: model-gateway-${{ github.sha }}
+          path: |
+            dist/model-gateway/model-gateway-linux-x64
+            dist/model-gateway/SHA256SUMS
           if-no-files-found: error
 
   # Starts the Compose recipe. It checks that each image the recipe pins resolves, and that the
@@ -840,13 +850,40 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Tags the images that the images job of this run stored, by their digests, and attaches the
-  # release assets. It builds nothing: the tag names the release PR's merge commit, and the images
-  # and the model gateway binary are the ones the tested commit built. It runs only in the run that
-  # tagged the release, and a rerun of that run finishes a release that failed halfway. pack ran
-  # before release, so a packaging failure stopped the run before any tag.
+  # Attaches the model gateway binary that `model-gateway` built, with its SHA256SUMS, through the
+  # shared release-assets workflow, which checks both and attests the binary. It runs in the run that
+  # tagged the release, and attaches only when the tag points at this run's commit: when a later
+  # push's run tagged the release, it warns and attaches nothing. A person recovers a release with a
+  # dispatch on main that sets `tag`, which attaches the binary main's head built.
+  release-assets:
+    needs: [release, model-gateway]
+    if: >-
+      ${{ !cancelled() && needs.model-gateway.result == 'success' && ((github.event_name == 'push'
+      && needs.release.outputs.releases_created == 'true') || (github.event_name ==
+      'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tag != '')) }}
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: zgeoff/tools/.github/workflows/release-assets.yml@224a6e0fc70d68bc0c9e1a95704fb4eb5ef101c8 # main
+    with:
+      artifact: model-gateway-${{ github.sha }}
+      sums-sha256: ${{ needs.model-gateway.outputs.sums-sha256 }}
+      tag-match: 'v*'
+      tag: ${{ inputs.tag }}
+
+  # Tags the images that the images job of this run stored, by their digests, and publishes
+  # release.json. It builds nothing: the tag names the release PR's merge commit, and the images are
+  # the ones the tested commit built. It runs only in the run that tagged the release, after
+  # `release-assets`, so release.json goes up after the model gateway binary. A rerun of that run
+  # finishes a release that failed halfway. pack ran before release, so a packaging failure stopped
+  # the run before any tag.
   release-images:
-    needs: [release, images, model-gateway]
+    needs: [release, images, release-assets]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && needs.release.outputs.releases_created ==
       'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
@@ -907,21 +944,8 @@ jobs:
       - name: Tag every image with the version
         run: bun run --silent ci:release:tag-images
 
-      - name: Download the model gateway binary
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: model-gateway
-          path: model-gateway
-
-      - name: Attach the model gateway binary
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BINARY: model-gateway/model-gateway-linux-x64
-          EXPECTED_SHA256: ${{ needs.model-gateway.outputs.sha256 }}
-        run: bun run --silent ci:release:publish-model-gateway
-
-      # last, so a reader that finds release.json finds every image under its version tag
+      # last, so a reader that finds release.json finds every image under its version tag and the
+      # model gateway binary that release-assets attached
       - name: Publish release.json, the config schema and the definitions schemas
         env:
           GH_TOKEN: ${{ github.token }}
