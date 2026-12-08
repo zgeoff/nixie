@@ -101,9 +101,9 @@ flowchart LR
   images --> publish[publish]
 ```
 
-1. **release-please.** The shared `release` job opens or updates the release pull request. It
-   reports a release only in a passed run that holds the merge of that pull request, and
-   `release-images` runs only then.
+1. **release-please.** The shared `release` job opens or updates the release pull request, and
+   merges it once its checks pass. It reports a release only in a passed run that holds the merge of
+   that pull request, and `release-images` runs only then.
 2. **`pack`.** `pack` is a test job that runs on every push run, so a packaging failure stops the
    run before `release-please` tags anything. It reads the version in the tested commit's release
    manifest and, in a job with no credentials, packs the

@@ -800,8 +800,8 @@ jobs:
   #
   # A release takes two runs of `release`, through the shared release-please job in zgeoff/tools:
   # - after a releasable commit lands on main, release-please opens or updates the release PR, and
-  #   the shared job's sync command repairs its lockfile and formatting. A maintainer merges the PR
-  #   by hand, so merge stays off.
+  #   the shared job's sync command repairs its lockfile and formatting. The job then merges the PR
+  #   once its checks pass.
   # - the first passed run after that merge tags the release, and the jobs below ship the images this
   #   run stored and the npm packages.
   # chex-allow release-shape: publish needs release, so release cannot need publish
@@ -835,7 +835,8 @@ jobs:
     uses: zgeoff/tools/.github/workflows/release-please.yml@c0ba1809021da352702df7f5c5949e22b11e15ce # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
-      merge: false
+      # below 1.0 a breaking change bumps the minor version, so no release waits to batch several
+      merge: true
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
