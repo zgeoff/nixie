@@ -19,7 +19,7 @@ interface CalendarWrittenContext {
 
 // The `calendar written` command reads the event writes that the fake Calendar took, and fails with
 // `check-failed` when their count, the emails the last one asked for, or the guest it holds differ
-// from the journey's.
+// from the expected ones.
 export const calendarWrittenCommand = {
   path: ['calendar', 'written'],
   summary:

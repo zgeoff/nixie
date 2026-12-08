@@ -14,7 +14,7 @@ interface GmailRequestsContext {
 }
 
 // The `gmail requests` command reads how many requests the fake Gmail answered since nixie last
-// started, and fails with `check-failed` when the count differs from the journey's.
+// started, and fails with `check-failed` when the count differs from the expected count.
 export const gmailRequestsCommand = {
   path: ['gmail', 'requests'],
   summary: 'Check that the fake Gmail answered --count requests since nixie last started',

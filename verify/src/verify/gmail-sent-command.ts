@@ -20,7 +20,7 @@ interface GmailSentContext {
 }
 
 // The `gmail sent` command reads the mails that the fake Gmail took through its send call, and fails
-// with `check-failed` when their count, or the address of the only one, differs from the journey's.
+// with `check-failed` when their count, or the address of the only one, differs from the expected ones.
 export const gmailSentCommand = {
   path: ['gmail', 'sent'],
   summary:

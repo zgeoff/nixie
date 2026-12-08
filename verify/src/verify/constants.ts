@@ -6,7 +6,7 @@ export const taskListSchema = z.object({ tasks: z.array(z.unknown()) });
 export const prodReadPaths = ['/rpc/conversation/read', '/rpc/tasks/list'] as const;
 
 export const refusalHint =
-  'This target refuses the command. Leave it undone, skip `done` for this feature, and report the command you needed: add the triage label to the pull request, or report it to the owner.';
+  'This target refuses the command. Leave it undone, name the command you needed in `--not-reached` of `done`, and report it: add the triage label to the pull request, or report it to the owner.';
 
 export const monotonicClock: WaitClock = {
   nowMs: () => performance.now(),

@@ -5,7 +5,7 @@ export function refuseHarnessless(target: string, command: string): void {
   if (target !== 'local') {
     throw new WringerError('usage', {
       message: `\`${command}\` reads the harness, which only the local target runs`,
-      hint: 'Run the journey with `--target local`.',
+      hint: 'Run the command with `--target local`.',
     });
   }
 }

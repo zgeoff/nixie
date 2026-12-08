@@ -19,7 +19,7 @@ interface TaskContext {
   readonly drivers: { readonly http: HttpClient };
 }
 
-// `data.task` holds the matched task, so a journey reads its ID with `--get task.taskID`.
+// `data.task` holds the matched task, so a check reads its ID with `--get task.taskID`.
 export const taskCommand = {
   path: ['task'],
   summary:

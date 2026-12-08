@@ -23,7 +23,7 @@ const layoutMessages = {
 
 // Queues the turn that lays out the first device's screen, or updates one of its regions, then
 // sends the owner's message that starts the turn. The message is fixed for each step, so the
-// journey's `conversation turn` names it.
+// check's `conversation turn` names it.
 export async function runDeviceLayout(
   client: ContractClient,
   model: ReplyQueue,

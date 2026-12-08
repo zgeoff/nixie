@@ -5,7 +5,7 @@ interface PushConfig {
   readonly secretLines: string[];
 }
 
-// A new key pair for each start, so a journey never holds a key that another start made.
+// A new key pair for each start, so a check never holds a key that another start made.
 export function buildPushConfig(): PushConfig {
   const pair = createECDH('prime256v1');
 

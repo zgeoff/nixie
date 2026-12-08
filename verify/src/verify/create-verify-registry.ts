@@ -9,24 +9,19 @@ import { terminal } from '@wringer/terminal';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { accountSummaries } from './account-summaries';
-import { buildFeatureFiles, ignoredPaths } from './build-feature-files';
 import { buildHostCLIArgv } from './build-host-cli-argv';
 import { calendarWrittenCommand } from './calendar-written-command';
-import { callFeatures, callStepSummary } from './call-features';
+import { callStepSummary } from './call-step-summary';
 import { checkHarness } from './check-harness';
-import { codingFeatures } from './coding-features';
 import { conversationRecordSchema } from './collect-conversation-records';
-import { computerFeatures } from './computer-features';
 import { prodReadPaths, refusalHint, taskListSchema } from './constants';
 import { driveFilesCommand } from './drive-files-command';
 import { enrolCodeCommand } from './enrol-code-command';
 import { gmailRequestsCommand } from './gmail-requests-command';
 import { gmailSentCommand } from './gmail-sent-command';
 import { controlRoutes } from './harness/control-routes';
-import { lastFeatures } from './last-features';
 import { liveOpensCommand } from './live-opens-command';
 import { modelInputCommand } from './model-input-command';
-import { pageFeatures } from './page-features';
 import { postControl } from './post-control';
 import { checkPreviewCommit } from './preview/check-preview-commit';
 import { createPreviewHost } from './preview/create-preview-host';
@@ -49,8 +44,8 @@ import { runHostCLI } from './run-host-cli';
 import { runPauseFromHost } from './run-pause-from-host';
 import { sessionsSchema } from './sessions-schema';
 import { signInCommand } from './sign-in-command';
-import { startFeatures } from './start-features';
 import { taskCommand } from './task-command';
+import { verifyFeatures } from './verify-features';
 import { waitForProposals } from './wait-for-proposals';
 
 const conversationTurnSchema = z.strictObject({ records: z.array(conversationRecordSchema) });
@@ -249,7 +244,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'approve-held-mcp',
       summary:
-        'Approve the pending MCP cards that carry the label --label, Add the server, as the owner would, which a journey browser cannot because the answer takes a passkey. Needs a start with NIXIE_VERIFY_MCP=1',
+        'Approve each pending MCP card, whose button reads Add the server, as the owner would. The browser that `bun verify` drives cannot, because the answer takes a passkey. Needs a start with NIXIE_VERIFY_MCP=1',
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.approveHeldMcp.input,
@@ -492,24 +487,6 @@ export function createVerifyRegistry(): Wringer {
           .with('preview', () => checkPreviewCommit(previewHost))
           .otherwise(() => checkHarness(ctx.drivers.http)),
     })
-    .feature(
-      ...startFeatures,
-      {
-        name: 'task-control',
-        summary: 'Pause and resume a task',
-        ...buildFeatureFiles('task-control'),
-      },
-      {
-        name: 'coding-session',
-        summary: 'Start a coding session from chat',
-        ...buildFeatureFiles('coding-session'),
-      },
-      ...codingFeatures,
-      ...callFeatures,
-      ...pageFeatures,
-      ...computerFeatures,
-      ...lastFeatures,
-    )
-    .ignore(...ignoredPaths)
+    .feature(...verifyFeatures)
     .build();
 }
