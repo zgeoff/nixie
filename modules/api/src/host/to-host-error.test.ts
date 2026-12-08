@@ -34,3 +34,12 @@ test('it builds an internal server error with the text of a thrown value that is
     message: 'the database is locked',
   });
 });
+
+test('it builds an internal server error with its default message for an error with an empty one', () => {
+  const error = Object.assign(new Error('the reset failed'), { message: '' });
+
+  expect(toHostError(error, {})).toMatchObject({
+    code: 'INTERNAL_SERVER_ERROR',
+    message: 'Internal Server Error',
+  });
+});
