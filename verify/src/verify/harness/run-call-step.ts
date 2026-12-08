@@ -27,6 +27,12 @@ export interface CallStepDependencies {
   readonly readSpeechCalls: () => Promise<unknown>;
 
   readonly readStartedCallID: () => Promise<unknown>;
+
+  // stores a browser's subscription on the test build's own push service
+  readonly subscribePush: () => Promise<unknown>;
+
+  // each push that the test build's push service took, oldest first
+  readonly readPushes: () => Promise<unknown>;
 }
 
 export interface CallState {
@@ -60,6 +66,8 @@ export async function runCallStep(
     await propose(deps);
   } else if (step === 'show') {
     await showOnDevice(deps);
+  } else if (step === 'ring') {
+    await ring(deps, state);
   } else if (step === 'hang-up') {
     await hangUp(deps, state);
   }
@@ -81,11 +89,23 @@ async function startCall(deps: CallStepDependencies, state: CallState): Promise<
   await waitFor(() => deps.model.requests.length > before);
 }
 
-// the conversation wakes on the call's records, each time with one turn of its own
+// the conversation wakes on the call's records, each time with one turn of its own; a reply left
+// over from an earlier step never answers the turn that rings
 function queueConversationReplies(deps: CallStepDependencies): void {
-  deps.model.addReplies(
-    ...Array.from({ length: 6 }, () => ({ text: 'Noted.', when: isConversationTurn })),
-  );
+  deps.model.addReplies(...Array.from({ length: 6 }, () => ({ text: 'Noted.', when: isWakeTurn })));
+}
+
+function isWakeTurn(body: NonNullable<ScriptedModelRequest['body']>): boolean {
+  return isConversationTurn(body) && !isRingTurn(body);
+}
+
+const ringRequest = 'Ring me when the parcel is out for delivery.';
+
+// The turn that rings reads the request to ring, then the result of call.ring.
+function isRingTurn(body: NonNullable<ScriptedModelRequest['body']>): boolean {
+  const last = JSON.stringify(body.messages?.at(-1) ?? null);
+
+  return isConversationTurn(body) && (last.includes(ringRequest) || last.includes('ringing'));
 }
 
 const pollMs = 50;
@@ -207,6 +227,71 @@ async function showOnDevice(deps: CallStepDependencies): Promise<void> {
   await deps.emitSpeech({ kind: 'hand_off', handOffID: 'ask-3', request: 'What are my plans?' });
 
   await waitForSpeech(deps, 'answer');
+}
+
+// A browser subscribes, and the conversation's turn rings through call.ring. The step returns once
+// the push service has the ring's one push, which holds the fixed sentence and the answer screen's
+// link, and never the reason.
+async function ring(deps: CallStepDependencies, state: CallState): Promise<void> {
+  await deps.subscribePush();
+
+  deps.model.addReplies(
+    {
+      toolUse: {
+        name: 'mcp__nixie__call_ring',
+        input: { reason: 'The parcel is out for delivery and needs a signature.' },
+      },
+      when: isRingTurn,
+    },
+    { text: 'I am ringing you now.', when: isRingTurn },
+  );
+
+  queueConversationReplies(deps);
+
+  await deps.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    images: [],
+    spans: [],
+    text: ringRequest,
+    thread: 'conversation',
+  });
+
+  const pushes = await waitForPushes(deps);
+
+  const [push] = pushes;
+
+  invariant(
+    pushes.length === 1 && push?.sentence === 'ring',
+    `the ring sent ${JSON.stringify(pushes)}`,
+  );
+
+  const link = new URL(push.link);
+
+  invariant(link.pathname === '/call', `the ring links to ${push.link}`);
+
+  state.callID = link.searchParams.get('ring');
+}
+
+const pushesSchema = z.array(
+  z.strictObject({ sentence: z.string(), link: z.string(), payload: z.unknown() }),
+);
+
+async function waitForPushes(deps: CallStepDependencies): Promise<z.output<typeof pushesSchema>> {
+  const deadline = performance.now() + waitLimitMs;
+
+  for (;;) {
+    const read = await deps.readPushes();
+
+    const pushes = pushesSchema.parse(read);
+
+    if (pushes.length > 0) {
+      return pushes;
+    }
+
+    invariant(performance.now() < deadline, 'the ring sent no push');
+
+    await Bun.sleep(pollMs);
+  }
 }
 
 async function hangUp(deps: CallStepDependencies, state: CallState): Promise<void> {

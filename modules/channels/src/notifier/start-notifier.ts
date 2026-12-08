@@ -2,15 +2,9 @@ import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import { toErrorFields } from '@heynixie/logger';
 import { buildNotice } from '../notice/build-notice';
+import { sendNoticeToAll } from '../notice/send-notice-to-all';
 import type { PushSubscriptions } from '../subscription/create-push-subscriptions';
-import type {
-  NoticeLevel,
-  PushNotice,
-  PushResult,
-  PushSender,
-  PushTarget,
-  StoredPushTarget,
-} from '../types';
+import type { NoticeLevel, PushNotice, PushSender, StoredPushTarget } from '../types';
 import type { LiveNotice, Window } from './pick-plan';
 import { mergeWindow, pickPlan } from './pick-plan';
 import type { NoticeRecord } from './pick-trigger';
@@ -278,15 +272,11 @@ async function deliver(
       break;
     }
 
-    const results = await Promise.all(
-      targets.map(async (target) => ({ target, result: await sendOne(options, target, notice) })),
-    );
+    const results = await sendNoticeToAll(options, targets, notice);
 
     if (results.some((outcome) => outcome.result.status === 'sent')) {
       delivered = notice;
     }
-
-    await removeGone(options, results);
 
     const retries = results.flatMap((outcome) =>
       outcome.result.status === 'retry'
@@ -318,33 +308,6 @@ async function deliver(
         : { count: delivered.count, sentence: delivered.sentence },
     isHeld: false,
   };
-}
-
-async function sendOne(
-  options: NotifierOptions,
-  target: PushTarget,
-  notice: PushNotice,
-): Promise<PushResult> {
-  try {
-    return await options.sender.send(target, notice);
-  } catch (error) {
-    options.log('channels.send_failed', toErrorFields(error), 'error');
-
-    return { status: 'failed' };
-  }
-}
-
-async function removeGone(
-  options: NotifierOptions,
-  results: readonly { readonly target: StoredPushTarget; readonly result: PushResult }[],
-): Promise<void> {
-  for (const outcome of results) {
-    if (outcome.result.status === 'gone') {
-      await options.subscriptions.remove(outcome.target);
-
-      options.log('channels.subscription_removed', {}, 'warn');
-    }
-  }
 }
 
 // The stored subscriptions of the endpoints that a retry still holds, as they are now: a device

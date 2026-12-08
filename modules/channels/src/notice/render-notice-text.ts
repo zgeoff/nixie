@@ -13,5 +13,6 @@ export function renderNoticeText(notice: Pick<PushNotice, 'count' | 'sentence'>)
       () =>
         `Model spending stopped, and every task is paused. ${things} ${isOne ? 'waits' : 'wait'} for you.`,
     )
+    .with('ring', () => 'nixie is calling')
     .exhaustive();
 }

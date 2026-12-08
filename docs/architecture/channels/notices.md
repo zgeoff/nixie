@@ -27,19 +27,21 @@ so a late answer about an old send never removes the row that replaced it. A rev
 the session removes its rows in the same transaction, through the session hooks, so a revoked
 browser gets no more notices. A `subscribe` call stores its row only if the session is still live in
 the same write transaction, so a revoke that lands mid-call leaves no row. Only https endpoints are
-accepted, and the page hands its subscription over again each time it loads, so a failed write or a
+accepted. The page hands its subscription over again each time it loads, so a failed write or a
 sign-out never leaves the page saying notices are on.
 
 The service worker is a plain file, `service-worker.js`, because the browser loads it by its own
 URL. On a push it shows the notice, and on a tap it opens or focuses a window of the app at the
 notice's link. A loud notice alerts and a quiet one is silent. Both carry one tag, so a notice
-replaces the one on screen. A browser with the installed app shows the notice through the app's own
-notification settings.
+replaces the one on screen. A ring's link names its call in its `ring` parameter, and the ring takes
+a tag of that call's own, so it shows beside the notice and neither replaces the other. A browser
+with the installed app shows the notice through the app's own notification settings.
 
 ## What a notice holds
 
-A notice carries a count, a sentence and a link. The sentence is one of three, with the count filled
-in. A count of 1 takes the singular, as in "nixie has 1 thing for you."
+A notice carries a count, a sentence and a link. The notifier's sentence is one of three, with the
+count filled in, and a [ring](#when-a-notice-goes-out) has a fourth of its own. A count of 1 takes
+the singular, as in "nixie has 1 thing for you."
 
 | The sentence                                                             | When                          |
 | ------------------------------------------------------------------------ | ----------------------------- |
@@ -96,6 +98,13 @@ the window gathered.
 
 The notifier remembers the notice on screen, and a restart forgets it.
 
+A call's ring is the one push that the notifier never sends. The calls module asks the channels
+module to send it at once, loud, to every stored subscription, through quiet hours and presence
+alike, because [the ring](calls.md#ringing-the-user) checks quiet hours itself. Its sentence is
+"nixie is calling", and its link opens the answer screen of the call. A ring gets no retry, because
+it is over in seconds, and a gone subscription is removed as for a notice. The push service keeps a
+ring only for the time the ring has left, and keeps any other notice for an hour.
+
 ## When a push fails
 
 The `push-webpush` adapter answers each send with a status. A 404 or a 410 means the subscription is
@@ -106,6 +115,9 @@ all, sending only to the subscriptions that are still stored. Every other answer
 so is a post that gets no answer or that the proxy refuses. The adapter returns each failure as a
 `failed` result, which the notifier never logs. The notifier logs `channels.subscription_removed`
 for a gone subscription, and `channels.send_failed` with the error's fields when a sender throws.
+When the removal of a gone subscription fails, the notifier logs
+`channels.subscription_remove_failed` and keeps the results of the sends, so a notice that reached
+another browser still counts as delivered.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
 imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes
@@ -141,5 +153,6 @@ subscription, because a browser's subscription is bound to the public key it sub
 The `channels` module holds the notice, the notifier, the subscription store and the port that a
 sender implements. It reads the log, the item count, presence and quiet hours through functions the
 server passes in, and names no outside service. The `push-webpush` adapter implements the sender.
-The composition root builds both in the `push_notices` part, which also adds the session hook that
-removes subscriptions.
+The composition root builds the sender in the `push_send` part, which the notifier and the ring
+share, and the notifier in the `push_notices` part, which also adds the session hook that removes
+subscriptions.

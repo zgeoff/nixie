@@ -1,4 +1,4 @@
-import type { ConversationEndpointTools } from '../conversation/start-conversation-endpoint';
+import type { ConversationEndpointTools } from '../conversation/types';
 import type { WebFetch } from './start-web-fetch';
 
 // What device pages reach the web through, or null while the devices feature is off and the web

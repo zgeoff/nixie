@@ -202,8 +202,8 @@ function pickSinceSequence(
 }
 
 // A call's turns use the call role, or the conversation's profile when the role is unset. The call
-// takes the conversation's persona, memory read and tool list, less the tools that start work,
-// ring or end a task run.
+// takes the conversation's persona, memory read and tool list, less the tools that start work or
+// end a task run and those the calls feature leaves out.
 async function readCallRun(
   runner: RunReader,
   taskID: string,
@@ -226,7 +226,11 @@ async function readCallRun(
       persona: 'default',
       memory: 'read',
       log: 'own',
-      tools: pickCallTools(calls.conversationToolNames, calls.addedToolNames),
+      tools: pickCallTools(
+        calls.conversationToolNames,
+        calls.addedToolNames,
+        calls.excludedToolNames,
+      ),
       report: 'none',
       limits: buildTaskRunLimits(runner.options.models.limits.taskRun.default),
     },

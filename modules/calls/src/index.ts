@@ -6,6 +6,7 @@ export type {
   CreateCallTask,
   OpenSpeech,
   OpenedSpeech,
+  RingPush,
   SpeechEvent,
   SpeechLayer,
   SpeechRefused,
@@ -59,6 +60,8 @@ export { reconnectLimitMs } from './meter/pick-call-moves';
 export { callInboxKinds } from './inbox/call-inbox-kinds';
 export { buildCallStepHooks } from './step/build-call-step-hooks';
 export { buildHangUpTool, hangUpToolName } from './tool/build-hang-up-tool';
+export { buildRingTool, ringToolName } from './tool/build-ring-tool';
+export { callToolGroup } from './tool/call-tool-group';
 export { readVoiceDefinitions, voiceDefinitionSection } from './voice/voice-definition-section';
 export { createCallsProcedures } from './api/create-calls-procedures';
 export { buildCallSessionHook } from './session/build-call-session-hook';

@@ -19,10 +19,11 @@ globalThis.addEventListener('push', (event) => {
   }
 
   // The same tag makes a quiet notice replace the one on screen, and renotify makes a loud one alert.
+  // A ring's link names its call, and the ring takes a tag of its own, so no notice replaces it.
   event.waitUntil(
     globalThis.registration.showNotification('nixie', {
       body: notice.text,
-      tag: noticeTag,
+      tag: pickTag(notice.link),
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       renotify: notice.isLoud,
@@ -31,6 +32,12 @@ globalThis.addEventListener('push', (event) => {
     }),
   );
 });
+
+function pickTag(link) {
+  const ring = new URL(link).searchParams.get('ring');
+
+  return ring === null ? noticeTag : `nixie-ring-${ring}`;
+}
 
 globalThis.addEventListener('notificationclick', (event) => {
   event.notification.close();

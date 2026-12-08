@@ -16,6 +16,7 @@ function setupTest() {
       endedAtMs: null,
       endedBy: null,
       minutes: 1,
+      rangSequence: null,
       ...overrides,
     }),
   };

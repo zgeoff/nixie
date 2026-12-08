@@ -3,6 +3,7 @@ import { closeCutHandOffs } from '../hand-off/close-cut-hand-offs';
 import { sendTurnAnswer } from '../hand-off/send-turn-answer';
 import { endAskedCall } from '../hang-up/end-asked-call';
 import { hangUpToolName } from '../tool/build-hang-up-tool';
+import { ringToolName } from '../tool/build-ring-tool';
 import type { CallsContext } from '../types';
 import { callTurnPrompt } from '../voice/call-turn-prompt';
 import { runCallStep } from './run-call-turn';
@@ -17,6 +18,9 @@ export function buildCallStepHooks(
     prompt: callTurnPrompt,
     conversationToolNames,
     addedToolNames: [hangUpToolName],
+
+    // a call never rings, so a call cannot ring again and again
+    excludedToolNames: [ringToolName],
     runStep: (step) =>
       runCallStep(step, {
         answer: (answer) => sendTurnAnswer(calls, answer),

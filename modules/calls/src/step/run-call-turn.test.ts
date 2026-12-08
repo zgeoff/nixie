@@ -3,11 +3,19 @@ import type { LogRecord } from '@heynixie/log/records';
 import { writeRecords } from '@heynixie/log/records';
 import { buildActionProposalInput } from '@heynixie/policy/action';
 import { startTestTasks } from '@heynixie/sessions/test-utils';
-import { taskStepStartedCodec } from '@heynixie/tasks/runner';
+import { taskStepStartedCodec, writeCallTask } from '@heynixie/tasks/runner';
 import type { StepInput, StepResult } from '@heynixie/tasks/task';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
+import { doNotDisturbProjection } from '../do-not-disturb/do-not-disturb-projection';
 import type { TurnAnswer } from '../hand-off/send-turn-answer';
-import { runCallTurn } from './run-call-turn';
+import { callsProjection } from '../projection/calls-projection';
+import { ringCall } from '../ring/ring-call';
+import { buildTestCallsContext } from '../test-utils';
+import type { CallsContext } from '../types';
+import { endCall } from '../utils/end-call';
+import { readCall } from '../utils/read-call';
+import { runCallStep, runCallTurn } from './run-call-turn';
 
 async function setupTest() {
   const tasks = await startTestTasks({
@@ -130,10 +138,38 @@ async function setupTest() {
       }).record,
     ]);
 
+  // the calls module on the same log, whose call tasks are real tasks of the log
+  const callsLog = {
+    ...tasks.context.log,
+    projections: [...tasks.context.log.projections, callsProjection, doNotDisturbProjection],
+  };
+
+  const calls = buildTestCallsContext({ log: callsLog, clock: tasks.context.clock });
+
+  const callsContext: CallsContext = {
+    ...calls.context,
+    createTask: (tx, input) => writeCallTask(tx, { ...tasks.context, log: callsLog }, input),
+  };
+
   return {
     answers,
     closed,
     endedTurns,
+    callsContext,
+    readCall: (callID: string) => readCall(callsLog.writer.db, callID),
+    runStep: (taskID: string, runStep: () => Promise<StepResult>) =>
+      runCallStep(
+        {
+          context: { log: callsLog },
+          input: { ...buildInput([]), taskID, stepKey: `${taskID}:1` },
+          runTurn: runStep,
+        },
+        {
+          answer: () => Promise.resolve(),
+          closeCutHandOffs: () => {},
+          endTurn: () => Promise.resolve(),
+        },
+      ),
     writeHandOff,
     writeClosing,
     writeProposal,
@@ -409,3 +445,40 @@ test('it reports the closing turn to the conversation with a wake, so the promis
     },
   ]);
 });
+
+test.each([
+  { name: 'missed', endedBy: 'missed' },
+  { name: 'declined', endedBy: 'you' },
+] as const)(
+  '#runCallStep runs no turn for a ring that ended as $name before the step read it',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const rung = await ringCall(ctx.callsContext, {
+      thread: conversationTaskID,
+      reason: 'A parcel.',
+    });
+
+    invariant(rung.kind === 'ringing', 'the ring rang');
+
+    await endCall(ctx.callsContext, rung.callID, row.endedBy);
+
+    const call = await ctx.readCall(rung.callID);
+
+    invariant(call !== null, 'the ring wrote a call');
+
+    const turns: string[] = [];
+
+    const result = await ctx.runStep(call.taskID, () => {
+      turns.push(call.taskID);
+
+      return Promise.reject(new Error('a ring that nobody answered ran a turn'));
+    });
+
+    expect({ turns, next: result.next, run: result.run }).toStrictEqual({
+      turns: [],
+      next: 'wait',
+      run: { activity: 'none' },
+    });
+  },
+);

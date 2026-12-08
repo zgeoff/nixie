@@ -18,6 +18,7 @@ export async function runCallSweep(context: CallsContext): Promise<void> {
 
   const moves = pickCallMoves(calls, {
     nowMs: context.clock.now(),
+    voice: context.voice,
     sessionCallIDs: new Set(context.sessions.keys()),
     reconnectSinceMs: new Map(
       [...context.runtime.reconnects].map(([callID, wait]) => [callID, wait.sinceMs]),

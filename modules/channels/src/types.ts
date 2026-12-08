@@ -1,6 +1,7 @@
 import type { CheckedTables } from '@heynixie/db/migration';
 
-export type NoticeSentence = 'items' | 'nothing' | 'stop';
+// `ring` says that nixie is calling, and only a ring sends it
+export type NoticeSentence = 'items' | 'nothing' | 'stop' | 'ring';
 
 export type NoticeLevel = 'quiet' | 'loud';
 
@@ -16,6 +17,10 @@ export interface PushNotice {
 
   // the client's digest
   readonly link: string;
+
+  // how long a push service keeps the notice for an offline browser; the sender's own default when
+  // absent. A ring sets the time it has left, so a late device never shows a ring that is over.
+  readonly timeToLiveSeconds?: number;
 }
 
 // One browser's subscription, as its push service gave it.

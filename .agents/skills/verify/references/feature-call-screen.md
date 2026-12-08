@@ -5,8 +5,9 @@ Contents: [Journey](#journey), [End state](#end-state).
 The call screen, `/call`, starts a call in the browser. The browser asks for the microphone, starts
 the call and connects it to the speech layer over WebRTC. The screen shows the connection state, the
 length of the call, a mute button and a hang up button. It also holds the do-not-disturb switch,
-whose setting the server keeps. When the browser started the call, the card of a proposal that the
-call's turn makes shows on the call screen. A hang up ends the call with `endedBy: 'you'`.
+whose setting the server keeps. A ring from nixie opens the answer screen at `/call?ring=<callID>`.
+When the browser started the call, the card of a proposal that the call's turn makes shows on the
+call screen. A hang up ends the call with `endedBy: 'you'`.
 
 Run this journey on `local` only, on an `up` of its own:
 
@@ -94,6 +95,28 @@ Before you start:
    bun verify db query "select json_extract(payload, '$.endedBy') as endedBy from records where kind = 'call.ended'" --expect-data '{"rows":[{"endedBy":"you"}]}'
    ```
 
+8. Have nixie ring you. The `ring` step stores a browser's subscription on the test build's own push
+   service, has the conversation's turn call `call.ring`, and fails unless that push service took
+   one push, "nixie is calling", with a link to the answer screen. Open the link, answer, and wait
+   for the call to connect. The speech layer says the reason first.
+
+   ```bash
+   RING=$(bun verify action call-step --step ring --get callID)
+   bun verify browser goto "/call?ring=$RING"
+   bun verify browser snapshot --until-text 'nixie is calling you.' --until-text 'button "Answer"' --until-text 'button "Decline"'
+   bun verify browser click --role button --name Answer
+   bun verify browser snapshot --until-text 'Connected' --until-text 'button "Hang up"'
+   bun verify db query "select json_extract(payload, '$.deviceCount') as devices from records where kind = 'call.rang'" --expect-data '{"rows":[{"devices":1}]}'
+   bun verify action call-step --step read --get speech | grep -q 'The parcel is out for delivery and needs a signature.'
+   ```
+
+9. Hang up the answered ring.
+
+   ```bash
+   bun verify action call-step --step hang-up
+   bun verify browser snapshot --until-text 'You hung up.'
+   ```
+
 ## End state
 
 - After step 2, do not disturb is off, and the log holds 2 `call.do_not_disturb_set` records.
@@ -102,3 +125,6 @@ Before you start:
   speech layer holds one `answer` call with the `needs_approval` line.
 - After step 6, the call is still live, and the call bar shows on the other page.
 - After step 7, the call has ended with `endedBy: 'you'`, and the screen offers a new call.
+- After step 8, one `call.rang` record names 1 device, the push held no reason, the answered ring is
+  connected, and the speech layer said the reason.
+- After step 9, the ring's call has ended with `endedBy: 'you'`.

@@ -1,19 +1,20 @@
 import { expect, test } from 'bun:test';
 import { pickCallTools } from './pick-call-tools';
 
-test('it keeps the conversation connectors, drops the tools that start work, ring or report, and adds hang up', () => {
+test("it keeps the conversation connectors, drops the tools that start work or report and those the feature leaves out, and adds the feature's own", () => {
   const tools = pickCallTools(
     [
       'calendar.list_events',
       'web.search',
-      'call.ring',
+      'pager.page',
       'task.start',
       'task.message',
       'worker.run',
       'task.report',
       'time.now',
     ],
-    ['call.hang_up'],
+    ['pager.end'],
+    ['pager.page'],
   );
 
   expect(tools).toStrictEqual([
@@ -21,6 +22,6 @@ test('it keeps the conversation connectors, drops the tools that start work, rin
     'web.search',
     'task.message',
     'time.now',
-    'call.hang_up',
+    'pager.end',
   ]);
 });

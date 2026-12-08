@@ -1,5 +1,6 @@
 import { onTestFinished } from 'bun:test';
 import { startBuiltWeb, startFrontProxy } from '@heynixie/web/test-utils';
+import { buildPushConfig } from './build-push-config';
 import { startAPIRelay } from './start-api-relay';
 import { startSpawnedNixie } from './start-spawned-nixie';
 
@@ -37,10 +38,32 @@ export interface WebJourneyOptions {
 
   // a script that every page runs first, such as a microphone stand-in
   readonly headScript?: string;
+
+  // puts a `channels.push` section in nixie's config, whose pushes the test build's push service
+  // takes and sends nowhere
+  readonly isPushOn?: boolean;
 }
 
 export async function startWebJourney(options: WebJourneyOptions = {}): Promise<WebJourney> {
+  const relay = startAPIRelay();
+  const target = { nixieURL: relay.url };
+
+  const web = await startBuiltWeb(relay.url);
+
+  // the relay forwards requests only, so the front proxy bridges a WebSocket to nixie itself
+  const app = startFrontProxy({
+    apiURL: () => target.nixieURL,
+    webURL: web.url,
+    ...(options.headScript === undefined ? {} : { headScript: options.headScript }),
+  });
+
+  // a push links to the app this journey's browser opens, so a tap on it opens that app
+  const push = options.isPushOn === true ? buildPushConfig(app.url) : null;
+
   const nixieOptions = {
+    ...(push === null
+      ? {}
+      : { extraConfig: push.configLines, extraSecrets: ['settings:', ...push.secretLines] }),
     ...(options.voicePricePerMinute === undefined
       ? {}
       : { voicePricePerMinute: options.voicePricePerMinute }),
@@ -53,9 +76,6 @@ export async function startWebJourney(options: WebJourneyOptions = {}): Promise<
   };
 
   const nixie = await startSpawnedNixie(nixieOptions);
-
-  const relay = startAPIRelay();
-  const target = { nixieURL: relay.url };
 
   const startServer = async () => {
     const server = nixie.harness.start();
@@ -71,14 +91,6 @@ export async function startWebJourney(options: WebJourneyOptions = {}): Promise<
 
   const server = await startServer();
   const issued = await server.waitForLogEvent('enrolment_code.issued');
-  const web = await startBuiltWeb(relay.url);
-
-  // the relay forwards requests only, so the front proxy bridges a WebSocket to nixie itself
-  const app = startFrontProxy({
-    apiURL: () => target.nixieURL,
-    webURL: web.url,
-    ...(options.headScript === undefined ? {} : { headScript: options.headScript }),
-  });
 
   const view = new Bun.WebView({ backend: 'chrome' });
 

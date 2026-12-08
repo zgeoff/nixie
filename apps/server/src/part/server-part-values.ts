@@ -1,4 +1,5 @@
 import type { HostBackups } from '@heynixie/api';
+import type { NoticeSend } from '@heynixie/channels';
 import type { Connections, DatabaseHeldBackend } from '@heynixie/connections/runtime';
 import type { ComputerTools } from '@heynixie/connectors/computer';
 import type { ActionConnector } from '@heynixie/connectors/connector';
@@ -93,6 +94,7 @@ export interface ServerPartValues {
 
   readonly definitions_seed: SeedResult;
   readonly start_record: void;
+  readonly push_send: NoticeSend | null;
   readonly push_notices: void;
   readonly heartbeat: void;
   readonly takeover_restart: void;

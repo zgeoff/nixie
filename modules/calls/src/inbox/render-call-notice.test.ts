@@ -56,6 +56,50 @@ test('it starts a sentence with a capital when a name is lowercase', () => {
   );
 });
 
+test('it shows the thread that rang its ring, with the reason and the device count', () => {
+  const ctx = setupTest();
+
+  const record = buildMockLogRecord({
+    kind: 'call.rang',
+    thread: 'task-garden',
+    payload: { callID: 'c7q2', deviceCount: 2 },
+    erasable: { status: 'readable', fields: { reason: 'The frost warning moved up.' } },
+  });
+
+  expect(renderCallNotice(record, ctx.buildContext('Sam'))).toInclude(
+    '[#c7q2] You rang Sam on 2 devices, for this reason: "The frost warning moved up."',
+  );
+});
+
+test('it shows a ring whose reason was forgotten as forgotten, with its call ID and device count', () => {
+  const ctx = setupTest();
+
+  const record = buildMockLogRecord({
+    kind: 'call.rang',
+    thread: 'task-garden',
+    payload: { callID: 'c7q2', deviceCount: 1 },
+    erasable: { status: 'shredded' },
+  });
+
+  expect(renderCallNotice(record, ctx.buildContext('Sam'))).toInclude(
+    '[#c7q2] You rang Sam on 1 device, for this reason: [since forgotten]',
+  );
+});
+
+test('it tells a started task that rang where the summary of the call goes', () => {
+  const ctx = setupTest();
+
+  const record = buildMockLogRecord({
+    kind: 'call.ended',
+    thread: 'task-garden',
+    payload: { callID: 'c7q2', endedBy: 'missed', minutes: 0 },
+  });
+
+  expect(renderCallNotice(record, ctx.buildContext('Sam'))).toInclude(
+    "[#c7q2] The call ended because Sam did not answer, after 0 min. The call's summary goes to the conversation.",
+  );
+});
+
 test.each([
   ['you', 'when Sam hung up'],
   ['nixie', 'when you hung up'],

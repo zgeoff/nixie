@@ -1,28 +1,20 @@
 import { buildProposalCoreDeps } from '@heynixie/api';
-import type { NoticeRecord } from '@heynixie/channels';
-import { createPushSubscriptions, startNotifier } from '@heynixie/channels';
-import {
-  makeAddressCheck,
-  resolveHostAddresses,
-  startCheckingProxy,
-} from '@heynixie/egress/address';
+import type { NoticeRecord, NoticeSend } from '@heynixie/channels';
+import { startNotifier } from '@heynixie/channels';
 import { readRecords, subscribeToRecords } from '@heynixie/log/records';
-import { pickReturnAt } from '@heynixie/proposals';
-import { buildWebPushSender } from '@heynixie/push-webpush';
-import { resolveTestHostAddresses } from '../server/resolve-test-host-addresses';
 import type { ServerParts } from '../types';
 import type { PushSection } from './channels-section-schema';
-import { makePushFetch } from './make-push-fetch';
 import { probeCallLive } from './probe-call-live';
 import { readNoticeApprovalCount } from './read-notice-approval-count';
 import { readNoticeState } from './read-notice-state';
+import { readQuietEndMs } from './read-quiet-end-ms';
 
 export interface PushNoticesOptions {
   readonly parts: ServerParts;
   readonly push: PushSection;
 
-  // the VAPID private key, which the secrets file holds
-  readonly vapidPrivateKey: string;
+  // what sends a notice to the stored subscriptions
+  readonly send: NoticeSend;
 
   // how many pending vault entries went past their notice time; absent with no vault
   readonly readUnsettledCount: (() => Promise<number>) | null;
@@ -44,19 +36,6 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
     limit: 1,
   });
 
-  const resolveHost = NIXIE_TEST_BUILD ? resolveTestHostAddresses : resolveHostAddresses;
-
-  const proxy = await startCheckingProxy({
-    checkAddress: makeAddressCheck([]),
-    resolveHost,
-    scanURL: () => Promise.resolve(),
-    scanText: () => Promise.resolve(),
-    canTunnel: true,
-  });
-
-  await parts.cleanup.defer(() => proxy.stop());
-
-  const pushFetch = makePushFetch(`http://127.0.0.1:${String(proxy.port)}`);
   const readUnsettled = options.readUnsettledCount;
 
   const notifier = startNotifier({
@@ -65,16 +44,8 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
     clientURL: options.push.client_url,
     presenceMs: options.push.presence_seconds * 1000,
     batchMs: options.push.batch_seconds * 1000,
-    sender: buildWebPushSender({
-      vapid: {
-        subject: options.push.client_url,
-        publicKey: options.push.vapid_public_key,
-        privateKey: options.vapidPrivateKey,
-      },
-
-      fetch: pushFetch,
-    }),
-    subscriptions: createPushSubscriptions(context.log.writer),
+    sender: options.send.sender,
+    subscriptions: options.send.subscriptions,
     followRecords: (signal) => followNoticeRecords(parts, newest?.record.sequence ?? 0, signal),
     readState: () =>
       readNoticeState({
@@ -86,19 +57,11 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
       }),
     isPresent: (withinMs) => context.clients.presence.isPresent(withinMs),
     probeCallLive: () => probeCallLive(context.log.writer.db),
-    readQuietEndMs: async (nowMs) => {
-      const quietHours = parts.config.quiet_hours;
-
-      if (quietHours === undefined) {
-        return null;
-      }
-
-      const zone = await context.readZone('owner');
-
-      const endMs = pickReturnAt(nowMs, quietHours, zone);
-
-      return endMs > nowMs ? endMs : null;
-    },
+    readQuietEndMs: (nowMs) =>
+      readQuietEndMs(
+        { quietHours: parts.config.quiet_hours, readZone: () => context.readZone('owner') },
+        nowMs,
+      ),
   });
 
   await parts.cleanup.defer(() => notifier.stop());
