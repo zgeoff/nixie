@@ -2,14 +2,14 @@ import type { Kysely } from 'kysely';
 import type { WalletTables } from '../types';
 import { formatUSD } from './format-usd';
 
-export interface SpendingCard {
+interface SpendingCard {
   // the account of a card the vault holds, or null for the row that sums every card it forgot
   readonly shortID: string | null;
   readonly label: string;
   readonly spent: string;
 }
 
-export interface SpendingMerchant {
+interface SpendingMerchant {
   readonly merchant: string;
   readonly spent: string;
   readonly purchases: number;
@@ -23,7 +23,7 @@ export interface Spending {
   readonly unpriced: number;
 }
 
-export interface SpendingCardFacts {
+interface SpendingCardFacts {
   readonly account: string;
   readonly label: string;
 }
