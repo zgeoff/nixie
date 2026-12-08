@@ -337,11 +337,12 @@ call's thread:
 | `cut`           | See below.                                                                                                                                          |
 | `answer_played` | `call.turn_timed`, for a hand-off whose answer this process sent. It wakes nothing.                                                                 |
 
-A `call.spoke` record wakes nothing and shows no message of its own: the turn reads each line of
-small talk beside the hand-off that follows it. The call's task runs one turn over what it has not
-read. When the turn ends, the module joins the text of all the turn's replies and sends it to the
-speech layer in one `answer` call for each hand-off the turn took: the ones it started with and the
-ones that landed during it, oldest first. A hand-off that already has its answer gets no second one.
+A `call.spoke` record wakes nothing, and the turn reads no line of its own for it: the turn reads
+each line of small talk beside the hand-off that follows it. The call's task runs one turn over what
+it has not read. When the turn ends, the module joins the text of all the turn's replies and sends
+it to the speech layer in one `answer` call for each hand-off the turn took: the ones it started
+with and the ones that landed during it, oldest first. A hand-off that already has its answer gets
+no second one.
 
 Some turns send a fixed line in place of their replies. The line claims no outcome, so the speech
 layer never makes one up, and the module writes it as a `call.spoke` record:
