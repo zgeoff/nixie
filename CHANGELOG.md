@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.148.0](https://github.com/zgeoff/nixie/compare/v0.147.0...v0.148.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **approvals:** a chain step in the approvals contract has a required label, and its kind is a plain string with no fixed list.
+
+### Features
+
+* **approvals:** send a label with each approval chain step ([#1880](https://github.com/zgeoff/nixie/issues/1880)) ([29acf2b](https://github.com/zgeoff/nixie/commit/29acf2bfc5697f46155a54a137ddad555ddd35cb))
+
 ## [0.147.0](https://github.com/zgeoff/nixie/compare/v0.146.0...v0.147.0) (2026-12-08)
 
 
