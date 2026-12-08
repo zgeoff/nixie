@@ -3,8 +3,8 @@
 In this spike, `@earendil-works/pi-durable` runs in a guest process, with the library's store in a
 SQLite file of its own on the host. The host copies each entry into nixie's event log as a record.
 The [thin-loop spike](../thin-loop-on-the-log/README.md) runs the same kill points on the other
-design. Compare the 2 designs in the [study](https://github.com/zgeoff/nixie/pull/1864), and find
-this spike's open questions in [GEO-2967](https://linear.app/zgeoff/issue/GEO-2967).
+design. Compare the 2 designs in the [study](../durable-harness-study/README.md), and find this
+spike's open questions in [GEO-2967](https://linear.app/zgeoff/issue/GEO-2967).
 
 ## Question
 

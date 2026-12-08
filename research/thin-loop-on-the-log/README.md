@@ -4,7 +4,7 @@ In this spike, one model loop runs in a guest process that keeps nothing. The ho
 input from records in `nixie.db`, and stores the assistant's call list, each tool's intent and each
 outcome as they happen. The [pi-durable spike](../pi-durable-own-file/README.md) runs the same kill
 points on the other design. Compare the 2 designs in the
-[study](https://github.com/zgeoff/nixie/pull/1864), and find this spike's open questions in
+[study](../durable-harness-study/README.md), and find this spike's open questions in
 [GEO-2968](https://linear.app/zgeoff/issue/GEO-2968).
 
 ## Question
