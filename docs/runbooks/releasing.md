@@ -16,7 +16,8 @@ open a release pull request.
    and write, and no webhook.
 2. Install it on the nixie repository only.
 3. Create the environment `release` in the repository settings, with a deployment rule that allows
-   only the `main` branch. The `release`, `release-images` and `publish` jobs run in it.
+   only the `main` branch. The `release`, `release-assets`, `release-images` and `publish` jobs run
+   in it.
 4. Store the App's client ID as a repository variable, and a private key as a secret of the
    `release` environment, so only a run on `main` can read the key. The client ID goes in a variable
    because a workflow cannot read it from a secret when it passes the value to the shared job:
@@ -50,10 +51,11 @@ the job skips the token step and runs release-please with the workflow's own tok
    migrations, the config schema result and the image digests, and to hold the assets
    `release.json`, `config.schema.json`, `definitions-manifest.schema.json`,
    `model-gateway-linux-x64` and `SHA256SUMS`. When `release-assets` warns that the tag does not
-   point at the run's commit, a later push's run tagged the release, and the release lacks the
-   gateway binary and `SHA256SUMS`. When `release-assets` fails, re-run the failed jobs of the same
-   run: it uploads only the files the release lacks, then `release-images` and `publish` run. The
-   first release, and any release that adds a sandbox image, stops at `release-images` instead, as
+   point at the run's commit, a later push's run tagged the release, and the release ships without
+   the gateway binary and `SHA256SUMS`. No workflow attaches them to that release later. When
+   `release-assets` fails, re-run the failed jobs of the same run: it uploads only the files the
+   release lacks, then `release-images` and `publish` run. The first release, and any release that
+   adds a sandbox image, stops at `release-images` instead, as
    [Make a new sandbox image public](#make-a-new-sandbox-image-public) says.
 
 ## Clear a failed config schema check
