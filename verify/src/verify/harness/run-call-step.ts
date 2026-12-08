@@ -89,11 +89,23 @@ async function startCall(deps: CallStepDependencies, state: CallState): Promise<
   await waitFor(() => deps.model.requests.length > before);
 }
 
-// the conversation wakes on the call's records, each time with one turn of its own
+// the conversation wakes on the call's records, each time with one turn of its own; a reply left
+// over from an earlier step never answers the turn that rings
 function queueConversationReplies(deps: CallStepDependencies): void {
-  deps.model.addReplies(
-    ...Array.from({ length: 6 }, () => ({ text: 'Noted.', when: isConversationTurn })),
-  );
+  deps.model.addReplies(...Array.from({ length: 6 }, () => ({ text: 'Noted.', when: isWakeTurn })));
+}
+
+function isWakeTurn(body: NonNullable<ScriptedModelRequest['body']>): boolean {
+  return isConversationTurn(body) && !isRingTurn(body);
+}
+
+const ringRequest = 'Ring me when the parcel is out for delivery.';
+
+// The turn that rings reads the request to ring, then the result of call.ring.
+function isRingTurn(body: NonNullable<ScriptedModelRequest['body']>): boolean {
+  const last = JSON.stringify(body.messages?.at(-1) ?? null);
+
+  return isConversationTurn(body) && (last.includes(ringRequest) || last.includes('ringing'));
 }
 
 const pollMs = 50;
@@ -229,9 +241,9 @@ async function ring(deps: CallStepDependencies, state: CallState): Promise<void>
         name: 'mcp__nixie__call_ring',
         input: { reason: 'The parcel is out for delivery and needs a signature.' },
       },
-      when: isConversationTurn,
+      when: isRingTurn,
     },
-    { text: 'I am ringing you now.', when: isConversationTurn },
+    { text: 'I am ringing you now.', when: isRingTurn },
   );
 
   queueConversationReplies(deps);
@@ -240,7 +252,7 @@ async function ring(deps: CallStepDependencies, state: CallState): Promise<void>
     clientMessageId: crypto.randomUUID(),
     images: [],
     spans: [],
-    text: 'Ring me when the parcel is out for delivery.',
+    text: ringRequest,
     thread: 'conversation',
   });
 
