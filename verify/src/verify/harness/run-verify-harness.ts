@@ -371,6 +371,8 @@ export async function runVerifyHarness(): Promise<void> {
           emitSpeech: (event) =>
             server.request('emitSpeech', { sessionID: 'fake-session-1', event }),
           readSpeechCalls: () => server.request('readSpeechCalls', null),
+          subscribePush: () => server.request('subscribeHarnessPush', null),
+          readPushes: () => server.request('readHarnessPushes', null),
           readStartedCallID: async () => {
             const records = await nixie.readRecords();
 

@@ -39,8 +39,9 @@ with the installed app shows the notice through the app's own notification setti
 
 ## What a notice holds
 
-A notice carries a count, a sentence and a link. The sentence is one of three, with the count filled
-in. A count of 1 takes the singular, as in "nixie has 1 thing for you."
+A notice carries a count, a sentence and a link. The notifier's sentence is one of three, with the
+count filled in, and a [ring](#when-a-notice-goes-out) has a fourth of its own. A count of 1 takes
+the singular, as in "nixie has 1 thing for you."
 
 | The sentence                                                             | When                          |
 | ------------------------------------------------------------------------ | ----------------------------- |

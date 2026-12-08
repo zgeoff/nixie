@@ -77,6 +77,7 @@ export const callStepSchema = z.enum([
   'release',
   'propose',
   'show',
+  'ring',
   'hang-up',
   'read',
 ]);

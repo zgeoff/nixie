@@ -6,6 +6,7 @@ import { startPushNotices } from '../channels/start-push-notices';
 import { startPushSend } from '../channels/start-push-send';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import type { AnyPartDeclaration } from '../types';
+import { harnessPush } from './harness-push';
 import type { ServerPartValues } from './server-part-values';
 
 // The web push sender, which starts ahead of the calls part that rings through it.
@@ -41,6 +42,11 @@ export const pushSendPartDeclarations: readonly AnyPartDeclaration<ServerPartVal
         logEvent: inputs.options.log,
         cleanup: inputs.work,
       });
+
+      // a harness's test build sends no push out of the process
+      if (NIXIE_TEST_BUILD && inputs.options.harness !== undefined && harnessPush !== null) {
+        return { ...send, sender: harnessPush.sender };
+      }
 
       return send;
     },
