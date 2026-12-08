@@ -42,6 +42,7 @@ async function foldStarted(
       started_by: started.startedBy,
       carrying_session: started.carryingSession,
       started_at: record.recordedAt.getTime(),
+      answered_at: null,
       connected_at: null,
       ended_at: null,
       ended_by: null,
@@ -79,6 +80,7 @@ async function foldAnswered(
     .set({
       state: 'connecting',
       carrying_session: answered.carryingSession,
+      answered_at: record.recordedAt.getTime(),
       updated_sequence: record.sequence,
     })
     .where('call_id', '=', answered.callID)

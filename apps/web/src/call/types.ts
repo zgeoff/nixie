@@ -18,6 +18,7 @@ export type CallRefusal =
   | 'call-running'
   | 'budget-reached'
   | 'credential-refused'
+  | 'ring-over'
   | 'failed';
 
 export type CallEndedBy = 'you' | 'nixie' | 'budget' | 'missed' | 'declined' | 'dropped';

@@ -16,6 +16,10 @@ export type {
 export type { CallRecordKind } from './record/call-record-kind';
 export { callRecordTopics } from './record/call-record-topics';
 export { callsProjection } from './projection/calls-projection';
+export { doNotDisturbProjection } from './do-not-disturb/do-not-disturb-projection';
+export { readDoNotDisturb } from './do-not-disturb/read-do-not-disturb';
+export type { AnswerRefusal, AnswerResult } from './answer/answer-call';
+export { answerCall } from './answer/answer-call';
 export type { VoiceConfig } from './config/voice-config-schema';
 export { voiceConfigSchema } from './config/voice-config-schema';
 export { callStartedCodec } from './record/call-started-codec';

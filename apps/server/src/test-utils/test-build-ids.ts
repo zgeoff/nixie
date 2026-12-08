@@ -63,6 +63,7 @@ export const testBuildIDs: readonly string[] = [
   'runs as an action, never inside the turn',
   'releaseWriterLock',
   'placeHarnessCall',
+  'ringHarnessCall',
   'emitSpeech',
   'readSpeechCalls',
   'readRegisteredTools',

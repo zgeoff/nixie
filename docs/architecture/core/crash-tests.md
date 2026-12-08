@@ -60,7 +60,8 @@ list, the test build adds these test-only parts:
 - A harness link connects the process to the test over an IPC channel.
 - A fake speech layer stands in for the speech provider when the config holds a `voice` section. The
   harness operations `placeHarnessCall`, `emitSpeech` and `readSpeechCalls` start a call as the user
-  and play the provider, so a test hands a request off with no device.
+  and play the provider, so a test hands a request off with no device. `ringHarnessCall` starts a
+  call as nixie, which rings until a test answers or declines it.
 - Before the process exits on its own, such as after a graceful stop or on a stale writer epoch, it
   kills every guest the process sandbox adapter started. A guest leads its own process group, so it
   would otherwise keep running after nixie exits. A release build runs its guests in imps, and its

@@ -72,6 +72,9 @@ export function buildNixieOperationSchemas() {
     // a call that the user started and connected, on the harness's speech layer
     placeHarnessCall: z.null(),
 
+    // a call that rings, with no device carrying it yet, which returns its call ID
+    ringHarnessCall: z.null(),
+
     // an event that the speech layer's session raises, as the provider would
     emitSpeech: z.object({ sessionID: z.string(), event: speechEventSchema }),
 

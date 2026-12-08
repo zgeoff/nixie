@@ -127,6 +127,110 @@ test('it starts a call from the call screen, connects it over WebRTC with echo c
   });
 });
 
+test('it answers a ringing call from the link of its ring, and connects it on the answering device', async () => {
+  const ctx = await setupTest();
+  const rung = await ctx.server.request('ringHarnessCall', null);
+
+  const callID = z.string().parse(rung);
+
+  await ctx.view.navigate(`${ctx.appURL}/call?ring=${callID}`);
+
+  await waitForPage(
+    ctx.view,
+    'document.querySelector(\'button[name="answer-call"]:not([disabled])\') !== null',
+  );
+
+  const startButtons: unknown = await ctx.view.evaluate(
+    'document.querySelectorAll(\'button[name="start-call"]\').length',
+  );
+
+  await ctx.view.click('button[name="answer-call"]');
+  await ctx.waitForConnected();
+
+  const answered = await ctx.nixie.waitForRecord((record) => record.kind === 'call.answered');
+  const listed = await ctx.api.client.sessions.list();
+  const view = await ctx.api.client.calls.get({ callID });
+
+  expect({
+    startButtons,
+    state: view.state,
+    answeredCall: answered.payload['callID'],
+    isAnsweredByThisDevice:
+      answered.payload['carryingSession'] ===
+      listed.sessions.find((session) => session.current)?.sessionID,
+  }).toStrictEqual({
+    startButtons: 0,
+    state: 'live',
+    answeredCall: callID,
+    isAnsweredByThisDevice: true,
+  });
+});
+
+test('it declines a ringing call from the answer screen, and stops ringing on a second device', async () => {
+  const ctx = await setupTest();
+  const rung = await ctx.server.request('ringHarnessCall', null);
+
+  const callID = z.string().parse(rung);
+
+  const other = await ctx.openSecondDevice();
+
+  // the router client-side navigates, so the second device keeps its session
+  await other.evaluate(
+    `window.__TSR_ROUTER__.navigate({ to: '/call', search: { ring: '${callID}' } })`,
+  );
+
+  await waitForPage(other, 'document.querySelector(\'button[name="answer-call"]\') !== null');
+
+  await ctx.view.navigate(`${ctx.appURL}/call?ring=${callID}`);
+
+  await waitForPage(
+    ctx.view,
+    'document.querySelector(\'button[name="decline-call"]:not([disabled])\') !== null',
+  );
+
+  await ctx.view.click('button[name="decline-call"]');
+
+  await waitForPage(ctx.view, "document.body.innerText.includes('You declined the call.')");
+
+  // the second device hears the end over its live stream, with no click
+  await waitForPage(
+    other,
+    "document.querySelector('button[name=\"answer-call\"]') === null && document.body.innerText.includes('The call was declined.')",
+    8000,
+  );
+
+  const ended = await ctx.nixie.waitForRecord((record) => record.kind === 'call.ended');
+  const requests: unknown = await ctx.view.evaluate('window.microphoneRequests');
+
+  expect({ endedBy: ended.payload['endedBy'], requests }).toStrictEqual({
+    endedBy: 'declined',
+    requests: [],
+  });
+});
+
+test('it keeps do not disturb on across a reload of the call screen', async () => {
+  const ctx = await setupTest();
+
+  await ctx.view.navigate(`${ctx.appURL}/call`);
+
+  await waitForPage(
+    ctx.view,
+    'document.querySelector(\'input[name="do-not-disturb"]:not([disabled])\') !== null',
+  );
+
+  await ctx.view.click('input[name="do-not-disturb"]');
+  await ctx.nixie.waitForRecord((record) => record.kind === 'call.do_not_disturb_set');
+  await ctx.view.navigate(`${ctx.appURL}/call`);
+
+  await waitForPage(ctx.view, 'document.querySelector(\'input[name="do-not-disturb"]\') !== null');
+
+  const isOn: unknown = await ctx.view.evaluate(
+    'document.querySelector(\'input[name="do-not-disturb"]\').checked',
+  );
+
+  expect(isOn).toBe(true);
+});
+
 test('it tells a user who blocked the microphone how to allow it, and starts no call', async () => {
   const ctx = await setupTest('block');
 

@@ -5,7 +5,12 @@ import invariant from 'tiny-invariant';
 import { connectCall } from '../connect/connect-call';
 import { hangUpCall } from '../hang-up/hang-up-call';
 import { startCall } from '../start/start-call';
-import { buildTestCallsContext, probeStubbedCaller, startTestCalls } from '../test-utils';
+import {
+  buildTestCallsContext,
+  probeStubbedCaller,
+  seedRingingCall,
+  startTestCalls,
+} from '../test-utils';
 import { readCall } from '../utils/read-call';
 import { runCallSweep } from './run-call-sweep';
 
@@ -234,6 +239,19 @@ test('it reports no call that ended more than a day before its task stopped', as
 
   ctx.clock.advance(24 * 60 * 60 * 1000 + 1);
   ctx.endTask(taskID);
+
+  await runCallSweep(ctx.context);
+
+  expect(ctx.strandedReports).toStrictEqual([]);
+});
+
+test('it writes no report for a declined ring, whose end closed its task', async () => {
+  const ctx = await startTestCalls();
+  const ringing = await seedRingingCall(ctx.context);
+
+  await hangUpCall(ctx.context, ringing.callID);
+
+  ctx.endTask(ringing.taskID);
 
   await runCallSweep(ctx.context);
 

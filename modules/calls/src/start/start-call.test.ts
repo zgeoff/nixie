@@ -70,6 +70,7 @@ test('it folds the started call into a connecting row that names its task', asyn
     startedBy: 'you',
     carryingSession: 'identity-1',
     startedAtMs: ctx.clock.now(),
+    answeredAtMs: ctx.clock.now(),
     connectedAtMs: null,
     endedAtMs: null,
     endedBy: null,

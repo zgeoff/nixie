@@ -65,6 +65,11 @@ export interface NixieTables {
     readonly hash: string;
     readonly updated_sequence: number;
   };
+  readonly call_do_not_disturb: {
+    readonly id: number;
+    readonly is_on: number;
+    readonly updated_sequence: number;
+  };
   readonly calls: {
     readonly call_id: string;
     readonly task_id: string;
@@ -77,6 +82,7 @@ export interface NixieTables {
     readonly ended_by: string | null;
     readonly minutes: number;
     readonly updated_sequence: number;
+    readonly answered_at: number | null;
   };
   readonly client_actions: {
     readonly client_action_id: string;

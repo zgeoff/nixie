@@ -16,8 +16,20 @@ export const mockCallsProcedures = {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
     throw options.errors.CALL_NOT_FOUND();
   }),
+  answer: mockImplementer.calls.answer.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+    throw options.errors.CALL_NOT_FOUND();
+  }),
   hangUp: mockImplementer.calls.hangUp.handler((options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
     throw options.errors.CALL_NOT_FOUND();
+  }),
+  getDoNotDisturb: mockImplementer.calls.getDoNotDisturb.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+    throw options.errors.FEATURE_OFF({ data: { feature: 'voice' } });
+  }),
+  setDoNotDisturb: mockImplementer.calls.setDoNotDisturb.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+    throw options.errors.FEATURE_OFF({ data: { feature: 'voice' } });
   }),
 };

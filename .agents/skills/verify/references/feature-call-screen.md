@@ -4,9 +4,9 @@ Contents: [Journey](#journey), [End state](#end-state).
 
 The call screen, `/call`, starts a call in the browser. The browser asks for the microphone, starts
 the call and connects it to the speech layer over WebRTC. The screen shows the connection state, the
-length of the call, a mute button and a hang up button. The card of a proposal that the call's turn
-makes shows on the call screen of the device that carries the call. A hang up ends the call with
-`endedBy: 'you'`.
+length of the call, a mute button and a hang up button. It also holds the do-not-disturb switch,
+whose setting the server keeps. When the browser started the call, the card of a proposal that the
+call's turn makes shows on the call screen. A hang up ends the call with `endedBy: 'you'`.
 
 Run this journey on `local` only, on an `up` of its own:
 
@@ -38,14 +38,27 @@ Before you start:
    bun verify browser snapshot --until-text 'heading "Call"' --until-text 'No call' --until-text 'button "Start a call"'
    ```
 
-2. Start the call, and wait for it to connect.
+2. Turn do not disturb on, reload the page, then turn it off again. The server keeps the setting, so
+   the reloaded page shows it on.
+
+   ```bash
+   bun verify browser click --role checkbox --name 'Do not disturb'
+   bun verify browser snapshot --until-text 'checkbox "Do not disturb" [checked]'
+   bun verify browser goto /call
+   bun verify browser snapshot --until-text 'checkbox "Do not disturb" [checked]'
+   bun verify db query "select is_on from call_do_not_disturb" --expect-data '{"rows":[{"is_on":1}]}'
+   bun verify browser click --role checkbox --name 'Do not disturb'
+   bun verify browser snapshot --until-no-text '[checked]' --until-text 'button "Start a call"'
+   ```
+
+3. Start the call, and wait for it to connect.
 
    ```bash
    bun verify browser click --role button --name 'Start a call'
    bun verify browser snapshot --until-text 'Connected' --until-text 'button "Mute"' --until-text 'button "Hang up"'
    ```
 
-3. Check that the speech layer holds the call's one session. The `callID` is null because the
+4. Check that the speech layer holds the call's one session. The `callID` is null because the
    `call-step` action sets it only when it starts a call itself, and here the browser started the
    call.
 
@@ -53,7 +66,7 @@ Before you start:
    bun verify action call-step --step read --expect-data '{"callID":null,"speech":[{"method":"open","text":null}]}'
    ```
 
-4. Have the speech layer hand off a request whose reply proposes a memory item, then look at the
+5. Have the speech layer hand off a request whose reply proposes a memory item, then look at the
    call screen. The `propose` step returns once the speech layer has the turn's answer, which is the
    fixed line for a turn that ended on an open proposal.
 
@@ -63,14 +76,14 @@ Before you start:
    bun verify judge 'The region "Proposals from this call" holds the card of "The user keeps bees on the allotment.".'
    ```
 
-5. Leave the call screen by a link of the app. The call stays live.
+6. Leave the call screen by a link of the app. The call stays live.
 
    ```bash
    bun verify browser click --role link --name Tasks
    bun verify browser snapshot --until-text 'Call in progress' --until-text 'On a call' --until-text 'button "Mute"' --until-text 'button "Hang up"' --until-text 'link "Back to the call"'
    ```
 
-6. Hang up through the app's API while the other page shows, as the user does. The page hears the
+7. Hang up through the app's API while the other page shows, as the user does. The page hears the
    end over its live stream with no click. Then go back to the call and read how it ended.
 
    ```bash
@@ -83,8 +96,9 @@ Before you start:
 
 ## End state
 
-- After step 2, the call is connected, and the speech layer holds one open session.
-- After step 4, the call's thread holds the proposal, its card shows on the call screen, and the
+- After step 2, do not disturb is off, and the log holds 2 `call.do_not_disturb_set` records.
+- After step 3, the call is connected, and the speech layer holds one open session.
+- After step 5, the call's thread holds the proposal, its card shows on the call screen, and the
   speech layer holds one `answer` call with the `needs_approval` line.
-- After step 5, the call is still live, and the call bar shows on the other page.
-- After step 6, the call has ended with `endedBy: 'you'`, and the screen offers a new call.
+- After step 6, the call is still live, and the call bar shows on the other page.
+- After step 7, the call has ended with `endedBy: 'you'`, and the screen offers a new call.
