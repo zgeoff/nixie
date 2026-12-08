@@ -4,7 +4,6 @@ import { collectCorePackageDirs } from '../test-utils/collect-core-package-dirs'
 import { collectImportFaults } from '../test-utils/collect-import-faults';
 import { collectImportLeaks } from '../test-utils/collect-import-leaks';
 import { collectNeedlessLeakingTags } from '../test-utils/collect-needless-leaking-tags';
-import { collectStaleImportExceptions } from '../test-utils/collect-stale-import-exceptions';
 import { isInside } from '../test-utils/is-inside';
 import { readRepoPackages } from '../test-utils/read-repo-packages';
 import { leakExceptions } from './leak-exceptions';
@@ -39,20 +38,10 @@ test('it places each owned path inside the src folder of a core module or the co
   );
 });
 
-test('it finds no core module that depends on a feature module, beyond the exceptions', async () => {
+test('it finds no core module that depends on a feature module', async () => {
   const ctx = await setupTest();
 
-  expect(
-    collectImportFaults(collectImportLeaks(ctx.modules), leakExceptions.imports),
-  ).toStrictEqual([]);
-});
-
-test('it finds no import exception that matches nothing', async () => {
-  const ctx = await setupTest();
-
-  expect(
-    collectStaleImportExceptions(collectImportLeaks(ctx.modules), leakExceptions.imports),
-  ).toStrictEqual([]);
+  expect(collectImportFaults(collectImportLeaks(ctx.modules))).toStrictEqual([]);
 });
 
 test('it tags a module leaking only while it depends on a feature or a leaking module', async () => {
