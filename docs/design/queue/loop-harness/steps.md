@@ -77,7 +77,7 @@ Records inside a step:
 - The host stores `model.request_started` before it sends the request frame, and stores
   `model.message` before it runs any call of that message.
 - The transaction that stores a `model.message` with text writes its `model.reply` too, with
-  `isKept: true` in its payload, which says that the reply stands whatever becomes of its step. A
+  `isKept: true` in its payload, to mark that the reply stands whatever becomes of its step. A
   compaction's message is the one exception: it writes no reply.
 - The step commit writes `task.step_committed` with the read cursor past each inbox record that an
   input record of the step names, and nothing else of the round. The step key makes a second commit

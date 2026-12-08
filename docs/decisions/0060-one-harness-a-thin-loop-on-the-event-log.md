@@ -23,11 +23,11 @@ never runs again.
 - With the transcript in the event log, the lease, the backup and the restore that guard the log
   guard the transcript too, and no second store can disagree with the log.
 - The transcript still copies text inside the log, because no record holds a message as the model
-  read it. It copies 3 things: the opening of a transcript, which is rendered from the clock, the
-  memory index and the recent turns; each turn's input, which is rendered the same way from the
-  inbox records; and each tool result as the model read it, which a tool such as a phone read keeps
-  out of its `tool_result` on purpose. An assistant message's text is also in its `model.reply`
-  until the swap. A forget therefore still has to reach a copy. It reaches it where it reaches the
+  read it. It copies the opening of a transcript, which is rendered from the clock, the memory index
+  and the recent turns; each turn's input, which is rendered the same way from the inbox records;
+  and each tool result as the model read it, which a tool such as a phone read keeps out of its
+  `tool_result` on purpose. An assistant message's text is also in its `model.reply` until the swap.
+  A forget therefore still has to reach a copy. The forget reaches the copy where it reaches the
   session file today, by removing the keys of the thread's transcript records, in the same store and
   under the same key store as every other record.
 - In the [thin-loop spike](../../research/thin-loop-on-the-log/results.md), a kill of the guest at

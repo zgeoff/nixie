@@ -114,8 +114,8 @@ The harness adds no table, no column and no migration.
   [records](records.md#contracts), `guests/loop` and `@heynixie/wire/loop`. The lean is to keep
   `loop` and the `model.` prefix, because a profile then reads `harness: loop` and every transcript
   record sorts beside the other model records. [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
-- **For the owner: 5 more questions sit in the parts.** [Records](records.md#open-questions) asks
+- **For the owner: 5 more questions sit in the parts.** [Records](records.md#open-questions) holds
   whether the client keeps its rebuild notice and whether the new kinds show in the log view.
-  [Steps](steps.md#open-questions) asks about `isKept` in the published contract and about deferred
-  tools. [The guest](guest.md#open-questions) asks about an import zone for the provider package.
-  Each has a lean.
+  [Steps](steps.md#open-questions) holds the questions on `isKept` in the published contract and on
+  deferred tools. [The guest](guest.md#open-questions) holds the one on an import zone for the
+  provider package. Each has a lean.
