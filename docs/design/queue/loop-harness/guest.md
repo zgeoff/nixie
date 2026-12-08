@@ -143,6 +143,8 @@ Credentials:
 
 The model gateway, on a route of this harness:
 
+- The host names the harness when it registers a sandbox with the gateway, and the gateway applies
+  these 2 rules to a sandbox registered as `loop`.
 - The gateway refuses an `openai-responses` body whose `store` is not `false`.
 - The gateway refuses a request from a sandbox while an earlier request from that sandbox is in
   flight, so 2 requests never pass the spend check on one balance.

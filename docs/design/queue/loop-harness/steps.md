@@ -81,23 +81,43 @@ Records inside a step:
 - The host stores `model.request_started` before it sends the request frame, and stores
   `model.message` before it runs any call of that message.
 - The transaction that stores a `model.message` with text writes its `model.reply` too, with
-  `isKept` in its payload. The API passes `isKept` on in every list of steps, whole or paged, and
-  the client never marks such a reply as voided.
+  `isKept` in its payload. A compaction's message is the one exception: it writes no reply. The API
+  passes `isKept` on in every list of steps, whole or paged, and the client never marks such a reply
+  as voided.
 - The step commit writes `task.step_committed` with the read cursor past each inbox record that an
   input record of the step names, and nothing else of the round. The step key makes a second commit
   of the step fail, as it does today.
 - The next state is `ready` when the message calls a tool or unread input waits, and `waiting`
   otherwise.
 - The commit of a step whose message calls no tool also writes `model.turn_ended`, with the sum of
-  the turn's usage, so the task run limits read what they read today.
+  the turn's usage, so the task run limits read what they read today. On this harness the record
+  holds `isCountedByRequest: true` in its payload.
 - A result that ends the turn, such as the one `turn.end_silently` returns, makes the step commit
   with `model.turn_ended` and the next state `waiting`, and the step sends no further request.
 
+Before a request, a step does these in order:
+
+1. It applies the restart rule.
+2. It ends an open request as `interrupted`, or settles an open round, as the rules after a kill
+   say. A step that settles a round commits and sends no request, so a result never lands after an
+   opening record that is newer than its message.
+3. It applies the request limits.
+4. It writes an opening record when the thread has none, when a `model.session_invalidated` record
+   is newer than the opening, when a record of the transcript has lost its key, or when the
+   opening's `oldestSource` has passed the expiry age.
+5. At the first step of a turn only, it writes an opening record when the system prompt, the tool
+   list or the profile has changed, and it compacts when the threshold asks for it.
+6. It removes the key of each transcript record before the newest opening record.
+7. It stores the inbox as input.
+8. It builds the input. When the request frame would pass the frame limit, it writes an opening
+   record with the reason `images` and goes back to 6.
+9. It stores `model.request_started` and sends the request frame.
+
 The inbox:
 
-- Before a request, the step stores as one `model.input_added` record each inbox record past the
-  read cursor that no input record of the transcript names. A step that runs again after a kill
-  therefore adds no message twice.
+- The step stores as one `model.input_added` record each inbox record past the read cursor that no
+  input record of the transcript names. A step that runs again after a kill therefore adds no
+  message twice.
 - After an opening record that a step writes inside a turn, the step also stores again each inbox
   record that an input record named since the last `model.turn_ended`. The turn's messages then
   reach the new transcript word for word, and the opening's task state names the turn's actions, as
@@ -123,7 +143,8 @@ After a kill of the guest or the host:
 - For `needs_commit`, the step commits and sends no request.
 - For `open_round`, the step settles each call that has no result, in call order, and then commits.
   It sends no request.
-- A call with no intent runs through the tool call steps as a new call.
+- A call with no intent runs through the tool call steps as a new call. When its message has lost
+  its key, as after a forget, the step drops the call, because nothing ran for it.
 - A call with an intent and no result goes to `settleOpenCall`, which stores the first result that
   fits:
 
@@ -171,8 +192,8 @@ Request limits and the spend count:
   transcript's last answered request, or 1 token for each 4 of `inputBytes` when it has none, and no
   output tokens.
 - The spend count adds the usage of each `model.message` and each `model.request_ended` when the
-  record is stored. It skips the sum on a `model.turn_ended` of this harness, so it counts each
-  request once, whatever becomes of its turn.
+  record is stored. It skips the sum on a `model.turn_ended` that holds `isCountedByRequest`, so it
+  counts each request once, whatever becomes of its turn.
 
 Retries, held by the host:
 
@@ -193,6 +214,8 @@ Messages that arrive while a step works:
   5 seconds for the frame that ends the request, then stores `model.request_ended` with the outcome
   `aborted`, with the usage that frame holds or an estimate. An `answer` frame that arrives after
   the abort ends the request the same way, and its message is dropped.
+- When no frame ends the request within the 5 seconds, the host stops the guest and starts a new one
+  for the next request, so no request of the old guest is still in flight.
 - After the abort, the step stores the record as input, and sends a new request in the same step.
 - A stop of the task aborts the request the same way, and the step commits with `model.turn_ended`
   and the outcome `interrupted`.
@@ -210,9 +233,9 @@ Compaction and overflow:
   `model.transcript_opened` with the reason `compaction` in one transaction.
 - A request that fails with `overflow` is never sent again. The step compacts once, inside the turn,
   and sends the request on the new transcript.
-- The input of a compaction after an overflow holds the transcript up to its newest assistant
-  message, with each result of that message cut to 2,000 characters. The input before that message
-  fitted the window, so the compaction's input stays near it.
+- The input of a compaction after an overflow holds the whole transcript, with each result of its
+  newest assistant message cut to 2,000 characters. The input up to that message fitted the window,
+  so the compaction's input stays near it.
 - A second overflow in one step, the compaction's own included, throws a step error with the reason
   `overflow_after_compaction`, which waits for you.
 
@@ -264,9 +287,9 @@ Compaction and overflow:
 - **A request that a kill cuts is counted by an estimate.** It reaches the spend count of a
   deployment with no gateway, which can read above or below the bill by part of one request. With a
   gateway, the gateway counts it.
-- **An opening record inside a turn makes the model start the turn's work again.** A forget or a
-  changed tool list in the middle of a turn does it. It reaches the model, which may repeat a direct
-  write, and you see 2 copies. A turn that runs again does the same today.
+- **An opening record inside a turn makes the model start the turn's work again.** A forget, an
+  expiry or an overflow in the middle of a turn does it. It reaches the model, which may repeat a
+  direct write, and you see 2 copies. A turn that runs again does the same today.
 
 ## Builder decides
 

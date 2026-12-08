@@ -51,7 +51,7 @@ The harness calls the core as it stands, with these 7 changes. Each one's rule i
 | the tool call recorder | a lease check in both of its transactions, and a hook beside each result | [records](records.md#constraints) |
 | the action queue       | the duplicate check matches every step of the turn                       | [steps](steps.md#constraints)     |
 | the expiry sweep       | 4 more kinds in its list                                                 | [records](records.md#constraints) |
-| the session cleanup    | it names transcript keys where it sends a purge frame today              | [records](records.md#constraints) |
+| the session cleanup    | it removes transcript keys where it sends a purge frame today            | [records](records.md#constraints) |
 | the spend count        | it counts a request when the request ends, and skips the turn's sum      | [steps](steps.md#constraints)     |
 | the API and the client | a reply says that its step kept it, and the client never marks it voided | [steps](steps.md#constraints)     |
 | the model gateway      | 2 refusals on a route of this harness                                    | [the guest](guest.md#constraints) |

@@ -37,7 +37,7 @@ flowchart TD
 
 ```ts
 const built = buildInput(records); // the thread's transcript records, from the newest opening on
-// → { status: 'ready', input: { system, tools, messages } }
+// → { status: 'ready', input: { cacheKey, system, tools, messages } }
 //   or { status: 'open_round', message: 4812 } when a call of that message has no input record
 //   or { status: 'no_opening' } when the thread has none, or a record of the transcript lost its key
 
@@ -74,6 +74,7 @@ interface ToolDeclaration {
 }
 
 interface ModelInput<Block = InputBlock> {
+  cacheKey: string; // the opening record's. An adapter passes it as the package's session ID.
   system: string;
   tools: ToolDeclaration[];
   messages: (InputMessage<Block> | AnswerMessage)[];
@@ -91,6 +92,7 @@ interface TranscriptOpened {
     summary: number | null; // the sequence of the summary record it opens with
     // the time of the oldest tool result whose text the summary can hold, or null with no summary
     oldestSource: number | null;
+    cacheKey: string; // a random UUID that the host makes for this transcript
   };
   erasable: { system: string; tools: ToolDeclaration[]; messages: InputMessage[] };
   // attachments: the bytes of each image in messages, in the order of the image blocks
@@ -180,12 +182,11 @@ Building the input:
   as [steps](steps.md#constraints) says.
 - Results follow their message in the order of its calls, whatever order they were stored in.
 - No `model.request_ended` record and no text of a request that ended that way reaches an input.
-- A `model.message` whose request has the purpose `compaction` never joins an input.
 - The host renders each message once, when it writes the record that holds it, and that record holds
   the text as sent: the wrapper of outside text with its block ID, each notice, the events block and
   the time. Each renderer mints a block ID with `mintBlockID`, as today.
 - The system prompt and the tool list of a transcript are those of its opening record. When either
-  would change, the step writes a new opening record first.
+  has changed, the first step of the next turn writes a new opening record before its request.
 
 Opening records:
 
@@ -234,23 +235,25 @@ Forgetting and expiry:
 - The 4 transcript kinds with erasable fields join `ErasableRecordKinds` and the descriptor of the
   models module, in the list that a record forget never takes. They join the kinds that the expiry
   sweep takes, at the same age.
-- A step that writes an opening record erases every earlier transcript record on the thread through
-  the erasure runner before it sends a request. A step that finds an earlier transcript record with
-  its key does the same first.
-- The task runner's end hook erases every transcript record on the thread of a task that ended. A
-  thread with no open task therefore holds no transcript text.
+- A step removes the key of each transcript record with the log's `removeRecordKey`, as
+  `removeSummaryKeys` removes a summary's key today.
+- A step that writes an opening record removes the key of every earlier transcript record on the
+  thread before it sends a request. A step that finds an earlier transcript record with its key does
+  the same first.
+- Where a task's end removes the task's summary keys today, it removes the key of every transcript
+  record on the task's thread. A thread whose task ended therefore holds no transcript text.
 - The session cleanup of a forget aborts the step in flight and waits for it to end, as it does
-  today. In place of the purge frame, it names the key of every transcript record on each thread it
-  visits in the forget's erasure. The guest holds no file to purge.
+  today. In place of the purge frame, it removes the key of every transcript record on each thread
+  it visits, beside the summary keys it removes today. The guest holds no file to purge.
 - The next step after the cleanup's `model.session_invalidated` record writes an opening record with
   the reason `forget`.
 - When `buildInput` answers `no_opening` because a record of the transcript lost its key, the step
   writes an opening record with the reason `expiry`.
-- `oldestSource` of an opening with a summary is the earlier of 2 times: the `oldestSource` of the
-  opening before it, and the time of the oldest `tool_result` that the compacted transcript
-  rendered.
-- Before each request, when `oldestSource` plus the expiry age has passed, the step erases the
-  summary record and writes an opening record with the reason `expiry`, which holds recent turns and
+- An opening that holds a summary takes the `oldestSource` of the opening before it. A compaction's
+  opening takes the earlier of that time and the time of the oldest `tool_result` that the compacted
+  transcript rendered.
+- Before each request, when `oldestSource` plus the expiry age has passed, the step removes the
+  summary's keys and writes an opening record with the reason `expiry`, which holds recent turns and
   no summary.
 - A reset of the conversation shreds the transcript records with every other record on the thread.
 
@@ -295,10 +298,10 @@ Forgetting and expiry:
   hashes matched across 7 rows on one version. Before building on it, the builder sends one input
   twice from 2 guest processes and compares the bodies. When they differ, the builder finds the
   field that varies and fixes it in the adapter.
-- **Assumes the erasure runner can erase a list of keys for a step.** The session cleanup names keys
-  in a forget's erasure today. Before building the erasure at an opening record, the builder reads
-  how the expiry sweep starts an erasure. When a step cannot start one, the builder stops and
-  reports it, because the fix belongs to the runner.
+- **The opening record holds a cache key.** The provider package sends its session ID to the OpenAI
+  API as the prompt cache key, and sends none without one. A random UUID in the record keeps
+  `buildInput` free of IDs of its own. A hash of the opening's sequence was the other option, and it
+  needed a key.
 
 ## Accepted risks
 
