@@ -42,7 +42,7 @@ async function setupTest() {
   };
 }
 
-test('it proposes a new skill for review and records its files and the run that wrote it', async () => {
+test('it proposes a new skill for review with no check of a number the owner never typed, and records its files and the run that wrote it', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -82,7 +82,7 @@ test('it proposes a new skill for review and records its files and the run that 
         files: [
           {
             path: 'SKILL.md',
-            text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
+            text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\nText +61455555555 at high tide.\n',
           },
         ],
       },
@@ -131,7 +131,7 @@ test('it proposes a new skill for review and records its files and the run that 
         files: [
           {
             path: 'SKILL.md',
-            text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
+            text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\nText +61455555555 at high tide.\n',
           },
         ],
         untypedToken: null,
