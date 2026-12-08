@@ -43,8 +43,8 @@ The adapter calls the provider's Messages API through the credential store's fet
 provider's API origin. The fetcher adds the API key as HTTP Basic, with the key's SID as the user,
 so the adapter never holds the secret. A send answered with a 4xx other than a rate limit is
 `refused`. A network failure, a rate limit and a 5xx throw, because the text may have gone out. A
-test build with a harness serves an in-memory provider in its place, so no test or journey reaches
-the real one, and the harness operation `deliverText` puts a text in it.
+test build with a harness serves an in-memory provider in its place, so no test or `bun verify` run
+reaches the real one, and the harness operation `deliverText` puts a text in it.
 
 ## The source
 

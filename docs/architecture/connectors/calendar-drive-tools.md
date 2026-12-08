@@ -198,6 +198,6 @@ leading list pages with no file. The fake Calendar pages its calendar list, and 
 with 410. Each fake records its requests and writes, and fails or holds a request on demand.
 [`startGmailTools`](../../../modules/google/src/test-utils/start-gmail-tools.ts) builds all three
 groups of tools on one loopback HTTPS site. The test build's fake Google site serves the same fakes
-on their paths, with one event and one file, and the `calendar-tools` and `drive-tools` verify
-journeys run against them. The fake Drive files each file under a parent folder, the root of My
-Drive by default, and answers the `root` folder that the scope check reads.
+on their paths, with one event and one file, and `bun verify` drives the `calendar` and `drive`
+features against them. The fake Drive files each file under a parent folder, the root of My Drive by
+default, and answers the `root` folder that the scope check reads.

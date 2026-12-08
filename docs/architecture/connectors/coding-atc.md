@@ -87,9 +87,9 @@ which has no earlier state, it reports `running`.
   trail event of that session, and again once a minute for each bound session that has not ended,
   and yields a `state` event only when the state changed. A read that fails for any reason but
   `no_such_session` yields nothing. A test build that sets `NIXIE_TEST_ATC_URL` reads each second,
-  so a double of the gateway can move a session's state within a journey. The double serves atc's
-  fleet contract, and its handlers take their types from the contract package, so a change to a
-  procedure's shape fails the type check.
+  so a double of the gateway can move a session's state within a `bun verify` run. The double serves
+  atc's fleet contract, and its handlers take their types from the contract package, so a change to
+  a procedure's shape fails the type check.
 - An event's key is `<daemon>.<incarnation>|<daemon cursor>`, from the event's `origin`, so it stays
   the same whatever the gateway's merged cursor holds.
 

@@ -308,6 +308,6 @@ The suites run against a fake Google from `@heynixie/connections/test-utils`. Th
 `apps/server/src/part/start-google-tools-part.heavy.test.ts` runs the web return route, the API, the
 connections module and the fake Google together.
 
-The verify journey `google-connections` runs the same flow in a local test build. The harness serves
-a fake Google, and [the test build](../core/crash-tests.md#the-test-build) reaches Google's
-endpoints there.
+`bun verify` drives the same flow in a local test build, as the `google-connections` feature's map
+says. The harness serves a fake Google, and [the test build](../core/crash-tests.md#the-test-build)
+reaches Google's endpoints there.

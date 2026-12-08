@@ -695,7 +695,7 @@ The test sandbox runs a guest as a plain process of the host. A test shows that 
 no route out except the proxy, and that the secret scan stops a secret in a URL, a header and a
 body. The shell's namespace needs unprivileged user namespaces in the sandbox's kernel; a command
 fails closed when they are off. The browser's network is closed by Chromium's proxy settings alone.
-A journey in `bun verify` runs against a page the harness serves on a `.test` host, which the test
+`bun verify` drives the computer against a page the harness serves on a `.test` host, which the test
 build's guests resolve to the loopback address. The test sandbox has no display, so the screen tools
 drive a stand-in desktop: one browser window of the display's size, whose page is the newest tab.
 Pointer and key events go to that page, and the picture is the page's own. The stand-in has no
