@@ -56,7 +56,8 @@ builds the records and runs the kill points on a step per round.
 
 ## Constraints
 
-The harness calls the core as it stands, with these 6 changes. Each one's rule is in the part named.
+The harness calls the core as it stands, with these 6 changes, and the log exports the chunked key
+delete that its erasure runner holds. Each one's rule is in the part named.
 
 | Part of the core       | What changes, and why                                                                           | Rule in                           |
 | ---------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------- |

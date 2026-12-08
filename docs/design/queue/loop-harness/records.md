@@ -270,12 +270,15 @@ Forgetting and expiry:
   | the session cleanup of a forget, where it sends the purge frame today         | all on each thread it visits   |
   | the sandbox runner's sweep of ended tasks, where `removeEndedTask` runs today | all on the ended task's thread |
 
-- The function deletes the keys in chunks, as the erasure runner's `removeKeyIDs` does. The log's
-  `removeRecordKey` costs a transaction and a checkpoint for each key.
+- The function deletes the keys in chunks with one checkpoint, as `removeKeyIDs` in the erasure
+  runner does. That function is private today, so the log exports it. The log's `removeRecordKey`
+  costs a transaction and a checkpoint for each key.
+- The sweep removes an ended task's keys before its sandbox, because it finds ended tasks through
+  their sandboxes.
 - The cleanup writes `model.session_invalidated` before it removes a key, and the next step opens a
   new transcript. A live transcript therefore never holds a record without its key.
-- A transcript never outlives the expiry age. A copy of a result therefore leaves a live transcript
-  at the first step after the sweep takes the result, or sooner.
+- A thread's first step after the expiry age opens a new transcript, so no request sends the copy of
+  a result that the sweep took.
 
 ## Designer's calls and assumptions
 
@@ -305,8 +308,10 @@ Forgetting and expiry:
   `model.input_added`. `Settled.writeBeside` exists, and the recorder refuses it on a result written
   with its call.
 - **Assumes the system prompt holds no value that changes from turn to turn.** The step compares the
-  prompt's hash at each turn's first step. When the builder finds such a value, the builder reports
-  it before building the comparison, because every turn would open a new transcript.
+  prompt's hash at each turn's first step. `SessionPromptValues` holds the persona, the skill
+  catalog, the names and the open task run's report, so a task's transcript opens again at each task
+  run. When the builder finds a value that changes by turn, the builder reports it before building
+  the comparison.
 - **Assumes the provider package sends equal bytes for an equal `ModelInput`.** The spike's request
   hashes matched across 7 rows on one version. Before building on it, the builder sends one input
   twice from 2 guest processes and compares the bodies. When they differ, the builder finds the
@@ -321,6 +326,9 @@ Forgetting and expiry:
   reaches the disk only, and the transcript's copy goes when its transcript is superseded.
 - **A summary outlives the tool results it read, and a new opening can send it again.** It reaches
   the model and the disk, as every summary does on the 2 older harnesses today.
+- **On a thread that takes no step, the transcript's copy of an expired result keeps its key.** It
+  reaches the disk only, until the thread's next step, a forget or the task's end. A session file on
+  an idle sandbox holds the same text today.
 
 ## Builder decides
 

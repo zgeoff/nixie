@@ -102,10 +102,10 @@ Before a request, a step does these in order:
    compacts when the threshold asks for it. It then removes the keys of the transcript records
    before the newest opening.
 4. It stores the inbox as input.
-5. It applies the request limits.
-6. It builds the input, stores `model.request_started` and sends the request frame.
+5. It builds the input, stores `model.request_started` and sends the request frame.
 
-A replacement request after an abort starts again at 4, so the limits count it before it is sent.
+The step applies the request limits before every `model.request_started` it stores: a turn's, a
+compaction's, and the replacement of an aborted request. A request over the limit is never sent.
 
 The inbox:
 
@@ -310,9 +310,10 @@ Compaction and overflow:
   step as voided, and on this harness the model's transcript keeps that reply. The field joins the
   API contract that each release publishes, and it matters only while 3 harnesses stand. Having the
   server leave such a reply out of its failed step, with no contract change, is the other option.
-  The lean is neither yet: a kept reply in a failed step shows as voided, as it does today, until
-  the swap leaves one harness to design the field for. Until then the reply's payload holds
-  `isKept`, and the API and the client ignore it.
+  The lean is the field. Today a step that fails runs its turn again and writes a new reply, so the
+  voided mark is true. On this harness the next step goes on from the kept reply, and the mark would
+  stay on a reply that the turn still stands on. Until then the reply's payload holds `isKept`, the
+  API and the client ignore it, and such a reply shows as voided, which no release build may ship.
   [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
 - **For the owner: how do deferred tools reach this harness?** The older harnesses let the model
   load a group of tools with a search. The lean is to send every tool of the task run's tool list in

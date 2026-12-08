@@ -130,6 +130,8 @@ Adapters:
 - The plan adapter's `fetch` wrapper sends the request to `<baseURL>/responses`, sends the body as
   plain JSON, and removes the `chatgpt-account-id` header.
 - The plan adapter sets no `service_tier`, which the gateway's plan route refuses.
+- An adapter drops every call from an answer whose `stop` is `output_cap` or `refusal`, because a
+  call that the cap cut holds part of its input.
 
 Credentials:
 
