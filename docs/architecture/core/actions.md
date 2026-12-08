@@ -278,11 +278,10 @@ choices, each recorded with the identity that gave it:
 
 - It happened settles the action as done with no connector result.
 - It did not happen fails the action with `didnt_happen`. The digest offers it for an action that
-  spends, and of the 4 answers, only this one gives a lift's charge back.
-- Drop fails the action with `dropped`, and keeps the charge of a spend, because the money may have
-  left.
-- Retry returns the action to pending under the same ID. A retry of an action that always asks or
-  lifts needs a [passkey](../policy/passkeys.md), because it may send again.
+  spends.
+- Drop fails the action with `dropped`.
+- Retry returns the action to pending under the same ID. A retry of an action that always asks needs
+  a [passkey](../policy/passkeys.md), because it may send again.
 
 A feature that moves money adds a settler to a list that core keeps, once its part starts, so no
 core module names the feature. The server empties the list when it starts. A settler can:
@@ -290,6 +289,9 @@ core module names the feature. The server empties the list when it starts. A set
 - say that an attempt with no result never reached its provider, so a claim or the restart sweep
   fails the action with `attempt_without_result` and gives its charge back instead of asking the
   user;
+- settle an attempt that may have reached its provider with no question to the user: the restart
+  sweep then marks the action done and the settler writes what it needs, as the
+  [wallet](../connectors/wallet.md#an-unconfirmed-purchase) does for a purchase;
 - refuse a retry, so the digest leaves the choice out and the answer is refused as not allowed;
 - write what an answer of "it happened" or "drop" leaves behind, in the answer's own transaction.
 

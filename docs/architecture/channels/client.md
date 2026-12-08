@@ -699,8 +699,8 @@ A card whose proposal has a body shows the action as a sentence with its fields 
 Every card shows the proposal's task when the proposal has one, and, while the proposal is open,
 when it lapses. A routine card has a plain border and no label. An always-ask card has a heavy
 border and the label "Always asks", and a lifting card has an inverted frame and the label "Lifts
-the always-ask set". A rule proposal or a mandate is a lifting card when one of its rules allows
-with a lift or an always-ask effect, and an always-ask card otherwise.
+the always-ask set". A rule proposal or a mandate is a lifting card when one of its rules allows an
+always-ask effect, and an always-ask card otherwise.
 
 A `code.run` card also shows where the code runs, its network, its credentials, the skills it reads,
 and each input file it gets, by path and source. The card reads them from the `code` block of the

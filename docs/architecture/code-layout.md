@@ -212,7 +212,7 @@ package.
 | `mcp`         | [The MCP proxy](connectors/mcp-proxy.md): the servers, their tool listings, the pins, the sign-in and the calls                                                                        |
 | `phone`       | [The assistant's phone](connectors/phone.md): the stored texts, the phone tools, the arrival source and the provider interface                                                         |
 | `vault`       | [The vault](connectors/vault.md): the sealed entries, the groups, the vault calls and the vault's credential backend                                                                   |
-| `wallet`      | [The wallet](connectors/wallet.md): the card budgets, the purchase records and the wallet tools                                                                                        |
+| `wallet`      | [The wallet](connectors/wallet.md): the purchase records, the wallet page's procedures and the wallet tools                                                                            |
 | `reminders`   | [Reminders](core/reminders.md): the reminder records, their tools and their moves                                                                                                      |
 
 The other packages each hold one piece the modules and apps share:

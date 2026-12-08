@@ -40,9 +40,9 @@ describes.
   effects, so an effect that leaves a tool takes the tool out of the rules that match that effect,
   as [effects and declarations](../architecture/policy/decision-point.md#effects-and-declarations)
   describes.
-- **Lift:** the field of an allow rule that lets nixie make purchases without an ask, each up to a
-  cost per purchase and all within one budget, as [lifts](../architecture/policy/budgets.md#lifts)
-  describes.
+- **Lift:** the field of an allow rule that let nixie make purchases without an ask, each up to a
+  cost per purchase and all within one budget. No rule holds one now, as
+  [the wallet](../architecture/connectors/wallet.md#the-rules-are-the-consent) says.
 - **Rule change proposal:** a proposal that holds a seed's widenings until the user answers it. The
   [commands](../architecture/policy/rules.md#commands-and-the-proposals-screen) still answer the
   ones that the log holds.
