@@ -33,7 +33,7 @@ function setupTest() {
   };
 }
 
-test('it compiles the gateway and gives the sha256 of the binary as a step output', async () => {
+test('it compiles the gateway, lists it in SHA256SUMS and gives the sha256 of SHA256SUMS as a step output', async () => {
   const ctx = setupTest();
 
   createStubBin(ctx.binPath, 'bun');
@@ -66,7 +66,11 @@ test('it compiles the gateway and gives the sha256 of the binary as a step outpu
     },
   ]);
 
+  expect(readFileSync(join(ctx.repoPath, 'dist', 'model-gateway', 'SHA256SUMS'), 'utf8')).toBe(
+    '1352774f1a9f8522babf237e03a2293c5c11383a82a2b750bd06ee916a1f813e  model-gateway-linux-x64\n',
+  );
+
   expect(readFileSync(ctx.outputPath, 'utf8')).toBe(
-    'sha256=1352774f1a9f8522babf237e03a2293c5c11383a82a2b750bd06ee916a1f813e\n',
+    'sums-sha256=92e88d0ff8023b9d8a548187bf9ee08e10e2d5e0ff1381149481c3bd38e6c8f8\n',
   );
 });
