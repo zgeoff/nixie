@@ -56,7 +56,8 @@ never runs again.
   a sandbox, with the model credential behind the broker, and the host takes a model's answer only
   as a frame that passes its schema. The rule names no untrusted content, because tools such as mail
   and phone already read outside text on the host.
-- nixie runs 3 harnesses until the swap, and the swap waits for workers on this harness.
+- nixie runs 3 harnesses until the swap, and the swap waits for the removal of workers, whose job a
+  started task takes.
 - nixie owns the loop's recovery: what a step does with an open request and an open tool round, and
   crash tests for each commit inside a step.
 - A thread stores the text that a model read a second time, under keys that a forget, a new

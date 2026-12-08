@@ -77,7 +77,9 @@ The harness adds no table, no column and no migration.
 
 - **nixie runs one harness.** Each difference between 2 harnesses costs a branch in a feature that
   should not know which model answers. nixie runs 3 harnesses until the swap, and the swap waits for
-  the [design of workers on this harness](https://linear.app/zgeoff/issue/GEO-2980).
+  the [removal of workers](https://linear.app/zgeoff/issue/GEO-2980).
+- **nixie removes workers, and this harness serves none.** A started task with no persona and no
+  memory does a worker's job, once a task's start names the skills the task may load.
   [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 - **The harness is a thin loop, and the event log is its only transcript.** A lease, a forget and a
   restore then each reach one store.
@@ -99,9 +101,8 @@ The harness adds no table, no column and no migration.
 
 - The swap, and the removal of the 2 older harnesses with the machinery only they use. That work is
   in [Linear](https://linear.app/zgeoff/issue/GEO-2978).
-- Workers. A worker runs inside its caller's tool call and holds no task step, no lease and no step
-  commit, so it needs records and a crash rule of its own. A worker stays on an older harness until
-  its design, in [Linear](https://linear.app/zgeoff/issue/GEO-2980), and the swap waits for it.
+- Workers. A worker stays on an older harness until nixie removes workers, in
+  [Linear](https://linear.app/zgeoff/issue/GEO-2980), and the swap waits for that removal.
 - The `checker` and `call` roles. The harness serves the conversation and tasks first.
 - Text that streams to the client while a request runs. The client gets each reply when its message
   is stored, as today.
