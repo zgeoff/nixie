@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { contract, findOnlySchema } from '@heynixie/contract';
+import { contract } from '@heynixie/contract';
+import { findOnlySchema } from '@heynixie/contract/test-utils';
 import { buildMockListedTask } from './build-mock-listed-task';
 
 test('it builds a waiting task with no actions that the task list output accepts', () => {

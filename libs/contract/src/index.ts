@@ -126,4 +126,3 @@ export { buildRPCLink } from './contract/build-rpc-link';
 export { ERROR_STATUS_MAP } from './contract/error-status-map';
 export { readErrorStatus } from './contract/read-error-status';
 export { sendInputSchema } from './contract/send-input-schema';
-export { findOnlySchema } from './contract/find-only-schema';
