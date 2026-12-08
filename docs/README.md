@@ -45,8 +45,8 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
   thread, the writer lock and epoch, migrations and the oldest reader
 - [The event log](architecture/core/event-log.md) — records, appending, projections and their
   rebuild, and reading by sequence
-- [Erasable fields](architecture/core/erasable-fields.md) — a key per record, the key store beside
-  the database, and forgetting by destroying a key
+- [Forgetting](architecture/core/forgetting.md) — a key per record, the key store beside the
+  database, the path a forget takes and the rules that keep forgotten text gone
 - [Tasks](architecture/core/tasks.md) — task states, the inbox and its read cursor, steps and their
   commit, and durable timers
 - [Started tasks](architecture/core/started-tasks.md) — the start and its options, the sandbox
@@ -230,6 +230,10 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
   fetch sandbox reach, on a host with impd
 - [Evidence lanes](runbooks/evidence-lanes.md) — the lanes that check a build with no turn sent to
   production, and the read paths of a production deployment
+- [Declare an erasable kind](runbooks/declare-an-erasable-kind.md) — add a record kind with erasable
+  fields so that a forget takes it
+- [Change the decision point](runbooks/change-the-decision-point.md) — add a tool, an effect or a
+  starter rule, or change the stages, and rerun the scripted scenarios
 
 ## Design
 

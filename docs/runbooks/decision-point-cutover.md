@@ -23,7 +23,7 @@ destination, or you asked for it in typed words. A call that none of these cover
    mark.
 
 Answer a call that asks with `nixie proposals approve <shortID>`, as the
-[decision point](../architecture/policy/decision-point.md#asks) describes.
+[answer to a proposal](../architecture/policy/approvals.md#the-answer) describes.
 
 Settings: `policy.consent.link_max_age`, in hours, sets how old a message that a task passed on may
 be and still count as your consent. It defaults to 24.

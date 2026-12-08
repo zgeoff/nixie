@@ -33,7 +33,7 @@ This design uses the terms below. The linked docs define each one in full.
 | fire             | one event of a definition's trigger, recorded as `trigger.fired` or `trigger.skipped` ([fire records](../../architecture/core/triggers.md#one-deliver-call))         |
 | fire answer      | the tasks module's answer to a fire: take it, or skip it ([the fire answer](../../architecture/core/definitions.md#what-opens-a-task-run))                           |
 | dedupe key       | the text that identifies one polled event or one fire; a record claims it, and `trigger_keys` holds each claimed key                                                 |
-| erasure key      | the encryption key of one record alone, which encrypts that record's free text ([erasable fields](../../architecture/core/erasable-fields.md))                       |
+| erasure key      | the encryption key of one record alone, which encrypts that record's free text ([forgetting](../../architecture/core/forgetting.md))                                 |
 | seed             | the load of the definitions repo into nixie ([the seed](../../architecture/core/definitions.md#seeding))                                                             |
 | inbox record     | a record that lands in a task's inbox and wakes it ([the inbox](../../architecture/core/tasks.md#the-inbox))                                                         |
 | the core         | `deliverTriggerBatch`, which each source reaches through `deliver` ([the port](../../architecture/core/triggers.md#what-a-source-hands-over))                        |
