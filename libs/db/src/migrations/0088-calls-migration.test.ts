@@ -1,11 +1,16 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import { nixieSchema } from '../schema/nixie-schema';
 import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { callsMigration } from './0088-calls-migration';
 
 async function setupTest() {
-  const testDB = await createMigrationTestDB();
+  const next = nixieSchema.migrations[nixieSchema.migrations.indexOf(callsMigration) + 1];
+
+  invariant(next, 'a later migration exists');
+
+  const testDB = await createMigrationTestDB({ before: next });
 
   onTestFinished(() => testDB[Symbol.asyncDispose]());
 
