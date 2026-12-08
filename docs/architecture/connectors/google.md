@@ -1,122 +1,139 @@
 # Google
 
 The Google connector gives the assistant the Gmail, Calendar and Drive of each Google account the
-user connects, and polls Gmail for mail that a wake rule waits for. Each Google tool that only reads
-runs in the turn. Each tool that changes the account runs as a queued action, and its attempt reads
-the account again before it writes, so a write that would reach other people than the decision
-checked stops first. Each write also carries the action's ID in a form that Google keeps, so a later
-check can find the write when Google's answer was lost.
+user connects, within the scopes the user granted, and polls Gmail for mail that a wake rule waits
+for. A tool that only reads, and the wake cancel tool, run in the turn, and every other tool runs as
+a queued action. When the people a write reaches depend on the account, the attempt reads the
+account again first, and stops when that read shows other people than the decision checked. When
+Google's answer is lost, a check looks for the write by its end state, or by a marker: a value the
+write left so that a check can recognize it.
 
-A connection is one Google account linked to nixie, named by a short ID such as `g1`. Every Gmail,
-Calendar and Drive ID the assistant sees starts with that short ID and a dot, so the ID alone names
-its account.
+Each call except a wake cancel reaches one connection: a Google account linked to nixie, named by a
+short ID such as `g1`. The ID of a message, thread, draft, event or file starts with that short ID
+and a dot, so the ID names its account. A calendar ID, an attachment ID and the thread in a wake
+rule carry no prefix.
 
-[Connections](connections.md) owns the OAuth consent, the scopes each tool needs, and revocation,
-and holds a tool back from the tool list while no live connection has all its scopes.
-[Actions](../core/actions.md) owns the queue, attempts and the check of an unknown outcome.
-[The decision point](../policy/decision-point.md) decides each call, and
-[triggers](../core/triggers.md) owns wake rules and what an arrival wakes.
+[Connections](connections.md) owns consent, scopes, pins and revocation.
+[Actions](../core/actions.md) owns the queue, retries and how an unknown outcome settles.
+[The decision point](../policy/decision-point.md) decides each call that reaches it,
+[feature switches](../platform/feature-switches.md) own what a switched-off feature holds, and
+[triggers](../core/triggers.md) owns wake rules.
 
 ## The connection a call names
 
-Each Google tool names its connection before anything reads an account: from the prefix of each ID
-the call passes, else the call's `connection` argument, else the only live Google connection. A call
-that names items of 2 connections fails, and so does a call that names none while several are live.
-The resolved input always holds `connection`, so a queued action's arguments name the account its
-attempts and checks use.
+Every Google tool except wake cancel names its connection before anything reads an account. The
+prefixes of the call's IDs and its `connection` argument must agree. A call that names none takes
+the only live connection among its pins, the connections the task may use for the tool, and fails
+when several are live. The resolved input of such a tool holds `connection`, so a queued action's
+attempts and checks use the same account. The wake cancel tool takes only a rule ID, and searches
+each live connection the pins allow.
 
-When the caller is pinned to a set of connections that leaves out the named one, the call resolves
-with no read of that account, and the decision point denies it. Keep it that way in a new tool: read
-nothing of the account before the decision, because the read itself would reach an account the
-caller may not use.
+When the pins leave out the named connection, the call resolves with no read of that account, and
+the decision point denies it. Keep it that way in a new tool: a read before the decision would
+itself reach an account the task may not use.
 
 ## Google switched off
 
-The Google tools and the Gmail poll start only while the `google` feature is on. While it is off,
-the action queue holds back every action whose tool name starts with `gmail.`, `calendar.` or
-`drive.`, so an action queued before the switch stays pending, and the runner never fails it as an
-unknown tool.
+While the `google` feature is off, the Google tools and the Gmail poll don't start, and the action
+runner claims no Google action, neither an attempt nor a due check. Each such action waits for the
+switch instead of failing as an unknown tool.
 
 ## What an attempt checks before it writes
 
-The decision and the approval card see the account as it was at the call. Each attempt reads it
-again, and ends without writing when the people a write would reach differ from the ones the
-decision checked:
+The decision and the approval card see the account as it was at the call. A plain send and a
+Calendar create skip a second read, because their own arguments name everyone they reach. Every
+other write whose reach depends on the account reads it again, and ends without writing when the
+people that read shows differ from the ones the decision checked:
 
-- A reply reads its message again, and a sent draft reads its draft again, and each compares the
-  recipients. A sent draft also compares a digest of the draft, so an edit after the approval stops
-  the send. A plain send needs no second read, because its recipients are its own arguments.
+- A reply compares its recipients, and whether the sender still counts as someone the user is
+  answering, which a move to Spam or Trash takes away.
+- A sent draft compares its recipients and a digest of the draft, so an edit made before that read
+  stops the send. The attempt sends the content it checked, under the action's Message-ID.
 - Calendar has a tool without guests and a tool with guests for each create, change and cancel. The
-  tool without guests asks Google to email no one and refuses an event that has a guest. Keep the 2
-  tools apart, because one tool for both would let a change email guests that the user approved as a
-  quiet edit.
-- A change or cancel with guests, and a response, sends the etag of its read in `If-Match`, so
-  Google refuses the write with 412 when the event changed since that read. A change or cancel then
-  reads the event again, and ends the action when the guests differ from the checked ones. Every
-  other 412 retries, and emails no one.
-- Only the organizer changes an event: the account itself, or a secondary calendar that the account
-  owns. An event that Google marks as organized by "self" on a calendar the account can only write
-  is refused.
-- A Drive change refuses a file that anyone shares or that sits in a shared drive, because new
-  content there reaches each reader. Drive takes no precondition on an upload, so the attempt reads
-  the file again right before the upload, and reads the upload's answer for a share that landed in
-  between. Such an attempt ends refused, though the new content was written by then.
+  tool without guests asks Google to email no one, and refuses an event that has a guest when it
+  reads it. Its change and cancel send no etag, so a guest added after that read goes unseen, though
+  Google still emails no one. Keep the 2 tools apart, because one tool for both would let a change
+  email guests that the user approved as a quiet edit.
+- A change or cancel with guests reaches each guest before the change, the removed ones included,
+  and each added guest. It sends the etag, the version its read saw, in `If-Match`, so Google
+  refuses the write with 412 when the event changed since. The attempt then ends the action when the
+  guests differ, and retries otherwise, until the queue's retries run out. A response sends the etag
+  too, and retries on 412, because Google sent nothing.
+- Only the organizer changes or cancels an event: the account, or a secondary calendar it owns. A
+  response checks instead that the account is still invited and the organizer is still the one the
+  decision checked.
+- A Drive change refuses a shared file, or one in a shared drive, because new content there reaches
+  each reader. Drive takes no precondition on an upload, so an upload whose answer shows a new share
+  ends refused, though the content was written. A check that finds the write's marker settles the
+  action as done without looking at sharing.
 
 ## How a write is found again
 
-Every attempt and every check of one action builds the same mark from the action, never from the
-attempt, so a check finds the write of any attempt:
+Every attempt and check of one action builds the same marker from the action, so a check recognizes
+the marker of any attempt:
 
-- A send, a reply, a sent draft and a draft carry a Message-ID made from the action's ID at the
-  account's domain.
-- A Calendar create gives the event the action's ID as its event ID, so a retry that Google answers
-  with 409 finds its own event.
-- A Calendar or Drive create or change writes a hidden property keyed by the action's ID, whose
-  value is the time the queue recorded the action. An item keeps only its 10 newest such markers, so
-  a missing marker proves the write never landed only while the item holds fewer than 10.
+- A send, a reply, a sent draft and a draft carry a Message-ID made from the action's ID.
+- A Calendar create gives the event an ID made from the action's ID, so a retry that Google answers
+  with 409 finds its own event. When that event can't be read, the outcome stays unknown.
+- A Calendar or Drive create or change writes a hidden property keyed by the action's ID. An item
+  keeps only a fixed number of the newest markers, so a delayed change can land with no marker, and
+  a check of a full item then answers inconclusive. [Actions](../core/actions.md) says when a
+  missing marker proves that a write never landed.
 
-A label change, a cancel and a response need no mark: each one's end state shows in the item, and
-repeating it changes nothing.
+A label change, a cancel and a response carry no marker. Their check reads the item's end state,
+which settles the action even when someone else made that state. A repeated response asks Google
+again to notify the organizer.
 
 ## Settling an unknown outcome
 
-A quota answer from Google, which is a 429 or a 403 whose structured reason is a rate limit, retries
-after Google's wait. A 5xx answer or a network failure leaves the outcome unknown, because Google
-may have done the write. Any other error answer refuses.
+A server error or a network failure on a write leaves the outcome unknown, because Google may have
+done the write. A check never writes to Google. A check that finds no write, and could not read all
+it needed, answers inconclusive, which asks the user. Each Google tool sets what a not found does:
 
-A check reads only, and answers found, not found or inconclusive. Found wins over every other
-answer, and a failed read makes the answer inconclusive. When a check answers not found, the
-action's settings decide the next step:
+- A send and each Calendar tool with guests ask the user, because a repeated email is worse than one
+  question.
+- A draft, each Calendar tool without guests and each Drive write retry, because none reaches anyone
+  else.
+- The sends and the Calendar and Drive writes trust a not found only after a longer wait than the
+  queue's default, which gives Google time to show the write.
+- The label and response checks never answer not found, so a change they can't confirm goes to the
+  user. A wake set has no check, so the user settles it: setting a rule that matches a live one
+  updates that rule in place, so finding the rule can't show whether this attempt wrote it.
 
-- A write that emails someone asks the user: each send and each Calendar tool with guests. A
-  repeated email is worse than one question.
-- A write that reaches no one else retries: a label change, a draft, each Calendar tool without
-  guests, and each Drive write.
-- The sends and the Calendar and Drive writes trust a not found only after a wait from the attempt's
-  start, which gives Google time to show the write. The label and draft checks wait for nothing.
-- A response's check never answers not found. A wake rule has no check at all, because setting a
-  rule again replaces it, so only the user can say whether it stands.
-
-A send that Gmail took is not done until its reply rule is written. When the rule write fails, the
-attempt leaves the outcome unknown, and the check that finds the mail writes the rule. A check that
-finds the mail and can't write the rule answers inconclusive, so the user is asked.
+A plain send or a reply that Gmail took is not done until nixie tries to write the reply rule it
+asks for. A rule that has expired or has no task to wake is skipped, and the send settles without
+it. A rule write that throws leaves the outcome unknown, and the check that finds the mail writes
+the rule, or answers inconclusive when it can't.
 
 ## The Gmail poll
 
-The poll is a trigger source that reads new mail, one connection at a time, with read calls only. It
-polls the connections that hold Gmail's scope and neither need a new consent nor are turned off. The
-wake tools refuse a rule on any other connection, so no rule waits on mail that no poll reads.
+```mermaid
+flowchart LR
+  history[Gmail history] --> poll[poll of one connection]
+  poll --> source[trigger source]
+  source --> cursor[stored cursor]
+```
 
-The poll keeps a cursor with one entry per connection, and hands the whole cursor to the trigger
-source with each poll's arrivals in one delivery. The cursor moves only when that delivery commits,
-so a failed poll reads the same changes again, and the trigger source records each arrival once by
-connection and message. The first poll of a connection only records Gmail's history position, so
-mail that arrived before it never wakes anything. A mail labelled sent, draft, spam or trash is
-never an arrival.
+The poll is a trigger source that reads new mail with read calls only, from each connection that
+holds Gmail's scope and is neither turned off nor waiting for a new consent. The wake set tool
+refuses a rule on any other connection when it resolves the call, but a queued wake set or a reply
+rule can still land on a connection that stopped being polled since, and then waits on mail that no
+poll reads.
 
-When Gmail no longer keeps the history since the cursor, the poll reads the history position before
-it lists recent mail, so a mail arriving between the 2 reads lands in the list or after the cursor.
+The cursor is the poll's saved position: a Gmail history position per connection, and the reply
+rules already replayed. Each poll hands its arrivals and the whole cursor to the trigger source,
+which stores both in one transaction, so a poll that fails before that transaction commits reads the
+same changes again. The trigger source records only an arrival that matches a live rule, once by
+message, so an arrival read again wakes nothing twice. The first poll of a connection delivers no
+arrivals and only records its history position. A mail labelled sent, draft, spam or trash is never
+an arrival.
 
-A reply can arrive before its send's reply rule exists, such as when the check of an unknown send
-writes the rule late. The poll reads a connection's mail again from the start of each reply rule it
-has not yet replayed, once, and records the rule in the cursor.
+When Gmail no longer keeps the history since the cursor, the poll lists the mail since shortly
+before its last committed poll. It reads the history position before it lists, so a mail arriving
+between the 2 reads lands in the list or after the cursor.
+
+A reply can arrive before its reply rule exists, such as when a check writes the rule late. While
+some live reply rule has not been replayed, the poll lists the mail again from the earliest start
+among those rules, or from shortly before its last committed poll when that is earlier, and the
+cursor marks them all replayed when that delivery commits. A reply already recorded for another rule
+is not recorded again, so a late reply rule never wakes on it.
