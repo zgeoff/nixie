@@ -396,8 +396,9 @@ tuning pass can read it without reading what the user said:
 | `cutOffByLayer`    | The provider refused a part of the answer, or ended the session while the answer played with no close from nixie. |
 | `interruptedByYou` | The user talked over the answer, as a `cut` records.                                                              |
 
-Both flags come from the provider's own signals, so an answer that the speech layer shortens with no
-signal counts as whole, and a flag can land on the wrong answer when two answers overlap.
+Both flags come only from the provider's events: a refused part, the session's end, and the user's
+speech on the input transcript. An answer that the speech layer shortens with none of these counts
+as whole, and a flag can land on the wrong answer when two answers overlap.
 
 The adapter raises `answer_played` once the speech layer goes quiet after the answer's last part,
 once the provider refuses the last part it waited on, or when the session ends, so the fixed lines
