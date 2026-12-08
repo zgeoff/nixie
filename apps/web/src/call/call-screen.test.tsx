@@ -215,6 +215,85 @@ test('it says another device answered a call that no longer rings, and offers no
   ]);
 });
 
+test('it says a ring that went unanswered has ended, and offers to start a call instead', async () => {
+  await createDeviceSession();
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: { callID: 'r1', state: 'ended', endedBy: 'missed', reconnect: null },
+        meta: [],
+      }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const over = await rendered.findByText('The call went unanswered.');
+
+  expect({
+    text: over.textContent,
+    answer: rendered.queryByRole('button', { name: 'Answer' }),
+    instead: rendered.getByRole('button', { name: 'Start a call instead' }).textContent,
+  }).toStrictEqual({
+    text: 'The call went unanswered.',
+    answer: null,
+    instead: 'Start a call instead',
+  });
+});
+
+test('it says the call no longer rings when the answer comes too late, and then offers a new call', async () => {
+  await createDeviceSession();
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null },
+        meta: [],
+      }),
+    ),
+    http.post('https://nixie.test/rpc/calls/answer', () =>
+      HttpResponse.json(
+        {
+          json: {
+            defined: true,
+            code: 'WRONG_STATE',
+            status: 409,
+            message: 'The call is not ringing',
+          },
+        },
+        { status: 409 },
+      ),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  fireEvent.click(answer);
+
+  const refusal = await rendered.findByRole('alert');
+
+  const refusalText = refusal.textContent;
+
+  fireEvent.click(rendered.getByRole('button', { name: 'Try again' }));
+
+  const start = await rendered.findByRole('button', { name: 'Start a call' });
+
+  expect({
+    refusal: refusalText,
+    start: start.textContent,
+    ringing: rendered.queryByRole('region', { name: 'Incoming call' }),
+  }).toStrictEqual({
+    refusal: 'This call is no longer ringing. Another device answered it, or it ended.',
+    start: 'Start a call',
+    ringing: null,
+  });
+});
+
 test('it turns do not disturb on from the call screen', async () => {
   await createDeviceSession();
 
