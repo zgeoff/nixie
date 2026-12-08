@@ -1,7 +1,10 @@
 import { createECDH } from 'node:crypto';
 
-interface PushConfig {
+export interface PushConfig {
+  // the config's `channels.push` section
   readonly configLines: string[];
+
+  // the VAPID private key's line, which goes under the secrets file's `settings`
   readonly secretLines: string[];
 }
 
@@ -11,6 +14,9 @@ export function buildPushConfig(): PushConfig {
 
   pair.generateKeys();
 
+  // getPrivateKey drops a leading zero byte, and a VAPID private key is always 32 bytes
+  const privateKeyHex = pair.getPrivateKey().toString('hex').padStart(64, '0');
+
   return {
     configLines: [
       'channels:',
@@ -19,6 +25,8 @@ export function buildPushConfig(): PushConfig {
       `    vapid_public_key: ${pair.getPublicKey().toString('base64url')}`,
       '    vapid_private_key: deployment:vapid_private_key',
     ],
-    secretLines: [`  vapid_private_key: ${pair.getPrivateKey().toString('base64url')}`],
+    secretLines: [
+      `  vapid_private_key: ${Buffer.from(privateKeyHex, 'hex').toString('base64url')}`,
+    ],
   };
 }

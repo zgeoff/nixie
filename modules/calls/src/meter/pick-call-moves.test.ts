@@ -60,7 +60,7 @@ test.each([
 
   const moves = pickCallMoves([call], {
     nowMs: row.nowMs,
-    ringLimitMs: 45_000,
+    voice: { ring_seconds: 45 },
     sessionCallIDs: new Set(['c1']),
     reconnectSinceMs: new Map(),
   });
@@ -93,7 +93,7 @@ test.each([
 
   const moves = pickCallMoves([call], {
     nowMs: row.nowMs,
-    ringLimitMs: 45_000,
+    voice: { ring_seconds: 45 },
     sessionCallIDs: new Set(),
     reconnectSinceMs: new Map(),
   });
@@ -126,7 +126,7 @@ test.each([
 
   const moves = pickCallMoves([call], {
     nowMs: row.nowMs,
-    ringLimitMs: 45_000,
+    voice: { ring_seconds: 45 },
     sessionCallIDs: new Set(),
     reconnectSinceMs: new Map(),
   });
@@ -168,7 +168,7 @@ test.each([
 
   const moves = pickCallMoves([call], {
     nowMs: row.nowMs,
-    ringLimitMs: 45_000,
+    voice: { ring_seconds: 45 },
     sessionCallIDs: new Set(),
     reconnectSinceMs: new Map(waits),
   });

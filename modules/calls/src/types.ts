@@ -214,7 +214,14 @@ export interface RingPush {
 
   // Sends the ring's notice, which links to the answer screen of the call, to every device, and
   // returns how many push services took it.
-  readonly send: (callID: string) => Promise<number>;
+  readonly send: (ring: RingSend) => Promise<number>;
+}
+
+export interface RingSend {
+  readonly callID: string;
+
+  // how long a push service keeps the notice for an offline device: the time the ring has left
+  readonly timeToLiveSeconds: number;
 }
 
 export interface CallRow {

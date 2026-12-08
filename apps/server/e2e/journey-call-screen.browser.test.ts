@@ -7,9 +7,11 @@ import {
   setupSignedInBrowser,
   waitForPage,
 } from '@heynixie/web/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { isConversationTurn } from '../src/test-utils/is-conversation-turn';
+import { isRingTurn } from '../src/test-utils/is-ring-turn';
 import { startWebJourney } from '../src/test-utils/start-web-journey';
 
 type ScriptedBody = NonNullable<ScriptedModelRequest['body']>;
@@ -18,17 +20,19 @@ async function setupTest(answer: 'allow' | 'block' = 'allow') {
   const journey = await startWebJourney({
     voicePricePerMinute: 0.05,
     headScript: `${buildFakeMicrophoneScript({ answer })}\n${buildLoopbackPeerScript()}`,
+    isPushOn: true,
   });
 
   const api = await createTestClient(journey.server);
 
   await setupSignedInBrowser(journey.view, { appURL: journey.appURL, token: api.token });
 
-  // the conversation wakes on each of the call's records, each time with a turn of its own
+  // The conversation wakes on the call's records, each time with a turn of its own. Only the replies
+  // a test queues for the turn that rings answer that turn.
   journey.nixie.model.addReplies(
     ...Array.from({ length: 8 }, () => ({
       text: 'Noted.',
-      when: (body: ScriptedBody) => isConversationTurn(body),
+      when: (body: ScriptedBody) => isConversationTurn(body) && !isRingTurn(body),
     })),
   );
 
@@ -164,6 +168,73 @@ test('it answers a ringing call from the link of its ring, and connects it on th
     answeredCall: callID,
     isAnsweredByThisDevice: true,
   });
+});
+
+test('it rings a subscribed device through call.ring, and the push link opens the answer screen, which connects the call', async () => {
+  const ctx = await setupTest();
+
+  await ctx.server.request('subscribeHarnessPush', null);
+
+  ctx.nixie.model.addReplies(
+    {
+      toolUse: {
+        name: 'mcp__nixie__call_ring',
+        input: { reason: 'The parcel is out for delivery and needs a signature.' },
+      },
+      when: isRingTurn,
+    },
+    { text: 'I am ringing you now.', when: isRingTurn },
+  );
+
+  await ctx.api.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    images: [],
+    spans: [],
+    text: 'Ring me when the parcel is out for delivery.',
+    thread: 'conversation',
+  });
+
+  const pushesSchema = z.array(z.strictObject({ sentence: z.string(), link: z.string() }));
+
+  // the push goes out after the ring's records commit
+  const pushes = await waitFor(
+    async () => {
+      const read = await ctx.server.request('readHarnessPushes', null);
+
+      const sent = pushesSchema.parse(read);
+
+      invariant(sent.length > 0, 'the ring sent no push yet');
+
+      return sent;
+    },
+    { timeoutMs: 8000 },
+  );
+
+  const [push] = pushes;
+
+  invariant(push !== undefined, 'the ring sent a push');
+
+  const link = new URL(push.link);
+
+  const callID = link.searchParams.get('ring') ?? '';
+
+  await ctx.view.navigate(`${ctx.appURL}${link.pathname}${link.search}`);
+
+  await waitForPage(
+    ctx.view,
+    'document.querySelector(\'button[name="answer-call"]:not([disabled])\') !== null',
+  );
+
+  await ctx.view.click('button[name="answer-call"]');
+  await ctx.waitForConnected();
+
+  const view = await ctx.api.client.calls.get({ callID });
+
+  expect({
+    pushes: pushes.map((sent) => sent.sentence),
+    path: link.pathname,
+    state: view.state,
+  }).toStrictEqual({ pushes: ['ring'], path: '/call', state: 'live' });
 });
 
 test('it declines a ringing call from the answer screen, and stops ringing on a second device', async () => {

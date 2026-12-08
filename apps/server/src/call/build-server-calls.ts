@@ -147,7 +147,10 @@ function buildRingPush(ring: NonNullable<ServerCallsOptions['ring']>): RingPush 
 
       return subscriptions.length;
     },
-    send: (callID) =>
-      sendRingNotice(ring.send, new URL(`/call?ring=${callID}`, ring.clientURL).href),
+    send: (sent) =>
+      sendRingNotice(ring.send, {
+        link: new URL(`/call?ring=${sent.callID}`, ring.clientURL).href,
+        timeToLiveSeconds: sent.timeToLiveSeconds,
+      }),
   };
 }

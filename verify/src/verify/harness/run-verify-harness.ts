@@ -9,6 +9,7 @@ import {
 } from '@heynixie/model-gateway/test-utils';
 import type { TestModelGateway } from '@heynixie/model-gateway/test-utils';
 import {
+  buildPushConfig,
   connectTestGoogle,
   createSpawnedNixie,
   createTestClient,
@@ -25,7 +26,6 @@ import { approveHeldMcp } from './approve-held-mcp';
 import { approveHeldRegion } from './approve-held-region';
 import { buildAccountHandlers } from './build-account-handlers';
 import { buildFrontHeadScript } from './build-front-head-script';
-import { buildPushConfig } from './build-push-config';
 import { buildScriptedReplies } from './build-scripted-replies';
 import { buildVaultConfigLines } from './build-vault-config-lines';
 import { collectActionProposals } from './collect-action-proposals';

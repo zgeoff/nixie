@@ -1,22 +1,29 @@
 import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import { conversationTaskID } from '@heynixie/tasks/task';
 import type { CallsContext } from '../types';
 import { callClosingCodec } from './call-closing-codec';
 import type { CallEndedBy } from './call-ended-by';
 import { callEndedCodec } from './call-ended-codec';
 import { chargeOwedMinutes } from './charge-owed-minutes';
 import { closeSpeechSession } from './close-speech-session';
+import type { EndedThread } from './pick-ended-threads';
+import { pickEndedThreads } from './pick-ended-threads';
 import { readCall } from './read-call';
 import { readRingingThread } from './read-ringing-thread';
 
-// Ends the call once and returns the reason it ended with, or null when it was over. The ended
-// record goes on the conversation's thread and the speech session closes after it commits. The
-// transaction first charges each unpaid minute, and a budget with no room ends the call as budget.
+export interface EndOptions {
+  // true when the ring's own tool result tells the thread that rang how the ring ended
+  readonly isRingerTold: boolean;
+}
+
+// Ends the call once and returns the reason it ended with, or null when it was over or answered
+// before a missed end. The speech session closes after the commit. The transaction first charges
+// each unpaid minute, and a budget with no room ends the call as budget.
 export async function endCall(
   context: CallsContext,
   callID: string,
   endedBy: CallEndedBy,
+  options?: EndOptions,
 ): Promise<CallEndedBy | null> {
   const ended = await withWriteTransaction(context.log.writer, async (tx) => {
     const call = await readCall(tx, callID);
@@ -25,7 +32,14 @@ export async function endCall(
       return null;
     }
 
+    // a sweep or a push that read the ring before a device answered it ends nothing
+    if (endedBy === 'missed' && call.state !== 'ringing') {
+      return null;
+    }
+
     const ringingThread = await readRingingThread(tx, call);
+
+    const threads = pickEndedThreads(call, ringingThread, options?.isRingerTold ?? false);
 
     // A ring that nobody answered charged nothing and has nothing to sum up. Its task closes here,
     // with no closing marker, so it runs no turn. The user's hang-up of a ring is a decline.
@@ -37,7 +51,7 @@ export async function endCall(
       await writeRecordsInTransaction(
         tx,
         context.log,
-        buildEndedRecords(context, ringingThread, { callID, endedBy: ringEndedBy, minutes: 0 }),
+        buildEndedRecords(context, threads, { callID, endedBy: ringEndedBy, minutes: 0 }),
       );
 
       return ringEndedBy;
@@ -66,7 +80,7 @@ export async function endCall(
               payload: callClosingCodec.encode({ callID }),
             },
           ]),
-      ...buildEndedRecords(context, ringingThread, {
+      ...buildEndedRecords(context, threads, {
         callID,
         endedBy: finalEndedBy,
         minutes: call.minutes + paid.charged,
@@ -85,25 +99,18 @@ export async function endCall(
   return ended;
 }
 
-type CallEnded = ReturnType<typeof callEndedCodec.decode>;
+type CallEnded = Omit<ReturnType<typeof callEndedCodec.decode>, 'wake'>;
 
-// The end goes on the conversation's thread. A started task that rang the call gets the same
-// record on its own thread, so the outcome of its ring wakes it.
 function buildEndedRecords(
   context: CallsContext,
-  ringingThread: string | null,
+  threads: readonly EndedThread[],
   ended: CallEnded,
 ): RecordInput[] {
-  const threads =
-    ringingThread === null || ringingThread === conversationTaskID
-      ? [conversationTaskID]
-      : [conversationTaskID, ringingThread];
-
-  return threads.map((thread) => ({
+  return threads.map((ending) => ({
     kind: callEndedCodec.kind,
     definitions: context.definitions(),
-    thread,
-    payload: callEndedCodec.encode(ended),
+    thread: ending.thread,
+    payload: callEndedCodec.encode({ ...ended, wake: ending.wake }),
   }));
 }
 

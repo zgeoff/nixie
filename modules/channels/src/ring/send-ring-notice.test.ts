@@ -4,7 +4,7 @@ import { startTestLog } from '@heynixie/log/test-utils';
 import { createPushSubscriptions } from '../subscription/create-push-subscriptions';
 import { readPushSubscriptions } from '../subscription/read-push-subscriptions';
 import { writePushSubscription } from '../subscription/write-push-subscription';
-import type { PushNotice, PushResult, PushTarget } from '../types';
+import type { PushNotice, PushResult, PushTarget, StoredPushTarget } from '../types';
 import { sendRingNotice } from './send-ring-notice';
 
 async function setupTest() {
@@ -14,6 +14,10 @@ async function setupTest() {
 
   const answers = new Map<string, PushResult>();
 
+  const logged: string[] = [];
+  const removal = { isBroken: false };
+  const subscriptions = createPushSubscriptions(testLog.writer);
+
   const send = {
     sender: {
       send: (target: PushTarget, notice: PushNotice) => {
@@ -22,13 +26,27 @@ async function setupTest() {
         return Promise.resolve(answers.get(target.endpoint) ?? { status: 'sent' as const });
       },
     },
-    subscriptions: createPushSubscriptions(testLog.writer),
-    log: () => {},
+
+    // no real database failure reaches a removal after the read, so a broken removal throws
+    subscriptions: {
+      read: subscriptions.read,
+      remove: (target: StoredPushTarget) =>
+        removal.isBroken
+          ? Promise.reject(new Error('the database is locked'))
+          : subscriptions.remove(target),
+    },
+    log: (event: string) => {
+      logged.push(event);
+    },
   };
 
   return {
     sent,
-    ring: (link: string) => sendRingNotice(send, link),
+    logged,
+    ring: (link: string) => sendRingNotice(send, { link, timeToLiveSeconds: 45 }),
+    breakRemovals: () => {
+      removal.isBroken = true;
+    },
     answerWith: (endpoint: string, result: PushResult) => {
       answers.set(endpoint, result);
     },
@@ -50,7 +68,7 @@ async function setupTest() {
   };
 }
 
-test('it sends one loud ring notice with the link to each subscription, and counts the sends', async () => {
+test("it sends one loud ring notice with the link and the ring's time left to each subscription, and counts the sends", async () => {
   const ctx = await setupTest();
 
   await ctx.subscribe('https://push.example.test/phone');
@@ -63,6 +81,7 @@ test('it sends one loud ring notice with the link to each subscription, and coun
     count: 0,
     sentence: 'ring',
     link: 'https://nixie.example.org/call?ring=cq4t7w',
+    timeToLiveSeconds: 45,
   } as const;
 
   expect({ reached, sent: ctx.sent }).toStrictEqual({
@@ -90,6 +109,23 @@ test('it counts only the sends that a push service took, and removes a subscript
     reached: 0,
     endpoints: ['https://push.example.test/laptop'],
     sends: 2,
+  });
+});
+
+test('it counts the device it reached when removing a gone subscription fails', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/phone');
+  await ctx.subscribe('https://push.example.test/laptop');
+
+  ctx.answerWith('https://push.example.test/phone', { status: 'gone' });
+  ctx.breakRemovals();
+
+  const reached = await ctx.ring('https://nixie.example.org/call?ring=cq4t7w');
+
+  expect({ reached, logged: ctx.logged }).toStrictEqual({
+    reached: 1,
+    logged: ['channels.subscription_remove_failed'],
   });
 });
 

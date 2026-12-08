@@ -214,7 +214,7 @@ test('it shows the notice that a subscribed browser receives, and a tap opens th
   await waitForPage(ctx.view, "location.pathname === '/proposals'");
 });
 
-test('it shows a ring under a tag of its own beside the notice on screen, and a tap opens the answer screen', async () => {
+test("it shows a ring under a tag of its own beside the notice on screen, and a tap opens the ring's link", async () => {
   const ctx = await setupTest();
 
   await ctx.view.navigate(`${ctx.appURL}/notices`);

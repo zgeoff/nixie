@@ -7,7 +7,7 @@ import { startTestLog } from '@heynixie/log/test-utils';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { doNotDisturbProjection } from '../do-not-disturb/do-not-disturb-projection';
 import { callsProjection } from '../projection/calls-projection';
-import type { CallsContext, CreateCallTask, VoiceDefinitions } from '../types';
+import type { CallsContext, CreateCallTask, RingSend, VoiceDefinitions } from '../types';
 import { buildCallRuntime } from '../utils/build-call-runtime';
 import { callBudgetName } from '../utils/call-budget-ids';
 import { defaultVoiceDefinitions } from '../voice/voice-definitions-schema';
@@ -57,8 +57,8 @@ export interface TestCallsContext {
   // Makes the call task the seam created run no more turns, as a failed or closed task does.
   readonly endTask: (taskID: string) => void;
 
-  // the call ID of each ring that the module sent as a push
-  readonly ringsSent: readonly string[];
+  // each ring that the module sent as a push, with its call ID and the push's lifetime
+  readonly ringsSent: readonly RingSend[];
 
   // Sets how many push services take the next rings, as when every device's subscription is gone.
   readonly setRingReach: (count: number) => void;
@@ -91,7 +91,7 @@ export function buildTestCallsContext(
 
   const endedTasks = new Set<string>();
 
-  const ringsSent: string[] = [];
+  const ringsSent: RingSend[] = [];
   const pushDevices = options.pushDevices ?? 1;
   const reach = { count: pushDevices === 'off' ? 0 : pushDevices };
 
@@ -158,8 +158,8 @@ export function buildTestCallsContext(
         ? null
         : {
             countDevices: () => Promise.resolve(pushDevices),
-            send: (callID) => {
-              ringsSent.push(callID);
+            send: (ring) => {
+              ringsSent.push(ring);
 
               return Promise.resolve(reach.count);
             },

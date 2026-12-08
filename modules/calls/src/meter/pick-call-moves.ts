@@ -1,3 +1,5 @@
+import { countRingLeftMs } from '../config/count-ring-left-ms';
+import type { VoiceConfig } from '../config/voice-config-schema';
 import type { Call } from '../types';
 import type { CallEndedBy } from '../utils/call-ended-by';
 import { countOwedMinutes } from '../utils/count-owed-minutes';
@@ -15,8 +17,8 @@ export type CallMove =
 export interface CallFacts {
   readonly nowMs: number;
 
-  // how long a ring waits for an answer, from the voice config's `ring_seconds`
-  readonly ringLimitMs: number;
+  // the voice config, whose `ring_seconds` says how long a ring waits for an answer
+  readonly voice: Pick<VoiceConfig, 'ring_seconds'> | null;
 
   // the calls whose speech session this process holds
   readonly sessionCallIDs: ReadonlySet<string>;
@@ -31,7 +33,7 @@ export interface CallFacts {
 export function pickCallMoves(calls: readonly Call[], facts: CallFacts): readonly CallMove[] {
   return calls.flatMap((call): CallMove[] => {
     if (call.state === 'ringing') {
-      return facts.nowMs - call.startedAtMs >= facts.ringLimitMs
+      return countRingLeftMs(facts.voice, call, facts.nowMs) === 0
         ? [{ kind: 'end', callID: call.callID, endedBy: 'missed' }]
         : [];
     }

@@ -119,6 +119,21 @@ test('it asks for a low urgency on a quiet notice', async () => {
   expect(request?.headers.get('urgency')).toBe('low');
 });
 
+test.each([
+  { name: 'an hour for a notice that sets no time', time: {}, ttl: '3600' },
+  { name: 'the time a notice sets', time: { timeToLiveSeconds: 42 }, ttl: '42' },
+])('it asks the push service to keep the notice for $name', async (row) => {
+  const ctx = setupTest();
+
+  ctx.answer(201);
+
+  await ctx.sender.send(ctx.target, { ...ctx.notice, ...row.time });
+
+  const [request] = ctx.requests;
+
+  expect(request?.headers.get('ttl')).toBe(row.ttl);
+});
+
 test.each([404, 410])(
   'it reports a subscription that the push service answers %d as gone',
   async (status) => {

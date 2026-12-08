@@ -1,6 +1,8 @@
 import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
+import invariant from 'tiny-invariant';
+import { countRingLeftMs } from '../config/count-ring-left-ms';
 import { readDoNotDisturb } from '../do-not-disturb/read-do-not-disturb';
 import { callRangCodec } from '../record/call-rang-codec';
 import { callStartedCodec } from '../record/call-started-codec';
@@ -8,7 +10,7 @@ import { readCallBudgets } from '../start/read-call-budgets';
 import { readHeadSequence } from '../start/read-head-sequence';
 import type { CallsContext } from '../types';
 import { endCall } from '../utils/end-call';
-import { countRingsAfter, readRunningCall } from '../utils/read-call';
+import { countRingsAfter, readCall, readRunningCall } from '../utils/read-call';
 import { pickRingRefusal } from './pick-ring-refusal';
 import type { RingStop } from './pick-ring-refusal';
 
@@ -93,25 +95,48 @@ export async function ringCall(context: CallsContext, input: RingCall): Promise<
   return sendRing(context, ringPush, rung.callID);
 }
 
+// Do not disturb is read again just before the push, so a ring that it caught after the commit
+// sends nothing. The push lives only as long as the ring has left, so a device that comes online
+// after the ring is over never shows it.
 async function sendRing(
   context: CallsContext,
   ringPush: NonNullable<CallsContext['ringPush']>,
   callID: string,
 ): Promise<RingResult> {
-  const reached = await ringPush.send(callID).catch((error: unknown) => {
-    context.logEvent('calls.ring_send_failed', {
-      callID,
-      error: error instanceof Error ? error.message : String(error),
-    });
+  const db = context.log.writer.db;
 
-    return 0;
-  });
+  const call = await readCall(db, callID);
+
+  invariant(call !== null, `the ring ${callID} wrote no call`);
+
+  const leftMs = countRingLeftMs(context.voice, call, context.clock.now());
+
+  const isDoNotDisturbOn = await readDoNotDisturb(db);
+
+  const reached =
+    isDoNotDisturbOn || leftMs === 0
+      ? 0
+      : await ringPush
+          .send({ callID, timeToLiveSeconds: Math.ceil(leftMs / 1000) })
+          .catch((error: unknown) => {
+            context.logEvent('calls.ring_send_failed', {
+              callID,
+              error: error instanceof Error ? error.message : String(error),
+            });
+
+            return 0;
+          });
 
   if (reached > 0) {
     return { kind: 'ringing', callID };
   }
 
-  await endCall(context, callID, 'missed');
+  // a device that answered or declined meanwhile keeps the call, and its outcome reaches the thread
+  const ended = await endCall(context, callID, 'missed', { isRingerTold: true });
 
-  return { kind: 'refused', refusal: 'no_device' };
+  if (ended === null) {
+    return { kind: 'ringing', callID };
+  }
+
+  return { kind: 'refused', refusal: isDoNotDisturbOn ? 'do_not_disturb' : 'no_device' };
 }

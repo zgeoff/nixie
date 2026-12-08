@@ -8,7 +8,7 @@ import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { TurnAnswer } from '../hand-off/send-turn-answer';
 import { callHandedOffCodec } from '../record/call-handed-off-codec';
-import type { TurnOutcome } from '../types';
+import type { Call, TurnOutcome } from '../types';
 import { readCall } from '../utils/read-call';
 import { renderNoSummaryReport } from '../utils/render-no-summary-report';
 import type { TurnReplies } from './read-turn-replies';
@@ -26,8 +26,9 @@ export interface CallTurnHooks {
   readonly endTurn: (callID: string) => Promise<void>;
 }
 
-// Reads the call that the task holds, then runs its turn. The first step of a ringing call's task
-// runs no turn and starts no sandbox, so a ring that nobody answers costs nothing.
+// Reads the call that the task holds, then runs its turn. A step of a ring that no device answered,
+// whether it still rings or has ended, runs no turn and starts no sandbox, so a ring that nobody
+// answers costs nothing.
 export async function runCallStep(step: CallStep, hooks: CallTurnHooks): Promise<StepResult> {
   const call = await readCallTask(step.context, step.input.taskID);
 
@@ -35,7 +36,7 @@ export async function runCallStep(step: CallStep, hooks: CallTurnHooks): Promise
 
   const state = await readCall(step.context.log.writer.db, call.callID);
 
-  if (state?.state === 'ringing') {
+  if (state !== null && isUnansweredRing(state)) {
     return {
       next: 'wait',
       records: [],
@@ -301,4 +302,9 @@ function pickTurnOutcome(facts: TurnOutcomeFacts): TurnOutcome {
   }
 
   return facts.isProposed ? 'proposed' : 'answered';
+}
+
+// A ring ends unanswered as missed or declined, and a ringing call has no answer yet.
+function isUnansweredRing(call: Pick<Call, 'state' | 'endedBy'>): boolean {
+  return call.state === 'ringing' || call.endedBy === 'missed' || call.endedBy === 'declined';
 }

@@ -102,7 +102,8 @@ A call's ring is the one push that the notifier never sends. The calls module as
 module to send it at once, loud, to every stored subscription, through quiet hours and presence
 alike, because [the ring](calls.md#ringing-the-user) checks quiet hours itself. Its sentence is
 "nixie is calling", and its link opens the answer screen of the call. A ring gets no retry, because
-it is over in seconds, and a gone subscription is removed as for a notice.
+it is over in seconds, and a gone subscription is removed as for a notice. The push service keeps a
+ring only for the time the ring has left, and keeps any other notice for an hour.
 
 ## When a push fails
 
@@ -114,6 +115,9 @@ all, sending only to the subscriptions that are still stored. Every other answer
 so is a post that gets no answer or that the proxy refuses. The adapter returns each failure as a
 `failed` result, which the notifier never logs. The notifier logs `channels.subscription_removed`
 for a gone subscription, and `channels.send_failed` with the error's fields when a sender throws.
+When the removal of a gone subscription fails, the notifier logs
+`channels.subscription_remove_failed` and keeps the results of the sends, so a notice that reached
+another browser still counts as delivered.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
 imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes

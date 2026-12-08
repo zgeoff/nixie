@@ -1,5 +1,4 @@
 import { withWriteTransaction } from '@heynixie/log/records';
-import { defaultRingSeconds } from '../config/voice-config-schema';
 import type { CallsContext } from '../types';
 import { chargeOwedMinutes } from '../utils/charge-owed-minutes';
 import { endCall } from '../utils/end-call';
@@ -19,7 +18,7 @@ export async function runCallSweep(context: CallsContext): Promise<void> {
 
   const moves = pickCallMoves(calls, {
     nowMs: context.clock.now(),
-    ringLimitMs: (context.voice?.ring_seconds ?? defaultRingSeconds) * 1000,
+    voice: context.voice,
     sessionCallIDs: new Set(context.sessions.keys()),
     reconnectSinceMs: new Map(
       [...context.runtime.reconnects].map(([callID, wait]) => [callID, wait.sinceMs]),

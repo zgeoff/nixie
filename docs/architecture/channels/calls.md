@@ -150,28 +150,38 @@ With no refusal, the same transaction creates the call and its task, writes `cal
 with the reason as an erasable field and the number of devices. After the commit, the channels
 module sends one loud web push, "nixie is calling", to every stored subscription, with no retry. The
 push links to `/call?ring=<callID>`, which opens the client's answer screen, and never holds the
-reason. When no push service takes it, the call ends as `missed` at once and the tool answers
-`no_device`. The service worker shows the ring under a tag of the call's own, so a notice never
-replaces it.
+reason. The push service keeps the push only for the time the ring has left, so a device that comes
+online after the ring is over never shows it. Do not disturb is read again just before the push, and
+when it is on by then, the ring sends nothing, ends as `missed` and answers `do_not_disturb`. When
+no push service takes the push, the call ends as `missed` at once and the tool answers `no_device`.
+Either end wakes no thread, because the tool's answer already tells the thread that rang. A failure
+to remove a subscription that its push service called gone leaves the count of devices reached as it
+is. The service worker shows the ring under a tag of the call's own, so a notice never replaces it.
 
-A `ringing` call's task runs no turn and starts no sandbox, and `call.started` wakes no thread, so a
-ring asks the model for nothing until the user answers. Once the answered ring connects, the speech
-layer says the reason first, as a `call.spoke` line on the call's thread.
+A call's task runs no turn and starts no sandbox for a ring that no device answered, whether the
+call still rings or has ended, and `call.started` wakes no thread, so a ring asks the model for
+nothing until the user answers. Once the answered ring connects, the speech layer says the reason
+first, as a `call.spoke` line on the call's thread.
 
 ### A ring that nobody answers
 
 A call that nixie started is `ringing` until a device answers it. `calls.answer` refuses a call that
 does not exist as `CALL_NOT_FOUND`, and a call that is not `ringing` as `WRONG_STATE`, so the second
-of 2 devices that answer is refused and the first keeps the call. The sweep ends a ring that nobody
-answered within `voice.ring_seconds` as `missed`.
+of 2 devices that answer is refused and the first keeps the call. Once `voice.ring_seconds` have
+passed since the ring started, `calls.answer` refuses it as `WRONG_STATE`, and the sweep ends it as
+`missed`. A `missed` end reads the call again in its transaction and ends it only while it still
+rings, so a sweep or a push that read the ring before a device answered it leaves the answered call
+alone.
 
 A `ringing` call that ends has run no turn and opened no speech session. Its end writes `call.ended`
 with no minute charged and closes the call's task in the same transaction. It writes no
 `call.closing`, so the task runs no last turn, and it charges nothing. A hang up ends such a call as
 `declined`, and any other end keeps its own reason.
 
-Every end of a call that a started task rang also writes `call.ended` on that task's thread, so the
-outcome of its ring wakes it once. The summary of an answered call still goes to the conversation.
+The thread that rang wakes once, with the outcome of its ring: `call.answered` goes on that thread
+alone, and the end of a ring that nobody answered wakes it. Every end of a call that a started task
+rang also writes `call.ended` on that task's thread. The summary of an answered call still goes to
+the conversation, and wakes it.
 
 `calls.connect` refuses a call that does not exist or has ended, a session that does not carry the
 call, and a call that is connected and waits for no new offer, or that another connect is opening. A
@@ -240,26 +250,26 @@ on this module:
 ## Records
 
 Each call writes these record kinds. The model sees `call.started`, `call.answered` and `call.ended`
-on the conversation's thread, `call.rang` and `call.ended` on a started task's thread that rang, and
-`call.handed_off`, `call.heard_cut`, `call.reconnected` and `call.closing` on the call's thread. It
-reads each `call.spoke` line beside the hand-off that follows it. Of these kinds, only `call.rang`,
-`call.spoke` and `call.handed_off` hold text that the user can ask nixie to forget. The user's
-dictated speech is an `owner_message`, whose text sits in its
+on the conversation's thread, `call.rang`, `call.answered` and `call.ended` on a started task's
+thread that rang, and `call.handed_off`, `call.heard_cut`, `call.reconnected` and `call.closing` on
+the call's thread. It reads each `call.spoke` line beside the hand-off that follows it. Of these
+kinds, only `call.rang`, `call.spoke` and `call.handed_off` hold text that the user can ask nixie to
+forget. The user's dictated speech is an `owner_message`, whose text sits in its
 [erasable fields](../core/erasable-fields.md) as every message's text does.
 
-| Kind                      | Thread       | What it records                                                                                                                                                                                    |
-| ------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `call.started`            | conversation | A call began, who began it and the ID of its task.                                                                                                                                                 |
-| `call.answered`           | conversation | A session answered the call and carries it: the starting session of a call the user started, or the session that answered a ring.                                                                  |
-| `call.do_not_disturb_set` | none         | The user turned do not disturb on or off. The model never sees it.                                                                                                                                 |
-| `call.ended`              | conversation | The call ended, with who ended it and how many minutes it charged. A copy goes on the thread that rang, when a started task rang.                                                                  |
-| `call.spoke`              | call         | One line that the speech layer said, with its line ID: its own small talk, the holding line, the `couldnt_finish` line, the `needs_approval` line or the ring's reason. It holds no other speaker. |
-| `call.handed_off`         | call         | A request that the speech layer passed to nixie's turn, with its short ID.                                                                                                                         |
-| `call.heard_cut`          | call         | The user talked over a reply, and how many characters of it they heard.                                                                                                                            |
-| `call.closing`            | call         | The call ended, and its thread now runs a last turn that writes the summary.                                                                                                                       |
-| `call.rang`               | rang         | nixie rang the user, with the reason as an erasable field and the number of devices. A forgotten reason reads as forgotten.                                                                        |
-| `call.reconnected`        | call         | The call moved to a new speech session, with the cause.                                                                                                                                            |
-| `call.turn_timed`         | none yet     | How long a turn took. The kind has a codec, and no code writes it yet.                                                                                                                             |
+| Kind                      | Thread       | What it records                                                                                                                                                                                                              |
+| ------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `call.started`            | conversation | A call began, who began it and the ID of its task.                                                                                                                                                                           |
+| `call.answered`           | rang         | A session answered the call and carries it: the starting session of a call the user started, or the session that answered a ring. It goes on the thread that rang, or the conversation's thread for a call the user started. |
+| `call.do_not_disturb_set` | none         | The user turned do not disturb on or off. The model never sees it.                                                                                                                                                           |
+| `call.ended`              | conversation | The call ended, with who ended it, how many minutes it charged and whether it wakes its thread. A copy goes on the thread that rang, when a started task rang. An end with no `wake` field wakes its thread.                 |
+| `call.spoke`              | call         | One line that the speech layer said, with its line ID: its own small talk, the holding line, the `couldnt_finish` line, the `needs_approval` line or the ring's reason. It holds no other speaker.                           |
+| `call.handed_off`         | call         | A request that the speech layer passed to nixie's turn, with its short ID.                                                                                                                                                   |
+| `call.heard_cut`          | call         | The user talked over a reply, and how many characters of it they heard.                                                                                                                                                      |
+| `call.closing`            | call         | The call ended, and its thread now runs a last turn that writes the summary.                                                                                                                                                 |
+| `call.rang`               | rang         | nixie rang the user, with the reason as an erasable field and the number of devices. A forgotten reason reads as forgotten.                                                                                                  |
+| `call.reconnected`        | call         | The call moved to a new speech session, with the cause.                                                                                                                                                                      |
+| `call.turn_timed`         | none yet     | How long a turn took. The kind has a codec, and no code writes it yet.                                                                                                                                                       |
 
 The `calls` projection folds `call.started`, `call.rang`, `call.answered`, `call.ended` and
 `budget.charged` into one row per call, in the same transaction as each record. A `call.started`
@@ -367,11 +377,19 @@ second one from either place.
 ## The conversation's wakes
 
 `call.started`, `call.answered` and `call.ended` are inbox kinds of the conversation, and
-`call.rang` and `call.ended` of a started task that rang. `call.answered` and `call.ended` wake the
+`call.rang`, `call.answered` and `call.ended` of a started task that rang. `call.answered` wakes its
 thread, and `call.started` and `call.rang` wake nothing, so a ring costs no turn until it is
-answered or ends. A call that the user starts writes `call.started` and `call.answered` in one
-transaction, so one turn reads both. The conversation reads each as a `call` system message, and it
-may end the turn silently. It briefs the call with `task.message`.
+answered or ends. `call.ended` wakes its thread when its `wake` field says so:
+
+- the end of a call the user started wakes the conversation;
+- the end of a ring that nobody answered wakes the thread that rang, unless the tool's own answer
+  already told that thread;
+- the end of an answered ring wakes nothing, because its answer woke the thread that rang and its
+  summary wakes the conversation.
+
+A call that the user starts writes `call.started` and `call.answered` in one transaction, so one
+turn reads both. The conversation reads each as a `call` system message, and it may end the turn
+silently. It briefs the call with `task.message`.
 
 ## Price and budget
 

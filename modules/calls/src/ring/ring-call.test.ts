@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
+import invariant from 'tiny-invariant';
 import { answerCall } from '../answer/answer-call';
 import { connectCall } from '../connect/connect-call';
 import { writeDoNotDisturb } from '../do-not-disturb/write-do-not-disturb';
@@ -9,6 +10,7 @@ import { runCallSweep } from '../meter/run-call-sweep';
 import { startCall } from '../start/start-call';
 import type { TestCallsOptions } from '../test-utils';
 import { probeStubbedCaller, startTestCalls } from '../test-utils';
+import { endCall } from '../utils/end-call';
 import { readCall } from '../utils/read-call';
 import { ringCall } from './ring-call';
 
@@ -17,15 +19,24 @@ async function setupTest(options: TestCallsOptions = {}) {
 
   return {
     ...ctx,
-    readEnds: async () => {
+    readEnds: async (): Promise<readonly (readonly unknown[])[]> => {
       const found = await readRecords(ctx.log, { afterSequence: 0, kinds: ['call.ended'] });
 
-      return found.map((entry) => [entry.record.thread, entry.record.payload['endedBy']]);
+      return found.map((entry) => [
+        entry.record.thread,
+        entry.record.payload['endedBy'],
+        entry.record.payload['wake'],
+      ]);
+    },
+    readAnswerThreads: async (): Promise<readonly (string | null)[]> => {
+      const found = await readRecords(ctx.log, { afterSequence: 0, kinds: ['call.answered'] });
+
+      return found.map((entry) => entry.record.thread);
     },
   };
 }
 
-test('it rings with one push, and opens a ringing call that the conversation and the ringing thread record', async () => {
+test('it rings with one push that lives as long as the ring, and opens a ringing call that the conversation and the ringing thread record', async () => {
   const ctx = await setupTest({ pushDevices: 2 });
 
   const rung = await ringCall(ctx.context, {
@@ -49,7 +60,7 @@ test('it rings with one push, and opens a ringing call that the conversation and
     })),
   }).toStrictEqual({
     rung: { kind: 'ringing', callID: expect.any(String) },
-    sent: [rung.kind === 'ringing' ? rung.callID : ''],
+    sent: [{ callID: rung.kind === 'ringing' ? rung.callID : '', timeToLiveSeconds: 45 }],
     records: [
       {
         kind: 'call.started',
@@ -194,7 +205,7 @@ test('it rings again once an hour has passed since the third ring', async () => 
   expect(fourth).toStrictEqual({ kind: 'ringing', callID: expect.any(String) });
 });
 
-test('it answers a ring that no push service took as no_device, and ends its call as missed', async () => {
+test('it answers a ring that no push service took as no_device, and ends its call as missed with no wake', async () => {
   const ctx = await setupTest();
 
   ctx.setRingReach(0);
@@ -204,12 +215,12 @@ test('it answers a ring that no push service took as no_device, and ends its cal
 
   expect([rung, ends, ctx.closedTasks.length]).toStrictEqual([
     { kind: 'refused', refusal: 'no_device' },
-    [[conversationTaskID, 'missed']],
+    [[conversationTaskID, 'missed', false]],
     1,
   ]);
 });
 
-test('it ends an unanswered ring as missed after ring_seconds, and wakes the started task that rang', async () => {
+test('it ends an unanswered ring as missed after ring_seconds, and wakes only the started task that rang', async () => {
   const ctx = await setupTest();
 
   await ringCall(ctx.context, { thread: 'task-garden', reason: 'Frost.' });
@@ -221,9 +232,103 @@ test('it ends an unanswered ring as missed after ring_seconds, and wakes the sta
   const ends = await ctx.readEnds();
 
   expect(ends).toStrictEqual([
-    [conversationTaskID, 'missed'],
-    ['task-garden', 'missed'],
+    [conversationTaskID, 'missed', false],
+    ['task-garden', 'missed', true],
   ]);
+});
+
+test('it refuses an answer once ring_seconds have passed, before the sweep ends the ring', async () => {
+  const ctx = await setupTest();
+  const rung = await ringCall(ctx.context, { thread: conversationTaskID, reason: 'A parcel.' });
+
+  invariant(rung.kind === 'ringing', 'the ring rang');
+
+  ctx.clock.advance(45_000);
+
+  const answered = await answerCall(ctx.context, { callID: rung.callID, session: 'identity-1' });
+
+  expect(answered).toStrictEqual({ status: 'refused', error: 'WRONG_STATE' });
+});
+
+test('it leaves an answered ring connecting when a sweep that read it ringing ends it as missed', async () => {
+  const ctx = await setupTest();
+  const rung = await ringCall(ctx.context, { thread: conversationTaskID, reason: 'A parcel.' });
+
+  invariant(rung.kind === 'ringing', 'the ring rang');
+
+  await answerCall(ctx.context, { callID: rung.callID, session: 'identity-1' });
+
+  const ended = await endCall(ctx.context, rung.callID, 'missed');
+  const call = await readCall(ctx.writer.db, rung.callID);
+
+  expect([ended, call?.state, await ctx.readEnds()]).toStrictEqual([null, 'connecting', []]);
+});
+
+test.each([
+  {
+    name: 'the conversation once, on the answer, and not at the hang-up',
+    thread: 'conversation',
+    answers: ['conversation'],
+    ends: [['conversation', 'you', false]],
+  },
+  {
+    name: 'a started task once, on the answer, and not at the hang-up',
+    thread: 'task-garden',
+    answers: ['task-garden'],
+    ends: [
+      ['conversation', 'you', false],
+      ['task-garden', 'you', false],
+    ],
+  },
+])('it wakes $name of the ring it made', async (row) => {
+  const ctx = await setupTest();
+  const rung = await ringCall(ctx.context, { thread: row.thread, reason: 'Frost.' });
+
+  invariant(rung.kind === 'ringing', 'the ring rang');
+
+  await answerCall(ctx.context, { callID: rung.callID, session: 'identity-1' });
+
+  await connectCall(ctx.context, {
+    callID: rung.callID,
+    session: 'identity-1',
+    sdpOffer: 'offer',
+    probeCaller: probeStubbedCaller,
+  });
+
+  await hangUpCall(ctx.context, rung.callID);
+
+  expect({
+    answers: await ctx.readAnswerThreads(),
+    ends: await ctx.readEnds(),
+  }).toStrictEqual({ answers: row.answers, ends: row.ends });
+});
+
+test.each([
+  {
+    name: 'the conversation when its ring is declined',
+    thread: 'conversation',
+    ends: [['conversation', 'declined', true]],
+  },
+  {
+    name: 'only the started task when its ring is declined',
+    thread: 'task-garden',
+    ends: [
+      ['conversation', 'declined', false],
+      ['task-garden', 'declined', true],
+    ],
+  },
+])('it wakes $name', async (row) => {
+  const ctx = await setupTest();
+  const rung = await ringCall(ctx.context, { thread: row.thread, reason: 'Frost.' });
+
+  invariant(rung.kind === 'ringing', 'the ring rang');
+
+  await hangUpCall(ctx.context, rung.callID);
+
+  expect({
+    answers: await ctx.readAnswerThreads(),
+    ends: await ctx.readEnds(),
+  }).toStrictEqual({ answers: [], ends: row.ends });
 });
 
 test('it leaves an unanswered ring ringing 1 s before ring_seconds', async () => {
@@ -238,44 +343,6 @@ test('it leaves an unanswered ring ringing 1 s before ring_seconds', async () =>
   const ends = await ctx.readEnds();
 
   expect(ends).toStrictEqual([]);
-});
-
-test('it writes the end of a ring from the conversation once, on the conversation thread', async () => {
-  const ctx = await setupTest();
-  const rung = await ringCall(ctx.context, { thread: conversationTaskID, reason: 'A parcel.' });
-
-  const callID = rung.kind === 'ringing' ? rung.callID : '';
-
-  await hangUpCall(ctx.context, callID);
-
-  const ends = await ctx.readEnds();
-
-  expect(ends).toStrictEqual([[conversationTaskID, 'declined']]);
-});
-
-test('it wakes the started task that rang once, when the answered call ends', async () => {
-  const ctx = await setupTest();
-  const rung = await ringCall(ctx.context, { thread: 'task-garden', reason: 'Frost.' });
-
-  const callID = rung.kind === 'ringing' ? rung.callID : '';
-
-  await answerCall(ctx.context, { callID, session: 'identity-1' });
-
-  await connectCall(ctx.context, {
-    callID,
-    session: 'identity-1',
-    sdpOffer: 'offer',
-    probeCaller: probeStubbedCaller,
-  });
-
-  await hangUpCall(ctx.context, callID);
-
-  const ends = await ctx.readEnds();
-
-  expect(ends).toStrictEqual([
-    [conversationTaskID, 'you'],
-    ['task-garden', 'you'],
-  ]);
 });
 
 test('it says the reason first once the answered ring connects, and keeps the line on the call thread', async () => {

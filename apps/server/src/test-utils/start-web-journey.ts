@@ -1,5 +1,6 @@
 import { onTestFinished } from 'bun:test';
 import { startBuiltWeb, startFrontProxy } from '@heynixie/web/test-utils';
+import { buildPushConfig } from './build-push-config';
 import { startAPIRelay } from './start-api-relay';
 import { startSpawnedNixie } from './start-spawned-nixie';
 
@@ -37,10 +38,19 @@ export interface WebJourneyOptions {
 
   // a script that every page runs first, such as a microphone stand-in
   readonly headScript?: string;
+
+  // puts a `channels.push` section in nixie's config, whose pushes the test build's push service
+  // takes and sends nowhere
+  readonly isPushOn?: boolean;
 }
 
 export async function startWebJourney(options: WebJourneyOptions = {}): Promise<WebJourney> {
+  const push = options.isPushOn === true ? buildPushConfig() : null;
+
   const nixieOptions = {
+    ...(push === null
+      ? {}
+      : { extraConfig: push.configLines, extraSecrets: ['settings:', ...push.secretLines] }),
     ...(options.voicePricePerMinute === undefined
       ? {}
       : { voicePricePerMinute: options.voicePricePerMinute }),

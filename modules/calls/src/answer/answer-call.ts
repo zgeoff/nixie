@@ -1,8 +1,10 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
+import { countRingLeftMs } from '../config/count-ring-left-ms';
 import { callAnsweredCodec } from '../record/call-answered-codec';
 import type { CallsContext } from '../types';
 import { readCall } from '../utils/read-call';
+import { readRingingThread } from '../utils/read-ringing-thread';
 
 export type AnswerRefusal = 'CALL_NOT_FOUND' | 'WRONG_STATE';
 
@@ -32,15 +34,22 @@ export function answerCall(context: CallsContext, input: AnswerCall): Promise<An
       return { status: 'answered', callID: input.callID };
     }
 
-    if (call.state !== 'ringing') {
+    // a ring whose time is up is over, even before the sweep ends it as missed
+    if (
+      call.state !== 'ringing' ||
+      countRingLeftMs(context.voice, call, context.clock.now()) === 0
+    ) {
       return { status: 'refused', error: 'WRONG_STATE' };
     }
+
+    // the answer wakes only the thread that rang, once, with the ring's outcome
+    const ringingThread = await readRingingThread(tx, call);
 
     await writeRecordsInTransaction(tx, context.log, [
       {
         kind: callAnsweredCodec.kind,
         definitions: context.definitions(),
-        thread: conversationTaskID,
+        thread: ringingThread ?? conversationTaskID,
         payload: callAnsweredCodec.encode({
           callID: input.callID,
           carryingSession: input.session,
