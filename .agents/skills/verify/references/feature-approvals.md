@@ -29,9 +29,17 @@ deletes, such as `forget.message`.
 
 ## How to drive it
 
-On `local`, send a message as the `chat` map says, so the conversation has one to erase, and read
-its sequence with the query below. Queue a reply that calls `forget.message` on it with
-`action script-reply --forget-message <sequence> --text '<reply>'`, then send a message as the
+With nothing waiting, sign in and read the empty page:
+
+```wringer
+bun verify sign-in
+bun verify browser goto /proposals
+bun verify browser snapshot --until-text 'Nothing waits for your answer.' --wait-ms 10000
+```
+
+To hold a call on `local`, send a message as the `chat` map says, so the conversation has one to
+erase, and read its sequence with the query below. Queue a reply that calls `forget.message` on it
+with `action script-reply --forget-message <sequence> --text '<reply>'`, then send a message as the
 `chat` map says. Check that nixie holds the call, and queue the reply for the turn that the answer
 starts:
 
