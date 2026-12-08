@@ -1,0 +1,67 @@
+# calls
+
+A call is a live voice conversation. The user starts one from the call screen, which asks for the
+microphone and connects the browser to the speech layer. The speech layer talks to the user, and
+hands each question that needs nixie to a turn on the call's own thread. The turn's reply goes back
+as one spoken answer. When no answer starts soon after a hand-off, the speech layer says a holding
+line. When the call ends, a last turn writes a summary, and nixie reports it to the conversation.
+
+## Sub-features
+
+- call-screen: `/call` shows the heading "Call", the status "No call" and the button "Start a call".
+  During a call, the status reads "Connected", with the call's length and the buttons "Mute" and
+  "Hang up".
+- call-bar: on any other page during a call, the region "Call in progress" shows "On a call", the
+  state, the length, "Mute", "Hang up" and the link "Back to the call".
+- hand-off: a question goes to a turn, and its reply is spoken as one answer. A slow reply gets the
+  holding line "One moment." first.
+- proposals: the card of a proposal that the call's turn makes shows on the call screen, in the
+  region "Proposals from this call", under "Waiting for you".
+- show-on-device: a long answer goes to the call's device. The spoken answer says so, and the
+  "Device view" page shows it, such as the heading "This week" and a line per day.
+- hang-up: "Hang up" ends the call, the screen says "You hung up.", and nixie records who ended it.
+- summary: after the call ends, the conversation gets a message from the call's task with its
+  summary.
+
+## How a user reaches it
+
+- Open "Call" in the main navigation, and press "Start a call".
+- During a call, open "Device view" from the main navigation, then "Back to the call".
+
+## How to drive it
+
+Start the run with `NIXIE_VERIFY_CALLS=1`, which turns calls on with a fake speech layer and gives
+each page a silent microphone. `action call-step` plays the speech provider; its `--help` lists the
+steps. For a call the browser starts, queue its replies first, then start it on the page:
+
+```wringer
+bun verify action call-step --step prepare
+bun verify browser goto /call
+bun verify browser click --role button --name 'Start a call'
+bun verify browser snapshot --until-text 'Connected'
+bun verify action call-step --step propose
+bun verify action call-step --step show
+bun verify browser click --role link --name 'Device view'
+```
+
+Each step returns what the speech layer said in `data.speech`. Hang up on the page, and read how the
+call ended:
+
+```wringer
+bun verify browser click --role link --name 'Back to the call'
+bun verify browser click --role button --name 'Hang up'
+bun verify db query "select kind, payload from records where kind like 'call.%' order by sequence"
+```
+
+For a hand-off with a holding line, play a call that the speech layer starts: `call-step` with
+`--step start`, then `hand-off`, `hold`, `release` and `hang-up`.
+
+## Gotchas
+
+- The browser call's steps act on the first call of the run. Drive a browser call before any
+  `--step start`, or start a new run.
+- `data.speech` lists every utterance of the call so far, not only the step's own.
+- The speech of the `show` step can take a few seconds: read it with `--step read` before you judge
+  the device view.
+- Leaving `/call` with `goto` drops the browser's call. Use the links of the call bar.
+- The fake speech layer and the silent microphone need the test build, so calls run on `local` only.
