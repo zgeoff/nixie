@@ -1061,6 +1061,11 @@ test('it offers the conversation both task.start and coding.start when the confi
 
   gate.resolve();
 
+  // the runner reads the gateway until nixie stops, and the gateway's handler goes before cleanup
+  nixie.signalStop();
+
+  await nixie.exited;
+
   expect(names).toIncludeAllMembers(['task.start', 'coding.start']);
 });
 

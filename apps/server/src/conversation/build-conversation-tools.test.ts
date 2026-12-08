@@ -470,6 +470,11 @@ test.if(process.env['UPDATE_START_TOOLS_SNAPSHOT'] === '1')(
 
     gate.resolve();
 
+    // the runner reads the gateway until nixie stops, and the gateway's handler goes before cleanup
+    nixie.signalStop();
+
+    await nixie.exited;
+
     const startTools = toolsSchema
       .parse(listed)
       .filter((tool) => ['task.start', 'coding.start'].includes(tool.name));
@@ -535,6 +540,11 @@ test('it lists task.start and coding.start as the committed snapshot of the star
   const listed: unknown = await nixie.readTools(received);
 
   gate.resolve();
+
+  // the runner reads the gateway until nixie stops, and the gateway's handler goes before cleanup
+  nixie.signalStop();
+
+  await nixie.exited;
 
   const snapshotJSON: unknown = await Bun.file(snapshotPath).json();
 
