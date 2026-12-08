@@ -33,8 +33,9 @@ flowchart LR
 
 Every amount named `charged` or `spent` is an estimate in US dollars, as a decimal string: the
 page's total at the day's reference rate, plus `conversion_margin` for a page in another currency,
-as `charged` is today. When the rate source has no rate, `charged` is null and the purchase goes
-ahead. Every `pageTotal` carries the checkout's own currency code.
+as `charged` is today. With no page total, the estimate uses the declared amount. When the rate
+source has no rate, `charged` is null and the purchase goes ahead. Every `pageTotal` carries the
+checkout's own currency code.
 
 ### The decision point and rules
 
@@ -157,7 +158,10 @@ purchase records.
 vault_entries (libs/db, a new migration)
   frame_origins   dropped
   budget          dropped
-  currency        dropped
+    currency        dropped
+wallet_purchases
+  charged_micros  becomes nullable
+
 wallet_budgets    dropped
 ```
 
@@ -190,6 +194,7 @@ type Spending = {
   // every card the vault holds, 0.00 included, then one row with a null short ID for forgotten cards
   cards: { shortID: string | null; label: string; spent: string }[];
   merchants: { merchant: string; spent: string; purchases: number }[]; // highest `spent` first
+  unpriced: number; // purchases this month with a null `charged`, which no `spent` counts
 };
 ```
 
@@ -225,8 +230,8 @@ each card caps the spending.
   none. Any other target refuses with `CROSS_ORIGIN_SUBMIT`.
 - The guest asks `card_frames_picked` and waits for the answer before it types the first card part.
   The guest picks origins only from the frames it may fill under the constraint above.
-- Before it answers `card_frames_picked`, the broker reads the card again, and a card locked since
-  the decision cancels the fill before anything is typed.
+- Reading the card's lock is the broker's last step before it answers `card_frames_picked`, and a
+  card locked since the decision cancels the fill before anything is typed.
 - The guest types each card part into the same frame it picked the field in. A frame that navigated
   or went away since the pick cancels the fill with `STALE_ELEMENT`.
 - The scan passes the card number and code only in a request that comes from the merchant's page or
@@ -237,7 +242,8 @@ each card caps the spending.
 - A bank's check is a large frame whose origin is neither the top frame's nor a picked origin.
 - Once the guest has typed any card part, every refusal ends the attempt as an unknown outcome, not
   a failure, because the page may have submitted on its own. The broker writes `purchase.submitting`
-  before the first card part is typed.
+  before the first card part is typed, with the total read at `prepare`. A settled unknown outcome
+  takes its `at` and its `pageTotal` from that record.
 - `wallet.read` returns each card's `spent` for the month in place of `liftBudget`, `liftSpent`,
   `left` and `approvedSpent`, and no longer lists lifts.
 - `wallet.budget_set` records and `purchase.recorded` records already in the log replay with no
@@ -263,6 +269,12 @@ each card caps the spending.
 - **The guest reports the frames it picked.** Only the guest knows which frames hold the card
   fields, and the scan runs in the broker. Moving the scan into the guest would put it beside the
   page it guards.
+- **Assumes a seed from the definitions in force parses the rule files again, so a lift that an
+  earlier seed stripped, because its card's budget was gone, is still in the text.**
+  `run-in-force-seed` passes the stored definitions to the seed. Before building the parser change,
+  the builder checks that those are the files and not parsed rules. When they are parsed rules, the
+  migration also drops every stored allow rule that reaches `wallet.pay` and that a seed stripped of
+  its lift.
 - **A lift on an allow rule fails closed.** Skipping the rule keeps the seed working for a
   definitions repo written for the old format, and never widens what a rule allowed.
 - **Assumes the card fields of common payment providers sit in a frame whose parent is the top
@@ -289,18 +301,21 @@ each card caps the spending.
   bank's limit caps it, and the purchase record shows the declared amount and "no total found".
 - **The merchant's page or a payment frame forwards the card to another host, or a redirect carries
   it on.** A payment frame usually sends the card to its provider's own API on a sibling host, so
-  the scan checks where a request comes from, not where it goes. It reaches you through charges on
-  the card, and you freeze the card at your bank. The merchant could forward the card from its own
-  server, so a check of each destination would stop nothing more.
-- **The page reads the expiry alone, or relays the card after the fill.** The scan looks for the
-  number and the code, which the expiry is useless without, and only until the fill's call returns.
-  Anything after that is the merchant's page acting, which you trusted when the rule allowed it.
+  the scan checks where a request comes from, not where it goes. A check of each destination would
+  also stop an accidental redirect to another host, but it would block those payment frames, and the
+  merchant could still forward the card from its own server. It reaches you through charges on the
+  card, and you freeze the card at your bank.
+- **The page sends the expiry alone, or relays the card in a form the scan can't read.** The scan
+  looks for the number and the code, which the expiry is useless without. A page that encrypts or
+  reshapes the card before it sends it is the merchant's page acting, which you trusted when the
+  rule allowed it.
 - **You lock a card while nixie is typing it in.** The broker reads the lock last before the guest
-  types, so the purchase can finish after a lock in the moments between typing and the click. The
-  rule allowed the purchase when it started, and it shows on the wallet page.
+  types, so the purchase can finish after a lock made in the moments between that read and the
+  click. The rule allowed the purchase when it started, and it shows on the wallet page.
 - **A same-origin page that declines the card reads as paid.** The guest calls a purchase paid when
   the page ends on the checkout's origin with no card field. You see the purchase on the wallet page
-  and no charge at your bank, and you forget the purchase.
+  and no charge at your bank. The wallet totals count it until you compare them with your bank's
+  app.
 
 ## Builder decides
 
