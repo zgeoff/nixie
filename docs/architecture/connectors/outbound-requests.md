@@ -7,15 +7,15 @@ user paired, which may answer inside its private range. nixie resolves the host 
 address it gets, and opens a pinned connection: one to the address it checked, which never resolves
 the host again. A name that answers with a public address for the check and a private one for the
 connection then can't reach the user's network. Each redirect is a new hop, one request in the
-chain, through the same resolve, check and connect. Requests to URLs that the deployment's config or
-nixie's own code names skip the check, as
+chain, and each new connection goes through the same resolve, check and connect. Requests to URLs
+that the deployment's config or nixie's own code names skip the check, as
 [Requests that skip the check](#requests-that-skip-the-check) lists.
 
 ```mermaid
 flowchart LR
     URL --> Resolve[resolve the host] --> Check[check every address]
-    Check -- none, or one is not public --> Refuse[refuse the hop]
-    Check -- all public --> Pick[pick an IPv4 address]
+    Check -- none, or one fails --> Refuse[refuse the hop]
+    Check -- all pass --> Pick[pick an IPv4 address]
     Pick -- only IPv6 --> Refuse
     Pick --> Connect[open a pinned connection]
     Connect -- redirect --> URL
@@ -37,8 +37,8 @@ carries passes, in place of the global unicast test, so `::ffff:127.0.0.1` is re
 
 The deployment adds its own denied ranges in the imp section of its config: `host_addresses`, the
 addresses of the machine nixie runs on, and `egress_deny`. The server reads them only when the
-deployment selects the imp sandbox adapter, and every checked caller except the push proxy then
-applies them.
+deployment selects the imp sandbox adapter, and every public-address check except the push proxy's
+then applies them.
 
 The check refuses a host when any one of its addresses fails, so a name that mixes in a private
 address can't pass, whichever address it lists first. It also refuses a name that resolves to no
@@ -46,9 +46,8 @@ address, or doesn't resolve.
 
 When every address passes, the check still refuses a host with only IPv6 addresses, with the reason
 "nixie reaches IPv4 hosts only". A host with both families connects to its first IPv4 address,
-whatever order the resolver gave. A machine with no IPv6 route reports such a host as missing, so
-the resolver then asks for its IPv6 records itself to give that reason. Among the checked requests,
-only the deployment's own service, below, may connect to an IPv6-only host.
+whatever order the resolver gave. Among the checked requests, only the deployment's own service,
+below, may connect to an IPv6-only host.
 
 ## Pinning the checked address
 
@@ -87,18 +86,10 @@ address of the push service that the browser named.
 
 ## The credential fetcher
 
-The credential fetcher reaches only the origins the caller passed, over https. It refuses a URL or a
-followed redirect that holds a user name or a password, and a request that sets the credential's
-header or an identity header of its own, such as `Authorization` or `Cookie`, even when no
-credential is bound. It drops the credential on the first hop that changes origin. A caller may ask
-for redirects unfollowed, and then gets the redirect back before any check of its target. The OAuth
-token and revoke requests and every MCP request ask for this.
-
-When the credential's binding names an OAuth provider, the fetcher also refuses that provider's
-token, revoke and authorize hosts, and the `/oauth2` path and every path under it on any host, so a
-tool that holds the credential can't reach the provider's token endpoints with it. A provider that
-names a protected resource, as an MCP server's does, guards that resource on its own hosts, so the
-fetcher then refuses only the `/oauth2/` paths.
+The credential fetcher refuses each request, and each redirect it follows, that
+[credentials](credentials.md#the-fetcher) rules out, such as one to an origin the caller didn't
+pass. A caller may ask for redirects unfollowed, and then gets the redirect back before any check of
+its target. The OAuth token and revoke requests and every MCP request ask for this.
 
 Two fetch options loosen the address check, and the origin list and the pinned connection still hold
 under both:
@@ -119,9 +110,8 @@ pairing name a loopback range and reach its host over http, for the stand-in MCP
 
 ## Requests that skip the check
 
-These requests go out through the runtime's own fetch or socket, and the runtime follows their
-redirects, all with no address check, because the deployment's config or nixie's code names each
-first URL.
+These requests go out through the runtime's own fetch or socket with no address check, on any
+redirect they follow too, because the deployment's config or nixie's code names each first URL.
 
 - The GitHub API, for the definitions repo and its installation token.
 - The exchange rates service.
@@ -138,8 +128,8 @@ tool's input or an outside server's answer supplies doesn't.
 
 ## The web fetch tool
 
-The web fetch tool (`web.fetch`) fetches one page and returns its text, an image, or only the status
-and content type of a binary response. The assistant names the page by a URL, a
+The web fetch tool (`web.fetch`) fetches one page and returns its text, an image, or, for a binary
+response, its metadata and no content. The assistant names the page by a URL, a
 [link ID](#link-ids), or the page ID of a copy the session stored.
 
 The decision point decides a call by URL or link ID on the host the assistant named, before any
@@ -159,18 +149,18 @@ server tracks the previous URL itself, because a guest that a page took over cou
 
 Before it fetches, the tool rewrites a page shape it knows on GitHub, npm, PyPI or Wikipedia to that
 site's raw or JSON form, and both checks run on the rewritten URL. When the rewritten URL answers
-404, rate-limits, or has its host paused, the tool tries the URL the assistant named, which passes
-its own checks and pause.
+404, rate-limits, or has its host paused, the tool tries the URL the assistant named, which goes
+through its own checks and pause.
 
 A session's fetched pages stay in the database, cut into parts, up to a byte limit per session, and
 the oldest page goes first. The page just stored always stays, even when it alone passes the limit,
 so its call can return it.
 
-A host that answers with a rate limit is paused for its `Retry-After` time, or a set backoff, up to
-a cap, and a redirect pauses both the host the tool sent to and the host that answered. The pauses
-live in the server's memory, shared across sessions, so a restart drops them. A session cleanup or a
-conversation reset clears every pause, because the list isn't split by session and would otherwise
-keep the hosts that a forgotten session fetched.
+A host that answers with a rate limit is paused for its nonzero `Retry-After` time, or a set
+backoff, up to a cap, and a redirect pauses both the host the tool sent to and the host that
+answered. The pauses live in the server's memory, shared across sessions, so a restart drops them. A
+session cleanup or a conversation reset clears every pause, because the list isn't split by session
+and would otherwise keep the hosts that a forgotten session fetched.
 
 The declared fetches of the user's devices share the pauses and the secret scan. A declared fetch
 follows a redirect only on its own host and on https, and it asks the rules again when the call that
@@ -185,8 +175,8 @@ over the fetcher sees only its own fetch, as
 reader and the devices each have a fetcher, so their fetches can overlap. A fetcher runs its fetches
 one at a time, and because a fetch can return before its sandbox is destroyed, the next fetch waits
 for that destroy to end or time out. Each fetcher also has its own sandbox owner, because a fetcher
-removes every sandbox its owner left when it starts and after a failed create or destroy, and a
-shared owner would end another fetcher's fetch.
+removes every sandbox its owner left before its first create and before the next create after a
+failed create or destroy, and a shared owner would end another fetcher's fetch.
 
 The fetch sandbox has public egress and no grants, and the sandbox host enforces that egress outside
 the guest, so a fetcher that a page took over and that skips its own check still can't reach a
@@ -198,7 +188,7 @@ the assistant.
 
 The search tool (`web.search`) sends the assistant's query, unscanned, to the deployment's search
 provider through the credential fetcher, and returns hits with a [link ID](#link-ids) each. The
-rules see no host for a search, because the provider is the one destination. Each search's
+rules see no host for a search, because the provider is the one destination. Each billed search's
 configured price counts against the budgets that [spending](../policy/spending.md) describes, and
 stays off the result, because it could steer what the assistant searches for. A search that a forget
 ended while it ran returns no hits and stores no link, and nixie still charges it, because the
@@ -207,8 +197,8 @@ provider answered.
 ## Link IDs
 
 A link ID, such as `L12`, names a URL that a page or a search hit showed in one session. The fetch
-tool shows each link in a page's text as its ID, and the assistant passes the ID back to open the
-page. Link IDs break the rule that every record the model sees takes a short ID, which
+tool tags the links in a page's text with their IDs, and the assistant passes the ID back to open
+the page. Link IDs break the rule that every record the model sees takes a short ID, which
 [the database](../core/database.md) owns. Each ID counts against the byte limit of the part that
 shows it, and a page can show hundreds of links, so a short number keeps more of the page's text in
 each part.
@@ -222,9 +212,9 @@ An ID carries no session, so the tool looks its number up in the current session
 another session, or from one that ended, opens whatever link that number names in the current
 session, or fails with an error that tells the assistant to fetch the page again by its URL.
 
-A forget ends a conversation session in two commits: it writes the invalidation record, and then
-removes the thread's links and pages. A fetch or a search still running in that session checks for a
-newer invalidation inside the transaction that would store its links and pages, and stores nothing
-when it finds one, so it can't write the forgotten session's links back. A call keyed by a task run
-belongs to no conversation session, so it skips the check. Keep that check in any new write of
+A forget commits the conversation session's invalidation record before it removes the thread's links
+and pages. A fetch or a search still running in that session checks for a newer invalidation inside
+the transaction that would store its links and pages, and stores nothing when it finds one, so it
+can't write the forgotten session's links back. A call keyed by a task run belongs to no
+conversation session, so it skips the check. Keep that check in any new write of
 conversation-session data to the link or page tables.
