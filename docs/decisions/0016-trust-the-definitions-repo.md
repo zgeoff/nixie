@@ -11,7 +11,7 @@ A seed of the definitions repo applies every edit at once, a widening as much as
 - a rule that widens;
 - an effect that leaves a tool;
 - a higher budget limit, or a change to a budget's period or to what it counts;
-- a new lift, or a lift that rises.
+- a new lift, or a lift that rises, while the rule format held lifts.
 
 A seed never writes a rule change proposal, and it withdraws each pending rule change proposal that
 the log holds. A seed leaves every other kind of proposal pending, such as a proposed rule or a
@@ -64,11 +64,11 @@ describes.
 
 ## Consequences
 
-- A budget raise or a lift from the repo goes in force with no
+- A budget raise from the repo goes in force with no
   [passkey check](../architecture/policy/passkeys.md#which-answers-take-the-passkey), because the
-  seed writes no proposal for the user to answer. Inside nixie, the user still answers each of these
-  with the passkey: a budget raise in the `always_ask` risk class and a lift in the `lifting` risk
-  class.
+  seed writes no proposal for the user to answer. Inside nixie, the user still answers it with the
+  passkey, in the `always_ask` risk class. A lift followed the same path while rules held lifts,
+  with the `lifting` risk class, which now goes to a rule that lets an always-ask effect through.
 - The app can never keep out a widening that the repo holds. To keep a widening out, remove it from
   the repo.
 - A nixie release can drop an effect from a tool's declaration. The next seed applies the drop with

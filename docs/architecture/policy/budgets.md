@@ -1,7 +1,7 @@
 # Budgets
 
 A budget limits how much one kind of spending may cost in a period. nixie checks a budget before a
-paid tool call or a purchase goes out, so a loop or a runaway task stops at the limit. The
+paid tool call goes out, so a loop or a runaway task stops at the limit. The
 [budgets module](../../../modules/budgets/) owns the ledger. The [policy](rules.md) module parses
 the budget files. A purchase charges no budget: the bank's limit on each card caps it, as
 [the wallet](../connectors/wallet.md#the-rules-are-the-consent) says. Model spending has its own

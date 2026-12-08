@@ -174,8 +174,8 @@ decision. This is the same decision point the call went through, and the
 
 A feature can add a check to the list of fresh-tap checks that the proposals module keeps, for a
 call that reads a secret only a fresh tap opens. The vault adds the only such check, and it matches
-an approved `account.sign_in` or `account.rotate` on a locked vault entry. The feature adds its
-check through the list, so no core module names a feature.
+an approved `account.sign_in`, `account.rotate` or `wallet.pay` on a locked vault entry. The feature
+adds its check through the list, so no core module names a feature.
 
 The server wraps the attempt check in a fresh-tap check. It returns a `tap` verdict when both of
 these hold:

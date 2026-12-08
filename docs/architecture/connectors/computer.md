@@ -340,7 +340,8 @@ An "always allow" on a screen act pins the host alone, in one rule for `computer
 `computer.screen_type`, with no check on the coordinates, the text, the keys or the window. One
 answer therefore covers every later screen act on that site, and a rule that names the host covers
 them too. The rule names those 2 tools and never widens to another `send` tool. A screen act on a
-window with no host gets no "always allow", so each one asks. No starter rule allows a screen act.
+window with no host gets no "always allow", so each one asks. No starter rule names a screen act,
+and `allow-sends-within-limits` still binds one by the destination limits.
 
 A `computer.run` is its own effect, `computer_run`, because the shell reaches the internet and
 `code_run` means a sandbox with none. It asks unless a rule allows it.
@@ -561,8 +562,9 @@ The browser guest answers 5 ops that only the `account.*` tools of the [vault](v
   forgets an entry.
 
 A page after the submit that Chromium failed to load counts as a refusal. A card fill is the one
-exception: the guest refuses a card fill with `failed` only once it has typed and pressed the submit
-control, so the server treats that refusal as an unknown outcome.
+exception: the guest ends a card fill with `failed` only once it has typed and pressed the submit
+control, so the server treats that refusal as an unknown outcome. The other `failed` comes from the
+server, which cancels the fill before the guest types.
 
 The roles are `username`, `email`, `password`, `current_password` and `new_password`:
 

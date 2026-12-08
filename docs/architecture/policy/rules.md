@@ -13,11 +13,14 @@ An allow rule can allow any call, with 2 exceptions. A call that widens the poli
 budget always asks, so no rule can give the assistant more room than the user approved. A seed
 applies a widening from the definitions without asking, because the user wrote them, as
 [rules in force](#rules-in-force) describes. A call that installs a package always asks, as
-[packages](../channels/devices.md#packages) describes. A call that spends passes any allow rule that
-matches it, as [the wallet](../connectors/wallet.md#the-rules-are-the-consent) says: the user's
-rules are the consent, and the bank's limit on each card caps the spending. A deny rule or a blocked
-place still denies any of these calls, because [the decision point](decision-point.md) runs its deny
-stage first.
+[packages](../channels/devices.md#packages) describes. A call that adds an origin to a vault entry,
+or that needs a fresh tap, such as a purchase on a locked card, also asks whatever a rule says, as
+the [always ask stage](decision-point.md#the-stages) lists, because no rule can open a locked entry.
+A call that spends passes any allow rule that matches it, as
+[the wallet](../connectors/wallet.md#the-rules-are-the-consent) says: the user's rules are the
+consent, and the bank's limit on each card caps the spending. A deny rule or a blocked place still
+denies any of these calls, because [the decision point](decision-point.md) runs its deny stage
+first.
 
 ## The rule format
 

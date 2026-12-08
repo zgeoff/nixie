@@ -83,7 +83,7 @@ them.
 | Call                        | Does                                                           | Passkey check   |
 | --------------------------- | -------------------------------------------------------------- | --------------- |
 | `vault.add`                 | adds a password or card entry and returns its `account`        | `vault_write`   |
-| `vault.update`              | changes an entry's group, its password or a card's budget      | `vault_write`   |
+| `vault.update`              | changes an entry's group or a password entry's password        | `vault_write`   |
 | `vault.forget`              | forgets an entry through the erasure runner                    | `vault_write`   |
 | `vault.list`                | lists each entry with its label, group and state               | none            |
 | `vault.reveal`              | returns a password or a card's secret, writes `vault.revealed` | `locked_answer` |

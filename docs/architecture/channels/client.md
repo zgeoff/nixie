@@ -662,15 +662,16 @@ setup, and `/settings/connections/<connection>` shows one connection. The return
 
 ## The app shell
 
-Every page sits in one shell, which the root route renders. Its bar holds 23 links: Conversation,
+Every page sits in one shell, which the root route renders. Its bar holds 25 links: Conversation,
 Call, Memory, Proposals, Mandates, Places, Moments, Tasks, Ended runs, Files, Images, Computer,
-Device view, Notebook, Definitions, Reminders, Spending, Notices, Passkeys, Admin, Connections, MCP
-servers and Add a device. The link of the current page carries `aria-current="page"`, and a detail
-page marks its parent, so a task marks Tasks. A page with no entry marks nothing. Below 768px the
-links fold into a menu button that opens a side drawer. The drawer is a native modal dialog, so the
-rest of the page goes inert while it is open. It closes on a link tap, on Escape and on a tap
-outside it, and focus returns to the menu button. CSS alone switches between the bar and the button,
-so the server render matches the client. The conversation fills the height below the bar.
+Device view, Notebook, Definitions, Reminders, Spending, Vault, Wallet, Notices, Passkeys, Admin,
+Connections, MCP servers and Add a device. The link of the current page carries
+`aria-current="page"`, and a detail page marks its parent, so a task marks Tasks. A page with no
+entry marks nothing. Below 768px the links fold into a menu button that opens a side drawer. The
+drawer is a native modal dialog, so the rest of the page goes inert while it is open. It closes on a
+link tap, on Escape and on a tap outside it, and focus returns to the menu button. CSS alone
+switches between the bar and the button, so the server render matches the client. The conversation
+fills the height below the bar.
 
 ## Approvals
 

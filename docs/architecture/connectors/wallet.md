@@ -175,7 +175,7 @@ A refusal before the guest types a card part ends the action as failed:
 | `ORIGIN_MISMATCH`     | the tab moved to another origin after the decision                                    |
 | `CROSS_ORIGIN_SUBMIT` | the card's form posts to an origin other than the page's or its frame's               |
 | `TAB_GONE`            | the tab closed after the decision                                                     |
-| `FAILED`              | the browser failed before it typed a card part                                        |
+| `FAILED`              | the broker cancelled the fill after the guest picked its fields, before it typed      |
 
 A card fill that fails writes the `account.fill_failed` record and a page dump with no screenshot,
 as [debugging a fill](vault.md#debugging-a-fill) says. A call that finds the computer busy asks the
@@ -222,9 +222,10 @@ and nothing reads it.
 | `purchase.not_charged` | the short ID of an unconfirmed purchase that the user marked as never charged                                                            |
 
 `allowedBy` is the rule and its revision that allowed the purchase, or the approval that let it
-through, read from the decision that the queue stored for the action. A purchase that a rule's lift
-allowed reads `lift`. `origin` is the conversation, or the task by its ID. `at` is when the purchase
-was submitted. `pageTotal` is the total the guest read last, or null when it found none.
+through, read from the decision that the queue stored for the action. An older purchase that a
+rule's lift allowed reads `lift`. `origin` is the conversation, or the task by its ID. `at` is when
+the purchase was submitted. `pageTotal` is the total the guest read last, or null when it found
+none.
 
 Every amount of a purchase sits in a plain field, so a forget of the purchase leaves what the
 spending view counts. The item the assistant bought is the one erasable field of
