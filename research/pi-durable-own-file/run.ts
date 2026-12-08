@@ -101,13 +101,14 @@ async function runRow(point: KillPoint, target: Target): Promise<Row> {
 
     if (killsLeft > 0 && (await waitForKillPoint(point, folder, model, guest, gate))) {
       killsLeft -= 1;
-      atKill.push({
+      const snapshot: Record<string, unknown> = {
         entries: describeEntries(folder),
         clientSaw: readLastLine(join(folder, 'client-saw')),
         clientLines: readLines(join(folder, 'client-saw')).length,
         partialStored: hasStoredPartial(folder),
         missingFromLog: countMissing(folder),
-      });
+      };
+      atKill.push(snapshot);
 
       if (target === 'G') {
         guest.kill('SIGKILL');
@@ -121,6 +122,15 @@ async function runRow(point: KillPoint, target: Target): Promise<Row> {
         host = await startHostProcess(folder, env);
       }
 
+      // the state the row names must still hold once the killed process is gone, so a write that
+      // landed between the gate and the kill fails the row
+      snapshot['afterKill'] = {
+        entries: describeEntries(folder),
+        partialStored: hasStoredPartial(folder),
+        generationState: readGenerationState(folder),
+        toolRuns: readLines(join(folder, 'tool-runs')).join(' '),
+      };
+      gate.failure ||= checkStateAtKill(point, folder);
       await rm(join(folder, 'fired'), { force: true });
 
       if (killsLeft === 0) {
@@ -200,7 +210,7 @@ async function waitForKillPoint(
       }
     } else if (point === 'K10') {
       // the task must be parked in its retry delay before the kill
-      const isParked = () => readLines(join(folder, 'commits')).some((line) => line.includes(':sleeping:retry'));
+      const isParked = () => readGenerationState(folder) === 'sleeping:retry';
 
       if (!(await waitUntilHeld(isParked, 5000))) {
         gate.failure = 'the task was not parked in a retry delay within 5 s of the overload';
@@ -224,6 +234,46 @@ async function waitForKillPoint(
   return false;
 }
 
+// The state of the generation task in the last commit that wrote one.
+function readGenerationState(folder: string): string {
+  const states = readLines(join(folder, 'commits')).flatMap((line) =>
+    [...line.matchAll(/task:pi\.generation:([a-z]+(?::[a-z-]+)?)/gu)].map((match) => match[1] ?? ''),
+  );
+
+  return states.at(-1) ?? 'none';
+}
+
+// Checks, once the killed process is gone, that the store is in the state the row names. Returns
+// the reason the row is invalid, or an empty string.
+function checkStateAtKill(point: KillPoint, folder: string): string {
+  if (existsSync(join(folder, 'gate-failure'))) {
+    return readLastLine(join(folder, 'gate-failure'));
+  }
+
+  if ((point === 'K2' || point === 'K11') && hasStoredPartial(folder)) {
+    return 'a partial was stored by the time the process was killed';
+  }
+
+  if (point === 'K10' && readGenerationState(folder) !== 'sleeping:retry') {
+    return `the task was in ${readGenerationState(folder)} at the kill, not parked in its retry delay`;
+  }
+
+  if (point === 'K8') {
+    const results = describeEntries(folder).split(' ').filter((entry) => entry.startsWith('result('));
+    const runs = readLines(join(folder, 'tool-runs'));
+
+    if (results.join(' ') !== 'result(lookup_a)') {
+      return `the store held ${results.join(' ') || 'no result'} at the kill, not the result of lookup_a alone`;
+    }
+
+    if (!runs.includes('lookup_b') || !runs.includes('lookup_c')) {
+      return 'lookup_b and lookup_c had not both started at the kill';
+    }
+  }
+
+  return '';
+}
+
 function normalizeMessages(messages: unknown): unknown[] {
   return JSON.parse(
     JSON.stringify(messages ?? [], (key, value: unknown) => {
@@ -236,49 +286,83 @@ function normalizeMessages(messages: unknown): unknown[] {
   );
 }
 
-// Compares every request with the one before it. A full request must hold the same system prompt
-// and tools, and the earlier request's effective messages as the start of its own. A continuation
-// carries only the new messages, and the provider appends them to the thread it holds, so its
-// effective prompt is the earlier one, the earlier answer and the new messages: it starts with the
-// prior one by construction. The runner never sees an answer as the provider stores it, so `null`
-// stands for one and matches any assistant message.
+// Compares every request with the one before it. A full request carries its own system prompt,
+// tools and messages. A continuation carries only the new messages and names the answer it follows,
+// so its effective prompt is that request's effective prompt, that answer and the new messages. The
+// check resolves the name to the request that got that answer, and counts a continuation it cannot
+// resolve, or one that follows an unfinished answer, as a failure. The runner never sees an answer
+// as the provider stores it, so `null` stands for one and matches any assistant message.
+interface EffectivePrompt {
+  readonly system: string;
+  readonly tools: string;
+  readonly messages: readonly (unknown | null)[];
+}
+
 function comparePrompts(requests: readonly ScriptedRequest[]): string {
   if (requests.length < 2) {
     return 'n-a';
   }
 
-  let effective: (unknown | null)[] = [];
-  let lastFull: Record<string, unknown> | null = null;
-  let failures = 0;
+  const prompts: (EffectivePrompt | null)[] = [];
+  const reasons: string[] = [];
 
   for (const [index, request] of requests.entries()) {
     const messages = normalizeMessages(request.body['messages']);
+    let prompt: EffectivePrompt | null = null;
 
     if (request.kind === 'continuation') {
-      effective = [...effective, null, ...messages];
+      const thread = request.body['thread'] as { previous_message_id?: string } | undefined;
+      const followed = requests.findIndex((earlier) => earlier.messageID === thread?.previous_message_id);
+      const base = followed >= 0 && followed < index ? prompts[followed] : null;
+
+      if (base === null || base === undefined) {
+        reasons.push(`request ${index + 1} continues ${thread?.previous_message_id ?? 'no answer'}, which no earlier request got`);
+      } else if (requests[followed]?.finished !== true) {
+        reasons.push(`request ${index + 1} continues the answer of request ${followed + 1}, which never finished`);
+      } else {
+        prompt = { system: base.system, tools: base.tools, messages: [...base.messages, null, ...messages] };
+      }
+    } else {
+      prompt = {
+        system: JSON.stringify(normalizeMessages(request.body['system'])),
+        tools: JSON.stringify(normalizeMessages(request.body['tools'])),
+        messages,
+      };
+    }
+
+    const prior = prompts.at(-1);
+    prompts.push(prompt);
+
+    if (index === 0 || prompt === null) {
       continue;
     }
 
-    if (index > 0 && lastFull !== null) {
-      const isPrefix =
-        JSON.stringify(normalizeMessages(lastFull['system'])) === JSON.stringify(normalizeMessages(request.body['system'])) &&
-        JSON.stringify(normalizeMessages(lastFull['tools'])) === JSON.stringify(normalizeMessages(request.body['tools'])) &&
-        effective.every((message, position) => {
-          const later = messages[position] as { role?: string } | undefined;
-
-          return message === null ? later?.role === 'assistant' : JSON.stringify(message) === JSON.stringify(later);
-        });
-
-      if (!isPrefix) {
-        failures += 1;
-      }
+    if (prior === null || prior === undefined) {
+      reasons.push(`request ${index + 1} follows a request whose prompt could not be resolved`);
+      continue;
     }
 
-    effective = messages;
-    lastFull = request.body;
+    const later = prompt.messages;
+    const isPrefix =
+      prior.system === prompt.system &&
+      prior.tools === prompt.tools &&
+      prior.messages.length <= later.length &&
+      prior.messages.every((message, position) => {
+        const other = later[position] as { role?: string } | null | undefined;
+
+        if (message === null || other === null) {
+          return message === other || (message as { role?: string } | null)?.role === 'assistant' || other?.role === 'assistant';
+        }
+
+        return JSON.stringify(message) === JSON.stringify(other);
+      });
+
+    if (!isPrefix) {
+      reasons.push(`request ${index + 1} does not start with request ${index}`);
+    }
   }
 
-  return failures === 0 ? 'yes' : `no (${failures} of ${requests.length - 1})`;
+  return reasons.length === 0 ? 'yes' : `no (${reasons.length} of ${requests.length - 1}): ${reasons.join('; ')}`;
 }
 
 // What a client received from the start of the turn through recovery: the text of each answer in
@@ -391,6 +475,7 @@ function buildRow(input: RowInput): Row {
       requests: model.requests.map((request) => ({
         call: request.call,
         kind: request.kind,
+        messageID: request.messageID,
         finished: request.finished,
         paidInput: request.paidInput,
         paidOutput: request.paidOutput,

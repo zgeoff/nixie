@@ -10,6 +10,8 @@ export interface ScriptedRequest {
   readonly kind: 'full' | 'continuation';
   readonly headers: Record<string, string>;
   readonly body: Record<string, unknown>;
+  // the ID of the answer this request gets, which a later continuation names as the one it follows
+  readonly messageID: string;
   // tokens the provider would bill for this request: the input, and the output it had streamed
   // when the stream ended or was cut
   paidInput: number;
@@ -78,6 +80,7 @@ export function startScriptedModel(): ScriptedModel {
       kind: body['system'] === undefined && body['tools'] === undefined ? 'continuation' : 'full',
       headers: redactHeaders(request.headers),
       body,
+      messageID: `msg_scripted_${requests.length + 1}`,
       paidInput: 0,
       paidOutput: 0,
       finished: false,

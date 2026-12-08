@@ -43,6 +43,10 @@ In both spikes, each of these kills waits for the state its name gives, never fo
   running. "1 of 3 stored" means that state.
 - K10 kills while a failed request's retry time is still ahead.
 
+This spike reads the store again once the killed process is gone, and marks the row invalid when the
+state has moved: a partial stored in K2 or K11, a result other than `lookup_a`'s in K8, or a task
+that left its retry delay in K10. No row here is invalid.
+
 These columns mean the same in both spikes:
 
 - **Requests repeated** counts each request sent for an answer that an earlier request had already
@@ -51,8 +55,9 @@ These columns mean the same in both spikes:
   whose answer was not used. A request that the scripted model refused counts 0.
 - **Effective prompt starts with the prior one** compares every request with the one before it: the
   same system prompt and tools, and the earlier messages as the first messages of the later request.
-  A continuation sends only its new messages, and the provider appends them to the thread it holds,
-  so its effective prompt starts with the prior one by construction.
+  A continuation sends only its new messages and names the answer it follows. The check finds the
+  request that got that answer and builds the continuation's effective prompt from it. A
+  continuation that names no finished answer counts as not starting with the prior one.
 - **Request kind** counts the full requests and the continuations.
 - **Client saw** is what a client received from the start of the turn through recovery: the
   characters of each answer in flight that a kill or an error took away, and the count of finished

@@ -238,8 +238,18 @@ async function commitBatches(
 
   await copyEntries();
 
-  // a kill "after" a commit holds the answer, so the guest takes no further step
-  if (shape.hasResult && markKillPoint('K8')) {
+  // a kill "after" a commit holds the answer, so the guest takes no further step. The point is
+  // marked only once the other 2 lookups have started, and both are held, so neither has returned.
+  if (shape.hasResult && killPoint === 'K8' && !existsSync(firedPath)) {
+    for (let waitedMs = 0; waitedMs < 5000 && !haveOtherLookupsStarted(); waitedMs += 20) {
+      await Bun.sleep(20);
+    }
+
+    if (!haveOtherLookupsStarted()) {
+      writeFileSync(join(folder!, 'gate-failure'), 'lookup_b and lookup_c had not both started within 5 s of the first result');
+    }
+
+    markKillPoint('K8');
     await holdForever();
   }
 
@@ -300,6 +310,13 @@ async function copyEntries(): Promise<void> {
       appendFileSync(join(folder!, 'copies'), `${entry.id} ${outcome}\n`);
     }
   }
+}
+
+function haveOtherLookupsStarted(): boolean {
+  const path = join(folder!, 'tool-runs');
+  const runs = existsSync(path) ? readFileSync(path, 'utf8').trim().split('\n') : [];
+
+  return runs.includes('lookup_b') && runs.includes('lookup_c');
 }
 
 function countToolRuns(): number {
