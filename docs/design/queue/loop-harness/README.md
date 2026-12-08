@@ -27,7 +27,7 @@ flowchart LR
 
 | Doc                   | Holds                                                                                        |
 | --------------------- | -------------------------------------------------------------------------------------------- |
-| [Records](records.md) | the transcript records, the input builder, images, and what a forget and an expiry do        |
+| [Records](records.md) | the transcript records, what each copies, the input builder, images, and what a forget does  |
 | [Steps](steps.md)     | what one task step does, what the host does after a kill, the request limits, and compaction |
 | [The guest](guest.md) | the frames, the model adapters, the credential path, and how a profile picks the harness     |
 
@@ -42,26 +42,38 @@ flowchart LR
   calls no tool.
 - The **transcript** of a thread is its transcript records from the newest opening record on.
 
+## Readiness
+
+The design is ready for the owner to read, and it is not ready to build.
+
+- No builder has tested [steps](steps.md) or [the guest](guest.md) by reading them cold.
+- A builder's second cold test of [records](records.md) drew 17 questions. The last pass answered
+  those it could from the code, and nobody has tested the result.
+- No spike has run a task step per round. The spike kept the loop in the guest.
+
+The first build step is the spike in [Linear](https://linear.app/zgeoff/issue/GEO-2979), which
+builds the records and runs the kill points on a step per round.
+
 ## Constraints
 
-The harness calls the core as it stands, with these 7 changes. Each one's rule is in the part named.
+The harness calls the core as it stands, with these 6 changes. Each one's rule is in the part named.
 
-| Part of the core       | What changes                                                             | Rule in                           |
-| ---------------------- | ------------------------------------------------------------------------ | --------------------------------- |
-| the tool call recorder | a lease check in both of its transactions, and a hook beside each result | [records](records.md#constraints) |
-| the action queue       | the duplicate check matches every step of the turn                       | [steps](steps.md#constraints)     |
-| the expiry sweep       | 4 more kinds in its list                                                 | [records](records.md#constraints) |
-| the session cleanup    | it removes transcript keys where it sends a purge frame today            | [records](records.md#constraints) |
-| the spend count        | it counts a request when the request ends, and skips the turn's sum      | [steps](steps.md#constraints)     |
-| the API and the client | a reply says that its step kept it, and the client never marks it voided | [steps](steps.md#constraints)     |
-| the model gateway      | 2 refusals on a route of this harness                                    | [the guest](guest.md#constraints) |
+| Part of the core       | What changes, and why                                                                           | Rule in                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------- |
+| the tool call recorder | a lease check in each transaction and a hook beside each result, so a stale step stores nothing | [records](records.md#constraints) |
+| the action queue       | the duplicate check matches every step of the turn, because a turn now spans steps              | [steps](steps.md#constraints)     |
+| the session cleanup    | it removes transcript keys where it sends a purge frame today, because no guest holds a file    | [records](records.md#constraints) |
+| the ended-task sweep   | it removes the task's transcript keys, so a later forget finds no copy on an ended task         | [records](records.md#constraints) |
+| the spend count        | it counts each request when the request ends, because a failed turn writes no sum               | [steps](steps.md#constraints)     |
+| the model gateway      | 2 refusals on a route of this harness, for a stored copy and for 2 requests at once             | [the guest](guest.md#constraints) |
 
 The harness adds no table, no column and no migration.
 
 ## Decisions
 
 - **nixie runs one harness.** Each difference between 2 harnesses costs a branch in a feature that
-  should not know which model answers.
+  should not know which model answers. nixie runs 3 harnesses until the swap, and the swap waits for
+  the [design of workers on this harness](https://linear.app/zgeoff/issue/GEO-2980).
   [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 - **The harness is a thin loop, and the event log is its only transcript.** The other option, a
   durable agent library with a file of its own, left a second store that a lease, a forget and a
@@ -85,7 +97,7 @@ The harness adds no table, no column and no migration.
   in [Linear](https://linear.app/zgeoff/issue/GEO-2978).
 - Workers. A worker runs inside its caller's tool call and holds no task step, no lease and no step
   commit, so it needs records and a crash rule of its own. A worker stays on an older harness until
-  its design, in [Linear](https://linear.app/zgeoff/issue/GEO-2978), and the swap waits for it.
+  its design, in [Linear](https://linear.app/zgeoff/issue/GEO-2980), and the swap waits for it.
 - The `checker` and `call` roles. The harness serves the conversation and tasks first.
 - Text that streams to the client while a request runs. The client gets each reply when its message
   is stored, as today.
@@ -99,7 +111,8 @@ The harness adds no table, no column and no migration.
   [records](records.md#contracts), `guests/loop` and `@heynixie/wire/loop`. The lean is to keep
   `loop` and the `model.` prefix, because a profile then reads `harness: loop` and every transcript
   record sorts beside the other model records. [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
-- **For the owner: may the provider package get an import zone in `guests/loop`?** The question and
-  its lean are in [the guest](guest.md#open-questions).
-- **For the owner: how do deferred tools reach this harness?** The question and its lean are in
-  [steps](steps.md#open-questions).
+- **For the owner: 5 more questions sit in the parts.** [Records](records.md#open-questions) asks
+  whether the client keeps its rebuild notice and whether the new kinds show in the log view.
+  [Steps](steps.md#open-questions) asks about `isKept` in the published contract and about deferred
+  tools. [The guest](guest.md#open-questions) asks about an import zone for the provider package.
+  Each has a lean.

@@ -65,25 +65,19 @@ const earlier = await queue.readRepeat({ taskID, actionHash, stepKeys: run.turnS
 // → the earlier action and its status, or null
 ```
 
-```ts
-// contract library. The API sets it on a reply that this harness stored.
-// …existing fields of a reply's message
-isKept?: true; // the reply stands whatever became of its step
-```
-
 ## Constraints
 
 Records inside a step:
 
-- A step commits each of these in a transaction of its own, which checks the holder and the
-  generation of the step's lease first: the input it adds, the start of a request, the end of a
-  request, each `tool_called`, and each `tool_result` with its input record.
+- A step commits each of these in a transaction of its own, which first checks the step's lease with
+  `readLeasedStepHop`, as [records](records.md#constraints) describes: the input it adds, the start
+  of a request, the end of a request, each `tool_called`, and each `tool_result` with its input
+  record.
 - The host stores `model.request_started` before it sends the request frame, and stores
   `model.message` before it runs any call of that message.
 - The transaction that stores a `model.message` with text writes its `model.reply` too, with
-  `isKept` in its payload. A compaction's message is the one exception: it writes no reply. The API
-  passes `isKept` on in every list of steps, whole or paged, and the client never marks such a reply
-  as voided.
+  `isKept: true` in its payload, which says that the reply stands whatever becomes of its step. A
+  compaction's message is the one exception: it writes no reply.
 - The step commit writes `task.step_committed` with the read cursor past each inbox record that an
   input record of the step names, and nothing else of the round. The step key makes a second commit
   of the step fail, as it does today.
@@ -94,6 +88,9 @@ Records inside a step:
   holds `isCountedByRequest: true` in its payload.
 - A result that ends the turn, such as the one `turn.end_silently` returns, makes the step commit
   with `model.turn_ended` and the next state `waiting`, and the step sends no further request.
+- A message whose `stop` is `output_cap` or `refusal` holds no call, because the adapter drops a
+  call from such an answer. The message ends the turn as an `end` message does, and its reply shows
+  what the model wrote.
 
 Before a request, a step does these in order:
 
@@ -101,37 +98,37 @@ Before a request, a step does these in order:
 2. It ends an open request as `interrupted`, or settles an open round, as the rules after a kill
    say. A step that settles a round commits and sends no request, so a result never lands after an
    opening record that is newer than its message.
-3. It applies the request limits.
-4. It writes an opening record when the thread has none, when a `model.session_invalidated` record
-   is newer than the opening, when a record of the transcript has lost its key, or when the
-   opening's `oldestSource` has passed the expiry age.
-5. At the first step of a turn only, it writes an opening record when the system prompt, the tool
-   list or the profile has changed, and it compacts when the threshold asks for it.
-6. It removes the key of each transcript record before the newest opening record.
-7. It stores the inbox as input.
-8. It builds the input. When the request frame would pass the frame limit, it writes an opening
-   record with the reason `images` and goes back to 6.
-9. It stores `model.request_started` and sends the request frame.
+3. It writes an opening record when a case in [records](records.md#constraints) asks for one, and it
+   compacts when the threshold asks for it. It then removes the keys of the transcript records
+   before the newest opening.
+4. It stores the inbox as input.
+5. It applies the request limits.
+6. It builds the input, stores `model.request_started` and sends the request frame.
+
+A replacement request after an abort starts again at 4, so the limits count it before it is sent.
 
 The inbox:
 
-- The step stores as one `model.input_added` record each inbox record past the read cursor that no
-  input record of the transcript names. A step that runs again after a kill therefore adds no
-  message twice.
-- After an opening record that a step writes inside a turn, the step also stores again each inbox
-  record that an input record named since the last `model.turn_ended`. The turn's messages then
-  reach the new transcript word for word, and the opening's task state names the turn's actions, as
-  it does for a turn that runs again today.
+- The step stores as one `model.input_added` record every inbox record that is past the read cursor
+  of the last `model.turn_ended` and that no input record of the transcript names. The record's
+  `read` names each of them.
+- A step that runs again after a kill therefore adds no message twice. A transcript that opens
+  inside a turn gets the turn's messages once, word for word, whether or not a step commit has moved
+  the cursor past them.
+- A step builds an opening record as of that same cursor, so the opening's recent turns hold none of
+  those messages.
 
 One request at a time:
 
-- The `request` number of a frame is the sequence of its `model.request_started`. A step has at most
-  one open request: a `model.request_started` that no `model.message` and no `model.request_ended`
-  names.
-- The host takes an `answer` or a `failed` frame only when its `request` is the step's open request.
-  It drops any other frame and writes a log line.
-- The transaction that stores a request's end checks the lease, then that the request is still open
-  and that its step key and generation are the step's own. A request therefore ends once.
+- The `request` number of a frame is the sequence of its `model.request_started`. A thread has at
+  most one open request: a `model.request_started` that no `model.message` and no
+  `model.request_ended` names.
+- The host takes an `answer` or a `failed` frame only when its `request` is the request that the
+  running step sent. It drops any other frame and writes a log line.
+- The transaction that stores a request's end checks the running step's lease, then that the request
+  is still open. A request therefore ends once. The request's own step key and generation play no
+  part, because a reclaim raises the lease's generation and the new holder has to end the old
+  request.
 - The host reads frames only from the guest process that the running step started, so a guest that
   outlives its step reaches no record.
 
@@ -157,7 +154,9 @@ After a kill of the guest or the host:
 - A call that finished before the host stored its result therefore never runs again on nixie's word.
   The model reads that the outcome is unknown, and decides whether to call again.
 - For `needs_request` with an open request, the step stores `model.request_ended` with the outcome
-  `interrupted`, then goes on to a new request.
+  `interrupted` and an estimate of its usage, then goes on to a new request. It does so whichever
+  step, holder and lease generation started the request, so a reclaimed step never waits on a
+  request that no guest will answer.
 - A step never sends a request while a call of a stored message has no result.
 
 Queued actions across a turn:
@@ -182,8 +181,11 @@ The restart rule:
 Request limits and the spend count:
 
 - Every send has a `model.request_started` record, a compaction's and an aborted request's too.
-- A step whose turn already holds `limits.modelCalls` such records sends no request. It commits with
-  `model.turn_ended` and the outcome `limit`, so every stored call keeps its result.
+- The limit is the task run's model call limit, which the sessions module holds as `modelCallLimit`.
+  The conversation has none. The harness reads it without the `turn-limit` capability that gates it
+  on the 2 older harnesses.
+- A step whose turn already holds that many `model.request_started` records sends no request. It
+  commits with `model.turn_ended` and the outcome `limit`, so every stored call keeps its result.
 - When the turn's last 3 requests each ended as `interrupted`, or as `failed` with the error
   `guest`, the step sends no request. It throws a step error with the reason `requests_unanswered`
   that waits for you, so a conversation stops paying for requests that never answer. The count
@@ -216,7 +218,8 @@ Messages that arrive while a step works:
   the abort ends the request the same way, and its message is dropped.
 - When no frame ends the request within the 5 seconds, the host stops the guest and starts a new one
   for the next request, so no request of the old guest is still in flight.
-- After the abort, the step stores the record as input, and sends a new request in the same step.
+- After the abort, the step stores the record as input, applies the request limits, and sends a new
+  request in the same step.
 - A stop of the task aborts the request the same way, and the step commits with `model.turn_ended`
   and the outcome `interrupted`.
 
@@ -258,8 +261,6 @@ Compaction and overflow:
   lands mid-turn then delays nothing, and a step that kills its process stops after 4 tries. The
   spike failed the turn at 5 interrupted requests on a count of its own. Reusing the step error
   keeps one count and one delay.
-- **The step error keeps its own delay.** Waiting until the time the model API names was the other
-  option, and it needed a retry time on the step error and in the retry planner.
 - **The spend count reads each request.** A turn that fails never writes `model.turn_ended`, so a
   count that reads only that record misses what the turn paid for.
 - **Assumes the action queue returns the earlier action for an equal action hash from a step it is
@@ -287,9 +288,9 @@ Compaction and overflow:
 - **A request that a kill cuts is counted by an estimate.** It reaches the spend count of a
   deployment with no gateway, which can read above or below the bill by part of one request. With a
   gateway, the gateway counts it.
-- **An opening record inside a turn makes the model start the turn's work again.** A forget, an
-  expiry or an overflow in the middle of a turn does it. It reaches the model, which may repeat a
-  direct write, and you see 2 copies. A turn that runs again does the same today.
+- **An opening record inside a turn makes the model start the turn's work again.** A forget, the
+  expiry age or an overflow in the middle of a turn does it. It reaches the model, which may repeat
+  a direct write, and you see 2 copies. A turn that runs again does the same today.
 
 ## Builder decides
 
@@ -305,6 +306,14 @@ Compaction and overflow:
 
 ## Open questions
 
+- **For the owner: does the published contract gain `isKept`?** The client marks a reply in a failed
+  step as voided, and on this harness the model's transcript keeps that reply. The field joins the
+  API contract that each release publishes, and it matters only while 3 harnesses stand. Having the
+  server leave such a reply out of its failed step, with no contract change, is the other option.
+  The lean is neither yet: a kept reply in a failed step shows as voided, as it does today, until
+  the swap leaves one harness to design the field for. Until then the reply's payload holds
+  `isKept`, and the API and the client ignore it.
+  [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
 - **For the owner: how do deferred tools reach this harness?** The older harnesses let the model
   load a group of tools with a search. The lean is to send every tool of the task run's tool list in
   each request at first, inside the cached prefix, and to design a search when a measurement shows

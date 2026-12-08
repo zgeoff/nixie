@@ -20,8 +20,16 @@ never runs again.
 - Each difference between the Agent SDK harness and the Codex harness costs a branch in a feature:
   sessions, resuming, compaction, live messages and the request each sends. One harness with no
   session removes the differences.
-- With the transcript in the event log, the lease, the forget, the backup and the restore that guard
-  the log guard the transcript too, and no second store can disagree with the log.
+- With the transcript in the event log, the lease, the backup and the restore that guard the log
+  guard the transcript too, and no second store can disagree with the log.
+- The transcript still copies text inside the log, because no record holds a message as the model
+  read it. It copies 3 things: the opening of a transcript, which is rendered from the clock, the
+  memory index and the recent turns; each turn's input, which is rendered the same way from the
+  inbox records; and each tool result as the model read it, which a tool such as a phone read keeps
+  out of its `tool_result` on purpose. An assistant message's text is also in its `model.reply`
+  until the swap. A forget therefore still has to reach a copy. It reaches it where it reaches the
+  session file today, by removing the keys of the thread's transcript records, in the same store and
+  under the same key store as every other record.
 - In the [thin-loop spike](../../research/thin-loop-on-the-log/results.md), a kill of the guest at
   each of 11 points repeated no tool call, and a kill of the host repeated only calls that are safe
   to repeat. 2 processes built equal request bytes from the same records, and a new guest process
@@ -42,14 +50,17 @@ never runs again.
 
 ## Consequences
 
-- [0003](0003-sdk-placement.md) says that every model loop runs in an imp, and it stays true while
-  the 2 older harnesses stand. At the swap its first rule becomes: every program that reads a model
-  API's answer stream runs in a sandbox, with the model credential behind the broker. The host reads
-  an answer only as a frame that passes its schema.
+- [0003](0003-sdk-placement.md) says that every model loop runs in an imp. That stops being true
+  when this harness first serves a role, beside the 2 older harnesses, because its loop is on the
+  host. From then its first rule is: everything that reads a model provider's answer stream runs in
+  a sandbox, with the model credential behind the broker, and the host takes a model's answer only
+  as a frame that passes its schema. The rule names no untrusted content, because tools such as mail
+  and phone already read outside text on the host.
+- nixie runs 3 harnesses until the swap, and the swap waits for workers on this harness.
 - nixie owns the loop's recovery: what a step does with an open request and an open tool round, and
   crash tests for each commit inside a step.
-- The log holds each model input as sent, so a thread stores its text a second time, under keys that
-  a forget removes.
+- A thread stores the text that a model read a second time, under keys that a forget, a new
+  transcript and the end of a task each remove.
 - At the swap, the session boundary, the session copy, the purge frame, the request rewriter and the
   capability table have no reader left.
 - A plan login depends on how the provider package shapes a plan request, which nixie does not

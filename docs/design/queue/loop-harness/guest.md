@@ -111,12 +111,15 @@ Frames:
 
 Adapters:
 
-| Profile                                     | Adapter of the provider package | What the guest changes                                                                   |
-| ------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
-| `api: anthropic-messages`                   | `anthropicProvider`             | the base URL and the key                                                                 |
-| `api: openai-responses`                     | `openaiProvider`                | the base URL and the key                                                                 |
-| `api: openai-responses`, `plan_login: true` | the `openai-codex` provider     | a credential store that holds the stand-in, and a `fetch` wrapper with the 3 rules below |
+| Profile                                       | Adapter of the provider package | What the guest changes                                                                   |
+| --------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `api: anthropic-messages`                     | `anthropicProvider`             | the base URL and the key                                                                 |
+| `api: anthropic-messages`, `plan_login: true` | `anthropicProvider`             | the base URL, and the plan stand-in as the key                                           |
+| `api: openai-responses`                       | `openaiProvider`                | the base URL and the key                                                                 |
+| `api: openai-responses`, `plan_login: true`   | the `openai-codex` provider     | a credential store that holds the stand-in, and a `fetch` wrapper with the 3 rules below |
 
+- The host sets the frame's `credential` from the profile: `api_key` without `plan_login`, and with
+  it `claude_plan` for `anthropic-messages` and `chatgpt_plan` for `openai-responses`.
 - Only the files of `guests/loop` that implement `ModelAdapter` import the provider package.
 - An adapter maps `FrameInput` to the package's messages and the package's answer to
   `AnswerMessage`, and it adds no text, no time and no ID of its own. It gives each result the
@@ -147,7 +150,9 @@ The model gateway, on a route of this harness:
   these 2 rules to a sandbox registered as `loop`.
 - The gateway refuses an `openai-responses` body whose `store` is not `false`.
 - The gateway refuses a request from a sandbox while an earlier request from that sandbox is in
-  flight, so 2 requests never pass the spend check on one balance.
+  flight, so 2 requests of one sandbox never pass the spend check together. 2 sandboxes can still
+  pass the shared limit together, as they can today. That fix is in
+  [Linear](https://linear.app/zgeoff/issue/GEO-2981).
 
 Selecting the harness:
 
@@ -182,8 +187,8 @@ Selecting the harness:
 - **The guest holds no loop, so the provider package's loop package has no use here.** The host
   decides each next request, as the owner decided.
 - **The gateway gains 2 refusals, and no check of the body against the host's input.** A stored copy
-  at the provider sits outside a forget, and 2 requests at once pass one spend check, and you would
-  notice neither. Each refusal is one rule on a path the gateway already checks.
+  at the provider sits outside a forget, and 2 requests of one sandbox at once pass one spend check,
+  and you would notice neither. Each refusal is one rule on a path the gateway already checks.
 - **Assumes the plain placeholder gives the API-key request shape.**
   [The request probe](../../../../research/pi-durable-guest/results.md) sent `x-api-key` with the
   placeholder to the Anthropic path and a bearer to the OpenAI path, with only the caller's system
@@ -212,6 +217,7 @@ Selecting the harness:
 - The size row and the image recipe of the guest's sandbox.
 - How the guest reads frames from the channel that the sandbox adapter gives its process.
 - The names of the adapter files.
+- Where the host reads the account ID and the plan type of a ChatGPT plan login.
 - The status and the message of each of the gateway's 2 refusals.
 
 ## Out of scope
@@ -223,7 +229,7 @@ Selecting the harness:
 - A check of the request the provider gets against the input the host built. A guest that outside
   text takes over can send a request the host did not build, as each older guest can today. The
   check needs a relay that holds the host's input, in
-  [Linear](https://linear.app/zgeoff/issue/GEO-2978).
+  [Linear](https://linear.app/zgeoff/issue/GEO-2981).
 
 ## Open questions
 
@@ -231,10 +237,8 @@ Selecting the harness:
   choice about architecture, so it needs the owner's word. The lean is yes, with the zone on the
   adapter files' package alone. Until then the builder imports the package only in `guests/loop` and
   adds no lint rule. [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
-- **For a measurement: does a Claude plan token work behind a stand-in?** The builder's check above
-  answers it for one request. The measurement runs a whole turn with tools on the plan token in a
-  real sandbox. Until then no release build serves a role on a Claude plan profile of this harness.
+- **For a measurement: does the guest behave the same in a real sandbox, with a Claude plan token
+  behind a stand-in?** Both spikes ran the guest and the host as 2 processes on one machine, with no
+  broker. The measurement runs a whole turn with tools in a real sandbox, on each credential kind.
+  Until then the harness serves no role in a release build.
   [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
-- **For a measurement: does the guest behave the same in a real sandbox?** Both spikes ran the guest
-  and the host as 2 processes on one machine. Until then the harness serves no role in a release
-  build. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
