@@ -53,36 +53,39 @@ any other reply, and finishes writing the charges before it exits.
 
 ## Model profiles
 
-A profile names its harness, the base URL the harness sends to, the model, the credential, and the
-prices, and each harness adds fields of its own, such as the reasoning effort. The credential is a
-`deployment:` reference, which the secrets file holds or else the host holds in imp, or a `stored:`
-key that the user saves from the admin page, which can arrive after the server starts, as the
-[credentials doc](../connectors/credentials.md) explains. With the `spendStop` section set, the
-gateway route that shares the profile's ID holds the rest: the upstream, the provider, the prices
-that charge each reply, and the plan login when the route charges a ChatGPT plan. A Codex profile
-reaches a plan route by setting `chatgpt_login`. The gateway refuses a request for any model but its
-route's, and the server never reads the gateway's routes, so set the profile's model to its route's
-model, or every request on that profile fails.
+A profile names its harness, the base URL the harness sends to, the model and the credential. The
+credential is a `deployment:` reference, which the secrets file holds or else the host holds in imp,
+or a `stored:` key that the user saves from the admin page, which can arrive after the server
+starts, as the [credentials doc](../connectors/credentials.md) explains. Without the `spendStop`
+section, the profile can also hold prices, and the config requires them on each profile that a task,
+a worker or a selectable model runs on. With it set, the gateway route that shares the profile's ID
+holds the rest: the upstream, the provider, the prices that charge each reply, and the plan login
+when the route charges a ChatGPT plan. A Codex profile reaches a plan route by setting
+`chatgpt_login` with its base URL at `https://chatgpt.com`, and its turns fail to start until the
+gateway holds a usable login for that route. The gateway refuses a model call that names any model
+but its route's, and the server never compares a profile's model with its route's, so set the
+profile's model to its route's model, or every model call on that profile fails.
 
-The config maps 5 roles to profiles: the conversation, tasks, workers, checks and calls. Only the
-conversation role is required, and an unset role runs on the conversation's profile. A selectable
-model is a named choice, with a description, that a task start or a worker call can pick in place of
-the role's profile, and one with `ask` set is offered to neither. The config refuses a role or a
-selectable model whose profile's harness lacks what that role needs, and refuses a check on a
-profile outside Claude.
+The config maps each role, such as the conversation or tasks, to a profile. Only the conversation
+role is required. An unset role runs on the conversation's profile, except the worker role, whose
+absence removes the tool that starts a worker. A selectable model is a named choice, with a
+description, that a task start or a worker call can pick in place of the role's profile, and one
+with `ask` set is offered to neither. The config refuses a role or a selectable model whose
+profile's harness lacks what that role needs, and refuses a check on a profile outside Claude.
 
 The server reads the config once, at start. A conversation turn runs on the conversation's profile,
-and a call's turns on the call role's. A started task keeps the ID of the profile it was started on,
-a definition's version keeps the name of its selectable model, and each task run looks that up in
-the config the server started with. A task with neither runs on the task role's profile in that
-config. To change profiles, keep these true:
+and a call's turns on the call role's. A task started with a selectable model keeps that model's
+profile ID, a definition's version keeps the name of its selectable model, and each task run looks
+that up in the config the server started with. A task with neither runs on the task role's profile
+in that config. To change profiles, keep these true:
 
 - Keep each profile ID and each selectable model's name that a stored task or definition holds,
   because a task run whose profile or model is gone fails.
 - Rename a profile together with what is named after it: the gateway route, when the `spendStop`
   section is set, and the secret the host holds in imp, whose name the server derives from the
   profile's ID, its auth header and its base URL's host.
-- Expect a change to the task role to move every task that chose no model.
+- Expect a change to the task role to move every task that chose no model, except a call task, which
+  runs on the call role's profile.
 
 ## Turning the gateway on
 
