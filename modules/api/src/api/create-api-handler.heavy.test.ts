@@ -91,7 +91,7 @@ function setupTest() {
       body: JSON.stringify({ json: input }),
     });
 
-  return { client, drip, postCall };
+  return { client, drip, postCall, origin: server.url.origin };
 }
 
 test('it answers a call with its output, a date included', async () => {
@@ -285,12 +285,26 @@ test.each([
   ]);
 });
 
-test('it answers 400 for a code that no contract declares', async () => {
+test('it answers 500 for a code that no contract declares, and keeps the code', async () => {
   const ctx = setupTest();
 
   const response = await ctx.postCall('/rpc/fail', { code: 'WILTED' });
 
-  expect(response.status).toBe(400);
+  expect([response.status, await response.json()]).toStrictEqual([
+    500,
+    { json: { defined: false, code: 'WILTED', message: 'Wilted' } },
+  ]);
+});
+
+test('it refuses a GET to a procedure with METHOD_NOT_SUPPORTED and 405, and runs no procedure', async () => {
+  const ctx = setupTest();
+
+  const response = await fetch(new URL('/rpc/fail', ctx.origin));
+
+  expect([response.status, await response.json()]).toStrictEqual([
+    405,
+    { json: { defined: false, code: 'METHOD_NOT_SUPPORTED', message: 'Method Not Supported' } },
+  ]);
 });
 
 test('it answers an error that carries a code of its own as an internal error with 500', async () => {

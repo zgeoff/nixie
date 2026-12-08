@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
+import { ORPCError } from '@orpc/server';
 import { buildHostTestClient } from '../test-utils/build-host-test-client';
 import { collectRepeatedMiddleware } from '../test-utils/collect-repeated-middleware';
 import { startTestAPI } from '../test-utils/start-test-api';
@@ -334,4 +335,94 @@ test('#createHostRouter gives no procedure the same middleware twice', async () 
   });
 
   expect(collectRepeatedMiddleware(router)).toStrictEqual([]);
+});
+
+test('#makeHostResponder answers an error with an empty message with the internal error message', async () => {
+  const ctx = await setupTest();
+
+  const respond = makeHostResponder({
+    context: ctx.context,
+    readMemory: () => null,
+    readBackups: () => null,
+    decide: buildAllowingDecisionPoint(),
+    runInForceSeed: () => Promise.resolve(),
+    readDefinitions: () => null,
+    readPlaces: () => null,
+    readInForce: () => null,
+    wakeExports: () => {},
+    runReset: () => Promise.reject(Object.assign(new Error('the reset failed'), { message: '' })),
+    runConversationReset: mock(),
+    gate: { runCall: (call) => call() },
+  });
+
+  const response = await respond(
+    new Request('http://localhost/rpc/reset', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    }),
+  );
+
+  expect([response.status, await response.json()]).toStrictEqual([
+    500,
+    { json: { defined: false, code: 'INTERNAL_SERVER_ERROR', message: 'Internal Server Error' } },
+  ]);
+});
+
+test('#makeHostResponder answers 500 for an oRPC error whose code no contract declares', async () => {
+  const ctx = await setupTest();
+
+  const respond = makeHostResponder({
+    context: ctx.context,
+    readMemory: () => null,
+    readBackups: () => null,
+    decide: buildAllowingDecisionPoint(),
+    runInForceSeed: () => Promise.resolve(),
+    readDefinitions: () => null,
+    readPlaces: () => null,
+    readInForce: () => null,
+    wakeExports: () => {},
+    runReset: () => Promise.reject(new ORPCError('WILTED')),
+    runConversationReset: mock(),
+    gate: { runCall: (call) => call() },
+  });
+
+  const response = await respond(
+    new Request('http://localhost/rpc/reset', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    }),
+  );
+
+  expect([response.status, await response.json()]).toStrictEqual([
+    500,
+    { json: { defined: false, code: 'WILTED', message: 'Wilted' } },
+  ]);
+});
+
+test('#makeHostResponder refuses a GET to a procedure with METHOD_NOT_SUPPORTED and 405', async () => {
+  const ctx = await setupTest();
+
+  const respond = makeHostResponder({
+    context: ctx.context,
+    readMemory: () => null,
+    readBackups: () => null,
+    decide: buildAllowingDecisionPoint(),
+    runInForceSeed: () => Promise.resolve(),
+    readDefinitions: () => null,
+    readPlaces: () => null,
+    readInForce: () => null,
+    wakeExports: () => {},
+    runReset: () => Promise.reject(new Error('the reset ran')),
+    runConversationReset: mock(),
+    gate: { runCall: (call) => call() },
+  });
+
+  const response = await respond(new Request('http://localhost/rpc/recovery/read'));
+
+  expect([response.status, await response.json()]).toStrictEqual([
+    405,
+    { json: { defined: false, code: 'METHOD_NOT_SUPPORTED', message: 'Method Not Supported' } },
+  ]);
 });
