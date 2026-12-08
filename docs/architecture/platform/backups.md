@@ -7,8 +7,7 @@ under a key in the key store, wrapped under the deployment key, so the key store
 backup can still read. The design follows from that: the data repository keeps snapshots for months,
 and the key repository keeps only the newest key snapshot once a publish has removed and pruned the
 others. So after a key leaves the live key store, one later set that publishes and prunes makes that
-text unreadable in every backup in the two repositories. A pair that `nixie backup --to` writes
-keeps its own keys.
+text unreadable in every backup in the two repositories.
 
 After a restore, the server's next start pauses nixie until the user checks what happened since the
 backup.
@@ -43,36 +42,33 @@ The server and the job meet only in the staging folder, so the server never call
 
 A set's folder holds the two copies, a manifest of their sizes and checksums, and a `complete`
 marker that nixie writes after the copies and the manifest are on disk. The job publishes only a set
-with a marker, so a set that nixie was still copying, or that a crash stopped, never publishes. When
-backups are on, nixie's start removes each folder with no marker and settles each waiting row by
-whether its marker exists. The job checks each copy against the manifest before it publishes, and
-fails the set when a checksum differs. Keep the marker the last write of a set.
+with a marker, so a set that nixie was still copying, or that a crash stopped, never publishes, and
+nixie's next start with backups on removes its folder. The job fails a set whose copy differs from
+the manifest. Keep the marker the last write of a set.
 
 nixie gives each new set a sequence above both its newest set row and every set folder in staging,
-because a restored database can hold an older newest row than a folder still on the volume. A
-restore removes those folders, so a set staged after it can take a sequence that an earlier set
-published under. The job publishes waiting sets in sequence order, but a newer set can fail before
-it writes its key snapshot, which leaves an older set's key snapshot the newest.
+because a restored database can hold an older newest row than a folder still on the volume. Even so,
+a sequence alone doesn't identify a publish: a restore removes those folders, so a later set can
+take a sequence that an earlier set published under, and a newer set that fails before its key
+snapshot leaves an older set's key snapshot the newest.
 
 nixie records a receipt and then removes the set's folder, so staging holds only the sets the job
-has still to answer, and a folder whose receipt nixie recorded before a crash goes at the next
-start. A receipt that does not parse, or that names another set, fails its set when the set still
-waits, and the row keeps the receipt's text: a set left waiting would block every scheduled set
-after it. A failed set, or a set that waits staged for a whole interval, raises a backup notice,
-which a later set that publishes ends.
+has still to answer. A receipt that does not parse, or that names another set, fails a waiting set,
+because a set left waiting would block every scheduled set after it. A failed set, or a set that
+waits staged for a whole interval, raises a backup notice, which a later set that publishes ends.
 
-The job takes an exclusive lock on `job.lock` in staging for a whole pass, from listing the sets to
-the restore check's fetch, because each publish removes every other key snapshot and two passes at
-once could each remove the other's. nixie takes the same lock before it withdraws a set and before a
-restore removes the set folders, so a set the job is publishing stays in place until the pass ends.
+The job takes an exclusive lock on `job.lock` in staging for a whole pass, because each publish
+removes every other key snapshot and two passes at once could each remove the other's. nixie takes
+the same lock before it withdraws a set and before a restore removes the set folders, so a set the
+job is publishing stays in place until the pass ends.
 
 ### The copy of the pair
 
 A set's `keys.db` copy must hold every key that the records in its `nixie.db` copy still had when
 nixie copied them, or a restore from it loses text. nixie copies `nixie.db` first and `keys.db`
-second, and starts both copies again when the key store committed anything between the two reads of
-its `data_version`. It gives up after a few tries, so a key store that something writes without
-pause fails the set.
+second, and starts both copies again when the key store committed anything from the start of the
+first copy to the end of the second. It gives up after a few tries, so a key store that something
+writes without pause fails the set.
 
 The pair holds every such key because the writer creates a record's key before it commits the
 record, and a forget commits its start record before it deletes the key. Keep both orders: a key
@@ -86,30 +82,26 @@ the same copy.
 After each key snapshot it writes, the job removes every other key snapshot, whatever host or path
 it names, then prunes and checks the repository, because removing a snapshot alone leaves its data
 readable in the repository. It does this even when the data snapshot of the same publish failed. A
-forgotten key is therefore gone from the key repository once a set staged after the forget publishes
-and its prune succeeds; a crash or a failed prune before then leaves older key snapshots or their
-data in place until a later publish. The data repository keeps snapshots under a retention policy of
-hourly, daily, weekly and monthly counts. Give the two repositories separate locations, since
-retention in a shared one would keep old key snapshots. The job refuses only an identical repository
-string for both.
+crash or a failed prune leaves older key snapshots or their data in place until a later publish. The
+data repository keeps snapshots under a retention policy. Give the two repositories separate
+locations, since retention in a shared one would keep old key snapshots. The job refuses only an
+identical repository string for both.
 
-Sealed values in a retained data snapshot stay there, unreadable once their keys are gone, until
-retention drops the snapshot. Text that nixie keeps outside a sealed record, such as a table's plain
-columns, stays readable in each data snapshot until retention drops that snapshot. A forget or a
-reset reaches such text in backups only through retention.
+A data snapshot keeps everything in it until retention drops the snapshot. Its sealed values turn
+unreadable once their keys are gone, but text that nixie keeps outside a sealed record, such as a
+table's plain columns, stays readable, so a forget or a reset reaches such text in backups only
+through retention.
 
 The job writes the key snapshot before the data snapshot. A job that stops between the two leaves a
 newest key snapshot with no data snapshot of its own publish, and the fetch then refuses to guess.
 When it finds an older data snapshot that the key snapshot permits, it names that snapshot, and the
 operator passes it to the fetch by hand.
 
-A publish number is one above the highest that the job can list in the two repositories, so a
-publish whose snapshots a withdrawal removed leaves its number free for the next. By default the
-fetch pairs the newest key snapshot with the data snapshot of its publish number. Asked for an older
-data snapshot, the fetch permits it unless the key snapshot's tags rule it out. A permitted older
-pair decrypts every sealed value whose key was still in the key store when the key snapshot was
-taken; text whose key an erasure, a purge or another key delete removed in between stays unreadable.
-The job tags the key snapshot where the key store itself lost keys the older data needs:
+By default the fetch pairs the newest key snapshot with the data snapshot of its publish number.
+Asked for an older data snapshot, the fetch permits it unless the key snapshot's tags rule it out. A
+permitted older pair decrypts every sealed value whose key the key store still held when the key
+snapshot was taken, so text whose key nixie deleted in between stays unreadable. The job tags the
+key snapshot where the key store itself lost keys the older data needs:
 
 - After a restore, the first publish whose previous key snapshot is not the one the restore came
   from records its own publish number as the oldest it vouches for, because the restored key store
@@ -120,13 +112,12 @@ The job tags the key snapshot where the key store itself lost keys the older dat
 
 ## When a backup is due
 
-While backups are on, nixie runs a pass on a minute tick and soon after record commits, and folds
-the ticks and commits that arrive during a pass into at most one more. Each pass stages at most one
-set, of one of two kinds:
+While backups are on, nixie runs a pass each minute and soon after record commits. Each pass stages
+at most one set, of one of two kinds:
 
 - A forget set, at once, when a forget's closing record has a higher sequence than the newest set's
-  log head. It stages even beside a set that waits, because only a newer key snapshot takes the
-  forgotten key out of the key repository, so several forget sets can wait together.
+  log head. It stages even while other sets wait, because only a newer key snapshot takes the
+  forgotten key out of the key repository.
 - A scheduled set, once the configured interval has passed since the newest staged, published or
   failed set, and only when no set waits. A failed set counts, so a backend that stays down fails
   one set per interval, while a job that stays down holds back every scheduled set after the one
@@ -158,23 +149,20 @@ would pick, at once, and refuses while backups are off or a set is still copying
 The job's `fetch` command copies the newest key snapshot and the data snapshot of its publish into
 an empty folder, and refuses a pairing the tags above rule out. It takes no restic lock, so it runs
 with read-only credentials. It writes an unfinished marker first and removes it last, and
-`nixie restore` refuses a folder that still holds it. When both copies succeed and a relisting finds
-a different newest key snapshot, the fetch starts again; a prune that removes a snapshot mid-copy
-fails the fetch instead.
+`nixie restore` refuses a folder that still holds it. When the newest key snapshot changed while
+both copies succeeded, the fetch starts again; a prune that removes a snapshot mid-copy fails it.
 
-`nixie restore` takes the writer lock, so it refuses while a server runs on the data directory, and
-takes the backup lock exclusively, so it refuses while `nixie backup --to` copies. It checks each
-database's SQLite integrity and required tables, and it reads which snapshots a fetch paired;
-nothing proves that two files without that record belong together. It copies both onto the data
-directory's own filesystem and only then replaces anything, so a full volume stops it before it
-removes a database.
+`nixie restore` refuses while a server runs on the data directory or `nixie backup --to` copies,
+because it takes the writer lock and the backup lock. It checks each database's integrity and
+required tables, but nothing proves that two files belong together beyond the fetch's record of
+which snapshots it paired. It copies both onto the data directory's own filesystem and only then
+replaces anything, so a full volume stops it before it removes a database.
 
 Under the job's lock, the restore then removes every set folder in staging and writes the restore
-note, so a set staged from the replaced database never publishes after the restore. Other staging
-files, such as the backup floor, stay. A job pass that holds the lock fails the restore after the
-databases moved, and the marker then keeps the server from starting until the restore runs again.
-The restore takes that lock only at the end, so a job that still runs can publish an old set during
-the restore: stop the job first, as
+note, so a set staged from the replaced database never publishes after the restore. A job pass that
+holds the lock fails the restore after the databases moved, and the marker then keeps the server
+from starting until the restore runs again. The restore takes that lock only at the end, so a job
+that still runs can publish an old set during the restore: stop the job first, as
 [the restore runbook](../../runbooks/restore.md#1-stop-nixie-and-its-backup-job) says.
 
 A pair from `nixie backup --to` restores the same way, with no fetch. It carries its own `keys.db`,
@@ -193,9 +181,8 @@ stateDiagram-v2
 ```
 
 A replacing marker stops every writer start and `nixie backup --to`, so running the restore again is
-the only way forward. A holding marker carries the recovery: a recovery ID, the restore time, and
-the time of the newest record in the backup, or the restore time when the log is empty. Only the
-server's start accepts it among writer starts; `nixie backup --to` also copies under it.
+the only way forward. A holding marker carries the recovery that the server's start records. Only
+the server's start accepts it among writer starts; `nixie backup --to` also copies under it.
 
 The server installs the restore pause in one write transaction with a `recovery.started` record that
 lists each task to check, then removes the marker. A crash between the two leaves the marker, and
@@ -209,22 +196,20 @@ crash in between starts nixie unpaused on a restored log.
 In the supplied Compose recipe and Pulumi component, the server holds the deployment key and no
 backup credential: the repository passwords and the storage backend's credentials live only in the
 job's environment. The job holds those and never the deployment key, so it publishes `keys.db`
-without being able to unwrap any key in it, though it can read the plain columns of `nixie.db`. The
-server reaches the repositories only through the sets it stages, so a fault in the server can
-publish bad sets but can't call restic.
+without being able to unwrap any key in it, though it can read the plain columns of `nixie.db`. A
+fault in the server can publish bad sets, but can't reach the repositories.
 [Decision 0013](../../decisions/0013-host-encrypted-backups.md) gives the reasons.
 
-In those deployments the job's container mounts only the staging folder of the data volume; the
-Pulumi job's init container, which holds no credential, mounts the whole claim to create that
-folder. A Pulumi deployment that supplies its own backup script runs that script with the whole data
-claim mounted. [The restore runbook](../../runbooks/restore.md) gives the mounts for the fetch and
-the restore.
+In those deployments the job's container mounts only the staging folder of the data volume. In the
+Pulumi component, the job's init container, which holds no credential, mounts the whole data claim
+to create that folder, and a backup script that a deployment supplies runs with the whole claim.
+[The restore runbook](../../runbooks/restore.md) gives the mounts for the fetch and the restore.
 
 The restore check needs both sides, so it runs across the staging folder. Once a published set
-exists, the server writes a request into staging at a long interval, and sooner after a failed
-check. After its publishing work in each pass, the job fetches the newest pair into staging under
-its lock. The server then checks the copies' integrity and decrypts a sample of sealed records and
-memory versions with the deployment key; it skips a sampled value whose key is missing, and fails
-when no value in a nonempty sample has its key. So the check proves the pair opens, and doesn't
-prove that it holds every key. A request that the job leaves unanswered fails the check after a set
-time. The server overwrites one check record in staging and writes nothing to the live database.
+exists, the server writes a request into staging at a long interval, and the job answers it at the
+end of a pass by fetching the newest pair into staging under its lock. The server then checks the
+copies' integrity and decrypts a sample of sealed records and memory versions with the deployment
+key. It skips a sampled value whose key is missing, and fails only when no value in a nonempty
+sample has its key, so the check proves the pair opens and doesn't prove that it holds every key. An
+unanswered request fails the check after a set time. The server writes the check's result to staging
+and nothing to the live database.
