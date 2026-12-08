@@ -161,6 +161,15 @@ function checkToolPairs(requests: readonly CapturedRequest[]): { unanswered: num
   return { unanswered, fillerTexts };
 }
 
+// Counts the messages a user wrote in a request: each user message that carries no tool result.
+function countUserTurns(request: CapturedRequest): number {
+  const messages: { role?: string; content?: unknown }[] = request.body.messages ?? [];
+
+  return messages.filter(
+    (message) => message.role === 'user' && !JSON.stringify(message.content ?? '').includes('"type":"tool_result"'),
+  ).length;
+}
+
 function buildRowResult(
   plan: RowPlan,
   folder: string,
@@ -171,16 +180,18 @@ function buildRowResult(
 ): RowResult {
   const records = readRecords(folder);
   const requests = model.requests;
-  // a request whose answer was not used: every request of a stage but the last one
+  // a request whose answer was not used: every request of one stage of one turn but the last one.
+  // The turn is part of the key, so the final answers of 2 turns never stand for one another.
   const lastOfStage = new Map<string, CapturedRequest>();
+  const stageOf = (request: CapturedRequest) => `${countUserTurns(request)}:${request.stage}`;
 
   for (const request of requests) {
-    lastOfStage.set(request.stage, request);
+    lastOfStage.set(stageOf(request), request);
   }
 
-  const repeats = requests.filter((request) => lastOfStage.get(request.stage) !== request);
+  const repeats = requests.filter((request) => lastOfStage.get(stageOf(request)) !== request);
   // the last request of a stage counts too when its answer never finished, as in a turn that failed
-  const unused = requests.filter((request) => lastOfStage.get(request.stage) !== request || !request.isComplete);
+  const unused = requests.filter((request) => lastOfStage.get(stageOf(request)) !== request || !request.isComplete);
   const events = readFileSync(clientFile, 'utf8')
     .split('\n')
     .filter((line) => line !== '')

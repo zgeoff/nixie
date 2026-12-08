@@ -100,7 +100,8 @@ export function startScriptedModel(): ScriptedModel {
       return Response.json({ text: `${name} run ${model.toolRuns[name]}: high tide at 06:14` });
     }
 
-    const text = await request.text();
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    const text = new TextDecoder().decode(bytes);
     const body = JSON.parse(text) as CapturedRequest['body'];
     const ordinal = model.requests.length + 1;
     const stage = pickStage(body, model.plan.scenario ?? 'turn');
@@ -111,7 +112,7 @@ export function startScriptedModel(): ScriptedModel {
       stage,
       headers: redactHeaders(Object.fromEntries(request.headers)),
       body,
-      bodySha256: new Bun.CryptoHasher('sha256').update(text).digest('hex'),
+      bodySha256: new Bun.CryptoHasher('sha256').update(bytes).digest('hex'),
       // a refused request is billed nothing
       inputTokens: failure === undefined ? Math.round(text.length / 4) : 0,
       outputTokens: 0,
