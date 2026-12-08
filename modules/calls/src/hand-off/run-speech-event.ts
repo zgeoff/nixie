@@ -5,10 +5,10 @@ import { startHoldingLine } from './start-holding-line';
 import { writeHandOff } from './write-hand-off';
 import { writeHeardCut } from './write-heard-cut';
 import { writeHeardLine } from './write-heard-line';
+import { writeTurnTimed } from './write-turn-timed';
 
-// Takes one event of the call's speech session into the call's thread: a `heard` line is the user's
-// message, small talk waits for the next hand-off, a hand-off starts the turn, a cut interrupts it
-// or marks the reply, and a dropped session or one near its limit waits for the device's new offer.
+// Takes one event of the call's speech session into the call's thread. Small talk waits for the
+// next hand-off, a cut interrupts the turn or marks the reply, and a played answer times its turn.
 export function runSpeechEvent(
   context: CallsContext,
   call: Call,
@@ -29,6 +29,7 @@ export function runSpeechEvent(
     })
     .with({ kind: 'hand_off' }, (handOff) => runHandOff(context, call, handOff, origin))
     .with({ kind: 'cut' }, (cut) => runCut(context, call, cut))
+    .with({ kind: 'answer_played' }, (played) => writeTurnTimed(context, call, played))
     .with({ kind: 'session_ending' }, () => {
       startReconnectWait(context, call.callID, 'session_limit');
 
@@ -61,6 +62,8 @@ async function runHandOff(
 
   handOffs.set(handOff.handOffID, {
     sessionID: origin.sessionID,
+    handedOffAtMs: context.clock.now(),
+    answeredAtMs: null,
     isAnswered: false,
     replyRecordID: null,
     holding,

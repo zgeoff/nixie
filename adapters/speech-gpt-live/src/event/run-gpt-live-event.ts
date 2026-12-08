@@ -9,12 +9,13 @@ import { flushHeardSlices } from './flush-heard-slices';
 import { flushTalkSlices } from './flush-talk-slices';
 import type { GPTLiveEvent } from './gpt-live-event-schema';
 import { joinSlices } from './join-slices';
+import { raiseAnswersPlayed } from './raise-answers-played';
 import { scheduleSessionEnding } from './schedule-session-ending';
 import { startCut } from './start-cut';
 
-// Takes one event of the sideband into the session: the user's speech becomes `heard` events and
-// hand-offs, the speech layer's own speech becomes `spoke` events, and a user who starts talking
-// while an answer plays becomes a cut. Every other event is ignored.
+// Takes one event of the sideband into the session: speech becomes `heard`, hand-offs and `spoke`,
+// talk over an answer becomes a cut, and an answer gone quiet becomes `answer_played`. Every other
+// event is ignored.
 export function runGPTLiveEvent(
   options: GPTLiveOptions,
   session: GPTLiveSession,
@@ -99,6 +100,8 @@ function runOutputSlice(options: GPTLiveOptions, session: GPTLiveSession, slice:
   if (line === undefined) {
     session.talkSlices.push(slice);
   } else {
+    line.firstSpokenAtMs ??= session.lastOutputAtMs;
+
     line.spoken.push(slice);
   }
 
@@ -108,6 +111,8 @@ function runOutputSlice(options: GPTLiveOptions, session: GPTLiveSession, slice:
 // A line is over once the speech layer has said nothing for a while.
 function startOutputQuietTimer(options: GPTLiveOptions, session: GPTLiveSession): void {
   startQuietTimer(options.clock, session.outputQuiet, quietMs, () => {
+    raiseAnswersPlayed(session);
+
     for (const line of session.lines) {
       line.isPlaying = false;
     }

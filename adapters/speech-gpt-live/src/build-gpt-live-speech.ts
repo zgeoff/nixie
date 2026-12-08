@@ -4,7 +4,7 @@ import { openGPTLiveSession } from './open/open-gpt-live-session';
 import { endGPTLiveSession } from './session/end-gpt-live-session';
 import { sendGPTLiveEvent } from './session/send-gpt-live-event';
 import { collectAnswerParts } from './text/collect-answer-parts';
-import type { GPTLiveOptions, GPTLiveSession } from './types';
+import type { GPTLiveOptions, GPTLiveSession, SpokenLine } from './types';
 
 const closedMessage = 'the speech session is closed';
 
@@ -43,7 +43,15 @@ export function buildGPTLiveSpeech(options: GPTLiveOptions): SpeechLayer {
 
       session.nextEventNumber += 1;
 
-      session.lines.push(buildLine('answer', eventID, handOffID, text));
+      session.lines.push(
+        buildLine({
+          kind: 'answer',
+          eventID,
+          handOffID,
+          sentText: text,
+          sentAtMs: options.clock.now(),
+        }),
+      );
 
       // `final` marks the end inside nixie: the provider has no close for a delegation
       for (const [index, part] of collectAnswerParts(text).entries()) {
@@ -63,7 +71,15 @@ export function buildGPTLiveSpeech(options: GPTLiveOptions): SpeechLayer {
 
       session.nextEventNumber += 1;
 
-      session.lines.push(buildLine('say', eventID, null, text));
+      session.lines.push(
+        buildLine({
+          kind: 'say',
+          eventID,
+          handOffID: null,
+          sentText: text,
+          sentAtMs: options.clock.now(),
+        }),
+      );
 
       for (const [index, part] of collectAnswerParts(text).entries()) {
         sendCommentary(session, `${eventID}.${String(index)}`, null, part);
@@ -85,21 +101,17 @@ export function buildGPTLiveSpeech(options: GPTLiveOptions): SpeechLayer {
 }
 
 function buildLine(
-  kind: 'answer' | 'say',
-  eventID: string,
-  handOffID: string | null,
-  sentText: string,
-) {
+  sent: Pick<SpokenLine, 'kind' | 'eventID' | 'handOffID' | 'sentText' | 'sentAtMs'>,
+): SpokenLine {
   return {
-    kind,
-    eventID,
-    handOffID,
-    sentText,
+    ...sent,
     startMs: null,
     isPlaying: false,
     isCutting: false,
     isCut: false,
     spoken: [],
+    firstSpokenAtMs: null,
+    isPlayedRaised: false,
   };
 }
 

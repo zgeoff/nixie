@@ -454,9 +454,64 @@ test('it raises no spoke line for the holding line or the answer it speaks', asy
   // a marker event that follows the speech on the stream shows that no spoke line came before it
   ctx.emit({ type: 'session.closed', reason: 'expired' });
 
+  await waitForCondition(() => session.events.length === 2);
+
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 0,
+      isCutOffByLayer: false,
+      isInterruptedByYou: false,
+    },
+    { kind: 'dropped' },
+  ]);
+});
+
+test('it reports how an answer played once the speech layer goes quiet, with the wait for its first words', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  await ctx.speech.answer(
+    session.opened.sessionID,
+    'item_a1',
+    'You have a dentist at nine and a call at eleven.',
+    true,
+  );
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.clock.advance(800);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'You have a dentist at nine.',
+    start_ms: 5000,
+    end_ms: 6500,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 1);
+
+  ctx.clock.advance(1000);
+
   await waitForCondition(() => session.events.length === 1);
 
-  expect(session.events).toStrictEqual([{ kind: 'dropped' }]);
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 800,
+      isCutOffByLayer: true,
+      isInterruptedByYou: false,
+    },
+  ]);
 });
 
 test('it raises a cut with the characters heard when the user talks over an answer', async () => {
@@ -609,7 +664,7 @@ test('it raises no cut for speech after the answer has finished', async () => {
 
   await waitForCondition(() => session.events.some((event) => event.kind === 'heard'));
 
-  expect(session.events.map((event) => event.kind)).toStrictEqual(['heard']);
+  expect(session.events.map((event) => event.kind)).toStrictEqual(['answer_played', 'heard']);
 });
 
 test('it counts the speech that arrives after the interruption, inside the settle wait', async () => {
@@ -764,7 +819,8 @@ test('it records no spoke line for the second part of an answer after a gap betw
 
   await waitForCondition(() => session.events.some((event) => event.kind === 'heard'));
 
-  expect(session.events.map((event) => event.kind)).toStrictEqual(['heard']);
+  // the answer counts as played once, after its last part
+  expect(session.events.map((event) => event.kind)).toStrictEqual(['answer_played', 'heard']);
 });
 
 test('it closes without the full wait when the provider refuses a later part of an answer', async () => {
@@ -996,7 +1052,15 @@ test('it closes the session once the speech layer has finished the line it is sp
 
   await closing;
 
-  expect(session.events).toStrictEqual([]);
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 0,
+      isCutOffByLayer: false,
+      isInterruptedByYou: false,
+    },
+  ]);
 });
 
 test('it refuses an answer for a session that is closed', async () => {

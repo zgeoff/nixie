@@ -233,6 +233,97 @@ test.each([
   },
 );
 
+test('it times the turn of a played answer on the call thread, with timings and flags and no text', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'hand_off',
+    handOffID: 'h1',
+    request: 'what is on today',
+  });
+
+  await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(1);
+  });
+
+  ctx.clock.advance(2400);
+
+  await sendTurnAnswer(ctx.context, {
+    callID: ctx.callID,
+    taskID: ctx.taskID,
+    handOffID: 'h1',
+    replies: ['You have two things today.'],
+    replyRecordID: '12',
+    outcome: 'answered',
+  });
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'answer_played',
+    handOffID: 'h1',
+    firstAudioMs: 850,
+    isCutOffByLayer: false,
+    isInterruptedByYou: true,
+  });
+
+  const timed = await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(2);
+
+    return thread[1];
+  });
+
+  expect({
+    kind: timed?.kind,
+    thread: timed?.thread,
+    payload: timed?.payload,
+    erasable: timed?.erasable,
+  }).toStrictEqual({
+    kind: 'call.turn_timed',
+    thread: ctx.taskID,
+    payload: {
+      callID: ctx.callID,
+      handOffID: 'h1',
+      firstAudioMs: 850,
+      handOffWaitMs: 2400,
+      cutOffByLayer: false,
+      interruptedByYou: true,
+    },
+    erasable: { status: 'none' },
+  });
+});
+
+test('it writes no turn timing for a played answer that this process never sent', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'answer_played',
+    handOffID: 'h-before-restart',
+    firstAudioMs: null,
+    isCutOffByLayer: true,
+    isInterruptedByYou: false,
+  });
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'heard',
+    text: 'hello?',
+    startedAtMs: 0,
+    endedAtMs: 500,
+  });
+
+  const kinds = await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(1);
+
+    return thread.map((record) => record.kind);
+  });
+
+  expect(kinds).toStrictEqual(['owner_message']);
+});
+
 test('it marks the reply with how much the user heard when they talk over an answered hand-off', async () => {
   const ctx = await setupTest();
 

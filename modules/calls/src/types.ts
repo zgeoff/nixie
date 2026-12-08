@@ -59,9 +59,9 @@ export interface SpeechRefused {
   readonly error: 'VOICE_CREDENTIAL_REFUSED' | 'SPEECH_UNAVAILABLE';
 }
 
-// `heard` is the user's speech, as the input transcript's slices up to a hand-off's offset or up to
-// 1 s of quiet. `spoke` is the speech layer's own small talk. `hand_off` carries the user's speech
-// since the last hand-off, and `cut` marks a reply that the user talked over.
+// `heard` is the user's speech up to a hand-off's offset or 1 s of quiet, and `hand_off` the speech
+// since the last hand-off. `cut` marks a reply the user talked over, and `answer_played` says how
+// the speech layer spoke an answer once it went quiet.
 export type SpeechEvent =
   | {
       readonly kind: 'heard';
@@ -72,6 +72,17 @@ export type SpeechEvent =
   | { readonly kind: 'spoke'; readonly text: string; readonly heardChars: number }
   | { readonly kind: 'hand_off'; readonly handOffID: string; readonly request: string }
   | { readonly kind: 'cut'; readonly handOffID: string; readonly heardChars: number }
+  | {
+      readonly kind: 'answer_played';
+      readonly handOffID: string;
+
+      // from the answer's send to its first spoken words, or null when the layer spoke none of it
+      readonly firstAudioMs: number | null;
+
+      // the layer stopped before the end of the answer while the user was not talking over it
+      readonly isCutOffByLayer: boolean;
+      readonly isInterruptedByYou: boolean;
+    }
   | { readonly kind: 'session_ending' }
   | { readonly kind: 'dropped' };
 
@@ -140,6 +151,10 @@ export interface SpeechOrigin {
 export interface HandOff {
   // the speech session that made the hand-off, which alone may take its answer
   readonly sessionID: string;
+
+  // when the module took the hand-off, and when it sent the answer, on the module's clock
+  readonly handedOffAtMs: number;
+  answeredAtMs: number | null;
 
   // set once the module has sent nixie's answer for the hand-off
   isAnswered: boolean;
