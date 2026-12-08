@@ -170,10 +170,10 @@ interface ToolFields {
   // they reach the model fenced as untrusted text.
   readonly outsideErrors?: true;
 
-  // A tool that every session holds in full. The model sees any other tool by its name until it
-  // loads the tool with a search, so a tool is loaded only when most turns need it, or the
+  // True for a tool that every session holds in full. The model sees any other tool by its name
+  // until it loads the tool with a search, so a tool is loaded only when most turns need it, or the
   // assistant must call it at once. A source's tool stays deferred, whatever its definition says.
-  readonly loaded?: true;
+  readonly loaded?: boolean;
 
   // A direct tool that calls a provider. The endpoint holds each of its calls to one time budget,
   // retries a failure that can clear, turns a throw into a failure, and reports it as a connector

@@ -32,6 +32,16 @@ test('it defers a tool whose definition leaves out that the session loads it', (
   expect(isToolDeferred('memory.recall', registry)).toBe(true);
 });
 
+test('it defers a tool whose definition says the session does not load it', () => {
+  const ctx = setupTest();
+
+  const registry = ctx.buildRegistry([
+    buildMockToolDefinition({ name: 'garden.water', loaded: false }),
+  ]);
+
+  expect(isToolDeferred('garden.water', registry)).toBe(true);
+});
+
 test('it defers a name that no registered tool has', () => {
   const ctx = setupTest();
   const registry = ctx.buildRegistry([]);
