@@ -55,7 +55,8 @@ An oRPC error holds no HTTP status, so read the status of a failed call with
   procedure's call, input and output.
 - **The link.** `buildRPCLink` builds the oRPC link of a client. It keeps the path prefix and the
   query string of the address you give it, follows no redirect, and turns a refusal that is not an
-  oRPC answer, such as the API's plain-text 403, into the oRPC error for its HTTP status.
+  oRPC answer, such as the API's plain-text 403, into the oRPC error for its HTTP status, with the
+  status and headers in the error's `data`.
 - **The error statuses.** `ERROR_STATUS_MAP` holds the HTTP status the API answers for each error
   code, and `readErrorStatus` reads the status of a failed call.
 - **The call headers.** `clientHeaderName` holds the name of the header the API needs on every call,
