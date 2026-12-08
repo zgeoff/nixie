@@ -146,7 +146,7 @@ thing:
   otherwise wait for the user's approval;
 - rules, which [the user's rules](../policy/rules.md) covers.
 
-A change records two versions of the repo's. Its base is the repo's version beneath it when the
+A change records two of the repo's versions. Its base is the repo's version beneath it when the
 first change of the chain was made, and a later change that replaces an earlier one keeps that base.
 Beside it, the change records the repo's version when nixie last read the repo. It stays in force
 over the repo, keyed by the definition's ID, the skill's name or the rule's ID, until the repo holds
@@ -160,8 +160,8 @@ one transaction. When the seed refuses, the transaction rolls back and leaves no
 and no armed trigger. A rule change and a skill write commit first and seed after the commit. When
 that seed doesn't run, the poll finds a skill in force that the snapshot lacks, and seeds.
 
-Other writes run the in-force seed too, in their own transaction, such as a change to the places
-directory, though they lay nothing over the repo.
+Other writes run the in-force seed too, in their own transaction, such as a change to the user's
+places, though they lay nothing over the repo.
 
 A skill write is checked against the version in force that the assistant read. When the skill in
 force moved since then, a rule doesn't apply the write, and it becomes a proposal. An approval of a
@@ -207,9 +207,9 @@ and an optional step file that `task.yaml` names. A `.ts` file that `task.yaml` 
 the seed, and so does a skill on the definition's list that the definitions lack.
 
 The definition's version hash covers the parsed `task.yaml` with its defaults filled, plus the
-instructions and the step file. A comment in `task.yaml` or a change of line endings therefore makes
-no new version, and an edit to the instructions does. A task run of a definition opens on one
-version, by its hash, as [tasks](./tasks.md) describes.
+instructions and the step file. A comment in `task.yaml` or a change of line endings in the
+instructions therefore makes no new version, and an edit to the instructions does. A task run of a
+definition opens on one version, by its hash, as [tasks](./tasks.md) describes.
 
 ## Skills
 
