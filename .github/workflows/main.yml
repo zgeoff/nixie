@@ -1,9 +1,7 @@
 # Runs on each push to main, each day and on dispatch: pick-tests and the shared checks of the commit,
 # then the slow tests that pick-tests chose, and on a push the release jobs, once every test passed.
 # An agent runs it on its own branch with `gh workflow run main.yml --ref <branch>`, and names the
-# tests it needs with `-f tests='<job> <job>'`; a branch run never reaches a release job. A person
-# who recovers a release dispatches it on main with `-f tag=<tag>`, which runs only `release-assets`
-# of the release jobs.
+# tests it needs with `-f tests='<job> <job>'`; a branch run never reaches a release job.
 name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
@@ -15,10 +13,6 @@ on:
     inputs:
       tests:
         description: Space-separated slow-test job names; empty runs every test but the daily ones
-        type: string
-        default: ''
-      tag:
-        description: The release to attach this run's model gateway binary to, for recovery
         type: string
         default: ''
 
@@ -853,14 +847,12 @@ jobs:
   # Attaches the model gateway binary that `model-gateway` built, with its SHA256SUMS, through the
   # shared release-assets workflow, which checks both and attests the binary. It runs in the run that
   # tagged the release, and attaches only when the tag points at this run's commit: when a later
-  # push's run tagged the release, it warns and attaches nothing. A person recovers a release with a
-  # dispatch on main that sets `tag`, which attaches the binary main's head built.
+  # push's run tagged the release, it warns and attaches nothing.
   release-assets:
     needs: [release, model-gateway]
     if: >-
-      ${{ !cancelled() && needs.model-gateway.result == 'success' && ((github.event_name == 'push'
-      && needs.release.outputs.releases_created == 'true') || (github.event_name ==
-      'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tag != '')) }}
+      ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
+      needs.release.outputs.releases_created == 'true' && needs.model-gateway.result == 'success' }}
     concurrency:
       group: release
       cancel-in-progress: false
@@ -874,7 +866,6 @@ jobs:
       artifact: model-gateway-${{ github.sha }}
       sums-sha256: ${{ needs.model-gateway.outputs.sums-sha256 }}
       tag-match: 'v*'
-      tag: ${{ inputs.tag }}
 
   # Tags the images that the images job of this run stored, by their digests, and publishes
   # release.json. It builds nothing: the tag names the release PR's merge commit, and the images are
