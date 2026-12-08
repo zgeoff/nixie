@@ -21,9 +21,8 @@ export function buildRingTool(readCalls: () => CallsContext | undefined): ToolDe
       'plan they are about to act on. For anything that can wait, send a message instead, ' +
       'and send one when the ring is refused. When {{ owner.name }} answers, the call opens ' +
       'by saying your reason, and the call runs in its own thread. The end of the ring ' +
-      'reaches you as a call notice: answered, declined, or missed when nobody answered. The ' +
-      "ring waits for {{ owner.name }}'s review when a rule asks for one. You can ring at most " +
-      `${String(ringsPerHour)} times an hour.`,
+      'reaches you as a call notice: answered, declined, or missed when nobody answered. You ' +
+      `can ring at most ${String(ringsPerHour)} times an hour.`,
     input: z.strictObject({
       reason: z
         .string()
