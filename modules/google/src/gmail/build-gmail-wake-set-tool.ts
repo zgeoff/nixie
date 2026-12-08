@@ -49,8 +49,7 @@ export function buildGmailWakeSetTool(deps: GmailDeps): ToolDefinition {
       'A mail matches when it fits every field you give, and with none it matches every ' +
       'mail. A match wakes its target at once, unless the rule woke it within its window, ' +
       'and then it arrives with the later ones in one wake. A rule never matches mail that ' +
-      'came before it ran, so look for that with gmail.search. It waits for ' +
-      "{{ owner.name }}'s review unless an allow rule covers it.",
+      'came before it ran, so look for that with gmail.search.',
     input: inputSchema,
     output: z.strictObject({
       rule: z.string().exactOptional(),

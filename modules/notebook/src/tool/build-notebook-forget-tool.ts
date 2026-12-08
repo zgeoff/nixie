@@ -18,8 +18,7 @@ export function buildNotebookForgetTool(readStore: () => NotebookToolStore): Too
       'returns its ID and title. Use it for a note you no longer need, or to free room in a ' +
       'full notebook. To keep a note out of the way, use notebook.retire. The note is hidden ' +
       'at once, its erasure finishes after your turn, and it cannot be undone. A link to it ' +
-      "from another note reads as gone. It needs no one's review, because the notebook is " +
-      'yours.',
+      'from another note reads as gone.',
     input: z.strictObject({
       id: noteIDInput.describe('The ID of the note to forget, such as k3v9q2m7xa.'),
     }),

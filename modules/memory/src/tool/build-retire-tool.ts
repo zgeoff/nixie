@@ -44,8 +44,7 @@ export function buildRetireTool(memory: ModelWriteStore & ItemIDStore): ToolDefi
       'Retires a memory item that stopped being true, such as an old address. The item keeps ' +
       'its history, and {{ owner.name }} can restore it. When the fact still holds in a new ' +
       "form, use memory.edit. Back the retirement with {{ owner.name }}'s exact words in " +
-      "intentQuote. Without them, it waits for {{ owner.name }}'s review unless an allow rule " +
-      `covers it, and a self-note of yours retires at once with no quote. ${changeOfMindGuidance}`,
+      `intentQuote, when you have them. ${changeOfMindGuidance}`,
     input: retireInput,
     output: memoryWriteOutput,
     declaration: {

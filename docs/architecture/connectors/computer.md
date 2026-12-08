@@ -225,9 +225,9 @@ and never inside it. The line says that a person must solve the check and to cal
 it is an unknown tool. An action queued under `computer.fill` or `computer.click` before the rename
 settles as `TAB_GONE` when the action runner reaches it, as an act on a replaced sandbox does.
 
-**The screen.** The page tools stay the main way in, because page text costs far fewer tokens than a
-picture. The screen tools are for what they cannot reach. The desktop is 1280 by 800, and a click
-takes a point on it. A screenshot's `width` and `height` give the size of the picture the model
+**The screen.** The page tools stay the main way in, and the tool descriptions say to use them first
+for a web page. The screen tools are for what they cannot reach. The desktop is 1280 by 800, and a
+click takes a point on it. A screenshot's `width` and `height` are the size of the picture the model
 sees, which is smaller than the desktop when the image long edge is under 1280. The model then
 multiplies a point on the picture by 1280 divided by `width`. Each screenshot and each screen act
 result carries `focus`, which is `{ kind: 'browser', tab, url }`, `{ kind: 'terminal' }` or

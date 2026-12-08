@@ -64,8 +64,7 @@ export function buildImageImportTool(options: ImageToolOptions): ToolDefinition 
       'returns its new ID. Use it before you edit the picture with image.draw or use it there as ' +
       'a reference. To only look at a photo, use log.read_image, which keeps nothing. The ' +
       'picture is stored as a PNG at most 2048 pixels on its long side, and shows when this ' +
-      'session has room. A later draw from the photo sends it to the image provider, which ' +
-      "{{ owner.name }}'s rules may ask about.",
+      'session has room. A later draw from the photo sends it to the image provider.',
     input: importInput,
     output: importOutput.output,
     declaration: { ...noteDeclaration, results: importOutput.results },

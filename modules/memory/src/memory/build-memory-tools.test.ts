@@ -2280,18 +2280,6 @@ test("it proposes a save in a step run after the grant left the task's setup, wh
   });
 });
 
-test.each(['memory.remember', 'memory.edit', 'memory.retire', 'memory.pin'] as const)(
-  'it describes %s with its allow rule sentence and never says always',
-  async (name) => {
-    const ctx = await setupTest();
-
-    const description = ctx.registry.findTool(name)?.definition.description;
-
-    expect(description).not.toMatch(/\balways\b/iu);
-    expect(description).toInclude('allow rule');
-  },
-);
-
 test.each<{ by: string; rule: Omit<Rule, 'id'> }>([
   { by: 'tool name', rule: { outcome: 'allow', tools: ['memory.edit', 'memory.pin'] } },
   { by: 'the memory_write effect', rule: { outcome: 'allow', effects: ['memory_write'] } },

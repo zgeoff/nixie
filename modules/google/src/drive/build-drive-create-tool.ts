@@ -17,8 +17,7 @@ export function buildDriveCreateTool(deps: GoogleDeps): ToolDefinition {
       'Google account, shared with no one. Use it when {{ owner.name }} wants something ' +
       'written down in Drive, such as a trip plan. You cannot pick a folder, and a second ' +
       'call with the same name makes a second file, so to update a file use drive.change. ' +
-      "It waits for {{ owner.name }}'s review unless an allow rule covers it. The result " +
-      'holds the file ID and its link when it finishes within a few seconds, and the ' +
+      'The result holds the file ID and its link when it finishes within a few seconds, and the ' +
       "action's ID otherwise.",
     input: z.strictObject({
       name: z.string().min(1).max(255).describe('The name of the file, such as "Trip plan".'),

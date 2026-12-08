@@ -23,8 +23,7 @@ export function buildAccountAddOriginTool(options: AccountToolOptions): ToolDefi
       'Adds the origin that an open tab shows to one of your accounts, so account.sign_in may ' +
       'fill the password there. Use it when account.sign_in refused with ORIGIN_MISMATCH on a ' +
       'site that signs in on a second origin, such as login.example.org beside example.org. ' +
-      'The origin is the one the tab shows now, exactly, with no wildcard. It always waits for ' +
-      '{{ owner.name }}’s review, and no rule or trusted site lets it through. An origin ' +
+      'The origin is the one the tab shows now, exactly, with no wildcard. An origin ' +
       'the account holds already is refused with ORIGIN_KNOWN.',
     input: z.strictObject({ tab: accountInputSchema.tab, account: accountInputSchema.account }),
     output: outputSchema,

@@ -49,14 +49,12 @@ export function buildCalendarCreateTool(deps: GoogleDeps, withGuests: boolean): 
       ? 'Creates an event on a calendar of a connected Google account, and Google emails an ' +
         'invitation to each guest. Use it when {{ owner.name }} wants other people at the ' +
         'event. For an event with no guests, use calendar.create_event, which emails no one. ' +
-        "It waits for {{ owner.name }}'s review unless an allow rule covers each guest. The " +
-        'result holds the event ID and its link when it finishes within a few seconds, and the ' +
+        'The result holds the event ID and its link when it finishes within a few seconds, and the ' +
         "action's ID otherwise."
       : 'Creates an event with no guests on a calendar of a connected Google account, and ' +
         "emails no one. Use it for an entry in {{ owner.name }}'s own calendar, such as a " +
         'reminder of an appointment. For an event with guests, use ' +
-        "calendar.create_event_with_guests. It waits for {{ owner.name }}'s review unless an " +
-        'allow rule covers it. The result holds the event ID and its link when it finishes ' +
+        'calendar.create_event_with_guests. The result holds the event ID and its link when it finishes ' +
         "within a few seconds, and the action's ID otherwise.",
     input: inputSchema,
     output: z.strictObject({ event: z.string(), link: z.string().nullable() }),

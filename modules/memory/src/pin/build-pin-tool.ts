@@ -28,9 +28,8 @@ export function buildPinTool(memory: ModelWriteStore & ItemIDStore): ToolDefinit
     name: 'memory.pin',
     description:
       'Pins a memory item you already have to your core, which opens every session. Use it for ' +
-      'a fact you need in every conversation, and to pin a new fact, remember it first. The pin ' +
-      "waits for {{ owner.name }}'s review unless an allow rule covers it, because the core costs " +
-      'every session. Only an active item pins, and a pin fails when the core has no room left.',
+      'a fact you need in every conversation, and to pin a new fact, remember it first. ' +
+      'Only an active item pins, and a pin fails when the core has no room left.',
     input: pinInput,
     output: memoryWriteOutput,
     declaration: {

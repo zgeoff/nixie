@@ -48,7 +48,7 @@ function buildOpenTool(options: ComputerToolOptions): ToolDefinition {
       'Opens a web page in a new tab of your own browser, and returns the tab ID and the ',
       "page's text. The browser runs scripts and keeps its sign-ins, so use it for a site ",
       'that needs you signed in, or a page web.fetch cannot read. For any other page, use ',
-      'web.fetch, which costs less. A tab stays open until you close it, and with 5 open, a ',
+      'web.fetch. A tab stays open until you close it, and with 5 open, a ',
       'new one is refused with TAB_LIMIT, so close one with computer.browser_close first. ',
       'When the page shows a CAPTCHA, challenge says so, and computer.handover asks ',
       '{{ owner.name }} to solve it.',
@@ -132,7 +132,7 @@ function buildReadTool(options: ComputerToolOptions): ToolDefinition {
       mode: z
         .enum(['text', 'snapshot'])
         .describe(
-          'text gives the readable text, which costs less. snapshot also marks each ' +
+          'text gives the readable text. snapshot also marks each ' +
             'control, such as [E4 textbox "Name"], so you can fill or click it.',
         ),
     }),
@@ -206,9 +206,8 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
     name: 'computer.browser_screenshot',
     description: [
       'Shows you a picture of what an open tab shows, or of one control on it. Use it when ',
-      'the look of the page matters, such as a chart or a layout, because page text from ',
-      'computer.browser_read costs far fewer tokens. isShown false means this session had no ',
-      'room for the picture. A control that moved or lies outside the view is refused with ',
+      'the look of the page matters, such as a chart or a layout. isShown false means ',
+      'this session had no room for the picture. A control that moved or lies outside the view is refused with ',
       'STALE_ELEMENT, so scroll to it or read the page again.',
       filledTabNotes.tab,
       buildIdleNote(options.computer.idleMs),
@@ -421,7 +420,7 @@ function buildDownloadTool(options: ComputerToolOptions, state: ComputerState): 
       'for a link that downloads a file. Then read the file with computer.read_file, run a ',
       'command on it, or hand it to {{ owner.name }} with computer.export_file. A file of ',
       'the same name is replaced, a file past 25 MiB is refused, and the download stops a ',
-      'computer.run that waits for review.',
+      'computer.run that has not run yet.',
       filledTabNotes.tab,
       buildIdleNote(options.computer.idleMs),
     ].join(''),

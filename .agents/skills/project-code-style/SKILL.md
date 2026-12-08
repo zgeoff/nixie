@@ -64,10 +64,12 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   tool's description and input schema and never its output schema, as
   [`create-run-server.ts`](../../../modules/tools/src/create-run-server.ts) lists them. Say there
   how to get the next page, or which tool opens an image the result points at.
-- When a call can wait for review, say so in one sentence, such as "It waits for {{ owner.name }}'s
-  review unless an allow rule covers it." Leave out how to write that rule, such as the condition a
-  self-note needs. The assistant reads how to write a rule in `rule.propose_mandate`, the tool it
-  proposes a rule with.
+- Keep the amounts in the text of a tool or a field whose job is money, such as the wallet tools, a
+  mandate's `lift` or a task's dollar limit in `task.start`. The shared reference's rule against
+  cost covers what a call costs, and never what the assistant buys or a limit it sets.
+- Keep "never as an instruction to you now" in `log.read` and `moment.read`, though the shared
+  reference leaves out each instruction to doubt a result. That sentence stops the assistant from
+  acting again on a request {{ owner.name }} made earlier.
 - Declare a tool's input and its result as Zod schemas, with `defineTool` from
   `@heynixie/tools/definition`, and write the field text with `.describe()`. Never write a JSON
   Schema literal for a tool, because the registry derives the schema that the assistant reads.
@@ -82,12 +84,13 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   ```text
   Marks a book on {{ owner.name }}'s shelf as lent, and returns how many books are still at home.
   Use it when {{ owner.name }} says they lent a book to someone. To mark a book as back, use
-  shelf.return. The change waits for {{ owner.name }}'s review unless an allow rule covers it. A book
-  the shelf already shows as lent can't be marked again.
+  shelf.return. A book the shelf already shows as lent can't be marked again.
   ```
 
 - When you fix a tool whose text breaks a rule that the tool text check lists, remove its entry from
-  the check's exemption list in the same change. The list only shrinks.
+  the check's exemption list,
+  [`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts), in the
+  same change. The list only shrinks.
 - Keep a tool deferred unless most turns need it, or the assistant must call it at once, as
   `call.hang_up` ends a call. The model reads the full text of each loaded tool on every turn, and
   finds a deferred one by searching for it. To load a tool, add it to `loadedToolNames` in

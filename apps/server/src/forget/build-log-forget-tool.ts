@@ -54,11 +54,10 @@ export function buildLogForgetTool(context: APIContext): LogForget {
         "Erases one record of this conversation from nixie's log for good, with the moments, " +
         'memory items and files made from it, so nothing can read its text again. Use it when ' +
         '{{ owner.name }} asks you to forget a message, or when a message or a tool result ' +
-        'holds something that should not be kept, such as a password. Only a record that ' +
-        'carries text can be erased, such as a message, a reply, or a tool call or result. It ' +
-        "waits for {{ owner.name }}'s review unless an allow rule covers it, and the erase " +
-        "can't be undone. To erase a note, use notebook.forget, and for a text message, use " +
-        'phone.forget.',
+        'holds something that should not be kept, such as a password. To erase a note, use ' +
+        'notebook.forget, and for a text message, use phone.forget. Only a record that carries ' +
+        "text can be erased, such as a message, a reply, or a tool call or result. The erase can't " +
+        'be undone.',
       input: logForgetInput,
       output: logForgetOutput,
       declaration: {
