@@ -98,7 +98,7 @@ test.each([
 
 test('it starts a deployment with its default group before any vault call', async () => {
   const ctx = await setupTest(['vault:', '  default_group: household']);
-  const listed = await ctx.client.vault.groups.list({});
+  const listed = await ctx.client.vault.groups.list();
 
   expect(listed.groups).toMatchObject([{ name: 'household', isDefault: true, entries: 0 }]);
 });
