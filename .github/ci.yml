@@ -10,6 +10,7 @@ scripts:
   - boundaries
   - test
   - ci:definitions:check-task-yaml-format
+  - verify:lint
 slow-tests:
   test-heavy:
     run-when-changed:

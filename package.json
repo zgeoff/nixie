@@ -147,7 +147,6 @@
     "verify": "bun verify/src/verify/verify.ts",
     "verify:lint": "bun verify/src/verify/verify.ts lint",
     "ci:install-browser": "bun scripts/test-utils/check-playwright-chrome.ts && bun run --cwd guests/computer playwright-core install --with-deps chromium",
-    "ci:verify-gate": "bun scripts/verify-gate/run-verify-gate.ts",
     "test:related": "bun scripts/test-utils/prepare-tests.ts && rig related",
     "ci:contract:check-forgettable-kinds": "bun run --cwd apps/server forgettable-kinds --check",
     "ci:compose:check-age-key": "bun scripts/compose/check-age-key.ts",
