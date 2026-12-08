@@ -1,6 +1,6 @@
 import { createWatchTickets, defaultAPISettings } from '@heynixie/api';
 import { createCallsProcedures } from '@heynixie/calls';
-import { writeTaskSessionNames } from '@heynixie/coding';
+import { writeCodingChainSessions } from '@heynixie/coding';
 import { readOwnerAddress } from '@heynixie/connections/runtime';
 import { checkPromptProposal } from '@heynixie/definitions';
 import { buildDevicesFeatureProcedures } from '@heynixie/devices';
@@ -160,12 +160,8 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           ...(coding === null
             ? {}
             : {
-                readChainSessions: async (taskIDs: readonly string[]) =>
-                  new Map(
-                    [...(await writeTaskSessionNames(context.apiContext, taskIDs))].map(
-                      ([taskID, id]) => [taskID, { kind: 'coding', id }] as const,
-                    ),
-                  ),
+                readChainSessions: (taskIDs: readonly string[]) =>
+                  writeCodingChainSessions(context.apiContext, taskIDs),
               }),
           readFeatureProcedures: () => ({
             ...(options.config.mcp === undefined

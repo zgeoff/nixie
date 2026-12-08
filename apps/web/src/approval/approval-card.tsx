@@ -305,10 +305,8 @@ function omitMailFields(
   return { ...body, fields: rest };
 }
 
-const chainKinds = { message: 'Message', task: 'Task', coding: 'Coding session' } as const;
-
 function formatChainStep(step: ApprovalRead['chain'][number]): string {
-  return `${chainKinds[step.kind]} ${step.id}: ${step.name}`;
+  return `${step.label} ${step.id}: ${step.name}`;
 }
 
 interface OutcomeLineProps {

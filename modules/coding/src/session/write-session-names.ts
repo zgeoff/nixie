@@ -1,13 +1,8 @@
 import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import type { Definitions, Log } from '@heynixie/log/records';
 import { codingSessionNamedCodec } from '../record/coding-session-named-codec';
 import type { CodingTables } from '../types';
-
-interface NamesContext {
-  readonly log: Log;
-  readonly definitions: () => Definitions;
-}
+import type { NamesContext } from './types';
 
 // Gives each session of the adapter that has no short ID one, and returns the short ID of every
 // session asked for. A session keeps its short ID across listings, because the ID sits in the log.
