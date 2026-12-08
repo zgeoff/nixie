@@ -70,6 +70,54 @@ test('it resolves the definitions repo with its token, and no templates or names
   });
 });
 
+test("it resolves GitHub's API URL when the configuration names none", () => {
+  expect(
+    resolveDefinitionsExport(
+      {
+        definitions: {
+          source: { kind: 'path', path: '/srv/definitions' },
+          probeIntervalMs: 300_000,
+          export: {
+            repository: 'harbour/definitions',
+            base: 'main',
+            apiURL: null,
+            app: null,
+            title: null,
+            message: null,
+          },
+        },
+        agent: { names: [] },
+        owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
+      },
+      { token: 'export-token', appKey: null },
+    )?.repo.apiURL,
+  ).toBe('https://api.github.com');
+});
+
+test('it resolves the API URL the configuration names', () => {
+  expect(
+    resolveDefinitionsExport(
+      {
+        definitions: {
+          source: { kind: 'path', path: '/srv/definitions' },
+          probeIntervalMs: 300_000,
+          export: {
+            repository: 'harbour/definitions',
+            base: 'main',
+            apiURL: 'https://git.harbour.test/api/v3',
+            app: null,
+            title: null,
+            message: null,
+          },
+        },
+        agent: { names: [] },
+        owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
+      },
+      { token: 'export-token', appKey: null },
+    )?.repo.apiURL,
+  ).toBe('https://git.harbour.test/api/v3');
+});
+
 test('it resolves the export text from the templates, the first agent name and the owner name', () => {
   expect(
     resolveDefinitionsExport(
