@@ -7,7 +7,7 @@ async function setupTest(pageTotal: string | null = '8.00 EUR') {
     rates: { 'EUR:USD': { rate: 1.09, date: '2026-12-04' } },
   });
 
-  const account = await ctx.addCard({ label: 'garden club card', currency: 'AUD' });
+  const account = await ctx.addCard({ label: 'garden club card' });
 
   const input = {
     tab: ctx.guest.tab,
@@ -19,7 +19,7 @@ async function setupTest(pageTotal: string | null = '8.00 EUR') {
   return { ...ctx, account, input };
 }
 
-test('it prepares a purchase whose page total matches, with its charge in dollars and no ban on a lift', async () => {
+test('it prepares a purchase whose page total matches, with its charge in dollars', async () => {
   const ctx = await setupTest();
   const prepared = await ctx.preparePay(ctx.input);
 
@@ -27,7 +27,6 @@ test('it prepares a purchase whose page total matches, with its charge in dollar
     destinations: ['shop.example.org'],
     entryGroup: expect.any(String),
     amount: 8.9816,
-    liftBudget: expect.stringMatching(/^card-/u),
     expectURL: 'https://shop.example.org/checkout',
     expectWindow: {
       account: ctx.account,
@@ -39,25 +38,53 @@ test('it prepares a purchase whose page total matches, with its charge in dollar
   });
 });
 
-test('it bars a lift when the page shows a total that differs from the declared amount', async () => {
+test('it refuses with TOTAL_MISMATCH, and the page total, when the page shows another total than declared', async () => {
   const ctx = await setupTest('9.00 EUR');
   const prepared = await ctx.preparePay(ctx.input);
 
-  expect(prepared).toMatchObject({ canLift: false, expectWindow: { total: '9.00 EUR' } });
+  expect(prepared).toMatchObject({
+    refusalCode: 'TOTAL_MISMATCH',
+    result: { refused: { pageTotal: '9.00 EUR' } },
+  });
 });
 
-test('it bars a lift when the page shows no total, and binds none', async () => {
+test('it refuses with TOTAL_MISMATCH when the page prices in another currency than declared', async () => {
+  const ctx = await setupTest('8.00 USD');
+  const prepared = await ctx.preparePay(ctx.input);
+
+  expect(prepared).toMatchObject({
+    refusalCode: 'TOTAL_MISMATCH',
+    result: { refused: { pageTotal: '8.00 USD' } },
+  });
+});
+
+test('it goes ahead on the declared amount when the page shows no total, and binds none', async () => {
   const ctx = await setupTest(null);
   const prepared = await ctx.preparePay(ctx.input);
 
-  expect(prepared).toMatchObject({ canLift: false, expectWindow: { total: null } });
+  expect(prepared).toMatchObject({ amount: 8.9816, expectWindow: { total: null } });
 });
 
-test('it bars a lift for a purchase that repeats', async () => {
+test('it leaves a purchase that repeats to the rules, as it does a one-off purchase', async () => {
   const ctx = await setupTest();
   const prepared = await ctx.preparePay({ ...ctx.input, repeats: 'monthly' });
 
-  expect(prepared).toMatchObject({ canLift: false });
+  expect(prepared).not.toHaveProperty('alwaysAsk');
+});
+
+test('it goes ahead with no amount when the source has no rate for the page’s currency', async () => {
+  const ctx = await setupTest(null);
+
+  const prepared = await ctx.preparePay({
+    ...ctx.input,
+    amount: { value: '8.00', currency: 'CHF' },
+  });
+
+  expect(prepared).toMatchObject({
+    expectWindow: { charged: null },
+  });
+
+  expect(prepared).not.toHaveProperty('amount');
 });
 
 test('it charges a page in dollars what it says, with no margin', async () => {
@@ -74,7 +101,7 @@ test('it charges a page in dollars what it says, with no margin', async () => {
 test('it refuses with WHICH_CARD when the vault holds several cards and the call names none', async () => {
   const ctx = await setupTest();
 
-  await ctx.addCard({ label: 'work card', currency: null });
+  await ctx.addCard({ label: 'work card' });
 
   const prepared = await ctx.preparePay(ctx.input);
 
@@ -84,22 +111,11 @@ test('it refuses with WHICH_CARD when the vault holds several cards and the call
 test('it takes the card that the call names when the vault holds several', async () => {
   const ctx = await setupTest();
 
-  await ctx.addCard({ label: 'work card', currency: null });
+  await ctx.addCard({ label: 'work card' });
 
   const prepared = await ctx.preparePay({ ...ctx.input, card: ctx.account });
 
   expect(prepared).toMatchObject({ expectWindow: { account: ctx.account } });
-});
-
-test('it refuses with NO_RATE when the source has no rate for the page’s currency', async () => {
-  const ctx = await setupTest();
-
-  const prepared = await ctx.preparePay({
-    ...ctx.input,
-    amount: { value: '8.00', currency: 'CHF' },
-  });
-
-  expect(prepared).toMatchObject({ refusalCode: 'NO_RATE' });
 });
 
 test('it refuses with UNKNOWN_CARD for a card that the vault does not hold', async () => {

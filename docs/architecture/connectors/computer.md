@@ -340,7 +340,8 @@ An "always allow" on a screen act pins the host alone, in one rule for `computer
 `computer.screen_type`, with no check on the coordinates, the text, the keys or the window. One
 answer therefore covers every later screen act on that site, and a rule that names the host covers
 them too. The rule names those 2 tools and never widens to another `send` tool. A screen act on a
-window with no host gets no "always allow", so each one asks. No starter rule allows a screen act.
+window with no host gets no "always allow", so each one asks. No starter rule names a screen act,
+and `allow-sends-within-limits` still binds one by the destination limits.
 
 A `computer.run` is its own effect, `computer_run`, because the shell reaches the internet and
 `code_run` means a sandbox with none. It asks unless a rule allows it.
@@ -561,8 +562,9 @@ The browser guest answers 5 ops that only the `account.*` tools of the [vault](v
   forgets an entry.
 
 A page after the submit that Chromium failed to load counts as a refusal. A card fill is the one
-exception: the guest refuses a card fill with `failed` only once it has typed and pressed the submit
-control, so the server treats that refusal as an unknown outcome.
+exception: the guest ends a card fill with `failed` only once it has typed and pressed the submit
+control, so the server treats that refusal as an unknown outcome. The other `failed` comes from the
+server, which cancels the fill before the guest types.
 
 The roles are `username`, `email`, `password`, `current_password` and `new_password`:
 
@@ -591,29 +593,45 @@ field by its `autocomplete` token (`cc-number`, `cc-exp`, `cc-csc`) and by nothi
 page can call any field a card number. `inspect` with `kind: 'card'` reports what such a fill would
 look at.
 
-- The request lists `frameOrigins`, the origins of the card's payment frames. A card part goes only
-  into a visible, enabled input in a frame whose origin is the page's or one of those, in a form
-  that posts to one of them or to none. A field in any other frame refuses the whole fill. A fill
-  that finds no field for one of the 3 parts refuses with `no_field`, and types nothing.
-- `expectTotal` is the total that the approval bound, or null when it bound none. The guest reads
-  the total before it types, and again after the last field, once the submit control takes a click.
-  With that read it arms a listener that runs before the page's own and cancels the click when the
-  page's text changed or the control is disabled. A click that can't happen at once goes nowhere.
-  When the listener cancels the click, or the click doesn't happen, the guest reads the total again.
-  It refuses with `total_changed` when the total differs, and with `stale_element` when the total
-  still matches. When the read before the click shows another total or none, the guest refuses with
-  `total_changed` and doesn't click.
+- A card part goes only into a field that counts and sits in the top frame or in a frame whose
+  parent is the top frame, so a frame the page embeds directly. A field counts only when it is
+  visible by the visibility test (display, visibility and a non-zero box), neither it nor an
+  ancestor has `aria-hidden="true"`, its `tabIndex` is not -1, and it is not disabled. A payment
+  frame often holds hidden decoy inputs whose `autocomplete` names card parts, and the guest skips
+  each silently. The expiry maps `cc-exp` alone, so a checkout whose only expiry fields are
+  `cc-exp-month` and `cc-exp-year` refuses.
+- The top frame and every frame the guest types into use HTTPS. A card field that counts in a frame
+  nested deeper, 2 fields that count for the same card part, a frame that is not HTTPS and a part
+  with no field each refuse the whole fill with `no_field`, and the guest types nothing. The card's
+  form posts to the top frame's origin, to the origin of the frame it sits in, or to none, and any
+  other target refuses with `cross_origin_submit`.
+- Once the guest has picked its fields and checked the total, it sends the server
+  `card_frames_picked` with the fill's ID and the origin of each frame that holds a picked field,
+  the top frame's included, and types nothing until the server answers. A refusal from the server
+  cancels the fill with `failed` before the guest types, as
+  [the wallet](wallet.md#after-the-decision) says.
+- `expectTotal` is the total of the prepared call, or null when the page showed none. The guest
+  reads the total before it picks, and again after the last field, once the submit control takes a
+  click. With that read it arms a listener that runs before the page's own and cancels the click
+  when the page's text changed or the control is disabled. A click that can't happen at once goes
+  nowhere. When the listener cancels the click, or the click doesn't happen, the guest reads the
+  total again. It refuses with `total_changed` when the total differs, and with `stale_element` when
+  the total still matches. When the read before the click shows another total than `expectTotal`,
+  which includes a total that appears when it was null, the guest refuses with `total_changed` and
+  doesn't click.
 - The guest waits for a card field to take a value, then checks and writes it in one script, so a
   field that stopped naming its card part in the wait gets nothing and refuses with `stale_element`.
   A fill that throws before the click ends as `stale_element` with a report, never as `failed`,
-  because nothing was submitted. A refusal after the guest typed clears every card field of the tab.
+  because nothing was submitted. A refusal after the guest typed clears every card field of the tab,
+  and the wallet then ends the attempt as an
+  [unconfirmed purchase](wallet.md#an-unconfirmed-purchase).
 - After the click the guest waits for a frame of another origin than the card's to show over the
   page, which is how a bank's check shows. It then waits for the page to leave that frame, up to the
   limit that `defaultBankCheckTimes` in
   [`await-bank-check.ts`](../../../guests/computer/src/browser/await-bank-check.ts) sets. The reply
   says `bankCheck`: `none` when no such frame showed, `passed` when the page left it and `timeout`
   when it stayed. The guest doesn't wait on a whole page that moves to another origin, because it
-  can't tell a bank's check from a receipt, and the [wallet](wallet.md#after-the-approval) reads
+  can't tell a bank's check from a receipt, and the [wallet](wallet.md#after-the-decision) reads
   where the page landed. The reply also carries `pageTotal`, the total read before the click, and
   `hasCardField`, true when the page after the submit still holds a visible card field.
 - The snapshot of a tab never shows the value of a field that names a card part.

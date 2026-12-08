@@ -16,7 +16,11 @@ const fileObjectSchema = ruleObjectSchema.extend({
     .meta({ deprecated: true, description: 'The old name of definitions' }),
 });
 
-export const ruleFieldNames: ReadonlySet<string> = new Set(Object.keys(fileObjectSchema.shape));
+// The field lift no longer exists, so a rule that holds it counts as holding a field this release
+// does not know.
+export const ruleFieldNames: ReadonlySet<string> = new Set(
+  Object.keys(fileObjectSchema.shape).filter((field) => field !== 'lift'),
+);
 
 // A rules file still accepts the old names jobs and job, because nixie can't rewrite the definitions
 // repo. The parsed rule holds only the new names.
@@ -28,10 +32,6 @@ export const rulesFileBodySchema = fileObjectSchema
   .refine((rule) => rule.jobs === undefined || rule.definitions === undefined, {
     message: 'a rule holds definitions or its old name jobs, never both',
     path: ['definitions'],
-  })
-  .refine((rule) => rule.lift === undefined || rule.outcome === 'allow', {
-    message: 'a lift is valid only on an allow rule',
-    path: ['lift'],
   })
   .meta({ dependentRequired: { mandate: ['expires'] } })
   .transform((rule) => {

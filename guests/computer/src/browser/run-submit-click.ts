@@ -16,14 +16,14 @@ type SubmitClick =
   | { readonly kind: 'clicked'; readonly pageTotal: string | null }
   | { readonly kind: 'refused'; readonly reason: 'total_changed' | 'stale_element' };
 
-// Presses a fill's submit control. A card whose call binds a total gets a guarded click; any other
-// fill clicks as an act does.
+// Presses a fill's submit control. A card fill gets a guarded click, which cancels unless the page's
+// total is the one the call was prepared on, or still none; any other fill clicks as an act does.
 export async function runSubmitClick(tab: Tab, request: SubmitRequest): Promise<SubmitClick> {
-  if (request.isCard && request.expectTotal !== null) {
-    return runGuardedClick(tab, { ...request, expectTotal: request.expectTotal });
+  if (request.isCard) {
+    return runGuardedClick(tab, request);
   }
 
-  const pageTotal = request.isCard ? await readPageTotal(tab) : null;
+  const pageTotal = null;
 
   await tab.page.evaluate('window.__nixieFill = 1');
 
@@ -39,10 +39,7 @@ const clickNowMs = 1000;
 
 // Reads the page's text and arms a listener that runs before the page's own and cancels the click
 // unless the text is still the same. A click that can't happen at once goes out on no changed page.
-async function runGuardedClick(
-  tab: Tab,
-  request: SubmitRequest & { readonly expectTotal: string },
-): Promise<SubmitClick> {
+async function runGuardedClick(tab: Tab, request: SubmitRequest): Promise<SubmitClick> {
   const page = tab.page;
 
   // a key the page can't guess, so it can neither read nor set the guard's outcome

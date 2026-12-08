@@ -5,8 +5,6 @@ import type { WriteGuard } from '@heynixie/log/records';
 import type { FreshTapCheck } from '@heynixie/proposals';
 import { createVaultBackend } from './backend/create-vault-backend';
 import { readVaultDigest } from './binding/read-vault-digest';
-import { parseMonthlyBudget } from './card/parse-monthly-budget';
-import type { VaultCardHooks } from './card/types';
 import type { CardAddRequest } from './card/write-card-add';
 import { writeCardAdd } from './card/write-card-add';
 import { writeFillDump } from './dump/write-fill-dump';
@@ -88,23 +86,13 @@ export interface VaultService {
   ) => ReturnType<typeof writeEntryAdd>;
   readonly addCard: (request: CardAddRequest) => ReturnType<typeof writeCardAdd>;
   readonly updateEntry: (
-    request: Omit<Parameters<typeof writeEntryUpdate>[1], 'monthlyBudget'> & {
-      // a card's new monthly limit in dollars, as text
-      readonly monthlyBudget?: string;
-    },
-  ) => Promise<
-    | Awaited<ReturnType<typeof writeEntryUpdate>>
-    | { readonly kind: 'wallet_off' }
-    | { readonly kind: 'bad_budget' }
-  >;
+    request: Parameters<typeof writeEntryUpdate>[1],
+  ) => ReturnType<typeof writeEntryUpdate>;
 
-  // Gives the vault what a card entry needs, and takes it back with null. Until the wallet binds
-  // them, the vault adds no card and refuses every card call but a list.
-  readonly bindCards: (hooks: VaultCardHooks | null) => void;
+  // Switches the vault's card entries on or off. Until the wallet switches them on, the vault adds
+  // no card and refuses every card call but a list.
+  readonly bindCards: (isOn: boolean) => void;
   readonly isCardsOn: () => boolean;
-
-  // the monthly limit of each card in USD micros by its account, or null while the wallet is off
-  readonly readMonthlyBudgets: () => Promise<ReadonlyMap<string, number> | null>;
 
   // forgets an entry; a locked entry only when the call brought a fresh tap bound to that entry
   readonly forgetEntry: (
@@ -246,8 +234,8 @@ export function createVaultService(context: VaultContext, store: VaultCredential
   const bound: {
     handle: ErasureHandle<VaultErasureRequest> | null;
     clear: ((origins: readonly string[]) => Promise<void>) | null;
-    cards: VaultCardHooks | null;
-  } = { handle: null, clear: null, cards: null };
+    isCardsOn: boolean;
+  } = { handle: null, clear: null, isCardsOn: false };
 
   const keptSites = new Set<string>();
 
@@ -296,51 +284,12 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     readGroups: () => readGroups(context.log),
     readGroupShortIDs,
     addEntry: (request) => writeEntryAdd(context, request),
-    addCard: async (request) => {
-      const result = await writeCardAdd(context, bound.cards, request);
-
-      if (result.kind === 'added') {
-        await bound.cards?.refreshBudgets();
-      }
-
-      return result;
+    addCard: (request) => writeCardAdd(context, bound.isCardsOn, request),
+    updateEntry: (request) => writeEntryUpdate(context, request),
+    bindCards: (isOn) => {
+      bound.isCardsOn = isOn;
     },
-    updateEntry: async (request) => {
-      const { monthlyBudget, ...rest } = request;
-
-      if (monthlyBudget === undefined) {
-        return writeEntryUpdate(context, rest);
-      }
-
-      const micros = parseMonthlyBudget(monthlyBudget);
-
-      if (bound.cards === null) {
-        return { kind: 'wallet_off' };
-      }
-
-      if (micros === null) {
-        return { kind: 'bad_budget' };
-      }
-
-      const updated = await writeEntryUpdate(context, {
-        ...rest,
-        monthlyBudget: { micros, hooks: bound.cards },
-      });
-
-      if (updated.kind === 'updated') {
-        await bound.cards.refreshBudgets();
-      }
-
-      return updated;
-    },
-    bindCards: (hooks) => {
-      bound.cards = hooks;
-    },
-    isCardsOn: () => bound.cards !== null,
-    readMonthlyBudgets: () =>
-      bound.cards === null
-        ? Promise.resolve(null)
-        : bound.cards.readMonthlyBudgets(context.log.writer.db),
+    isCardsOn: () => bound.isCardsOn,
     forgetEntry: async (account, guard, hasEntryTap = false) => {
       // An attempt on the entry reads no more secret once its key is gone: the queued keys drop and
       // each running attempt loses its key, so none reads the secret again before the forget
@@ -354,10 +303,6 @@ export function createVaultService(context: VaultContext, store: VaultCredential
           openKeys.revokeEntry(entryID);
         },
       });
-
-      if (forgotten.kind === 'forgotten') {
-        await bound.cards?.refreshBudgets();
-      }
 
       return forgotten;
     },

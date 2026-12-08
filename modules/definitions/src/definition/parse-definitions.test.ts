@@ -1,5 +1,4 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { featureBudgets } from '@heynixie/policy/budget';
 import { definitionSections } from '../section/definition-sections';
 import { buildStubSection } from '../test-utils/build-stub-section';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
@@ -33,6 +32,7 @@ test('it reads the format version and the persona, and lists every other file un
     rules: [],
     budgets: [],
     ruleWarnings: [],
+    budgetWarnings: [],
     toolRenames: [],
     tasks: [],
     taskWarnings: [],
@@ -208,6 +208,7 @@ test('it ignores the prompts map under format 2 and lists its part files as unap
     rules: [],
     budgets: [],
     ruleWarnings: [],
+    budgetWarnings: [],
     toolRenames: [],
     tasks: [],
     taskWarnings: [],
@@ -283,6 +284,7 @@ test('it reads each skill under format 2, and lists none of its files as unappli
     rules: [],
     budgets: [],
     ruleWarnings: [],
+    budgetWarnings: [],
     toolRenames: [],
     tasks: [],
     taskWarnings: [],
@@ -440,6 +442,7 @@ test('it reads a part override from its file and a template inline under format 
     budgets: [],
     retiredPromptKeys: [],
     ruleWarnings: [],
+    budgetWarnings: [],
     toolRenames: [],
     tasks: [],
     taskWarnings: [],
@@ -560,13 +563,15 @@ test('it refuses a part file that is not UTF-8 text', () => {
   ).toThrowWithMessage(Error, 'prompts/writer.md: the file is not UTF-8 text');
 });
 
-test('it parses the budgets of a format 5 repo with their hashes, and the lift that names one', () => {
+test('it parses the budgets of a format 5 repo with their hashes, and skips a rule that holds a lift', () => {
   const files = new Map([
     ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
     ['persona.md', new TextEncoder().encode('# Persona\n')],
     [
-      'budgets/shopping.yaml',
-      new TextEncoder().encode('shopping-month:\n  counts: spend\n  limit: 100\n  period: month\n'),
+      'budgets/tools.yaml',
+      new TextEncoder().encode(
+        'search-day:\n  counts: tool:web.search\n  limit: 5\n  period: day\nshopping-month:\n  counts: spend\n  limit: 100\n  period: month\n',
+      ),
     ],
     [
       'rules/shop.yaml',
@@ -583,16 +588,18 @@ test('it parses the budgets of a format 5 repo with their hashes, and the lift t
 
   expect(parsed.budgets).toStrictEqual([
     {
-      id: 'shopping-month',
-      counts: 'spend',
-      limitMicros: 100_000_000,
-      period: 'month',
+      id: 'search-day',
+      counts: 'tool:web.search',
+      limitMicros: 5_000_000,
+      period: 'day',
       hash: expect.stringMatching(/^[0-9a-f]{64}$/u),
     },
   ]);
 
-  expect(parsed.rules).toMatchObject([
-    { rule: { lift: { perAction: 20, budget: 'shopping-month' } } },
+  expect([parsed.rules, parsed.ruleWarnings, parsed.budgetWarnings]).toStrictEqual([
+    [],
+    [{ path: 'rules/shop.yaml', ruleID: 'allow-groceries', field: 'lift', action: 'skipped' }],
+    [{ path: 'budgets/tools.yaml', budgetID: 'shopping-month' }],
   ]);
 
   expect(parsed.unapplied).toStrictEqual([]);
@@ -623,11 +630,15 @@ test('it refuses a budget ID that 2 files define, with both file names', () => {
     ['persona.md', new TextEncoder().encode('# Persona\n')],
     [
       'budgets/a.yaml',
-      new TextEncoder().encode('shopping-month:\n  counts: spend\n  limit: 100\n  period: month\n'),
+      new TextEncoder().encode(
+        'shopping-month:\n  counts: tool:web.search\n  limit: 100\n  period: month\n',
+      ),
     ],
     [
       'budgets/b.yaml',
-      new TextEncoder().encode('shopping-month:\n  counts: spend\n  limit: 50\n  period: month\n'),
+      new TextEncoder().encode(
+        'shopping-month:\n  counts: tool:web.search\n  limit: 50\n  period: month\n',
+      ),
     ],
   ]);
 
@@ -640,103 +651,6 @@ test('it refuses a budget ID that 2 files define, with both file names', () => {
     Error,
     'budgets/b.yaml: the budget ID shopping-month is also in budgets/a.yaml, and an ID names one budget',
   );
-});
-
-test.each([
-  [
-    'a lift of a budget the definitions lack',
-    'allow-x:\n  outcome: allow\n  lift: { perAction: 20, budget: pet-month }\n',
-    'rules/x.yaml: allow-x.lift.budget: the definitions have no budget pet-month',
-  ],
-  [
-    'a lift of a budget that counts a tool',
-    'allow-x:\n  outcome: allow\n  lift: { perAction: 20, budget: web.search-day }\n',
-    'rules/x.yaml: allow-x.lift.budget: the budget web.search-day counts tool:web.search, and a lift needs a budget that counts spend',
-  ],
-  [
-    'a lift with no budget',
-    'allow-x:\n  outcome: allow\n  lift: { perAction: 20 }\n',
-    'rules/x.yaml: allow-x.lift.budget: Invalid input: expected string, received undefined',
-  ],
-])('it refuses %s', (_label, rule, message) => {
-  const files = new Map([
-    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
-    ['persona.md', new TextEncoder().encode('# Persona\n')],
-    [
-      'budgets/tools.yaml',
-      new TextEncoder().encode(
-        'web.search-day:\n  counts: tool:web.search\n  limit: 5\n  period: day\n',
-      ),
-    ],
-    ['rules/x.yaml', new TextEncoder().encode(rule)],
-  ]);
-
-  expect(() =>
-    parseDefinitions(
-      { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-      buildTestTaskSeed(),
-    ),
-  ).toThrowWithMessage(Error, message);
-});
-
-test('it parses a lift that names a budget a feature keeps, once the feature lists it', () => {
-  featureBudgets.reservePrefix('card-');
-
-  featureBudgets.add('shelf', {
-    list: () => [{ id: 'card-x1', counts: 'spend', limitMicros: 65_000_000, period: 'month' }],
-    read: () =>
-      Promise.resolve([
-        { id: 'card-x1', counts: 'spend', limitMicros: 65_000_000, period: 'month' },
-      ]),
-  });
-
-  onTestFinished(() => {
-    featureBudgets.clear();
-  });
-
-  const files = new Map([
-    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
-    ['persona.md', new TextEncoder().encode('# Persona\n')],
-    [
-      'rules/shop.yaml',
-      new TextEncoder().encode(
-        'allow-x:\n  outcome: allow\n  tools: [shop.order]\n  lift: { perAction: 20, budget: card-x1 }\n',
-      ),
-    ],
-  ]);
-
-  const parsed = parseDefinitions(
-    { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-    buildTestTaskSeed(),
-  );
-
-  expect(parsed.rules).toMatchObject([{ rule: { lift: { perAction: 20, budget: 'card-x1' } } }]);
-});
-
-test('it parses a rule whose lift names a budget a feature no longer lists, with no lift', () => {
-  featureBudgets.reservePrefix('card-');
-
-  onTestFinished(() => {
-    featureBudgets.clear();
-  });
-
-  const files = new Map([
-    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
-    ['persona.md', new TextEncoder().encode('# Persona\n')],
-    [
-      'rules/shop.yaml',
-      new TextEncoder().encode(
-        'allow-x:\n  outcome: allow\n  tools: [shop.order]\n  lift: { perAction: 20, budget: card-x1 }\n',
-      ),
-    ],
-  ]);
-
-  const parsed = parseDefinitions(
-    { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-    buildTestTaskSeed(),
-  );
-
-  expect(parsed.rules.map((entry) => entry.rule.lift)).toStrictEqual([undefined]);
 });
 
 test('it reads the section that a feature adds from its format', () => {
@@ -1117,11 +1031,11 @@ test('it keeps both budgets when a renamed budget would take the ID of one that 
 
   const parsed = ctx.parse({
     'budgets/search.yaml':
-      'search-day:\n  counts: tool:search\n  limit: 8\n  period: day\nweb.search-day:\n  counts: spend\n  limit: 3\n  period: day\n',
+      'search-day:\n  counts: tool:search\n  limit: 8\n  period: day\nweb.search-day:\n  counts: tool:web.fetch\n  limit: 3\n  period: day\n',
   });
 
   expect(parsed.budgets.map((budget) => [budget.id, budget.counts])).toStrictEqual([
     ['search-day', 'tool:web.search'],
-    ['web.search-day', 'spend'],
+    ['web.search-day', 'tool:web.fetch'],
   ]);
 });

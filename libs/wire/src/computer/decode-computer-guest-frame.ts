@@ -33,5 +33,19 @@ export function decodeComputerGuestFrame(bytes: Uint8Array): ComputerGuestFrame 
     return { kind: 'hop-content', text: value.text };
   }
 
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'kind' in value &&
+    value.kind === 'card_frames_picked' &&
+    'fill' in value &&
+    typeof value.fill === 'string' &&
+    'origins' in value &&
+    Array.isArray(value.origins) &&
+    value.origins.every((origin): origin is string => typeof origin === 'string')
+  ) {
+    return { kind: 'card_frames_picked', fill: value.fill, origins: value.origins };
+  }
+
   return computerReplySchema.parse(value);
 }

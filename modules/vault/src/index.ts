@@ -6,8 +6,6 @@ export type { ListedEntry } from './entry/read-entries';
 export { createVaultService } from './vault-service';
 export type { VaultService } from './vault-service';
 export type { VaultCredentials } from './entry/reveal-entry';
-export type { CardBudgetChange, VaultCardHooks } from './card/types';
-export { cardBudgetPrefix } from './card/constants';
 export type { VaultContext, VaultSettings, VaultTables } from './types';
 export { toVaultSettings } from './types';
 export { vaultEntriesProjection } from './store/vault-entries-projection';

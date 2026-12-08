@@ -9,7 +9,7 @@ export function pickRuleChange(before: Rule | null, after: Rule | null): RuleCha
 
   const change = mergeChanges(pickMatchChange(before, after), pickGrantChange(before, after));
 
-  return mergeChanges(change, pickLiftChange(before.lift, after.lift));
+  return mergeChanges(change, pickLiftChange(before, after));
 }
 
 function pickPresenceChange(before: Rule | null, after: Rule | null): RuleChange {
@@ -98,24 +98,17 @@ function collectGrantedTools(rule: Rule): readonly string[] {
     : [];
 }
 
-// An added lift, a higher cap per action and another budget widen. A removed lift and a lower cap
-// narrow.
-function pickLiftChange(before: Rule['lift'], after: Rule['lift']): RuleChange {
-  if (before === undefined && after === undefined) {
+// An allow rule that holds a lift matches nothing, so adding a lift narrows the rule, and removing
+// it turns a rule that allowed nothing into a plain allow, which widens. A lift that stays, whatever
+// its figures, changes nothing.
+function pickLiftChange(before: Rule, after: Rule): RuleChange {
+  if (after.outcome !== 'allow') {
     return 'unchanged';
   }
 
-  if (before === undefined) {
+  if (before.lift !== undefined && after.lift === undefined) {
     return 'widening';
   }
 
-  if (after === undefined) {
-    return 'narrowing';
-  }
-
-  if (before.budget !== after.budget || after.perAction > before.perAction) {
-    return 'widening';
-  }
-
-  return after.perAction < before.perAction ? 'narrowing' : 'unchanged';
+  return before.lift === undefined && after.lift !== undefined ? 'narrowing' : 'unchanged';
 }

@@ -16,7 +16,8 @@ open a release pull request.
    and write, and no webhook.
 2. Install it on the nixie repository only.
 3. Create the environment `release` in the repository settings, with a deployment rule that allows
-   only the `main` branch. The `release`, `release-images` and `publish` jobs run in it.
+   only the `main` branch. The `release`, `release-assets`, `release-images` and `publish` jobs run
+   in it.
 4. Store the App's client ID as a repository variable, and a private key as a secret of the
    `release` environment, so only a run on `main` can read the key. The client ID goes in a variable
    because a workflow cannot read it from a secret when it passes the value to the shared job:
@@ -48,10 +49,11 @@ the job skips the token step and runs release-please with the workflow's own tok
 
    Expect every job to pass, ending with `publish`. Expect the GitHub release to list the
    migrations, the config schema result and the image digests, and to hold the assets
-   `release.json`, `config.schema.json`, `definitions-manifest.schema.json` and
-   `model-gateway-linux-x64`. The first release, and any release that adds a sandbox image, stops at
-   `release-images` instead, as [Make a new sandbox image public](#make-a-new-sandbox-image-public)
-   says.
+   `release.json`, `config.schema.json`, `definitions-manifest.schema.json`,
+   `model-gateway-linux-x64` and `SHA256SUMS`. A release gets all its files or the main run goes
+   red, and the fix is to ship the next release. Do not upload files by hand. The first release, and
+   any release that adds a sandbox image, stops at `release-images` instead, as
+   [Make a new sandbox image public](#make-a-new-sandbox-image-public) says.
 
 ## Clear a failed config schema check
 

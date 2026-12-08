@@ -37,12 +37,12 @@ jobs:
     permissions:
       contents: read
       actions: read # reads past runs to find the base
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@224a6e0fc70d68bc0c9e1a95704fb4eb5ef101c8 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@ff97f3d4ea6d8a473085949a8851aef27ee0e9a8 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@224a6e0fc70d68bc0c9e1a95704fb4eb5ef101c8 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@ff97f3d4ea6d8a473085949a8851aef27ee0e9a8 # main
 
   # the unit tests that start a server, spawn a process, run Docker or drive a browser
   test-heavy:
@@ -557,15 +557,16 @@ jobs:
           WEB: ${{ env.REGISTRY }}/nixie-web@${{ steps.web.outputs.digest }}
         run: bun run --silent ci:images:rehearse-release-assets
 
-  # The model gateway binary, which a host runs outside a container and pins by its sha256. The
-  # release attaches this build after it checks the sha256, and never compiles it again.
+  # The model gateway binary, which a host runs outside a container and pins by its sha256, with the
+  # SHA256SUMS that lists it. `release-assets` attaches this build after it checks SHA256SUMS against
+  # the sha256 this job outputs, and never compiles it again.
   model-gateway:
     needs: [pick-tests, checks]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['model-gateway'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      sha256: ${{ steps.build.outputs.sha256 }}
+      sums-sha256: ${{ steps.build.outputs.sums-sha256 }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -584,11 +585,14 @@ jobs:
         id: build
         run: bun run --silent ci:release:build-model-gateway
 
-      - name: Upload the binary
+      # the artifact holds the binary and SHA256SUMS and nothing else, as release-assets requires
+      - name: Upload the binary and its SHA256SUMS
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: model-gateway
-          path: dist/model-gateway/model-gateway-linux-x64
+          name: model-gateway-${{ github.sha }}
+          path: |
+            dist/model-gateway/model-gateway-linux-x64
+            dist/model-gateway/SHA256SUMS
           if-no-files-found: error
 
   # Starts the Compose recipe. It checks that each image the recipe pins resolves, and that the
@@ -832,7 +836,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@224a6e0fc70d68bc0c9e1a95704fb4eb5ef101c8 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@ff97f3d4ea6d8a473085949a8851aef27ee0e9a8 # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       # below 1.0 a breaking change bumps the minor version, so no release waits to batch several
@@ -840,13 +844,36 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Tags the images that the images job of this run stored, by their digests, and attaches the
-  # release assets. It builds nothing: the tag names the release PR's merge commit, and the images
-  # and the model gateway binary are the ones the tested commit built. It runs only in the run that
-  # tagged the release, and a rerun of that run finishes a release that failed halfway. pack ran
-  # before release, so a packaging failure stopped the run before any tag.
+  # Attaches the model gateway binary that `model-gateway` built, with its SHA256SUMS, through the
+  # shared release-assets workflow, which checks both and attests the binary. It runs on every
+  # passed push, and fails when the newest release lacks its files.
+  release-assets:
+    needs: [release, model-gateway]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
+      needs.model-gateway.result == 'success' }}
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: zgeoff/tools/.github/workflows/release-assets.yml@ff97f3d4ea6d8a473085949a8851aef27ee0e9a8 # main
+    with:
+      artifact: model-gateway-${{ github.sha }}
+      sums-sha256: ${{ needs.model-gateway.outputs.sums-sha256 }}
+      tag-match: v[0-9]*.[0-9]*.[0-9]*
+
+  # Tags the images that the images job of this run stored, by their digests, and publishes
+  # release.json. It builds nothing: the tag names the release PR's merge commit, and the images are
+  # the ones the tested commit built. It runs only in the run that tagged the release, after
+  # `release-assets`, so release.json goes up after the model gateway binary. A rerun of that run
+  # finishes a release that failed halfway. pack ran before release, so a packaging failure stopped
+  # the run before any tag.
   release-images:
-    needs: [release, images, model-gateway]
+    needs: [release, images, release-assets]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && needs.release.outputs.releases_created ==
       'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
@@ -907,21 +934,8 @@ jobs:
       - name: Tag every image with the version
         run: bun run --silent ci:release:tag-images
 
-      - name: Download the model gateway binary
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: model-gateway
-          path: model-gateway
-
-      - name: Attach the model gateway binary
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BINARY: model-gateway/model-gateway-linux-x64
-          EXPECTED_SHA256: ${{ needs.model-gateway.outputs.sha256 }}
-        run: bun run --silent ci:release:publish-model-gateway
-
-      # last, so a reader that finds release.json finds every image under its version tag
+      # last, so a reader that finds release.json finds every image under its version tag and the
+      # model gateway binary that release-assets attached
       - name: Publish release.json, the config schema and the definitions schemas
         env:
           GH_TOKEN: ${{ github.token }}
@@ -948,7 +962,7 @@ jobs:
       contents: read
       # npm's trusted publishing takes the job's OIDC token
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@224a6e0fc70d68bc0c9e1a95704fb4eb5ef101c8 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@ff97f3d4ea6d8a473085949a8851aef27ee0e9a8 # main
     with:
       artifact: npm-tarballs
       packed: ${{ needs.pack.outputs.packed }}

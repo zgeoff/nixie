@@ -80,6 +80,7 @@ test.each([
       {
         frameIndex: 0,
         origin: row.frameOrigin,
+        parentFrameIndex: null,
         fields: [buildTestField({ type: 'password', ...row.overrides })],
       },
     ],

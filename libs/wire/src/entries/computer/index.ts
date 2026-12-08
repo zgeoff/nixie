@@ -31,9 +31,15 @@ export { decodeComputerGuestFrame } from '../../computer/decode-computer-guest-f
 export { decodeComputerRequest } from '../../computer/decode-computer-request';
 export type { ComputerHopRefuse } from '../../computer/encode-computer-message';
 export { encodeComputerMessage } from '../../computer/encode-computer-message';
-export type { ComputerContentHop, ComputerHopFrame } from '../../computer/computer-hop-frame';
 
 export type {
+  CardFramesPicked,
+  ComputerContentHop,
+  ComputerHopFrame,
+} from '../../computer/computer-hop-frame';
+
+export type {
+  AskCardFramesPicked,
   AskScan,
   AskScanText,
   ComputerGuestIO,

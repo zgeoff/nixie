@@ -56,6 +56,7 @@ import {
 import { threadSchema } from './thread-schema';
 import { vaultContract } from './vault-contract';
 import { viewContract } from './view-contract';
+import { walletContract } from './wallet-contract';
 
 const clientActionIDSchema = z.uuid();
 const sessionScopeSchema = z.enum(['full', 'device']);
@@ -328,6 +329,7 @@ export const contract = {
   notebook: notebookContract,
   connections: connectionsContract,
   vault: vaultContract,
+  wallet: walletContract,
   mcp: mcpContract,
   images: imagesContract,
   calls: callsContract,

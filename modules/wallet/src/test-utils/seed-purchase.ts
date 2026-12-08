@@ -1,5 +1,6 @@
 import { writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
+import type { AllowedBy } from '../record/allowed-by-schema';
 import { purchaseRecordedCodec } from '../record/purchase-recorded-codec';
 import type { WalletContext } from '../types';
 
@@ -7,20 +8,22 @@ export interface SeededPurchase {
   readonly purchase: string;
   readonly item: string;
   readonly repeats: 'monthly' | 'yearly' | null;
-  readonly approval: string;
+  readonly allowedBy: AllowedBy;
+  readonly status: 'paid' | 'unconfirmed';
 
   // the fingerprint of the card that paid
   readonly card: string;
 
-  // USD micros
-  readonly chargedMicros: number;
+  // USD micros, or null when no exchange rate was known
+  readonly chargedMicros: number | null;
 }
 
 const defaults = {
   purchase: 'pq3z8w1n5v',
   item: 'one font licence',
   repeats: null,
-  approval: 'lift',
+  allowedBy: { kind: 'rule', rule: 'allow-spending', revision: 1 },
+  status: 'paid',
   card: 'fingerprint-of-a-card',
   chargedMicros: 8_980_000,
 } as const satisfies SeededPurchase;
@@ -47,7 +50,8 @@ export async function seedPurchase(
         chargedMicros: fields.chargedMicros,
         rate: '1.09 on 2026-12-04',
         merchant: 'fonts.example.com',
-        approval: fields.approval,
+        status: fields.status,
+        allowedBy: fields.allowedBy,
         card: fields.card,
         repeats: fields.repeats,
       }),

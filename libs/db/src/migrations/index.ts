@@ -120,6 +120,7 @@ import { walletTablesMigration } from './0118-wallet-tables-migration';
 import { vaultLockMigration } from './0119-vault-lock-migration';
 import { callDoNotDisturbMigration } from './0120-call-do-not-disturb-migration';
 import { callRangSequenceMigration } from './0121-call-rang-sequence-migration';
+import { walletInsideLimitsMigration } from './0122-wallet-inside-limits-migration';
 
 // Every migration file in number order. A new migration file adds its import and its line here.
 export const migrationFiles: readonly MigrationFile[] = [
@@ -294,5 +295,9 @@ export const migrationFiles: readonly MigrationFile[] = [
   {
     fileName: '0121-call-rang-sequence-migration.ts',
     module: { callRangSequenceMigration },
+  },
+  {
+    fileName: '0122-wallet-inside-limits-migration.ts',
+    module: { walletInsideLimitsMigration },
   },
 ];

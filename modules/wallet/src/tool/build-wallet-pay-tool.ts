@@ -46,36 +46,33 @@ const inputSchema = z.strictObject({
 });
 
 // wallet.pay: fills one of the vault's cards into the checkout that a tab shows, and submits it. The
-// call is queued: it waits for review unless a rule's lift covers it and the page agrees with the
-// amount the model declared.
+// call is queued: it runs when a rule allows it, and asks {{ owner.name }} when none does.
 export function buildWalletPayTool(options: PayToolOptions): ToolDefinition {
   return defineTool({
     name: walletToolNames.pay,
     description:
       'Pays for what an open tab shows with one of your cards. You never see the card: nixie ' +
       'types its number, expiry and code into the checkout’s card fields and presses the submit ' +
-      'control in one step, only while the total on the page is the one {{ owner.name }} ' +
-      'approved. Use it on a checkout page, after you read the page in snapshot mode for its ' +
-      'total and its submit control. Declare the amount you expect to pay as a decimal in the ' +
-      'page’s own currency, and what you buy in item. A subscription sets repeats. status paid ' +
-      'means the page holds no card field and no bank check after the submit. When the submit ' +
-      'went out and nixie cannot tell whether the payment passed, because a bank check stayed ' +
-      'open or the page still asks for a card, the call ends as an unknown outcome instead: ' +
-      'tell {{ owner.name }} to check the bank’s app and answer it, and never pay again. The card’s number never shows to you, and a field in a frame that ' +
-      'the card does not allow gets nothing. Refused: ' +
-      'WHICH_CARD when the vault holds several cards and you name none, NO_RATE when nixie has ' +
-      'no exchange rate for the currency, NO_CARD_FIELD when the page holds no card field it may ' +
-      'fill, and TOTAL_CHANGED when the total moved after the approval, with nothing submitted. ' +
-      'wallet.read lists your cards, and wallet.cancel marks a subscription cancelled once you ' +
-      'cancelled it on the site.',
+      'control in one step, only while the total on the page is the one you declared. Use it on ' +
+      'a checkout page, after you read the page in snapshot mode for its total and its submit ' +
+      'control. Declare the amount you expect to pay as a decimal in the page’s own currency, ' +
+      'and what you buy in item. A subscription sets repeats. status paid means the page holds ' +
+      'no card field and no bank check after the submit. When the submit may have gone out and ' +
+      'nixie cannot tell whether the payment passed, status is unconfirmed: tell ' +
+      '{{ owner.name }} to check the bank’s app, and never pay again for it. Refused: ' +
+      'WHICH_CARD when the vault holds several cards and you name none, TOTAL_MISMATCH when the ' +
+      'page shows another total than you declared, NO_CARD_FIELD when the page holds no card ' +
+      'field it may fill, and TOTAL_CHANGED when the total moved before the submit, with nothing ' +
+      'submitted. wallet.read lists your cards, and wallet.cancel marks a subscription ' +
+      'cancelled once you cancelled it on the site.',
     input: inputSchema,
     output: z.strictObject({
-      status: z.enum(['paid']).exactOptional(),
+      status: z.enum(['paid', 'unconfirmed']).exactOptional(),
       purchase: z.string().exactOptional(),
       merchant: z.string().exactOptional(),
       pageTotal: z.string().exactOptional(),
       charged: z.string().exactOptional(),
-      cardCharge: z.string().exactOptional(),
+      note: z.string().exactOptional(),
       tab: z.string().exactOptional(),
       url: z.string().exactOptional(),
       text: z.string().exactOptional(),

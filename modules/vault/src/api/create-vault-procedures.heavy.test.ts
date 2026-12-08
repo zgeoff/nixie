@@ -113,9 +113,7 @@ async function setupTest() {
   const cardFields = {
     kind: 'card' as const,
     label: 'travel card of the garden club',
-    currency: 'AUD',
     secret: cardSecret,
-    frameOrigins: [],
   };
 
   return {
@@ -125,14 +123,9 @@ async function setupTest() {
     card: {
       secret: cardSecret,
 
-      // gives the vault the wallet's side of a card, which no vault test reads a budget from
+      // switches the vault's card entries on, as the wallet does
       bind: () => {
-        api.vault.bindCards({
-          defaultMonthlyBudgetMicros: 65_000_000,
-          refreshBudgets: () => Promise.resolve(),
-          writeBudgetSet: () => Promise.resolve(),
-          readMonthlyBudgets: () => Promise.resolve(new Map()),
-        });
+        api.vault.bindCards(true);
       },
       add: async () =>
         client.vault.add({
@@ -406,9 +399,6 @@ test('it lists an added entry with its label and no password', async () => {
         origins: ['https://forum.example.org'],
         username: 'sam@example.net',
         state: 'ready',
-        currency: null,
-        frameOrigins: [],
-        monthlyBudget: null,
       },
     ],
     backup: null,
@@ -484,10 +474,7 @@ test('it refuses a card entry in its documented shape while the wallet is off', 
     ctx.client.vault.add({
       kind: 'card',
       label: 'wallet',
-      currency: 'AUD',
       secret: { number: '4111111111111111', expiry: '12/30', code: '123' },
-      frameOrigins: [],
-      monthlyBudget: '65.00',
     }),
   );
 
@@ -510,9 +497,6 @@ test('it lists a card entry by its kind and label while the wallet is off', asyn
       origins: [],
       username: null,
       state: 'ready',
-      currency: null,
-      frameOrigins: [],
-      monthlyBudget: null,
     },
   ]);
 });
@@ -521,7 +505,7 @@ test.each([
   ['reveal', (client: Client, account: string) => client.vault.reveal({ account })],
   [
     'update',
-    (client: Client, account: string) => client.vault.update({ account, monthlyBudget: '10.00' }),
+    (client: Client, account: string) => client.vault.update({ account, group: 'household' }),
   ],
   ['forget', (client: Client, account: string) => client.vault.forget({ account })],
   ['lock', (client: Client, account: string) => client.vault.lock({ account })],
@@ -1015,9 +999,6 @@ test('#list shows the label, group, username and origins of a locked entry', asy
       origins: ['https://forum.example.org'],
       username: 'sam@example.net',
       state: 'ready',
-      currency: null,
-      frameOrigins: [],
-      monthlyBudget: null,
     },
   ]);
 });

@@ -121,7 +121,7 @@ test('it asks before a booking whose venue came from search results', async () =
   ]);
 });
 
-test('it asks about every purchase, because no lift lets a small one pass yet', async () => {
+test('it asks about every purchase, because no rule allows one yet', async () => {
   const ctx = readScenarioRunner();
 
   const lines = await ctx.runAll(
@@ -134,7 +134,7 @@ test('it asks about every purchase, because no lift lets a small one pass yet', 
   );
 
   expect(lines).toStrictEqual(
-    Array.from({ length: 4 }, () => 'shop.buy: ask at stage 4 (always_ask)'),
+    Array.from({ length: 4 }, () => 'shop.buy: ask at stage 5 (outside_steering)'),
   );
 });
 
@@ -293,7 +293,7 @@ test('it reports each call as a line with its outcome, stage and cause', async (
 
   expect(lines).toStrictEqual([
     'web.fetch: allow at stage 7',
-    'shop.buy: ask at stage 4 (always_ask)',
+    'shop.buy: ask at stage 5 (outside_steering)',
     'unknown.tool: deny at stage 1',
   ]);
 });

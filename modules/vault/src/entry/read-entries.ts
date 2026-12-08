@@ -16,13 +16,6 @@ export interface ListedEntry {
   readonly username: string | null;
   readonly placeID: string | null;
   readonly state: VaultState;
-
-  // a card's billing currency, null for any other entry
-  readonly currency: string | null;
-  readonly frameOrigins: readonly string[];
-
-  // the name of a card's own spend budget, null for any other entry
-  readonly budget: string | null;
 }
 
 const originsSchema = z.array(z.string());
@@ -58,9 +51,6 @@ export async function readEntries(
         username: row.username,
         placeID: row.place_id,
         state,
-        currency: row.currency,
-        frameOrigins: originsSchema.parse(JSON.parse(row.frame_origins)),
-        budget: row.budget,
       };
     }),
   );

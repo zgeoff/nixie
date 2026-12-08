@@ -78,6 +78,10 @@ export interface ComputerCall {
   // scans the headers and body of a request a guest is about to send
   readonly scanText: ComputerScan;
 
+  // Answers a card fill's tell of the frames that hold its picked fields, before the guest types.
+  // A refusal cancels the fill. A call without it refuses every such tell.
+  readonly probePickedFrames?: (origins: readonly string[]) => Promise<ScanVerdict>;
+
   // the longest the guest may take after its turn starts
   readonly timeoutMs: number;
 }

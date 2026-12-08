@@ -5,7 +5,6 @@ import type { Transaction } from 'kysely';
 import type { ActionsTables, OutcomeReason, UnknownChoice } from '../types';
 import { actionSettlers } from './action-settlers';
 import type { ApprovedActionContext } from './create-approved-action';
-import { creditFailedActions } from './credit-failed-actions';
 
 export interface UnknownAnswer {
   readonly actionID: string;
@@ -66,11 +65,6 @@ export async function writeUnknownAnswer(
   ];
 
   await writeRecordsInTransaction(tx, context.log, records);
-
-  // a drop fails the action but keeps what its lift charged, because the purchase may have gone through
-  if (answer.choice !== 'drop') {
-    await creditFailedActions(tx, context.budgets, records);
-  }
 
   if (answer.choice === 'happened' || answer.choice === 'drop') {
     for (const settler of actionSettlers.list()) {

@@ -1,4 +1,3 @@
-import type { ProposalConfig } from '@heynixie/proposals';
 import { readOpenProposals } from '@heynixie/proposals';
 import { buildStepRunID } from '@heynixie/tasks/runner';
 import type { RunStep, TaskClaim, TasksContext } from '@heynixie/tasks/task';
@@ -17,9 +16,6 @@ export interface ActionQueueBridge {
 
 export interface ActionQueueOptions {
   readonly ownerName: string;
-
-  // the lapse of each family, as the server config sets it; the defaults apply when absent
-  readonly proposalConfig?: ProposalConfig | undefined;
 }
 
 export function buildActionQueue(
@@ -43,38 +39,22 @@ export function buildActionQueue(
           );
         }
 
-        const queued = await createAllowedAction(
-          context,
-          {
-            step,
-            tool: action.call.tool,
-            actionHash: action.actionHash,
-            arguments: action.call.input,
-            decision: action.decision,
-            callSequence: action.callSequence,
-            deadlineAt: action.deadlineAt,
-            effects: action.effects,
-            destinations: action.destinations ?? [],
-            content: action.content ?? [],
-            ...(action.expectURL === undefined ? {} : { expectURL: action.expectURL }),
-            ...(action.expectWindow === undefined ? {} : { expectWindow: action.expectWindow }),
-          },
-          options?.proposalConfig,
-        );
+        const queued = await createAllowedAction(context, {
+          step,
+          tool: action.call.tool,
+          actionHash: action.actionHash,
+          arguments: action.call.input,
+          decision: action.decision,
+          callSequence: action.callSequence,
+          deadlineAt: action.deadlineAt,
+          effects: action.effects,
+          destinations: action.destinations ?? [],
+          content: action.content ?? [],
+          ...(action.expectURL === undefined ? {} : { expectURL: action.expectURL }),
+          ...(action.expectWindow === undefined ? {} : { expectWindow: action.expectWindow }),
+        });
 
-        if ('declinedBy' in queued) {
-          return { status: 'declined', shortID: queued.declinedBy };
-        }
-
-        return 'shortID' in queued
-          ? {
-              status: 'asked',
-              shortID: queued.shortID,
-              ...(queued.budgetReached === undefined
-                ? {}
-                : { budgetReached: queued.budgetReached }),
-            }
-          : { status: 'queued', actionID: queued.actionID };
+        return { status: 'queued', actionID: queued.actionID };
       },
       readOpenRepeat: (query) =>
         readOpenRepeat(context.log.writer.db, {

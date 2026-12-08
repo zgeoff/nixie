@@ -39,7 +39,6 @@ export function toStoredDecision(detail: DecisionDetail, call: PolicyCall): Deci
           },
         }),
     ...(detail.fault === undefined ? {} : { fault: detail.fault }),
-    ...(detail.lift === undefined ? {} : { lift: { ...detail.lift } }),
     inputs: {
       toolList: [...call.toolList],
       context: call.context,
@@ -51,8 +50,6 @@ export function toStoredDecision(detail: DecisionDetail, call: PolicyCall): Deci
       sources: [...call.sources],
       ...(call.entryGroup === undefined ? {} : { entryGroup: call.entryGroup }),
       ...(call.alwaysAsk === true ? { alwaysAsk: true } : {}),
-      ...(call.canLift === false ? { canLift: false } : {}),
-      ...(call.liftBudget === undefined ? {} : { liftBudget: call.liftBudget }),
       turnMessageSequence: call.turnMessageSequence,
       onBehalfOf: [...call.onBehalfOf],
       ...(call.effects === undefined ? {} : { effects: [...call.effects] }),

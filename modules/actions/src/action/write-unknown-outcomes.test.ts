@@ -235,6 +235,8 @@ test('it fails an action whose attempt a settler says never reached its provider
 
   actionSettlers.add('test', {
     probeNotReached: () => Promise.resolve(true),
+    probeUnconfirmed: () => Promise.resolve(false),
+    writeUnconfirmed: () => Promise.resolve(),
     probeRetryRefused: () => Promise.resolve(false),
     writeAnswered: () => Promise.resolve(),
   });
@@ -254,4 +256,49 @@ test('it fails an action whose attempt a settler says never reached its provider
     .executeTakeFirstOrThrow();
 
   expect(after).toStrictEqual({ status: 'failed', reason: 'attempt_without_result' });
+});
+
+test('it settles an action as done and tells the settler, when the settler confirms it with no question', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  const written: string[] = [];
+
+  await queueTestAction(ctx.context, {
+    step,
+    tool: 'test.send',
+    actionHash: 'sha256:send-1',
+    arguments: { to: 'team' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  await runStalledAttempt(ctx);
+
+  actionSettlers.add('test', {
+    probeNotReached: () => Promise.resolve(false),
+    probeUnconfirmed: () => Promise.resolve(true),
+    writeUnconfirmed: (_tx, _log, attempt) => {
+      written.push(attempt.tool);
+
+      return Promise.resolve();
+    },
+    probeRetryRefused: () => Promise.resolve(false),
+    writeAnswered: () => Promise.resolve(),
+  });
+
+  onTestFinished(() => {
+    actionSettlers.clear();
+  });
+
+  const next = await startNextTestWriter(ctx);
+
+  await writeUnknownOutcomes(next.context);
+
+  const after = await next.writer.db
+    .$extendTables<ActionsTables>()
+    .selectFrom('actions')
+    .select(['status', 'reason'])
+    .executeTakeFirstOrThrow();
+
+  expect([after, written]).toStrictEqual([{ status: 'done', reason: null }, ['test.send']]);
 });

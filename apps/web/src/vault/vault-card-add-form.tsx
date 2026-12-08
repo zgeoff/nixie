@@ -11,7 +11,8 @@ import { readCardFields } from './read-card-fields';
 const form = css({ display: 'flex', flexDirection: 'column', gap: '2', maxWidth: 'md' });
 
 // Adds a payment card. The number, the expiry and the code go to the server once and never come
-// back through a list: the page shows the card's label, currency and monthly budget.
+// back through a list: the page shows the card's label. Your bank's limit on the card caps what
+// nixie spends with it.
 export function VaultCardAddForm(): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
@@ -53,10 +54,6 @@ export function VaultCardAddForm(): ReactNode {
         <input autoComplete="off" name="label" required />
       </label>
       <label>
-        Billing currency, such as AUD
-        <input autoComplete="off" name="currency" />
-      </label>
-      <label>
         Card number
         <input autoComplete="off" inputMode="numeric" name="number" required type="password" />
       </label>
@@ -69,10 +66,6 @@ export function VaultCardAddForm(): ReactNode {
         <input autoComplete="off" name="code" required type="password" />
       </label>
       <label>
-        Payment frames the card may fill, one https origin on each line
-        <textarea name="frameOrigins" />
-      </label>
-      <label>
         Card group
         <select name="group">
           <option value="">The default group</option>
@@ -83,10 +76,10 @@ export function VaultCardAddForm(): ReactNode {
           ))}
         </select>
       </label>
-      <label>
-        Monthly budget in US dollars, 65.00 when left empty
-        <input autoComplete="off" inputMode="decimal" name="monthlyBudget" />
-      </label>
+      <p>
+        Set a spending limit on the card at your bank. nixie pays with the card whenever your rules
+        allow it.
+      </p>
       <button disabled={!isHydrated || add.isPending} type="submit">
         Add card
       </button>

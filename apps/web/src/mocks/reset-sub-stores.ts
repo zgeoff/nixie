@@ -5,6 +5,7 @@ import { pauseStore } from './pause-store';
 import { pushStore } from './push-store';
 import { spendStore } from './spend-store';
 import { vaultStore } from './vault-store';
+import { walletStore } from './wallet-store';
 
 // Resets each store that keeps its own state, beside the collections of the main store.
 export function resetSubStores(): void {
@@ -14,5 +15,6 @@ export function resetSubStores(): void {
   spendStore.reset();
   adminStore.reset();
   vaultStore.reset();
+  walletStore.reset();
   mockViewStore.reset();
 }

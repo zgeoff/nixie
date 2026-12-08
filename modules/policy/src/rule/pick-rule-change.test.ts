@@ -326,7 +326,7 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
       tools: ['shop.order'],
       lift: { perAction: 20, budget: 'shopping-month' },
     },
-    'widening',
+    'narrowing',
   ],
   [
     'a higher cap per action in a lift',
@@ -342,7 +342,7 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
       tools: ['shop.order'],
       lift: { perAction: 30, budget: 'shopping-month' },
     },
-    'widening',
+    'unchanged',
   ],
   [
     'another budget in a lift',
@@ -358,7 +358,7 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
       tools: ['shop.order'],
       lift: { perAction: 20, budget: 'shopping-week' },
     },
-    'widening',
+    'unchanged',
   ],
   [
     'a removed lift',
@@ -369,7 +369,7 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
       lift: { perAction: 20, budget: 'shopping-month' },
     },
     { id: 'allow-groceries', outcome: 'allow', tools: ['shop.order'] },
-    'narrowing',
+    'widening',
   ],
   [
     'a lower cap per action in a lift',
@@ -385,7 +385,7 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
       tools: ['shop.order'],
       lift: { perAction: 10, budget: 'shopping-month' },
     },
-    'narrowing',
+    'unchanged',
   ],
   [
     'a lower cap per action beside a wider pattern',

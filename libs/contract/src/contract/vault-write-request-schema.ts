@@ -31,30 +31,28 @@ const vaultPasswordAddSchema = z.object({
   isAssistantOwned: z.boolean(),
 });
 
-// An ISO 4217 code in capitals, such as AUD, which the runtime knows
-const currencySchema = z
-  .string()
-  .regex(/^[A-Z]{3}$/u)
-  .refine(
-    (code) => Intl.supportedValuesOf('currency').includes(code),
-    'a currency is an ISO 4217 code, such as AUD',
-  );
+// The fields that a card once took and no longer takes. The bank's limit on the card replaced its
+// budget, its currency and its payment frames, and a request that still sends one is refused, so a
+// client that expects a budget never adds a card with none.
+const removedCardFields = ['currency', 'frameOrigins', 'monthlyBudget'];
+
+const removedCardFieldMessage =
+  'a card takes no currency, payment frames or monthly budget; the bank’s limit on the card caps the spending';
 
 // A card has no origins, no username and no password, as the card entries of the vault say. The vault
 // refuses it while nixie has no wallet.
-const vaultCardAddSchema = z.object({
-  kind: z.literal('card'),
-  label: labelSchema,
-  currency: currencySchema.nullable().optional(),
-  secret: z.object({
-    number: z.string().min(1).max(64),
-    expiry: z.string().min(1).max(16),
-    code: z.string().min(1).max(16),
-  }),
-  frameOrigins: z.array(originSchema).max(20).optional(),
-  group: groupFieldSchema,
-  monthlyBudget: z.string().min(1).max(32).optional(),
-});
+const vaultCardAddSchema = z
+  .looseObject({
+    kind: z.literal('card'),
+    label: labelSchema,
+    secret: z.object({
+      number: z.string().min(1).max(64),
+      expiry: z.string().min(1).max(16),
+      code: z.string().min(1).max(16),
+    }),
+    group: groupFieldSchema,
+  })
+  .refine((fields) => !hasRemovedCardField(fields), { message: removedCardFieldMessage });
 
 // The fields of vault.add, which the passkey check binds to as well
 export const vaultAddFieldsSchema = z.discriminatedUnion('kind', [
@@ -67,17 +65,10 @@ export const vaultUpdateFieldsSchema = z
     account: accountSchema,
     group: vaultGroupNameSchema.optional(),
     secret: z.object({ password: passwordSchema }).optional(),
-
-    // a card's new monthly limit in dollars, such as 65.00
-    monthlyBudget: z.string().min(1).max(32).optional(),
   })
-  .refine(
-    (fields) =>
-      fields.group !== undefined ||
-      fields.secret !== undefined ||
-      fields.monthlyBudget !== undefined,
-    { message: 'an update changes the group, the secret, the monthly budget or several' },
-  );
+  .refine((fields) => fields.group !== undefined || fields.secret !== undefined, {
+    message: 'an update changes the group, the secret or both',
+  });
 
 // What a passkey tap binds to. The client sends the request it is about to make, and the server
 // binds the tap to a digest of it in which each secret field is replaced by a keyed hash.
@@ -102,4 +93,8 @@ function isHTTPSOrigin(value: string): boolean {
   const url = new URL(value);
 
   return url.protocol === 'https:' && url.origin === value;
+}
+
+function hasRemovedCardField(fields: Readonly<Record<string, unknown>>): boolean {
+  return removedCardFields.some((field) => field in fields);
 }

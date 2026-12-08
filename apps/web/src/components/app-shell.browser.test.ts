@@ -447,3 +447,41 @@ test.each([
     { timeout: 10_000 },
   );
 });
+
+test('it keeps the Menu button on screen at desktop width, with every link in its drawer', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setViewport(1280, 800);
+  await ctx.signIn();
+
+  await waitFor(
+    async () => {
+      const drawer = await ctx.readDrawer();
+
+      expect(drawer.isMenuButtonVisible).toBe(true);
+      expect(drawer.isMenuButtonEnabled).toBe(true);
+    },
+    { timeout: 10_000 },
+  );
+
+  await ctx.view.click('button[aria-haspopup="dialog"]');
+
+  await waitFor(
+    async () => {
+      const drawer = await ctx.readDrawer();
+
+      expect(drawer.isOpen).toBe(true);
+    },
+    { timeout: 10_000 },
+  );
+
+  const hrefs = await runInPage(
+    ctx.view,
+    () => [...document.querySelectorAll('dialog nav a')].map((link) => link.getAttribute('href')),
+    undefined,
+    z.array(z.string().nullable()),
+  );
+
+  expect(hrefs).toContain('/passkeys');
+  expect(hrefs).toContain('/settings/mcp');
+});

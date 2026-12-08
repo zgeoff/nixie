@@ -2,17 +2,17 @@ import { expect, test } from 'bun:test';
 import { createAllowedAction } from '@heynixie/actions';
 import {
   buildActionSeeder,
-  buildMockLiftedCall,
+  buildMockPurchaseCall,
   createTestStep,
   seedApprovedProposal,
+  seedAskedAction,
   seedInterruptedStep,
-  startTestBudgetedActions,
+  startTestActions,
 } from '@heynixie/actions/test-utils';
-import invariant from 'tiny-invariant';
 import { readTurnTaskState } from './read-turn-task-state';
 
 async function setupTest() {
-  const actions = await startTestBudgetedActions();
+  const actions = await startTestActions();
   const step = await createTestStep(actions.context);
 
   const taskID = step.lease.workID;
@@ -20,19 +20,10 @@ async function setupTest() {
   const seeded = async () => {
     const seed = buildActionSeeder(actions);
 
-    await createAllowedAction(actions.context, buildMockLiftedCall(step, 6_000_000));
+    await createAllowedAction(actions.context, buildMockPurchaseCall(step, 6_000_000));
 
-    const pending = await createAllowedAction(
-      actions.context,
-      buildMockLiftedCall(step, 7_000_000),
-    );
-
-    const approved = await createAllowedAction(
-      actions.context,
-      buildMockLiftedCall(step, 8_000_000),
-    );
-
-    invariant('shortID' in pending && 'shortID' in approved);
+    const pending = await seedAskedAction(actions.context, buildMockPurchaseCall(step, 7_000_000));
+    const approved = await seedAskedAction(actions.context, buildMockPurchaseCall(step, 8_000_000));
 
     await seedApprovedProposal(actions.context, approved.shortID);
 

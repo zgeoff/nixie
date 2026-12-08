@@ -19,12 +19,7 @@ export async function inspectTab(tab: Tab, look: InspectRequest): Promise<Comput
 
   const picked =
     look.kind === 'card'
-      ? pickCardRoles({
-          url,
-          topOrigin: toOrigin(url),
-          frameOrigins: look.frameOrigins,
-          frames,
-        })
+      ? pickCardRoles({ url, topOrigin: toOrigin(url), frames })
       : pickFieldRoles({ url, topOrigin: toOrigin(url), frames, roles: fillRoles, submit: null });
 
   const isShot = look.kind !== 'card' && !(await probeCardHeld(tab));

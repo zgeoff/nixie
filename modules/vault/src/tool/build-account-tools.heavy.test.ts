@@ -258,7 +258,6 @@ test('it fills the username and the password and returns signed_in with the page
           { role: 'username', value: 'nix@example.net' },
           { role: 'password', value: ctx.password },
         ],
-        frameOrigins: [],
         submit: { element: 'E3', expectTotal: null },
       },
     ],
@@ -513,7 +512,6 @@ test('it keeps what the call expects of the page when the computer is busy, so t
       expectOrigin: 'https://library.example.org',
       expectURL: 'https://library.example.org/login',
       fields: [{ role: 'password', value: 'unrelated' }],
-      frameOrigins: [],
       submit: { element: 'E1', expectTotal: null },
     },
     timeoutMs: 10_000,
@@ -837,7 +835,6 @@ test('it asks the guest for a card look when the inspect names the kind card', a
     op: 'inspect',
     tab: 'g1',
     kind: 'card',
-    frameOrigins: [],
     isDump: false,
   });
 });

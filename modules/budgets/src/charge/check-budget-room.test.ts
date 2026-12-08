@@ -1,6 +1,5 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log/records';
-import { featureBudgets } from '@heynixie/policy/budget';
 import { readBudgetLedger } from '../read/read-budget-ledger';
 import { startTestBudgets } from '../test-utils';
 import { checkBudgetRoom } from './check-budget-room';
@@ -50,39 +49,4 @@ test('it names a budget that no one defines', async () => {
   );
 
   expect(found).toStrictEqual({ error: 'budget_unknown', budgetID: 'nothing-day' });
-});
-
-test('it reads the limit of a feature budget as the feature holds it now, not as its list held it last', async () => {
-  const ctx = await startTestBudgets();
-
-  const state = { limitMicros: 65_000_000 };
-
-  const stale = [
-    { id: 'shelf-1', counts: 'spend' as const, limitMicros: 65_000_000, period: 'month' as const },
-  ];
-
-  featureBudgets.add('shelf', {
-    list: () => stale,
-    read: () =>
-      Promise.resolve([
-        {
-          id: 'shelf-1',
-          counts: 'spend' as const,
-          limitMicros: state.limitMicros,
-          period: 'month' as const,
-        },
-      ]),
-  });
-
-  onTestFinished(() => {
-    featureBudgets.clear();
-  });
-
-  state.limitMicros = 10_000_000;
-
-  const found = await withWriteTransaction(ctx.writer, (tx) =>
-    checkBudgetRoom(tx, ctx.context, { budgetIDs: ['shelf-1'], amountMicros: 20_000_000 }),
-  );
-
-  expect(found).toMatchObject({ error: 'budget_reached', budgetID: 'shelf-1' });
 });

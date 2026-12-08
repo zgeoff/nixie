@@ -1,6 +1,4 @@
 import type { z } from 'zod';
-import { featureBudgets } from '../budget/feature-budgets';
-import type { BudgetDefinition } from '../budget/parse-budget-files';
 import { checkCondition } from '../condition/check-condition';
 import type { ConditionSource } from '../condition/types';
 import type { RuleForm } from '../types';
@@ -35,18 +33,14 @@ export type ParsedRuleFiles =
     }
   | { readonly status: 'refused'; readonly problems: readonly RuleFileProblem[] };
 
-// A lift names a budget of the definitions that counts spend, so the caller passes those budgets.
-export function parseRuleFiles(
-  files: ReadonlyMap<string, string>,
-  budgets: ReadonlyMap<string, BudgetDefinition> = new Map(),
-): ParsedRuleFiles {
+export function parseRuleFiles(files: ReadonlyMap<string, string>): ParsedRuleFiles {
   const problems: RuleFileProblem[] = [];
   const warnings: RuleFileWarning[] = [];
 
   const byID = new Map<string, RuleFileEntry>();
 
   for (const [path, text] of [...files].toSorted(([left], [right]) => (left < right ? -1 : 1))) {
-    const parsed = parseRuleFile(path, text, budgets);
+    const parsed = parseRuleFile(path, text);
 
     if (parsed.status === 'refused') {
       problems.push(...parsed.problems);
@@ -80,11 +74,7 @@ export function parseRuleFiles(
       };
 }
 
-function parseRuleFile(
-  path: string,
-  text: string,
-  budgets: ReadonlyMap<string, BudgetDefinition>,
-): ParsedRuleFiles {
+function parseRuleFile(path: string, text: string): ParsedRuleFiles {
   const yaml = parseYAML(text);
 
   if (yaml instanceof Error) {
@@ -105,30 +95,19 @@ function parseRuleFile(
     };
   }
 
-  const liftProblems = Object.entries(result.data).flatMap(([id, body]) =>
-    collectLiftProblems(path, id, body.lift, budgets),
-  );
-
   const conditionProblems = Object.entries(result.data).flatMap(([id, body]) =>
     collectConditionProblems(path, id, body),
   );
 
-  if (liftProblems.length > 0 || conditionProblems.length > 0) {
-    return { status: 'refused', problems: [...liftProblems, ...conditionProblems] };
+  if (conditionProblems.length > 0) {
+    return { status: 'refused', problems: conditionProblems };
   }
 
   return {
     status: 'parsed',
     rules: Object.entries(result.data)
       .filter(([id]) => !stripped.skippedIDs.has(id))
-      .map(([id, body]) => {
-        const { lift, ...rest } = body;
-
-        return {
-          path,
-          rule: toRuleForm({ id, ...(isFeatureBudgetGone(lift, budgets) ? rest : body) }),
-        };
-      }),
+      .map(([id, body]) => ({ path, rule: toRuleForm({ id, ...body }) })),
     warnings: stripped.warnings,
   };
 }
@@ -195,52 +174,6 @@ function formatIssue(issue: z.core.$ZodIssue): string {
   const at = issue.path.map(String).join('.');
 
   return at.length === 0 ? issue.message : `${at}: ${issue.message}`;
-}
-
-function collectLiftProblems(
-  path: string,
-  ruleID: string,
-  lift: { readonly budget: string } | undefined,
-  budgets: ReadonlyMap<string, BudgetDefinition>,
-): RuleFileProblem[] {
-  if (lift === undefined) {
-    return [];
-  }
-
-  const budget = budgets.get(lift.budget);
-
-  if (isFeatureBudgetGone(lift, budgets)) {
-    return [];
-  }
-
-  if (budget === undefined) {
-    return [
-      { path, reason: `${ruleID}.lift.budget: the definitions have no budget ${lift.budget}` },
-    ];
-  }
-
-  return budget.counts === 'spend'
-    ? []
-    : [
-        {
-          path,
-          reason: `${ruleID}.lift.budget: the budget ${lift.budget} counts ${budget.counts}, and a lift needs a budget that counts spend`,
-        },
-      ];
-}
-
-// A lift of a budget that a feature keeps for its items, when the feature lists none of that name
-// now, such as the budget of an item the user forgot. The rule keeps no lift, so a spend that it
-// covers asks.
-function isFeatureBudgetGone(
-  lift: { readonly budget: string } | undefined,
-  budgets: ReadonlyMap<string, BudgetDefinition>,
-): boolean {
-  return (
-    lift !== undefined &&
-    !budgets.has(lift.budget) &&
-    featureBudgets.listReservedPrefixes().some((prefix) => lift.budget.startsWith(prefix))
-  );
 }
 
 // A fault of a condition is a problem of the rule's file, with the fault code and its detail.

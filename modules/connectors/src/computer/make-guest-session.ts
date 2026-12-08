@@ -1,7 +1,12 @@
 import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import type { ExecStream } from '@heynixie/sandbox';
-import type { ComputerHopFrame, ComputerReply, VNCFrame } from '@heynixie/wire/computer';
+import type {
+  CardFramesPicked,
+  ComputerContentHop,
+  ComputerReply,
+  VNCFrame,
+} from '@heynixie/wire/computer';
 import {
   decodeComputerGuestFrame,
   decodeVNCFrame,
@@ -9,6 +14,7 @@ import {
   encodeVNCFrame,
   vncChunkLimitBytes,
 } from '@heynixie/wire/computer';
+import type { FetchHop } from '@heynixie/wire/fetch';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
 import { buildStderrTail } from './build-stderr-tail';
@@ -120,7 +126,9 @@ async function pumpFrames(
 
       const frame = decoded.frame;
 
-      if (frame.kind === 'hop' || frame.kind === 'hop-content') {
+      if (frame.kind === 'card_frames_picked') {
+        await answerFramesPicked(options, active.current, frame);
+      } else if (frame.kind === 'hop' || frame.kind === 'hop-content') {
         await answerHop(options, active.current, frame);
       } else {
         const running = active.current;
@@ -193,10 +201,48 @@ function routeStreamFrame(streams: Map<string, VNCStreamListener>, frame: VNCFra
   }
 }
 
+// A card fill's tell of the frames it picked. Only a running call that asks for it may answer, and a
+// pick that fails to answer stops the fill.
+async function answerFramesPicked(
+  options: GuestSessionOptions,
+  running: ActiveCall | null,
+  frame: CardFramesPicked,
+): Promise<void> {
+  const verdict = await probePickedFrames(options, running, frame);
+
+  const answer =
+    verdict.kind === 'pass'
+      ? { kind: 'hop-pass' as const }
+      : { kind: 'hop-refuse' as const, reason: verdict.reason };
+
+  await options.stream.send(encodeComputerMessage(answer));
+}
+
+async function probePickedFrames(
+  options: GuestSessionOptions,
+  running: ActiveCall | null,
+  frame: CardFramesPicked,
+): Promise<ScanVerdict> {
+  if (running?.call.probePickedFrames === undefined) {
+    return { kind: 'refuse', reason: 'no card fill is running, so no frames were picked' };
+  }
+
+  try {
+    return await running.call.probePickedFrames(frame.origins);
+  } catch (error) {
+    options.logger('computer.scan_failed', { reason: String(error) }, 'warn');
+
+    return {
+      kind: 'refuse',
+      reason: 'the picked frames could not be checked, so nothing was typed',
+    };
+  }
+}
+
 async function answerHop(
   options: GuestSessionOptions,
   running: ActiveCall | null,
-  frame: ComputerHopFrame,
+  frame: FetchHop | ComputerContentHop,
 ): Promise<void> {
   const scans = running?.call ?? options.scans;
 
@@ -218,7 +264,7 @@ async function answerHop(
 async function scanHop(
   options: GuestSessionOptions,
   scans: OutOfCallScans,
-  frame: ComputerHopFrame,
+  frame: FetchHop | ComputerContentHop,
 ): Promise<ScanVerdict> {
   try {
     return await (frame.kind === 'hop' ? scans.scan(frame.url) : scans.scanText(frame.text));

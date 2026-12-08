@@ -1,14 +1,16 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { featureBudgets } from './feature-budgets';
+import { expect, test } from 'bun:test';
 import { parseBudgetFiles } from './parse-budget-files';
 
 test('it parses each budget with its file, in dollars as millionths, sorted by ID', () => {
   const parsed = parseBudgetFiles(
     new Map([
-      ['budgets/spend.yaml', 'shopping-month:\n  counts: spend\n  limit: 100\n  period: month\n'],
+      [
+        'budgets/images.yaml',
+        'image-month:\n  counts: tool:image.draw\n  limit: 100\n  period: month\n',
+      ],
       [
         'budgets/tools.yaml',
-        'search-day:\n  counts: tool:search\n  limit: 4.5\n  period: day\nmeals-week:\n  counts: spend\n  limit: 0.000001\n  period: week\n',
+        'search-day:\n  counts: tool:search\n  limit: 4.5\n  period: day\nmail-week:\n  counts: tool:mail.send\n  limit: 0.000001\n  period: week\n',
       ],
     ]),
   );
@@ -17,23 +19,46 @@ test('it parses each budget with its file, in dollars as millionths, sorted by I
     status: 'parsed',
     budgets: [
       {
+        path: 'budgets/images.yaml',
+        budget: {
+          id: 'image-month',
+          counts: 'tool:image.draw',
+          limitMicros: 100_000_000,
+          period: 'month',
+        },
+      },
+      {
         path: 'budgets/tools.yaml',
-        budget: { id: 'meals-week', counts: 'spend', limitMicros: 1, period: 'week' },
+        budget: { id: 'mail-week', counts: 'tool:mail.send', limitMicros: 1, period: 'week' },
       },
       {
         path: 'budgets/tools.yaml',
         budget: { id: 'search-day', counts: 'tool:search', limitMicros: 4_500_000, period: 'day' },
       },
+    ],
+    warnings: [],
+  });
+});
+
+test('it skips a budget that counts spend and warns, because no purchase charges one now', () => {
+  const parsed = parseBudgetFiles(
+    new Map([
+      [
+        'budgets/spend.yaml',
+        'shopping-month:\n  counts: spend\n  limit: 100\n  period: month\nsearch-day:\n  counts: tool:search\n  limit: 4.5\n  period: day\n',
+      ],
+    ]),
+  );
+
+  expect(parsed).toStrictEqual({
+    status: 'parsed',
+    budgets: [
       {
         path: 'budgets/spend.yaml',
-        budget: {
-          id: 'shopping-month',
-          counts: 'spend',
-          limitMicros: 100_000_000,
-          period: 'month',
-        },
+        budget: { id: 'search-day', counts: 'tool:search', limitMicros: 4_500_000, period: 'day' },
       },
     ],
+    warnings: [{ path: 'budgets/spend.yaml', budgetID: 'shopping-month' }],
   });
 });
 
@@ -41,14 +66,15 @@ test('it parses an empty budget file as no budgets', () => {
   expect(parseBudgetFiles(new Map([['budgets/empty.yaml', '# none yet\n']]))).toStrictEqual({
     status: 'parsed',
     budgets: [],
+    warnings: [],
   });
 });
 
 test('it refuses a budget ID that 2 files define, naming both files', () => {
   const parsed = parseBudgetFiles(
     new Map([
-      ['budgets/a.yaml', 'shopping-month:\n  counts: spend\n  limit: 100\n  period: month\n'],
-      ['budgets/b.yaml', 'shopping-month:\n  counts: spend\n  limit: 50\n  period: month\n'],
+      ['budgets/a.yaml', 'shopping-month:\n  counts: tool:search\n  limit: 100\n  period: month\n'],
+      ['budgets/b.yaml', 'shopping-month:\n  counts: tool:search\n  limit: 50\n  period: month\n'],
     ]),
   );
 
@@ -65,17 +91,29 @@ test('it refuses a budget ID that 2 files define, naming both files', () => {
 });
 
 test.each([
-  ['a limit of zero', 'x-day:\n  counts: spend\n  limit: 0\n  period: day\n', 'x-day.limit'],
-  ['a negative limit', 'x-day:\n  counts: spend\n  limit: -5\n  period: day\n', 'x-day.limit'],
-  ['an unknown period', 'x-day:\n  counts: spend\n  limit: 5\n  period: year\n', 'x-day.period'],
+  ['a limit of zero', 'x-day:\n  counts: tool:search\n  limit: 0\n  period: day\n', 'x-day.limit'],
+  [
+    'a negative limit',
+    'x-day:\n  counts: tool:search\n  limit: -5\n  period: day\n',
+    'x-day.limit',
+  ],
+  [
+    'an unknown period',
+    'x-day:\n  counts: tool:search\n  limit: 5\n  period: year\n',
+    'x-day.period',
+  ],
   [
     'counts that name nothing',
     'x-day:\n  counts: model\n  limit: 5\n  period: day\n',
     'x-day.counts',
   ],
-  ['no period', 'x-day:\n  counts: spend\n  limit: 5\n', 'x-day.period'],
-  ['an unknown field', 'x-day:\n  counts: spend\n  limit: 5\n  period: day\n  note: x\n', 'x-day'],
-  ['an ID with capitals', 'X-Day:\n  counts: spend\n  limit: 5\n  period: day\n', 'X-Day'],
+  ['no period', 'x-day:\n  counts: tool:search\n  limit: 5\n', 'x-day.period'],
+  [
+    'an unknown field',
+    'x-day:\n  counts: tool:search\n  limit: 5\n  period: day\n  note: x\n',
+    'x-day',
+  ],
+  ['an ID with capitals', 'X-Day:\n  counts: tool:search\n  limit: 5\n  period: day\n', 'X-Day'],
 ])('it refuses a budget with %s', (_label, text, field) => {
   const parsed = parseBudgetFiles(new Map([['budgets/x.yaml', text]]));
 
@@ -114,28 +152,6 @@ test('it parses a budget whose ID holds the dot of a paid tool name', () => {
         },
       },
     ],
-  });
-});
-
-test('it refuses a budget ID that starts with a prefix a feature reserves, though the feature lists no budget', () => {
-  featureBudgets.reservePrefix('card-');
-
-  onTestFinished(() => {
-    featureBudgets.clear();
-  });
-
-  const parsed = parseBudgetFiles(
-    new Map([['budgets/cards.yaml', 'card-x1:\n  counts: spend\n  limit: 10\n  period: month\n']]),
-  );
-
-  expect(parsed).toStrictEqual({
-    status: 'refused',
-    problems: [
-      {
-        path: 'budgets/cards.yaml',
-        reason:
-          'the budget ID card-x1 starts with card-, which a feature keeps for its own budgets',
-      },
-    ],
+    warnings: [],
   });
 });

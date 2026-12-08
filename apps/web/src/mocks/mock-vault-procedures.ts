@@ -43,9 +43,6 @@ export const mockVaultProcedures = {
         group: group.name,
         origins: [],
         password: JSON.stringify(input.secret),
-        currency: input.currency ?? null,
-        frameOrigins: input.frameOrigins ?? [],
-        monthlyBudget: input.monthlyBudget ?? '65.00',
       });
 
       return { account };
@@ -93,10 +90,6 @@ export const mockVaultProcedures = {
       throw options.errors.WRONG_KIND();
     }
 
-    if (input.monthlyBudget !== undefined && entry.kind !== 'card') {
-      throw options.errors.WRONG_KIND();
-    }
-
     if (entry.isLocked && input.secret !== undefined) {
       throwKeyRefusal(pickMockKeyRefusal(entry, input), options.errors);
     }
@@ -105,7 +98,6 @@ export const mockVaultProcedures = {
       data: (draft) => {
         draft.group = input.group ?? draft.group;
         draft.password = input.secret?.password ?? draft.password;
-        draft.monthlyBudget = input.monthlyBudget ?? draft.monthlyBudget;
       },
     });
 
@@ -160,9 +152,6 @@ export const mockVaultProcedures = {
         origins: entry.origins,
         username: entry.username,
         state: entry.state,
-        currency: entry.currency,
-        frameOrigins: entry.frameOrigins,
-        monthlyBudget: entry.monthlyBudget,
       })),
     };
   }),

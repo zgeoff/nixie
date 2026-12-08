@@ -10,7 +10,6 @@ const inspectArguments = z.object({
   tab: z.string().min(1),
   dump: z.boolean().optional(),
   kind: z.enum(['password', 'card']).default('password'),
-  card: z.string().min(1).optional(),
 });
 
 const inspectTimeoutMs = 30_000;
@@ -24,8 +23,8 @@ export function buildAccountInspectTool(options: AccountToolOptions): ToolDefini
       'Shows what account.sign_in would look at on an open tab: each field and frame, the role ' +
       'it would give each field, and why it skips the rest. It fills nothing and reads no ' +
       'password. Use it when account.sign_in answers NO_FIELD, to see why. Set kind to card to ' +
-      'see what wallet.pay would fill on a checkout instead, and name the card to count the ' +
-      'frames it allows; use it when wallet.pay answers NO_CARD_FIELD. Pass dump as true to ' +
+      'see what wallet.pay would fill on a checkout instead; use it when wallet.pay answers ' +
+      'NO_CARD_FIELD. Pass dump as true to ' +
       'also save a dump of the page, with every frame, for a developer to open on the server; ' +
       'the result then names the dump, and you cannot read it.',
     input: z.strictObject({
@@ -36,13 +35,6 @@ export function buildAccountInspectTool(options: AccountToolOptions): ToolDefini
         .exactOptional()
         .describe(
           'What to look for: a sign-in form, or the card fields of a checkout. A sign-in form when left out.',
-        ),
-      card: z
-        .string()
-        .min(1)
-        .exactOptional()
-        .describe(
-          'For kind card, the ID of the card, as wallet.read lists it, whose payment frames count as allowed.',
         ),
     }),
     output: z.strictObject({
@@ -68,8 +60,6 @@ export function buildAccountInspectTool(options: AccountToolOptions): ToolDefini
         return { status: 'ok', ...refuseTabGone(options.computer, input.tab) };
       }
 
-      const frameOrigins = await readFrameOrigins(options, input);
-
       const outcome = await runComputerCall(options.computer, {
         run: context.run,
         namedURL: null,
@@ -78,7 +68,6 @@ export function buildAccountInspectTool(options: AccountToolOptions): ToolDefini
           op: 'inspect',
           tab: guestTab,
           kind: input.kind ?? 'password',
-          frameOrigins,
           isDump: input.dump === true,
         },
       });
@@ -108,20 +97,4 @@ export function buildAccountInspectTool(options: AccountToolOptions): ToolDefini
       };
     },
   });
-}
-
-// The payment frames of the card that a card look names, so the report marks them as allowed
-interface CardLook {
-  readonly kind?: 'card' | 'password' | undefined;
-  readonly card?: string | undefined;
-}
-
-async function readFrameOrigins(options: AccountToolOptions, input: CardLook): Promise<string[]> {
-  if (input.kind !== 'card' || input.card === undefined) {
-    return [];
-  }
-
-  const entry = await options.service.readEntryFacts(input.card);
-
-  return entry?.kind === 'card' ? [...entry.frameOrigins] : [];
 }

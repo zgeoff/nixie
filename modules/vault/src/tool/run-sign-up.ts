@@ -83,7 +83,6 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
             { role: 'username' as const, value: input.username },
             { role: 'new_password' as const, value: secret },
           ],
-          frameOrigins: [],
           submit: { element: input.submit, expectTotal: null },
         },
       }),

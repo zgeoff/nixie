@@ -2,9 +2,10 @@ import { expect, mock, test } from 'bun:test';
 import { createAllowedAction } from '@heynixie/actions';
 import {
   buildActionSeeder,
-  buildMockLiftedCall,
+  buildMockPurchaseCall,
   seedApprovedProposal,
-  startTestBudgetedActions,
+  seedAskedAction,
+  startTestActions,
 } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
@@ -67,7 +68,7 @@ interface RunnerExtra {
 }
 
 async function setupTest() {
-  const tasks = await startTestBudgetedActions();
+  const tasks = await startTestActions();
 
   const sandboxes = buildStubSandboxes();
 
@@ -1283,12 +1284,10 @@ test('it carries the proposals and action outcomes of the task in the first turn
 
   const seed = buildActionSeeder(ctx);
 
-  await createAllowedAction(ctx.context, buildMockLiftedCall(step, 6_000_000));
+  await createAllowedAction(ctx.context, buildMockPurchaseCall(step, 6_000_000));
 
-  const pending = await createAllowedAction(ctx.context, buildMockLiftedCall(step, 7_000_000));
-  const approved = await createAllowedAction(ctx.context, buildMockLiftedCall(step, 8_000_000));
-
-  invariant('shortID' in pending && 'shortID' in approved);
+  const pending = await seedAskedAction(ctx.context, buildMockPurchaseCall(step, 7_000_000));
+  const approved = await seedAskedAction(ctx.context, buildMockPurchaseCall(step, 8_000_000));
 
   await seedApprovedProposal(ctx.context, approved.shortID);
 
@@ -1346,12 +1345,10 @@ test('it carries the proposals and action outcomes of the interrupted step in th
 
   const seed = buildActionSeeder(ctx);
 
-  await createAllowedAction(ctx.context, buildMockLiftedCall(step, 6_000_000));
+  await createAllowedAction(ctx.context, buildMockPurchaseCall(step, 6_000_000));
 
-  const pending = await createAllowedAction(ctx.context, buildMockLiftedCall(step, 7_000_000));
-  const approved = await createAllowedAction(ctx.context, buildMockLiftedCall(step, 8_000_000));
-
-  invariant('shortID' in pending && 'shortID' in approved);
+  const pending = await seedAskedAction(ctx.context, buildMockPurchaseCall(step, 7_000_000));
+  const approved = await seedAskedAction(ctx.context, buildMockPurchaseCall(step, 8_000_000));
 
   await seedApprovedProposal(ctx.context, approved.shortID);
 

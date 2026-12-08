@@ -67,8 +67,7 @@ no proposer, so its settlement has no thread.
 
 A task never asks again for an action that the user declined in the same task run. A call whose
 action hash matches a proposal of that task, declined after the task run opened, gets that decline
-back, as a denied result that names the declined proposal's short ID, and writes no proposal. The
-same holds for a call that a rule's lift allowed but a budget refused, on the task's step. A new
+back, as a denied result that names the declined proposal's short ID, and writes no proposal. A new
 task run starts clear, so it can ask again. A call with no open task run, such as one in a
 conversation, never matches a decline.
 
@@ -211,8 +210,8 @@ takes an assertion bound to that proposal and its action hash, and an optional `
 Core passes both to the feature unread and leaves them out of the idempotency hash, so neither a PRF
 output nor an entry key lands in a stored hash or record. `approvals.answerProposals` refuses such a
 row with `PASSKEY_REQUIRED`, and the host's route refuses it too, because neither carries one. The
-[vault](../connectors/vault.md#approving-a-call-on-a-locked-entry) and the
-[wallet](../connectors/wallet.md#fresh-taps) each add such a check.
+[vault](../connectors/vault.md#approving-a-call-on-a-locked-entry) adds such a check, for a purchase
+on a locked card too.
 
 Approving an action proposal queues the action once, under the proposal's ID, as
 [actions](../core/actions.md#approved-actions) describes. That holds for a call to a tool that runs
@@ -286,11 +285,11 @@ the digest reads a row that has left the list again while its call waits.
 `approvals.answerUnknownOutcome` takes the action ID, one choice of `happened`, `didnt_happen`,
 `retry` or `drop`, a client action ID and, for a retry that needs one, a passkey assertion. The host
 answers in one write transaction: the caller is a live identity, the action waits on the user, and a
-retry of an action that always asks or lifts passes the
-[passkey check](./passkeys.md#unknown-outcomes). The answer is stored under the client action ID,
-and it records the identity that gave it. A second answer to the same action is refused as not
-allowed, and so is a retry that a feature's settler refuses. The host's own route needs no passkey.
-A retry of an action that needs a fresh tap takes `prf` beside the passkey.
+retry of an action that always asks passes the [passkey check](./passkeys.md#unknown-outcomes). The
+answer is stored under the client action ID, and it records the identity that gave it. A second
+answer to the same action is refused as not allowed, and so is a retry that a feature's settler
+refuses. The host's own route needs no passkey. A retry of an action that needs a fresh tap takes
+`prf` beside the passkey.
 
 `approvals.answerLockedHold` answers an approved action that waits in a
 [hold for a fresh tap](../core/actions.md#a-hold-for-a-fresh-tap). It takes the action ID, a client

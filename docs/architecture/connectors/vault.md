@@ -83,7 +83,7 @@ them.
 | Call                        | Does                                                           | Passkey check   |
 | --------------------------- | -------------------------------------------------------------- | --------------- |
 | `vault.add`                 | adds a password or card entry and returns its `account`        | `vault_write`   |
-| `vault.update`              | changes an entry's group, its password or a card's budget      | `vault_write`   |
+| `vault.update`              | changes an entry's group or a password entry's password        | `vault_write`   |
 | `vault.forget`              | forgets an entry through the erasure runner                    | `vault_write`   |
 | `vault.list`                | lists each entry with its label, group and state               | none            |
 | `vault.reveal`              | returns a password or a card's secret, writes `vault.revealed` | `locked_answer` |
@@ -121,32 +121,25 @@ never the password.
 
 A card entry seals its number, its expiry and its code together, as one JSON secret under a key ID
 of its own, as the vault seals a password. The label seals as for any entry. The entry's row and its
-`vault.entry_added` record hold the card's other fields, which are not secret:
+`vault.entry_added` record hold one more field, which is not secret: the `fingerprint`, the HMAC of
+the number under the vault's binding key, the only form that a record holds. A card keeps no
+currency, no payment frames and no budget: the bank's limit on the card caps its spending, and the
+guest fills the merchant's page and the frames that page embeds directly.
 
-| Field           | Holds                                                                                   |
-| --------------- | --------------------------------------------------------------------------------------- |
-| `fingerprint`   | the HMAC of the number under the vault's binding key, the only form that a record holds |
-| `frame_origins` | the payment frames that the card may fill, as origins                                   |
-| `currency`      | the ISO code that the card bills in, or null                                            |
-| `budget`        | `card-<account>`, the name of the card's own spend budget                               |
-
-`vault.add` with the kind `card` takes `currency`, `secret`, `frameOrigins`, `group` and
-`monthlyBudget`, and `vault.update` of a card takes `monthlyBudget`. Each writes a
-`wallet.budget_set` record with the card's budget and its limit in USD micros, in the transaction
-that writes the entry or changes it, so a card never exists without a budget. A card with no
-`monthlyBudget` gets the wallet's default of 65 USD. A text that is no amount above 0 refuses with
-`BAD_BUDGET`, and a password on a card or a budget on a password entry refuses with `WRONG_KIND`.
-`vault.reveal` of a card returns `{ number, expiry, code }` after a fresh tap from a full session. A
-locked card works as any locked entry, because the lock seals the same secret.
+`vault.add` with the kind `card` takes `label`, `secret` and `group`. `vault.update` of a card
+changes its group, and a password on a card refuses with `WRONG_KIND`. `vault.reveal` of a card
+returns `{ number, expiry, code }` after a fresh tap from a full session. A locked card works as any
+locked entry, because the lock seals the same secret.
 
 `wallet.pay` fills a card into a checkout through the same broker and the same credential store as a
 sign-in, as [paying](wallet.md#paying) says. The scan of the fill's requests leaves the card's
-number out when the request goes to the checkout's origin or to one of the card's payment frames,
-and refuses a request that holds the number anywhere else.
+number out when the request comes from the merchant's page or a frame that holds a picked card
+field, as [the scan of a fill](wallet.md#the-scan-of-a-fill) says, and refuses a request that holds
+the number from anywhere else.
 
-The vault holds no card hooks until [the wallet](wallet.md) binds them with `bindCards`. While the
-wallet is off, the vault keeps each card entry it holds, and `vault.list` still lists it by its kind
-and label with no budget. Every other call on a card refuses while the wallet is off:
+The vault adds no card until [the wallet](wallet.md) switches the card entries on with `bindCards`.
+While the wallet is off, the vault keeps each card entry it holds, and `vault.list` still lists it
+by its kind and label. Every other call on a card refuses while the wallet is off:
 
 - `vault.add` of a card refuses with `WALLET_OFF`.
 - `vault.update`, `vault.forget`, `vault.reveal`, `vault.lock` and `vault.unlock` of a card refuse
@@ -729,8 +722,7 @@ section needs a `computer` section.
 | `account.rotate`     | `sign_in`        | queued | fills a change-password or reset page with a new password               |
 
 `account.inspect` takes a `tab`, and `kind` set to `password`, the default, or `card`. A card look
-reports the card fields that [`wallet.pay`](wallet.md#paying) would fill on a checkout, and takes
-the `card` it names to count that card's payment frames as allowed.
+reports the card fields that [`wallet.pay`](wallet.md#paying) would fill on a checkout.
 
 `account.sign_in` takes a `tab`, an `account` and a `submit` element of the tab's latest snapshot.
 It returns the page after the submit and a `status`:
@@ -913,8 +905,8 @@ added, and stays empty for an origin that has no place or that a block covers.
 
 The web client's vault page lists the entries, adds one, changes an entry's group or password,
 reveals a password after a fresh tap, forgets an entry after a confirm, and manages the groups. It
-also adds a card, lists each card with its currency and monthly budget and never its number, changes
-a card's monthly budget, and reveals a card after a fresh tap. The page keeps a revealed password or
-card in component state, never in the query cache, and drops it on Hide. A form that takes a secret
-reads its fields when it sends, so the mutation cache never holds one. The nav entry shows only
-while the `vault` feature is on.
+also adds a card, lists each card with its label and never its number, and reveals a card after a
+fresh tap. The card form tells the user to set a spending limit on the card at the bank. The page
+keeps a revealed password or card in component state, never in the query cache, and drops it on
+Hide. A form that takes a secret reads its fields when it sends, so the mutation cache never holds
+one. The nav entry shows only while the `vault` feature is on.

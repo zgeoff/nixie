@@ -127,6 +127,58 @@ test('it fails the hop of a guest when the server refuses it', async () => {
   expect(outcomes).toStrictEqual(['the URL holds a secret']);
 });
 
+test('it sends the frames a card fill picked and waits for the pass before the reply', async () => {
+  const ctx = setupTest();
+
+  const running = ctx.start(async (_request, _askScan, _askScanText, askCardFramesPicked) => {
+    await askCardFramesPicked('t1', ['https://shop.example', 'https://pay.example']);
+
+    return { kind: 'closed', ok: true };
+  });
+
+  await ctx.send({ op: 'close', tab: 't1' });
+  await ctx.waitForFirstFrame();
+
+  expect(ctx.sent).toStrictEqual([
+    {
+      kind: 'card_frames_picked',
+      fill: 't1',
+      origins: ['https://shop.example', 'https://pay.example'],
+    },
+  ]);
+
+  await ctx.send({ kind: 'hop-pass' });
+  await ctx.close();
+
+  await running;
+
+  expect(ctx.sent.at(-1)).toStrictEqual({ kind: 'closed', ok: true });
+});
+
+test('it fails the pick of a card fill when the server refuses it', async () => {
+  const ctx = setupTest();
+  const outcomes: string[] = [];
+
+  const running = ctx.start(async (_request, _askScan, _askScanText, askCardFramesPicked) => {
+    await askCardFramesPicked('t1', ['https://shop.example']).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : 'no message';
+
+      outcomes.push(message);
+    });
+
+    return { kind: 'closed', ok: true };
+  });
+
+  await ctx.send({ op: 'close', tab: 't1' });
+  await ctx.waitForFirstFrame();
+  await ctx.send({ kind: 'hop-refuse', reason: 'the card is locked' });
+  await ctx.close();
+
+  await running;
+
+  expect(outcomes).toStrictEqual(['the card is locked']);
+});
+
 test('it sends a hop frame while no request runs and waits for the answer', async () => {
   const ctx = setupTest();
   const asks: { current: ComputerScanAsks | null } = { current: null };

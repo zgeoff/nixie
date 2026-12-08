@@ -1,16 +1,17 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { featureBudgets } from '@heynixie/policy/budget';
+import { expect, test } from 'bun:test';
+import { actionSettlers } from '@heynixie/actions';
 import { fillWalletLists } from './fill-wallet-lists';
 
-function setupTest() {
-  onTestFinished(() => {
-    featureBudgets.clear();
+test('it empties the list of settlers that the wallet adds to', () => {
+  actionSettlers.add('wallet', {
+    probeNotReached: () => Promise.resolve(false),
+    probeUnconfirmed: () => Promise.resolve(false),
+    writeUnconfirmed: () => Promise.resolve(),
+    probeRetryRefused: () => Promise.resolve(false),
+    writeAnswered: () => Promise.resolve(),
   });
-}
 
-test('it reserves the start of a card budget ID whether the wallet is on or not', () => {
-  setupTest();
   fillWalletLists();
 
-  expect(featureBudgets.listReservedPrefixes()).toStrictEqual(['card-']);
+  expect(actionSettlers.list()).toStrictEqual([]);
 });

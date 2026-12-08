@@ -1,5 +1,10 @@
-import type { ComputerReply, ComputerRequest, FillReport, FillRole } from '@heynixie/wire/computer';
-import { cardFillRoles, fillRoles } from '@heynixie/wire/computer';
+import type {
+  AskCardFramesPicked,
+  ComputerReply,
+  ComputerRequest,
+  FillRole,
+} from '@heynixie/wire/computer';
+import { cardFillRoles } from '@heynixie/wire/computer';
 import type { Frame, JSHandle, Page } from 'playwright-core';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -7,14 +12,15 @@ import { toSelector } from './act-on-tab';
 import { awaitBankCheck } from './await-bank-check';
 import type { BankCheckTimes } from './await-bank-check';
 import { clearCardFields } from './clear-card-fields';
-import { isCardComplete, pickCardRoles, toCardToken } from './pick-card-roles';
+import { pickCardRoles, toCardToken } from './pick-card-roles';
 import type { FrameFields, RoleAssignment, RolePick } from './pick-field-roles';
 import { pickFieldRoles } from './pick-field-roles';
 import { probeCardHeld } from './probe-card-held';
+import { readAfter } from './read-after';
 import type { SubmitFacts } from './read-frame-fields';
 import { readFrameFields, readSubmitFacts, toOrigin } from './read-frame-fields';
 import { readPageTotal } from './read-page-total';
-import { readTabPage } from './read-tab-page';
+import { refuseFill } from './refuse-fill';
 import { runSubmitClick } from './run-submit-click';
 import type { FillProgress, Tab } from './types';
 
@@ -22,6 +28,10 @@ type FillRequest = Extract<ComputerRequest, { op: 'fill' }>;
 
 export interface FillOptions {
   readonly bankCheck: BankCheckTimes;
+
+  // tells the server which frames hold the picked card fields, once per card fill, and rejects when
+  // the server cancels the fill
+  readonly askCardFramesPicked: AskCardFramesPicked;
 }
 
 // Fills the roles a form holds and presses its submit control, in one action. A refusal fills
@@ -72,7 +82,7 @@ async function runFillSafely(
     // clears the card and credits the charge, with the report for the failure record
     const reason = run.isCard && !run.progress.hasClicked ? 'stale_element' : 'failed';
 
-    return refuse(reason, toOrigin(tab.page.url()), report, run.progress.hasFilled);
+    return refuseFill(reason, toOrigin(tab.page.url()), report, run.progress.hasFilled);
   }
 }
 
@@ -98,39 +108,52 @@ async function runFill(
   const liveOrigin = toOrigin(liveURL);
 
   if (liveOrigin !== request.expectOrigin) {
-    return refuse('origin_mismatch', liveOrigin, null, false);
+    return refuseFill('origin_mismatch', liveOrigin, null, false);
   }
 
   if (liveURL !== request.expectURL) {
-    return refuse('page_changed', liveOrigin, null, false);
+    return refuseFill('page_changed', liveOrigin, null, false);
   }
 
   if (submit === null) {
-    return refuse('stale_element', liveOrigin, null, false);
+    return refuseFill('stale_element', liveOrigin, null, false);
   }
 
-  const allowedOrigins = run.isCard ? [liveOrigin, ...request.frameOrigins] : [liveOrigin];
   const picked = pickRoles(request, { frames, liveURL, liveOrigin, submit, isCard: run.isCard });
+  const pickedOrigins = picked.origins;
+  const allowedOrigins = run.isCard ? [liveOrigin, ...pickedOrigins] : [liveOrigin];
+
+  if (picked.refusal === 'cross_origin_submit') {
+    return refuseFill('cross_origin_submit', liveOrigin, picked.report, false);
+  }
 
   if (submit.formAction !== null && !allowedOrigins.includes(submit.formAction)) {
-    return refuse('cross_origin_submit', liveOrigin, picked.report, false);
+    return refuseFill('cross_origin_submit', liveOrigin, picked.report, false);
   }
 
   const isNewMissing =
     request.fields.some((field) => field.role === 'new_password') &&
     !picked.assignments.some((assignment) => assignment.role === 'new_password');
 
-  const isCardMissing = run.isCard && !isCardComplete(picked.assignments);
-
-  if (picked.isBlocked || picked.assignments.length === 0 || isNewMissing || isCardMissing) {
-    return refuse('no_field', liveOrigin, picked.report, false);
+  if (picked.isBlocked || picked.assignments.length === 0 || isNewMissing) {
+    return refuseFill('no_field', liveOrigin, picked.report, false);
   }
 
-  if (request.submit.expectTotal !== null) {
+  // a card fill checks the total even when the call found none, so a total that appears by now
+  // cancels the click
+  if (run.isCard || request.submit.expectTotal !== null) {
     const total = await readPageTotal(tab);
 
     if (total !== request.submit.expectTotal) {
-      return refuse('total_changed', liveOrigin, picked.report, false);
+      return refuseFill('total_changed', liveOrigin, picked.report, false);
+    }
+  }
+
+  if (run.isCard) {
+    try {
+      await run.options.askCardFramesPicked(id, allowedOrigins);
+    } catch {
+      return refuseFill('failed', liveOrigin, picked.report, false);
     }
   }
 
@@ -149,7 +172,7 @@ async function runFill(
   });
 
   if (staleReason !== null) {
-    return refuse(staleReason, liveOrigin, picked.report, progress.hasFilled);
+    return refuseFill(staleReason, liveOrigin, picked.report, progress.hasFilled);
   }
 
   // the click waits for the control to take a click, and the page may recalculate in that wait, so
@@ -167,7 +190,7 @@ async function runFill(
   });
 
   if (clicked.kind === 'refused') {
-    return refuse(clicked.reason, liveOrigin, picked.report, progress.hasFilled);
+    return refuseFill(clicked.reason, liveOrigin, picked.report, progress.hasFilled);
   }
 
   const pageTotal = clicked.pageTotal;
@@ -185,15 +208,12 @@ async function runFill(
   });
 }
 
-type FillReply = Extract<ComputerReply, { kind: 'filled' | 'fill-refused' }>;
+interface PickedFields extends RolePick {
+  // the refusal a card fill makes before it types, or null; a fill of another kind has none
+  readonly refusal: 'no_field' | 'cross_origin_submit' | null;
 
-function refuse(
-  reason: Extract<ComputerReply, { kind: 'fill-refused' }>['reason'],
-  origin: string | null,
-  report: FillReport | null,
-  hasFilled: boolean,
-): FillReply {
-  return { kind: 'fill-refused', ok: false, reason, origin, hasFilled, report };
+  // the origin of each frame that holds a picked card field; empty for another kind of fill
+  readonly origins: readonly string[];
 }
 
 interface PickFacts {
@@ -204,23 +224,24 @@ interface PickFacts {
   readonly isCard: boolean;
 }
 
-function pickRoles(request: FillRequest, facts: PickFacts): RolePick {
+function pickRoles(request: FillRequest, facts: PickFacts): PickedFields {
   if (facts.isCard) {
     return pickCardRoles({
       url: facts.liveURL,
       topOrigin: facts.liveOrigin,
-      frameOrigins: request.frameOrigins,
       frames: facts.frames,
     });
   }
 
-  return pickFieldRoles({
+  const picked = pickFieldRoles({
     url: facts.liveURL,
     topOrigin: facts.liveOrigin,
     frames: facts.frames,
     roles: buildFillRoles(request.fields.map((field) => field.role)),
     submit: { formKey: facts.submit.formKey },
   });
+
+  return { ...picked, refusal: null, origins: [] };
 }
 
 // A site may take its email where the caller named a username, and the other way round
@@ -500,93 +521,4 @@ async function runWrite(
   } finally {
     await write.dispose();
   }
-}
-
-interface AfterFill {
-  readonly origin: string;
-  readonly expectURL: string;
-  readonly filled: readonly FillRole[];
-  readonly pageTotal: string | null;
-  readonly bankCheck: 'none' | 'passed' | 'timeout';
-}
-
-const textLimitBytes = 3 * 65_536;
-
-async function readAfter(id: string, tab: Tab, after: AfterFill): Promise<ComputerReply> {
-  const page = tab.page;
-
-  try {
-    await page.waitForLoadState('load', { timeout: actionTimeoutMs });
-  } catch {
-    // a page that is still loading is read as it stands
-  }
-
-  const isMarked = await page
-    .evaluate('window.__nixieFill === 1')
-    .then((result) => result === true)
-    .catch(() => false);
-
-  const isNavigated = !isMarked || page.url() !== after.expectURL;
-
-  const read = await readTabPage(id, tab, {
-    mode: 'snapshot',
-    textBytes: textLimitBytes,
-    isDiskNew: false,
-    landing: null,
-  });
-
-  if (read.page.url.startsWith('chrome-error:')) {
-    return refuse('failed', after.origin, null, true);
-  }
-
-  const hasPasswordField = await probePasswordField(page);
-  const hasCardField = await probeCardField(page);
-
-  const report = isNavigated
-    ? null
-    : pickFieldRoles({
-        url: page.url(),
-        topOrigin: toOrigin(page.url()),
-        frames: await readFrameFields(page),
-        roles: fillRoles,
-        submit: null,
-      }).report;
-
-  return {
-    kind: 'filled',
-    ok: true,
-    origin: after.origin,
-    page: read.page,
-    filled: [...after.filled],
-    isNavigated,
-    hasPasswordField,
-    hasCardField,
-    pageTotal: after.pageTotal,
-    bankCheck: after.bankCheck,
-    report,
-  };
-}
-
-async function probePasswordField(page: Page): Promise<boolean> {
-  const frames: readonly FrameFields[] = await readFrameFields(page);
-
-  const topOrigin = toOrigin(page.url());
-
-  return frames.some(
-    (frame) =>
-      frame.origin === topOrigin &&
-      frame.fields.some((field) => field.type?.toLowerCase() === 'password' && field.isVisible),
-  );
-}
-
-// whether any frame shows a field that names a card part, whatever its origin
-async function probeCardField(page: Page): Promise<boolean> {
-  const frames: readonly FrameFields[] = await readFrameFields(page);
-
-  return frames.some((frame) =>
-    frame.fields.some(
-      (field) =>
-        field.isVisible && /(?:^|\s)cc-(?:number|exp|csc)/iu.test(field.autocomplete ?? ''),
-    ),
-  );
 }

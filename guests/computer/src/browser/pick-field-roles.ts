@@ -20,11 +20,18 @@ export interface RawField {
   readonly formKey: number;
   readonly isVisible: boolean;
   readonly isDisabled: boolean;
+
+  // true when the field or an ancestor in its document has aria-hidden="true"
+  readonly isAriaHidden: boolean;
+  readonly tabIndex: number;
 }
 
 export interface FrameFields {
   readonly frameIndex: number;
   readonly origin: string;
+
+  // the index of the frame's parent, or null for the top frame
+  readonly parentFrameIndex: number | null;
   readonly fields: readonly RawField[];
 }
 

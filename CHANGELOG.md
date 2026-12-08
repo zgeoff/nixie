@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.149.0](https://github.com/zgeoff/nixie/compare/v0.148.0...v0.149.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **wallet:** vault.add of a card and vault.update no longer take currency, frameOrigins or monthlyBudget, and the BAD_BUDGET error is gone. A request that still sends one is refused. A migration drops the card limits and the wallet budgets.
+
+### Features
+
+* **wallet:** spend inside the limits the user sets ([#1883](https://github.com/zgeoff/nixie/issues/1883)) ([28baa8b](https://github.com/zgeoff/nixie/commit/28baa8bf72fbba18bd5879a3f6f768a9d6bfb6c5))
+
 ## [0.148.0](https://github.com/zgeoff/nixie/compare/v0.147.0...v0.148.0) (2026-12-08)
 
 

@@ -2976,7 +2976,7 @@ test('it applies a new budget at once and holds it in the budgets in force', asy
 
   await writeFile(
     join(ctx.root, 'budgets', 'shopping.yaml'),
-    'shopping-month:\n  counts: spend\n  limit: 100\n  period: month\n',
+    'shopping-month:\n  counts: tool:shop.order\n  limit: 100\n  period: month\n',
   );
 
   await runSeed({
@@ -2992,7 +2992,12 @@ test('it applies a new budget at once and holds it in the budgets in force', asy
     );
 
   expect(rows.rows).toStrictEqual([
-    { budget_id: 'shopping-month', counts: 'spend', limit_micros: 100_000_000, period: 'month' },
+    {
+      budget_id: 'shopping-month',
+      counts: 'tool:shop.order',
+      limit_micros: 100_000_000,
+      period: 'month',
+    },
   ]);
 });
 
@@ -3035,7 +3040,7 @@ test('it puts the budgets in force into the snapshot hash', async () => {
 
   await writeFile(
     join(ctx.root, 'budgets', 'shopping.yaml'),
-    'shopping-month:\n  counts: spend\n  limit: 100\n  period: month\n',
+    'shopping-month:\n  counts: tool:shop.order\n  limit: 100\n  period: month\n',
   );
 
   const budgeted = await runSeed({
@@ -3059,7 +3064,7 @@ test('it applies a lowered budget limit at once', async () => {
 
   await writeFile(
     join(ctx.root, 'budgets', 'shopping.yaml'),
-    'shopping-month:\n  counts: spend\n  limit: 100\n  period: month\n',
+    'shopping-month:\n  counts: tool:shop.order\n  limit: 100\n  period: month\n',
   );
 
   await runSeed({
@@ -3071,7 +3076,7 @@ test('it applies a lowered budget limit at once', async () => {
 
   await writeFile(
     join(ctx.root, 'budgets', 'shopping.yaml'),
-    'shopping-month:\n  counts: spend\n  limit: 60\n  period: month\n',
+    'shopping-month:\n  counts: tool:shop.order\n  limit: 60\n  period: month\n',
   );
 
   await runSeed({
@@ -3097,7 +3102,7 @@ test('it applies a removed budget at once', async () => {
 
   await writeFile(
     join(ctx.root, 'budgets', 'shopping.yaml'),
-    'shopping-month:\n  counts: spend\n  limit: 100\n  period: month\n',
+    'shopping-month:\n  counts: tool:shop.order\n  limit: 100\n  period: month\n',
   );
 
   await runSeed({
@@ -3130,7 +3135,7 @@ test('it puts a raised budget limit in force, with no proposal', async () => {
 
   await writeFile(
     join(ctx.root, 'budgets', 'shopping.yaml'),
-    'shopping-month:\n  counts: spend\n  limit: 100\n  period: month\n',
+    'shopping-month:\n  counts: tool:shop.order\n  limit: 100\n  period: month\n',
   );
 
   await runSeed({
@@ -3142,7 +3147,7 @@ test('it puts a raised budget limit in force, with no proposal', async () => {
 
   await writeFile(
     join(ctx.root, 'budgets', 'shopping.yaml'),
-    'shopping-month:\n  counts: spend\n  limit: 150\n  period: month\n',
+    'shopping-month:\n  counts: tool:shop.order\n  limit: 150\n  period: month\n',
   );
 
   await runSeed({

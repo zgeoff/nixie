@@ -10,7 +10,6 @@ export const walletDeclarations = {
     content: [],
     results: {
       cards: 'owner_data',
-      lifts: 'owner_data',
       purchases: 'owner_data',
       subscriptions: 'owner_data',
       next: 'owner_data',
@@ -28,7 +27,7 @@ export const walletDeclarations = {
       merchant: 'owner_data',
       pageTotal: 'untrusted',
       charged: 'owner_data',
-      cardCharge: 'owner_data',
+      note: 'owner_data',
       tab: 'owner_data',
       url: 'untrusted',
       text: 'untrusted',

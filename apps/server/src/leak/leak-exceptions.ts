@@ -44,7 +44,15 @@ export const leakExceptions: LeakExceptions = {
       'modules/definitions/src/mandate/write-mandate-proposal.ts',
       'modules/log/src/record/log-record-topics.ts',
     ],
-    wallet: ['libs/contract/src/contract/vault-contract.ts'],
+    wallet: [
+      'libs/contract/src/contract/contract.ts',
+      'libs/contract/src/contract/live-topic-schema.ts',
+      'libs/contract/src/contract/vault-contract.ts',
+      'libs/contract/src/contract/wallet-contract.ts',
+      'modules/api/src/api/create-api-router.ts',
+      'modules/api/src/session/create-wallet-off-procedures.ts',
+      'modules/api/src/session/feature-procedures.ts',
+    ],
     phone: ['modules/tools/src/deferral/tool-groups.ts'],
     coding: ['modules/tools/src/deferral/tool-groups.ts'],
     voice: [

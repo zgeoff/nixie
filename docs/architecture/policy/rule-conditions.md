@@ -136,9 +136,9 @@ settles is no error, as CEL defines.
   argument text, and asks for a new call with it. It never names a content argument. An ask rule
   that matches a memory write beside an error holds the call as an action card, which asks about the
   call as it is, because the card that proposes a memory entry has no place to show the error.
-- The lift check and the destination permissions read allow rules through `isRuleMatch`, so they
-  evaluate a condition the same way. `listUncoveredMemoryWrites` matches against a call it builds,
-  so it counts every condition as an error.
+- The destination permissions read allow rules through `isRuleMatch`, so they evaluate a condition
+  the same way. `listUncoveredMemoryWrites` matches against a call it builds, so it counts every
+  condition as an error.
 
 ## The card
 
@@ -172,9 +172,9 @@ rule's condition as it is.
 | `rules.editRule` from the client               | keeps the condition                     |
 | `rules.removeRule` from the client             | removes the rule with its condition     |
 
-A proposal that adds or changes a condition widens, so its card has the `always_ask` risk class, or
-`lifting` with a lift, and the answer takes a passkey. A definitions repo that holds a rule with
-`cel` and no note fails its seed.
+A proposal that adds or changes a condition widens, so its card has the `always_ask` risk class, and
+the answer takes a passkey. A definitions repo that holds a rule with `cel` and no note fails its
+seed.
 
 ## The conformance suite
 
