@@ -85,12 +85,14 @@ test('it takes a purchase with no charge in dollars', async () => {
 
   await ctx.upgrade();
 
-  const insert = sql`insert into wallet_purchases (purchase, action_id, attempt, record_sequence,
+  await sql`insert into wallet_purchases (purchase, action_id, attempt, record_sequence,
     recorded_at, amount_micros, currency, charged_micros, merchant, status, allowed_by_kind, card,
     updated_sequence) values ('p-1', 'a-1', 1, 3, 1000, 5000000, 'NZD', null, 'shop.example', 'paid',
     'rule', 'fp-1', 3)`.execute(ctx.db);
 
-  expect(insert).resolves.toBeDefined();
+  const rows = await sql`select charged_micros from wallet_purchases`.execute(ctx.db);
+
+  expect(rows.rows).toStrictEqual([{ charged_micros: null }]);
 });
 
 test('it runs again with no change', async () => {
