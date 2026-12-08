@@ -155,6 +155,7 @@ export function buildWebFetchTool(
 
   return defineTool({
     name: 'web.fetch',
+    loaded: true,
     description:
       'Fetches one public web page and returns its text, with the final URL, status code and ' +
       'content type. Use it to read a page that web.search found or a URL {{ owner.name }} ' +

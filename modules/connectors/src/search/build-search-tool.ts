@@ -66,6 +66,7 @@ export function buildSearchTool(
 ): ToolDefinition {
   return defineTool({
     name: 'web.search',
+    loaded: true,
     description:
       'Searches the web and returns hits, each with its link ID, title, url and snippet, and ' +
       'the day the page was made or last changed when the index knows it. Use it to find ' +

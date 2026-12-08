@@ -86,6 +86,7 @@ const editInput = z.strictObject({
 export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefinition {
   return defineTool({
     name: 'memory.edit',
+    loaded: true,
     description: editDescription,
     input: editInput,
     output: memoryWriteOutput,

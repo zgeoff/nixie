@@ -16,6 +16,7 @@ export function buildHangUpTool(
 ): ToolDefinition {
   return defineTool({
     name: hangUpToolName,
+    loaded: true,
     description:
       'Ends the call after this turn, once {{ owner.name }} has heard what you say in it, so ' +
       'say goodbye in the same turn. Use it when {{ owner.name }} says they are done, or ' +

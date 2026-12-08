@@ -73,6 +73,7 @@ const inputSchema = z.strictObject({
 export function buildNotebookEditTool(readStore: () => NotebookToolStore): ToolDefinition {
   return defineTool({
     name: 'notebook.edit',
+    loaded: true,
     description:
       'Edits a note as a new version, and keeps every older version readable with ' +
       'notebook.read. Use it to correct, extend or retitle a note you read. Change the body ' +

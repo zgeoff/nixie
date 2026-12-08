@@ -27,6 +27,7 @@ const outputSchema = z.strictObject({
 export function buildRemindersListTool(context: RemindersContext): ToolDefinition {
   return defineTool({
     name: 'reminder.list',
+    loaded: true,
     description:
       'Lists the reminders that wait, and the one-time reminders that fired in the last 24 ' +
       'hours, the newest first, each with its ID, name, note, trigger in words, state, next ' +

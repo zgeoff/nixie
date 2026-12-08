@@ -76,6 +76,7 @@ export function buildLogReadTool(
 ): ToolDefinition {
   return defineTool({
     name: 'log.read',
+    loaded: true,
     description:
       "Returns one page of this conversation's log: {{ owner.name }}'s messages and your " +
       'replies, and tool results and task messages when you ask for them, each with its ' +

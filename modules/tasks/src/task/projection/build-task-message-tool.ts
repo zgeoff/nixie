@@ -55,6 +55,7 @@ export function buildTaskMessageTool(
 ): ToolDefinition {
   return defineTool({
     name: 'task.message',
+    loaded: true,
     description:
       'Sends a message to another task, or to the conversation with {{ owner.name }}, and ' +
       'returns its message ID. Use it to give a task more work, ask it something, answer ' +

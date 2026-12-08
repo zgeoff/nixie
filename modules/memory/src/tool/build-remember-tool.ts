@@ -100,6 +100,7 @@ export function buildRememberTool(
 ): ToolDefinition {
   return defineTool({
     name: 'memory.remember',
+    loaded: true,
     description: rememberDescription,
     input: rememberInput,
     output: memoryWriteOutput,
