@@ -217,45 +217,21 @@ export type StartOutage = Readonly<{
 // Builds the `coding.start` tool from what the conversation holds that it shares with `task.start`.
 export type BuildCodingStart = (start: CodingStartParts) => ToolDefinition;
 
-interface NameExceptionBase {
+// An ordinary word that has nothing to do with the feature it matches
+interface NameException {
   // a package folder, such as modules/api, or one file
   readonly where: string;
 
   // the feature IDs and outside-service names that the code there holds
   readonly names: readonly string[];
-}
-
-// A name that a retrofit removes
-interface RetrofitNameException extends NameExceptionBase {
-  readonly removedBy: 'GEO-2881';
-}
-
-// An ordinary word that has nothing to do with the feature it matches, so no retrofit removes it
-interface CoincidenceNameException extends NameExceptionBase {
-  readonly removedBy: 'never';
   readonly reason: string;
 }
 
-type NameException = RetrofitNameException | CoincidenceNameException;
-
-export interface ImportException {
-  // a package folder, such as modules/api
-  readonly where: string;
-
-  // the feature modules that the package depends on
-  readonly imports: readonly string[];
-  readonly removedBy: 'GEO-2881';
-
-  // why the retrofit removes it, when the package is no feature's own
-  readonly reason?: string;
-}
-
-// The paths that belong to one feature, keyed by its ID. A feature's own name is no leak inside them,
-// and no retrofit removes them: they are the feature's own code that a core package hosts.
+// The paths that belong to one feature, keyed by its ID. A feature's own name is no leak inside them:
+// they are the feature's own code that a core package hosts.
 type OwnedPaths = Readonly<Partial<Record<FeatureID, readonly string[]>>>;
 
 export interface LeakExceptions {
   readonly owned: OwnedPaths;
   readonly names: readonly NameException[];
-  readonly imports: readonly ImportException[];
 }

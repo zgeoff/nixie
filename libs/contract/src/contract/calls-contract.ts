@@ -43,8 +43,8 @@ export const callsContract = {
       }),
     ),
 
-  // Reads one call as the carrying device needs it: its state, who ended it, and whether it waits
-  // for a fresh `connect` because its speech session ended or went with a restart.
+  // Reads one call as the carrying device needs it: its state, its thread, who ended it, and whether
+  // it waits for a fresh `connect` because its speech session ended or went with a restart.
   get: callsProcedure
     .errors({ CALL_NOT_FOUND: { message: 'No call has this ID', status: 404 } })
     .input(z.object({ callID: callIDSchema }))
@@ -52,6 +52,9 @@ export const callsContract = {
       z.object({
         callID: callIDSchema,
         state: callStateSchema,
+
+        // the call's own thread, which its captions and proposals sit on
+        thread: z.string().min(1).max(200),
         endedBy: endedBySchema.nullable(),
 
         // set while a live call needs a new offer from the carrying device, with the reason

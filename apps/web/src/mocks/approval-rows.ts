@@ -49,7 +49,8 @@ const callSchema = z.object({
 });
 
 const chainStepSchema = z.object({
-  kind: z.enum(['message', 'task', 'coding']),
+  kind: z.string(),
+  label: z.string(),
   id: z.string(),
   name: z.string(),
 });

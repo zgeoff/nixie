@@ -122,10 +122,10 @@ test('it lists each step from the starting message to the asking task by its sho
   ctx.show({
     task: { id: 'k7m2x9q3pa', name: 'Check the sender' },
     chain: [
-      { kind: 'message', id: 'conversation', name: 'Conversation' },
-      { kind: 'task', id: 'p4k8v2m6xa', name: 'Read the inbox' },
-      { kind: 'coding', id: 'cs4k7m2xq9', name: 'Fix the parser' },
-      { kind: 'task', id: 'k7m2x9q3pa', name: 'Check the sender' },
+      { kind: 'message', label: 'Message', id: 'conversation', name: 'Conversation' },
+      { kind: 'task', label: 'Task', id: 'p4k8v2m6xa', name: 'Read the inbox' },
+      { kind: 'coding', label: 'Coding session', id: 'cs4k7m2xq9', name: 'Fix the parser' },
+      { kind: 'task', label: 'Task', id: 'k7m2x9q3pa', name: 'Check the sender' },
     ],
   });
 
@@ -144,7 +144,9 @@ test('it lists each step from the starting message to the asking task by its sho
 test('it lists the starting message of a card that the conversation asked itself', () => {
   const ctx = setupTest();
 
-  ctx.show({ chain: [{ kind: 'message', id: 'conversation', name: 'Your message' }] });
+  ctx.show({
+    chain: [{ kind: 'message', label: 'Message', id: 'conversation', name: 'Your message' }],
+  });
 
   expect(
     within(screen.getByRole('list', { name: 'How this came about' }))
@@ -156,9 +158,31 @@ test('it lists the starting message of a card that the conversation asked itself
 test('it lists no chain for a card that a task with no starter asked', () => {
   const ctx = setupTest();
 
-  ctx.show({ chain: [{ kind: 'task', id: 'p4k8v2m6xa', name: 'Read the inbox' }] });
+  ctx.show({
+    chain: [{ kind: 'task', label: 'Task', id: 'p4k8v2m6xa', name: 'Read the inbox' }],
+  });
 
   expect(screen.queryByRole('list', { name: 'How this came about' })).toBeNull();
+});
+
+test('it names each step of the chain with the label that the server sends', () => {
+  const ctx = setupTest();
+
+  ctx.show({
+    chain: [
+      { kind: 'message', label: 'Message', id: 'conversation', name: 'Your message' },
+      { kind: 'garden', label: 'Garden bed', id: 'gb2m7k4xq1', name: 'Water the tomatoes' },
+    ],
+  });
+
+  expect(
+    within(screen.getByRole('list', { name: 'How this came about' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toStrictEqual([
+    'Message conversation: Your message',
+    'Garden bed gb2m7k4xq1: Water the tomatoes',
+  ]);
 });
 
 test('it reports a card that stayed on screen for 2 seconds', async () => {

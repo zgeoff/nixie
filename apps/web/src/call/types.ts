@@ -47,6 +47,9 @@ export interface CallSnapshot {
 // what the carrying device reads of a call from the server
 export interface CallView {
   readonly state: 'ringing' | 'connecting' | 'live' | 'ended';
+
+  // the call's own thread
+  readonly thread: string;
   readonly endedBy: CallEndedBy | null;
   readonly reconnect: 'session_limit' | 'dropped' | 'restart' | null;
 }

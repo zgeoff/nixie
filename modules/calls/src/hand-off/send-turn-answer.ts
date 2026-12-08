@@ -49,6 +49,7 @@ export async function sendTurnAnswer(context: CallsContext, answer: TurnAnswer):
 
   // A fixed line speaks none of the turn's reply, so a cut over it marks no reply.
   handOff.isAnswered = true;
+  handOff.answeredAtMs = context.clock.now();
   handOff.replyRecordID = answerText.isFixedLine ? null : answer.replyRecordID;
 
   try {

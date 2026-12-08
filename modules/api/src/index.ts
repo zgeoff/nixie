@@ -34,6 +34,7 @@ export { hostImplementer } from './host/host-implementer';
 export type { DeviceStreamEvent } from './session/feature-procedures';
 export type { SessionHook } from './utils/session-hooks';
 export { sessionHooks } from './utils/session-hooks';
+export { messageRecordKinds } from './contract/message-record-kinds';
 export type { ModelKeySlot, ModelKeyWrite, ModelKeysPort } from './types';
 export type { FeatureProcedures } from './session/feature-procedures';
 export { apiImplementer } from './utils/api-implementer';

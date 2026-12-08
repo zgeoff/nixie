@@ -48,18 +48,20 @@ Before you start:
    ```
 
 4. Release the reply. The speech layer gets exactly one answer, the reply, after the holding line.
+   The step then has the speech layer play the answer through, which times the turn.
 
    ```bash
    bun verify action call-step --step release --expect-data '{"speech":[{"method":"open","text":null},{"method":"say","text":"One moment."},{"method":"answer","text":"You have two things today."}]}'
    ```
 
 5. Hang the call up, then read the records of the call. The speech layer closes the session. The
-   call's thread holds the small talk, the hand-off, the holding line and the closing, and the
-   conversation holds one report from the call's task.
+   call's thread holds the small talk, the hand-off, the holding line, the turn's timing and the
+   closing, and the conversation holds one report from the call's task. The timing holds no text.
 
    ```bash
    bun verify action call-step --step hang-up --expect-data '{"speech":[{"method":"open","text":null},{"method":"say","text":"One moment."},{"method":"answer","text":"You have two things today."},{"method":"close","text":null}]}'
-   bun verify db query "select kind from records where kind like 'call.%' order by sequence" --expect-data '{"rows":[{"kind":"call.started"},{"kind":"call.answered"},{"kind":"call.spoke"},{"kind":"call.handed_off"},{"kind":"call.spoke"},{"kind":"call.closing"},{"kind":"call.ended"}]}'
+   bun verify db query "select kind from records where kind like 'call.%' order by sequence" --expect-data '{"rows":[{"kind":"call.started"},{"kind":"call.answered"},{"kind":"call.spoke"},{"kind":"call.handed_off"},{"kind":"call.spoke"},{"kind":"call.turn_timed"},{"kind":"call.closing"},{"kind":"call.ended"}]}'
+   bun verify db query "select json_extract(payload, '$.handOffID') as handOff, json_extract(payload, '$.firstAudioMs') as firstAudio, json_extract(payload, '$.handOffWaitMs') >= 2000 as waited, key_id is null as noText from records where kind = 'call.turn_timed'" --expect-data '{"rows":[{"handOff":"ask-1","firstAudio":600,"waited":1,"noText":1}]}'
    bun verify db query "select count(*) as reports from records r join records c on c.kind = 'call.started' and json_extract(r.payload, '$.from') = json_extract(c.payload, '$.taskID') where r.kind = 'task_message' and r.thread = 'conversation' and json_extract(r.payload, '$.kind') = 'report'" --wait-ms 10000 --expect-data '{"rows":[{"reports":1}]}'
    ```
 
@@ -68,5 +70,5 @@ Before you start:
 - After step 1, the speech layer holds an open session.
 - After step 3, the speech layer has said the holding line once and has no answer yet.
 - After step 4, the speech layer has one answer for the one hand-off.
-- After step 5, the call's thread holds the small talk, the hand-off and the closing, and the
-  conversation holds the call's report.
+- After step 5, the call's thread holds the small talk, the hand-off, one `call.turn_timed` with no
+  text and the closing, and the conversation holds the call's report.

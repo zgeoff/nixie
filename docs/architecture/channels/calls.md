@@ -3,16 +3,17 @@
 A call is a live voice conversation between the user and nixie. The `modules/calls` package owns the
 call's state, its records, its price and the rule that a call ends when its budget runs out. It
 never talks to a speech provider. It holds the `SpeechLayer` interface, and the server passes in an
-adapter that implements it. For the whole feature, see the
-[voice design](../../design/platform/channels/voice.md). The server wires the
-[GPT-Live adapter](#the-gpt-live-adapter) when the config's `voice` section sets the `gpt-live`
-provider and the secrets file holds its credential. When the config has no `voice` section, calls
-are off. The server starts no calls part, offers the model no call tool, leaves `voice` out of
-`nixie.read`, and answers each `calls` procedure with `FEATURE_OFF` to a signed-in session. When the
-secrets file lacks the `voice` section's credential, the server wires no adapter, and `calls.start`
-answers `SPEECH_UNAVAILABLE`. Only the `voice` section switches calls on. The `devices` section
-switches [devices](devices.md) on its own, and a call needs no `devices` section to run. A test
-build wires the fake that the next section describes in place of the adapter.
+adapter that implements it. [Decision 0014](../../decisions/0014-voice-pipeline.md) gives the reason
+for the split: the speech layer answers small talk, and nixie's own turn answers every request.
+
+The server wires the [GPT-Live adapter](#the-gpt-live-adapter) when the config's `voice` section
+sets the `gpt-live` provider and the secrets file holds its credential. When the config has no
+`voice` section, calls are off. The server starts no calls part, offers the model no call tool,
+leaves `voice` out of `nixie.read`, and answers each `calls` procedure with `FEATURE_OFF` to a
+signed-in session. When the secrets file lacks the `voice` section's credential, the server wires no
+adapter, and `calls.start` answers `SPEECH_UNAVAILABLE`. Only the `voice` section switches calls on.
+The `devices` section switches [devices](devices.md) on its own, and a call needs no `devices`
+section to run. A test build wires the fake that the next section describes in place of the adapter.
 
 ## The speech layer
 
@@ -54,14 +55,18 @@ The adapter creates each session with these settings:
 
 The adapter turns the provider's events into `SpeechEvent`s:
 
-| Provider                                            | Event                                                                                                                                                             |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| input transcript slices, then a short quiet gap     | `heard`, with the slices' text and their span on the session's timeline                                                                                           |
-| a delegation                                        | `heard` for the slices up to its offset, then `hand_off`. The delegation holds no request text, so the request is that speech.                                    |
-| output transcript slices, then a short quiet gap    | `spoke` with the speech layer's own small talk, never a line that the module sent through `say` or `answer`                                                       |
-| the first input slice while an answer plays         | `cut`, counted after a short wait for the last words' transcript, in characters of the sent answer. The provider reports no cut.                                  |
-| a timer, a warning time before the session's expiry | `session_ending`. The provider sends no warning, and the expiry comes from `session.started`, or the provider's standard limit after the open when it gives none. |
-| `session.closed`, or a sideband that ends           | `dropped`, unless a `close` asked for it. The module starts a [reconnect](#reconnect) wait, and the sweep ends the call as `dropped` when the wait runs out.      |
+| Provider                                                    | Event                                                                                                                                                             |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| input transcript slices, then a short quiet gap             | `heard`, with the slices' text and their span on the session's timeline                                                                                           |
+| a delegation                                                | `heard` for the slices up to its offset, then `hand_off`. The delegation holds no request text, so the request is that speech.                                    |
+| output transcript slices, then a short quiet gap            | `spoke` with the speech layer's own small talk, never a line that the module sent through `say` or `answer`                                                       |
+| the first input slice while an answer plays                 | `cut`, counted after a short wait for the last words' transcript, in characters of the sent answer. The provider reports no cut.                                  |
+| the end of an answer whose parts all landed or were refused | `answer_played`, once per answer, with the time to its first words and how it stopped, as [timing a turn](#timing-a-turn) describes                               |
+| a timer, a warning time before the session's expiry         | `session_ending`. The provider sends no warning, and the expiry comes from `session.started`, or the provider's standard limit after the open when it gives none. |
+| `session.closed`, or a sideband that ends                   | `dropped`, unless a `close` asked for it. The module starts a [reconnect](#reconnect) wait, and the sweep ends the call as `dropped` when the wait runs out.      |
+
+When the session ends, the adapter raises `answer_played` for each answer not yet timed, then
+`heard` and `spoke` for the speech not yet raised, before `dropped`.
 
 The cut counts what the user heard by aligning the words that the speech layer said before the
 user's speech to the words of the sent answer, and takes the sent text up to the last aligned word.
@@ -86,26 +91,36 @@ Other rules of the adapter:
 - Every `open` creates a session from a fresh offer of the device. The adapter holds no state across
   sessions.
 
-The adapter's tests run against a fake GPT-Live as a loopback HTTPS and WebSocket site. The GPT-Live
-test in `adapters/speech-gpt-live/evals/gpt-live/` opens 2 real sessions. In one, it says one line
-and one short answer, and checks that `session.started` gives the expiry as a number. In the other,
-it sends an answer of about 2,400 characters, which goes as 7 commentaries, and checks that GPT-Live
-speaks each sentence in order. CI holds no model credential, so a person runs it by hand with
-`NIXIE_GPT_LIVE=1` and `OPENAI_API_KEY` set, through
-`bun run test:gpt-live adapters/speech-gpt-live/evals/gpt-live/say-and-answer.gpt-live.test.ts`. The
-test starts a headless browser, so run `bun run test:chromium` first on a fresh checkout.
+The adapter's tests run against a fake GPT-Live, a loopback HTTPS and WebSocket site. One test opens
+real GPT-Live sessions. CI holds no model credential, so a person runs that test by hand, as
+[the evidence lanes](../../runbooks/evidence-lanes.md#lanes) describe. For a long answer, the test
+checks that the provider acknowledges every commentary, and that the transcript holds one marker
+word from each sentence, in order. The provider can acknowledge a commentary and leave it unspoken,
+and a summary that keeps each marker passes, so the test never shows that the speech layer spoke the
+answer whole. [The call thread](#the-call-thread) says what a real session does with a long answer.
 
 ## The call's states
 
-A call is `ringing`, `connecting`, `live` or `ended`. An ended call carries who ended it: `you`,
-`nixie`, `budget`, `missed`, `declined` or `dropped`.
+```mermaid
+stateDiagram-v2
+  [*] --> connecting: calls.start
+  [*] --> ringing: call.ring
+  ringing --> connecting: calls.answer
+  connecting --> live: calls.connect
+  ringing --> ended
+  connecting --> ended
+  live --> ended
+```
+
+An ended call carries who ended it: `you`, `nixie`, `budget`, `missed`, `declined` or `dropped`. A
+`live` call that waits for a [reconnect](#reconnect) stays `live`.
 
 | Step                                             | What happens                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `calls.start`                                    | A full-scope session starts a call, and a retry of one action ID answers with the call's thread. One write transaction checks the refusals, creates the call, asks the server to create the call task, and writes `call.started` and `call.answered`. The call is `connecting`, and the starting session carries it.                                                                           |
-| `calls.answer`                                   | A full-scope session answers a ringing call. One write transaction checks that the call is `ringing` and writes `call.answered` with the answering session, which then carries the call. The call is `connecting`. A retry of one action ID, or a second answer from the session that carries the call, returns the first result and writes nothing.                                           |
+| `calls.answer`                                   | A full-scope session answers a ringing call. One write transaction checks that the call is `ringing` and writes `call.answered` with the answering session, which then carries the call. The call is `connecting`. A retry of one action ID, or a second answer from the session that carries the call while the call is still `connecting`, returns the first result and writes nothing.      |
 | `calls.connect`                                  | The carrying session sends its SDP offer. The module opens a speech session, and the transaction that makes the call `live` charges its first minute.                                                                                                                                                                                                                                          |
-| `calls.get`                                      | Reads the call as the carrying device needs it: its state, who ended it, and `reconnect`, the reason the call waits for a new offer.                                                                                                                                                                                                                                                           |
+| `calls.get`                                      | Reads the call as the carrying device needs it: its state, its thread, who ended it, and `reconnect`, the reason the call waits for a new offer. A device that answered a ring learns the call's thread here, because `calls.answer` names none.                                                                                                                                               |
 | `calls.hangUp`                                   | Ends the call with `endedBy: 'you'`, and answers with the call's `endedBy`. A call that the server ended first, as `budget` for one, answers with that reason, so the device never shows its own hang up for it. A second hang up of an ended call returns the same result. A hang up of a `ringing` call declines it, as [a ring that nobody answers](#a-ring-that-nobody-answers) describes. |
 | `calls.getDoNotDisturb`, `calls.setDoNotDisturb` | A full-scope session reads or sets whether nixie may ring the user. The setting is one `call.do_not_disturb_set` record per change, folded into a row of its own, so it outlasts a restart and a restore.                                                                                                                                                                                      |
 | `call.hang_up`                                   | The call's turn asks to end the call. Once the turn's answers have gone to the speech layer, the call ends with `endedBy: 'nixie'`.                                                                                                                                                                                                                                                            |
@@ -143,7 +158,8 @@ One write transaction checks the refusals, in this order:
 | a tool error                | nixie rang 3 times in the last hour, or any other `calls.start` refusal applies.           |
 
 The bound of 3 rings an hour stops a thread that rings again each time a ring is missed, because the
-wake that a missed ring sends starts a new hop count.
+wake that a missed ring sends starts a new hop count. A refused ring sends nothing by itself: the
+tool returns the refusal, and its description tells the model to send a message then.
 
 With no refusal, the same transaction creates the call and its task, writes `call.started` with
 `startedBy: 'nixie'` on the conversation's thread, and writes `call.rang` on the thread that rang,
@@ -168,19 +184,22 @@ removal of a gone subscription fails, the ring still counts each device that the
 
 A call's task runs no turn and starts no sandbox for a ring that no device answered, whether the
 call still rings or has ended, and `call.started` wakes no thread, so a ring asks the model for
-nothing until the user answers. Once the answered ring connects, the speech layer says the reason
-first, as a `call.spoke` line on the call's thread.
+nothing until the user answers. Once the answered ring connects, the module sends the reason to the
+speech layer as its first line, and then writes it as a `call.spoke` line on the call's thread. The
+line can be written before the user hears it, because the module does not wait for the provider to
+play it. A reason that the user had nixie forget is not sent, and a reason whose send fails gets no
+line.
 
 ### A ring that nobody answers
 
 A call that nixie started is `ringing` until a device answers it. `calls.answer` refuses a call that
 does not exist as `CALL_NOT_FOUND`, and a call that is not `ringing` as `WRONG_STATE`, so the second
 of 2 devices that answer is refused and the first keeps the call. The one exception is a second
-answer from the session that already carries the call, which returns the first result. Once
-`voice.ring_seconds` have passed since the ring started, `calls.answer` refuses it as `WRONG_STATE`,
-and the sweep ends it as `missed`. A `missed` end reads the call again in its transaction and ends
-it only while it still rings, so a sweep or a push that read the ring before a device answered it
-leaves the answered call alone.
+answer from the session that already carries the call, while the call is still `connecting`, which
+returns the first result. Once `voice.ring_seconds` have passed since the ring started,
+`calls.answer` refuses it as `WRONG_STATE`, and the sweep ends it as `missed`. A `missed` end reads
+the call again in its transaction and ends it only while it still rings, so a sweep or a push that
+read the ring before a device answered it leaves the answered call alone.
 
 A `ringing` call that ends has run no turn and opened no speech session. Its end writes `call.ended`
 with no minute charged and closes the call's task in the same transaction. It writes no
@@ -188,9 +207,10 @@ with no minute charged and closes the call's task in the same transaction. It wr
 other end keeps its own reason.
 
 The thread that rang wakes once, with the outcome of its ring: `call.answered` goes on that thread
-alone, and the end of a ring that nobody answered wakes it. Every end of a call that a started task
-rang also writes `call.ended` on that task's thread. The summary of an answered call still goes to
-the conversation, and wakes it.
+alone, and the end of a ring that nobody answered wakes it, unless the tool's own answer already
+told that thread, as [the conversation's wakes](#the-conversations-wakes) lists. Every end of a call
+that a started task rang also writes `call.ended` on that task's thread. The summary of an answered
+call still goes to the conversation, and wakes it.
 
 `calls.connect` refuses a call that does not exist or has ended, a session that does not carry the
 call, and a call that is connected and waits for no new offer, or that another connect is opening. A
@@ -228,6 +248,10 @@ another. A device whose connection failed while the module still holds the sessi
 once it has held no session for the reconnect limit. A call that holds its session while it waits
 for a `session_limit` offer keeps charging its minutes.
 
+While the old session closes, its watch keeps reading it and takes only its `spoke` lines and its
+`answer_played` timings. A line or an answer that finishes during the swap still lands on the call's
+thread. A hang-up closes the session the same way.
+
 Every end of a call, hang-up included, first charges each started minute that is still unpaid, so a
 hang-up between sweeps costs the minute the call had started. A call whose budget has no room for
 one of those minutes ends as `budget`, with the budget line, in place of the way it was ending. The
@@ -243,9 +267,9 @@ its last turn, as [the call's last turn](#hand-offs) describes.
 ## The device
 
 The web client carries the call: the audio, the microphone and the peer connection live in the
-browser, and the server never reads them. For the call screen, the call bar and the reconnect from
-the device's side, read the client's [call section](./client.md#the-call). Three of its facts rest
-on this module:
+browser, and the server never reads them. nixie makes and takes no call over the phone network. For
+the call screen, the call bar and the reconnect from the device's side, read the client's
+[call section](./client.md#the-call). Three of its facts rest on this module:
 
 - The device ends a call it hangs up, and reads `endedBy` from the `calls.hangUp` answer, so a call
   that the server ended first shows its own reason.
@@ -278,7 +302,7 @@ its [erasable fields](../core/erasable-fields.md) as every message's text does.
 | `call.closing`            | call         | The call ended, and its thread now runs a last turn that writes the summary.                                                                                                                                                 |
 | `call.rang`               | rang         | nixie rang the user, with the reason as an erasable field and the number of devices. A forgotten reason reads as forgotten.                                                                                                  |
 | `call.reconnected`        | call         | The call moved to a new speech session, with the cause.                                                                                                                                                                      |
-| `call.turn_timed`         | none yet     | How long a turn took. The kind has a codec, and no code writes it yet.                                                                                                                                                       |
+| `call.turn_timed`         | call         | How one answered hand-off played, with timings and flags only, never audio or text, as [timing a turn](#timing-a-turn) describes. The model never sees it.                                                                   |
 
 The `calls` projection folds `call.started`, `call.rang`, `call.answered`, `call.ended` and
 `budget.charged` into one row per call, in the same transaction as each record. A `call.started`
@@ -311,8 +335,8 @@ with these differences:
 - The session's prompt is the conversation's prompt followed by the voice prompt and a rule for the
   call's turn: keep a spoken reply to about 3 sentences, put a longer answer on a device with the
   device tools, and say where it is. The rule goes to the call's turn only. The speech layer's
-  instructions hold the voice prompt without that rule. A real GPT-Live session summarised or cut
-  short a 2,400-character answer in 3 of 3 tries, and short answers worked every time.
+  instructions hold the voice prompt without that rule. The turn keeps a reply short because a real
+  GPT-Live session can summarise or cut short an answer of about 2,400 characters.
   [Devices](devices.md#the-calls-device) describes how the turn finds the call's device.
 - A new session opens with two threads: the conversation's summary and recent turns through
   `seedThrough`, then the call's own thread. The call's thread shows the user's speech, the speech
@@ -328,18 +352,20 @@ with these differences:
 After a call connects, the module reads the speech session's events and writes each one to the
 call's thread:
 
-| Event      | What the module writes                                                                                                                              |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `heard`    | An `owner_message` whose one span has the source `dictated`. It never wakes the call, because only a hand-off starts a turn while the call is live. |
-| `spoke`    | Nothing yet. The module holds the line until the next hand-off.                                                                                     |
-| `hand_off` | The held `call.spoke` lines, then `call.handed_off`, in one transaction. The hand-off wakes the call's task.                                        |
-| `cut`      | See below.                                                                                                                                          |
+| Event           | What the module writes                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `heard`         | An `owner_message` whose one span has the source `dictated`. It never wakes the call, because only a hand-off starts a turn while the call is live. |
+| `spoke`         | A `call.spoke` record at once, so the call screen captions the line as it is said and a hang-up before the next hand-off keeps it.                  |
+| `hand_off`      | `call.handed_off`, which wakes the call's task.                                                                                                     |
+| `cut`           | See below.                                                                                                                                          |
+| `answer_played` | `call.turn_timed`, for a hand-off whose answer this process sent. It wakes nothing.                                                                 |
 
-A `call.spoke` record wakes nothing and shows no message of its own: the turn reads each line of
-small talk beside the hand-off that follows it. The call's task runs one turn over what it has not
-read. When the turn ends, the module joins the text of all the turn's replies and sends it to the
-speech layer in one `answer` call for each hand-off the turn took: the ones it started with and the
-ones that landed during it, oldest first. A hand-off that already has its answer gets no second one.
+A `call.spoke` record wakes nothing, and the turn reads no line of its own for it: the turn reads
+each line of small talk beside the hand-off that follows it. The call's task runs one turn over what
+it has not read. When the turn ends, the module joins the text of all the turn's replies and sends
+it to the speech layer in one `answer` call for each hand-off the turn took: the ones it started
+with and the ones that landed during it, oldest first. A hand-off that already has its answer gets
+no second one.
 
 Some turns send a fixed line in place of their replies. The line claims no outcome, so the speech
 layer never makes one up, and the module writes it as a `call.spoke` record:
@@ -359,7 +385,10 @@ to answer. A cut turn also drops a hang-up it asked for.
 When no answer has been sent `hold_after_ms` after a hand-off, the module sends the `holding` line
 through `say`. That line is not part of the answer. The module writes it as a `call.spoke` record
 once the speech layer has it. A second hand-off during a running turn joins that turn as a mid-turn
-message, and the turn answers it with the same text as the first.
+message, and the turn answers it with the same text as the first. Each hand-off runs its own wait,
+so a turn that takes several hand-offs can say the holding line once for each. A deployment can
+write its own holding line, so keep a promise out of it: the default voice prompt tells the speech
+layer to say nothing that claims a result or makes a promise while the turn works.
 
 What a `cut` event does depends on when it arrives:
 
@@ -372,6 +401,33 @@ What a `cut` event does depends on when it arrives:
 
 A cut on a hand-off that got the `couldnt_finish` or `needs_approval` line, or that a cut turn
 closed, does nothing: the speech layer spoke none of a reply, and the turn has ended.
+
+### Timing a turn
+
+Each answer that the speech layer speaks words of gets one `call.turn_timed` record on the call's
+thread, for the planned [tuning pass on real calls](https://linear.app/zgeoff/issue/GEO-1868). The
+record holds timings and flags only, never audio or text, so the tuning pass can read it without
+reading what the user said:
+
+| Field              | What it holds                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `handOffWaitMs`    | From the hand-off to the answer's send, on the module's clock: the time nixie's turn took.                        |
+| `firstAudioMs`     | From the answer's send to the first words of its transcript that reach the adapter.                               |
+| `cutOffByLayer`    | The provider refused a part of the answer, or ended the session while the answer played with no close from nixie. |
+| `interruptedByYou` | The user talked over the answer, as a `cut` records.                                                              |
+
+Both flags come only from the provider's events: a refused part, the session's end, and the user's
+speech on the input transcript. An answer that the speech layer shortens with none of these counts
+as whole, and a flag can land on the wrong answer when two answers overlap.
+
+The adapter raises `answer_played` once the speech layer goes quiet after the answer's last part,
+once the provider refuses the last part it waited on, or when the session ends, so the fixed lines
+that answer a hand-off are timed too. An answer that finishes while a hang-up or a reconnect closes
+its session is still timed, from the hand-offs of that session. The record comes from events the
+module already reads, so it asks the model for nothing, and it is no inbox kind, so it wakes no
+turn. A hand-off gets no record when a turn closed it with no answer, when this process never sent
+its answer, as after a restart, or when no words of its answer arrived within the quiet gap after
+the provider took it. Words that arrive later count as small talk, so the slowest starts go untimed.
 
 When the call ends, `call.closing` lands on the call's thread. The task's last turn reads it, writes
 the summary as its reply, and the step reports that reply to the conversation as a `report` message
@@ -417,9 +473,11 @@ charged before.
 
 - The speech layer's instructions hold the voice prompt and no memory block. Its small talk saves
   nothing to memory, and `dictated` text never counts as memory evidence.
-- The speech layer answers small talk only, and hands every request to nixie's turn, so Claude
-  writes each answer.
 - One call runs at a time, because nixie works for one person.
+- The speech layer can paraphrase or shorten an answer, though the voice prompt asks it to stay
+  close to the answer's words, and it keeps its own turn-taking. The planned
+  [tuning pass](https://linear.app/zgeoff/issue/GEO-1868) measures how far its wording drifts from
+  the answer, and sets its turn-taking on real calls.
 - The user's call audio goes to OpenAI, as [decision 0014](../../decisions/0014-voice-pipeline.md)
   accepts.
 - A changed voice, prompt or call setting applies from the next call.

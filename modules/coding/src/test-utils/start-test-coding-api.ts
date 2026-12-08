@@ -2,7 +2,7 @@ import { startTestAPI } from '@heynixie/api/test-utils';
 import invariant from 'tiny-invariant';
 import { codingProjections } from '../projection/coding-projections';
 import { codingRecordTopics } from '../record/coding-record-topics';
-import { writeTaskSessionNames } from '../session/write-task-session-names';
+import { writeCodingChainSessions } from '../session/write-coding-chain-sessions';
 import type { WiredTestCoding } from './wire-test-coding';
 import { wireTestCoding } from './wire-test-coding';
 
@@ -32,12 +32,10 @@ export async function startTestCodingAPI(
     },
     extend: (base) => ({
       ...options?.extend?.(base),
-      readChainSessions: async (taskIDs) => {
+      readChainSessions: (taskIDs) => {
         invariant(holder.context, 'the test API has started');
 
-        const names = await writeTaskSessionNames(holder.context, taskIDs);
-
-        return new Map([...names].map(([taskID, id]) => [taskID, { kind: 'coding', id }]));
+        return writeCodingChainSessions(holder.context, taskIDs);
       },
     }),
   });

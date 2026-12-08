@@ -18,7 +18,7 @@ async function setupTest() {
     probeCaller: probeStubbedCaller,
   });
 
-  return { ...ctx, callID: started.callID };
+  return { ...ctx, callID: started.callID, taskID: started.taskID };
 }
 
 test('it reads a live call that holds its speech session as one that waits for no offer', async () => {
@@ -28,6 +28,7 @@ test('it reads a live call that holds its speech session as one that waits for n
   expect(view).toStrictEqual({
     callID: ctx.callID,
     state: 'live',
+    thread: ctx.taskID,
     endedBy: null,
     reconnect: null,
   });
@@ -43,6 +44,7 @@ test('it reads a live call that a restarted process holds no session for as one 
   expect(view).toStrictEqual({
     callID: ctx.callID,
     state: 'live',
+    thread: ctx.taskID,
     endedBy: null,
     reconnect: 'restart',
   });

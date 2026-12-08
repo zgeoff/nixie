@@ -21,8 +21,16 @@ export interface CallStepDependencies {
   readonly startCall: () => Promise<unknown>;
   readonly emitSpeech: (
     event:
+      | { kind: 'heard'; text: string; startedAtMs: number; endedAtMs: number }
       | { kind: 'spoke'; text: string; heardChars: number }
-      | { kind: 'hand_off'; handOffID: string; request: string },
+      | { kind: 'hand_off'; handOffID: string; request: string }
+      | {
+          kind: 'answer_played';
+          handOffID: string;
+          firstAudioMs: number;
+          isCutOffByLayer: boolean;
+          isInterruptedByYou: boolean;
+        },
   ) => Promise<unknown>;
   readonly readSpeechCalls: () => Promise<unknown>;
 
@@ -62,6 +70,15 @@ export async function runCallStep(
     state.gate?.resolve();
 
     await waitForSpeech(deps, 'answer');
+
+    // the speech layer plays the answer through, which times the turn
+    await deps.emitSpeech({
+      kind: 'answer_played',
+      handOffID: 'ask-1',
+      firstAudioMs: 600,
+      isCutOffByLayer: false,
+      isInterruptedByYou: false,
+    });
   } else if (step === 'propose') {
     await propose(deps);
   } else if (step === 'show') {
@@ -192,6 +209,15 @@ async function propose(deps: CallStepDependencies): Promise<void> {
     { text: 'I will ask you before I remember that.', when: isCallTurn },
   );
 
+  // the user's words and the speech layer's own reach the call screen as captions
+  await deps.emitSpeech({
+    kind: 'heard',
+    text: 'Remember my bees',
+    startedAtMs: 0,
+    endedAtMs: 1200,
+  });
+
+  await deps.emitSpeech({ kind: 'spoke', text: 'Sure, one moment.', heardChars: 17 });
   await deps.emitSpeech({ kind: 'hand_off', handOffID: 'ask-2', request: 'Remember my bees' });
 
   await waitForSpeech(deps, 'answer');

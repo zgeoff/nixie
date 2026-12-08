@@ -32970,6 +32970,11 @@
                       ],
                       "type": "string"
                     },
+                    "thread": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
                     "endedBy": {
                       "anyOf": [
                         {
@@ -33007,6 +33012,7 @@
                   "required": [
                     "callID",
                     "state",
+                    "thread",
                     "endedBy",
                     "reconnect"
                   ]
@@ -46388,11 +46394,9 @@
                               "type": "object",
                               "properties": {
                                 "kind": {
-                                  "enum": [
-                                    "message",
-                                    "task",
-                                    "coding"
-                                  ],
+                                  "type": "string"
+                                },
+                                "label": {
                                   "type": "string"
                                 },
                                 "id": {
@@ -46404,6 +46408,7 @@
                               },
                               "required": [
                                 "kind",
+                                "label",
                                 "id",
                                 "name"
                               ]
@@ -47586,11 +47591,9 @@
                               "type": "object",
                               "properties": {
                                 "kind": {
-                                  "enum": [
-                                    "message",
-                                    "task",
-                                    "coding"
-                                  ],
+                                  "type": "string"
+                                },
+                                "label": {
                                   "type": "string"
                                 },
                                 "id": {
@@ -47602,6 +47605,7 @@
                               },
                               "required": [
                                 "kind",
+                                "label",
                                 "id",
                                 "name"
                               ]

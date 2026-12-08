@@ -7,7 +7,11 @@ export const callTurnTimedCodec = defineRecordCodec(
   z.object({
     callID: z.string(),
     handOffID: z.string(),
+
+    // from the answer's send to its first spoken words
     firstAudioMs: z.number().nonnegative(),
+
+    // from the hand-off to the answer's send
     handOffWaitMs: z.number().nonnegative(),
     cutOffByLayer: z.boolean(),
     interruptedByYou: z.boolean(),

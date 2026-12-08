@@ -3,6 +3,7 @@ import { createEnrolmentCode, runComputerAction, verifySessionToken } from '@hey
 import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
 import { readRecords } from '@heynixie/log/records';
 import { registerFaultPointAction } from '@heynixie/memory/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startCall } from '../start/start-call';
@@ -135,6 +136,7 @@ test('#calls.get reads a live call as one that waits for no offer', async () => 
   expect(connected).toStrictEqual({
     callID: started.callID,
     state: 'live',
+    thread: started.thread,
     endedBy: null,
     reconnect: null,
   });
@@ -185,6 +187,7 @@ test('#calls.get reads who ended a call', async () => {
   expect(ended).toStrictEqual({
     callID: started.callID,
     state: 'ended',
+    thread: started.thread,
     endedBy: 'you',
     reconnect: null,
   });
@@ -282,6 +285,59 @@ test('it signals a dropped speech session on the live stream, and a new offer se
     answer: { sdpAnswer: 'fake-answer-2' },
     after: null,
   });
+});
+
+test('#conversation.read carries the captions of a call that its first and its reconnected speech session wrote', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.client.calls.start({ clientActionID: crypto.randomUUID() });
+
+  await ctx.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+
+  ctx.calls.speech.emit('fake-session-1', {
+    kind: 'heard',
+    text: 'what is on today',
+    startedAtMs: 0,
+    endedAtMs: 900,
+  });
+
+  ctx.calls.speech.emit('fake-session-1', { kind: 'spoke', text: 'Let me look.', heardChars: 12 });
+  ctx.calls.speech.emit('fake-session-1', { kind: 'dropped' });
+
+  await waitFor(async () => {
+    const waiting = await ctx.client.calls.get({ callID: started.callID });
+
+    expect(waiting.reconnect).toBe('dropped');
+  });
+
+  await ctx.client.calls.connect({ callID: started.callID, sdpOffer: 'offer-2' });
+
+  ctx.calls.speech.emit('fake-session-2', {
+    kind: 'heard',
+    text: 'and tomorrow',
+    startedAtMs: 0,
+    endedAtMs: 700,
+  });
+
+  ctx.calls.speech.emit('fake-session-2', { kind: 'spoke', text: 'Back again.', heardChars: 11 });
+
+  const captions = await waitFor(async () => {
+    const page = await ctx.client.conversation.read({ thread: started.thread });
+
+    const lines = page.records
+      .filter((record) => record.kind === 'owner_message' || record.kind === 'call.spoke')
+      .map((record) => `${record.kind}: ${record.message?.text ?? ''}`);
+
+    expect(lines).toHaveLength(4);
+
+    return lines;
+  });
+
+  expect(captions).toStrictEqual([
+    'owner_message: what is on today',
+    'call.spoke: Let me look.',
+    'owner_message: and tomorrow',
+    'call.spoke: Back again.',
+  ]);
 });
 
 test('#calls.hangUp refuses a call that does not exist', async () => {

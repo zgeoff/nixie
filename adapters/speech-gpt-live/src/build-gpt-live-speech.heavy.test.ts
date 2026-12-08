@@ -454,9 +454,110 @@ test('it raises no spoke line for the holding line or the answer it speaks', asy
   // a marker event that follows the speech on the stream shows that no spoke line came before it
   ctx.emit({ type: 'session.closed', reason: 'expired' });
 
+  await waitForCondition(() => session.events.length === 2);
+
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 0,
+      isCutOffByLayer: false,
+      isInterruptedByYou: false,
+    },
+    { kind: 'dropped' },
+  ]);
+});
+
+test('it reports how an answer played once the speech layer goes quiet, with the wait for its first words', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  await ctx.speech.answer(
+    session.opened.sessionID,
+    'item_a1',
+    'You have a dentist at nine and a call at eleven.',
+    true,
+  );
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.clock.advance(800);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'You have a dentist at nine and a call at eleven.',
+    start_ms: 5000,
+    end_ms: 7500,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 1);
+
+  ctx.clock.advance(1000);
+
   await waitForCondition(() => session.events.length === 1);
 
-  expect(session.events).toStrictEqual([{ kind: 'dropped' }]);
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 800,
+      isCutOffByLayer: false,
+      isInterruptedByYou: false,
+    },
+  ]);
+});
+
+test('it reports how an answer played when the provider refuses its last part after the speech layer went quiet', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  const answer = `${'alpha '.repeat(60).trim()}. ${'bravo '.repeat(60).trim()}.`;
+
+  await ctx.speech.answer(session.opened.sessionID, 'item_a1', answer, true);
+
+  await waitForCondition(() => ctx.clientEvents.length === 2);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'Alpha alpha alpha.',
+    start_ms: 5000,
+    end_ms: 6000,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 1);
+
+  ctx.clock.advance(1000);
+
+  ctx.emit({
+    type: 'error',
+    error: { type: 'invalid_request_error', message: 'Too long.', client_event_id: 'answer_1.1' },
+  });
+
+  await waitForCondition(() => session.events.length === 1);
+
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 0,
+      isCutOffByLayer: true,
+      isInterruptedByYou: false,
+    },
+  ]);
 });
 
 test('it raises a cut with the characters heard when the user talks over an answer', async () => {
@@ -513,6 +614,52 @@ test('it raises a cut with the characters heard when the user talks over an answ
 
   expect(session.events.filter((event) => event.kind === 'cut')).toStrictEqual([
     { kind: 'cut', handOffID: 'item_a1', heardChars: 41 },
+  ]);
+});
+
+test('it reports an answer the user talked over as interrupted, once the speech layer goes quiet', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'You have a dentist',
+    start_ms: 5000,
+    end_ms: 6000,
+  });
+
+  ctx.emit({
+    type: 'session.input_transcript.delta',
+    delta: ' Wait',
+    start_ms: 6000,
+    end_ms: 6200,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 2);
+
+  ctx.clock.advance(1000);
+
+  await waitForCondition(() => session.events.some((event) => event.kind === 'answer_played'));
+
+  expect(session.events.filter((event) => event.kind === 'answer_played')).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 0,
+      isCutOffByLayer: false,
+      isInterruptedByYou: true,
+    },
   ]);
 });
 
@@ -609,7 +756,7 @@ test('it raises no cut for speech after the answer has finished', async () => {
 
   await waitForCondition(() => session.events.some((event) => event.kind === 'heard'));
 
-  expect(session.events.map((event) => event.kind)).toStrictEqual(['heard']);
+  expect(session.events.map((event) => event.kind)).toStrictEqual(['answer_played', 'heard']);
 });
 
 test('it counts the speech that arrives after the interruption, inside the settle wait', async () => {
@@ -705,6 +852,146 @@ test('it counts the speech that arrives after the output goes quiet, inside the 
   expect(session.events.filter((event) => event.kind === 'spoke')).toStrictEqual([]);
 });
 
+test('it raises the small talk not yet raised when the provider closes the session before the quiet', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'Talk to you soon.',
+    start_ms: 3000,
+    end_ms: 3800,
+  });
+
+  ctx.emit({ type: 'session.closed', reason: 'expired' });
+
+  await waitForCondition(() => session.events.length === 2);
+
+  expect(session.events).toStrictEqual([
+    { kind: 'spoke', text: 'Talk to you soon.', heardChars: 17 },
+    { kind: 'dropped' },
+  ]);
+});
+
+test('it raises the small talk not yet raised when a close ends the session before the quiet', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'Bye for now.',
+    start_ms: 3000,
+    end_ms: 3600,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 1);
+
+  const closing = ctx.speech.close(session.opened.sessionID);
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.emit({ type: 'session.closed', reason: 'closed' });
+
+  await closing;
+  await waitForCondition(() => session.events.length === 1);
+
+  expect(session.events).toStrictEqual([{ kind: 'spoke', text: 'Bye for now.', heardChars: 12 }]);
+});
+
+test('it reports an answer as cut off by the speech layer when the provider closes the session while the answer plays', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  await ctx.speech.answer(session.opened.sessionID, 'item_a1', 'You have a dentist at nine.', true);
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.emit({
+    type: 'session.commentary.appended',
+    client_event_id: 'answer_1.0',
+    start_ms: 5000,
+    end_ms: 5200,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'You have a dentist',
+    start_ms: 5000,
+    end_ms: 6000,
+  });
+
+  ctx.emit({ type: 'session.closed', reason: 'expired' });
+
+  await waitForCondition(() => session.events.length === 2);
+
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 0,
+      isCutOffByLayer: true,
+      isInterruptedByYou: false,
+    },
+    { kind: 'dropped' },
+  ]);
+});
+
+test('it raises the speech not yet raised when the sideband ends with no close from the provider', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  ctx.emit({
+    type: 'session.input_transcript.delta',
+    delta: ' Thanks',
+    start_ms: 2000,
+    end_ms: 2300,
+  });
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'Talk to you soon.',
+    start_ms: 3000,
+    end_ms: 3800,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 2);
+
+  ctx.site.connections[0]?.close();
+
+  await waitForCondition(() => session.events.length === 3);
+
+  expect(session.events).toStrictEqual([
+    { kind: 'heard', text: 'Thanks', startedAtMs: 2000, endedAtMs: 2300 },
+    { kind: 'spoke', text: 'Talk to you soon.', heardChars: 17 },
+    { kind: 'dropped' },
+  ]);
+});
+
+test('it raises the small talk not yet raised when the provider never confirms a close', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.openSession();
+
+  ctx.emit({
+    type: 'session.output_transcript.delta',
+    delta: 'Bye for now.',
+    start_ms: 3000,
+    end_ms: 3600,
+  });
+
+  await waitForCondition(() => ctx.clock.countPending() > 1);
+
+  const closing = ctx.speech.close(session.opened.sessionID);
+
+  await waitForCondition(() => ctx.clientEvents.length === 1);
+
+  ctx.clock.advance(5000);
+
+  await closing;
+  await waitForCondition(() => session.events.length === 1);
+
+  expect(session.events).toStrictEqual([{ kind: 'spoke', text: 'Bye for now.', heardChars: 12 }]);
+});
+
 test('it records no spoke line for the second part of an answer after a gap between the parts', async () => {
   const ctx = await setupTest();
   const session = await ctx.openSession();
@@ -764,7 +1051,8 @@ test('it records no spoke line for the second part of an answer after a gap betw
 
   await waitForCondition(() => session.events.some((event) => event.kind === 'heard'));
 
-  expect(session.events.map((event) => event.kind)).toStrictEqual(['heard']);
+  // the answer counts as played once, after its last part
+  expect(session.events.map((event) => event.kind)).toStrictEqual(['answer_played', 'heard']);
 });
 
 test('it closes without the full wait when the provider refuses a later part of an answer', async () => {
@@ -996,7 +1284,15 @@ test('it closes the session once the speech layer has finished the line it is sp
 
   await closing;
 
-  expect(session.events).toStrictEqual([]);
+  expect(session.events).toStrictEqual([
+    {
+      kind: 'answer_played',
+      handOffID: 'item_a1',
+      firstAudioMs: 0,
+      isCutOffByLayer: false,
+      isInterruptedByYou: false,
+    },
+  ]);
 });
 
 test('it refuses an answer for a session that is closed', async () => {

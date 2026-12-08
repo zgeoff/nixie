@@ -137,9 +137,7 @@ unless the list already has it: the selector takes only the entry names of the s
 refuses to start on a name it does not know, and a list that names only `atc_token` would scan
 nothing once the name is gone. The `connector_credentials` name scans every value of that group, so
 the moved token stays in the scan. A feature that is off starts none of its parts, needs none of its
-images and offers none of its tools or pages. The code still breaks the rules below in a few places.
-Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
-[the ports doc](../ports.md).
+images and offers none of its tools or pages.
 
 - The sandbox host, the conversation, tasks, memory and the notebook, web fetch, policy, the model
   gateway and the event log are core and have no switch.
@@ -255,18 +253,18 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   coding sweep is a coding part, and the spend watcher is a spend part. With coding off, no claim
   pool takes a task that names the coding runner, so such a task stays as it was left until coding
   is on again.
-- List each leak that the code still holds in `apps/server/src/leak/leak-exceptions.ts`, with the
-  work item whose retrofit removes it. Read the file for the retrofits still open. `chex.config.ts`
-  passes its name entries to `chex name-leaks`, and the imports test reads its import entries. Each
-  one fails when an exception matches nothing.
+- Put the exceptions to these rules in `apps/server/src/leak/leak-exceptions.ts`. The file holds no
+  import exceptions, because a core module may never import a feature module. `chex.config.ts`
+  passes its entries to `chex name-leaks`, which fails on a listed name that matches nothing in its
+  `where`, and on an owned path in the folders it reads that holds no name of its feature, such as a
+  path that no longer exists. To decide which names to list in the file, read
+  [the ports doc](../ports.md#where-the-code-breaks-a-rule).
 - `turbo boundaries` reads no exceptions. It checks each module's tags in its `turbo.json` against
   the root `turbo.json`:
   - A `core` module depends only on `core` modules and libs.
   - A `feature` module depends on `core`, `leaking` and `feature` modules and libs.
-  - A `leaking` module is a core module that reaches a feature module today, directly or through
-    another `leaking` module. turbo checks every dependency down the tree and cannot take a rule for
-    each leak, so the tag sets no allow list. The tag only denies apps, adapters, guests and the
-    other outer packages. When a retrofit removes a module's last leak, tag the module `core` again.
+  - The root `turbo.json` also defines a `leaking` tag for a core module that reaches a feature
+    module. No module carries it.
 
 ## Health
 
