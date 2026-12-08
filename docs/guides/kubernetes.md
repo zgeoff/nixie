@@ -4,7 +4,7 @@ The manifests in [`deploy/kubernetes/`](../../deploy/kubernetes/) run nixie on K
 a StatefulSet of one replica on a `ReadWriteOnce` volume, the web client as a Deployment, one
 ingress that sends `/rpc` to nixie, the configuration as a ConfigMap and the secrets as a read-only
 Secret. Each image is named by its release tag and digest. impd runs on the node, outside the
-cluster. [Kubernetes](../architecture/deployment/kubernetes.md) explains the shape.
+cluster. [Deployment](../architecture/platform/deployment.md#the-three-recipes) explains the shape.
 
 ## Use them
 

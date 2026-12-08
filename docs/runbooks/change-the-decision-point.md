@@ -16,8 +16,8 @@ Expect: every scenario passes.
 ## Add a tool
 
 1. Write the tool's effect declaration, as
-   [a tool definition](../architecture/connectors/tool-calls.md#a-tool-definition) describes. Stage
-   1 denies a call whose tool has no declaration, or that has no effect once the effects its prepare
+   [a tool definition](../architecture/connectors/tool-calls.md#the-registry) describes. Stage 1
+   denies a call whose tool has no declaration, or that has no effect once the effects its prepare
    step adds are counted.
 2. Run the scripted scenarios.
 
@@ -33,8 +33,7 @@ Expect: every scenario passes.
    step.
 4. Decide whether a place at `act` may allow the effect. If none may, add it to the effects that no
    place allows, in the `place` folder.
-5. Write each [starter rule](../architecture/policy/rules.md#the-starter-rules) that must match the
-   effect.
+5. Write each starter rule that must match the effect.
 6. Run the scripted scenarios.
 
 ## Add or change a starter rule
@@ -47,5 +46,6 @@ Expect: every scenario passes.
 
 1. Keep every stage that denies or asks on a match before any stage that can allow, and keep one
    decision per call.
-2. Update the stage table in [the stages](../architecture/policy/decision-point.md#the-stages).
+2. Update the stage table in
+   [the stages](../architecture/policy/decision-point.md#the-order-of-the-checks).
 3. Run the scripted scenarios.

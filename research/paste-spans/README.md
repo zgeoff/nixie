@@ -21,7 +21,7 @@ on an Android phone insert pasted text that the client labels as typed?
   run confirmed it, once Gboard's split of a run-together word counted as typed.
 - Gboard's voice typing inserts each spoken sentence as one composition of several words, which the
   voice typing run labelled `typed`, against the rule in
-  [memory writes](../../docs/architecture/memory/writes.md#the-quote-check) that dictated text never
+  [memory writes](../../docs/architecture/core/memory.md#the-write-gate) that dictated text never
   counts as evidence. The client applies the multi-word rule to a composition as well, and labels it
   `unknown`.
 - React Native's `TextInput` has no paste event, so a multi-character insertion that no native hook

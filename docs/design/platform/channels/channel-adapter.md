@@ -7,8 +7,9 @@ A channel adapter connects one way of reaching you to nixie. A full channel carr
 and the approvals, and nixie's own client is the only one in the first build. A chat channel carries
 the conversation, and each of its approvals opens the client. The push notifier carries only a
 content-free notice with a link to the client, as
-[Notices](../../../architecture/channels/notices.md) describes, and it is no adapter. Every adapter
-resolves each inbound event to you through the identity record, or refuses it.
+[Notices](../../../architecture/channels/web-client.md#push-notices) describes, and it is no
+adapter. Every adapter resolves each inbound event to you through the identity record, or refuses
+it.
 
 ## The interface
 

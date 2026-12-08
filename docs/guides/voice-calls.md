@@ -57,12 +57,13 @@ entry, nixie starts anyway, logs `calls.speech_credential_missing`, and keeps an
 
 ## Let nixie ring you
 
-nixie rings you through web push, so turn on [notices](../architecture/channels/notices.md) with a
-`channels.push` section, and turn notices on in each browser that should ring. Without that section,
-nixie never rings.
+nixie rings you through web push, so turn on
+[notices](../architecture/channels/web-client.md#push-notices) with a `channels.push` section, and
+turn notices on in each browser that should ring. Without that section, nixie never rings.
 
 To change how a ring behaves, set these keys in the `voice` section, then restart nixie. Set
-`quiet_hours` in the deployment config, as [defer](../architecture/policy/approvals.md#defer) says.
+`quiet_hours` in the deployment config, as
+[defer](../architecture/policy/approvals.md#defer-return-and-lapse) says.
 
 ```yaml
 voice:

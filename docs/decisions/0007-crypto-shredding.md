@@ -8,7 +8,7 @@
 
 Forgetting is crypto-shredding. nixie encrypts each memory item with its own family of keys, and
 forgetting the item deletes every key in the family. The
-[evidence purge](../architecture/memory/store.md#the-evidence-purge) deletes only the keys of an
+[evidence purge](../architecture/core/memory.md#forgetting-an-item) deletes only the keys of an
 item's older versions and its quotes of a forgotten record, so the item's current text stays
 readable. A forget stays pending until local cleanup finishes and every registered backup drops its
 copies of the keys. It reports completion only when the item is unreadable across that scope. A
@@ -35,7 +35,7 @@ model provider that already received the text in a turn sits outside that scope.
   details.
 - The storage that holds key backups must let nixie delete every past copy, so it cannot use object
   lock, immutable retention or versioning that nixie does not manage
-  ([a forget and the key backups](../architecture/memory/store.md#a-forget-and-the-key-backups)).
+  ([a forget and the key backups](../architecture/core/forgetting.md#forgetting-and-backups)).
 
 ## Changes
 

@@ -9,7 +9,7 @@ database on start.
 ## Before an upgrade
 
 1. Read the release notes for each migration, and for whether the release before can read the schema
-   this release leaves, as the [release pipeline](../architecture/deployment/release-pipeline.md)
+   this release leaves, as the [release pipeline](../architecture/platform/releases.md#upgrades)
    describes.
 2. When the deployment skips releases, also follow
    [deploy in milestones](releasing.md#deploy-in-milestones).
@@ -22,7 +22,7 @@ database on start.
    `cel` key and no `note`, add a `note`: one plain sentence on what the condition checks. The next
    seed refuses the whole rules file when it holds such a rule. Only a rule you write by hand in
    that folder needs this. A rule that arrives through a proposal carries its own note. See
-   [rule conditions](../architecture/policy/rule-conditions.md) for what a condition reads.
+   [rule conditions](../architecture/policy/rules.md#conditions) for what a condition reads.
 
 ## Upgrade
 

@@ -2,8 +2,8 @@
 
 Contents: [Journey](#journey), [End state](#end-state).
 
-When an [ask rule](../../../../docs/architecture/policy/decision-point.md#asks) matches a tool call
-the model makes, nixie holds the call until the user answers it:
+When an [ask rule](../../../../docs/architecture/policy/decision-point.md#the-order-of-the-checks)
+matches a tool call the model makes, nixie holds the call until the user answers it:
 
 - The call's `tool_result` record has the outcome `queued`, and its `actionID` is `null`: nothing
   ran.

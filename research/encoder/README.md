@@ -1,7 +1,7 @@
 # Spike: the local encoder
 
 This spike compares small local embedding models, each run by one library under Bun, for the memory
-search in [the memory store](../../docs/architecture/memory/store.md#the-indexes). It measures
+search in [the memory store](../../docs/architecture/core/memory.md#the-search-indexes). It measures
 retrieval quality, CPU time, peak memory and what each model takes to ship in the nixie image.
 
 ## Question

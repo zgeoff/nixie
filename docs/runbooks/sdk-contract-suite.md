@@ -1,8 +1,7 @@
 # Run the Agent SDK contract suite
 
-The [Agent SDK contract suite](../architecture/core/sdk-contract-suite.md) is a set of probes. Each
-probe runs the Agent SDK version that `bun.lock` pins, sends the model a query or a few, and checks
-one behaviour that nixie relies on.
+The Agent SDK contract suite is a set of probes. Each probe runs the Agent SDK version that
+`bun.lock` pins, sends the model a query or a few, and checks one behaviour that nixie relies on.
 
 On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, nixie's own
 [`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the `test:model-api` lane and
@@ -155,7 +154,7 @@ variable set, it runs Haiku 5.5 on the default endpoint.
    [The sdk-contract job](#the-sdk-contract-job) gives what each needs that OpenRouter lacks.
 
 3. Read the output. Each failing probe names a behaviour that can break on that model, which the
-   [list of probes](../architecture/core/sdk-contract-suite.md#the-probes) describes.
+   [list of probes](../../guests/conversation/src/sdk-contract/index.ts) describes.
 
 ## Act on a failing probe
 
@@ -163,7 +162,7 @@ A probe that fails on a new SDK version shows that a behaviour nixie relies on c
 
 1. Read the failing assertion.
 2. Find the code or design that relies on it in the suite's
-   [list of probes](../architecture/core/sdk-contract-suite.md#the-probes).
+   [list of probes](../../guests/conversation/src/sdk-contract/index.ts).
 3. If nixie needs the old behaviour, change that code before the bump merges. If nixie no longer
    needs it, rewrite the probe to the new behaviour.
 4. Run the lane again, as [Run the suite by hand](#run-the-suite-by-hand) says. Post the new output

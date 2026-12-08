@@ -26,7 +26,7 @@ The task starts with fresh context and reads memory. It lists `memory.recall`, `
 the item that stays and one `memory.retire` on the other.
 
 Each edit and each retirement is one memory write. The
-[write gate](../architecture/memory/writes.md) decides for each write whether it applies or waits as
-a proposal for your review.
+[write gate](../architecture/core/memory.md#the-write-gate) decides for each write whether it
+applies or waits as a proposal for your review.
 
 The definition sets no `log`, so the task reads only its own thread.

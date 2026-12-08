@@ -9,8 +9,8 @@ nixie fetches each web page in a new [sandbox](../architecture/connectors/sandbo
 destroys the sandbox when the fetch ends in a page, an error or a timeout. The fetcher, the program
 that loads the page in the sandbox, works on one URL and exits. Fetches run one at a time, and nixie
 starts the next only after it destroys the previous fetch's sandbox, so two fetchers never run side
-by side. [Web fetch](../architecture/connectors/web-fetch.md#the-fetch-sandbox) covers the fetch
-sandbox.
+by side. [Web fetch](../architecture/connectors/outbound-requests.md#the-fetch-sandbox) covers the
+fetch sandbox.
 
 ## Why
 

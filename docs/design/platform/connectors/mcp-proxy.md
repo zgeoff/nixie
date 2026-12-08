@@ -7,7 +7,8 @@ MCP client, and each of the server's tools becomes one of nixie's tools, with a 
 effect declaration you make, and a name prefixed with the server's ID. The proxy uses the v2
 TypeScript MCP client and arrives with its first 2 servers, a work tracker and a delivery-metrics
 server of your own, reached over HTTPS. The
-[MCP proxy](../../../architecture/connectors/mcp-proxy.md) architecture doc holds the contracts.
+[MCP servers](../../../architecture/connectors/connectors.md#mcp-servers) architecture doc holds the
+contracts.
 
 ## Adding a server
 
@@ -24,10 +25,10 @@ clearing its trusted mark narrows and applies at once.
 A server over stdio runs as a command in an imp with egress `none` and no grants, because its code
 sits outside nixie's rules. The proxy reaches a server over HTTP from the host, and on every hop
 resolves the host, refuses any
-[non-public address](../../../architecture/connectors/web-fetch.md#the-fetcher), and connects to the
-address it checked. A server on a private network passes only when its configuration pairs the
-server's host with an allowed address range, the hop goes to that host, and the resolved address
-falls in that range.
+[non-public address](../../../architecture/connectors/outbound-requests.md#the-address-check), and
+connects to the address it checked. A server on a private network passes only when its configuration
+pairs the server's host with an allowed address range, the hop goes to that host, and the resolved
+address falls in that range.
 
 A server whose backend runs outside the sandbox connects as an HTTP server. A server that checks a
 token takes a static token or an OAuth grant whose scopes limit the tools nixie can call, and you
@@ -78,7 +79,7 @@ The next turn takes the new form with no list change notice from the proxy, beca
 a CLI process that lists the tools again. The session records no tool list while every query turns
 the system prompt's snapshot off. With the snapshot on, a resumed session sends the tool list it
 recorded at its first request. The `tool-list` probe in the
-[SDK contract suite](../../../architecture/core/sdk-contract-suite.md) checks both cases.
+[SDK contract suite](../../../runbooks/sdk-contract-suite.md) checks both cases.
 
 A worker run keeps the form it started with for its whole life, because its turns run in one model
 loop inside its caller's step. Its calls pass the same checks, and its caller takes the new form at
@@ -86,10 +87,10 @@ the caller's next step.
 
 The conversation follows the same rule and keeps its session. Tools sit outside the system prompt,
 so a changed tool costs one prompt-cache miss, where a persona change opens a
-[new session](../../../architecture/core/conversation-turns.md#opening-a-new-session). One cache
+[new session](../../../architecture/core/conversation-turns.md#the-opening-of-a-session). One cache
 miss per change matches the cost of a
-[skill reload](../../../architecture/core/skills.md#the-skill-tools). A pending proposal for the
-tool goes stale, as [the proposal](../policy/approvals.md#the-proposal) states.
+[skill reload](../../../architecture/core/definitions.md#skills). A pending proposal for the tool
+goes stale, as [the proposal](../policy/approvals.md#the-proposal) states.
 
 ### A failed listing
 

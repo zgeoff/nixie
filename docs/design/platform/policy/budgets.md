@@ -20,7 +20,7 @@ raising one always asks.
 | Period | A day, a week or a month, reset at local midnight on its first day |
 
 Budgets live in the definitions repo under `budgets/`, apart from the rules, and
-[budgets](../../../architecture/policy/budgets.md#the-budget-format) gives the format. The limit is
+[budgets](../../../architecture/policy/spending.md#budgets) gives the format. The limit is
 definition data inside the
 [snapshot hash](../../../architecture/core/definitions.md#the-snapshot-hash). The spent amount is
 state in a ledger projection, which every charge updates in the same transaction as its record.
@@ -34,16 +34,17 @@ per month at these merchants". It lifts the always-ask set for the calls it matc
 bounds:
 
 - **The bounds are a budget.** A lift holds a per-action cap and a budget ID, and stage 4 of the
-  [decision point](../../../architecture/policy/decision-point.md#the-stages) passes a call only
-  when its amount is at most the cap and the budget has room. A lift with no budget is invalid, so
-  "spend freely" cannot be written.
+  [decision point](../../../architecture/policy/decision-point.md#the-order-of-the-checks) passes a
+  call only when its amount is at most the cap and the budget has room. A lift with no budget is
+  invalid, so "spend freely" cannot be written.
 - **The first build ships lifts for `spend`.** A lift on `policy_widen` or `budget_raise` counts
   occurrences per period, such as "nixie may add 2 allow rules a week for read-only tools", and gets
   its form when you first ask for one. A lift can never create another lift.
 - **Creating or widening a lift at run time always asks,** in the lifting risk class, with the
-  [passkey check](../../../architecture/policy/passkeys.md). A lift in the definitions repo needs no
-  ask, because you wrote the repo. It takes effect unless a change at run time holds its rule ID, as
-  [rules](../../../architecture/policy/rules.md) sets. Lowering its cap or removing it narrows.
+  [passkey check](../../../architecture/policy/approvals.md#passkey-taps). A lift in the definitions
+  repo needs no ask, because you wrote the repo. It takes effect unless a change at run time holds
+  its rule ID, as [rules](../../../architecture/policy/rules.md) sets. Lowering its cap or removing
+  it narrows.
 - **The record names who proposed it:** you, or nixie from a task.
 
 A lifted call still passes the destination limits: a lift's destinations name the merchants it
@@ -71,10 +72,10 @@ and a looping search hits it long before it costs much.
 nixie measures model use in dollars, tokens and turns, and each limit in the table sets all 3. A job
 run has no dollar or turn limit unless its definition or the config sets one, and no token limit.
 The [model gateway](#the-hard-spending-stop) counts tokens from each response, and nixie prices them
-as [metering](../../../architecture/policy/metering.md#prices) says, never with the cost the Agent
-SDK reports. A token count includes input, cache writes, cached input and output. **Why:** dollars
-bound what a metered route costs, tokens bound the load on a flat subscription, where dollars are
-notional, and turns catch a loop whatever the price.
+as [metering](../../../architecture/policy/spending.md#charges-and-credits) says, never with the
+cost the Agent SDK reports. A token count includes input, cache writes, cached input and output.
+**Why:** dollars bound what a metered route costs, tokens bound the load on a flat subscription,
+where dollars are notional, and turns catch a loop whatever the price.
 
 | Limit          | Dollars | Tokens      | Turns  | Other  |
 | -------------- | ------- | ----------- | ------ | ------ |
@@ -106,16 +107,16 @@ The hard spending stop ends all model spending once a deployment limit is reache
 nixie stops starting turns, pauses every task in place with a record, and tells you through the push
 channel, which needs no model. You resume by raising today's limit, up to a cap that only the
 gateway's host config holds, or by waiting for the next period.
-[The spending stop](../../../architecture/policy/spending-stop.md) gives the contracts.
+[The spending stop](../../../architecture/policy/spending.md#the-spending-stop) gives the contracts.
 
 The stop is a model gateway on the host. Every model request passes through it, it counts the tokens
 and the cost from each response, and once a deployment dollar or token limit is reached it refuses
 further requests. The gateway prices each response with the
-[prices in metering](../../../architecture/policy/metering.md#prices). The runner counts turns from
-the turn records and trips the stop at the deployment turn limit. The gateway fails closed, so a
-gateway that is down stops turns instead of letting them run uncounted. A spend limit set with the
-model provider, where one exists, backs it up. **Why:** a limit the SDK enforces runs inside the
-imp, next to code that reads untrusted content, and the runner's checks between steps let one turn
-overshoot, so the stop sits on the host route that every model request takes. The gateway relies on
-imp's broker to forward a worker's model requests through it, which a spike in
+[prices in metering](../../../architecture/policy/spending.md#charges-and-credits). The runner
+counts turns from the turn records and trips the stop at the deployment turn limit. The gateway
+fails closed, so a gateway that is down stops turns instead of letting them run uncounted. A spend
+limit set with the model provider, where one exists, backs it up. **Why:** a limit the SDK enforces
+runs inside the imp, next to code that reads untrusted content, and the runner's checks between
+steps let one turn overshoot, so the stop sits on the host route that every model request takes. The
+gateway relies on imp's broker to forward a worker's model requests through it, which a spike in
 [Linear](https://linear.app/zgeoff/issue/GEO-248) checks.

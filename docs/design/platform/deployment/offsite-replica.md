@@ -5,8 +5,8 @@
 - **Work item:**
   [stream the database offsite with Litestream](https://linear.app/zgeoff/issue/GEO-2897)
 
-nixie's [backups](../../../architecture/deployment/backups.md) copy both databases on an interval,
-so a failed disk loses the writes since the last published set. Add an offsite replica of `nixie.db`
+nixie's [backups](../../../architecture/platform/backups.md) copy both databases on an interval, so
+a failed disk loses the writes since the last published set. Add an offsite replica of `nixie.db`
 that keeps the data within seconds, a key snapshot that follows each key change, and a generation
 barrier that lets key publication and forget run at once.
 
@@ -25,10 +25,10 @@ as the objects.
 
 Litestream reads the live database and its write-ahead log, so its container mounts the whole data
 directory. Litestream never takes the
-[writer lock](../../../architecture/core/database.md#the-single-writer) and never writes nixie's
-tables: its own transactions write only its `_litestream_` tables. Its WAL checkpoints go through
-SQLite's own locks, which hold because both containers run on one kernel. The replica stage's spike
-sets nixie's checkpoint settings beside it.
+[writer lock](../../../architecture/core/event-log.md#the-writer) and never writes nixie's tables:
+its own transactions write only its `_litestream_` tables. Its WAL checkpoints go through SQLite's
+own locks, which hold because both containers run on one kernel. The replica stage's spike sets
+nixie's checkpoint settings beside it.
 
 Litestream never replicates `keys.db`, because its retained history would keep deleted keys. Hourly
 key snapshots alone would leave new encrypted items unrecoverable for up to an hour after host loss,
@@ -67,8 +67,8 @@ forget run concurrently.
 
 Key publication and forget already overlap. A finished erasure writes a floor, and the job withdraws
 a set at or below it at each floor read, as
-[staging a set](../../../architecture/deployment/backups.md#staging-a-set) describes. A set whose
-last floor read came before the erasure finished still publishes with the deleted keys, and the
-forget waits for a later set, as
-[a forget's backup state](../../../architecture/deployment/backups.md#a-forgets-backup-state) sets
-out. The barrier closes that gap.
+[staging a set](../../../architecture/platform/backups.md#backup-sets-and-the-staging-folder)
+describes. A set whose last floor read came before the erasure finished still publishes with the
+deleted keys, and the forget waits for a later set, as
+[a forget's backup state](../../../architecture/core/forgetting.md#forgetting-and-backups) sets out.
+The barrier closes that gap.

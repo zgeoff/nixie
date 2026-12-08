@@ -17,9 +17,9 @@ The web client is installable from Chrome's menu. Its
 [manifest](../../apps/web/public/manifest.webmanifest) holds the ID, the name, `start_url`, a scope
 of `/`, a standalone display, the colours and the icons, and holds no `share_target`,
 `launch_handler` or `shortcuts`. The client registers no service worker, as the
-[session forwarding](../../docs/architecture/channels/client.md#session-forwarding) section of the
-client doc gives, so the client has no push, no share target that takes files and no background
-sync.
+[session forwarding](../../docs/architecture/channels/web-client.md#server-rendered-pages) section
+of the client doc gives, so the client has no push, no share target that takes files and no
+background sync.
 
 ## Push
 
@@ -217,7 +217,7 @@ paste spans spike left out.
   approval digest and a new message; MDN lists `shortcuts` on Chrome for Android from 84
   ([shortcuts](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/shortcuts)).
 - **Voice.** The installed app shares the site's microphone permission, as the
-  [client doc](../../docs/architecture/channels/client.md) gives, and `SpeechRecognition` is
+  [client doc](../../docs/architecture/channels/web-client.md) gives, and `SpeechRecognition` is
   unprefixed from Chrome 139 on Android.
   [0009 at commit 7a49476](https://github.com/zgeoff/nixie/blob/7a494769d1d2ffe37916fc16652f20185ce82a4b/docs/decisions/0009-first-channel.md)
   gives iOS's limits on audio in the background.

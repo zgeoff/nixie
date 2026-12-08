@@ -30,10 +30,10 @@ valid value to come back [measured].
 nixie never rotates a model secret in place: a rotated credential gets a new secret under a new
 name, and nixie replaces the sandbox at its next start, so a rotation never reaches a running turn
 [from a record]. The docs on
-[conversation turns](../../docs/architecture/core/conversation-turns.md#the-guest-and-its-sandbox)
-and [impd names](../../docs/architecture/deployment/impd-names.md#model-secrets) hold this rule. The
-sandbox adapter needs no rotation handling of its own for that path, and none for an in-place
-rotation whose new value is valid when nixie stores it.
+[conversation turns](../../docs/architecture/core/conversation-turns.md) and
+[credentials](../../docs/architecture/connectors/credentials.md#grants-and-placeholders) hold this
+rule. The sandbox adapter needs no rotation handling of its own for that path, and none for an
+in-place rotation whose new value is valid when nixie stores it.
 
 #### Rotations to a valid value
 

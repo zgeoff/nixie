@@ -5,8 +5,8 @@
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
   <p>
-    <a href="../../docs/architecture/deployment/kubernetes.md#the-pulumi-component">Kubernetes</a> •
-    <a href="../../docs/architecture/deployment/release-pipeline.md">Release pipeline</a>
+    <a href="../../docs/architecture/platform/deployment.md#the-three-recipes">Kubernetes</a> •
+    <a href="../../docs/architecture/platform/releases.md#npm-packages">Release pipeline</a>
   </p>
 </div>
 
@@ -66,5 +66,5 @@ provider in `opts`, with the types in [`src/types.ts`](src/types.ts). To make ev
 for something you create first, pass it in `args.dependsOn`.
 
 `args.config` is the text of nixie's `config.yaml`, which the component passes through unread.
-[The component's config](../../docs/architecture/deployment/kubernetes.md#the-components-config)
-says which sections turn each feature on.
+[Feature switches](../../docs/architecture/platform/feature-switches.md#the-switch) says which
+sections turn each feature on.

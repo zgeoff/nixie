@@ -32,164 +32,80 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
 
 ## Architecture
 
-- [Architecture overview](architecture/overview.md) — the path of a tool call, the client path, the
-  topology, the data and the cross-cutting rules, on one page
-- [Code layout](architecture/code-layout.md) — the workspace folders, the packages, the boundary
-  tags and import zones, the module packages, and the tests, test builds and checks
-- [Ports](architecture/ports.md) — the terms and the 13 rules for ports, providers and adapters, and
-  where the code departs from them
+- [How nixie fits together](architecture/overview.md) — the path of a message, the processes and
+  hosts, where the data lives, and the limits that cover every part
+- [Code layout](architecture/code-layout.md) — which package may depend on which, feature names in
+  core code, the packages, the import zones, guests and the composition root
 
 ### Core
 
-- [The database and the single writer](architecture/core/database.md) — one SQLite file in a worker
-  thread, the writer lock and epoch, migrations and the oldest reader
-- [The event log](architecture/core/event-log.md) — records, appending, projections and their
-  rebuild, and reading by sequence
-- [Forgetting](architecture/core/forgetting.md) — a key per record, the key store beside the
-  database, the path a forget takes and the rules that keep forgotten text gone
-- [Tasks](architecture/core/tasks.md) — task states, the inbox and its read cursor, steps and their
-  commit, and durable timers
-- [Started tasks](architecture/core/started-tasks.md) — the start and its options, the sandbox
-  runner, limits and their raise
-- [Task messages](architecture/core/task-messages.md) — messages between tasks, the hop limit and
-  message waits
-- [Leases and the restart sweep](architecture/core/leases-and-restart-sweep.md) — the one claim
-  path, lease generations, claim pools, the restart sweep and fault points
-- [Pausing nixie](architecture/core/pause.md) — the pause and its records, what it stops, the reader
-  gate and the pause after a restore
-- [Actions](architecture/core/actions.md) — the action queue, outcomes, attempts, retries and what
-  the model sees
-- [The definitions](architecture/core/definitions.md) — sources, the content hash, the definitions
-  format, the seed checks on skills, the snapshot hash and seeding
-- [Model profiles](architecture/core/model-profiles.md) — profiles, the role map, credential
-  references and the model on each record
-- [Conversation turns](architecture/core/conversation-turns.md) — the guest, what a query holds,
-  resume and fork, inbox records as messages
-- [Session opening](architecture/core/session-opening.md) — the slots every new session opens with,
-  the status registry, the replay over the recent turns and the opening record
-- [Compaction](architecture/core/compaction.md) — the compaction step, the summary instruction,
-  failure and overflow, the summary record and forgetting
-- [Skills](architecture/core/skills.md) — skill lists, the pin a task keeps, and the catalog in the
-  system prompt with its cap
-- [Prompts](architecture/core/prompts.md) — the built-in prompts, their parts and templates,
-  overrides from the definitions, the operator log line for a dropped safety part, and the checker
-  hashes in the policy
-- [Coding tasks](architecture/core/coding-tasks.md) — the bound coding session, starting or joining
-  one, and the steps that move text and events between the task and the session
-- [The assistant's mailbox](architecture/core/mailbox.md) — the mail host, the stored mail, the
-  tools that read it and the wake rules that decide which mail wakes the conversation
-- [Reminders](architecture/core/reminders.md) — what a reminder holds, its tools and how a fire
-  wakes the conversation
-- [Triggers](architecture/core/triggers.md) — what a source hands over, the trigger core that takes
-  each fire once, and which definitions can fire
-- [Crash tests](architecture/core/crash-tests.md) — the test build, the harness link and its clock,
-  the scripted model, the provider double and the oracle
-- [The Agent SDK contract suite](architecture/core/sdk-contract-suite.md) — the SDK behaviours nixie
-  relies on, checked against a stub model on every pull request and against the model on every SDK
-  bump
+- [The database](architecture/core/database.md) — the data directory, connections and transactions,
+  migrations, the key store and its IDs, and short IDs
+- [The event log](architecture/core/event-log.md) — records, the writer, write transactions,
+  projections, waking readers and the full reset
+- [Forgetting](architecture/core/forgetting.md) — erasable fields, which records each forget takes,
+  the order of an erasure, a forget cut short, expiry, the conversation reset and backups
+- [Tasks](architecture/core/tasks.md) — kinds of task, leases and generations, steps and their keys,
+  controls, the task gate, wake-ups and task runs
+- [Actions](architecture/core/actions.md) — queue entries, attempts, holds, idempotency keys,
+  outcomes, an unknown outcome and the restart sweep
+- [Definitions](architecture/core/definitions.md) — the definitions directory, the format number,
+  seeding, the snapshot hash, changes made inside nixie, prompt overrides, the export, task
+  definitions and skills
+- [Conversation turns](architecture/core/conversation-turns.md) — sessions and their opening, system
+  prompts, replies, the inbox of a turn, compaction, session cleanup and the turn input log
+- [Memory](architecture/core/memory.md) — versions, where an item's words live, the search indexes,
+  the write gate, proposals, what a session is given, forgetting an item, and moments
 
 ### Policy
 
-- [The decision point](architecture/policy/decision-point.md) — the stages, destinations, consent,
-  effect declarations, the decision record and the code rules
-- [Rules](architecture/policy/rules.md) — the rule format, matching, evaluation, rendering and the
-  widening check
-- [Rule conditions](architecture/policy/rule-conditions.md) — the CEL subset, its check, evaluation
-  and the card
-- [The model gateway](architecture/policy/model-gateway.md) — routes, the count and its store, the
-  spending limit and the refusals
-- [Metering](architecture/policy/metering.md) — the one helper for periods, the one source of each
-  price and the spend ledger
-- [The spending stop](architecture/policy/spending-stop.md) — the stop's states, the watcher, the
-  check before a turn, the raise and the notice
-- [The turn-input log](architecture/policy/turn-input-log.md) — the capture of a step, the intake,
-  the removals and the reading
-- [Approvals](architecture/policy/approvals.md) — the one proposals table and the one lifecycle
-  every proposal that waits for the user follows
-- [Budgets](architecture/policy/budgets.md) — the budget format, the budgets in force and the check
-  before a paid call goes out
-- [Passkeys](architecture/policy/passkeys.md) — the passkeys table and which answers take a passkey
+- [The decision point](architecture/policy/decision-point.md) — who asks for a decision, what a call
+  is decided on, the order of the checks, destinations, the user's own words and the stored decision
+- [The user's rules](architecture/policy/rules.md) — matching, which rule decides, conditions, rule
+  files, runtime changes, the widening check, Always allow, proposed rules and mandates
+- [Approvals](architecture/policy/approvals.md) — the proposal row, what the user is shown, the
+  action hash, answering, passkey taps, defer and lapse, and withdrawal
+- [Spending](architecture/policy/spending.md) — budgets, charges and credits, lifts, purchases, the
+  spending stop, raising a limit, and a task run's meters and limits
+- [The model gateway](architecture/policy/model-gateway.md) — where it runs, turning it on, which
+  model calls pass through, counting a reply, the account a request charges and turn input capture
 
 ### Connectors
 
-- [Tool calls](architecture/connectors/tool-calls.md) — one endpoint per run, tool definitions, the
-  call steps, and the records of each call
-- [Sandboxes](architecture/connectors/sandboxes.md) — kinds of work, records and the restart sweep,
-  the tool route, the imp adapter and the test sandbox
-- [Memory kills](architecture/connectors/memory-kills.md) — the read of a guest's count of memory
-  kills, and the log line for each kill
-- [MCP proxy](architecture/connectors/mcp-proxy.md) — outside MCP servers, their facts and
-  approvals, sign-in, pinned tools and the registry
-- [Web fetch](architecture/connectors/web-fetch.md) — the fetch sandbox, the fetcher's address
-  checks, the limits and the result
-- [Web fetch images](architecture/connectors/web-fetch-images.md) — a fetched image as image
-  content, its limits, and how the host downscales it
-- [The code tool](architecture/connectors/code-tool.md) — `code.run`, its fresh sandbox, the limits,
-  the files it writes and how a forget destroys its sandbox
-- [The computer](architecture/connectors/computer.md) — the assistant's browser and shell, their
-  disks, the tools, the checking proxy and the approval of a command
-- [Time](architecture/connectors/time.md) — the time zone on each message, and the time tool that
-  answers in the user's newest zone
-- [Images](architecture/connectors/images.md) — drawing and editing pictures in passes, the provider
-  profiles, the charge and the stored attempts
-- [Search](architecture/connectors/search.md) — the search tool on the host, its daily call cap, the
-  Kagi provider and its key
-- [Listen](architecture/connectors/listen.md) — the tool that answers a question about a dropped
-  audio file, the limits on the file, its charge and the Gemini listener
-- [The atc adapter](architecture/connectors/coding-atc.md) — the gateway calls behind a coding
-  session, its states and replies, the coding source and the supported gateway versions
+- [Connectors](architecture/connectors/connectors.md) — the result of an attempt, an unknown
+  outcome, connections and their status, revocation, texts and MCP servers
+- [Tool calls](architecture/connectors/tool-calls.md) — the registry, a guest's tool list, deferred
+  tools, the path to a decision, direct and queued tools, the call record and task messages
+- [Sandboxes](architecture/connectors/sandboxes.md) — kinds of sandbox, the sandbox record, the tool
+  route, grants, the wire, and destroy and the restart sweep
+- [Outbound requests](architecture/connectors/outbound-requests.md) — the address check, the
+  credential fetcher, requests that skip the check, web fetch, the fetch sandbox, search and link
+  IDs
+- [Credentials and the vault](architecture/connectors/credentials.md) — the secrets file, values the
+  user stores, bindings, the fetcher, grants and placeholders, the vault and its lock
 
 ### Channels
 
-- [The client](architecture/channels/client.md) — the oRPC contract, session forwarding, the
-  conversation view, the outbox and paste spans
-- [The API](architecture/channels/api.md) — device sessions and the identity record, checked
-  actions, refusals, message sends and the live stream
-- [Live updates](architecture/channels/live-updates.md) — the one stream of each tab, its topics and
-  the client registry
-- [Devices](architecture/channels/devices.md) — enrolling a device, its scoped session, the screen
-  and the tools that put pictures on it
-- [Notices](architecture/channels/notices.md) — the web push notice to the installed app, when it
-  goes out and what it holds
+- [The API](architecture/channels/api.md) — the contract and how it changes, authentication, client
+  action IDs, the live stream, record kinds and topics, host commands and resets
+- [The web client](architecture/channels/web-client.md) — server-rendered pages, the live stream,
+  the conversation view, the outbox, presence, push notices and the device screen
+- [Devices, sign-in and passkeys](architecture/channels/auth.md) — enrolment codes, sessions, device
+  sessions, revocation, passkeys and what a full reset keeps
+- [Voice calls](architecture/channels/calls.md) — ringing the user, answering, the speech layer,
+  hand-offs, the call's thread, minutes and budgets, and how a call ends
 
-### Memory
+### Platform
 
-- [The memory store](architecture/memory/store.md) — items and versions, the 4 states, changes bound
-  to a version, a key per item, recall with its index and delivery lock, forgetting, and the model's
-  tools
-- [Memory writes](architecture/memory/writes.md) — the content gate and its quote, token and checker
-  checks, retirement intent, provenance, memory proposals and notices
-- [The memory view](architecture/memory/view.md) — lists by state, search, the pinned core against
-  its budget, each version's provenance and evidence, and changes bound to a version
-- [Memory export](architecture/memory/export.md) — every item with its history in one versioned JSON
-  file, streamed as a checked action and saved where the user picks, with no model tool for it
-- [Moments](architecture/memory/moments.md) — kept spans of a thread with a title, a note and
-  reflections, the tools that keep and read them a page at a time, the weekly count, and a destroy
-  that shreds only the moment's own text
-- [Memory in context](architecture/memory/context.md) — the pinned core in the system prompt, the
-  items each turn retrieves, and the session cleanup a forget runs
-- [The memory checker eval](architecture/memory/checker-eval.md) — the labelled sets, wrong
-  confirmations and misses, and the results per set
-
-### Deployment
-
-- [The server](architecture/deployment/server.md) — configuration and secrets, the start sequence,
-  health per part, envelope-only logs, stopping and the nixie image
-- [Deployment configuration](architecture/deployment/configuration.md) — the YAML file, what it
-  holds, its schema and credential references, and how it is mounted
-- [Host commands](architecture/deployment/host-commands.md) — the nixie command on the image's PATH,
-  the commands a deployment runs, the control socket, sessions, the reset, backup and restore, and
-  memory
-- [Names in impd](architecture/deployment/impd-names.md) — the names of nixie's imps, sandbox images
-  and model secrets, the token's pattern, and why the sandbox images stay public
-- [The release pipeline](architecture/deployment/release-pipeline.md) — versions, the release jobs,
-  the sandbox manifest, publishing, attestations and the breaking-change checks
-- [Kubernetes](architecture/deployment/kubernetes.md) — the reference manifests, nixie's pod and its
-  mounts, impd and the address ranges, and the ingress
-- [Backups](architecture/deployment/backups.md) — snapshot sets, the backup job and its 2 restic
-  repositories, receipts, and the shared formats
-- [The backup pair](architecture/deployment/backup-pair.md) — the snapshot tags, the newest key
-  snapshot, and how the fetch picks a data snapshot that its keys can read
+- [Deployment](architecture/platform/deployment.md) — the server process, the deployment config, the
+  data directory, the three recipes, definitions in a container, health, claim pools and impd
+- [Feature switches](architecture/platform/feature-switches.md) — the switch, the part plan, lists
+  that features fill, what an off feature leaves behind, and work, forgets and proposals while it is
+  off
+- [Releases and upgrades](architecture/platform/releases.md) — what a release ships, images, npm
+  packages, upgrades, the oldest reader, the reader gate, nixie's pause and recoveries
+- [Backups](architecture/platform/backups.md) — backup sets and the staging folder, the key and data
+  repositories, when a backup is due, restores and the restore marker
 
 ## Guides
 

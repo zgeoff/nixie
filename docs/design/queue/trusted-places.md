@@ -15,9 +15,9 @@ each Always allow answer kept its own list, so a site that you trusted for one t
 to the rest. With the directory, you trust a site once, on one page, and every tool sees the same
 answer.
 
-Build each work item above from this design and the [places](../../architecture/policy/places.md)
-and [decision point](../../architecture/policy/decision-point.md) docs, which describe what is
-built.
+Build each work item above from this design and the
+[decision point](../../architecture/policy/decision-point.md#destinations-and-their-permissions)
+doc, which describes what is built.
 
 ## Shape
 
@@ -50,10 +50,9 @@ flowchart LR
 Built: `web.fetch` declares its host, `computer.screen_click` and `computer.screen_type` carry the
 flag that stops an allow with no destination, the hop gate refuses a `blocked` site, and the
 computer's read tools, its click, its desktop picture and its act tools declare their hosts and
-effects, and the act tools read the tab's host at each call, as the
-[computer doc](../../architecture/connectors/computer.md#reads-and-acts) says. The phone lists its
-number as a `nixie_own` place, and `parsePlace` reads the destination of `phone.send` as a phone
-place. The rest is still to build:
+effects, and the act tools read the tab's host at each call. The phone lists its number as a
+`nixie_own` place, and `parsePlace` reads the destination of `phone.send` as a phone place. The rest
+is still to build:
 
 - `web.search` with `sites`, `computer.browser_download` and a device page's fetches declare their
   URL's host too, in their own work items.
@@ -65,24 +64,23 @@ place. The rest is still to build:
 
 Built. The consent check and the memory gate decide whether you named a place over one window, the
 consent check's, and by one comparison. The
-[decision point doc](../../architecture/policy/decision-point.md#consent) describes both. The secret
-scan's exemption for a URL you typed keeps its own rule, the whole URL, because it guards a secret,
-not a place.
+[decision point doc](../../architecture/policy/decision-point.md#the-users-own-words) describes
+both. The secret scan's exemption for a URL you typed keeps its own rule, the whole URL, because it
+guards a secret, not a place.
 
 ### The skill guard moves to first use
 
 Built. nixie writes its own skills freely. `skill.write` checks none of the places a skill names,
 and applies under its own rules, as
-[the skills doc](../../architecture/core/skills.md#writes-under-a-rule) says. A skill that names a
-place you never trusted takes effect. Its first call to that place meets the decision point like any
-other call, and an acting call there asks.
+[the skills doc](../../architecture/core/definitions.md#changes-made-inside-nixie) says. A skill
+that names a place you never trusted takes effect. Its first call to that place meets the decision
+point like any other call, and an acting call there asks.
 
 ### The places page
 
 Built. The web client's page at `/places` lists each entry and adds, changes and removes entries,
-and `nixie places` replaced `nixie contacts` with the same verbs. The
-[places doc](../../architecture/policy/places.md#the-places-page) describes both. The page offers no
-conversion of an Always allow rule that pins only a host. Such a rule keeps working as it did.
+and `nixie places` replaced `nixie contacts` with the same verbs. The page offers no conversion of
+an Always allow rule that pins only a host. Such a rule keeps working as it did.
 
 ## Constraints
 
@@ -112,5 +110,5 @@ conversion of an Always allow rule that pins only a host. Such a rule keeps work
 
 - Groups of places, such as "every bank". A later design can add them over the same keys.
 - A place's history beyond its records.
-- Trust for MCP servers, which the [MCP proxy](../../architecture/connectors/mcp-proxy.md) keeps in
-  its own config.
+- Trust for MCP servers, which the
+  [MCP proxy](../../architecture/connectors/connectors.md#mcp-servers) keeps in its own config.

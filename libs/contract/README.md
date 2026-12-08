@@ -8,7 +8,7 @@
 
   <p>
     <a href="../../docs/architecture/channels/api.md">API</a> •
-    <a href="../../docs/architecture/deployment/release-pipeline.md">Release pipeline</a>
+    <a href="../../docs/architecture/platform/releases.md#npm-packages">Release pipeline</a>
   </p>
 </div>
 
