@@ -1,7 +1,7 @@
 import type { StartFacts } from '../start/pick-start-refusal';
 import { pickStartRefusal } from '../start/pick-start-refusal';
 
-export type RingRefusal = 'do_not_disturb' | 'quiet_hours' | 'call_running' | 'no_device';
+type RingRefusal = 'do_not_disturb' | 'quiet_hours' | 'call_running' | 'no_device';
 
 // the most rings in an hour, so a thread that rings again on each missed ring stops
 export const ringsPerHour = 3;

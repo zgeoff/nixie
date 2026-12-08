@@ -217,7 +217,7 @@ export interface RingPush {
   readonly send: (ring: RingSend) => Promise<RingSendResult>;
 }
 
-export interface RingSend {
+interface RingSend {
   readonly callID: string;
 
   // Read after the subscriptions and just before the sends: how long a push service keeps the

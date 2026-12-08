@@ -35,7 +35,7 @@ export interface TestCallsOptions {
   readonly ringInQuietHours?: boolean;
 }
 
-export interface SentRing {
+interface SentRing {
   readonly callID: string;
   readonly timeToLiveSeconds: number;
 }
