@@ -50,8 +50,8 @@ flowchart LR
   durable agent library with a file of its own, left a second store that a lease, a forget and a
   restore each had to reach.
   [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
-- **The harness is built beside the 2 that exist, and a later change swaps it in.** Each role moves
-  when the harness passes that role's tests, and nothing waits on a single cutover.
+- **The harness is built beside the 2 that exist, and a later change swaps it in.** That is the
+  quickest way to a working harness, because nothing built today has to keep working on it.
 - **The harness reads no session of an older harness.** A thread that moves to it opens a new
   transcript from the log, as a rebuilt session does today.
 - **A cut turn resumes, and a finished tool call never runs again.** A stored result is the proof
@@ -67,7 +67,9 @@ flowchart LR
 - Text that streams to the client while a request runs. The client gets each reply when its message
   is stored, as today.
 - A change to the action queue, the decision point, leases, the restart sweep or the erasure runner.
-  The harness calls each as it stands.
+  The harness calls each as it stands. 4 parts of the core gain one rule each for this harness: the
+  session cleanup and the expiry sweep in [records](records.md#constraints), and the tool call steps
+  and the API's view of a reply in [steps](steps.md#constraints).
 
 ## Open questions
 

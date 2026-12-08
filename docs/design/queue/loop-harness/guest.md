@@ -137,10 +137,15 @@ Selecting the harness:
   compares a harness ID.
 - The harness record names the guest `loop`, its entry file and its image key. The guest's image
   holds Bun, the guest and the provider package, and no agent CLI.
-
-The import zone:
-
-- The `zgeoff/import-zones` rule refuses an import of the provider package outside `guests/loop`.
+- The harness record's `toolUseMetaKey` and `toolCallWaitMs` are null and `rewritesRequests` is
+  false. Its `secretHeader` is `x-api-key` for an Anthropic API key and `bearer` otherwise, and its
+  `contextWindow` is the profile's.
+- The config's check that a worker's time limit fits the tool-call wait skips a harness with
+  `roles`, because the host awaits each tool and no runtime drops a late result.
+- A tool that keys its rows by session, such as the web fetch links, takes the sequence of the
+  transcript's opening record as the session key.
+- The provider package is `@earendil-works/pi-ai`, pinned in the workspace catalog. Both spikes ran
+  version 1.8.0.
 
 ## Designer's calls and assumptions
 

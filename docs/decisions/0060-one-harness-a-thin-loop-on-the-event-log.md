@@ -6,11 +6,10 @@
 
 ## Decision
 
-nixie runs every model through one harness. Its guest sends one model request at a time and keeps
-nothing, and the host builds each request from records in the event log, which is the only
-transcript. The harness reaches each model API, and each plan login, through one provider package
-behind an interface of nixie's own. It is built beside the 2 harnesses that exist, each role moves
-to it when it passes that role's tests, and it reads no session of an older harness.
+nixie runs every model through one harness: a thin model loop whose guest stores nothing. The host
+builds each model request from records in the event log, which is the only transcript. The harness
+reaches each model API, and each plan login, through one provider package. It is built beside the 2
+harnesses that exist and then swapped in, and it reads no session of an older harness.
 
 A turn that a crash cuts goes on from its last stored record, and a tool call whose result is stored
 never runs again.
@@ -31,12 +30,10 @@ never runs again.
 
 ## Rejected alternatives
 
-| Option                                            | Why not                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a durable agent library with a file of its own    | It resumes a cut turn with no code of nixie's. Its file is a second transcript beside the log. In the [own-file spike](../../research/pi-durable-own-file/results.md), a guest that outlived its lease made 15 more commits, ran a write tool a second time and stored a second final answer. A forget left the text in the library's file, in 1 row and 6 copies, until an edit by hand and a `VACUUM`. A restore with a library file older than the log ran every tool of the turn again. |
-| keep 2 harnesses                                  | It needs no build. Each new feature then meets both harnesses' rules for sessions and compaction, and recent features stalled there.                                                                                                                                                                                                                                                                                                                                                        |
-| replace the 2 harnesses in one change             | It never runs 2 systems at once. Each role's tests would have to pass on the same day, and a fault in one role would hold back the rest.                                                                                                                                                                                                                                                                                                                                                    |
-| read the sessions of an older harness at the swap | A conversation would keep its exact context across the swap. It needs a reader for each older session format, for a context that a rebuild from the log already restores.                                                                                                                                                                                                                                                                                                                   |
+| Option                                         | Why not                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a durable agent library with a file of its own | It resumes a cut turn with no code of nixie's. Its file is a second transcript beside the log. In the [own-file spike](../../research/pi-durable-own-file/results.md), a guest that outlived its lease made 15 more commits, ran a write tool a second time and stored a second final answer. A forget left the text in the library's file, in 1 row and 6 copies, until an edit by hand and a `VACUUM`. A restore with a library file older than the log ran every tool of the turn again. |
+| keep 2 harnesses                               | It needs no build. Each new feature then meets both harnesses' rules for sessions and compaction, and recent features stalled there.                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Consequences
 

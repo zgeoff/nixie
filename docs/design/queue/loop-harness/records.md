@@ -158,6 +158,9 @@ Building the input:
   line or a model input.
 - An image a model reads is an attachment of its `model.input_added` record, sealed under that
   record's key.
+- The session opening's builder makes the opening record's messages, as
+  [session opening](../../../architecture/core/session-opening.md) describes, and the record stores
+  what it made.
 - The system prompt and the tool list of a transcript are those of its opening record. When either
   would change, the step writes a new opening record first.
 
@@ -174,9 +177,14 @@ Forgetting:
 
 - The 4 transcript kinds with erasable fields join `ErasableRecordKinds` and the descriptor of the
   models module, in the list that a record forget never takes.
-- Every forget that runs the session cleanup today deletes the key of each transcript record on the
-  thread, and the next step writes an opening record with the reason `forget`. The guest holds no
-  file, so the cleanup sends this harness no purge frame.
+- The session cleanup of a forget aborts the step in flight and waits for it to end, as it does
+  today. In place of the purge frame, it names the key of every transcript record on each thread it
+  visits in the forget's erasure. The guest holds no file to purge.
+- The next step after the cleanup's `model.session_invalidated` record writes an opening record with
+  the reason `forget`.
+- A transcript record that sits before its thread's newest opening record, or on the thread of a
+  task that is done or closed, is no longer read. The hourly expiry sweep takes each such record
+  whatever its age, so a text that a later forget names outlives its transcript by 1 hour at most.
 - A transcript record whose key is gone keeps its place. A message or a result reads as the one text
   block `[erased]`, and an assistant message with its round reads as one user message `[erased]`.
 - The expiry sweep takes a `model.input_added` record whose source is `tool` at the age it takes a

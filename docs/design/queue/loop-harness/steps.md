@@ -77,13 +77,20 @@ Records inside a step:
   otherwise.
 - The commit of a step whose message calls no tool also writes `model.turn_ended`, with the sum of
   the turn's usage, so the task run limits and the compaction threshold read what they read today.
-- A step that reaches `limits.modelCalls` requests in one turn commits with the outcome `limit` and
-  calls no tool of that message.
+- A step whose turn already holds `limits.modelCalls` answered requests sends no request. It commits
+  with `model.turn_ended` and the outcome `limit`, so every stored call keeps its result.
+- A result that ends the turn, such as the one `turn.end_silently` returns, makes the step commit
+  with `model.turn_ended` and the next state `waiting`, and the step sends no further request.
+- The API reports a reply of this harness as sent whatever errors or interruptions its step had,
+  because the step keeps the reply when it goes on. The client's "Not sent" label then marks only a
+  voided reply.
 
 After a kill of the guest or the host:
 
-- A step reads the thread and calls `pickStepState` before it starts a guest. A kill of the guest
-  alone ends the same way, inside the step that still holds the lease.
+- A step reads the thread and calls `pickStepState` before it starts a guest.
+- When the guest's channel closes with no answer to a request, the step stores `model.request_ended`
+  with the outcome `failed` and the error `guest`, and throws a step error. A guest that dies on
+  every request therefore meets the step error's delay and its limit of 3.
 - For `needs_commit`, the step commits and sends no request.
 - For `open_round`, the step settles each call that has no result, in call order, and then commits.
   It sends no request.
@@ -92,7 +99,7 @@ After a kill of the guest or the host:
 
   | The tool                                    | `pickRepeat`         | What the step does                                                                             |
   | ------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
-  | queued as an action                         | `ask_the_queue`      | asks the action queue with the stored action hash, and stores the view the queue returns       |
+  | queued as an action                         | `ask_the_queue`      | asks the action queue with the stored action hash, which queues the call when it holds none    |
   | direct, unpaid, with only `read` or `fetch` | `run_again`          | runs the tool again under the stored decision                                                  |
   | every other direct tool                     | `report_interrupted` | stores an error result: "This call was interrupted, and nixie does not know whether it ended." |
 
@@ -183,6 +190,11 @@ Stale writers:
   `ask_the_queue`, the builder kills a step between a queued call's `tool_called` and its
   `tool_result` and checks that one action exists after the step runs again. When a second action
   appears, the builder stops and reports it, because the fix belongs to the queue.
+- **Assumes the spike's kill results hold with the rounds walked by task steps.** The spike kept the
+  rounds in the guest and committed each on a table of its own, so its 11 kill points carry over by
+  argument: the same records commit in the same order before the same effects. Before any role uses
+  the harness, the builder runs the 11 kill points as crash tests on the real step. When one repeats
+  an unsafe tool, the builder stops and reports it.
 - **Assumes a new guest process per step keeps the prompt cache.** The spike read 8,047 and 8,406
   cached tokens on the second and third requests of a turn with a process per step. The builder
   checks the same on the first turn in a real sandbox. When the cache misses, the builder keeps one
@@ -200,6 +212,10 @@ Stale writers:
   counts it.
 - **An interrupted paid search is reported as interrupted, and the model searches again.** It
   reaches your budget as a second charge that the budget shows.
+- **A model that repeats an equal queued call in a later round of one turn queues a second action.**
+  The queue returns a finished action only to a call from the same step, and a turn was one step
+  before. It reaches whoever the action sends to, as a second send. The decision point decides the
+  second call like any other, and the thread shows both.
 
 ## Builder decides
 
