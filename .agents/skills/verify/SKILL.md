@@ -160,7 +160,8 @@ with `bun verify <group> --help`. A read-only target refuses each `[write]` comm
 <!-- repo: commands -->
 
 - Run `bun verify sign-in` before you open a page, to sign the browser in as `hallway tablet`.
-  `--reset` first clears its cookies, storage and tabs.
+  `--reset` first clears its cookies, storage and tabs. To drive the enrol form itself, skip it: the
+  [sign-in map](references/feature-sign-in.md) loads the start page first.
 - On `local`, queue the scripted model's reply, such as with `action script-reply`, before the
   message or approval that starts its turn. Turns take replies from one queue: when a leftover reply
   answers the wrong turn, run `up --restart`.

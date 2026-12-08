@@ -63,6 +63,8 @@ says.
   acting; start a new run with `up --restart`.
 - A browser that `bun verify` drives can't give a passkey. `action trust-site` writes the change
   that a passkey answer writes: say so in `--not-reached` of `done`.
-- An earlier computer check that approved a call on `pages.test` changes what the trust card shows.
-  Drive the trust paths before other computer checks, or on a new run.
+- An earlier check that opened a page in the assistant's browser, such as a computer check that
+  approved a call on `pages.test`, changes what the trust card shows. Drive one trust path per run,
+  before any other check that opens a page there, and start a new run with `up --restart` for the
+  next.
 - The test build lists a phone number in the directory from its own setup.
