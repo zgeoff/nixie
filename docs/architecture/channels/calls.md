@@ -230,7 +230,8 @@ The `calls` projection folds `call.started`, `call.rang`, `call.answered`, `call
 whose `startedBy` is `nixie` makes a `ringing` row, which `call.answered` moves to `connecting` with
 the answering session and the time of the answer, and `call.rang` changes no state. Outside a test
 build every call starts `connecting`, because the one code path that starts a call writes
-`startedBy: 'you'`. The `do-not-disturb` projection folds `call.do_not_disturb_set` into one row.
+`startedBy: 'you'`. `doNotDisturbProjection` folds `call.do_not_disturb_set` into the one row of
+`call_do_not_disturb`.
 
 A call is `live` once its first `call_minute` charge exists, and its minute count is the number of
 its `call-day` charges, one per minute, so no record marks the connection. The kinds `call.started`,

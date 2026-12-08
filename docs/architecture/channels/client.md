@@ -113,8 +113,9 @@ speech layer and its state. A change of route never ends the call, and a page lo
   and the peer at once, and nothing that was pending then changes the call. A refused microphone, or
   a refused start, shows what the user can do about it, and no call starts.
 - **A ringing call.** A link to `/call?ring=<callID>` opens the call screen on the call that nixie
-  started. The screen reads the call with `calls.get` and keeps the live stream open, so it reads
-  the call again when the `calls` topic changes. While the call rings, the screen shows Answer and
+  started. Only that link opens the answer screen, and an open client shows nothing when nixie
+  rings. The screen reads the call with `calls.get` and keeps the live stream open, so it reads the
+  call again when the `calls` topic changes. While the call rings, the screen shows Answer and
   Decline in place of the start button. Answer asks for the microphone, calls `calls.answer`, then
   connects the call as a started call connects. Decline calls `calls.hangUp` and opens no
   microphone. When the call no longer rings, because another device answered it or it ended, the
