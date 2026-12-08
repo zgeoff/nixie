@@ -43,19 +43,8 @@ const nixie = createORPCClient<ContractClient>(
 );
 ```
 
-Read the HTTP status of a failed call with `readErrorStatus`, because an oRPC error holds none:
-
-```ts
-import { readErrorStatus } from '@heynixie/contract';
-
-try {
-  await nixie.sessions.list();
-} catch (error) {
-  if (readErrorStatus(error) === 401) {
-    // the device session is missing, lapsed or revoked
-  }
-}
-```
+An oRPC error holds no HTTP status, so read the status of a failed call with
+`readErrorStatus(error)`, which gives 401 when the device session is missing, lapsed or revoked.
 
 ## Features
 
