@@ -23,7 +23,7 @@ export interface ScriptedLoopGuest {
   // every frame the host sent to any of the guests, in order
   readonly sent: readonly LoopHostFrame[];
 
-  // sends the oldest answer held for a release, from the guest that got its request
+  // sends the oldest answer held for a release by a guest that has not stopped
   readonly releaseAnswer: () => void;
 }
 
@@ -63,7 +63,9 @@ export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): Scrip
       return Promise.resolve(started);
     },
     releaseAnswer: () => {
-      const entry = script.held.find((candidate) => candidate.when === 'on_release');
+      const entry = script.held.find(
+        (candidate) => candidate.when === 'on_release' && !candidate.channel.isClosed(),
+      );
 
       if (entry === undefined) {
         throw new Error('no answer waits for a release');

@@ -57,6 +57,60 @@ test('it answers the next scripted reply from a fresh guest started after the fi
   ]);
 });
 
+test('it releases the held answer of the live guest, not one a stopped guest held', async () => {
+  const scripted = buildScriptedLoopGuest([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'aborted', detail: 'aborted' },
+      when: 'on_release',
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overloaded', detail: 'try later' },
+      when: 'on_release',
+    },
+  ]);
+
+  const request: LoopHostFrame = {
+    type: 'request',
+    request: 4810,
+    profile: {
+      harness: 'loop',
+      api: 'anthropic-messages',
+      model: 'claude-test-1',
+      baseURL: 'http://broker.test/anthropic',
+      effort: 'high',
+      cacheLifetime: 'short',
+      credential: { kind: 'api_key' },
+    },
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [],
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'How is bed 3?' }] }],
+    },
+  };
+
+  const first = await scripted.startGuest();
+
+  await first.send(request);
+  await first.stop();
+
+  const second = await scripted.startGuest();
+
+  await second.send({ ...request, request: 4811 });
+
+  scripted.releaseAnswer();
+
+  await second.stop();
+
+  const frames = await Array.fromAsync(second.frames);
+
+  expect(frames).toStrictEqual([
+    { request: 4811, type: 'failed', error: 'overloaded', detail: 'try later' },
+  ]);
+});
+
 test('it records every frame the host sends, in order', async () => {
   const scripted = buildScriptedLoopGuest([
     { kind: 'answer', answer: { type: 'failed', error: 'aborted', detail: 'aborted' } },
