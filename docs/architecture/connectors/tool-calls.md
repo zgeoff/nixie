@@ -1,10 +1,9 @@
 # Tool calls
 
-The assistant asks nixie to call a tool and gets a result, a refusal, or a reference to work that is
-still pending. The host decides which tools a caller can use and which work a call can start. The
-assistant can discover a tool without loading its full description and input schema into the model
-request. The host records the call separately from its result, so a pending reply can outlive the
-turn that asked for the work.
+The assistant can discover tools without loading their full descriptions and schemas into the
+initial model request. The host checks which tools the caller can use and what each call can start.
+The assistant gets a result, a refusal, or a reference to work that can outlast the turn. The host
+records calls separately from results and attaches later results to the same call.
 
 ```mermaid
 flowchart LR
@@ -28,6 +27,9 @@ The guest is the program that runs the assistant in its sandbox. The registry re
 to its schemas, declaration and implementation. The declaration describes the tool's effects and
 where its result fields come from. With tool search, a deferred tool stays available for discovery
 while its full schema stays out of the initial model request.
+
+When you change tool discovery, execution or call records, trace the call in the diagram and code.
+Follow the rules for the parts you change.
 
 See [sandboxes](./sandboxes.md) for the route from guest to host, the
 [decision point](../policy/decision-point.md) for policy checks, [approvals](../policy/approvals.md)
@@ -66,16 +68,18 @@ The host binds the endpoint to a run and uses the bearer token to select the run
 Requests with missing or revoked tokens stop before the host records a call. Stopping a step revokes
 its token while the run endpoint stays open. The endpoint resolves the run's tool list against the
 live registry and connection scope for both list and call requests. A server wildcard can pick up
-tools exposed after the run starts, and a tool can become unavailable after the guest lists it. The
-listing can omit a sole reachable connection or require a choice among several. Keep the call-side
-check because a guest can send an argument the listing did not offer.
+tools exposed after the run starts, and a tool can become unavailable after the guest lists it.
 
-The decision point refuses calls to tools outside the run's list. Such calls skip the tool's input
-validation, so validation errors cannot reveal its schema. For a listed tool, invalid input or a
-refusal from the tool can end the call before policy. After input resolution, the host skips
-destination reads, clearance and preparation if the call fails the pin check. Preparation can itself
-return a result before policy, so keep effects that require permission in execution. Preserve the
-version checks around policy, since a pin or declaration can change while the decision is pending.
+Skip schema validation for calls outside that list so errors cannot reveal the tool's schema. The
+decision point refuses those calls. For a listed tool, invalid input or a tool refusal can end the
+call before policy.
+
+The listing can omit the connection argument for one reachable connection or require a choice among
+several. Check resolved input against the connection pins because the guest can pass a connection
+the pins exclude. If the check fails, skip destination reads, clearance and preparation. Preparation
+can return a result before policy, so keep effects that require permission in execution. Preserve
+the version checks around policy, since a pin or declaration can change while the decision is
+pending.
 
 A direct provider tool can retry a transient failure under one time budget for attempts and waits. A
 queued tool can return an action ID after a bounded wait, so the assistant can continue while the
