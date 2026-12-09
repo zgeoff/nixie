@@ -12,16 +12,19 @@ bundle. If your broker routes model calls through a
 [model gateway](../architecture/policy/model-gateway.md), set `PREVIEW_MODEL_ROUTE` to the preview's
 lowercase route slug.
 
-1. From [`preview/`](../../preview/) in the pull request checkout, start the preview on loopback.
+1. Choose a unique Compose project name for each preview. Use that name in every Compose command
+   below. Start the preview on loopback from [`preview/`](../../preview/) in the pull request
+   checkout.
 
    ```bash
-   NIXIE_PREVIEW_BIND=127.0.0.1 NIXIE_PREVIEW_PORT=8080 docker compose up --build --wait
+   preview_project=nixie-preview-my-check
+   NIXIE_PREVIEW_BIND=127.0.0.1 NIXIE_PREVIEW_PORT=8080 docker compose -p "$preview_project" up --build --wait
    ```
 
 2. Read the latest sign-in code from the logs. Enter it at `http://127.0.0.1:8080`.
 
    ```bash
-   docker compose logs --no-log-prefix enrol
+   docker compose -p "$preview_project" logs --no-log-prefix enrol
    ```
 
 3. Check `http://127.0.0.1:8080/health/ready` for HTTP 200 and `"status":"ready"`.
@@ -34,8 +37,9 @@ request handling and live streams.
 
 ## Troubleshoot sign-in through the API
 
-If the browser rejects a sign-in code, get a fresh code with `docker compose run --rm enrol`. Enrol
-through the API with the fresh code and check the server's response.
+If the browser rejects a sign-in code, get a fresh code with
+`docker compose -p "$preview_project" run --rm enrol`. Send the fresh code to the API and check the
+server's response.
 
 ```bash
 jq -n --arg id "$(uuidgen)" --arg code '<sign_in_code>' \
@@ -48,10 +52,22 @@ jq -n --arg id "$(uuidgen)" --arg code '<sign_in_code>' \
 Expect a `sessionID` on success. If you get `ENROLMENT_CODE_INVALID`, check that you sent an unused
 code before it expired.
 
+## Reset the preview
+
+A reset deletes the preview's records, memories, conversation and sandboxes. Devices stay signed in.
+
+1. From `preview/`, reset the preview.
+
+   ```bash
+   docker compose -p "$preview_project" exec -T nixie /app/preview/run-preview.sh reset --keep-sessions --yes
+   ```
+
+2. Wait for `http://127.0.0.1:8080/health/ready` to return HTTP 200.
+
 ## Remove the preview
 
 If you no longer need the preview's data, stop the preview and delete its volumes.
 
 ```bash
-docker compose down --volumes
+docker compose -p "$preview_project" down --volumes
 ```

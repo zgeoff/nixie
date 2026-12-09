@@ -13,8 +13,9 @@ older release's compatibility with the database, configuration and shared format
    the key snapshot when it next publishes a backup, see
    [local backup and restore](restore.md#restore-from-a-local-copy).
 3. Use one pull request to update the image pins. For every server, web client and backup job image
-   you use, pin the target tag and digest. With Pulumi, update the component version and any
-   explicit `backup.image` pin. Check that the pins you updated match the target release.
+   you use, pin the target tag and digest. With Compose, update the server image pin in `setup`,
+   `nixie` and `enrol`. With Pulumi, update the component version and any explicit `backup.image`
+   pin. Check that the updated pins match the target release.
 4. Merge the pull request. Update your deployment checkout to the merged commit. Check that the
    checkout contains the target pins and the deployment changes from the release notes.
 5. Follow the upgrade order for your platform below. If a step fails, check the failing service

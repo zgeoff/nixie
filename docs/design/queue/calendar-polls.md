@@ -253,11 +253,12 @@ record.
 
 ## Builder decides
 
-- Choose the projections for change lookup and open waits. Choose the refusal codes and wording for
-  invalid account choices and unsupported calendars.
+- Choose the projections for change lookup and open waits. Choose the refusal wording for invalid
+  account choices and unsupported calendars.
 - Choose how to verify rollback with a seeded calendar definition and persisted calendar records.
   Keep the definitions format number. Check that the target release starts, skips the unsupported
-  definition and continues to seed supported definitions.
+  definition and continues to seed supported definitions. Check that the older release keeps a
+  supported definition that lists `events.wait`, logs a warning and drops the tool.
 
 ## Out of scope
 

@@ -1528,6 +1528,16 @@
         "@types/bun": "1.4.4",
       },
     },
+    "research/desktop-memory": {
+      "name": "@heynixie/spike-desktop-memory",
+      "version": "0.0.0",
+      "dependencies": {
+        "playwright-core": "1.65.1",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+      },
+    },
     "research/memory-retrieval": {
       "name": "@heynixie/spike-memory-retrieval",
       "version": "0.0.0",
@@ -1999,6 +2009,8 @@
     "@heynixie/spike-connector-account-pick": ["@heynixie/spike-connector-account-pick@workspace:research/connector-account-pick"],
 
     "@heynixie/spike-consent-checker": ["@heynixie/spike-consent-checker@workspace:research/consent-checker"],
+
+    "@heynixie/spike-desktop-memory": ["@heynixie/spike-desktop-memory@workspace:research/desktop-memory"],
 
     "@heynixie/spike-memory-retrieval": ["@heynixie/spike-memory-retrieval@workspace:research/memory-retrieval"],
 

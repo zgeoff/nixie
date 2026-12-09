@@ -133,7 +133,8 @@ gateway on the test machine and uses scripted model replies. See the
 [model gateway](../architecture/policy/model-gateway.md) for how model routes work.
 
 1. After you build the [Codex image](#check-the-codex-image), set `relay_name` to a unique relay
-   name. Choose a free local port and export it as `NIXIE_IMP_TEST_CODEX_GATEWAY_PORT`.
+   name. Check that local TCP port `18081` is free. Export
+   `NIXIE_IMP_TEST_CODEX_GATEWAY_PORT=18081`.
 
    ```bash
    impz new --image "$NIXIE_IMP_TEST_CODEX_IMAGE" --policy none "$relay_name"

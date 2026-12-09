@@ -13,8 +13,9 @@ find out when you need to review a change.
 1. Check that `nixie.yaml` sets `format` to a supported version of 4 or later.
 2. Copy the example folder into `tasks/` in your definitions source. Keep both files together.
 3. To change when the task runs, edit `trigger.schedule`.
-4. Update your deployment's definitions directory with the change. Check `definitions.seeded` in the
-   operator log for the result. If the status is `refused`, check the logged error.
+4. Update your deployment's definitions directory. In **Definitions**, check for **Take notes** or
+   **Tidy memory**. If the task is missing, check the operator log for warnings. If
+   `definitions.seeded` reports `refused`, read its error.
 
 See [task definitions](../architecture/core/definitions.md#task-definitions) for how nixie reads and
 applies a task.
