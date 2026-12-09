@@ -11,7 +11,6 @@ interface TranscriptOpenedOverrides {
   readonly messages?: InputMessage[];
 }
 
-// A thread's first transcript, opened with one user message and one tool, with its fields readable.
 export function buildMockTranscriptOpenedRecord(
   overrides: TranscriptOpenedOverrides = {},
 ): LogRecord {

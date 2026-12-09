@@ -14,8 +14,6 @@ export const modelMessageCodec = defineRecordCodec(
     // the sequence of its model.request_started record
     request: z.int().nonnegative(),
     stop: z.enum(['end', 'calls', 'output_cap', 'refusal']),
-
-    // how many calls the message holds
     calls: z.int().nonnegative(),
     usage: storedCallUsageSchema,
   }),
