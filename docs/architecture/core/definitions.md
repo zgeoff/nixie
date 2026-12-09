@@ -103,6 +103,13 @@ replaced. nixie refuses to undo a superseded change. If the repo version changes
 runtime change is in force, undo can restore the repo's current version. If the repo matched the
 runtime change and then changed again, nixie refuses to undo the runtime change.
 
+When a define creates a job, or changes what the job may do, nixie proposes the rule changes the job
+needs in the same transaction, and the tool's result names the card in `ruleProposal`. A change that
+leaves the job's authority as it was, such as a new schedule or name, keeps the job's rules and
+proposes nothing. Any other change, an undefine, an undo, and a resolution that keeps the repo's
+version take the job's rules back first and withdraw its open card.
+[A job's rule changes](../policy/rules.md#a-jobs-rule-changes) describes the card.
+
 ## Skills
 
 Put each source skill in its own folder. Put its name and description in the instruction file's
