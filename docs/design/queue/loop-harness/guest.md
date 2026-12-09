@@ -154,10 +154,10 @@ Frames:
   `request`.
 - On an `abort` frame the guest aborts the request and answers `failed` with the error `aborted`.
 - The guest sends the provider package no retry count above 0.
-- The host parses each frame against the frame schema. A frame for the open request that fails the
-  schema, a channel that closes before the request ends, and a `failed` frame with the error
-  `aborted` that the host sent no `abort` for each end the request as `failed` with the error
-  `guest`.
+- The host parses each frame against the frame schema. The host ends the request as `failed` with
+  the error `guest` when a frame for the open request fails the schema, when the channel closes
+  before the request ends, or when a `failed` frame holds the error `aborted` and the host sent no
+  `abort`.
 - The guest reads no file and writes none. It holds no state between 2 requests but the open
   connection.
 

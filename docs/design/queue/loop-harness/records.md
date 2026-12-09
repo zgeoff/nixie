@@ -303,7 +303,7 @@ Tool calls:
   and the error that replaces a result whose tool refused its own write, as a code run does when its
   session has ended. A result that the lease check refuses is not written at all. The sessions
   module passes the hook, and writes the result's `model.input_added` there.
-- `toResultMessage` gives the text that `toCallToolResult` gives the 2 older harnesses, with 2
+- `toResultMessage` gives the text that `toCallToolResult` gives the 2 older harnesses, with these
   differences. Where that function returns structured content with no text, `toResultMessage` gives
   the result as JSON text. When every source of a text reply is untrusted, an error included,
   `toResultMessage` wraps the reply as untrusted text. `toCallToolResult` wraps a reply when it is
@@ -320,8 +320,8 @@ Strings the guest sends:
   call's name, which must be in the transcript's tool list, as [tool search](guest.md#constraints)
   says. When a call with a call key names no tool in that list, `tool_called` holds `unknown` for
   `tool`, and the name the model gave sits in the erasable `requestedTool`.
-- The payload's `cause` of a step error for a refused input is the host's own sentence. The reason
-  the model API gave sits in the step error's erasable `message` only.
+- For a step error on a refused input, the payload's `cause` holds the host's own sentence. Only the
+  step error's erasable `message` holds the reason the model API gave.
 - The host checks each enum and each number of a frame against its schema before it stores one.
 
 Forgetting and expiry:

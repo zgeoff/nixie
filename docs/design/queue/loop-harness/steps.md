@@ -235,9 +235,9 @@ Queued actions across a turn:
 
 - The step passes `turnStepKeys` with every call: its own step key, and the step key of each
   `task.step_committed` of the open turn. The commit that ends a turn is written after that turn's
-  `model.turn_ended`, in the same transaction, and belongs to the turn it ended. The first commit
-  after the last `model.turn_ended` is therefore left out, so a new turn never gets back an action
-  of the turn before.
+  `model.turn_ended`, in the same transaction, and belongs to the turn it ended. The step therefore
+  leaves out the first commit after the last `model.turn_ended`, so a new turn never gets back an
+  action of the turn before.
 - The action queue returns an earlier action with an equal action hash when that action came from
   any step in `turnStepKeys`, as [actions](../../../architecture/core/actions.md#action-queue)
   describes. A call that passes no `turnStepKeys` matches its own step only.
@@ -268,8 +268,8 @@ Request limits and spend:
   The conversation has none. The harness reads it without the `turn-limit` capability.
 - A step whose turn already holds that many `model.request_started` records sends no request. It
   commits with `model.turn_ended` and the outcome `limit`, and its result names no limit, as on the
-  older harnesses. The task run's `turns` meter counts the turn once, and the task run ends on no
-  meter.
+  older harnesses. The task run's `turns` meter counts the turn once, and that turn does not end the
+  task run on a meter.
 - A `model.request_ended` whose guest reported no usage holds an estimate, marked `isEstimated`: the
   input tokens of the transcript's last answered request, or 2 tokens for each 5 of `inputBytes`
   when it has none, and no output tokens. A request whose frame never left holds the estimate too,
@@ -324,10 +324,10 @@ Messages that arrive while a step works:
 - When no frame ends the request within the 5 seconds, the host stops the guest, so no request of
   the old guest is still in flight.
 - After the abort the step sends no request, and its result holds a `model.turn_ended` with the
-  outcome `interrupted`. An interrupt during a tool round lets the round finish first. A turn whose
-  stored message already ends it stays `finished`. On a task thread the step's result keeps the task
-  ready with `isInterrupted` on the turn's record, as `buildCutResult` does today, so the next step
-  sends a new request. On the conversation the task waits.
+  outcome `interrupted`. When an interrupt arrives during a tool round, the step finishes the round
+  first. A turn whose stored message already ends it stays `finished`. On a task thread the step's
+  result keeps the task ready with `isInterrupted` on the turn's record, as `buildCutResult` does
+  today, so the next step sends a new request. On the conversation the task waits.
 - A stop of the task aborts `StepInput.signal` and frees the step's lease in the transaction that
   writes `task.stopped`. The step sends the `abort` frame, stops its guest and stores nothing more.
   The step that runs after a restart recovers the turn under the rules after a kill.
@@ -389,7 +389,7 @@ Compaction and overflow:
 - **The action queue's duplicate check matches every step of the turn.**
   [The spike](../../../../research/loop-harness-steps/results.md) kept a queued call to one action
   with that check, and queued a second 2 steps later with a check of one step, on a stand-in for the
-  queue. A test on the real queue keeps one action for an equal call 2 steps later.
+  queue. A test on the real queue checks that one action exists after an equal call 2 steps later.
 - **The kill points hold with the rounds walked by task steps.** The spike resumed at each of 11
   points, on a log table of its own and with no second holder. Before any role uses the harness, the
   builder runs the same points as crash tests on the real step, and one test with a stale holder.
