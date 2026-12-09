@@ -54,7 +54,7 @@ stays awake. nixie's tools stay on the host ([0003](decisions/0003-sdk-placement
 [conversation turns](architecture/core/conversation-turns.md)).
 
 You talk to the conversation, which routes work to tasks. A task is a durable side thread with its
-own context and tools, and the assistant starts one for any work that needs its own context. The
+own context and tools, and the assistant starts one for each piece of work that needs them. The
 conversation says where it sent each message. The dashboard and the live view read the same data, so
 you can open any task and step in ([tasks](architecture/core/tasks.md),
 [the live view](design/platform/channels/live-view.md)).

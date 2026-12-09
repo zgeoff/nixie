@@ -43,9 +43,9 @@ with that key.
 
 Keep the codec of a record kind that nixie no longer writes, because an older log still holds it.
 The worker runs of an earlier release left `worker.run_started`, `worker.turn_ended`,
-`worker.gateway_charged` and `worker.run_ended`. nixie still reads, forgets, expires and counts the
-spend of those records. The API shows the start, turn and end records each with its worker view, and
-the gateway charge with none.
+`worker.gateway_charged` and `worker.run_ended`. nixie reads, forgets and expires those records, and
+counts their spend. The API shows the start, turn and end records each with its worker view, and the
+gateway charge with none.
 
 ## The writer
 
