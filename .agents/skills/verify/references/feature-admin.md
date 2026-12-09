@@ -2,8 +2,9 @@
 
 The admin page holds the controls that correct nixie's own state: keys for model profiles, a switch
 for each connection, and links to the pages that correct state in place. It also reads the health of
-the model gateway, of each plan login and of the backups. Reading asks for no passkey. Each control
-that changes something does, so a nixie with no passkey refuses the change and keeps its state.
+the model gateway, of each plan login and of the backups. Reading the page needs no passkey. Each
+control that changes something needs one, so a nixie with no passkey refuses the change and keeps
+its state.
 
 ## Sub-features
 

@@ -46,7 +46,7 @@ pause: the same number means the tab got no new stream.
 ## Gotchas
 
 - A tab that comes to the front, a reload and a `goto` each open a new live stream, so the count
-  number moves. Keep one tab in front, and don't reload between the two reads.
+  moves. Keep one tab in front, and don't reload between the two reads.
 - The first pause can land while the stream is still opening. Read `live opens` after the first
   banner.
 - Resume nixie before you hand the run to another feature: a paused nixie takes no turn.

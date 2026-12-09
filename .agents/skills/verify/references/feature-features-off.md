@@ -26,7 +26,7 @@ page shows a page that says the feature is off.
 A plain `up` leaves out the sections of calls, spending, mail, coding, the vault and the wallet,
 because only their `NIXIE_VERIFY_*` variable adds them. The other features are on by default, and
 each has a `NIXIE_VERIFY_NO_*` variable that turns it off: `NO_COMPUTER`, `NO_DEVICES`, `NO_MCP`,
-`NO_IMAGES`, `NO_SEARCH` and `NO_GOOGLE`. They combine on one `up`. Run `up --restart` with all of
+`NO_IMAGES`, `NO_SEARCH` and `NO_GOOGLE`. Combine them on one `up`. Run `up --restart` with all of
 them, and read the navigation and each page:
 
 ```wringer
@@ -37,8 +37,8 @@ bun verify browser goto /settings/connections
 bun verify browser snapshot --until-text 'This feature is off in this nixie'
 ```
 
-Visit the other pages in the list above the same way. Then read the tools that nixie offered the
-model at its last start, and look for the tools of each feature you turned off:
+Visit the other pages that the off-page sub-feature lists the same way. Then read the tools that
+nixie offered the model at its last start, and look for the tools of each feature you turned off:
 
 ```wringer
 bun verify db query "select json_extract(payload, '$.given.tools') as tools from records where kind = 'server.started' order by sequence desc limit 1"

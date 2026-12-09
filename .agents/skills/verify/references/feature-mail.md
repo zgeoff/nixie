@@ -54,5 +54,5 @@ bun verify db query "select number, url from web_fetch_links"
 
 - The host reads the mailbox on a poll, so a stored mail can take a few seconds. Read
   `mail_messages` again before you judge it.
-- A second mail check since `up` sees the first one's mail and links, so find yours by its sender.
+- The mailbox keeps the mail and links of each mail check since `up`, so find yours by its sender.
 - The mailbox and the `deliver-mail` action need the test build, so mail runs on `local` only.

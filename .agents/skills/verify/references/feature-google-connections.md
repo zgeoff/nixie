@@ -1,9 +1,9 @@
 # google-connections
 
-The connections page sets up Google and lists the connected accounts. The user creates an OAuth
-client in their own Google Cloud project, registers it on the page, presses Connect, consents on
-Google's page and lands on the connection's page. Forget there revokes the grant and deletes the
-connection's keys.
+On the connections page, the user sets up Google and sees the connected accounts. The user creates
+an OAuth client in their own Google Cloud project, registers it on the page, presses Connect,
+consents on Google's page and lands on the connection's page. Forget there revokes the grant and
+deletes the connection's keys.
 
 ## Sub-features
 

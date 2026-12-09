@@ -54,7 +54,6 @@ bun verify db query "select payload from records where kind = 'tool_result' orde
 
 ## Gotchas
 
-- Say in `--not-reached` of `done` that you approved the server with `action approve-held-mcp`, not
-  the passkey button.
+- Say in `--not-reached` of `done` that you approved the server with `action approve-held-mcp`.
 - The sign-in finishes in the background: reload `/settings/mcp` before you judge the tools list.
 - Until you approve it, the card waits on the approvals page of every check in the run.

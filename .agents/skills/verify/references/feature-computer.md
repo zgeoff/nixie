@@ -68,7 +68,7 @@ bun verify browser click --role button --name 'Hand back'
 bun verify db query "select kind from records where kind like 'computer.%' order by sequence"
 ```
 
-Other kinds of `use-computer` cover the rest: `browser-two-tabs`, `browser-navigate`,
+Drive the rest with the other kinds of `use-computer`: `browser-two-tabs`, `browser-navigate`,
 `fetch-and-open` and `shell-processes`. `action script-reply --handover` asks the user to take over.
 
 ## Gotchas

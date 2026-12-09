@@ -3,7 +3,7 @@
 The assistant uses the vault in its own browser: it signs in to an account the vault holds, signs up
 for a new one, and pays with a card. nixie holds a sign-in or a sign-up on a card, and once the user
 approves, nixie fills the page's fields itself. A purchase that an allow rule covers runs with no
-card. The model never sees a password or a card number: the page after a sign-in prints the password
+card. The model never sees a password or a card number. The page after a sign-in prints the password
 back, and the model's result shows dots in its place.
 
 ## Sub-features
@@ -67,7 +67,7 @@ bun verify browser goto /wallet
 bun verify browser type --role textbox --name Month --value 1970-01
 ```
 
-No record and no page shows the card's number or its code.
+A record or a page never shows the card's number or its code.
 
 ## Gotchas
 

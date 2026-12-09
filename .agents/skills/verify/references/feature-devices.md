@@ -4,7 +4,7 @@ A device is a browser that the assistant can show things on. Every signed-in bro
 device from its enrolment, and a browser can also enrol as a device on its own with a device code.
 The device page shows the device full screen, and the Device view draws the browser's own device
 inside the app. The app shows no pop-up or badge when the assistant puts something on the device, so
-the user sees it on the next open.
+the user sees it only the next time they open the device.
 
 ## Sub-features
 

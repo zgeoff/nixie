@@ -10,9 +10,9 @@ model sends waits for the user's approval, unless an "Always allow" rule covers 
   window.
 - no-wake: a text from a number that no rule names is stored and wakes nothing.
 - wake: a matching text starts a turn, and the model reads it as outside content.
-- send: `phone.send` waits on the approvals page on a card that names the number. "Always allow" on
-  the card lets later sends to that number run without a card, and a send to another number still
-  waits.
+- send: `phone.send` waits on the approvals page on a card that names the number. After "Always
+  allow" on the card, later sends to that number run without a card, and a send to another number
+  still waits.
 
 ## How a user reaches it
 

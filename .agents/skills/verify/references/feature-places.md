@@ -58,7 +58,8 @@ For the acted line, raise the site with `action trust-site --domain pages.test -
 ## Gotchas
 
 - While the assistant acts in its browser, the page changes nothing and shows an alert that says so.
-  A conversation turn left waiting on a reply keeps it acting; start a new run with `up --restart`.
+  A conversation turn left waiting on a reply keeps the assistant acting; start a new run with
+  `up --restart`.
 - `action trust-site` writes the change that a passkey answer writes: say so in `--not-reached` of
   `done`.
 - An earlier check that opened a page in the assistant's browser, such as a computer check that

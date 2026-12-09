@@ -1,9 +1,9 @@
 # vault
 
 The vault holds the passwords of the accounts nixie signs in to, and the payment cards it may use,
-each one sealed. The vault page lists the entries and the cards, adds them, changes them, reveals
-them, locks them, forgets them and manages the groups. Each change asks for a passkey bound to that
-request, and a reveal asks for a fresh tap each time. The page never shows a card's number.
+each one sealed. On the vault page, the user lists, adds, changes, reveals, locks and forgets the
+entries and the cards, and manages the groups. Each change asks for a passkey bound to that request,
+and a reveal asks for a fresh tap each time. The page never shows a card's number.
 
 ## Sub-features
 

@@ -36,8 +36,8 @@ bun verify action script-reply --text 'Thanks, I have your answer.'
 bun verify proposals --tool coding.start
 ```
 
-Approve it on the approvals page: expand the entry and press "Run coding.start". Then read the task,
-whose state and last record show it waits for the session, and the session it bound:
+Approve it on the approvals page: expand the entry and press "Run coding.start". Then read the task
+and the session it bound. The task's state and last record show that it waits for the session:
 
 ```wringer
 bun verify task --name 'Login fix'
