@@ -51,13 +51,6 @@ export interface SelectableModel {
   readonly isAsked: boolean;
 }
 
-export interface WorkerRunLimits {
-  readonly minutes: number;
-  readonly turns: number;
-  readonly tokens: number;
-  readonly dollars: number;
-}
-
 interface DayLimits {
   readonly turns: number;
   readonly turnCap: number;
@@ -84,7 +77,6 @@ export interface ModelsConfig {
   readonly selectable: readonly SelectableModel[];
   readonly limits: {
     readonly taskRun: { readonly default: TaskRunLimits; readonly max: TaskRunLimits };
-    readonly workerRun: WorkerRunLimits;
     readonly day: DayLimits;
     readonly month: MonthLimits;
   };

@@ -7,7 +7,7 @@ import type { RuleSource } from '@heynixie/policy/rules';
 import type { DeferredToolGroup, PromptOverrides } from '@heynixie/prompts';
 import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
 import type { StepInput, TaskMessaging, TaskReport, TasksContext } from '@heynixie/tasks/task';
-import type { RunEndpoint, ToolRunModel, ToolStepHold } from '@heynixie/tools/definition';
+import type { RunEndpoint, ToolRunModel } from '@heynixie/tools/definition';
 import type { ApprovedCallRequest, ApprovedReply, ApprovedRun } from '@heynixie/tools/run';
 import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { InboxMessage, SessionPoint, TurnProfile } from '@heynixie/wire/guest';
@@ -209,13 +209,6 @@ export type SessionFrame =
     }
   | { readonly kind: 'task'; readonly startedBy: string; readonly report: TaskReport };
 
-interface TurnBudget {
-  readonly getLeftDollars: () => number;
-  readonly onSpend: (dollars: number) => void;
-  readonly onWorkerStart?: ToolStepHold['onWorkerStart'];
-  readonly onWorkerEnd?: ToolStepHold['onWorkerEnd'];
-}
-
 export interface InStepSettled {
   // the sequence of the outcome record that the action wrote
   readonly outcomeSequence: number;
@@ -275,10 +268,6 @@ export interface ConversationRun {
   // the most model API calls one turn makes; a turn with no limit runs until the model ends it
   readonly modelCallLimit?: number;
   readonly onModelCall?: (usage: ModelCallUsage) => Promise<void>;
-
-  // the dollar budget the turn runs under, which its workers draw from; a conversation turn has
-  // none
-  readonly budget?: TurnBudget;
 
   // the turn-input log: each step of the run opens a capture and closes it at its end
   readonly turnInputs?: StepCapturePort;

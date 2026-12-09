@@ -11,7 +11,6 @@ import type { LogIndex, StartedMemoryStore } from '@heynixie/memory';
 import type { NotebookStore } from '@heynixie/notebook';
 import type { CheckerTask } from '@heynixie/sessions/checker';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
-import type { WorkerTool } from '@heynixie/sessions/worker';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { ServerCoding } from '../coding/create-server-coding';
 import type { ConversationImp } from '../conversation/start-conversation-imp';
@@ -57,7 +56,6 @@ export interface ServerPartValues {
   readonly web_search: ConversationSearch;
   readonly image_tools: ConversationImages;
   readonly listen_tool: ConversationListen;
-  readonly worker: WorkerTool | null;
   readonly actions: Tools['actions'];
   readonly tool_endpoint: Pick<
     Tools,

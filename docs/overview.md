@@ -48,15 +48,15 @@ nixie keeps its own event log in one SQLite database, and each long task is a st
 modular monolith of workspace packages.
 
 The model runs one turn at a time through the Agent SDK, and nixie owns the loop around it. Every
-model loop runs in an imp: each worker in its own imp, and the conversation in a long-lived imp that
+model loop runs in an imp: each task in its own imp, and the conversation in a long-lived imp that
 stays awake. nixie's tools stay on the host ([0003](decisions/0003-sdk-placement.md),
 [sandboxes](architecture/connectors/sandboxes.md),
 [conversation turns](architecture/core/conversation-turns.md)).
 
 You talk to the conversation, which routes work to tasks. A task is a durable side thread with its
-own context and tools, and it starts workers, each a disposable unit of work behind one tool call.
-The conversation says where it sent each message. The dashboard and the live view read the same
-data, so you can open any task and step in ([tasks](architecture/core/tasks.md),
+own context and tools, and the assistant starts one for each piece of work that needs them. The
+conversation says where it sent each message. The dashboard and the live view read the same data, so
+you can open any task and step in ([tasks](architecture/core/tasks.md),
 [the live view](design/platform/channels/live-view.md)).
 
 An action runs on the durable action queue with an explicit outcome. An action whose outcome is
@@ -84,7 +84,7 @@ and every policy prompt records its cause.
 
 The conversation counts as untrusted, because it reads outside content within minutes. A send to a
 destination that no place, reply, task definition, rule or consent of yours covers asks first. Task
-runs and workers count as untrusted too, so this check holds in every context, and
+runs count as untrusted too, so this check holds in every context, and
 [a taint label per task run](https://linear.app/zgeoff/issue/GEO-2708) waits in Linear
 ([0005](decisions/0005-untrusted-conversation.md)).
 

@@ -1,7 +1,7 @@
 import { readInbox } from '@heynixie/tasks/inbox';
 import { buildStepRunID, markBeforeTurnFailure } from '@heynixie/tasks/runner';
 import type { StepInput } from '@heynixie/tasks/task';
-import type { ToolRun, ToolSession, ToolStepHold } from '@heynixie/tools/definition';
+import type { ToolRun, ToolSession } from '@heynixie/tools/definition';
 import type { ApprovedReply } from '@heynixie/tools/run';
 import { makeImageReserver } from '../task/make-image-reserver';
 import { makeImageRoomHolder } from '../task/make-image-room-holder';
@@ -11,13 +11,10 @@ import type { ConversationRun } from '../types';
 export interface ApprovedCallsPlan {
   // the session the calls run on
   readonly session: ToolSession;
-
-  // the turn's signal, which a forget aborts, so a worker stays inside the turn's bounds
-  readonly signal: AbortSignal;
 }
 
-// A call runs under the step's own hold on the turn's budget and its task run's bounds, as a call
-// the model made in the turn would. The inbox is read again, so the turn takes the outcomes.
+// A call runs under its task run's bounds, as a call the model made in the turn would. The inbox is
+// read again, so the turn takes the outcomes.
 export async function runApprovedCalls(
   run: ConversationRun,
   input: StepInput,
@@ -38,7 +35,6 @@ export async function runApprovedCalls(
       reserveImages: makeImageReserver(images),
       readImageRoom: makeImageRoomReader(images),
       ...makeImageRoomHolder(images),
-      step: buildStepHold(run, input, plan.signal),
     },
     buildTaskRun(input),
   );
@@ -72,23 +68,6 @@ export async function runApprovedCalls(
   } finally {
     await token.stop();
   }
-}
-
-export function buildStepHold(
-  run: ConversationRun,
-  input: StepInput,
-  signal: AbortSignal,
-): ToolStepHold {
-  return {
-    signal,
-    interrupt: input.interrupt,
-    readLeftDollars: () => run.budget?.getLeftDollars() ?? null,
-    onSpend: (dollars) => {
-      run.budget?.onSpend(dollars);
-    },
-    ...(run.budget?.onWorkerStart === undefined ? {} : { onWorkerStart: run.budget.onWorkerStart }),
-    ...(run.budget?.onWorkerEnd === undefined ? {} : { onWorkerEnd: run.budget.onWorkerEnd }),
-  };
 }
 
 export function buildTaskRun(input: StepInput): ToolRun['taskRun'] {

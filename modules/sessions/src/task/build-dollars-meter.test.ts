@@ -6,8 +6,8 @@ import { claimTask, taskFailedTurnSpentCodec } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestTasks } from '../test-utils/start-test-tasks';
-import { workerGatewayChargedCodec } from '../worker/worker-gateway-charged-codec';
-import { workerTurnEndedCodec } from '../worker/worker-turn-ended-codec';
+import { workerGatewayChargedCodec } from '../worker-records/worker-gateway-charged-codec';
+import { workerTurnEndedCodec } from '../worker-records/worker-turn-ended-codec';
 import { buildDollarsMeter } from './build-dollars-meter';
 
 interface WorkerSpend {

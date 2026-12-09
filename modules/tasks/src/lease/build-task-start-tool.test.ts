@@ -1264,7 +1264,7 @@ test('it describes a task as work that needs its own context, without saying who
   );
 
   expect(tool.description).toStartWith(
-    'Starts a new task that works on its own from a brief, and returns its ID. Its report comes back to you as a task message. Use it for work that needs its own context, can wait, or lasts beyond this turn,',
+    'Starts a new task that works on its own from a brief, and returns its ID. Its report comes back to you as a task message after this turn. Use it for work that needs its own context, can wait, or lasts beyond this turn,',
   );
 });
 

@@ -32,7 +32,7 @@ For what happens after a call reaches the host, see [tool calls](tool-calls.md).
 When you add a guest, set its normal access in the sandbox kind rules. When you build a sandbox
 spec, take the egress mode and the tool route from the kind. The adapter refuses an egress mode that
 disagrees with the kind, an empty host allowlist, or a grant paired with public egress. Pair a host
-allowlist with extra grants only if the kind explicitly allows both. Conversation and worker guests
+allowlist with extra grants only if the kind explicitly allows both. Conversation and task guests
 reach their model endpoint through a grant and have closed egress for ordinary requests. For code
 the assistant submits, nixie requests a fresh sandbox with closed egress, no grants and no tool
 route.
@@ -88,12 +88,11 @@ profiles.
 
 ## What a stopped guest leaves
 
-Put an imp to sleep to preserve its running state. For code runs, one-off workers, fetches and
-renders, arrange to destroy the sandbox even if the program fails. When a fetch uses a sandbox, the
-queue can return the result while it tries to destroy the sandbox. The next fetch waits for that
-attempt to finish or time out. If the attempt fails, the queue requires a sweep before creating the
-next sandbox. The server keeps any result it stored before destruction, such as a file copied out of
-a code run.
+Put an imp to sleep to preserve its running state. For code runs, fetches and renders, arrange to
+destroy the sandbox even if the program fails. When a fetch uses a sandbox, the queue can return the
+result while it tries to destroy the sandbox. The next fetch waits for that attempt to finish or
+time out. If the attempt fails, the queue requires a sweep before creating the next sandbox. The
+server keeps any result it stored before destruction, such as a file copied out of a code run.
 
 Record sandbox creation before asking imp to create it and record destruction after removal. The
 adapter can then look up the ID after a restart, even if creation or cleanup was interrupted. If imp

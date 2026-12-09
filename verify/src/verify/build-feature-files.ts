@@ -158,7 +158,7 @@ const definitions = ['modules/definitions/**', 'adapters/definitions-repo-github
 const tasks = [
   'apps/server/src/task/**',
   'apps/web/src/task/**',
-  'apps/web/src/components/{ended-tasks,task-*,worker-line}.tsx',
+  'apps/web/src/components/{ended-tasks,task-*}.tsx',
   'apps/web/src/routes/{tasks.$taskID,tasks.ended,tasks.index}.tsx',
 ] as const;
 

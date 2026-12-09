@@ -1,6 +1,6 @@
 import type { Logger } from '@heynixie/logger';
 import type { Sandbox, SandboxAdapter, SandboxSpec } from '@heynixie/sandbox';
-import { sandboxKinds, workerRunOwnerPrefix } from '@heynixie/sandbox';
+import { sandboxKinds } from '@heynixie/sandbox';
 import { SandboxCountsUnreachableError } from './sandbox-counts-unreachable-error';
 import type { Done, ModelMeter, NotFound, RevisionChanged, Unreachable } from './types';
 
@@ -9,8 +9,8 @@ export interface SandboxCountsOptions {
   readonly log: Logger;
 }
 
-// A worker run's sandbox is left to the run, which registers it. A new sandbox registers with a PUT
-// that starts its count at zero. A kept one registers once per process, keeping its count.
+// A new sandbox registers with a PUT that starts its count at zero. A kept one registers once per
+// process, keeping its count.
 export function withSandboxCounts(
   adapter: SandboxAdapter,
   options: SandboxCountsOptions,
@@ -102,8 +102,16 @@ export function withSandboxCounts(
   };
 }
 
+// An earlier release's worker run left this owner on its sandbox, which only waits for the restart
+// sweep to destroy it. Registering it would lift its limit while it can still run, and an offline
+// gateway would stop the sweep, so the sandbox goes uncounted until its destroy removes the count.
+const leftoverWorkerRunOwnerPrefix = 'worker_run:';
+
 function isCounted(spec: SandboxSpec): boolean {
-  return sandboxKinds.get(spec.kind).hasModelGrant && !spec.owner.startsWith(workerRunOwnerPrefix);
+  return (
+    sandboxKinds.get(spec.kind).hasModelGrant &&
+    !spec.owner.startsWith(leftoverWorkerRunOwnerPrefix)
+  );
 }
 
 async function registerKept(

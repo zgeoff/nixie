@@ -105,8 +105,6 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/session/create-spend-off-procedures.ts',
       'modules/api/src/session/feature-procedures.ts',
       'modules/sessions/src/step/run-conversation-step.ts',
-      'modules/sessions/src/worker/create-worker-stops.ts',
-      'modules/sessions/src/worker/run-worker.ts',
     ],
     listen: [
       'modules/connectors/src/listen',

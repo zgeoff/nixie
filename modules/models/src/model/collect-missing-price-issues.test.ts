@@ -15,8 +15,8 @@ test('it collects nothing when every profile that a role or a selectable model r
 
   expect(
     collectMissingPriceIssues({
-      profiles: { 'chat-direct': { prices: ctx.prices }, 'worker-a': { prices: ctx.prices } },
-      roles: { conversation: 'chat-direct', worker: 'worker-a' },
+      profiles: { 'chat-direct': { prices: ctx.prices }, 'task-a': { prices: ctx.prices } },
+      roles: { conversation: 'chat-direct', task: 'task-a' },
       selectable: [{ name: 'second-look', profile: 'chat-direct' }],
     }),
   ).toStrictEqual([]);
@@ -51,24 +51,6 @@ test('it names a task role whose profile sets no prices', () => {
     {
       path: ['models', 'roles', 'task'],
       message: 'the task role names the profile task-codex, which sets no prices',
-    },
-  ]);
-});
-
-test('it names a worker role whose profile sets no prices', () => {
-  const ctx = setupTest();
-
-  expect(
-    collectMissingPriceIssues({
-      profiles: { 'chat-direct': { prices: ctx.prices }, 'worker-bare': { prices: null } },
-      roles: { conversation: 'chat-direct', worker: 'worker-bare' },
-      selectable: [],
-    }),
-  ).toStrictEqual([
-    {
-      path: ['models', 'roles', 'worker'],
-      message:
-        'the worker role names the profile worker-bare, which sets no prices, and a worker run counts its cost against its dollar limit',
     },
   ]);
 });

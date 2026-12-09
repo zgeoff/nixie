@@ -61,24 +61,13 @@ test('it refuses an unknown key', () => {
   expect(result.error?.issues).toPartiallyContain({ path: [], keys: ['runner'] });
 });
 
-test('it takes the worker run cap the file names', () => {
+test('it refuses a worker run cap, saying that nixie has no workers and to remove the key', () => {
   const result = tasksConfigSchema.safeParse({ workerRuns: { max: 2, whenFull: 'error' } });
 
-  expect(result.data?.workerRuns).toStrictEqual({ max: 2, whenFull: 'error' });
-});
-
-test('it sets no worker run cap when the file names none', () => {
-  expect(tasksConfigSchema.safeParse({}).data).not.toHaveProperty('workerRuns');
-});
-
-test('it refuses a worker run cap with no whenFull', () => {
-  const result = tasksConfigSchema.safeParse({ workerRuns: { max: 2 } });
-
-  expect(result.error?.issues).toPartiallyContain({ path: ['workerRuns', 'whenFull'] });
-});
-
-test('it refuses a worker run cap of no workers', () => {
-  const result = tasksConfigSchema.safeParse({ workerRuns: { max: 0, whenFull: 'wait' } });
-
-  expect(result.error?.issues).toPartiallyContain({ path: ['workerRuns', 'max'] });
+  expect(result.error?.issues).toStrictEqual([
+    expect.objectContaining({
+      path: ['workerRuns'],
+      message: 'nixie has no workers, and a started task does their job, so remove this key',
+    }),
+  ]);
 });

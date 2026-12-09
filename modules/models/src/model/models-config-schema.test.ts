@@ -40,7 +40,6 @@ test('it reads a direct profile with its context tokens, cache lifetime and pric
     selectable: [],
     limits: {
       taskRun: { default: {}, max: {} },
-      workerRun: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
     },
@@ -115,7 +114,6 @@ test('it reads an aggregator profile with its provider pin and the role map into
     selectable: [],
     limits: {
       taskRun: { default: {}, max: {} },
-      workerRun: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
     },
@@ -254,10 +252,10 @@ test('it refuses a role that names no profile', () => {
         effort: 'medium',
       },
     },
-    roles: { conversation: 'chat-direct', worker: 'chat-missing' },
+    roles: { conversation: 'chat-direct', task: 'chat-missing' },
   });
 
-  expect(result.error?.issues).toPartiallyContain({ path: ['roles', 'worker'] });
+  expect(result.error?.issues).toPartiallyContain({ path: ['roles', 'task'] });
 });
 
 test('it refuses a credential reference outside the secrets file', () => {
@@ -344,7 +342,6 @@ test('it reads the selectable models and the task run limits that the config set
     ],
     limits: {
       taskRun: { default: { dollars: 1 }, max: { turns: 60 } },
-      workerRun: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
     },
@@ -628,7 +625,7 @@ test('it refuses a codex profile on the checker role', () => {
   );
 });
 
-test('it accepts a codex profile on the task and worker roles', () => {
+test('it accepts a codex profile on the task role', () => {
   const result = modelsConfigSchema.safeParse({
     profiles: {
       chat: {
@@ -648,7 +645,7 @@ test('it accepts a codex profile on the task and worker roles', () => {
         prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 1, output: 1 },
       },
     },
-    roles: { conversation: 'chat', task: 'work-codex', worker: 'work-codex' },
+    roles: { conversation: 'chat', task: 'work-codex' },
   });
 
   expect(result.error).toBeUndefined();

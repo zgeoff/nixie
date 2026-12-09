@@ -58,8 +58,6 @@ export type {
   ToolResolveContext,
   ToolRunModel,
   ToolSession,
-  ToolStepHold,
-  WorkerEnded,
   ToolVariants,
   CallCapCheck,
   PaidCallCap,

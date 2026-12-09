@@ -27,8 +27,26 @@ test('it reads a source with its base URL and its folder', () => {
   expect(parsed.closeWaitMs).toBe(500);
 });
 
-test.each(['checker', 'worker'])('it refuses the %s role with a reason', (role) => {
-  expect(turnInputLogConfigSchema.safeParse({ roles: [role] }).success).toBeFalse();
+test('it refuses the checker role, saying that the log cannot capture it', () => {
+  const result = turnInputLogConfigSchema.safeParse({ roles: ['checker'] });
+
+  expect(result.error?.issues).toStrictEqual([
+    expect.objectContaining({
+      path: ['roles', 0],
+      message: 'the checker sends no turn frame, so the log cannot capture it',
+    }),
+  ]);
+});
+
+test('it refuses the worker role, saying that nixie has no workers and to remove the role', () => {
+  const result = turnInputLogConfigSchema.safeParse({ roles: ['task', 'worker'] });
+
+  expect(result.error?.issues).toStrictEqual([
+    expect.objectContaining({
+      path: ['roles', 1],
+      message: 'nixie has no workers, and a started task does their job, so remove this role',
+    }),
+  ]);
 });
 
 test('it refuses a retention of 5 days', () => {

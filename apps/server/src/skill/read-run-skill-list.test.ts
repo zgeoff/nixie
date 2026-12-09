@@ -27,16 +27,6 @@ test('it gives a job run whose definition lists none an empty list', () => {
   expect(readRunSkillList(context.run, ctx.inForce)).toStrictEqual([]);
 });
 
-test('it gives a worker run on the conversation thread only the skills its call named', () => {
-  const ctx = setupTest();
-
-  const context = buildMockToolContext({
-    run: { thread: 'conversation', skills: ['tide-tables'] },
-  });
-
-  expect(readRunSkillList(context.run, ctx.inForce)).toStrictEqual(['tide-tables']);
-});
-
 test('it gives a run with no skill list and no conversation thread an empty list', () => {
   const ctx = setupTest();
   const context = buildMockToolContext({ run: { thread: 'task-a' } });

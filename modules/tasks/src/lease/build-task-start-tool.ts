@@ -20,13 +20,14 @@ export function buildTaskStartTool(
     name: 'task.start',
     description:
       'Starts a new task that works on its own from a brief, and returns its ID. Its report ' +
-      'comes back to you as a task message. Use it for work that needs its own context, can ' +
-      'wait, or lasts beyond this turn, such as research. When you need the answer in this ' +
-      'turn, use worker.run, and when a task may already cover the work, check task.list ' +
-      'and send the work to it with task.message. To run a task on a schedule, or let it ' +
-      'write self-notes, use task.define. The task speaks as you, and reads your memory only ' +
-      'with memory set to read. It gets only tools you hold, and a memory read tool also ' +
-      'needs memory set to read.',
+      'comes back to you as a task message after this turn. Use it for work that needs its ' +
+      'own context, can wait, or lasts beyond this turn, such as research. For a cold read ' +
+      'of a skill or a document, set persona to none and leave memory out, so the task ' +
+      'reads it with nothing you know. When a task may already cover the work, check ' +
+      'task.list and send the work to it with task.message. To run a task on a schedule, ' +
+      'or let it write self-notes, use task.define. The task speaks as you, and reads your ' +
+      'memory only with memory set to read. It gets only tools you hold, and a memory read ' +
+      'tool also needs memory set to read.',
     runner,
     ...starter,
   });

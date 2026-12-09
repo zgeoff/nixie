@@ -3,7 +3,6 @@ import { collectPlaceActs } from './collect-place-acts';
 import { collectPlaceNarrowings } from './collect-place-narrowings';
 import { collectSentFiles } from './collect-sent-files';
 import { collectSentMessages } from './collect-sent-messages';
-import { collectWorkers } from './collect-workers';
 import { pickFailureCause } from './pick-failure-cause';
 import type { LiveRecord } from './use-live-records';
 
@@ -44,18 +43,7 @@ export function buildStep(
     record.summary === undefined ? [] : [{ ...record.summary, sequence: record.sequence }],
   );
 
-  const wholeCalls = collectCalls(whole);
-  const wholeWorkers = collectWorkers(whole, wholeCalls);
-
-  const workerRunIDs = new Set(wholeWorkers.map((worker) => worker.workerRunID));
-
-  const isOwned = (callID: string): boolean => owned === undefined || owned.has(callID);
-  const workers = wholeWorkers.filter((worker) => isOwned(worker.call.callID));
-
-  const calls = wholeCalls.filter(
-    (call) => isOwned(call.callID) && (call.runID === undefined || !workerRunIDs.has(call.runID)),
-  );
-
+  const calls = collectCalls(whole).filter((call) => owned === undefined || owned.has(call.callID));
   const placeActs = collectPlaceActs(records);
   const placeNarrowings = collectPlaceNarrowings(records);
   const sentMessages = collectSentMessages(calls);
@@ -84,7 +72,6 @@ export function buildStep(
     status,
     ...(stepKey === undefined ? {} : { stepKey }),
     ...(task === undefined ? {} : { taskID: task.taskID }),
-    ...(workers.length === 0 ? {} : { workers }),
   };
 }
 
@@ -123,7 +110,6 @@ function collectCalls(records: readonly LiveRecord[]): readonly ToolActivity[] {
         callID: toolCall.callID,
         ...(record.isRemoved === true ? { isRemoved: true } : {}),
         ...(record.isExpired === true ? { isExpired: true } : {}),
-        ...(toolCall.runID === undefined ? {} : { runID: toolCall.runID }),
         ...(isInputCut
           ? { called: { sequence: record.sequence, thread: record.thread }, isInputCut: true }
           : {}),

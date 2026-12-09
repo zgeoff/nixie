@@ -2,7 +2,6 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Logger } from '@heynixie/logger';
-import { findWorkerRunID } from '@heynixie/sandbox';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { runApprovedCall } from './approved-call/run-approved-call';
 import type { ToolCallOptions } from './call-record/tool-call-options';
@@ -67,10 +66,7 @@ export async function startToolEndpoint(options: ToolEndpointOptions): Promise<T
       return endpoint;
     },
 
-    // A worker's sandbox is owned by its worker run, whose tool run takes the run's UUID.
-    getToolTarget: (sandbox) => ({
-      path: getSocketPath(findWorkerRunID(sandbox.owner) ?? sandbox.owner),
-    }),
+    getToolTarget: (sandbox) => ({ path: getSocketPath(sandbox.owner) }),
     stop: async () => {
       await Promise.all([...runs.values()].map((endpoint) => endpoint.stop()));
     },
@@ -124,7 +120,7 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
         return Promise.reject(new Error('the step of this token has stopped, so it runs no call'));
       }
 
-      const { toolUseMetaKey: _key, parent: _parent, ...run } = stepRun;
+      const { toolUseMetaKey: _key, ...run } = stepRun;
 
       const names = collectHeldToolNames(
         run.tools,

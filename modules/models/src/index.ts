@@ -79,7 +79,6 @@ export type {
   ResolvedProfile,
   SelectableModel,
   TaskRunLimits,
-  WorkerRunLimits,
 } from './types';
 
 export { buildTaskRunLimits } from './model/build-task-run-limits';

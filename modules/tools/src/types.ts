@@ -21,8 +21,6 @@ export type {
   ToolRun,
   ToolRunModel,
   ToolSession,
-  ToolStepHold,
-  WorkerEnded,
 } from './session/types';
 
 export type { CallCapCheck, PaidCallCap, PaidCallCapCall } from './cap/types';
@@ -537,9 +535,6 @@ export interface GuestToolRun extends ToolRun {
   // the MCP _meta key that carries the model's tool-use ID on each call, or null when the guest
   // sends none
   readonly toolUseMetaKey: string | null;
-
-  // the sequence that each tool_called of this tool run takes as its parent
-  readonly parent?: number;
 }
 
 export interface ToolEndpoint {

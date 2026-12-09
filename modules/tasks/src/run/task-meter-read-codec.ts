@@ -1,6 +1,8 @@
 import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
+// nixie writes no worker_end read any more, and a read that a release with workers stored still
+// decodes.
 export const taskMeterReadReasons = [
   'run_start',
   'step_start',

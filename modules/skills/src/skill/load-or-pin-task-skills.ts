@@ -16,7 +16,7 @@ export interface TaskSkillsQuery {
 
   readonly list: readonly string[];
 
-  // Set for a run whose list is its own, such as a job run or a worker run. The result then holds
+  // Set for a run whose list is its own, such as a job run or a started task's run. The result then holds
   // only the pinned skills on the list, so a skill off the list stays out whatever the thread pinned.
   readonly isRestricted?: boolean;
 }

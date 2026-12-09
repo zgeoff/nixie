@@ -213,9 +213,7 @@ Selecting the harness:
 - The harness's row in the capability table is empty. No code reads a capability to decide what this
   harness does: the step reads `contextWindow` and `roles` from the harness record.
 - The harness record's `session` is null. Its `roles` are `conversation`, `task` and `checker`. It
-  never holds `worker`, which goes with
-  [the removal of workers](https://linear.app/zgeoff/issue/GEO-2980), or `call`, which is out of
-  scope in [steps](steps.md#out-of-scope).
+  never holds `call`, which is out of scope in [steps](steps.md#out-of-scope).
 - The config's load and a task's start call `checkHarnessFit` with the role, and name the role when
   it is missing.
 - A role's runner takes the loop step when the harness record's `roles` is not null, and never

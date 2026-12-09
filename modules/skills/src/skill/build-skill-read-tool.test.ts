@@ -445,8 +445,8 @@ test.each([
   ['a job run whose definition lists the skill', ['tide-tables'], 'tide-tables', 'ok'],
   ['a job run whose definition lists another skill', ['bird-log'], 'tide-tables', 'error'],
   ['a job run whose definition lists no skill', [], 'tide-tables', 'error'],
-  ['a worker run that the call gave the skill', ['tide-tables'], 'tide-tables', 'ok'],
-  ['a worker run that the call gave another skill', ['bird-log'], 'tide-tables', 'error'],
+  ['a started task whose start named the skill', ['tide-tables'], 'tide-tables', 'ok'],
+  ['a started task whose start named another skill', ['bird-log'], 'tide-tables', 'error'],
 ] as const)(
   'it serves a skill to %s only when its own list names it',
   async (_label, skills, name, status) => {

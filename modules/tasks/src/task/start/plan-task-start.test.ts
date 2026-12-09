@@ -791,30 +791,30 @@ test('it renders the wider log refusal as the sentence the model reads', () => {
   );
 });
 
-test('it gives a task worker.run only when its start lists it and its starter holds it', () => {
+test('it gives a task web.search only when its start lists it and its starter holds it', () => {
   const starter = {
-    tools: ['task.list', 'task.message', 'time.now', 'worker.run'],
+    tools: ['task.list', 'task.message', 'time.now', 'web.search'],
     memory: 'none',
     persona: 'default',
     log: 'own',
     skills: [],
   } as const;
 
-  const listed = planTaskStart({ tools: ['worker.run'] }, starter, buildMockTaskStartBounds());
+  const listed = planTaskStart({ tools: ['web.search'] }, starter, buildMockTaskStartBounds());
   const unlisted = planTaskStart({}, starter, buildMockTaskStartBounds());
 
   expect({
     listed: listed.status === 'planned' ? listed.options.tools : listed,
     unlisted: unlisted.status === 'planned' ? unlisted.options.tools : unlisted,
   }).toStrictEqual({
-    listed: ['task.list', 'task.message', 'task.report', 'worker.run'],
+    listed: ['task.list', 'task.message', 'task.report', 'web.search'],
     unlisted: ['task.list', 'task.message', 'task.report', 'time.now'],
   });
 });
 
-test('it refuses worker.run for a task whose starter lacks it', () => {
+test('it refuses web.search for a task whose starter lacks it', () => {
   const planned = planTaskStart(
-    { tools: ['worker.run'] },
+    { tools: ['web.search'] },
     {
       tools: ['task.list', 'task.message', 'time.now'],
       memory: 'none',

@@ -6,7 +6,7 @@ import type { RecordRef } from './build-activity';
 
 type Payload = ContractOutputs['records']['readPayload'];
 
-export type ReadablePayload = Extract<Payload, { status: 'readable' }>;
+type ReadablePayload = Extract<Payload, { status: 'readable' }>;
 
 export interface WholePayloads {
   readonly failure: string | null;

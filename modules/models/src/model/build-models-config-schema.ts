@@ -28,10 +28,16 @@ const profileIDSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]*$/u, 'a profile ID is a lowercase slug');
 
+// A config written for a release with workers still sets these keys. The load refuses each one with
+// a sentence, where a strict schema would drop an unknown key with only a warning.
+const workerKeySchema = z
+  .never({ error: 'nixie has no workers, and a started task does their job, so remove this key' })
+  .optional();
+
 const rolesSchema = z.strictObject({
   conversation: profileIDSchema.optional(),
   task: profileIDSchema.optional(),
-  worker: profileIDSchema.optional(),
+  worker: workerKeySchema,
   checker: profileIDSchema.optional(),
   call: profileIDSchema.optional(),
 });
@@ -71,15 +77,6 @@ const taskRunSchema = z
     }
   });
 
-const workerRunDefaults = { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 };
-
-const workerRunSchema = z.strictObject({
-  minutes: z.number().positive().default(workerRunDefaults.minutes),
-  turns: turnsSchema.default(workerRunDefaults.turns),
-  tokens: z.int().positive().default(workerRunDefaults.tokens),
-  dollars: dollarsSchema.default(workerRunDefaults.dollars),
-});
-
 const daySchema = z
   .strictObject({
     turns: turnsSchema.default(1000),
@@ -102,17 +99,14 @@ const monthSchema = z.strictObject({
 
 const limitsSchema = z.strictObject({
   taskRun: taskRunSchema.default(taskRunSchema.parse({})),
-  workerRun: workerRunSchema.default(workerRunSchema.parse({})),
+  workerRun: workerKeySchema,
   day: daySchema.default(daySchema.parse({})),
   month: monthSchema.default(monthSchema.parse({})),
 });
 
-type ReadToolCallWaitMs = (profile: HarnessProfile) => number | null;
-
 export function buildModelsConfigSchema(
   entries: readonly [HarnessSchemaEntry, ...HarnessSchemaEntry[]],
   capabilities: HarnessCapabilities = harnessCapabilities,
-  readToolCallWaitMs: ReadToolCallWaitMs = readHarnessToolCallWaitMs,
 ) {
   const [first, ...rest] = entries;
   const ids = entries.map((entry) => entry.id);
@@ -171,8 +165,6 @@ export function buildModelsConfigSchema(
         }
       }
 
-      addWorkerIssues(issues, config, readToolCallWaitMs);
-
       // A check removes no block of the CLI, so a profile outside Claude cannot run it.
       const checkerProfileID = config.roles.checker ?? config.roles.conversation;
 
@@ -228,10 +220,6 @@ export function buildModelsConfigSchema(
     }));
 }
 
-function readHarnessToolCallWaitMs(profile: HarnessProfile): number | null {
-  return bindHarness(profile).toolCallWaitMs;
-}
-
 function formatHarnessIssue(
   path: readonly PropertyKey[],
   input: unknown,
@@ -267,87 +255,5 @@ function addMisfitIssue(issues: z.core.$RefinementCtx, check: MisfitCheck): void
       path: [...check.path],
       message: `${check.subject} runs on the profile ${check.profileID}, whose ${check.profile.harness} harness lacks ${fit.missing.join(', ')}`,
     });
-  }
-}
-
-// A worker's limit error has to reach its caller before the runtime gives up on the call.
-const workerWaitMarginMs = 30_000;
-
-interface WorkerConfig {
-  readonly profiles: Readonly<Record<string, ProfileFields>>;
-  readonly roles: z.infer<typeof rolesSchema>;
-  readonly selectable: Readonly<Record<string, z.infer<typeof selectableSchema>>>;
-  readonly limits: z.infer<typeof limitsSchema>;
-}
-
-// The worker role takes these checks and no other config does, because without it no tool starts a
-// worker.
-function addWorkerIssues(
-  issues: z.core.$RefinementCtx,
-  config: WorkerConfig,
-  readToolCallWaitMs: ReadToolCallWaitMs,
-): void {
-  const workerProfileID = config.roles.worker;
-
-  if (workerProfileID === undefined) {
-    return;
-  }
-
-  const callerIDs = new Set(
-    [config.roles.conversation, config.roles.task ?? config.roles.conversation].filter(
-      (id) => id !== undefined,
-    ),
-  );
-
-  const minutes = config.limits.workerRun.minutes;
-
-  for (const profileID of callerIDs) {
-    const profile = config.profiles[profileID];
-
-    if (profile === undefined) {
-      continue;
-    }
-
-    const waitMs = readToolCallWaitMs({ id: profileID, ...profile });
-
-    if (waitMs === null) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['roles', 'worker'],
-        message: `the worker role is set, and the ${profile.harness} harness of the profile ${profileID} has no tool call wait, so a worker's limit error could miss its caller`,
-      });
-    } else if (minutes * 60_000 > waitMs - workerWaitMarginMs) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['limits', 'workerRun', 'minutes'],
-        message: `the worker run limit of ${String(minutes)} minutes is longer than the ${String((waitMs - workerWaitMarginMs) / 60_000)} minutes that the ${profile.harness} harness of the profile ${profileID} gives a tool call (its wait of ${String(waitMs / 60_000)} minutes less 30 seconds)`,
-      });
-    }
-  }
-
-  // A selectable model that asks is no choice for a worker. Any other can run a worker, and its
-  // profile can call one, so its harness needs the same wait.
-  for (const [name, entry] of Object.entries(config.selectable)) {
-    const profile = config.profiles[entry.profile];
-
-    if (entry.ask === true || profile === undefined || callerIDs.has(entry.profile)) {
-      continue;
-    }
-
-    const waitMs = readToolCallWaitMs({ id: entry.profile, ...profile });
-
-    if (waitMs === null) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['selectable', name, 'profile'],
-        message: `the worker role is set, and the ${profile.harness} harness of the profile ${entry.profile} of the selectable model ${name} has no tool call wait, so a worker's limit error could miss its caller`,
-      });
-    } else if (minutes * 60_000 > waitMs - workerWaitMarginMs) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['limits', 'workerRun', 'minutes'],
-        message: `the worker run limit of ${String(minutes)} minutes is longer than the ${String((waitMs - workerWaitMarginMs) / 60_000)} minutes that the ${profile.harness} harness of the profile ${entry.profile} of the selectable model ${name} gives a tool call (its wait of ${String(waitMs / 60_000)} minutes less 30 seconds)`,
-      });
-    }
   }
 }

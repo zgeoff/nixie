@@ -8,7 +8,6 @@ import { createTestClient, sendClientMessage, startInProcessNixie } from '../tes
 async function setupTest() {
   const nixie = await startInProcessNixie({
     hasStarterRules: false,
-    roleModelURLs: { worker: 'http://127.0.0.1:4050' },
     beforeStart: async (files) => {
       const definitions = join(dirname(files.configPath), 'definitions');
 
@@ -17,7 +16,7 @@ async function setupTest() {
 
       await writeFile(
         join(definitions, 'rules', 'start.yaml'),
-        'ask-time:\n  outcome: ask\n  tools: [time.now, worker.run]\n',
+        'ask-time:\n  outcome: ask\n  tools: [time.now, notebook.read]\n',
       );
     },
   });
@@ -49,7 +48,7 @@ async function setupTest() {
 
   const readTurnTexts = () =>
     nixie.guest.received.flatMap((received) =>
-      received.frame.type === 'turn' && !received.owner.startsWith('worker_run:')
+      received.frame.type === 'turn'
         ? [received.frame.input.map((message) => message.text).join('\n')]
         : [],
     );
@@ -179,54 +178,16 @@ test('it writes no second proposal for the same call while the first still waits
   );
 });
 
-test('it runs an approved worker once under the approval, and the next turn reads its answer as outside content', async () => {
-  const ctx = await setupTest();
-
-  ctx.nixie.guest.addKindReplies(
-    'conversation',
-    { toolUse: { name: 'worker.run', input: { question: 'What is 2 + 2?' } } },
-    { text: 'I asked you first.' },
-    { text: 'The worker says four.' },
-  );
-
-  ctx.nixie.guest.addKindReplies('worker', { text: 'Four.' });
-
-  await sendClientMessage(ctx.api.client, { text: 'Ask a worker.' }, 'I asked you first.');
-
-  const listed = await ctx.api.client.approvals.listItems();
-
-  const item = listed.items.at(0);
-
-  invariant(item, 'the call asks');
-
-  await ctx.approve(item.proposal.proposalID, item.proposal.actionHash);
-  await ctx.waitForOutcome();
-
-  await waitForCondition(() => ctx.readTurnTexts().length >= 2);
-
-  const records = await ctx.readThread();
-
-  const turn = ctx.readTurnTexts().at(1) ?? '';
-
-  expect(records.filter((record) => record.kind === 'worker.run_started')).toHaveLength(1);
-  expect(records.filter((record) => record.kind === 'action.attempt_started')).toHaveLength(1);
-  expect(turn).toContain('<tool-result source="untrusted"');
-  expect(turn).toContain('Four.');
-});
-
 test('it tells the next turn which approved call failed and why', async () => {
   const ctx = await setupTest();
 
-  ctx.nixie.guest.addKindReplies(
-    'conversation',
-    { toolUse: { name: 'worker.run', input: { question: 'What is 2 + 2?' } } },
+  ctx.nixie.guest.addReplies(
+    { toolUse: { name: 'notebook.read', input: { note: 'k3v9q2m7xa', part: 1, find: 'tide' } } },
     { text: 'I asked you first.' },
-    { text: 'The worker could not answer.' },
+    { text: 'The note could not be read.' },
   );
 
-  ctx.nixie.guest.addKindReplies('worker', { failure: 'the worker could not reach its model' });
-
-  await sendClientMessage(ctx.api.client, { text: 'Ask a worker.' }, 'I asked you first.');
+  await sendClientMessage(ctx.api.client, { text: 'Read my tide note.' }, 'I asked you first.');
 
   const listed = await ctx.api.client.approvals.listItems();
 
@@ -242,6 +203,6 @@ test('it tells the next turn which approved call failed and why', async () => {
   const turn = ctx.readTurnTexts().at(1) ?? '';
 
   expect(turn).toContain(
-    `The call \`worker.run\` (\`${item.proposal.proposalID}\`) failed: the call was refused.`,
+    `The call \`notebook.read\` (\`${item.proposal.proposalID}\`) failed: the call was refused.`,
   );
 });

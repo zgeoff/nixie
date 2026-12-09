@@ -123,7 +123,7 @@ async function setupTest() {
             prices,
           },
         },
-        roles: { conversation: 'chat-direct', task: 'chat-direct', worker: 'chat-direct' },
+        roles: { conversation: 'chat-direct', task: 'chat-direct' },
       });
 
       const credentials = await createTestCredentials({

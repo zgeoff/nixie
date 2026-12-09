@@ -4,6 +4,7 @@ import {
   writeRecords,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
+import { seedWorkerRun } from '@heynixie/sessions/test-utils';
 import { createConversationTask, writeTaskControl } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { writeOwnerMessage } from '../kept/write-owner-message';
@@ -372,6 +373,68 @@ test('it names the sender of a task message from a task the conversation started
       woke: true,
     },
   );
+});
+
+test("it reads the records of an earlier release's worker run, each but the gateway charge with its worker view", async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const seeded = await seedWorkerRun(ctx.context, {
+    thread: 'conversation',
+    text: 'Three cafes open before seven.',
+    turnDollars: 0.01,
+    gatewayDollars: 0.005,
+    failure: 'the model answered 403',
+  });
+
+  const page = await readThreadPage(ctx.context, { thread: 'conversation' });
+
+  const callID = seeded.callID;
+
+  expect(
+    page?.records
+      .filter((record) => record.kind.startsWith('worker.'))
+      .map((record) => [record.kind, record.worker]),
+  ).toStrictEqual([
+    [
+      'worker.run_started',
+      {
+        phase: 'started',
+        workerRunID: seeded.workerRunID,
+        shortID: 'w7k2m9qa4x',
+        callID,
+        model: 'claude-test-worker',
+        tools: ['web.fetch'],
+        limits: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
+        isTaskLimit: false,
+      },
+    ],
+    [
+      'worker.turn_ended',
+      {
+        phase: 'turn',
+        workerRunID: seeded.workerRunID,
+        callID,
+        turn: 1,
+        tokens: 1500,
+        dollars: 0.01,
+        text: 'Three cafes open before seven.',
+      },
+    ],
+    ['worker.gateway_charged', undefined],
+    [
+      'worker.run_ended',
+      {
+        phase: 'ended',
+        workerRunID: seeded.workerRunID,
+        callID,
+        outcome: 'model_failed',
+        used: { minutes: 1, turns: 1, tokens: 1500, dollars: 0.015 },
+        detail: 'the model answered 403',
+      },
+    ],
+  ]);
 });
 
 test('it reads a whole short thread with no earlier page', async () => {

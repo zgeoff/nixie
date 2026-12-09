@@ -7,5 +7,3 @@ export const workerUsedSchema = z.object({
   tokens: z.int().nonnegative(),
   dollars: z.number().nonnegative(),
 });
-
-export type WorkerUsed = z.output<typeof workerUsedSchema>;
