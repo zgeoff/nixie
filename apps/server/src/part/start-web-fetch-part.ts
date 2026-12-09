@@ -6,6 +6,7 @@ import { makeSecretFinder } from '@heynixie/secret-scan';
 import { makeBlockedPlaceFinder } from '../place/make-blocked-place-finder';
 import { getSandboxImage } from '../sandbox/get-sandbox-image';
 import type { ServerPartsOptions } from '../server/start-server';
+import { makePageGuard } from './make-page-guard';
 import type { WebFetch } from './start-web-fetch';
 import { startWebFetch } from './start-web-fetch';
 
@@ -43,7 +44,12 @@ export async function startWebFetchPart(inputs: WebFetchPartInputs): Promise<Web
     isDeviceFetchOn: options.config.devices !== undefined,
     logger: options.log,
     makeBlockedPlaceFinder: makeBlockedPlaceFinder(inputs.log),
-    readGuard: () => options.vaultSlot.readGuard(),
+    readGuard: () =>
+      makePageGuard(
+        options.secrets.ownValues,
+        () => options.vaultSlot.readGuard(),
+        options.config.web_fetch.secretOwnValueMinChars,
+      ),
     ...(options.harness === undefined ? {} : { clock: options.harness.link.clock }),
   });
 

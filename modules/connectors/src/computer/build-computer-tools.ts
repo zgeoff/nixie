@@ -69,12 +69,18 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
           async (): Promise<ProviderResponse> => {
             const moving = await refuseUntilMoved(options);
             const ran = await (moving ?? runQueued(options, state, attempt));
+
+            // the refusal's code is read before the scrub, so a secret that equals a code can't
+            // turn a retryable refusal into a final one
+            const refused = refusedSchema.safeParse(ran.result['refused']);
+
             const result = await scrubQueuedResult(options, ran.result);
 
-            const refused = refusedSchema.safeParse(result['refused']);
+            const scrubbed = refusedSchema.safeParse(result['refused']);
+            const message = scrubbed.success ? scrubbed.data.message : '';
 
             return refused.success
-              ? toRefusal(refused.data)
+              ? toRefusal(refused.data.code, message)
               : {
                   kind: 'success',
                   result,
@@ -211,10 +217,10 @@ async function scrubQueuedResult(
   return scrubStringsInObject(result, scrub);
 }
 
-function toRefusal(refused: z.infer<typeof refusedSchema>): ProviderResponse {
-  return refused.code === 'BUSY' || refused.code === 'COMPUTER_MOVING'
-    ? { kind: 'refused_retryable', reason: refused.message }
-    : { kind: 'refused', reason: refused.message };
+function toRefusal(code: string, message: string): ProviderResponse {
+  return code === 'BUSY' || code === 'COMPUTER_MOVING'
+    ? { kind: 'refused_retryable', reason: message }
+    : { kind: 'refused', reason: message };
 }
 
 export const computerToolNames = [

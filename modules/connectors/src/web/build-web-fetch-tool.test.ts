@@ -460,6 +460,94 @@ test('it fetches the page a link ID names, and returns the URL the fetch ended a
   });
 });
 
+test('it shows a link with a stored secret cut from its tag, and follows the link to the URL as fetched', async () => {
+  const ctx = await setupTest();
+
+  const pages: Readonly<Record<string, PageReply>> = {
+    'https://bakery.test/news': {
+      kind: 'page',
+      retryAfterMs: null,
+      isGated: true,
+      url: 'https://bakery.test/news',
+      status: 200,
+      contentType: 'text/html',
+      text: 'Reset it \u{E000}0\u{E001} here.',
+      links: ['https://mill.test/reset/violet-harbour'],
+      isTruncated: false,
+      blocked: null,
+    },
+    'https://mill.test/reset/violet-harbour': {
+      kind: 'page',
+      retryAfterMs: null,
+      isGated: true,
+      url: 'https://mill.test/reset/done',
+      status: 200,
+      contentType: 'text/html',
+      text: 'Reset.',
+      links: [],
+      isTruncated: false,
+      blocked: null,
+    },
+  };
+
+  const readPage = mock((url: string) =>
+    Promise.resolve(
+      pages[url] ?? { kind: 'failed' as const, reason: 'no such page', isGated: true },
+    ),
+  );
+
+  const tool = buildWebFetchTool(readPage, {
+    log: ctx.log,
+    textBytes: 20_000,
+    linkPathChars: 40,
+    pageStoreBytes: 20_971_520,
+    imageLongEdge: 1568,
+    backoff: ctx.backoff,
+    backoffWaitMs: 5000,
+    cacheMs: 0,
+    findSecret: () => null,
+    isOwnerTyped: () => Promise.resolve(false),
+    logger: () => {},
+    secretTypedURLCovers: 'redirects',
+    clock: ctx.clock,
+    readGuard: () => ({
+      readScrubber: () => Promise.resolve((text) => text.replaceAll('violet-harbour', 'CUT')),
+      readURLRefusal: () => Promise.resolve(null),
+    }),
+  });
+
+  const run = {
+    runID: 'conversation',
+    thread: 'conversation',
+    logThread: 'conversation',
+    tools: ['web.fetch'],
+    model: { model: 'model-a', profile: 'chat-direct' },
+    session: { key: 'session-a', invalidatedThrough: 0 },
+  };
+
+  const shown = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'web.fetch',
+      input: { url: 'https://bakery.test/news' },
+      toolUseID: null,
+    },
+    { callSequence: 1, run },
+  );
+
+  await tool.run(
+    { callID: 'call-2', tool: 'web.fetch', input: { link: 'L1' }, toolUseID: null },
+    { callSequence: 1, run },
+  );
+
+  expect({ shown, followed: readPage.mock.lastCall?.[0] }).toStrictEqual({
+    shown: expect.objectContaining({
+      result: expect.objectContaining({ text: 'Reset it [L1 · mill.test/reset/CUT] here.' }),
+    }),
+    followed: 'https://mill.test/reset/violet-harbour',
+  });
+});
+
 test("it fetches the URL of a search hit by the hit's link ID", async () => {
   const ctx = await setupTest();
 

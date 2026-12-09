@@ -7,6 +7,10 @@ export interface PageLinks {
   // the target of each link mark by its index, as the fetcher listed them
   readonly targets: readonly string[];
 
+  // the target each tag shows, by the same index, when it differs from the target: a target with a
+  // secret cut out of it is shown, while the link still leads to the target as fetched
+  readonly shownTargets?: readonly string[];
+
   // the session's number for each target
   readonly numbers: ReadonlyMap<string, number>;
 }
@@ -77,7 +81,7 @@ function pickFittingTag(
     return '';
   }
 
-  const tag = formatLinkTag(number, target, context);
+  const tag = formatLinkTag(number, page.shownTargets?.[index] ?? target, context);
   const shortTag = `[L${number}]`;
 
   if (Buffer.byteLength(tag) <= limitBytes) {

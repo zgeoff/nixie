@@ -2,6 +2,7 @@ import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { AccountToolOptions } from './account-tool-options';
+import { buildLockedGuardNote } from './build-locked-guard-note';
 import { buildUnguardedWarning } from './build-unguarded-warning';
 
 const nestedItemSchema = z.strictObject({
@@ -65,6 +66,11 @@ export function buildAccountListTool(options: AccountToolOptions): ToolDefinitio
                     ...(entry.isGuarded === false
                       ? {
                           warning: buildUnguardedWarning(options.service.guard.minChars),
+                        }
+                      : {}),
+                    ...(entry.isGuarded === null && entry.isLocked
+                      ? {
+                          warning: buildLockedGuardNote(options.service.guard.minChars),
                         }
                       : {}),
                   },

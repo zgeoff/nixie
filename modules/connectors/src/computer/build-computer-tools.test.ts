@@ -966,6 +966,24 @@ test.each(['computer.browser_click', 'computer.browser_fill'])(
   },
 );
 
+test('it keeps a move refusal retryable when a vault secret equals its code', async () => {
+  const guard: SecretGuard = {
+    readScrubber: () =>
+      Promise.resolve((text) => text.replaceAll('COMPUTER_MOVING', '[vault password removed: A3]')),
+    readURLRefusal: () => Promise.resolve(null),
+  };
+
+  const ctx = await setupTest({ guard, answer: (replies) => () => Promise.resolve(replies.run) });
+
+  await ctx.createOldBrowserSandbox();
+
+  ctx.copy.isBlocked = true;
+
+  const outcome = await ctx.attempt('computer.run', { command: 'ls' });
+
+  expect(outcome).toMatchObject({ kind: 'refused_retryable' });
+});
+
 test('it settles a queued command as retryable while the move has not succeeded', async () => {
   const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.run) });
 

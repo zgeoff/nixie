@@ -30,7 +30,8 @@ export async function writeComputerPage(
       isTruncated: false,
       blocked: 'computer_tab',
       text: scrub(reply.page.text),
-      links: reply.page.links.map((link) => scrub(link)),
+      links: reply.page.links,
+      shownLinks: reply.page.links.map((link) => scrub(link)),
     },
     getPageSession(run),
     {

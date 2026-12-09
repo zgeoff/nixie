@@ -69,3 +69,21 @@ test('#hasMarkedForm finds a value in a URL and ignores a short one', () => {
     hasMarkedForm('https://site.test/?k=long-enough-secret', forms),
   ]).toStrictEqual([false, true]);
 });
+
+test.each([
+  { title: 'every character encoded', text: 'go %63%61%66%C3%A9-au-lait now' },
+  { title: 'some characters encoded beside a bare é', text: 'go c%61fé-au-lait now' },
+  { title: 'a bare é and an encoded one', text: 'go caf%c3%a9-au-lait now' },
+])('#buildGuardedForms cuts a value with a non-ASCII character written as $title', (row) => {
+  const values: GuardedValue[] = [{ value: 'café-au-lait', kind: 'text', marker: '[cut]' }];
+
+  expect(scrubMarkedText(row.text, buildGuardedForms(values, 8))).toBe('go [cut] now');
+});
+
+test('#hasMarkedForm finds a value with a non-ASCII character in a partly encoded URL', () => {
+  const values: GuardedValue[] = [{ value: 'café-au-lait', kind: 'text', marker: '[cut]' }];
+
+  expect(hasMarkedForm('https://site.test/?p=c%61fé-au-lait', buildGuardedForms(values, 8))).toBe(
+    true,
+  );
+});

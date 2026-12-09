@@ -923,7 +923,7 @@ test('it hands no secret of a locked entry to a fill', async () => {
   expect({ kind: filled.kind, handed }).toStrictEqual({ kind: 'locked', handed: [] });
 });
 
-test('it lists a locked account with its label and no secret', async () => {
+test('it lists a locked account with its label, a note that nixie cannot read its length, and no secret', async () => {
   const ctx = await setupTest();
 
   await ctx.lockEntry();
@@ -956,6 +956,9 @@ test('it lists a locked account with its label and no secret', async () => {
             origins: ['https://library.example.org'],
             username: 'nix@example.net',
             state: 'ready',
+            warning:
+              "it is locked, so nixie can't read its length; nixie can't redact a password " +
+              'shorter than 8 characters',
           },
         ],
       },

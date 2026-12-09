@@ -51,14 +51,19 @@ function escapeHTML(text: string): string {
 }
 
 // Each character as it is or percent-encoded, with the hex in either case, so a sender that encodes
-// every character, only some, or only the reserved ones is matched. A space is also a plus.
+// every character, only some, or only the reserved ones is matched. A space is also a plus. A bare
+// character is written as its UTF-8 bytes read as latin1, the text every scrub matches against.
 function buildPercentPattern(value: string): RegExp {
   const source = Array.from(value, (char) => {
-    const encoded = [...Buffer.from(char, 'utf8')]
+    const bytes = Buffer.from(char, 'utf8');
+
+    const encoded = [...bytes]
       .map((byte) => `%${buildHexClasses(byte.toString(16).padStart(2, '0'))}`)
       .join('');
 
-    return char === ' ' ? `(?:${encoded}|\\+| )` : `(?:${escapePattern(char)}|${encoded})`;
+    const bare = escapePattern(bytes.toString('latin1'));
+
+    return char === ' ' ? `(?:${encoded}|\\+| )` : `(?:${bare}|${encoded})`;
   }).join('');
 
   return new RegExp(source, 'gu');
