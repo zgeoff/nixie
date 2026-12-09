@@ -137,7 +137,7 @@ async function runPageResult(
       url: scrub(reply.url),
       fetchURL: sentURL,
       text: scrub(reply.text),
-      shownLinks: reply.links.map((link) => scrub(link)),
+      links: reply.links.map((link) => scrub(link)),
     },
     fetching.session,
     fetching.limits,

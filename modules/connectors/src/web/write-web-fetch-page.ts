@@ -24,9 +24,6 @@ export interface FetchedPage {
   readonly blocked: string | null;
   readonly text: string;
   readonly links: readonly string[];
-
-  // each link as its tag shows it, with any secret cut out
-  readonly shownLinks?: readonly string[];
 }
 
 export interface PageLimits extends LinkedTextLimits {
@@ -73,12 +70,7 @@ export function writeWebFetchPage(
 
     const linked = renderLinkedText(
       marked,
-      {
-        pageURL: page.url,
-        targets: page.links,
-        ...(page.shownLinks === undefined ? {} : { shownTargets: page.shownLinks }),
-        numbers,
-      },
+      { pageURL: page.url, targets: page.links, numbers },
       limits,
     );
 

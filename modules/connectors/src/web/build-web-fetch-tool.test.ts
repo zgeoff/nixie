@@ -460,7 +460,7 @@ test('it fetches the page a link ID names, and returns the URL the fetch ended a
   });
 });
 
-test('it shows a link with a stored secret cut from its tag, and follows the link to the URL as fetched', async () => {
+test('it stores a link with a vault secret cut from its target, so no stored link holds the secret', async () => {
   const ctx = await setupTest();
 
   const pages: Readonly<Record<string, PageReply>> = {
@@ -544,7 +544,7 @@ test('it shows a link with a stored secret cut from its tag, and follows the lin
     shown: expect.objectContaining({
       result: expect.objectContaining({ text: 'Reset it [L1 · mill.test/reset/CUT] here.' }),
     }),
-    followed: 'https://mill.test/reset/violet-harbour',
+    followed: 'https://mill.test/reset/CUT',
   });
 });
 
