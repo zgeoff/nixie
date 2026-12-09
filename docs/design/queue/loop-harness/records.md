@@ -120,9 +120,13 @@ interface TranscriptOpened {
 interface InputAdded {
   kind: 'model.input_added';
   payload:
-    | { source: 'inbox'; read: number[] } // every inbox record that this one record renders
-    | { source: 'tool'; callKey: string; result: number } // the tool_result record
-    | { source: 'notice' } // such as an interruption's sentence
+    // read: every inbox record that this one record renders. marks: the model.turn_ended fields
+    // pinnedCore, retrieved, retrievedMessages, invalidatedThrough, recalledThrough,
+    // memoryNotedThrough and waitNoticesTold, as rendering this input set them.
+    | { source: 'inbox'; read: number[]; marks: TurnMarks }
+    // result: the tool_result record. endsTurn: set when the settled result ends the turn.
+    | { source: 'tool'; callKey: string; result: number; endsTurn?: true }
+    | { source: 'notice' } // the sentence that goes with an `images` record
     | { source: 'images'; from: number }; // the first record whose images still go to the model
   erasable: {
     messages: InputMessage[]; // empty on an `images` record
@@ -262,10 +266,8 @@ Images:
   model has read never changes.
 - Old images therefore go in one batch, and the prompt cache misses once for each batch. No request
   drops one image at a time.
-- When the images of the newest record alone pass a limit, the step sends no request and goes on as
-  it does after a request that failed with `overflow`.
-- A model API that refuses a request for its images gives the error `invalid_request`, never
-  `overflow`, as [the guest](guest.md#constraints) says.
+- When the images of the newest record alone pass a limit, the step sends no request and throws the
+  step error `images_over_limit`, as [steps](steps.md#constraints) says. It never compacts for it.
 - On a thread of this harness, the image room that a tool reserves from never fills, and
   `toResultMessage` leaves `isShown` and `roomLeft` out of what the model reads. No step opens a new
   transcript for images.
