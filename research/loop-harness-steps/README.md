@@ -56,15 +56,12 @@ bun run.ts
 
 Expect one table line for each of 26 rows, and one file for each row in `runs/`.
 
-The live rows call a model, and read a Claude plan token from `LIVE_PLAN_TOKEN`. Pass the token in
-the environment of the command and nowhere else. Name each row:
+The live rows call a model, 3 or 4 requests each, and read a Claude plan token from
+`LIVE_PLAN_TOKEN`. Pass the token in the environment of the command and nowhere else. Name each row:
 
 ```bash
 LIVE_PLAN_TOKEN=<claude_plan_token> bun run-live.ts turn kill-K9-H kill-K4-G images too-many-images
 ```
-
-Expect 3 or 4 requests for each of the first 4 rows, and 1 for the last, with the cache-read tokens
-of each.
 
 ## Results and what is untested
 
