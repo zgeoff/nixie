@@ -5795,6 +5795,66 @@ test('it stores the call key and no action hash on a keyed call that no decision
   expect(called?.record.payload).not.toContainKey('actionHash');
 });
 
+test('it stores the call key and no action hash on a keyed call that the decision point denied', async () => {
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
+
+  await runToolCall(
+    { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null, callKey: '14:2' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_write'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  const [called] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_called'] });
+
+  expect(called?.record.decision).toMatchObject({ outcome: 'deny' });
+  expect(called?.record.payload).toMatchObject({ callKey: '14:2' });
+  expect(called?.record.payload).not.toContainKey('actionHash');
+});
+
+test('it stores the call key and the hash of the operation on a keyed call that asks', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'files_delete',
+        execution: 'queued',
+        declaration: { effects: ['delete'] },
+      }),
+    ],
+  });
+
+  await runToolCall(
+    { tool: 'files_delete', input: { query: 'old' }, toolUseID: null, callKey: '14:3' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['files_delete'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  const [called] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_called'] });
+
+  expect(called?.record.decision).toMatchObject({ outcome: 'ask' });
+
+  expect(called?.record.payload).toMatchObject({
+    callKey: '14:3',
+    actionHash: buildActionHash({
+      tool: 'files_delete',
+      input: { query: 'old' },
+      destinations: [],
+      deadlineAt: null,
+    }),
+  });
+});
+
 test('it rejects a keyed call and stores no call record when the step has lost its lease', async () => {
   const ctx = await setupTest({
     tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
