@@ -9,7 +9,7 @@ import { readTurnBatch } from '../turn/read-turn-batch';
 import { readOpening, renderStateBlock } from '../turn/run-planned-turn';
 import type { MemoryRef, SessionStart, SessionStep } from '../types';
 
-export interface LoopTurnMarks {
+interface LoopTurnMarks {
   readonly pinnedCore: readonly MemoryRef[];
   readonly retrieved: readonly MemoryRef[];
   readonly invalidatedThrough: number;
