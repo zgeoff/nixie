@@ -23,7 +23,6 @@ export async function removeThreadKindKeys(
     .$extendTables<LogTables>()
     .selectFrom('records')
     .select('key_id')
-    .distinct()
     .where('thread', '=', target.thread)
     .where('kind', 'in', target.kinds)
     .where('key_id', 'is not', null);
