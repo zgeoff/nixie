@@ -3261,6 +3261,85 @@ test('it gives a definition task that lists no skill no skill tool, no catalog a
   expect(ctx.guest.turns[0]?.systemPrompt).not.toInclude('<skills>');
 });
 
+test('it gives a started task whose start named a skill the skill tools that read, its list, a pin of the list and the catalog', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const joined: { thread: string; list: readonly string[] }[] = [];
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Fresh reader',
+    brief: 'Read the tide-tables skill and report what it tells you to do.',
+    options: { persona: 'none', memory: 'none', tools: ['task.list'], skills: ['tide-tables'] },
+  });
+
+  const runner = await ctx.startRunner({
+    skills: {
+      join: (input) => {
+        joined.push(input);
+
+        return Promise.resolve();
+      },
+      readCatalog: (input) => Promise.resolve(`<skills>${input.list.join(', ')}</skills>`),
+    },
+  });
+
+  await ctx.runNextStep(runner);
+
+  expect(ctx.runs.map((run) => ({ tools: run.tools, skills: run.skills }))).toStrictEqual([
+    {
+      tools: [
+        'task.list',
+        'skill.read',
+        'skill.reload',
+        'skill.reload_all',
+        'code.run',
+        'turn.end_silently',
+        'task.report',
+      ],
+      skills: ['tide-tables'],
+    },
+  ]);
+
+  expect(joined).toStrictEqual([{ thread: taskID, list: ['tide-tables'] }]);
+  expect(ctx.guest.turns[0]?.systemPrompt).toInclude('<skills>tide-tables</skills>');
+});
+
+test('it gives a started task whose start named no skill no skill tool, no pin and no catalog', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const joined: unknown[] = [];
+
+  await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+    options: { tools: ['task.list'] },
+  });
+
+  const runner = await ctx.startRunner({
+    skills: {
+      join: (input) => {
+        joined.push(input);
+
+        return Promise.resolve();
+      },
+      readCatalog: () => Promise.resolve('<skills>unexpected</skills>'),
+    },
+  });
+
+  await ctx.runNextStep(runner);
+
+  expect(ctx.runs.map((run) => ({ tools: run.tools, skills: run.skills }))).toStrictEqual([
+    { tools: ['task.list', 'turn.end_silently', 'task.report'], skills: [] },
+  ]);
+
+  expect(joined).toStrictEqual([]);
+  expect(ctx.guest.turns[0]?.systemPrompt).not.toInclude('<skills>');
+});
+
 test("it starts a definition task's tool run with the pins of the version its task run pins", async () => {
   const ctx = await setupTest();
 

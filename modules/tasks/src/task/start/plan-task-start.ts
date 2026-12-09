@@ -14,6 +14,7 @@ import type {
   TaskStartBounds,
 } from '../../types';
 import { startedTaskBaseTools, startedTaskDefaultTools } from '../started-task-default-tools';
+import { jobSkillToolNames } from './job-skill-tool-names';
 
 export interface TaskStartChoice {
   readonly model?: string | undefined;
@@ -21,6 +22,7 @@ export interface TaskStartChoice {
   readonly memory?: TaskMemory | undefined;
   readonly log?: TaskLog | undefined;
   readonly tools?: readonly string[] | undefined;
+  readonly skills?: readonly string[] | undefined;
   readonly report?: TaskReport | undefined;
   readonly reportShape?: unknown;
   readonly limits?:
@@ -31,7 +33,7 @@ export interface TaskStartChoice {
     | undefined;
 }
 
-type ToolRefusalReason = 'wider_tools' | 'conversation_tools' | 'memory_tools';
+type ToolRefusalReason = 'wider_tools' | 'skill_tools' | 'conversation_tools' | 'memory_tools';
 
 interface ToolRefusal {
   readonly reason: ToolRefusalReason;
@@ -57,6 +59,11 @@ export type TaskStartChoiceRefusal =
       readonly max: number;
     }
   | { readonly reason: 'report_shape'; readonly fault: ShapeFault }
+  | {
+      readonly reason: 'wider_skills';
+      readonly skills: readonly string[];
+      readonly accepted: readonly string[];
+    }
   | ToolRefusal;
 
 export type TaskStartPlan =
@@ -68,6 +75,9 @@ export interface TaskStarter {
   readonly memory: TaskMemory;
   readonly persona: TaskPersona;
   readonly log: TaskLog;
+
+  // the skills the starter's own tools may use, which bound the skills a start may name
+  readonly skills: readonly string[];
 
   // the pins of the run that starts the task; the task keeps those of each tool it gets
   readonly connectionPins?: Readonly<Record<string, readonly string[]>> | undefined;
@@ -125,6 +135,13 @@ export function planTaskStart(
 
   if (log === 'conversation' && starter.log !== 'conversation') {
     return refuse({ reason: 'wider_log' });
+  }
+
+  const skills = [...new Set(choice.skills)].toSorted();
+  const widerSkills = skills.filter((skill) => !starter.skills.includes(skill));
+
+  if (widerSkills.length > 0) {
+    return refuse({ reason: 'wider_skills', skills: widerSkills, accepted: starter.skills });
   }
 
   const shape = choice.reportShape === undefined ? null : checkReportShape(choice.reportShape);
@@ -200,6 +217,7 @@ export function planTaskStart(
       limits,
       ...(shape === null ? {} : { reportShape: shape.shape }),
       ...(connectionPins === null ? {} : { connectionPins }),
+      ...(skills.length === 0 ? {} : { skills }),
     },
   };
 }
@@ -216,6 +234,12 @@ function pickToolRefusal(
 ): Omit<ToolRefusal, 'accepted'> | null {
   const checks: readonly [ToolRefusalReason, (tool: string) => boolean][] = [
     ['wider_tools', (tool) => findHeldToolName(tool, starterTools) === null],
+
+    // a task gets the skill tools with the skills its start names, never by name
+    [
+      'skill_tools',
+      (tool) => bounds.conversationTools.includes(tool) && jobSkillToolNames.includes(tool),
+    ],
     ['conversation_tools', (tool) => bounds.conversationTools.includes(tool)],
     [
       'memory_tools',

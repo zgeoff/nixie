@@ -252,6 +252,9 @@ export interface TaskRunOptions {
   // the task, so a task never reaches a connection its starter could not. A tool the map leaves
   // out reaches every live connection.
   readonly connectionPins?: Readonly<Record<string, readonly string[]>>;
+
+  // the skills the start named, each on its starter's own list; absent when it named none
+  readonly skills?: readonly string[];
 }
 
 export interface TaskModelChoice {

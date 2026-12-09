@@ -64,6 +64,7 @@ import { buildPlacesProposeTool } from '../place/build-places-propose-tool';
 import { buildMandateTool } from '../rule/build-mandate-tool';
 import { buildRulesListTool } from '../rule/build-rules-list-tool';
 import { makeReadZone } from '../server/make-read-zone';
+import { readRunSkillList } from '../skill/read-run-skill-list';
 import { buildTaskStartBounds } from '../task/build-task-start-bounds';
 import type { ServerParts } from '../types';
 import { buildTaskMessaging } from '../utils/build-task-messaging';
@@ -205,9 +206,9 @@ export async function startConversationEndpoint(
 
   const remindersList = buildRemindersListTool(reminders);
 
-  // A started task's thread has no skill list, so a skill tool would refuse its every call. The
-  // tools that list or change the task definitions and the tools that change the reminders belong
-  // to the conversation alone. A task may hold the tool that lists the reminders.
+  // A task gets the skill tools with the skills its start names, so a start may name none of them
+  // as a tool. The tools that list or change the task definitions and the tools that change the
+  // reminders belong to the conversation alone. A task may hold the tool that lists the reminders.
   const bounds = buildTaskStartBounds(
     options.config.models,
     buildConversationMemoryTools(memory),
@@ -222,7 +223,10 @@ export async function startConversationEndpoint(
   const tasks = [
     buildTasksListTool(options.context, messaging),
     buildTaskMessageTool(options.context, messaging),
-    buildTaskStartTool(options.context, messaging, bounds, relatedMemory),
+    buildTaskStartTool(options.context, messaging, bounds, {
+      relatedMemory,
+      readStarterSkills: (run) => readRunSkillList(run, tools.readInForce()),
+    }),
     buildTaskCloseTool(options.context, messaging),
   ];
 

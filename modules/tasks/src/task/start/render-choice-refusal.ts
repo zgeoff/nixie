@@ -54,6 +54,16 @@ export function renderChoiceRefusal(refusal: TaskStartChoiceRefusal): string {
         `a task gets ${memory.tools.join(', ')} only with memory set to read, so nixie started nothing. ${renderAcceptedTools(memory.accepted)}`,
     )
     .with(
+      { reason: 'skill_tools' },
+      (skill) =>
+        `a task gets ${skill.tools.join(', ')} with the skills you name in skills, never in tools, so nixie started nothing. ${renderAcceptedTools(skill.accepted)}`,
+    )
+    .with(
+      { reason: 'wider_skills' },
+      (wider) =>
+        `a task gets only skills you hold, and you do not hold ${wider.skills.join(', ')}, so nixie started nothing. ${renderAcceptedSkills(wider.accepted)}`,
+    )
+    .with(
       { reason: 'conversation_tools' },
       (conversation) =>
         `only the conversation can use ${conversation.tools.join(', ')}, so nixie started nothing. ${renderAcceptedTools(conversation.accepted)}`,
@@ -69,4 +79,10 @@ function renderAcceptedTools(accepted: readonly string[]): string {
   const names = accepted.map((tool) => `${tool} or ${toSDKToolName(tool)}`);
 
   return `This task can get ${names.join(', ')}.`;
+}
+
+function renderAcceptedSkills(accepted: readonly string[]): string {
+  return accepted.length === 0
+    ? 'You hold no skill that a task can get.'
+    : `A task can get the skills ${accepted.join(', ')}.`;
 }

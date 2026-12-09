@@ -1,5 +1,10 @@
 import { defineTool } from '@heynixie/tools/definition';
-import type { ToolDefinition, ToolOutcome, ToolResolveContext } from '@heynixie/tools/definition';
+import type {
+  ToolDefinition,
+  ToolOutcome,
+  ToolResolveContext,
+  ToolRun,
+} from '@heynixie/tools/definition';
 import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -19,6 +24,12 @@ import type {
 import { conversationTaskID } from '../utils/conversation-task-id';
 import type { RunnerStartSpec, StartMessaging, StartToolContext } from './types';
 
+interface StartPlanner {
+  readonly runner: StartableRunner;
+  readonly bounds: TaskStartBounds;
+  readonly readStarterSkills: (run: ToolRun) => readonly string[];
+}
+
 // The tool that starts one runner's task, such as `coding.start`. It takes the runner's own input
 // and nothing of the sandbox task's, and a rule matches it by its own name.
 export function buildRunnerStartTool(
@@ -30,6 +41,12 @@ export function buildRunnerStartTool(
   const runner = context.runners.startable.find((candidate) => candidate.key === spec.runner);
 
   invariant(runner, `the ${spec.name} tool needs the runner ${spec.runner} to have a start`);
+
+  const planner: StartPlanner = {
+    runner,
+    bounds,
+    readStarterSkills: spec.readStarterSkills ?? ((run) => run.skills ?? []),
+  };
 
   return defineTool({
     name: spec.name,
@@ -44,7 +61,7 @@ export function buildRunnerStartTool(
     declaration: addRelatedResult(runner.start.declaration),
     execution: 'direct',
     resolvePolicyFacts: async (input, tool) => {
-      const planned = await planStart(context, { runner, bounds }, input, tool);
+      const planned = await planStart(context, planner, input, tool);
 
       return planned.status === 'refused'
         ? { status: 'error', message: planned.sentence }
@@ -55,7 +72,7 @@ export function buildRunnerStartTool(
           };
     },
     run: async (call, tool): Promise<ToolOutcome> => {
-      const planned = await planStart(context, { runner, bounds }, call.input, tool);
+      const planned = await planStart(context, planner, call.input, tool);
 
       if (planned.status === 'refused') {
         return { status: 'error', message: planned.sentence };
@@ -121,11 +138,6 @@ function addRelatedResult(declaration: StartDeclaration): StartDeclaration {
   return { ...declaration, results: { ...declaration.results, related: 'untrusted' } };
 }
 
-interface StartPlanner {
-  readonly runner: StartableRunner;
-  readonly bounds: TaskStartBounds;
-}
-
 type PlannedStart =
   | {
       readonly status: 'planned';
@@ -152,6 +164,7 @@ async function planStart(
     {
       tools: tool.run.tools,
       ...access,
+      skills: start.readStarterSkills(tool.run),
       ...(tool.run.connectionPins === undefined ? {} : { connectionPins: tool.run.connectionPins }),
     },
     start.bounds,

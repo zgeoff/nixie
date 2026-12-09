@@ -45,8 +45,8 @@ export interface StartedRun {
   // self-notes and nothing else
   readonly selfNoteOnlyTools: readonly string[];
 
-  // the skills the version lists, which the run's skill tools and catalog follow; none for a run
-  // with no definition
+  // the skills the version lists, or that a started task's start named, which the run's skill tools
+  // and catalog follow; none for a call's task
   readonly skills: readonly string[];
 
   // the pins of the version the task run pinned, as the tool run takes them: no key for a started
@@ -156,19 +156,17 @@ function buildRunParts(runner: RunReader, parts: RunParts): StartedRun {
   };
 }
 
+type SkillToolOptions = Pick<SandboxRunnerOptions, 'skillMountTools' | 'skillMountToolsOff'>;
+
 // A version with memory read or the self-note grant gets the memory read tools, and the grant adds
-// the 4 self-note write tools. Each tool its list names stays, as it does at memory read, except a
-// mount tool that is off, which a version that lists skills may hold from a start that had it on.
+// the 4 self-note write tools. Each tool its list names stays, as it does at memory read.
 function pickRunTools(
   version: Pick<DefinitionVersion, 'memory' | 'tools' | 'skills'>,
-  options: Pick<SandboxRunnerOptions, 'memoryReadTools' | 'skillMountTools' | 'skillMountToolsOff'>,
+  options: SkillToolOptions & Pick<SandboxRunnerOptions, 'memoryReadTools'>,
 ): readonly string[] {
-  const hasSkills = version.skills.length > 0;
-  const skillTools = hasSkills ? [...jobSkillToolNames, ...options.skillMountTools] : [];
-
-  const listed = hasSkills
-    ? version.tools.filter((tool) => findHeldToolName(tool, options.skillMountToolsOff) === null)
-    : version.tools;
+  const picked = pickSkillTools(version, options);
+  const listed = picked.listed;
+  const skillTools = picked.skillTools;
 
   return match(version.memory)
     .with('none', () => [...new Set([...listed, ...skillTools])])
@@ -177,6 +175,29 @@ function pickRunTools(
       ...new Set([...listed, ...options.memoryReadTools, ...selfNoteToolNames, ...skillTools]),
     ])
     .exhaustive();
+}
+
+interface SkillListRun {
+  readonly tools: readonly string[];
+  readonly skills: readonly string[];
+}
+
+interface SkillRunTools {
+  readonly listed: readonly string[];
+  readonly skillTools: readonly string[];
+}
+
+// A run that lists skills gets the skill tools and each mount tool that is on, and loses a mount
+// tool that is off, which its list may hold from a start that had it on.
+function pickSkillTools(run: SkillListRun, options: SkillToolOptions): SkillRunTools {
+  if (run.skills.length === 0) {
+    return { listed: run.tools, skillTools: [] };
+  }
+
+  return {
+    listed: run.tools.filter((tool) => findHeldToolName(tool, options.skillMountToolsOff) === null),
+    skillTools: [...jobSkillToolNames, ...options.skillMountTools],
+  };
 }
 
 // A tool the version's list names writes as it does at memory read, so only the tools the grant
@@ -246,7 +267,7 @@ async function readCallRun(
 
 function buildStartedRun(runner: RunReader, setup: StartedTaskSetup): StartedRun {
   // A task started by moving a message to it holds no options: no persona, no memory, default tools.
-  const options: TaskRunOptions = setup.options ?? {
+  const stored: TaskRunOptions = setup.options ?? {
     model: null,
     profile: null,
     persona: 'none',
@@ -257,13 +278,17 @@ function buildStartedRun(runner: RunReader, setup: StartedTaskSetup): StartedRun
     limits: buildTaskRunLimits(runner.options.models.limits.taskRun.default),
   };
 
+  const skills = stored.skills ?? [];
+  const picked = pickSkillTools({ tools: stored.tools, skills }, runner.options);
+  const options = { ...stored, tools: [...new Set([...picked.listed, ...picked.skillTools])] };
+
   return buildRunParts(runner, {
     startedBy: setup.startedBy,
     options,
     definitionHash: null,
     hasSelfNoteGrant: false,
     selfNoteOnlyTools: [],
-    skills: [],
+    skills,
     pinned: pickPinned(options.connectionPins ?? {}),
     sinceSequence: null,
   });

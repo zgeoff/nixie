@@ -153,7 +153,7 @@ test('it adds the matching memory to the result of a start as related, from the 
     ctx.context,
     { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
-    { read, timeoutMs: 1000, log },
+    { relatedMemory: { read, timeoutMs: 1000, log } },
   );
 
   const outcome = await tool.run(
@@ -433,6 +433,7 @@ test('it shows the model each selectable model as an enum value, with its descri
     memory: expect.toBeObject(),
     log: expect.toBeObject(),
     tools: expect.toBeObject(),
+    skills: expect.toBeObject(),
     report: expect.toBeObject(),
     reportShape: expect.toBeObject(),
     disposable: expect.toBeObject(),
@@ -641,9 +642,10 @@ test.each([
     'a task with persona none cannot read memory, so nixie started nothing',
   ],
   [
-    'a tool that only the conversation can use',
+    'a skill tool named as a tool',
     { tools: ['skill.read'] },
-    'only the conversation can use skill.read, so nixie started nothing. This task can get ' +
+    'a task gets skill.read with the skills you name in skills, never in tools, so nixie ' +
+      'started nothing. This task can get ' +
       'task.list or mcp__nixie__task_list, task.message or mcp__nixie__task_message, ' +
       'task.start or mcp__nixie__task_start, web.fetch or mcp__nixie__web_fetch.',
   ],
@@ -866,6 +868,100 @@ test('it starts nothing with the persona for a started task that runs with none'
 
   expect(started).toStrictEqual([]);
 });
+
+test("it starts a task with a skill on the conversation's list, and keeps the skill in its options", async () => {
+  const ctx = await setupTest();
+  const claim = await createTestConversationClaim(ctx.context, 'Read the tide skill.');
+
+  const tool = buildTaskStartTool(
+    ctx.context,
+    { hopLimit: 20, ownerName: 'Robin' },
+    buildMockTaskStartBounds(),
+    { readStarterSkills: () => ['knot-tying', 'tide-tables'] },
+  );
+
+  const outcome = await tool.run(
+    buildMockToolCall({
+      tool: 'task.start',
+      input: {
+        name: 'Fresh reader',
+        brief: 'Read the tide-tables skill and report what it tells you to do.',
+        persona: 'none',
+        memory: 'none',
+        skills: ['tide-tables'],
+      },
+    }),
+    buildMockToolContext({
+      run: {
+        thread: 'conversation',
+        stepRunID: buildStepRunID(claim),
+        tools: ['task.list', 'task.message', 'task.start', 'skill.read'],
+      },
+    }),
+  );
+
+  invariant(outcome.status === 'ok');
+
+  const taskID = outcome.result['taskID'];
+
+  invariant(typeof taskID === 'string');
+
+  const setup = await readTaskSetup(ctx.context, taskID);
+
+  expect(setup).toMatchObject({
+    kind: 'started',
+    options: { persona: 'none', memory: 'none', skills: ['tide-tables'] },
+  });
+});
+
+test.each([
+  ['a skill it holds', ['tide-tables'], 'ok'],
+  ['a skill it does not hold', ['knot-tying'], 'error'],
+] as const)(
+  'it gives a started task that starts another task %s with the status %s',
+  async (_name, skills, status) => {
+    const ctx = await setupTest();
+    const starter = await seedConversationStep(ctx.context);
+
+    const taskID = await seedTask(ctx.context, {
+      starter: starter.claim,
+      name: 'Tide tables',
+      brief: 'Find the high tides for Saturday.',
+      options: {
+        persona: 'none',
+        tools: ['task.list', 'task.message', 'task.start'],
+        skills: ['tide-tables'],
+      },
+    });
+
+    const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000, taskID });
+
+    invariant(claim);
+
+    const tool = buildTaskStartTool(
+      ctx.context,
+      { hopLimit: 20, ownerName: 'Robin' },
+      buildMockTaskStartBounds(),
+    );
+
+    const outcome = await tool.run(
+      buildMockToolCall({
+        tool: 'task.start',
+        input: { name: 'Second reader', brief: 'Read the skill and report.', skills },
+      }),
+      buildMockToolContext({
+        run: {
+          thread: taskID,
+          stepRunID: buildStepRunID(claim),
+          tools: ['task.list', 'task.message', 'task.start', 'skill.read'],
+          skills: ['tide-tables'],
+        },
+      }),
+    );
+
+    expect(outcome.status).toBe(status);
+  },
+);
 
 test('it tells the model that a task started with no report sends none', async () => {
   const ctx = await setupTest();
