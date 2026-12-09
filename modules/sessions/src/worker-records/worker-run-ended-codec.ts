@@ -1,6 +1,6 @@
 import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
-import { workerUsedSchema } from './worker-used';
+import { workerUsedSchema } from './worker-used-schema';
 
 // outcome, limit and counter are plain strings, so a release that adds a value still decodes in an
 // older one. The erasable field is { detail } on a failure, which came from a service or a model.
