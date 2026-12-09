@@ -29,12 +29,11 @@ async function setupTest() {
   const nixie = await startE2ENixie({
     googleURL: google.url,
     googleAPI: google.api,
-    isCheckerScripted: true,
   });
 
   const isConversationTurn = makeHasTool('mcp__nixie__gmail_send');
 
-  // a call that the user's words do not cover, so it waits on its card
+  // a call that no rule allows, so it waits on its card
   const askFor = async (call: AskedCall) => {
     const process = nixie.harness.start();
 
@@ -43,10 +42,6 @@ async function setupTest() {
     await nixie.waitForQueueCheck();
 
     const connected = await connectTestGoogle(api);
-
-    nixie.checkerModel.addReplies({
-      toolUse: { name: 'StructuredOutput', input: { verdict: 'not_asserted', reason: 'No.' } },
-    });
 
     const isCallTurn = makeHasTool(call.tool);
 

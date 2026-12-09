@@ -87,8 +87,6 @@ async function setupTest() {
 
   const decide = makeServerDecisions({
     log,
-    linkMaxAgeMs: 1000,
-    readCheck: () => null,
     readOwnerAddress: () => Promise.resolve(null),
   })(() => ({
     effects: ['fetch'],

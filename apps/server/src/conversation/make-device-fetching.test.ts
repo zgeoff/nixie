@@ -48,7 +48,6 @@ async function setupTest(rules: readonly RuleEntry[]) {
     findDeclaration: (tool) => (tool === 'device.region' ? regionTool.declaration : null),
     readInputs: () => Promise.resolve({ rules, places: [], tools: new Map() }),
     readTaskDestinations: () => Promise.resolve([]),
-    readConsent: () => Promise.resolve(null),
   });
 
   const toolOptions: ToolCallOptions = {

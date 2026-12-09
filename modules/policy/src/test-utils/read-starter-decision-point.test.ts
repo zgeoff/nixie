@@ -243,17 +243,3 @@ test('it matches nothing for an allow rule that holds a lift', async () => {
 
   expect(decided.decision).toMatchObject({ outcome: 'ask', cause: 'outside_steering' });
 });
-
-test('it never lets the consent checker allow wallet.pay', async () => {
-  const ctx = setupTest();
-
-  const decide = readStarterDecisionPoint(() => ctx.declaration, {
-    readInputs: () => Promise.resolve({ rules: [], places: [], tools: new Map() }),
-    readConsent: () =>
-      Promise.resolve({ messageSequences: [4], codeCheck: 'pass', checker: 'yes' }),
-  });
-
-  const decided = await decide(buildPolicyCall({ ...ctx.call, turnMessageSequence: 4 }));
-
-  expect(decided.decision.outcome).toBe('ask');
-});

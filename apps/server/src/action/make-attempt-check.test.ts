@@ -147,12 +147,11 @@ async function setupTest() {
       ],
       testToolTextValues,
     ),
-    decisions: (findDeclaration, overrides) =>
+    decisions: (findDeclaration) =>
       makeDecisionPoint({
         findDeclaration,
         readInputs: () => Promise.resolve({ rules, places, tools: snapshotTools }),
         readTaskDestinations: (hash) => Promise.resolve(taskDestinations.get(hash) ?? []),
-        readConsent: overrides?.readConsent ?? (() => Promise.resolve(null)),
       }),
   });
 

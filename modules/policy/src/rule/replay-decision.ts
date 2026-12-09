@@ -20,9 +20,9 @@ export interface ReplayRecord {
   readonly at: number;
 }
 
-// Runs every stage again from the record. The checker is a model, so the code check and the
-// checker's answer come from the record. A record from before the full decision point holds no
-// inputs, and has no replay.
+// Runs every stage again from the record. A record from before the consent checker went holds that
+// checker's answer, which no stage can reproduce, so it replays as the outcome it recorded. A
+// record from before the full decision point holds no inputs, and has no replay.
 export function replayDecision(
   options: ReplayOptions,
   record: ReplayRecord,
@@ -34,12 +34,11 @@ export function replayDecision(
     return Promise.resolve(null);
   }
 
-  const recorded = record.decision.consentCheck ?? null;
+  if (record.decision.consentCheck !== undefined) {
+    return Promise.resolve(buildRecordedDecision(record));
+  }
 
-  const decide = makeDecisionPoint({
-    ...options,
-    readConsent: () => Promise.resolve(recorded),
-  });
+  const decide = makeDecisionPoint(options);
 
   return decide({
     tool: record.tool,
@@ -59,6 +58,44 @@ export function replayDecision(
     onBehalfOf: inputs.onBehalfOf,
     snapshot: record.snapshot,
   });
+}
+
+const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+const askCauses = [
+  'outside_steering',
+  'always_ask',
+  'ask_rule',
+  'no_rule',
+  'condition_error',
+] as const;
+
+// The decision a record stored, with the destinations the call named.
+function buildRecordedDecision(record: ReplayRecord): PolicyDecision | null {
+  const stage = stages.find((candidate) => candidate === record.decision.stage);
+  const cause = askCauses.find((candidate) => candidate === record.decision.cause);
+
+  if (stage === undefined) {
+    return null;
+  }
+
+  return {
+    decision: {
+      outcome: record.decision.outcome,
+      stage,
+      rule:
+        record.decision.rule === null
+          ? null
+          : { ...record.decision.rule, others: record.decision.ruleOthers ?? [] },
+      ...(cause === undefined ? {} : { cause }),
+      destinations: record.destinations.map((destination) => ({
+        value: destination.value,
+        permission: null,
+      })),
+      snapshot: record.snapshot,
+    },
+    sentence: null,
+  };
 }
 
 function isEffect(name: string): name is Effect {

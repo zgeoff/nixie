@@ -62,8 +62,6 @@ function setupTest() {
 
       const decide = makeServerDecisions({
         log,
-        linkMaxAgeMs: 1000,
-        readCheck: () => null,
         readOwnerAddress: (reference) => Promise.resolve(accounts.get(reference) ?? null),
       })(() => declaration);
 
@@ -71,8 +69,6 @@ function setupTest() {
 
       const decideLive = makeServerDecisions({
         log,
-        linkMaxAgeMs: 1000,
-        readCheck: () => null,
         readOwnerAddress: (reference) => readOwnerAddress(log, reference),
       })(() => declaration);
 
@@ -181,7 +177,6 @@ function setupTest() {
           return { rules: read.rules, places: [], tools: read.tools };
         },
         readTaskDestinations: () => Promise.resolve([]),
-        readConsent: () => Promise.resolve(null),
       });
 
       return {

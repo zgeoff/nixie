@@ -3,8 +3,8 @@ import { makeDecisionPoint } from '../rule/make-decision-point';
 import type { DecisionPoint, EffectDeclaration, RuleEntry } from '../types';
 import { readStarterRules } from './read-starter-rules';
 
-// The real decision point, with the starter rules in force and no owner message to give consent. A
-// test that sends calls through a decision point uses it where the owner's rules would be in force.
+// The real decision point, with the starter rules in force. A test that sends calls through a
+// decision point uses it where the owner's rules would be in force.
 export interface StarterOptions extends Partial<DecisionPointOptions> {
   // rules of the owner beside the starter rules
   readonly extraRules?: readonly RuleEntry[];
@@ -20,7 +20,6 @@ export function readStarterDecisionPoint(
     findDeclaration,
     readInputs: () => Promise.resolve({ rules, places: [], tools: new Map() }),
     readTaskDestinations: () => Promise.resolve([]),
-    readConsent: () => Promise.resolve(null),
     ...overrides,
   });
 }

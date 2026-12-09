@@ -206,6 +206,9 @@ export interface SpawnedNixieOptions {
   // skills that the boot files hold, which a task definition may list
   readonly skills?: BootFileExtras['skills'];
 
+  // the text of a rules file beside the starter rules
+  readonly extraRulesText?: string;
+
   // leaves the computer or the code tool's section out of the config, which turns the feature off
   readonly isComputerOff?: boolean;
   readonly isCodeOff?: boolean;
@@ -384,6 +387,7 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
     ...(options.backups === undefined ? {} : { isBackupOn: options.backups }),
     ...(options.taskDefinitions === undefined ? {} : { taskDefinitions: options.taskDefinitions }),
     ...(options.skills === undefined ? {} : { skills: options.skills }),
+    ...(options.extraRulesText === undefined ? {} : { extraRulesText: options.extraRulesText }),
     ...(options.isComputerOff === true ? { isComputerOff: true } : {}),
     ...(options.isCodeOff === true ? { isCodeOff: true } : {}),
     ...(options.isGoogleOff === true ? { isGoogleOff: true } : {}),

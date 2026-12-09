@@ -56,9 +56,7 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
     const declaration = findToolDeclaration(options.registry, policyTool);
 
     const decide = makeFaultSafeDecisionPoint(
-      options.decisions((name) => findToolDeclaration(options.registry, name), {
-        readConsent: () => Promise.resolve(stored.consentCheck),
-      }),
+      options.decisions((name) => findToolDeclaration(options.registry, name)),
     );
 
     const policy = await decide({
@@ -133,9 +131,7 @@ async function decideRunnerAction(
   const destinations = collectRunnerDestinations(declaration, input);
 
   const decide = makeFaultSafeDecisionPoint(
-    options.decisions((name) => (name === tool ? declaration : null), {
-      readConsent: () => Promise.resolve(null),
-    }),
+    options.decisions((name) => (name === tool ? declaration : null)),
   );
 
   // A snapshot's declaration of the same name, such as the tool that only queues this action, wins

@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { buildPolicyCall } from '../test-utils/build-policy-call';
 import { buildRuleEntry } from '../test-utils/build-rule-entry';
 import {
   buildTestDecisionPoint,
   buildTestDeclaration,
-  buildTypedMessage,
 } from '../test-utils/build-test-decision-point';
 import { replayDecision } from './replay-decision';
 import { toStoredDecision } from './to-stored-decision';
@@ -17,14 +17,7 @@ test.each([
   ['5', {}, { destinations: [{ value: 'sam@example.org', replyTarget: false }] }],
   ['6', { rules: [buildRuleEntry('ask-sends', { outcome: 'ask', effects: ['send'] })] }, {}],
   ['7', { rules: [buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'] })] }, {}],
-  [
-    '8',
-    {
-      declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
-      messages: [buildTypedMessage(7, 'Tidy my notes', 1_794_550_000_000)],
-    },
-    { turnMessageSequence: 7 },
-  ],
+  ['8', { declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }) }, {}],
   ['9', { declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }) }, {}],
 ] as const)(
   'it replays the decision of stage %s from its record to the same decision',
@@ -47,29 +40,53 @@ test.each([
   },
 );
 
-test('it takes the consent answer from the record, never from a new checker call', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
-    messages: [buildTypedMessage(7, 'Tidy my notes', 1_794_550_000_000)],
-  });
+test.each([
+  { title: 'an allow at stage 8', outcome: 'allow', stage: 8, cause: undefined },
+  { title: 'an ask at stage 9', outcome: 'ask', stage: 9, cause: 'no_rule' },
+] as const)(
+  'it replays a record from before the consent checker went, $title, as the outcome it recorded',
+  async (row) => {
+    const ctx = buildTestDecisionPoint({
+      declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
+    });
 
-  const policyCall = buildPolicyCall({ turnMessageSequence: 7 });
+    const policyCall = buildPolicyCall({ turnMessageSequence: 7 });
 
-  const original = await ctx.decide(policyCall);
+    const answered = await ctx.decide(policyCall);
 
-  const asked = ctx.asked.length;
+    const stored = toStoredDecision(answered.decision, policyCall);
 
-  await replayDecision(ctx.replay, {
-    tool: policyCall.tool,
-    input: {},
-    destinations: [],
-    decision: toStoredDecision(original.decision, policyCall),
-    snapshot: policyCall.snapshot,
-    at: policyCall.at,
-  });
+    invariant(stored.inputs, 'a stored decision holds its inputs');
 
-  expect(ctx.asked).toHaveLength(asked);
-});
+    const replayed = await replayDecision(ctx.replay, {
+      tool: policyCall.tool,
+      input: {},
+      destinations: [],
+      decision: {
+        inputs: stored.inputs,
+        rule: null,
+        outcome: row.outcome,
+        stage: row.stage,
+        ...(row.cause === undefined ? {} : { cause: row.cause }),
+        consentCheck: { messageSequences: [7], codeCheck: 'pass', checker: 'yes' },
+      },
+      snapshot: policyCall.snapshot,
+      at: policyCall.at,
+    });
+
+    expect(replayed).toStrictEqual({
+      decision: {
+        outcome: row.outcome,
+        stage: row.stage,
+        rule: null,
+        ...(row.cause === undefined ? {} : { cause: row.cause }),
+        destinations: [],
+        snapshot: policyCall.snapshot,
+      },
+      sentence: null,
+    });
+  },
+);
 
 test('it has no replay for a record from before the full decision point', async () => {
   const ctx = buildTestDecisionPoint();

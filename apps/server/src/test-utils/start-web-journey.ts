@@ -36,6 +36,9 @@ export interface WebJourneyOptions {
   // leaves the voice section out of nixie's config
   readonly isVoiceOff?: boolean;
 
+  // the text of a rules file beside the starter rules
+  readonly extraRulesText?: string;
+
   // a script that every page runs first, such as a microphone stand-in
   readonly headScript?: string;
 
@@ -73,6 +76,7 @@ export async function startWebJourney(options: WebJourneyOptions = {}): Promise<
     ...(options.isDevicesOff === true ? { isDevicesOff: true } : {}),
     ...(options.isMcpOff === true ? { isMcpOff: true } : {}),
     ...(options.isVoiceOff === true ? { isVoiceOff: true } : {}),
+    ...(options.extraRulesText === undefined ? {} : { extraRulesText: options.extraRulesText }),
   };
 
   const nixie = await startSpawnedNixie(nixieOptions);

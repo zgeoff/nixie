@@ -1,4 +1,4 @@
-import type { ConsentCheck, DecisionInputs, JSONObject, Log } from '@heynixie/log/records';
+import type { DecisionInputs, JSONObject, Log } from '@heynixie/log/records';
 import { JSON_OBJECT_SCHEMA, readRecords } from '@heynixie/log/records';
 import type { CallDestination } from '@heynixie/policy/rules';
 import { toolCalledCodec } from '@heynixie/tools/records';
@@ -15,9 +15,6 @@ export interface StoredCall {
   readonly input: JSONObject;
   readonly destinations: readonly CallDestination[];
   readonly inputs: DecisionInputs;
-
-  // the consent answer the call recorded, because the consent checker is a model
-  readonly consentCheck: ConsentCheck | null;
 
   // what the lift that allowed the call charged, which stood in for the call's amount argument
   readonly liftAmountMicros: number | null;
@@ -56,7 +53,6 @@ export async function readStoredCall(log: Log, sequence: number): Promise<Stored
     input: erasable.input,
     destinations: erasable.destinations,
     inputs,
-    consentCheck: record.decision?.consentCheck ?? null,
     liftAmountMicros: record.decision?.lift?.amountMicros ?? null,
   };
 }

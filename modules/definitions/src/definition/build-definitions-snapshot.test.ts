@@ -23,7 +23,7 @@ test('it builds the canonical form and its hashes', () => {
 
   expect(snapshot).toMatchInlineSnapshot(`
     {
-      "form": "{"conversation":{"skills":["tide-tables"]},"persona":"0cb77da5ed72ee52da2815cace63e7221ed3f3a3ca6bb1f8775f9e3f1b065575","policy":{"consent":{},"places":[],"rules":[{"effects":["read","fetch","note"],"id":"allow-reads","outcome":"allow"}],"tools":[{"destinations":[],"effects":["fetch"],"name":"web.fetch"}]},"skills":[{"name":"pdf-forms","origin":"vendored","skillHash":"b2"},{"name":"tide-tables","origin":"definitions","skillHash":"a1"}],"tasks":[{"hash":"e1","id":"book-dentist","origin":"definitions"},{"hash":"f2","id":"water-plants","origin":"definitions"}]}",
+      "form": "{"conversation":{"skills":["tide-tables"]},"persona":"0cb77da5ed72ee52da2815cace63e7221ed3f3a3ca6bb1f8775f9e3f1b065575","policy":{"places":[],"rules":[{"effects":["read","fetch","note"],"id":"allow-reads","outcome":"allow"}],"tools":[{"destinations":[],"effects":["fetch"],"name":"web.fetch"}]},"skills":[{"name":"pdf-forms","origin":"vendored","skillHash":"b2"},{"name":"tide-tables","origin":"definitions","skillHash":"a1"}],"tasks":[{"hash":"e1","id":"book-dentist","origin":"definitions"},{"hash":"f2","id":"water-plants","origin":"definitions"}]}",
       "persona": 
     "# Persona
 
@@ -31,10 +31,10 @@ test('it builds the canonical form and its hashes', () => {
     "
     ,
       "personaVersion": "0cb77da5ed72ee52da2815cace63e7221ed3f3a3ca6bb1f8775f9e3f1b065575",
-      "policyHash": "c0611eb243ad03f76de89519b35596c58871e1708faa6678f0b4657455e224b3",
+      "policyHash": "30cbac87149ed0f60324cf6dffd633b9861d5939e67beb995d4da6f492cf3dec",
       "prompts": {},
       "sections": {},
-      "snapshotHash": "cebe99aaa846698f599d7943578ee8ad1f51ca2264c509715bd3f7b6cf3e47d6",
+      "snapshotHash": "d3f0ac19d835e2b84b87e4311ed8c38b8f54a538c114a620db5a40ed1bae4fc9",
       "tasks": [
         {
           "hash": "e1",
@@ -77,7 +77,7 @@ test('it hashes the canonical form for the snapshot and the persona text for its
   const personaHash = createHash('sha256').update('# Persona\n').digest('hex');
 
   const policyHash = createHash('sha256')
-    .update('{"consent":{},"places":[],"rules":[],"tools":[]}')
+    .update('{"places":[],"rules":[],"tools":[]}')
     .digest('hex');
 
   const formHash = createHash('sha256').update(snapshot.form).digest('hex');

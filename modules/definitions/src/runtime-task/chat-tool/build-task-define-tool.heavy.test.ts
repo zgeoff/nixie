@@ -83,7 +83,6 @@ async function setupTest() {
             tools: new Map(),
           }),
         readTaskDestinations: () => Promise.resolve([]),
-        readConsent: () => Promise.resolve(null),
       });
 
       const call: PolicyCall = {

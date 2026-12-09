@@ -1774,7 +1774,7 @@
           "properties": {
             "link_max_age": {
               "default": 24,
-              "description": "Hours from when you typed a message. A message that a task passes on carries your consent for this long.",
+              "description": "Hours from when you typed a message. A message that a task passes on counts as typed by you for this long, when memory checks a quote against your words.",
               "type": "number",
               "exclusiveMinimum": 0
             }

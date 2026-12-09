@@ -54,10 +54,10 @@ hold its lease when it records an attempt's start or result. If the worker loses
 the call, the attempt stays open for recovery.
 
 When nixie can replay a call, use the queued arguments, including any saved edits, to recheck
-current policy. Reuse the stored context, destinations and consent answer so the consent checker
-does not judge the same message again on retry. For a runner action, use its declared effects and
-treat the task as the caller. If an action came from outside the runner and has no stored call to
-recheck, let it pass the attempt check. Require readable queued arguments before sending.
+current policy. Reuse the stored context and destinations. For a runner action, use its declared
+effects and treat the task as the caller. If an action came from outside the runner and has no
+stored call to recheck, let it pass the attempt check. Require readable queued arguments before
+sending.
 
 Block the attempt if policy denies the call, even if the user approved the action. If the check
 returns an ordinary ask, you can reuse the approval. If the check returns an always-ask verdict and
