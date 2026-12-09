@@ -3,6 +3,7 @@ import type { ScriptedModelRequest, ScriptedReply } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildReminderReplies } from './build-reminder-replies';
+import { buildTaskSkillReplies } from './build-task-skill-replies';
 import type { controlRoutes } from './control-routes';
 
 type ScriptedBody = NonNullable<ScriptedModelRequest['body']>;
@@ -217,7 +218,8 @@ export function buildScriptedReplies(
     ];
   }
 
-  const { reply: taskReply, memory: taskMemory, skillReads, ...task } = reply.task;
+  const { reply: taskReply, memory: taskMemory, skillReads, skillReport, ...task } = reply.task;
+  const forTask = { when: (body: ScriptedBody) => !isConversationTurn(body) };
 
   // A task writes memory only when its start grants the read and the tool
   const taskStart =
@@ -232,7 +234,7 @@ export function buildScriptedReplies(
               name: 'mcp__nixie__memory_remember',
               input: { text: taskMemory, gist: 'a scripted note', topic: 'verify' },
             },
-            when: (body: ScriptedBody) => !isConversationTurn(body),
+            ...forTask,
           },
         ];
 
@@ -260,11 +262,9 @@ export function buildScriptedReplies(
     { text: reply.text, ...forCost, ...forConversation },
     ...handoverAnswer,
     ...taskProposal,
-    ...[...(task.skills ?? []), ...(skillReads ?? [])].map((name) => ({
-      toolUse: { name: 'mcp__nixie__skill_read', input: { name } },
-      when: (body: ScriptedBody) => !isConversationTurn(body),
-    })),
-    { text: taskReply, when: (body: ScriptedBody) => !isConversationTurn(body) },
+    ...buildTaskSkillReplies({ skills: task.skills, skillReads, skillReport }, forTask),
+    { text: taskReply, ...forTask },
+    ...(skillReport === undefined ? [] : [{ text: skillReport.answer, ...forConversation }]),
   ];
 }
 

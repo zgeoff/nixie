@@ -28,6 +28,10 @@ const startedTaskSchema = z.strictObject({
 
   // more skills the task reads in its first turn, after the ones its start names
   skillReads: skillNamesSchema.optional(),
+
+  // after its skill reads, the task reports the text its read of the start's first skill
+  // returned, and the conversation's turn that the report wakes answers with `answer`
+  skillReport: z.strictObject({ answer: z.string().min(1) }).optional(),
 });
 
 const codingTaskSchema = z.strictObject({
