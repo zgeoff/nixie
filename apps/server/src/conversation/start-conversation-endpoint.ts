@@ -64,7 +64,7 @@ import { buildPlacesProposeTool } from '../place/build-places-propose-tool';
 import { buildMandateTool } from '../rule/build-mandate-tool';
 import { buildRulesListTool } from '../rule/build-rules-list-tool';
 import { makeReadZone } from '../server/make-read-zone';
-import { readRunSkillList } from '../skill/read-run-skill-list';
+import { readStarterSkills } from '../skill/read-starter-skills';
 import { buildTaskStartBounds } from '../task/build-task-start-bounds';
 import type { ServerParts } from '../types';
 import { buildTaskMessaging } from '../utils/build-task-messaging';
@@ -225,7 +225,7 @@ export async function startConversationEndpoint(
     buildTaskMessageTool(options.context, messaging),
     buildTaskStartTool(options.context, messaging, bounds, {
       relatedMemory,
-      readStarterSkills: (run) => readRunSkillList(run, tools.readInForce()),
+      readStarterSkills: (run) => readStarterSkills(options.context.log, tools.readInForce(), run),
     }),
     buildTaskCloseTool(options.context, messaging),
   ];

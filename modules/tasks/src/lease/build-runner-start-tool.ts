@@ -27,7 +27,7 @@ import type { RunnerStartSpec, StartMessaging, StartToolContext } from './types'
 interface StartPlanner {
   readonly runner: StartableRunner;
   readonly bounds: TaskStartBounds;
-  readonly readStarterSkills: (run: ToolRun) => readonly string[];
+  readonly readStarterSkills: (run: ToolRun) => Promise<readonly string[]>;
 }
 
 // The tool that starts one runner's task, such as `coding.start`. It takes the runner's own input
@@ -45,7 +45,7 @@ export function buildRunnerStartTool(
   const planner: StartPlanner = {
     runner,
     bounds,
-    readStarterSkills: spec.readStarterSkills ?? ((run) => run.skills ?? []),
+    readStarterSkills: spec.readStarterSkills ?? ((run) => Promise.resolve(run.skills ?? [])),
   };
 
   return defineTool({
@@ -158,13 +158,14 @@ async function planStart(
   tool: ToolResolveContext,
 ): Promise<PlannedStart> {
   const access = await readStarterAccess(context, tool.run.thread);
+  const skills = await start.readStarterSkills(tool.run);
 
   const plan = await start.runner.start.plan(
     input,
     {
       tools: tool.run.tools,
       ...access,
-      skills: start.readStarterSkills(tool.run),
+      skills,
       ...(tool.run.connectionPins === undefined ? {} : { connectionPins: tool.run.connectionPins }),
     },
     start.bounds,

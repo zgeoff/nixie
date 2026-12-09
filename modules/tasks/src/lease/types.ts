@@ -18,7 +18,7 @@ export interface RunnerStartSpec {
   // what the tool looks up in memory after it applies, for a starter that reads memory
   readonly relatedMemory?: RelatedMemoryLookup | undefined;
 
-  // the skills the starting run's tools may use; without it, a starter holds the run's own list,
+  // the skills the starting run can read; without it, a starter holds the run's own list,
   // which the conversation's run lacks
-  readonly readStarterSkills?: ((run: ToolRun) => readonly string[]) | undefined;
+  readonly readStarterSkills?: ((run: ToolRun) => Promise<readonly string[]>) | undefined;
 }
