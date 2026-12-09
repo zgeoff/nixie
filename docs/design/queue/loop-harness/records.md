@@ -92,7 +92,7 @@ interface AnswerMessage {
 }
 
 interface ToolDeclaration {
-  name: string;
+  name: string; // the name the model reads, as in the guest's tool search rules
   description: string;
   inputSchema: JSONObject;
   isDeferred?: true; // the model reads its definition only after a search loads it
@@ -117,7 +117,9 @@ interface TranscriptOpened {
     summary: number | null; // the sequence of the summary record it opens with
     cacheKey: string; // a random UUID that the host makes for this transcript
     systemHash: string; // SHA-256 of system
-    toolsHash: string; // SHA-256 of the tool list, serialized as serializeInput does
+    // SHA-256 of the tool list with no tool's isDeferred, serialized as serializeInput does. A
+    // compaction that loads a tool therefore keeps the hash.
+    toolsHash: string;
   };
   erasable: { system: string; tools: ToolDeclaration[]; messages: InputMessage[] };
   // attachments: the bytes of each image in messages, in the order of the image blocks
@@ -309,8 +311,9 @@ Strings the guest sends:
   and its input, and the detail of a failure, sit in erasable fields only.
 - On this harness `tool_called` holds null for `toolUseID`, and the call key links the call to its
   message.
-- The `tool` of a `tool_called` is the host's own name for the tool, from the transcript's tool
-  list. When a call names no tool in that list, `tool_called` holds `unknown` for `tool`.
+- The `tool` of a `tool_called` is the host's own name for the tool. The host finds it from the
+  call's name, which must be in the transcript's tool list, as [tool search](guest.md#constraints)
+  says. When a call names no tool in that list, `tool_called` holds `unknown` for `tool`.
 - The host checks each enum and each number of a frame against its schema before it stores one.
 
 Forgetting and expiry:
@@ -318,13 +321,14 @@ Forgetting and expiry:
 - The 4 transcript kinds with erasable fields join the `unforgettable` list of
   `recordErasableDescriptor` in the API module, so no forget names one of them. They stay out of
   `expirableKinds`, the expiry sweep's list.
-- A transcript record loses its key in 3 places only. Each calls one function, which removes the key
+- A transcript record loses its key in 4 places only. Each calls one function, which removes the key
   of every transcript record on a thread before a given sequence:
 
   | Where                                                                                        | Which records                                         |
   | -------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
   | a step, after it writes an opening record and before it sends a request                      | those before the opening                              |
   | the session cleanup of a forget, where it sends the purge frame today                        | all on each thread it visits                          |
+  | the transcript invalidation of a forget, on each thread that the session cleanup left        | those before the invalidation that it writes          |
   | the removal of an ended task's keys, in the sandbox runner's sweep and at the server's start | those before the invalidation that the removal writes |
 
 - The function deletes the keys in chunks with one checkpoint. The log's `removeRecordKey` costs a
@@ -341,12 +345,17 @@ Forgetting and expiry:
   new transcript. A live transcript therefore never holds a record without its key.
 - A thread's first step after the expiry age opens a new transcript, so no request sends the copy of
   a result that the sweep took.
-- Every forget invalidates every live transcript. `cleanErasure` in the log's erasure tree runs the
-  session cleanup for each forget, whatever its session cause holds, a cause with no wake and the
-  cause `sessions: 'none'` included. The cleanup then visits the conversation and every open task
-  whose thread still holds a transcript key, which `probeTranscriptKeys` reads. A tool can copy a
-  record's text into a transcript on a thread that the record never woke, and nixie keeps no list of
-  which thread read which record.
+- Every forget invalidates every live transcript. A tool can copy a record's text into a transcript
+  on a thread that the record never woke, and nixie keeps no list of which thread read which record.
+- The session cleanup runs for the same causes as today, and it alone removes a thread's summaries
+  and web fetch links. `cleanErasure` in the log's erasure tree then calls a second effect,
+  `invalidateTranscripts`, for every forget, the cause `sessions: 'none'` and a cause with no wake
+  included.
+- `invalidateTranscripts` visits the conversation and every open task whose thread still holds a
+  transcript key, which `probeTranscriptKeys` reads. On each it waits for the step in flight, as the
+  session cleanup does. It then writes `model.session_invalidated` with `scope: 'transcript'` and no
+  cause field, and removes the keys of the transcript records before that record. It removes nothing
+  else, and a second call finds no key and writes nothing.
 
 What the client shows:
 
@@ -354,6 +363,10 @@ What the client shows:
   opening's reason is `forget`. That record holds the kind `rebuild` and the reason `forget`, which
   the API's `toRebuild` turns into the client's notice. An opening for any other reason writes no
   `model.session_opened`.
+- The client marks a summary as erased when a `model.session_invalidated` record is newer than the
+  opening before that summary. It counts a `model.transcript_opened` record as an opening there, as
+  it counts `model.session_opened`, and it skips an invalidation with `scope: 'transcript'`, which
+  removes no summary.
 - The client's notice of a failed compaction reads `model.compaction_failed`, which
   [steps](steps.md#constraints) writes.
 - The log view leaves the 5 transcript kinds out unless its one switch for them is on. The switch is

@@ -100,9 +100,12 @@ Records inside a step:
 - The transaction that stores a `model.message` with text writes its `model.reply` too, with
   `isKept: true` in its payload, to mark that the reply stands whatever becomes of its step. A
   compaction's message is the one exception: it writes no reply.
+- The server writes no void for a reply with `isKept`. A step on this harness never runs
+  `voidLostReplies`, and `writeReplyVoids` drops the sequence of a reply whose payload holds
+  `isKept`, so a history built from the thread keeps the reply after a crash.
 - A reply in the published contract gains the optional `isKept: true`, which the API sets from that
-  payload, in step lists whole or paged. The client marks no reply with `isKept` as voided, whatever
-  became of its step.
+  payload in a live record and in step lists whole or paged. The client marks no reply with `isKept`
+  as voided, whatever became of its step.
 - A message whose `stop` is `output_cap` or `refusal` holds no call, because the adapter drops a
   call from such an answer. The message ends the turn as an `end` message does, and its reply shows
   what the model wrote.

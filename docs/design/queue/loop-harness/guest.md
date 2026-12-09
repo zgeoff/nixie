@@ -105,7 +105,7 @@ interface LoopGuest {
 ```ts
 // tools module. The one tool that finds a deferred tool. Its name is the builder's to propose.
 const found = await searchTools({ query: 'send an email', limit: 5 }, run);
-// → { tools: ['mail.send', 'gmail.send'] }, each a deferred tool of the transcript's tool list
+// → { tools: ['mcp__nixie__mail_send'] }, each a deferred tool of the transcript's tool list
 // The result message holds those names as its text and as its `loads`, as in records.
 ```
 
@@ -125,6 +125,7 @@ models:
       images: { count: 100, bytes: 25165824 } # the most one request carries
       cache_ttl: 5m # or 1h, as the Agent SDK profile has it. 5m is `short` in the frame.
       plan_login: false # true when the credential is a plan login
+      tool_search: true # false for a model that cannot load a tool inside a conversation
 ```
 
 ```ts
@@ -212,6 +213,12 @@ Tool search:
 - The tool list at the front of a request is the opening record's, and it never changes inside a
   transcript. It holds every tool the task run may call. A tool with `isDeferred` is one the model
   cannot call yet and whose definition it has not read.
+- Every tool name that a model reads or writes is the name that `toSDKToolName` in the tools module
+  gives, such as `mcp__nixie__mail_send`, because a model API refuses a name with a dot. That name
+  is in the opening record's `tools`, in the block of deferred names, in each `loads` and in each
+  call of an answer. The host finds its own name for a call with `findHeldToolName`.
+- A test of the tool registry refuses 2 tools that `toSDKToolName` gives one name, and a name past
+  64 characters.
 - The opening's first message ends with one labelled block that lists the name of each deferred
   tool, and no description. The prompt's tool group lines stay as they are today.
 - The search is a tool of nixie's own that is never deferred. It matches the query against each
@@ -226,17 +233,26 @@ Tool search:
   transcript had loaded, so the model searches for no tool twice.
 - Each adapter turns the tool list and each `loads` into what its API takes:
 
-  | API                  | The tool list                                                               | A result with `loads`                                                           |
-  | -------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-  | `anthropic-messages` | every tool, each deferred one with `defer_loading: true`                    | the search's `tool_result`, with one `tool_reference` block for each tool found |
-  | `openai-responses`   | every tool, each deferred one with `defer_loading: true`, and `tool_search` | a `tool_search_output` item that holds each found tool's definition             |
+  | API                  | The tool list                                            | A result with `loads`                                                                                                          |
+  | -------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+  | `anthropic-messages` | every tool, each deferred one with `defer_loading: true` | the search's `tool_result`, whose content is one `tool_reference` block for each tool found                                    |
+  | `openai-responses`   | every tool that is not deferred                          | the search's result, then a completed `tool_search_call` and `tool_search_output` pair that holds each found tool's definition |
 
+- The search is a plain tool call on both APIs. No adapter declares an API's own search tool, so no
+  answer holds a search call that the provider package cannot read.
+- The provider package sends neither Messages API shape. Each `anthropic-messages` adapter sets both
+  in the package's `onPayload` hook, which gives the adapter the request body before the package
+  sends it. The adapter sets `defer_loading` on each deferred tool, and puts the `tool_reference`
+  blocks in place of the content of each result with `loads`. On a plan login it writes each name as
+  the package sent that tool's name.
+- Each `openai-responses` adapter defines its model with the package's `supportsToolSearch`, and
+  gives the package a system message with `toolsAdded` after each result with `loads`. The package
+  writes the pair from that message, with a call ID that it hashes from the tool names.
 - Both APIs put a loaded definition after the cached prefix and before the next message, so a load
   costs no cache miss. The Messages API refuses a list in which every tool is deferred, and a
   deferred tool that holds a cache breakpoint.
-- On `openai-responses` the search is the API's own `tool_search` tool with `execution: client`, so
-  the model's search arrives as a `tool_search_call` item. The adapter gives it to the host as a
-  call of nixie's search tool, and the host never learns which API asked.
+- A profile with `tool_search: false` defers no tool. Its opening record holds no `isDeferred`, no
+  block of deferred names and no search tool.
 
 The model gateway:
 
@@ -267,8 +283,10 @@ Selecting the harness:
 - The provider package is `@earendil-works/pi-ai`, pinned at 1.8.0 in the workspace catalog, the
   version both spikes ran. The `zgeoff/import-zones` lint rule gains a zone that refuses the package
   outside `guests/loop`.
-- The package brings 11 dependencies, and the guest uses 2 of them: the Anthropic SDK and the OpenAI
-  SDK. The rest, such as 2 cloud SDKs and a telemetry package, sit unused in the guest's image.
+- The package brings 11 dependencies. A request of the guest runs 4 of them: the Anthropic SDK, the
+  OpenAI SDK, and the package's own schema and telemetry packages. The guest gives the telemetry
+  package no exporter, so it sends nothing. The rest, such as 2 cloud SDKs, sit unused in the
+  guest's image.
 - At the swap, the profile schema refuses the `harness` key with an error that says to delete it.
 
 The `checker` role:
@@ -324,17 +342,32 @@ The `checker` role:
   waits.
 - **The search is nixie's own, and each API loads the tools it finds.** The docs of both APIs give
   the shapes in the table: a `tool_reference` block in a custom tool's result on the Messages API,
-  and a client-executed `tool_search` on the Responses API, from `gpt-5.4` on. Each API's hosted
-  search was the other option. It ranks by its own rule on each API, so the 2 would differ, and the
-  search hints that nixie's tool groups hold today would go unused.
-- **Assumes the provider package can send those 2 shapes.** Version 1.8.0 has its own way to add a
-  tool mid-conversation: a system message with `toolsAdded`. On the Messages API it sends that as a
-  `tool_addition` block under a beta header, and only for a model whose entry allows it. Otherwise
-  it sends the grown tool list at the front, which misses the cache on every load. On the Responses
-  API it sends a `tool_search_output` item. Before building part 5, the builder sends one search
-  that loads a tool on each API and on each plan login, and reads the cached tokens of the next
-  request. When the package cannot keep the cache on an API, the builder stops and reports it: the
-  fix is a newer version of the package or an adapter that writes that API's tool blocks itself.
+  and a `tool_search_output` item on the Responses API, from `gpt-5.4` on. Each API's hosted search
+  was the other option. It ranks by its own rule on each API, so the 2 would differ, and the search
+  hints that nixie's tool groups hold today would go unused. Declaring the Responses API's own
+  client-executed `tool_search` tool was a third. The package's stream reader drops a
+  `tool_search_call` item, so the adapter would have to read the stream itself.
+- **The Messages API adapter writes the 2 tool shapes itself, in the package's payload hook.**
+  Version 1.8.0 adds a tool inside a conversation its own way, from a system message with
+  `toolsAdded`. On the Messages API it sends a `tool_addition` block under a beta header, and only
+  for a model whose entry allows it. Otherwise it sends the grown tool list at the front, which
+  misses the cache on every load. Using that was the other option, and it ties tool search to a beta
+  and to the package's table of models. On the Responses API the package's own way is the documented
+  pair, so the adapter uses it.
+- **Assumes each API takes these shapes from the package and keeps the cache.** No spike sent one.
+  Before building part 5, the builder sends one search that loads a tool on each API and on each
+  plan login. The builder then sends the next request from a new guest process and reads its cached
+  tokens, and builds the stored input again to check that both requests hold equal bytes. When an
+  API refuses a shape or misses the cache, the builder stops and reports it.
+- **The model reads each tool by the name it reads on the Agent SDK guest today.** The prompts and
+  skills that name a tool then stay true, and the tools module holds both directions of the mapping.
+  A shorter name with no `mcp__nixie__` prefix was the other option, and it is a second mapping to
+  keep in step with the first until the swap.
+- **A profile turns tool search off, and nixie keeps no table of models.** A profile's model is any
+  name, so nixie cannot tell which model loads a tool inside a conversation. Refusing such a profile
+  when the config loads was the other option, and it needs that table. A profile that leaves the
+  search on for a model without it fails its first request with `invalid_request`, which shows the
+  API's message.
 - **Assumes the ChatGPT plan route answers the plan adapter with those 3 changes.** The spike ran it
   against the gateway's plan route with the route key in the guest and no broker. The builder runs
   one turn through the broker. When the gateway refuses, its message names the rule, and the builder
