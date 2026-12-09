@@ -36,9 +36,10 @@ flowchart LR
 - The **host** is nixie's server process. The **guest** is the program that runs in a sandbox.
 - A **request** is one call of the model API.
 - A **round** is the tool calls of one assistant message, each with its result.
-- A **step** is a task step, as [tasks](../../../architecture/core/tasks.md#steps) describes. On
-  this harness a step sends at most one request that a model answers, and finishes that answer's
-  round. A step that starts after a kill sometimes only finishes an open round and sends nothing.
+- A **step** is a task step, as [tasks](../../../architecture/core/tasks.md#claims-and-leases)
+  describes. On this harness a step sends at most one request that a model answers, and finishes
+  that answer's round. A step that starts after a kill sometimes only finishes an open round and
+  sends nothing.
 - A **turn** is the steps from the first unread inbox record to the step that writes
   `model.turn_ended`. That step holds an assistant message that calls no tool, a tool result that
   ends the turn, the request limit, or a stop of the task.
