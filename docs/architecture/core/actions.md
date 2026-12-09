@@ -41,11 +41,12 @@ approval to its action in the transaction that records the user's answer, so a r
 leaves the same action in place. Queue runner actions in the runner's write transaction.
 
 For allowed calls and runner actions, match repeats by task and action hash. Keep matches from the
-same step eligible after settlement or cancellation. A step on the loop harness counts every step of
-its turn as the same step. Across steps, reuse an uncancelled match while the action is pending or
-its outcome is unknown. A later step can repeat a settled action on purpose. The hash of a tool call
-covers its destinations as well as its tool and arguments. Keep recognizing older hashes that omit
-destinations so work queued before that change can still resume.
+same step eligible after settlement or cancellation. When a call names the steps of its turn, as a
+step on the loop harness does, keep a match from any of those steps eligible in the same way. Across
+steps, reuse an uncancelled match while the action is pending or its outcome is unknown. A later
+step can repeat a settled action on purpose. The hash of a tool call covers its destinations as well
+as its tool and arguments. Keep recognizing older hashes that omit destinations so work queued
+before that change can still resume.
 
 ## Attempts
 

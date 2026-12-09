@@ -123,8 +123,9 @@ Where a step meets the records and results that exist:
   function does around it stays: the inbox records a reply already answered, the wait notices
   already told, an approved call that keeps the task ready, and the cut of a task's turn.
 - The step returns the `StepResult` that `buildStepResult` returns today. Its `next` is `continue`
-  while the turn goes on, and `wait` when `pickTurnEnd` gives an end. Its `acknowledged` names the
-  inbox sequences that the step's input records name, and its `sessionBoundary` is null.
+  while the turn goes on, and after an interrupt of a task that is not the conversation. Its `next`
+  is `wait` for every other end that `pickTurnEnd` gives. Its `acknowledged` names the inbox
+  sequences that the step's input records name, and its `sessionBoundary` is null.
 - The commit's own check, `pickNextState`, makes the task `ready` after a `wait` when unread input
   waits. A message that arrives during a turn's last round therefore starts the next turn.
 - `pickStepState` reads no further back than the last step commit, so it never ends a turn. A step
@@ -165,7 +166,8 @@ Before a request, a step does these in order:
 8. It builds the input, stores `model.request_started` and sends the request frame.
 
 The step applies the request limits before every `model.request_started` it stores: a turn's, a
-compaction's, and the replacement of an aborted request. A request over the limit is never sent.
+compaction's, and the request that follows one the step ended as `interrupted`. A request over the
+limit is never sent.
 
 The inbox:
 
@@ -214,6 +216,9 @@ After a kill of the guest or the host:
   | an open proposal holds the intent's action hash                 | the ask that names the proposal, as a repeated ask gets today                                         |
   | neither, or the intent holds no action hash                     | an error: "This call was interrupted, and nixie does not know whether it ran. Check before you call." |
 
+- `settleOpenCall` settles the call and never the action. An action whose attempt a kill cut keeps
+  the recovery that [actions](../../../architecture/core/actions.md#restart-sweep) describes, and
+  the call's result holds the status that recovery gave the action.
 - The host renders the "outcome unknown" result as it renders every message it writes: in a labelled
   block with an ID from `mintBlockID`, stored once in the record. A request that ended as
   `interrupted` or `aborted` adds no notice, because no part of it reached the transcript.
@@ -225,7 +230,8 @@ Queued actions across a turn:
 - The step passes `turnStepKeys` with every call: the step key of each `task.step_committed` since
   the last `model.turn_ended`, and its own.
 - The action queue returns an earlier action with an equal action hash when that action came from
-  any step in `turnStepKeys`, where today it asks for the same step.
+  any step in `turnStepKeys`, as [actions](../../../architecture/core/actions.md#action-queue)
+  describes. A call that passes no `turnStepKeys` matches its own step only.
 
 The restart rule and the step-error limit:
 
@@ -370,13 +376,10 @@ Compaction and overflow:
 - **Assumes a step error can carry `task.failed_turn_spent` in its records.** `StepFailedError`
   holds records, and the step failure plan writes them with the `task.step_errored`. Before building
   the rule, the builder reads that path, and stops and reports when a step error drops its records.
-- **The action queue's duplicate check has to match every step of the turn.**
+- **The action queue's duplicate check matches every step of the turn.**
   [The spike](../../../../research/loop-harness-steps/results.md) kept a queued call to one action
-  with that check, and queued a second 2 steps later with the check of one step that
-  [actions](../../../architecture/core/actions.md#action-queue) describes, on a stand-in for the
-  queue. Before building `settleOpenCall`, the builder kills a step between a queued call's
-  `tool_called` and its `tool_result` on the real queue, and checks that one action exists after an
-  equal call 2 steps later. When a second action appears, the builder stops and reports it.
+  with that check, and queued a second 2 steps later with a check of one step, on a stand-in for the
+  queue. A test on the real queue keeps one action for an equal call 2 steps later.
 - **The kill points hold with the rounds walked by task steps.** The spike resumed at each of 11
   points, on a log table of its own and with no second holder. Before any role uses the harness, the
   builder runs the same points as crash tests on the real step, and one test with a stale holder.
@@ -387,9 +390,11 @@ Compaction and overflow:
 - **A step compacts once.** A turn request that overflows on a transcript the step has just summed
   up holds an inbox too large for the window, which a second summary would not shrink. Compacting
   again was the other option.
-- **A refused request fails a task at once.** The retry plan honours a wait for you on the
-  conversation only, so a task would run the same refusal to its step-error limit. A hold on the
-  task for you was the other option, and it needed a new task state.
+- **A refused request fails a task at once.** A step error with `isFinal` does that, as
+  [tasks](../../../architecture/core/tasks.md#step-endings) describes. Without the mark, a task
+  would run the same refusal to its step-error limit, because the retry plan honours a wait for you
+  on the conversation only. A hold on the task for you was the other option, and it needed a new
+  task state.
 
 ## Accepted risks
 
