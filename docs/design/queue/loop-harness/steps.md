@@ -242,7 +242,9 @@ The restart rule and the step-error limit:
 - The conversation needs a stop of its own, because no step error fails it. When the last 3 requests
   of the conversation's turn each ended as `interrupted`, or as `failed` with the error `guest`, the
   step sends no request and throws a step error with the reason `requests_unanswered` that waits for
-  you. The count starts again after that step error. The 3 is a default in the models config.
+  you. A request that is still open when the step starts counts as unanswered, because the step can
+  only end it as `interrupted`, and the step stores that end before it throws. The count starts
+  again after that step error. The 3 is a default in the models config.
 
 Request limits and spend:
 
