@@ -133,6 +133,22 @@ test('it stores a rule that names a vault group by its name with the short ID of
   });
 });
 
+test('it stores a vault group that only an except block names with the short ID of the group', async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.call({
+    title: 'Sign in to accounts outside the household',
+    rules: [
+      { outcome: 'allow', tools: ['account.sign_in'], except: [{ vaultGroups: ['household'] }] },
+    ],
+  });
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: { sentences: [expect.stringContaining('`k3m9q2x7wa`')] },
+  });
+});
+
 test('it refuses a vault group name that no group holds, and proposes nothing', async () => {
   const ctx = await setupTest();
 
