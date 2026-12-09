@@ -2,12 +2,59 @@ import { expect, test } from 'bun:test';
 import type { LoopHostFrame } from '@heynixie/wire/loop';
 import { buildScriptedLoopGuest } from './build-scripted-loop-guest';
 
-test('it starts the same guest each time a step starts one', async () => {
+test('it gives its first guest to the first start', async () => {
   const scripted = buildScriptedLoopGuest([]);
 
   const started = await scripted.startGuest();
 
   expect(started).toBe(scripted.guest);
+});
+
+test('it answers the next scripted reply from a fresh guest started after the first one stopped', async () => {
+  const scripted = buildScriptedLoopGuest([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'aborted', detail: 'aborted' },
+      when: 'on_release',
+    },
+    { kind: 'answer', answer: { type: 'failed', error: 'overloaded', detail: 'try later' } },
+  ]);
+
+  const request: LoopHostFrame = {
+    type: 'request',
+    request: 4810,
+    profile: {
+      harness: 'loop',
+      api: 'anthropic-messages',
+      model: 'claude-test-1',
+      baseURL: 'http://broker.test/anthropic',
+      effort: 'high',
+      cacheLifetime: 'short',
+      credential: { kind: 'api_key' },
+    },
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [],
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'How is bed 3?' }] }],
+    },
+  };
+
+  const first = await scripted.startGuest();
+
+  await first.send(request);
+  await first.stop();
+
+  const second = await scripted.startGuest();
+
+  await second.send({ ...request, request: 4811 });
+  await second.stop();
+
+  const frames = await Array.fromAsync(second.frames);
+
+  expect(frames).toStrictEqual([
+    { request: 4811, type: 'failed', error: 'overloaded', detail: 'try later' },
+  ]);
 });
 
 test('it records every frame the host sends, in order', async () => {

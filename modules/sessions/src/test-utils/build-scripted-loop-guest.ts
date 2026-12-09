@@ -1,9 +1,9 @@
 import type { LoopGuestFrame, LoopHostFrame, ModelAnswer } from '@heynixie/wire/loop';
 import type { LoopGuest, StartLoopGuest } from '../loop/types';
 
-// One reply for each request frame, in order. An answer goes out at once, on a release or on an
-// abort of its request. A stale request number sends one frame under that number first. A close
-// ends the channel with no answer, as a guest that died does.
+// One reply for each request frame, in order, whichever guest gets the request. An answer goes out
+// at once, on a release or on an abort of its request. A stale request number sends one frame under
+// that number first. A close ends the channel with no answer, as a guest that died does.
 export type ScriptedReply =
   | {
       readonly kind: 'answer';
@@ -14,49 +14,92 @@ export type ScriptedReply =
   | { readonly kind: 'close' };
 
 export interface ScriptedLoopGuest {
+  // the guest that the first start gives
   readonly guest: LoopGuest;
 
-  // starts the same guest, for a step that takes a start function
+  // gives the first guest, then a fresh guest on each later start, as a step replaces a guest
   readonly startGuest: StartLoopGuest;
 
-  // every frame the host sent, in order
+  // every frame the host sent to any of the guests, in order
   readonly sent: readonly LoopHostFrame[];
 
-  // sends the oldest answer held for a release
+  // sends the oldest answer held for a release, from the guest that got its request
   readonly releaseAnswer: () => void;
+}
+
+interface Channel {
+  readonly frames: AsyncIterable<LoopGuestFrame>;
+  readonly push: (frame: LoopGuestFrame) => void;
+  readonly close: () => void;
+  readonly isClosed: () => boolean;
 }
 
 interface HeldAnswer {
   readonly request: number;
   readonly answer: ModelAnswer;
   readonly when: 'on_release' | 'on_abort';
+  readonly channel: Channel;
+}
+
+interface Script {
+  readonly sent: LoopHostFrame[];
+  readonly pending: ScriptedReply[];
+  readonly held: HeldAnswer[];
 }
 
 export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): ScriptedLoopGuest {
-  const sent: LoopHostFrame[] = [];
-  const pending = [...replies];
-  const held: HeldAnswer[] = [];
+  const script: Script = { sent: [], pending: [...replies], held: [] };
+  const guest = buildGuest(script);
+  const starts = { count: 0 };
+
+  return {
+    sent: script.sent,
+    guest,
+    startGuest: () => {
+      starts.count += 1;
+
+      const started = starts.count === 1 ? guest : buildGuest(script);
+
+      return Promise.resolve(started);
+    },
+    releaseAnswer: () => {
+      const entry = script.held.find((candidate) => candidate.when === 'on_release');
+
+      if (entry === undefined) {
+        throw new Error('no answer waits for a release');
+      }
+
+      script.held.splice(script.held.indexOf(entry), 1);
+      entry.channel.push({ request: entry.request, ...entry.answer });
+    },
+  };
+}
+
+function buildGuest(script: Script): LoopGuest {
   const channel = buildChannel();
 
   const sendAnswer = (request: number, answer: ModelAnswer) => {
     channel.push({ request, ...answer });
   };
 
-  const guest: LoopGuest = {
+  return {
     send: (frame) => {
       if (channel.isClosed()) {
         return Promise.reject(new Error('the guest channel is closed'));
       }
 
-      sent.push(frame);
+      script.sent.push(frame);
 
       if (frame.type === 'abort') {
-        const entry = held.find(
-          (candidate) => candidate.request === frame.request && candidate.when === 'on_abort',
+        const entry = script.held.find(
+          (candidate) =>
+            candidate.channel === channel &&
+            candidate.request === frame.request &&
+            candidate.when === 'on_abort',
         );
 
         if (entry !== undefined) {
-          held.splice(held.indexOf(entry), 1);
+          script.held.splice(script.held.indexOf(entry), 1);
 
           sendAnswer(entry.request, entry.answer);
         }
@@ -64,7 +107,7 @@ export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): Scrip
         return Promise.resolve();
       }
 
-      const reply = pending.shift();
+      const reply = script.pending.shift();
 
       if (reply === undefined) {
         return Promise.reject(new Error(`no scripted reply for request ${frame.request}`));
@@ -85,7 +128,7 @@ export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): Scrip
       if (when === 'at_once') {
         sendAnswer(frame.request, reply.answer);
       } else {
-        held.push({ request: frame.request, answer: reply.answer, when });
+        script.held.push({ request: frame.request, answer: reply.answer, when, channel });
       }
 
       return Promise.resolve();
@@ -97,30 +140,6 @@ export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): Scrip
       return Promise.resolve();
     },
   };
-
-  return {
-    sent,
-    guest,
-    startGuest: () => Promise.resolve(guest),
-    releaseAnswer: () => {
-      const entry = held.find((candidate) => candidate.when === 'on_release');
-
-      if (entry === undefined) {
-        throw new Error('no answer waits for a release');
-      }
-
-      held.splice(held.indexOf(entry), 1);
-
-      sendAnswer(entry.request, entry.answer);
-    },
-  };
-}
-
-interface Channel {
-  readonly frames: AsyncIterable<LoopGuestFrame>;
-  readonly push: (frame: LoopGuestFrame) => void;
-  readonly close: () => void;
-  readonly isClosed: () => boolean;
 }
 
 interface ChannelState {
