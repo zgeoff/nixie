@@ -2,81 +2,44 @@
   <h1>nixie</h1>
 
   <p>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  </p>
+
+  <p>
     <a href="./docs/README.md">Documentation</a> •
-    <a href="./docs/guides/compose.md">Install</a> •
-    <a href="./docs/README.md#decisions">Decisions</a> •
-    <a href="./AGENTS.md">Agent Guidelines</a>
+    <a href="./docs/guides/compose.md">Install</a>
   </p>
 </div>
 
-**nixie** is the no bullshit assistant. It runs on your hardware, stores your data safely, and keeps
-you in control.
+**nixie** is a self-hosted personal assistant that can run tasks in the background.
 
-It's early days, and going through rapid iteration. Check back sometime.
+## Packages
 
-## Install
+- Use [@heynixie/pulumi-k8s](./deploy/pulumi-k8s/README.md) to deploy nixie on Kubernetes.
+- Use [@heynixie/contract](./libs/contract/README.md) for nixie API types.
 
-nixie runs on Docker Compose or k8s. Its sandboxes run on [impz](https://github.com/zgeoff/impz).
+## Quick start
 
-```sh
-cp -r deploy/compose ~/my-nixie   # then fill in config.yaml, your persona and your secrets
-cd ~/my-nixie
+To install nixie, follow the [Docker Compose guide](./docs/guides/compose.md) or adapt the
+[Kubernetes reference manifests](./docs/guides/kubernetes.md).
 
-export NIXIE_SECRETS_FILE=secrets.sops.yaml NIXIE_AGE_KEY_FILE=host.age
+For development, install the Bun version in `.bun-version` and run `bun install --frozen-lockfile`.
 
-docker compose up --wait
-docker compose run --rm enrol      # prints a sign-in code for your first device
-```
+## Checks
 
-For the config, the secrets and the backups, read the [Compose guide](./docs/guides/compose.md). For
-k8s, read the [Kubernetes guide](./docs/guides/kubernetes.md).
+CI runs `bun run` with `deadcode`, `format:check`, `lint:full`, `typecheck`, `boundaries`, `test`,
+`ci:definitions:check-task-yaml-format` and `verify:lint`. CI also checks for name leaks, runs
+integration tests and builds release artifacts.
 
-## Usage
+## Layout
 
-### Give it a job
-
-Add a task to your definitions repo, the private repo that holds nixie's tasks, rules and persona:
-
-```yaml
-name: Take notes
-brief: Read your messages since the previous run and save the facts worth remembering.
-trigger:
-  schedule:
-    repeat:
-      frequency: daily
-      at: ['21:00']
-context: fresh
-memory: read
-log: conversation
-tools:
-  - log.read
-  - memory.remember
-  - memory.edit
-```
-
-### Write the rules
-
-```yaml
-allow-reads:
-  outcome: allow
-  effects: [read, fetch]
-  note: Reading and fetching change nothing.
-```
-
-## Features
-
-- **Memory:** tell nixie something once, and it remembers. Tell it to forget, and it's gone for
-  good.
-- **A computer of its own:** nixie drives a desktop, a browser and a shell in its own sandbox.
-- **A phone number and a mailbox:** nixie texts and emails from its own number and address.
-- **A vault:** nixie signs in to your accounts without ever seeing the passwords.
-- **Gmail, Calendar and Drive:** nixie connects through your own Google OAuth client, and no tool
-  ever holds a token.
-- **Coding agents:** nixie starts and steers coding sessions through
-  [atc](https://github.com/zgeoff/atc).
+- Find deployable programs in `apps/` and sandbox programs in `guests/`.
+- Find domain code in `modules/`, integrations in `adapters/` and shared code in `libs/`.
+- Find deployment recipes in `deploy/` and preview recipes in `preview/`.
+- Find build tools in `scripts/` and verification tools in `verify/`.
+- Find documentation in `docs/` and spikes in `research/`.
 
 ## Documentation
 
-Start with the [overview](./docs/overview.md). Read [docs/](./docs/README.md) for the architecture,
-the decisions and the guides, and [AGENTS.md](./AGENTS.md) for the commands and the rules for
-working in this repo.
+Find the guides, runbooks, architecture, designs and decisions in the
+[documentation index](./docs/README.md).

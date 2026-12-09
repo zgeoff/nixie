@@ -16,6 +16,9 @@ Aim every design, build and review decision at these goals:
   asks the user only when nixie needs to go past one.
 - The user's data stays on hardware the user controls, even when that makes a feature harder to set
   up.
+- nixie decides each action by the user's rules, so the same action in the same context always gets
+  the same answer.
+- nixie ships with no persona, no tasks and no rules for any one person.
 
 ## Required reading
 

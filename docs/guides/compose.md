@@ -1,140 +1,68 @@
-# Compose reference recipe
+# Install nixie with Docker Compose
 
-The files in [`deploy/compose/`](../../deploy/compose/) run nixie on one host with Docker Compose:
-nixie, the web client and the backup job from one release, each image named by its version tag and
-digest, and one Caddy origin that sends `/rpc` to nixie and every other path to the web client. impd
-runs on the same host as its own stack, outside this recipe, and nixie reaches it outbound by the
-URL in `config.yaml`. nixie decrypts its sops secrets file in its own process at start, so no
-decrypted secret reaches the container's configuration or its disk.
-[The server](../architecture/platform/deployment.md#server-process) covers the process and its
-secrets.
+Run the [Compose recipe](../../deploy/compose/) on an x86-64 Linux host. Run impd separately on a
+host with access to `/dev/kvm`. Encrypt the disk that holds nixie's data volume. See
+[deployment](../architecture/platform/deployment.md#compose-and-kubernetes) for how the proxy,
+server and sandbox host fit together.
 
-## The host
+1. Copy `deploy/compose/` into your deployment repo. Run the Compose commands below from your copy.
 
-- Run it on Linux on x86-64, because each release builds its images for `linux/amd64` only.
-- Give impd a host with `/dev/kvm`, because each sandbox is a virtual machine.
-- Encrypt the disk that holds the `data` volume. The event log encrypts each record's free text, but
-  keeps the structured fields of each record in plain text.
+2. In `config.yaml`, set `imp.url` to an address the server container can reach. List the Compose
+   and sandbox hosts' addresses in `imp.host_addresses`. Add any Docker network ranges beyond those
+   in the recipe to `imp.egress_deny`. Set your model profiles and keep `harness: agent-sdk` for
+   profiles that use the Agent SDK.
 
-## Use it
+3. Replace the sample persona and review the starter rules before you start nixie. With the recipe's
+   `format: 3`, nixie reads the starter rules when it seeds definitions. See
+   [definitions](../architecture/core/definitions.md#the-definitions-source).
 
-1. Copy `deploy/compose/` into your deployment repo.
-2. Replace every placeholder in `config.yaml`: impd's URL, the host's addresses, and the model
-   profiles. Keep `harness: agent-sdk` on each profile, because nixie refuses a profile with no
-   harness. Add any network your Docker daemon uses outside its default ranges to the egress deny
-   list.
-3. Replace the persona in `definitions/` with your own. Keep or edit the starter rules in
-   `definitions/rules/starter.yaml`. `definitions/nixie.yaml` holds format 2, which leaves rule
-   files unapplied. To apply them, set `format: 3`. The next seed applies every rule in the files at
-   once. [The definitions format](../architecture/core/definitions.md#the-definitions-source)
-   describes each format.
+4. Prepare a YAML secrets file with a base64-encoded 32-byte `deployment_key` and the impd token as
+   `impd_token`. Put the API key for the supplied chat profile in `model_credentials.anthropic`. If
+   you set a different `deployment:` reference in the profile's `credential`, use the name after
+   `deployment:` as the key under `model_credentials`.
 
-   `config.yaml` holds `computer: {}`, which keeps the assistant's computer on. The image that
-   `compose.yaml` pins keeps the code tool on, and refuses a `code` section. When you run a release
-   that switches the code tool by config, add `code: {}` to `config.yaml` to keep it.
+   If you keep the shipped `images` section, put the OpenAI image API key in
+   `connector_credentials.openai-images` and the Gemini image API key in
+   `connector_credentials.gemini-images`. Nixie refuses to start if a configured image profile lacks
+   its referenced key. If you don't want image generation, remove `images` from the config.
 
-4. Encrypt your secrets file with sops to your host's age key and your recovery key. It holds the
-   deployment key, impd's token and one credential per model profile, in the shape of
-   [the Kubernetes Secret example](../../deploy/kubernetes/secret.example.yaml).
-5. Create 2 restic repositories, one for the data and one for the keys. They must differ, because
-   the key repository keeps one snapshot. Put each repository's location and password in the shell
-   that starts the recipe: `NIXIE_BACKUP_DATA_REPOSITORY`, `NIXIE_BACKUP_DATA_PASSWORD`,
-   `NIXIE_BACKUP_KEY_REPOSITORY` and `NIXIE_BACKUP_KEY_PASSWORD`. When the repositories sit on a
-   remote backend, add each variable that restic reads for it, such as `AWS_ACCESS_KEY_ID`, to the
-   `environment` of the `nixie-backup` service, with no value, so it passes through from the shell.
-   [Backups](../architecture/platform/backups.md) covers the job.
-6. Start the recipe from your copy of the folder, with the paths of the sops file and the host's age
-   key:
+   Encrypt the secrets file with SOPS for the host's age key and your recovery key. Use the YAML
+   inside `stringData.secrets.yaml` in the
+   [secrets example](../../deploy/kubernetes/secret.example.yaml) as a guide.
 
-   ```bash
-   NIXIE_SECRETS_FILE=<sops_file> NIXIE_AGE_KEY_FILE=<age_key_file> docker compose up --wait
-   ```
+5. Initialise separate restic repositories for the data and the keys. In the shell that runs
+   Compose, export the data repository and password as `NIXIE_BACKUP_DATA_REPOSITORY` and
+   `NIXIE_BACKUP_DATA_PASSWORD`. Export the key repository and password as
+   `NIXIE_BACKUP_KEY_REPOSITORY` and `NIXIE_BACKUP_KEY_PASSWORD`.
 
-   Expect every running service healthy, and `setup` exited 0. The `setup` service copies the sops
-   file and the age key into a volume that only nixie's user reads, and the host's files stay
-   readable by their owner alone.
+   If restic needs backend credentials, export the required environment variables. Under
+   `environment`, add each variable name without its value so Compose passes the variable to
+   `nixie-backup`. If the repositories are on disk, mount them in `nixie-backup` with write access
+   and use their container paths. See
+   [backups](../architecture/platform/backups.md#data-and-key-repositories).
 
-7. Print a sign-in code, and enter it on the sign-in page:
+6. Put an HTTPS proxy for your host name in front of the Compose proxy at `127.0.0.1:8080`. If the
+   HTTPS proxy needs a different address, set `NIXIE_BIND` to a private address before starting
+   Compose. If the HTTPS proxy needs a different port, set `NIXIE_PORT` before starting Compose.
+   Follow the [proxy requirements](../architecture/platform/deployment.md#compose-and-kubernetes).
+
+7. Replace the placeholders with paths to the encrypted secrets file and the host's private age key.
+   Run the command to start nixie.
 
    ```bash
-   NIXIE_SECRETS_FILE=<sops_file> NIXIE_AGE_KEY_FILE=<age_key_file> docker compose run --rm enrol
+   NIXIE_SECRETS_FILE='<sops_file>' NIXIE_AGE_KEY_FILE='<age_key_file>' docker compose up --wait
    ```
 
-   A code signs in one device, once.
+   Expect the setup service to exit successfully and the long-running services to be running or
+   healthy. Open your HTTPS address in a browser without a session. Expect **Enrol this browser**.
 
-The origin listens on `127.0.0.1:8080`. `NIXIE_BIND` and `NIXIE_PORT` set the address and the port.
-Put HTTPS for your host name in front of the origin, on loopback or your private network only.
+8. Print an enrolment code.
 
-Clients open the watch socket at `/rpc/computer/watch-stream`, with a one-use ticket in the query.
-The recipe's Caddyfile writes no access log, but Caddy writes the request address into its error log
-when nixie is down, so the Caddyfile filters each bearer ticket out of every log line: the `ticket`
-query parameter, and the last path segment of a device page's frame and image URLs under
-`/rpc/device/frames/` and `/rpc/device/images/`. When you add an access log, or put a proxy with its
-own log in front, drop those parts of the address from each log line too.
-
-The `/rpc*` rule sends the socket to nixie, and Caddy carries WebSocket upgrades without more
-settings.
-
-To upgrade, change the tag and the digest of nixie, web and the backup image together to the values
-in the release's notes. To roll back, revert that change. Follow the
-[upgrade runbook](../runbooks/upgrades.md) for the steps.
-
-## Turn on the phone
-
-The phone is on only when `config.yaml` holds a `phone` section. When your deployment repo is
-public, keep the number and the Twilio IDs out of it: each of the 3 takes a `deployment:<name>`
-reference to an entry in the `settings` group of the sops secrets file, and the API key's secret
-takes one to an entry in `connector_credentials`.
-
-1. Upgrade nixie and web to a release that reads these references, as the
-   [release notes](https://github.com/zgeoff/nixie/releases) say. An older release, such as the one
-   this recipe pins, drops the `phone` section at start and leaves the phone off.
-2. Add the entries to the secrets file, and encrypt it again:
-
-   ```yaml
-   connector_credentials:
-     twilio: <api_key_secret>
-   settings:
-     phone_number: '+61411111111'
-     twilio_account_sid: AC00000000000000000000000000000000
-     twilio_api_key_sid: SK00000000000000000000000000000000
+   ```bash
+   NIXIE_SECRETS_FILE='<sops_file>' NIXIE_AGE_KEY_FILE='<age_key_file>' docker compose run --rm enrol
    ```
 
-3. Add the section to `config.yaml`:
+   Expect an enrolment code and its expiry. Enter the code and a device name, then select **Enrol**.
+   Expect the conversation to open.
 
-   ```yaml
-   phone:
-     number: deployment:phone_number
-     twilio:
-       account_sid: deployment:twilio_account_sid
-       api_key_sid: deployment:twilio_api_key_sid
-       credential: deployment:twilio
-   ```
-
-4. Start nixie. Expect it to refuse to start, and to name the key, when a reference has no entry.
-
-A plain value in the config still works.
-
-## How CI checks it
-
-The `compose-recipe` job of `main.yml` runs on each push to main that changes a file the recipe or
-the test build reads. It checks that each pinned image resolves to its pinned digest, because an
-upstream rebuild of a tag moves its digest with no change to the recipe. A third-party image is
-checked by its digest, and nixie's own images by the tag they resolve.
-
-The job then starts the recipe with the overlay in `deploy/compose/ci/`, which swaps nixie's release
-image for the test build, because the release image leaves the test sandbox out. The test sandbox
-runs each guest as a local process with no isolation, so the overlay is never a deployment. The job
-checks the health URL through the recipe's origin, and that the `enrol` service prints a sign-in
-code. The overlay swaps the recipe's `nixie-backup` image for one built from the checkout, with
-local repositories and no network, and the job checks that nixie records a set that the container
-shipped, and that the backup passwords stay in that service.
-
-The job checks the `config.yaml` that the repo ships beside each recipe, Compose and Kubernetes,
-against the config schema of the release that recipe pins, because a deployment that copies the
-recipe runs that release. It fetches the schema from the release's `config.schema.json` asset.
-
-The job also checks that the proxy hands on the forwarded protocol and host that the HTTPS proxy in
-front of it sends, because nixie builds the image URLs of a device page from them. Last, it stops
-nixie, sends requests with a fixture ticket through the origin, and checks that the proxy's error
-log holds no ticket.
+To change releases, follow the [upgrade and rollback runbook](../runbooks/upgrades.md).
