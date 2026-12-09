@@ -1,8 +1,13 @@
 # Results: the loop harness, one step for each model request
 
-Each claim carries one mark: `[measured]` for a result of this spike, `[code]` for a fact read in
-code, and `[guess]` for the rest. The spike's rows ran on 2026-12-09 against `@earendil-works/pi-ai`
-1.8.0.
+Read this file when you fix or build from the
+[loop harness design](../../docs/design/queue/loop-harness/README.md): it holds every table of the
+spike, the answer to each question of its issue, and each place where the design could not be built
+as written. The [README](README.md) says what the spike is and how to run it.
+
+Each result carries one mark: `[measured]` for a result of this spike, `[code]` for a fact read in
+code, and `[guess]` for the rest. A sentence that says how a row ran or what a column counts carries
+none. The spike's rows ran on 2026-12-09 against `@earendil-works/pi-ai` 1.8.0.
 
 ## What the spike built
 
@@ -43,8 +48,8 @@ guest only after a stream that ended with a whole answer, and the guest writes t
 events as it happens.
 
 The driver stops a host that runs 30 s. A row whose host the driver stopped, or whose host died with
-no kill of the row in its events, ends as `failed` and never counts as a kill. No row here ended
-that way.
+no kill of the row in its events, ends as `failed` and never counts as a kill. A row that asks for a
+kill and logs none ends as `failed` too. No row here ended in either way. `[measured]`
 
 "Requests repeated" counts each send of a body that an earlier request had already sent. "Repeated
 tokens" counts the tokens of each request whose answer never reached the log, so a K11 row counts 2
@@ -54,7 +59,7 @@ In every row the request kind was `full`. Each request's prompt started with the
 2 things are left out: the provider package's empty last message, and its `cache_control` marks. The
 package puts a mark on the newest block of each request and takes it off the block that held it in
 the request before, so the bytes of that one block differ between 2 requests. The client saw no
-partial text in any row, because the design sends a reply when its message is stored.
+partial text in any row, because the design sends a reply when its message is stored. `[measured]`
 
 | Point | Killed   | Tool runs (a/b/c/note) | Requests sent | Requests repeated | Repeated tokens in/out | Client saw | Usage recorded and paid          | Outcome                                                                                                                                 |
 | ----- | -------- | ---------------------- | ------------- | ----------------- | ---------------------- | ---------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -83,9 +88,10 @@ partial text in any row, because the design sends a reply when its message is st
 | K11-G | guest x3 | 0/0/0/0                | 3             | 2                 | 1398/15                | 0 messages | 894/0 and 1398/15, 3 estimated   | failed: the third step error                                                                                                            |
 | K11-H | host x3  | 0/0/0/0                | 3             | 2                 | 1398/15                | 0 messages | 894/0 and 1398/15, 3 estimated   | held for you: 3 requests in a row with no answer                                                                                        |
 
-What the log held in each row is in the row's file in `runs/`. A row with one kill of the host holds
-one `task.step_interrupted` record, except K9b-H and K10-H, where no step was running. A row that
-cut a request holds one `model.request_ended` record. `[measured]`
+What the log held in each row is in the row's file in `runs/`. Git ignores `runs/`, so run the row
+to get its file, as the [README](README.md#run-it) says. A row with one kill of the host holds one
+`task.step_interrupted` record, except K9b-H and K10-H, where no step was running. A row that cut a
+request holds one `model.request_ended` record. `[measured]`
 
 ### What the rows show
 
@@ -99,11 +105,13 @@ cut a request holds one `model.request_ended` record. `[measured]`
 - A host kill in the middle of a round never runs a call again by nixie's choice. It costs one more
   model request when the model asks again, and a direct tool then runs twice. A tool that finished
   before the kill, as in K7-H, runs twice the same way. `[measured]`
-- K11 never reaches a sixth kill. 3 guest kills are 3 step errors with the reason `guest`, and the
-  third fails the task, so the rule that holds the turn after 3 unanswered requests never runs for a
-  guest that dies. 3 host kills are 2 step errors with the reason `interrupted`, and then the
-  unanswered rule holds the turn. That hold is the step's third step error, and the design does not
-  say whether a step error that waits for you also counts toward the limit of 3. `[measured]`
+- A K11 row asks for 6 kills of one request, as K11 did in the thin-loop spike, and the task stops
+  at the third. The design says a task fails at the fourth interruption of one step, and no row
+  reaches a fourth. 3 guest kills are 3 step errors with the reason `guest`, and the third fails the
+  task, so the rule that holds the turn after 3 unanswered requests never runs for a guest that
+  dies. 3 host kills are 2 step errors with the reason `interrupted`, and then the unanswered rule
+  holds the turn. That hold is the step's third step error, and the design does not say whether a
+  step error that waits for you also counts toward the limit of 3. `[measured]`
 
 ## Queued actions across a kill
 
@@ -137,8 +145,8 @@ stand-in is a proxy in the driver's process, on a path that the driver makes at 
 start. It puts the plan token in the bearer header of a request that carries the stand-in, and
 refuses every other request. The guest held `sk-ant-oat-broker-placeholder`, sent it in the bearer
 header on every request, and sent no `x-api-key` header. The saved rows hold 18 live requests, 3 of
-them refused. One more request, the spike's 19th, went out in a try whose row was not saved.
-`[measured]`
+them refused. `[measured]` One more request went out in a try whose row was not saved. It counts
+toward the spike's budget of 40, and no result here rests on it.
 
 | Row                           | Requests | Tool runs (a/b/c/note) | Cache read per answered request | Cache write per answered request | Outcome                                   |
 | ----------------------------- | -------- | ---------------------- | ------------------------------- | -------------------------------- | ----------------------------------------- |
@@ -276,7 +284,9 @@ Each answer opens with its mark: measured in this spike, read in code, or not me
 ## Where the design could not be built as written
 
 Each item is a place where the spike had to guess, or where a rule of the design gave a result the
-design does not name. Each ends with its evidence.
+design does not name. Each ends with its evidence, which is `[measured]` unless the item marks it
+`[code]`. Fixing the design from this list is the next step, in
+[GEO-2978](https://linear.app/zgeoff/issue/GEO-2978).
 
 - **The 2 stop rules meet.** The design says a task fails at the fourth interruption of one step,
   and that 3 unanswered requests hold the turn. 3 guest deaths fail the task first, and 3 host kills

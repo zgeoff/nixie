@@ -26,13 +26,13 @@ batch of old images becomes markers?
   scripted model then asked again, so `lookup_a` or `lookup_c` ran twice in each of those 3 rows, by
   the model's choice.
 - A queued call never ran twice under the design's rule. With the duplicate check that nixie has
-  today, which matches one step, an equal call in the turn's next round queued a second action.
+  today, which matches one step, an equal call 2 steps later queued a second action.
 - A request that is cut goes out again once, with a body equal byte for byte to the first. The log
   holds an estimate of its usage, and the estimate matched what the scripted model counted in no
   row.
 - A request cut 3 times in a row stops the task, in 2 different ways. 3 kills of the guest fail the
-  task on its third step error, and 3 kills of the host hold it for you. Neither reaches the fourth
-  interruption that the design names.
+  task on its third step error, and 3 kills of the host hold it for you. The design says a task
+  fails at the fourth interruption of one step, and neither row reaches a fourth.
 - Yes, the cache held with a new process for each step. On `claude-haiku-5-5` a turn read 0, then
   8,046, then 8,338 tokens from the cache, and after a kill of the host 671, then 8,046, then 8,338.
 - Yes, a whole turn with tools ran on a Claude plan login behind a local stand-in for the credential

@@ -97,7 +97,8 @@ export function buildInput(records: readonly LogRecord[]): BuiltInput {
 // number before every other key.
 export function serializeInput(input: unknown): string {
   if (Array.isArray(input)) {
-    return `[${input.map((item: unknown) => (item === undefined ? 'null' : serializeInput(item))).join(',')}]`;
+    // Array.from visits a hole as undefined, where map skips it and leaves a bare comma.
+    return `[${Array.from(input, (item: unknown) => (item === undefined ? 'null' : serializeInput(item))).join(',')}]`;
   }
 
   if (input === null || typeof input !== 'object') {

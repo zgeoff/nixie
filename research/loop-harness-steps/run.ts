@@ -82,13 +82,13 @@ async function runRow(plan: RowPlan): Promise<Record<string, unknown>> {
       ...plan.host,
       ...(kill === undefined || hostKillsDone >= kill.times ? {} : { kill: { ...kill, times: plan.kill?.target === 'H' ? 1 : kill.times } }),
     };
+    const killsBefore = readEvents(clientFile).filter((event) => event.type === 'kill').length;
     host = Bun.spawn(['bun', join(import.meta.dir, 'run-host.ts')], {
       env: { ...process.env, HOST_OPTIONS: JSON.stringify(options) },
       stdout: 'pipe',
       stderr: 'inherit',
     });
     const running = host;
-    const killsBefore = readEvents(clientFile).filter((event) => event.type === 'kill').length;
     let isTimedOut = false;
     const timer = setTimeout(() => {
       isTimedOut = true;
@@ -125,6 +125,11 @@ async function runRow(plan: RowPlan): Promise<Record<string, unknown>> {
     }
   }
 
+  // A row that asked for a kill and logged none measured no kill, so it fails.
+  if (plan.kill !== undefined && !readEvents(clientFile).some((event) => event.type === 'kill')) {
+    outcome = 'failed: the row ended with no kill';
+  }
+
   const result = buildRowResult(plan, folder, clientFile, outcome, hostStarts);
   writeFileSync(
     join(runsFolder, `${plan.name}.json`),
@@ -138,6 +143,7 @@ async function runRow(plan: RowPlan): Promise<Record<string, unknown>> {
 interface ClientEvent {
   type: string;
   text?: string;
+  message?: number;
   pid?: number;
   tool?: string;
   as?: string;
@@ -214,11 +220,10 @@ function buildRowResult(plan: RowPlan, folder: string, clientFile: string, outco
     { input: 0, output: 0 },
   );
   const estimates = records.filter((record) => record.payload.isEstimated === true).length;
-  const messages = events.filter((event) => event.type === 'message').map((event) => event.text);
-  // The client got a message twice when it got more messages than the log holds reply records.
-  // Equal text in 2 turns is 2 replies.
-  const replies = new Set(records.filter((record) => record.kind === 'model.reply').map((record) => record.payload.message)).size;
-  const deliveredTwice = Math.max(0, messages.length - replies);
+  const messages = events.filter((event) => event.type === 'message').map((event) => event.message);
+  // The client got a reply twice when 2 of its messages name one reply record. Equal text in 2
+  // turns is 2 replies.
+  const deliveredTwice = new Set(messages.filter((message, index) => messages.indexOf(message) !== index)).size;
   const runs = model.toolRuns;
   const names = ['lookup_a', 'lookup_b', 'lookup_c', 'write_note'];
   const settled = events.filter((event) => event.type === 'call_settled').map((event) => `${event.tool} as ${event.as}`);

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { startWriter } from '../../modules/log/src/writer/start-writer.ts';
@@ -69,6 +69,14 @@ let resultLock: Promise<unknown> = Promise.resolve();
 
 function tellClient(event: object): void {
   appendFileSync(options.clientFile, `${JSON.stringify(event)}\n`);
+}
+
+function countGuestKills(): number {
+  return existsSync(options.clientFile)
+    ? readFileSync(options.clientFile, 'utf8')
+        .split('\n')
+        .filter((line) => line.includes('"type":"kill"') && line.includes('"target":"G"')).length
+    : 0;
 }
 
 // Kills the guest or this process when the row asks for a kill at this point. A kill of this
@@ -460,17 +468,14 @@ async function sendRequest(frame: LoopHostFrame & { type: 'request' }, beforeSen
     ...(options.payloadFile === undefined ? {} : { payloadFile: options.payloadFile }),
     ...(willKillAfterStream ? { killAfterStreamFile: options.clientFile } : {}),
   };
-  const { HOST_OPTIONS: _hostOptions, ...environment } = process.env;
+  const { HOST_OPTIONS: _hostOptions, MODEL_API_KEY: _modelKey, ...environment } = process.env;
+  const guestKillsBefore = countGuestKills();
   guest = Bun.spawn(['bun', join(import.meta.dir, 'run-guest.ts')], {
     env: { ...environment, GUEST_OPTIONS: JSON.stringify(guestOptions) },
     stdout: 'inherit',
     stderr: 'inherit',
   });
   tellClient({ type: 'guest', pid: guest.pid, request: frame.request });
-
-  if (willKillAfterStream) {
-    killsLeft -= 1;
-  }
 
   const socket = await connected.promise;
   await beforeSend();
@@ -480,6 +485,13 @@ async function sendRequest(frame: LoopHostFrame & { type: 'request' }, beforeSen
   }
 
   const reply = await answered.promise;
+
+  // The allowance goes only when the guest logged its kill, so a request that failed first leaves
+  // the kill for the request that answers.
+  if (willKillAfterStream && countGuestKills() > guestKillsBefore) {
+    killsLeft -= 1;
+  }
+
   server.close();
   void connection;
 
@@ -683,7 +695,7 @@ async function runStep(stepKey: string): Promise<void> {
   });
 
   if (text !== '') {
-    tellClient({ type: 'message', text });
+    tellClient({ type: 'message', text, message: message.seq });
   }
 
   await hit('K5');

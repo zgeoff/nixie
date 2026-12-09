@@ -214,6 +214,15 @@ function pickErrorKind(detail: string): string {
   return /429|rate/i.test(detail) ? 'rate_limit' : 'api_error';
 }
 
+// Keeps the origin and the API's own last 2 path segments. A stand-in broker's path is a secret of
+// its row, and a saved capture must not hold it.
+function redactPath(url: string): string {
+  const parsed = new URL(url);
+  const segments = parsed.pathname.split('/').filter((segment) => segment !== '');
+
+  return segments.length <= 2 ? `${parsed.origin}${parsed.pathname}` : `${parsed.origin}/[redacted]/${segments.slice(-2).join('/')}`;
+}
+
 async function sendAndRecord(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   if (options.payloadFile !== undefined && typeof init?.body === 'string') {
     const headers = Object.fromEntries(
@@ -222,7 +231,7 @@ async function sendAndRecord(input: string | URL | Request, init?: RequestInit):
     appendFileSync(
       options.payloadFile,
       `${JSON.stringify({
-        url: String(input instanceof Request ? input.url : input),
+        url: redactPath(String(input instanceof Request ? input.url : input)),
         headers,
         bodySha256: new Bun.CryptoHasher('sha256').update(init.body).digest('hex'),
         body: JSON.parse(init.body) as unknown,

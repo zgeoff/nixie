@@ -169,12 +169,12 @@ for (const name of process.argv.slice(2)) {
       ...(variant.kill === undefined || hasKilled ? {} : { kill: variant.kill }),
     };
     const { LIVE_PLAN_TOKEN: _token, ...environment } = process.env;
+    const killsBefore = countKills(clientFile);
     const host = Bun.spawn(['bun', join(import.meta.dir, 'run-host.ts')], {
       env: { ...environment, HOST_OPTIONS: JSON.stringify(options) },
       stdout: 'pipe',
       stderr: 'inherit',
     });
-    const killsBefore = countKills(clientFile);
     let isTimedOut = false;
     const timer = setTimeout(() => {
       isTimedOut = true;
@@ -207,6 +207,10 @@ for (const name of process.argv.slice(2)) {
     if (outcome !== 'done') {
       break;
     }
+  }
+
+  if (variant.kill !== undefined && countKills(clientFile) === 0) {
+    outcome = 'failed: the row ended with no kill';
   }
 
   const payloads = readFileSync(payloadFile, 'utf8')
