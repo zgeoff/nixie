@@ -3,6 +3,8 @@ export { buildSeeder } from './build-seeder';
 export type { TestSessionHost, TestSessionHostOptions } from './start-test-session-host';
 export { startTestSessionHost } from './start-test-session-host';
 export { buildStubMemory } from './build-stub-memory';
+export type { ScriptedLoopGuest, ScriptedReply } from './build-scripted-loop-guest';
+export { buildScriptedLoopGuest } from './build-scripted-loop-guest';
 export { buildStubToolEndpoint } from './build-stub-tool-endpoint';
 export { startTestTasks } from './start-test-tasks';
 export { runNextStep } from './run-next-step';
