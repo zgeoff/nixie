@@ -1,5 +1,3 @@
-import { toMicrosUp } from './to-micros-up';
-
 // One read of a sandbox's count, as the `task.meter_read` record holds it.
 export interface MeterRead {
   readonly sandbox: string;
@@ -8,8 +6,8 @@ export interface MeterRead {
 }
 
 // A task run's dollars in whole micros: per sandbox, the last count less the count at the task run's
-// start (zero for a sandbox first read later), summed, plus its worker runs' dollars.
-export function pickTaskRunMicros(reads: readonly MeterRead[], workerDollars: number): number {
+// start (zero for a sandbox first read later), summed.
+export function pickTaskRunMicros(reads: readonly MeterRead[]): number {
   const sandboxes = new Map<string, { baseMicros: number; lastMicros: number }>();
 
   for (const read of reads) {
@@ -30,5 +28,5 @@ export function pickTaskRunMicros(reads: readonly MeterRead[], workerDollars: nu
     micros += Math.max(0, held.lastMicros - held.baseMicros);
   }
 
-  return micros + toMicrosUp(workerDollars);
+  return micros;
 }

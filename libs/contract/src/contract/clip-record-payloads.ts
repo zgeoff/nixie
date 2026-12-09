@@ -3,12 +3,11 @@ import { payloadClipBytes } from './payload-clip-bytes';
 
 type Clipped = NonNullable<ContractRecord['clipped']>[number];
 
-// Cuts each long string of the record's 4 payload fields, and lists each cut. A field that still
+// Cuts each long string of the record's 2 payload fields, and lists each cut. A field that still
 // passes the size limit after its cuts is left out and listed with an empty path.
 export function clipRecordPayloads(record: ContractRecord): ContractRecord {
   const clipped: Clipped[] = [];
   let toolCall = record.toolCall;
-  let worker = record.worker;
 
   if (toolCall !== undefined) {
     const input = clipObjectField(toolCall.input, 'toolCall.input', clipped);
@@ -22,26 +21,6 @@ export function clipRecordPayloads(record: ContractRecord): ContractRecord {
     };
   }
 
-  if (worker?.phase === 'turn' && worker.text !== undefined) {
-    const cut = cutString(worker.text);
-
-    if (cut !== null) {
-      clipped.push({ field: 'worker.text', path: [], bytes: cut.bytes });
-
-      worker = { ...worker, text: cut.text };
-    }
-  }
-
-  if (worker?.phase === 'ended' && worker.detail !== undefined) {
-    const cut = cutString(worker.detail);
-
-    if (cut !== null) {
-      clipped.push({ field: 'worker.detail', path: [], bytes: cut.bytes });
-
-      worker = { ...worker, detail: cut.text };
-    }
-  }
-
   if (clipped.length === 0) {
     return record;
   }
@@ -50,7 +29,6 @@ export function clipRecordPayloads(record: ContractRecord): ContractRecord {
     ...record,
     clipped,
     ...(toolCall === undefined ? {} : { toolCall }),
-    ...(worker === undefined ? {} : { worker }),
   };
 }
 

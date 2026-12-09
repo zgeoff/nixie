@@ -41,7 +41,6 @@ import { buildStubMemory } from '../test-utils/build-stub-memory';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { readRecordsByKind } from '../test-utils/read-records-by-kind';
 import { runNextStep } from '../test-utils/run-next-step';
-import { seedWorkerRun } from '../test-utils/seed-worker-run';
 import { startTestSessionHost } from '../test-utils/start-test-session-host';
 import type { InStepActions } from '../types';
 import type { StepCaptureInput } from '../utils/open-step-capture';
@@ -2929,103 +2928,6 @@ test('it counts once the spend of a task turn at its dollar limit whose commit l
   const usage = await readRunUsage(ctx.context, run);
 
   expect(usage.used).toStrictEqual({ turns: 0, dollars: 0.03 });
-});
-
-test("it counts in the task run's dollars what an earlier release's worker run spent in the open task run", async () => {
-  const ctx = await setupTest();
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.task({
-    starter: starter.claim,
-    name: 'Tide tables',
-    brief: 'Find the high tides for Saturday.',
-    options: {
-      model: 'second-look',
-      profile: 'router-b',
-      report: 'none',
-      limits: { turns: 25, dollars: 0.04 },
-    },
-  });
-
-  const runner = await ctx.startRunner();
-
-  const workerRunIDs: string[] = [];
-
-  ctx.guest.addKindReplies(
-    'worker',
-    {
-      text: 'The high tides on Saturday are at six and at half past six.',
-      usage: {
-        uncachedInputTokens: 3334,
-        cacheReadTokens: 0,
-        cacheWrite5mTokens: 0,
-        cacheWrite1hTokens: 0,
-        outputTokens: 0,
-      },
-      gate: async () => {
-        const run = await readOpenRun(ctx.context.log.writer.db, taskID);
-
-        const step = ctx.steps.at(-1);
-
-        invariant(run !== null, 'the claim opened a task run');
-        invariant(step?.stepRunID !== undefined, 'the task turn opened a step');
-
-        const seeded = await seedWorkerRun(ctx.context, {
-          thread: taskID,
-          taskRunID: run.runID,
-          text: 'Found 3 cafes.',
-          turnDollars: 0.01,
-          gatewayDollars: 0.005,
-        });
-
-        workerRunIDs.push(seeded.workerRunID);
-
-        await ctx.writeMessage(taskID, 'And the evening tide?');
-
-        await waitForCondition(() =>
-          ctx.guest.received.some((entry) => entry.frame.type === 'message'),
-        );
-      },
-    },
-    {
-      text: 'The evening tide is at seven.',
-      usage: {
-        uncachedInputTokens: 3334,
-        cacheReadTokens: 0,
-        cacheWrite5mTokens: 0,
-        cacheWrite1hTokens: 0,
-        outputTokens: 0,
-      },
-    },
-  );
-
-  await ctx.runNextStep(runner);
-
-  const run = await readOpenRun(ctx.context.log.writer.db, taskID);
-
-  invariant(run !== null, 'the task run is still open');
-
-  const usage = await readRunUsage(ctx.context, run);
-  const ledger = await readLedger(ctx.context.log.writer.db);
-
-  expect(usage.used.dollars).toBeWithin(0.035, 0.036);
-
-  expect(ledger.filter((row) => row.counter.startsWith('worker_run:'))).toStrictEqual([
-    {
-      counter: `worker_run:${workerRunIDs[0] ?? 'none'}`,
-      unit: 'micros:USD',
-      periodKind: 'none',
-      periodStart: '',
-      amount: 15_000,
-    },
-    {
-      counter: `worker_run:${workerRunIDs[0] ?? 'none'}`,
-      unit: 'tokens',
-      periodKind: 'none',
-      periodStart: '',
-      amount: 1500,
-    },
-  ]);
 });
 
 test('it caps each task turn at 100 model calls', async () => {

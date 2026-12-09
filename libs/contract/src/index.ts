@@ -18,7 +18,6 @@ export {
   taskStateSchema,
 } from './contract/listed-task-schema';
 
-export { workerViewSchema } from './contract/worker-view-schema';
 export { clipRecordPayloads } from './contract/clip-record-payloads';
 export { payloadClipBytes } from './contract/payload-clip-bytes';
 export { audioLimits } from './contract/audio-limits';

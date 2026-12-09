@@ -9,7 +9,6 @@ import invariant from 'tiny-invariant';
 import { buildCountAnswer } from '../../test-utils/build-count-answer';
 import { buildSeeder } from '../../test-utils/build-seeder';
 import { startTestTasks } from '../../test-utils/start-test-tasks';
-import { workerTurnEndedCodec } from '../../worker-records/worker-turn-ended-codec';
 import { buildDollarsMeter } from '../build-dollars-meter';
 import { buildTurnsMeter } from '../build-turns-meter';
 import { createStepMeter } from './create-step-meter';
@@ -88,28 +87,6 @@ async function setupTest() {
           }),
         },
       ]),
-    writeWorkerTurn: (taskRunID: string, dollars: number) =>
-      writeRecords(tasks.context.log, [
-        {
-          kind: workerTurnEndedCodec.kind,
-          definitions: { snapshotHash: 'sha256:test' },
-          thread: taskID,
-          payload: workerTurnEndedCodec.encode({
-            workerRunID: crypto.randomUUID(),
-            callID: crypto.randomUUID(),
-            taskRunID,
-            model: 'claude-worker-test',
-            profile: 'worker-direct',
-            turn: 1,
-            inputTokens: 0,
-            outputTokens: 0,
-            cacheReadTokens: 0,
-            cacheWriteTokens: 0,
-            dollars,
-          }),
-          erasable: { text: 'Found 3 cafes.' },
-        },
-      ]),
   };
 }
 
@@ -117,7 +94,6 @@ test('it moves a task run from before the meter reads to the gateway, and keeps 
   const ctx = await setupTest();
 
   await ctx.writeLegacyTurn(0.4);
-  await ctx.writeWorkerTurn(ctx.legacyRun.runID, 0.1);
 
   ctx.gateway.readSandbox
     .mockResolvedValueOnce(buildCountAnswer(2))
@@ -138,7 +114,7 @@ test('it moves a task run from before the meter reads to the gateway, and keeps 
     { sandbox: 'sandbox-1', reason: 'step_end', countMicros: 2_250_000 },
   ]);
 
-  expect(ended.used.dollars).toBe(0.75);
+  expect(ended.used.dollars).toBe(0.65);
 });
 
 test('it sets the sandbox limit of a moved task run from what its records leave of the limit', async () => {

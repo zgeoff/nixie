@@ -3,11 +3,6 @@ import { expect, test } from 'bun:test';
 import { removeSummaryKeys } from '@heynixie/compaction';
 import { readRecordAttachments, writeRecords } from '@heynixie/log/records';
 import { buildLogSeeder, removeTestRecordKey } from '@heynixie/log/test-utils';
-import {
-  workerRunEndedCodec,
-  workerRunStartedCodec,
-  workerTurnEndedCodec,
-} from '@heynixie/sessions/worker-records';
 import { taskMessageCodec } from '@heynixie/tasks/inbox';
 import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';
@@ -434,16 +429,15 @@ test('it keeps the whole image list of a record cut by a small cap and drops its
   expect(Math.ceil(JSON.stringify(entry).length / 4)).toBeLessThanOrEqual(1100);
 });
 
-test("it reads each record of a task's thread that a worker run wrote, in order, with its kind and its source", async () => {
+test("it reads each record of a task's thread, with the tool calls of another run among them, in order, with its kind and its source", async () => {
   const ctx = await setupTest();
 
   const definitions = { snapshotHash: 'sha256:test' };
   const thread = 'task-glaze';
-  const workerRunID = crypto.randomUUID();
-  const workerCallID = crypto.randomUUID();
+  const innerRunID = crypto.randomUUID();
+  const askCallID = crypto.randomUUID();
   const fetchCallID = crypto.randomUUID();
   const taskRunID = crypto.randomUUID();
-  const used = { minutes: 0.1, turns: 1, tokens: 120, dollars: 0.001 };
 
   const written = await writeRecords(ctx.memory.log, [
     {
@@ -451,10 +445,10 @@ test("it reads each record of a task's thread that a worker run wrote, in order,
       definitions,
       thread,
       payload: toolCalledCodec.encode({
-        callID: workerCallID,
+        callID: askCallID,
         runID: 'step-1',
         toolUseID: null,
-        tool: 'worker.run',
+        tool: 'web.search',
         taskRunID,
       }),
       erasable: { input: { question: 'What does the page say?', tools: ['web.fetch'] } },
@@ -465,32 +459,15 @@ test("it reads each record of a task's thread that a worker run wrote, in order,
       thread,
       contentSource: 'untrusted',
       payload: toolResultCodec.encode({
-        callID: workerCallID,
+        callID: askCallID,
         runID: 'step-1',
         toolUseID: null,
         outcome: 'result',
         actionID: null,
-        sources: { workerRunID: 'owner_data', answer: 'untrusted', used: 'owner_data' },
+        sources: { answer: 'untrusted' },
         taskRunID,
       }),
       erasable: { result: { answer: 'The page holds glaze notes.' } },
-    },
-    {
-      kind: 'worker.run_started',
-      definitions,
-      thread,
-      payload: workerRunStartedCodec.encode({
-        workerRunID,
-        shortID: 'w3k8',
-        callID: workerCallID,
-        stepRunID: 'step-1',
-        taskRunID,
-        model: 'claude-test-1',
-        profile: 'worker',
-        tools: ['web.fetch'],
-        limits: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
-        isTaskLimit: false,
-      }),
     },
     {
       kind: 'tool_called',
@@ -498,7 +475,7 @@ test("it reads each record of a task's thread that a worker run wrote, in order,
       thread,
       payload: toolCalledCodec.encode({
         callID: fetchCallID,
-        runID: workerRunID,
+        runID: innerRunID,
         toolUseID: null,
         tool: 'web.fetch',
         taskRunID,
@@ -512,7 +489,7 @@ test("it reads each record of a task's thread that a worker run wrote, in order,
       contentSource: 'untrusted',
       payload: toolResultCodec.encode({
         callID: fetchCallID,
-        runID: workerRunID,
+        runID: innerRunID,
         toolUseID: null,
         outcome: 'result',
         actionID: null,
@@ -520,40 +497,6 @@ test("it reads each record of a task's thread that a worker run wrote, in order,
         taskRunID,
       }),
       erasable: { result: { text: 'Celadon glaze notes' } },
-    },
-    {
-      kind: 'worker.turn_ended',
-      definitions,
-      thread,
-      contentSource: 'untrusted',
-      payload: workerTurnEndedCodec.encode({
-        workerRunID,
-        callID: workerCallID,
-        taskRunID,
-        model: 'claude-test-1',
-        profile: 'worker',
-        turn: 1,
-        inputTokens: 100,
-        outputTokens: 20,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-        dollars: 0.001,
-      }),
-      erasable: { text: 'The page holds glaze notes.' },
-    },
-    {
-      kind: 'worker.run_ended',
-      definitions,
-      thread,
-      payload: workerRunEndedCodec.encode({
-        workerRunID,
-        callID: workerCallID,
-        taskRunID,
-        model: 'claude-test-1',
-        profile: 'worker',
-        outcome: 'answered',
-        used,
-      }),
     },
     {
       kind: 'task_message',
@@ -597,12 +540,9 @@ test("it reads each record of a task's thread that a worker run wrote, in order,
   expect(page.entries.map((entry) => [entry.sequence, entry.kind, entry.source])).toStrictEqual([
     [first.sequence, 'tool_called', 'nixie'],
     [first.sequence + 1, 'tool_result', 'untrusted'],
-    [first.sequence + 2, 'worker.run_started', 'nixie'],
-    [first.sequence + 3, 'tool_called', 'nixie'],
-    [first.sequence + 4, 'tool_result', 'untrusted'],
-    [first.sequence + 5, 'worker.turn_ended', 'untrusted'],
-    [first.sequence + 6, 'worker.run_ended', 'nixie'],
-    [first.sequence + 7, 'task_message', 'nixie'],
+    [first.sequence + 2, 'tool_called', 'nixie'],
+    [first.sequence + 3, 'tool_result', 'untrusted'],
+    [first.sequence + 4, 'task_message', 'nixie'],
   ]);
 });
 
