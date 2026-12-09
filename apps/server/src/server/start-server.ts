@@ -5,7 +5,7 @@ import { fillCodingVocabulary } from '@heynixie/coding';
 import type { FeatureID } from '@heynixie/contract';
 import type { Secrets } from '@heynixie/credentials';
 import type { Writer } from '@heynixie/log/storage';
-import { startWriter } from '@heynixie/log/storage';
+import { removePurgedRecordKeys, startWriter } from '@heynixie/log/storage';
 import type { Logger } from '@heynixie/logger';
 import type { ModelCredentials } from '@heynixie/models';
 import type { SandboxAdapter } from '@heynixie/sandbox';
@@ -180,6 +180,12 @@ async function startLoggedWriter(dataDir: string, options: LoggedWriterOptions):
     schemaTo: writer.migration.to,
     isCopied: writer.migration.copyPath !== null,
   });
+
+  const purgedKeys = await removePurgedRecordKeys({ writer });
+
+  if (purgedKeys > 0) {
+    options.log('writer.purged_keys_removed', { count: purgedKeys });
+  }
 
   if (isSpendLedgerUpgrade(writer.migration)) {
     for (const total of await readUncountedCharges(writer.db)) {

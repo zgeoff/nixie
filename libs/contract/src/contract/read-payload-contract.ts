@@ -10,7 +10,6 @@ const readableSchema = z.object({
   toolCall: z
     .object({ input: jsonObjectSchema.optional(), content: jsonObjectSchema.optional() })
     .optional(),
-  worker: z.object({ text: z.string().optional(), detail: z.string().optional() }).optional(),
 });
 
 const forgottenSchema = z.object({ status: z.literal('forgotten') });

@@ -19,3 +19,4 @@ export { buildTestErasable } from './build-test-erasable';
 export type { MigratedDataIO, MigratedTemplateIO } from './write-migrated-data';
 export { createMigratedTemplate, writeMigratedData } from './write-migrated-data';
 export { writeTestMigratedData } from './write-test-migrated-data';
+export { seedPurgedRecordKey } from './seed-purged-record-key';

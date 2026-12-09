@@ -60,23 +60,5 @@ export async function readRecordPayload(
               : { content: visible.toolCall.content }),
           },
         }),
-    ...(visible.worker === undefined ? {} : { worker: pickWorkerPayload(visible.worker) }),
   };
-}
-
-type Visible = NonNullable<ReturnType<typeof toContractRecord>>;
-
-function pickWorkerPayload(worker: NonNullable<Visible['worker']>): {
-  text?: string;
-  detail?: string;
-} {
-  if (worker.phase === 'turn' && worker.text !== undefined) {
-    return { text: worker.text };
-  }
-
-  if (worker.phase === 'ended' && worker.detail !== undefined) {
-    return { detail: worker.detail };
-  }
-
-  return {};
 }

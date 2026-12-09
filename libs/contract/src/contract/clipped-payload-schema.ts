@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const fieldSchema = z.enum(['toolCall.input', 'toolCall.content', 'worker.text', 'worker.detail']);
+const fieldSchema = z.enum(['toolCall.input', 'toolCall.content']);
 
 // a key of an object, or an index of an array
 const pathStepSchema = z.union([z.string(), z.number()]);

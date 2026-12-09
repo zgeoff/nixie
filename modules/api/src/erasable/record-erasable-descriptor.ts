@@ -56,8 +56,6 @@ export const recordErasableDescriptor = {
       'tool_result',
       'trigger.mail_woke',
       'trigger.task_input',
-      'worker.run_ended',
-      'worker.turn_ended',
     ],
     unforgettable: [
       'definition.changed',

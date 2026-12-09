@@ -13,7 +13,6 @@ import { promptsRecordTopics } from '@heynixie/prompts';
 import { proposalRecordTopics } from '@heynixie/proposals';
 import { remindersRecordTopics } from '@heynixie/reminders';
 import { sessionsRecordTopics } from '@heynixie/sessions/records';
-import { workerRecordTopics } from '@heynixie/sessions/worker-records';
 import { skillsRecordTopics } from '@heynixie/skills';
 import { tasksRecordTopics } from '@heynixie/tasks/task';
 import { toolsRecordTopics } from '@heynixie/tools/records';
@@ -43,6 +42,5 @@ export function collectModuleRecordTopicMaps() {
     toolsRecordTopics,
     triggersRecordTopics,
     turnInputsRecordTopics,
-    workerRecordTopics,
   ];
 }

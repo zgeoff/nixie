@@ -10,7 +10,7 @@ export interface LedgerEntry {
 }
 
 // Every row of the spend ledger, in key order: each budget's amount in each period, and what each
-// task run and worker run spent.
+// task run spent.
 export async function readLedger(db: Kysely<unknown>): Promise<readonly LedgerEntry[]> {
   const rows = await db
     .$extendTables<BudgetsTables>()

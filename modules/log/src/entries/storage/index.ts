@@ -19,6 +19,7 @@ export { writeDataBackup } from '../../record/write-data-backup';
 export type { DataStorage } from '../../utils/data-storage';
 export { writeDatabasePair } from '../../data/write-database-pair';
 export { writeKeyStoreCheckpoint } from '../../key/write-key-store-checkpoint';
+export { removePurgedRecordKeys } from '../../key/remove-purged-record-keys';
 export { requireWriterEpoch } from '../../writer/require-writer-epoch';
 export type { LogReset, LogResetOptions } from '../../record/run-log-reset';
 export { runLogReset } from '../../record/run-log-reset';

@@ -678,6 +678,9 @@ export interface NixieTables {
     readonly same_thing: string | null;
     readonly first_seen_at: number | null;
   };
+  readonly purged_record_keys: {
+    readonly key_id: string;
+  };
   readonly push_subscriptions: {
     readonly endpoint: string;
     readonly identity_id: string;

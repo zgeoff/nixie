@@ -10,6 +10,7 @@ import { chargeBudgetsInTransaction } from '../charge/charge-budgets-in-transact
 import { budgetChargedCodec } from '../record/budget-charged-codec';
 import { budgetCreditedCodec } from '../record/budget-credited-codec';
 import { startTestBudgets } from '../test-utils';
+import { seedForeignRecord } from '../test-utils/seed-foreign-record';
 import { budgetProjections } from './budget-projections';
 
 test('it lists the ledger before the charges, because a credit reads its charge', () => {
@@ -274,4 +275,37 @@ test('it rolls back the ledger change with the record that caused it', async () 
   const charges = await sql`select * from budget_charges`.execute(ctx.writer.db);
 
   expect([records.rows, ledger.rows, charges.rows]).toStrictEqual([[], [], []]);
+});
+
+test("it sets a task run's row from its meter reads alone, and sets no row for any other record of the run", async () => {
+  const ctx = await startTestBudgets();
+
+  await seedForeignRecord(ctx.writer, 'task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'box-1',
+    reason: 'run_start',
+    countMicros: 100_000,
+  });
+
+  await seedForeignRecord(ctx.writer, 'worker.turn_ended', { taskRunID: 'run-1', dollars: 0.5 });
+
+  await seedForeignRecord(ctx.writer, 'worker.run_ended', {
+    workerRunID: 'worker-run-1',
+    used: { dollars: 0.5, tokens: 1500 },
+  });
+
+  await seedForeignRecord(ctx.writer, 'task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'box-1',
+    reason: 'step_end',
+    countMicros: 300_000,
+  });
+
+  await runProjectionRebuild(ctx.log);
+
+  const ledger = await sql`select ledger_key, amount from spend_ledger`.execute(ctx.writer.db);
+
+  expect(ledger.rows).toStrictEqual([
+    { ledger_key: 'task_run:run-1|micros:USD|none|', amount: 200_000 },
+  ]);
 });

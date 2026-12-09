@@ -1,5 +1,4 @@
 import { faker } from '@faker-js/faker';
-import { workerViewSchema } from '@heynixie/contract';
 import { Collection } from '@msw/data';
 import { z } from 'zod';
 import { approvalRows } from './approval-rows';
@@ -197,7 +196,6 @@ const records = new Collection({
     taskMessage: taskMessageSchema.optional(),
     thread: z.string().default('conversation'),
     toolCall: toolCallSchema.optional(),
-    worker: workerViewSchema.optional(),
   }),
 });
 

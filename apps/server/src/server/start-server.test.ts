@@ -13,6 +13,7 @@ import {
 } from '@heynixie/log/records';
 import type { JSONValue, Log } from '@heynixie/log/records';
 import { startWriter } from '@heynixie/log/storage';
+import { seedPurgedRecordKey } from '@heynixie/log/test-utils';
 import { mapPromptProposalRecord } from '@heynixie/prompts';
 import { proposeInTransaction } from '@heynixie/proposals';
 import { startTestProposals } from '@heynixie/proposals/test-utils';
@@ -335,6 +336,44 @@ test('it starts the upgraded database at the client devices migration, the one b
   const ctx = await base.startProposalsUpgrade();
 
   expect(ctx.readPreviousMigration()).toBe('give each full session a client device row');
+});
+
+test('it removes each listed key from the key store at start and empties the list', async () => {
+  const nixie = await startInProcessNixie({
+    hasStarterRules: false,
+    beforeStart: async (files) => {
+      const writer = await startWriter({ dataDir: files.dataDir });
+
+      await seedPurgedRecordKey(writer, 'key-of-a-removed-record');
+
+      await writer.stop();
+    },
+  });
+
+  const removed = await nixie.waitForLogEvent('writer.purged_keys_removed');
+
+  await nixie.waitForLogEvent('ready');
+
+  nixie.signalStop();
+
+  await nixie.waitForExit();
+
+  const writer = await startWriter({ dataDir: nixie.dataDir });
+
+  onTestFinished(() => writer.stop());
+
+  const keys =
+    await sql`select key_id from record_keys where key_id = 'key-of-a-removed-record'`.execute(
+      writer.keys,
+    );
+
+  const listed = await sql`select key_id from purged_record_keys`.execute(writer.db);
+
+  expect({ removed, keys: keys.rows, listed: listed.rows }).toMatchObject({
+    removed: { event: 'writer.purged_keys_removed', count: 1 },
+    keys: [],
+    listed: [],
+  });
 });
 
 test('#ServerOptions refuses a crash harness and a clock of its own together, and takes either alone', () => {

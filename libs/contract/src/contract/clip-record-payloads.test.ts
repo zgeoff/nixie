@@ -84,38 +84,6 @@ test('it leaves out a field that stays past 64 KiB after its cuts, and lists it 
   ]);
 });
 
-test('it cuts the text of a worker turn', () => {
-  const turn: LogRecord = {
-    kind: 'worker.turn_ended',
-    recordedAt: new Date('2026-11-01T09:00:00Z'),
-    sequence: 13,
-    thread: 'k3vq8m2xpa',
-    worker: {
-      phase: 'turn',
-      workerRunID: 'w1',
-      callID: 'call-1',
-      turn: 1,
-      tokens: 10,
-      dollars: 0.01,
-      text: 'c'.repeat(9000),
-    },
-  };
-
-  expect(clipRecordPayloads(turn)).toStrictEqual({
-    ...turn,
-    clipped: [{ field: 'worker.text', path: [], bytes: 9000 }],
-    worker: {
-      phase: 'turn',
-      workerRunID: 'w1',
-      callID: 'call-1',
-      turn: 1,
-      tokens: 10,
-      dollars: 0.01,
-      text: 'c'.repeat(payloadClipBytes),
-    },
-  });
-});
-
 test('it returns a record with no long string unchanged', () => {
   const record: LogRecord = {
     kind: 'tool_result',

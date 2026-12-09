@@ -823,10 +823,10 @@ test('it rebuilds a session from a thread that holds a record of a kind no modul
   expect(opening.record.recentRecords).toBe(2);
 });
 
-test('it rebuilds a session from a thread that holds the records of a worker run, and leaves each of them out', async () => {
+test('it rebuilds a session from a thread that holds the tool calls of another run, and leaves them out', async () => {
   const ctx = await setupTest();
 
-  const workerRunID = '0d9c6a52-3f5e-4b6a-9a52-2f0f4f2b7c11';
+  const otherRunID = '0d9c6a52-3f5e-4b6a-9a52-2f0f4f2b7c11';
 
   await writeRecords(ctx.tasks.context.log, [
     {
@@ -841,31 +841,13 @@ test('it rebuilds a session from a thread that holds the records of a worker run
       thread: 'conversation',
       payload: {
         callID: 'c9a1',
-        runID: workerRunID,
+        runID: otherRunID,
         toolUseID: null,
         tool: 'web.fetch',
-        model: 'claude-worker-1',
-        profile: 'worker',
+        model: 'claude-test-2',
+        profile: 'research',
       },
       erasable: { input: { url: 'https://parcels.test/status' } },
-    },
-    {
-      kind: 'worker.turn_ended',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: {
-        workerRunID,
-        callID: 'c9a0',
-        model: 'claude-worker-1',
-        profile: 'worker',
-        turn: 1,
-        inputTokens: 100,
-        outputTokens: 10,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-        dollars: 0.01,
-      },
-      erasable: { text: 'The parcel page says it came at noon.' },
     },
     {
       kind: 'model.reply',
@@ -894,7 +876,6 @@ test('it rebuilds a session from a thread that holds the records of a worker run
 
   expect(text).toInclude('It came at noon.');
   expect(text).not.toInclude('parcels.test');
-  expect(text).not.toInclude('The parcel page says');
   expect(opening.record.recentRecords).toBe(2);
 });
 

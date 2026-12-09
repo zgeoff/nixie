@@ -70,8 +70,6 @@ function setupTest() {
     'places.changed': ['name'],
     'places.removed': ['placeID'],
     'places.acted': ['placeID', 'shortID'],
-    'worker.run_ended': ['detail'],
-    'worker.turn_ended': ['text'],
 
     // The fields of a result are the content its tool declares, so they differ by tool.
     tool_result: [],
