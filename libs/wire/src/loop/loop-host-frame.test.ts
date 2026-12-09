@@ -1,0 +1,88 @@
+import { expect, test } from 'bun:test';
+import type { LoopHostFrame } from './loop-host-frame';
+import { loopHostFrameSchema } from './loop-host-frame';
+
+test('it reads back a request frame with each kind of block and message', () => {
+  const frame: LoopHostFrame = {
+    type: 'request',
+    request: 4810,
+    profile: {
+      harness: 'loop',
+      api: 'anthropic-messages',
+      model: 'claude-test-1',
+      baseURL: 'http://broker.test/anthropic',
+      effort: 'high',
+      cacheLifetime: 'short',
+      credential: { kind: 'chatgpt_plan', accountID: 'acct-1', planType: 'plus' },
+    },
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [
+        {
+          name: 'beds.read',
+          description: 'Reads one garden bed.',
+          inputSchema: { type: 'object', properties: { bed: { type: 'string' } } },
+        },
+      ],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'How is bed 3?' },
+            { type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=' },
+          ],
+        },
+        {
+          role: 'assistant',
+          content: [{ type: 'call', id: 'call-7', name: 'beds.read', input: { bed: '3' } }],
+          source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
+        },
+        {
+          role: 'result',
+          call: 0,
+          isError: false,
+          content: [{ type: 'text', text: 'Bed 3 holds kale.' }],
+        },
+      ],
+    },
+    output: { type: 'object' },
+  };
+
+  const sent = JSON.stringify(frame);
+
+  expect(loopHostFrameSchema.parse(JSON.parse(sent))).toStrictEqual(frame);
+});
+
+test('it refuses a frame of an unknown type', () => {
+  expect(() => loopHostFrameSchema.parse({ type: 'pause', request: 4810 })).toThrow();
+});
+
+test('it refuses an image block whose data is not base64', () => {
+  expect(() =>
+    loopHostFrameSchema.parse({
+      type: 'request',
+      request: 4810,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'high',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      input: {
+        cacheKey: '00000000-0000-4000-8000-000000000001',
+        system: 'You keep the garden log.',
+        tools: [],
+        messages: [
+          {
+            role: 'user',
+            content: [{ type: 'image', mediaType: 'image/png', sha256: 'a1'.repeat(32) }],
+          },
+        ],
+      },
+    }),
+  ).toThrow();
+});
