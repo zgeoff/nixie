@@ -120,6 +120,7 @@ test.each([
   ['modules/connectors/src/entries/search/index.ts', 'search-images-off'],
   ['modules/policy/src/entries/place/index.ts', 'places-page'],
   ['apps/server/src/skill/read-run-skill-list.ts', 'job-skills'],
+  ['modules/tasks/src/task/start/plan-task-start.ts', 'task-skills'],
   ['apps/server/src/rule/build-mandate-tool.ts', 'rule-condition'],
   ['apps/server/src/place/make-blocked-place-finder.ts', 'trusted-places'],
   ['guests/fetch/src/test-utils/run-site-fetcher.ts', 'device-layout'],

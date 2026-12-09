@@ -217,7 +217,7 @@ export function buildScriptedReplies(
     ];
   }
 
-  const { reply: taskReply, memory: taskMemory, ...task } = reply.task;
+  const { reply: taskReply, memory: taskMemory, skillReads, ...task } = reply.task;
 
   // A task writes memory only when its start grants the read and the tool
   const taskStart =
@@ -260,6 +260,10 @@ export function buildScriptedReplies(
     { text: reply.text, ...forCost, ...forConversation },
     ...handoverAnswer,
     ...taskProposal,
+    ...[...(task.skills ?? []), ...(skillReads ?? [])].map((name) => ({
+      toolUse: { name: 'mcp__nixie__skill_read', input: { name } },
+      when: (body: ScriptedBody) => !isConversationTurn(body),
+    })),
     { text: taskReply, when: (body: ScriptedBody) => !isConversationTurn(body) },
   ];
 }

@@ -140,6 +140,70 @@ test('it queues the task start and the conversation reply for the conversation, 
   ]);
 });
 
+test("it starts a task with the start's persona and skills, and queues the task's skill reads before its reply", () => {
+  const replies = buildScriptedReplies({
+    text: 'I started a fresh reader.',
+    task: {
+      name: 'Fresh reader',
+      brief: 'Read the tide skill.',
+      reply: 'Read it.',
+      persona: 'none',
+      skills: ['tide-tables'],
+      skillReads: ['bird-log'],
+    },
+  });
+
+  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
+  const taskBody = { tools: [{ name: 'mcp__nixie__skill_read' }] };
+
+  expect(
+    replies.map((reply) => ({
+      reply: { ...reply, when: undefined },
+      forConversation: reply.when?.(conversation),
+      forTask: reply.when?.(taskBody),
+    })),
+  ).toStrictEqual([
+    {
+      reply: {
+        toolUse: {
+          name: 'mcp__nixie__task_start',
+          input: {
+            name: 'Fresh reader',
+            brief: 'Read the tide skill.',
+            persona: 'none',
+            skills: ['tide-tables'],
+          },
+        },
+        when: undefined,
+      },
+      forConversation: true,
+      forTask: false,
+    },
+    {
+      reply: { text: 'I started a fresh reader.', when: undefined },
+      forConversation: true,
+      forTask: false,
+    },
+    {
+      reply: {
+        toolUse: { name: 'mcp__nixie__skill_read', input: { name: 'tide-tables' } },
+        when: undefined,
+      },
+      forConversation: false,
+      forTask: true,
+    },
+    {
+      reply: {
+        toolUse: { name: 'mcp__nixie__skill_read', input: { name: 'bird-log' } },
+        when: undefined,
+      },
+      forConversation: false,
+      forTask: true,
+    },
+    { reply: { text: 'Read it.', when: undefined }, forConversation: false, forTask: true },
+  ]);
+});
+
 test('it queues a draw, an edit of the drawn picture, and a list before the reply', () => {
   const replies = buildScriptedReplies({
     text: 'Here are both pictures.',

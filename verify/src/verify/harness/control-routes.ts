@@ -19,6 +19,15 @@ const startedTaskSchema = z.strictObject({
 
   // a memory the task proposes in its first turn, before its reply
   memory: z.string().min(1).optional(),
+
+  // the persona the start gives the task; absent, the start names none
+  persona: z.enum(['default', 'none']).optional(),
+
+  // the skills the start names, which the task reads in its first turn, before its reply
+  skills: skillNamesSchema.optional(),
+
+  // more skills the task reads in its first turn, after the ones its start names
+  skillReads: skillNamesSchema.optional(),
 });
 
 const codingTaskSchema = z.strictObject({
