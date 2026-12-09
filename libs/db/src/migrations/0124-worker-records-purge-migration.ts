@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { rebuildThreads } from '../database/rebuild-threads';
 import { requireNoOrphans } from '../database/require-no-orphans';
 import { requireNoProjectionOrphans } from '../database/require-no-projection-orphans';
-import { rewriteTaskRunSpend } from '../database/rewrite-task-run-spend';
 import { toChunks } from '../database/to-chunks';
 import { withTriggersDropped } from '../database/with-triggers-dropped';
 import { readQueryRows } from '../read-query-rows';
@@ -51,11 +50,6 @@ export const workerRecordsPurgeMigration: Migration = {
       await writeSequenceHolder(tx, newest, removedSet.size);
       await removeWorkerLedgerRows(tx);
 
-      await rewriteTaskRunSpend(tx, {
-        charges: workers,
-        readRunIDs: new Set(meterReads.map((read) => read.task_run_id)),
-      });
-
       await rewriteTurnBuckets(
         tx,
         workers.filter((record) => record.kind === 'worker.turn_ended'),
@@ -78,18 +72,13 @@ const workerRecordSchema = z.object({
   sequence: z.number(),
   kind: z.string(),
   recorded_at: z.number(),
-  thread: z.string().nullable(),
-  task_run_id: z.string().nullable(),
-  dollars: z.number().nullable(),
 });
 
 type WorkerRecord = z.output<typeof workerRecordSchema>;
 
 function readWorkerRecords(tx: Transaction<unknown>): Promise<readonly WorkerRecord[]> {
   return readQueryRows(
-    sql`select sequence, kind, recorded_at, thread,
-        json_extract(payload, '$.taskRunID') as task_run_id,
-        json_extract(payload, '$.dollars') as dollars
+    sql`select sequence, kind, recorded_at
       from records
       where kind in (${sql.join(workerKinds)})
       order by sequence`,
@@ -98,20 +87,20 @@ function readWorkerRecords(tx: Transaction<unknown>): Promise<readonly WorkerRec
   );
 }
 
-const meterReadSchema = z.object({ sequence: z.number(), task_run_id: z.string() });
-
-type WorkerMeterRead = z.output<typeof meterReadSchema>;
+const sequenceSchema = z.object({ sequence: z.number() });
 
 // The reads that a worker run's meter wrote at its start and its end.
-function readWorkerMeterReads(tx: Transaction<unknown>): Promise<readonly WorkerMeterRead[]> {
+function readWorkerMeterReads(
+  tx: Transaction<unknown>,
+): Promise<readonly z.output<typeof sequenceSchema>[]> {
   return readQueryRows(
-    sql`select sequence, json_extract(payload, '$.taskRunID') as task_run_id
+    sql`select sequence
       from records
       where kind = 'task.meter_read'
         and json_extract(payload, '$.reason') in ('worker_start', 'worker_end')
       order by sequence`,
     tx,
-    meterReadSchema,
+    sequenceSchema,
   );
 }
 
@@ -134,8 +123,6 @@ async function readKeyIDs(
 
   return found;
 }
-
-const sequenceSchema = z.object({ sequence: z.number() });
 
 // A forget of a removed record means nothing once the record is gone.
 async function readForgetRecords(

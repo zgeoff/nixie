@@ -85,39 +85,11 @@ async function setupTest() {
           ${run.endedSequence ?? null}, ${run.endedSequence === undefined ? null : 1},
           ${run.ended === undefined ? null : JSON.stringify(run.ended)})`.execute(db);
     },
-    readPayloads: async (kind: string): Promise<unknown[]> => {
-      const rows = await readQueryRows(
-        sql`select payload from records where kind = ${kind} order by sequence`,
-        db,
-        z.object({ payload: z.string() }),
-      );
-
-      return rows.map((row) => JSON.parse(row.payload));
-    },
-    readRunEnds: async (): Promise<unknown[]> => {
-      const rows = await readQueryRows(
-        sql`select ended from task_runs order by run_id`,
-        db,
-        z.object({ ended: z.string().nullable() }),
-      );
-
-      return rows.map((row) => (row.ended === null ? null : JSON.parse(row.ended)));
-    },
-    readChangedRunEnds: async (): Promise<unknown[]> => {
-      const rows = await readQueryRows(
-        sql`select row from projection_changes where projection = 'task_runs' order by sequence`,
-        db,
-        z.object({ row: z.string() }),
-      );
-
-      const endedRowSchema = z.object({ ended: z.string() });
-
-      return rows.map((entry) => {
-        const row = endedRowSchema.parse(JSON.parse(entry.row));
-
-        return JSON.parse(row.ended);
-      });
-    },
+    readPayloads: (kind: string) =>
+      readRows(sql`select sequence, payload from records where kind = ${kind} order by sequence`),
+    readTaskRuns: () =>
+      readRows(sql`select run_id, opened_sequence, opened, ended_sequence, ended from task_runs
+        order by run_id`),
     writeExpiredKey: async (keyID: string, startedSequence: number): Promise<void> => {
       await sql`insert into expired_keys (key_id, started_sequence)
         values (${keyID}, ${startedSequence})`.execute(db);
@@ -297,7 +269,7 @@ test("it lists each removed record's key, and removes only the expired keys that
   });
 });
 
-test("it drops each worker run's ledger rows and sets a task run's row and its changes to the dollars of its kept reads", async () => {
+test("it drops each worker run's ledger rows and the changes of its removed records, and keeps each task run's row", async () => {
   const ctx = await setupTest();
 
   const start = await ctx.writeRecord('task.meter_read', {
@@ -355,7 +327,7 @@ test("it drops each worker run's ledger rows and sets a task run's row and its c
     changes: await ctx.readChanges('spend_ledger'),
   }).toStrictEqual({
     ledger: [
-      { ledger_key: runKey, amount: 3000 },
+      { ledger_key: runKey, amount: 803_000 },
       { ledger_key: otherKey, amount: 7000 },
     ],
     changes: [
@@ -363,63 +335,101 @@ test("it drops each worker run's ledger rows and sets a task run's row and its c
       {
         sequence: stepEnd,
         row_key: runKey,
-        row: JSON.stringify({ ledger_key: runKey, amount: 3000 }),
+        row: JSON.stringify({ ledger_key: runKey, amount: 803_000 }),
       },
     ],
   });
 });
 
-test('it sets to zero the row of a task run whose only read was a worker run meter read', async () => {
+test('it leaves the ledger row, the saved end, the meter reads and the task run row of a task run that had a worker run as they were', async () => {
   const ctx = await setupTest();
+
+  const metered = await ctx.writeRecord('task.run_opened', {
+    runID: 'run-1',
+    taskID: 'task-1',
+    meter: 'records',
+  });
+
+  const unmetered = await ctx.writeRecord('task.run_opened', { runID: 'run-2', taskID: 'task-1' });
+
+  const start = await ctx.writeRecord('task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'task-1',
+    reason: 'run_start',
+    countMicros: 0,
+  });
+
+  await ctx.writeRecord('worker.turn_ended', {
+    workerRunID: 'worker-run-1',
+    taskRunID: 'run-1',
+    dollars: 0.3,
+  });
 
   await ctx.writeRecord('task.meter_read', {
     taskRunID: 'run-1',
-    sandbox: 'box-2',
+    sandbox: 'task-1',
     reason: 'worker_end',
     countMicros: 300_000,
   });
 
-  await ctx.writeLedgerRow('task_run:run-1|micros:USD|none|', 300_000);
-  await ctx.runMigration();
-
-  const ledger = await ctx.readLedger();
-
-  expect(ledger).toStrictEqual([{ ledger_key: 'task_run:run-1|micros:USD|none|', amount: 0 }]);
-});
-
-test("it takes a worker run's charges out of the row and the saved end of a task run with no meter read", async () => {
-  const ctx = await setupTest();
-  const opened = await ctx.writeRecord('task.run_opened', { runID: 'run-1', taskID: 'task-1' });
-
-  // A worker record from before the records named their task run belongs to the open one.
-  await ctx.writeRecord('worker.turn_ended', { workerRunID: 'worker-run-1', dollars: 0.2 });
+  const stepEnd = await ctx.writeRecord('task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'task-1',
+    reason: 'step_end',
+    countMicros: 350_000,
+  });
 
   await ctx.writeRecord('worker.gateway_charged', {
-    workerRunID: 'worker-run-1',
-    taskRunID: 'run-1',
+    workerRunID: 'worker-run-2',
+    taskRunID: 'run-2',
     dollars: 0.1,
   });
 
-  const endedPayload = { runID: 'run-1', used: { turns: 1, dollars: 0.35 } };
+  const meteredEnd = await ctx.writeRecord('task.run_ended', {
+    runID: 'run-1',
+    used: { turns: 2, dollars: 0.35 },
+  });
 
-  const ended = await ctx.writeRecord('task.run_ended', endedPayload);
-
-  const runKey = 'task_run:run-1|micros:USD|none|';
+  const unmeteredEnd = await ctx.writeRecord('task.run_ended', {
+    runID: 'run-2',
+    used: { turns: 1, dollars: 0.15 },
+  });
 
   await ctx.writeTaskRun({
     runID: 'run-1',
-    openedSequence: opened,
-    opened: { runID: 'run-1', taskID: 'task-1' },
-    endedSequence: ended,
-    ended: endedPayload,
+    openedSequence: metered,
+    opened: { runID: 'run-1', taskID: 'task-1', meter: 'records' },
+    endedSequence: meteredEnd,
+    ended: { runID: 'run-1', used: { turns: 2, dollars: 0.35 } },
   });
 
-  await ctx.writeLedgerRow(runKey, 350_000);
-  await ctx.writeChange(ended, 'spend_ledger', runKey, { ledger_key: runKey, amount: 350_000 });
+  await ctx.writeTaskRun({
+    runID: 'run-2',
+    openedSequence: unmetered,
+    opened: { runID: 'run-2', taskID: 'task-1' },
+    endedSequence: unmeteredEnd,
+    ended: { runID: 'run-2', used: { turns: 1, dollars: 0.15 } },
+  });
 
-  await ctx.writeChange(ended, 'task_runs', 'run-1', {
-    run_id: 'run-1',
-    ended: JSON.stringify(endedPayload),
+  const meteredKey = 'task_run:run-1|micros:USD|none|';
+  const unmeteredKey = 'task_run:run-2|micros:USD|none|';
+
+  await ctx.writeLedgerRow(meteredKey, 350_000);
+  await ctx.writeLedgerRow(unmeteredKey, 150_000);
+
+  await ctx.writeChange(stepEnd, 'spend_ledger', meteredKey, {
+    ledger_key: meteredKey,
+    amount: 350_000,
+  });
+
+  await ctx.writeChange(unmeteredEnd, 'spend_ledger', unmeteredKey, {
+    ledger_key: unmeteredKey,
+    amount: 150_000,
+  });
+
+  await ctx.writeChange(unmeteredEnd, 'task_runs', 'run-2', {
+    run_id: 'run-2',
+    ended: JSON.stringify({ runID: 'run-2', used: { turns: 1, dollars: 0.15 } }),
   });
 
   await ctx.runMigration();
@@ -428,79 +438,82 @@ test("it takes a worker run's charges out of the row and the saved end of a task
     ledger: await ctx.readLedger(),
     ledgerChanges: await ctx.readChanges('spend_ledger'),
     ends: await ctx.readPayloads('task.run_ended'),
-    runEnds: await ctx.readRunEnds(),
-    changedEnds: await ctx.readChangedRunEnds(),
+    reads: await ctx.readPayloads('task.meter_read'),
+    taskRuns: await ctx.readTaskRuns(),
+    taskRunChanges: await ctx.readChanges('task_runs'),
   }).toStrictEqual({
-    ledger: [{ ledger_key: runKey, amount: 50_000 }],
+    ledger: [
+      { ledger_key: meteredKey, amount: 350_000 },
+      { ledger_key: unmeteredKey, amount: 150_000 },
+    ],
     ledgerChanges: [
       {
-        sequence: ended,
-        row_key: runKey,
-        row: JSON.stringify({ ledger_key: runKey, amount: 50_000 }),
+        sequence: stepEnd,
+        row_key: meteredKey,
+        row: JSON.stringify({ ledger_key: meteredKey, amount: 350_000 }),
+      },
+      {
+        sequence: unmeteredEnd,
+        row_key: unmeteredKey,
+        row: JSON.stringify({ ledger_key: unmeteredKey, amount: 150_000 }),
       },
     ],
-    ends: [{ runID: 'run-1', used: { turns: 1, dollars: 0.05 } }],
-    runEnds: [{ runID: 'run-1', used: { turns: 1, dollars: 0.05 } }],
-    changedEnds: [{ runID: 'run-1', used: { turns: 1, dollars: 0.05 } }],
-  });
-});
-
-test("it takes a worker run's charges out of each later read of a task run metered by its records", async () => {
-  const ctx = await setupTest();
-
-  const opened = await ctx.writeRecord('task.run_opened', {
-    runID: 'run-1',
-    taskID: 'task-1',
-    meter: 'records',
-  });
-
-  const read = (reason: string, countMicros: number) =>
-    ctx.writeRecord('task.meter_read', {
-      taskRunID: 'run-1',
-      sandbox: 'task-1',
-      reason,
-      countMicros,
-    });
-
-  await read('run_start', 0);
-
-  await ctx.writeRecord('worker.turn_ended', {
-    workerRunID: 'worker-run-1',
-    taskRunID: 'run-1',
-    dollars: 0.3,
-  });
-
-  await read('worker_end', 300_000);
-  await read('step_end', 350_000);
-  await read('step_start', 350_000);
-  await read('step_end', 400_000);
-
-  const ended = await ctx.writeRecord('task.run_ended', {
-    runID: 'run-1',
-    used: { turns: 2, dollars: 0.7 },
-  });
-
-  await ctx.writeTaskRun({
-    runID: 'run-1',
-    openedSequence: opened,
-    opened: { runID: 'run-1', taskID: 'task-1', meter: 'records' },
-    endedSequence: ended,
-    ended: { runID: 'run-1', used: { turns: 2, dollars: 0.7 } },
-  });
-
-  await ctx.writeLedgerRow('task_run:run-1|micros:USD|none|', 700_000);
-  await ctx.runMigration();
-
-  const reads = await ctx.readPayloads('task.meter_read');
-
-  expect({
-    counts: reads.map((entry) => z.object({ countMicros: z.number() }).parse(entry).countMicros),
-    ledger: await ctx.readLedger(),
-    runEnds: await ctx.readRunEnds(),
-  }).toStrictEqual({
-    counts: [0, 50_000, 50_000, 100_000],
-    ledger: [{ ledger_key: 'task_run:run-1|micros:USD|none|', amount: 100_000 }],
-    runEnds: [{ runID: 'run-1', used: { turns: 2, dollars: 0.1 } }],
+    ends: [
+      {
+        sequence: meteredEnd,
+        payload: JSON.stringify({ runID: 'run-1', used: { turns: 2, dollars: 0.35 } }),
+      },
+      {
+        sequence: unmeteredEnd,
+        payload: JSON.stringify({ runID: 'run-2', used: { turns: 1, dollars: 0.15 } }),
+      },
+    ],
+    reads: [
+      {
+        sequence: start,
+        payload: JSON.stringify({
+          taskRunID: 'run-1',
+          sandbox: 'task-1',
+          reason: 'run_start',
+          countMicros: 0,
+        }),
+      },
+      {
+        sequence: stepEnd,
+        payload: JSON.stringify({
+          taskRunID: 'run-1',
+          sandbox: 'task-1',
+          reason: 'step_end',
+          countMicros: 350_000,
+        }),
+      },
+    ],
+    taskRuns: [
+      {
+        run_id: 'run-1',
+        opened_sequence: metered,
+        opened: JSON.stringify({ runID: 'run-1', taskID: 'task-1', meter: 'records' }),
+        ended_sequence: meteredEnd,
+        ended: JSON.stringify({ runID: 'run-1', used: { turns: 2, dollars: 0.35 } }),
+      },
+      {
+        run_id: 'run-2',
+        opened_sequence: unmetered,
+        opened: JSON.stringify({ runID: 'run-2', taskID: 'task-1' }),
+        ended_sequence: unmeteredEnd,
+        ended: JSON.stringify({ runID: 'run-2', used: { turns: 1, dollars: 0.15 } }),
+      },
+    ],
+    taskRunChanges: [
+      {
+        sequence: unmeteredEnd,
+        row_key: 'run-2',
+        row: JSON.stringify({
+          run_id: 'run-2',
+          ended: JSON.stringify({ runID: 'run-2', used: { turns: 1, dollars: 0.15 } }),
+        }),
+      },
+    ],
   });
 });
 
