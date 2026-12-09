@@ -58,7 +58,7 @@ builds the records and runs the kill points on a step per round.
 
 ## Constraints
 
-The harness calls the core as it stands, with these 8 changes. Each one's rule is in the part named.
+The harness calls the core as it stands, with these 9 changes. Each one's rule is in the part named.
 
 | Part of the core       | What changes, and why                                                                           | Rule in                           |
 | ---------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------- |
@@ -70,6 +70,7 @@ The harness calls the core as it stands, with these 8 changes. Each one's rule i
 | the model gateway      | 2 refusals on a route of this harness, for a stored copy and for 2 requests at once             | [the guest](guest.md#constraints) |
 | the harness record     | it gains `roles`, which the config's load and a task's start check for this harness             | [the guest](guest.md#constraints) |
 | the log                | it exports the chunked key delete of its erasure runner, so one checkpoint covers a transcript  | [records](records.md#constraints) |
+| a tool's image room    | it never fills on a thread of this harness, because the host picks each request's images        | [records](records.md#constraints) |
 
 The harness adds no table, no column and no migration.
 
@@ -101,6 +102,9 @@ The harness adds no table, no column and no migration.
 
 - The swap, and the removal of the 2 older harnesses with the machinery only they use. That work is
   in [Linear](https://linear.app/zgeoff/issue/GEO-2978).
+- The removal of the session image caps, of `isShown` and `roomLeft` in tool results, and of the
+  room a tool description mentions. The 2 older harnesses need them until the swap, and that work is
+  in [Linear](https://linear.app/zgeoff/issue/GEO-2985).
 - Workers. A worker stays on an older harness until nixie removes workers, in
   [Linear](https://linear.app/zgeoff/issue/GEO-2980), and the swap waits for that removal.
 - The `checker` and `call` roles. The harness serves the conversation and tasks first.

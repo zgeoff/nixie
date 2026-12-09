@@ -83,6 +83,7 @@ models:
       model: claude-opus-5-5
       effort: high
       context_window: 200000
+      images: { count: 100, bytes: 25165824 } # the most one request carries. These are the defaults.
       plan_login: true # the credential is a plan login. The default is false, for an API key.
 ```
 

@@ -118,7 +118,8 @@ interface InputAdded {
   payload:
     | { source: 'inbox'; read: number[] } // every inbox record that this one record renders
     | { source: 'tool'; callKey: string; result: number } // the tool_result record
-    | { source: 'notice' }; // such as an interruption's sentence
+    | { source: 'notice' } // such as an interruption's sentence
+    | { source: 'images'; from: number }; // the first record whose images still go to the model
   erasable: { messages: InputMessage[] };
   // attachments: as on the opening record
 }
@@ -225,10 +226,22 @@ Images:
   bytes.
 - The step makes the request frame's input by putting each image's bytes, in base64, in place of its
   digest.
-- When the frame would pass the host frame limit of 64 MiB, the step puts the text
-  `[image left out: too large to send]` in place of the oldest image, and repeats until the frame
-  fits. A frame that passes the limit with no image left ends as a request that failed with
+- A profile's `images` limit is the most images, and the most base64 bytes of images, that one
+  request to its model carries. The default is 100 images and 24 MiB, the caps a session has today.
+- Before a request, when the input's images pass either limit, the step writes one
+  `model.input_added` record with the source `images`. Its `from` is the sequence of the oldest
+  record at which the images from that record on come to half of each limit or less. The record that
+  holds the newest image always stays whole.
+- `buildInput` reads the newest `images` record after the opening, and gives the text
+  `[image left out: older than the newest images]` in place of each image in a record before its
+  `from`. It makes no other choice about an image, so equal records still give equal bytes.
+- Old images therefore go in one batch, and the prompt cache misses once for each batch. No request
+  drops one image at a time.
+- When the images of the newest record alone pass a limit, the request ends as one that failed with
   `overflow` does.
+- On a thread of this harness, the image room that a tool reserves from never fills, and
+  `toResultMessage` leaves `isShown` and `roomLeft` out of what the model reads. No step opens a new
+  transcript for images.
 
 Tool calls:
 

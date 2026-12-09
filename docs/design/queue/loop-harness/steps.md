@@ -103,7 +103,9 @@ Before a request, a step does these in order:
    compacts when the threshold asks for it. It then removes the keys of the transcript records
    before the newest opening.
 4. It stores the inbox as input.
-5. It builds the input, stores `model.request_started` and sends the request frame.
+5. It writes an `images` record when the input's images pass the profile's limit, as
+   [records](records.md#constraints) says.
+6. It builds the input, stores `model.request_started` and sends the request frame.
 
 The step applies the request limits before every `model.request_started` it stores: a turn's, a
 compaction's, and the replacement of an aborted request. A request over the limit is never sent.
@@ -231,7 +233,8 @@ Compaction and overflow:
 - A step that starts a turn compacts first when the newest `model.message` after the transcript's
   opening record holds a context at or past the threshold that
   [compaction](../../../architecture/core/compaction.md) describes. A transcript with no answer
-  since its opening never compacts.
+  since its opening never compacts. The context is the count the model API gave for that request, so
+  it holds the tokens of every image the request carried.
 - To compact, the step sends one request with the purpose `compaction` and no tools. Its input is
   the transcript's system prompt and one user message that holds the transcript's messages as text
   inside blocks, then the compaction instruction.
