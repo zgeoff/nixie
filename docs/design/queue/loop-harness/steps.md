@@ -178,7 +178,7 @@ The restart rule:
 - From the second on, when the newest of those records is newer than every `task.step_errored` of
   the step key, the step throws a step error with the reason `interrupted` before it does anything
   else. The task then waits its retry delay and counts the error, as
-  [steps](../../../architecture/core/tasks.md#steps) describes for every step error.
+  [step endings](../../../architecture/core/tasks.md#step-endings) describes for every step error.
 - A task therefore fails at the fourth interruption of one step.
 - A step commit clears the count, because the next step has a new step key.
 
@@ -209,7 +209,7 @@ Retries, held by the host:
   is the only retry clock, and it survives a restart.
 - The step error waits its own delay, whatever retry time the model API names.
 - A refused credential, a quota, a billing or account refusal and a missing model wait for you, as
-  [a call the model API refuses](../../../architecture/core/conversation-turns.md#a-call-the-model-api-refuses)
+  [replies and the session point](../../../architecture/core/conversation-turns.md#replies-and-the-session-point)
   describes.
 
 Messages that arrive while a step works:
@@ -232,9 +232,9 @@ Compaction and overflow:
 
 - A step that starts a turn compacts first when the newest `model.message` after the transcript's
   opening record holds a context at or past the threshold that
-  [compaction](../../../architecture/core/compaction.md) describes. A transcript with no answer
-  since its opening never compacts. The context is the count the model API gave for that request, so
-  it holds the tokens of every image the request carried.
+  [compaction](../../../architecture/core/conversation-turns.md#compaction) describes. A transcript
+  with no answer since its opening never compacts. The context is the count the model API gave for
+  that request, so it holds the tokens of every image the request carried.
 - To compact, the step sends one request with the purpose `compaction` and no tools. Its input is
   the transcript's system prompt and one user message that holds the transcript's messages as text
   inside blocks, then the compaction instruction.
@@ -270,8 +270,8 @@ Compaction and overflow:
 - **The spend count reads each request.** A turn that fails never writes `model.turn_ended`, so a
   count that reads only that record misses what the turn paid for.
 - **Assumes the action queue returns the earlier action for an equal action hash from a step it is
-  asked about.** [Actions](../../../architecture/core/actions.md#queuing-a-call) says so for one
-  step. No spike ran a queued tool twice. Before building `settleOpenCall`, the builder kills a step
+  asked about.** [Actions](../../../architecture/core/actions.md#action-queue) says so for one step.
+  No spike ran a queued tool twice. Before building `settleOpenCall`, the builder kills a step
   between a queued call's `tool_called` and its `tool_result`, and checks that one action exists
   after the step runs again and after an equal call in the turn's next round. When a second action
   appears, the builder stops and reports it, because the fix belongs to the queue.

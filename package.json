@@ -20,6 +20,7 @@
       "research/*",
       "!research/encoder",
       "!research/fetch-headless",
+      "!research/loop-harness-steps",
       "!research/pi-durable-guest",
       "!research/pi-durable-own-file",
       "!research/sandbox-memory",
