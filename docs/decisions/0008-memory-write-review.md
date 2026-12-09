@@ -7,10 +7,9 @@
 
 ## Decision
 
-Use your rules to set which memory writes need approval. The starter rules allow memory writes.
-nixie applies allowed writes at once and posts a notice. You can undo the write. When an ask rule
-matches or no rule matches, nixie
-[asks you to approve the write](../architecture/policy/approvals.md).
+In your rules, set which memory writes need approval. The starter rules allow memory writes. nixie
+applies allowed writes at once and posts a notice. You can undo the write. When an ask rule matches
+or no rule matches, nixie [asks you to approve the write](../architecture/policy/approvals.md).
 
 The assistant cites the events that support a memory's text. nixie labels each source by its event
 type.
@@ -30,5 +29,5 @@ type.
 | Require a typed quote, a destination check and a checker when no allow rule matches | You would have to review writes that the checker cannot confirm.  |
 | Propose every write                                                                 | You would have to review everyday writes in your approval digest. |
 | Skip review only for writes you request                                             | You would have to approve facts you mention in passing.           |
-| Approve a write on a matching quote alone                                           | The assistant can attach a real quote to an unrelated memory.     |
-| Give the checker only the quote                                                     | The checker can miss a question or denial around the quote.       |
+| Approve a write based only on a matching quote                                      | The assistant can attach a real quote to an unrelated memory.     |
+| Give the checker only the quote                                                     | The checker can miss a nearby question or denial.                 |

@@ -8,19 +8,19 @@
 ## Decision
 
 For each model harness, read the provider's response stream in a sandbox. Give the guest a stand-in
-credential and keep the real credential behind the broker. The host accepts a model reply only if
-its frame passes schema validation. The host runs nixie's tools and checks each call under
+credential and keep the real credential behind the broker. Accept a model reply on the host only if
+its frame passes schema validation. Run nixie's tools on the host and check each call under
 [nixie's tool policy](0059-the-rules-are-the-consent.md).
 
 Run the Agent SDK and Codex model loops in sandboxes. When the
-[thin model harness](0060-one-harness-a-thin-loop-on-the-event-log.md) first serves a role, the host
-runs the loop for that harness and keeps the transcript in the event log. A sandbox guest sends each
-model request and returns the answer. The guest keeps no turn state between requests.
+[thin model harness](0060-one-harness-a-thin-loop-on-the-event-log.md) first serves a role, run its
+loop on the host and keep the transcript in the event log. Use a sandbox guest to send each model
+request and return the answer. The guest keeps no turn state between requests.
 
 ## Why
 
 - If a guest crashes, the host can resume the thin harness's interrupted turn from the event log.
-- Parsing provider responses in a sandbox isolates the parser from the host.
+- Parse provider responses in a sandbox to isolate the parser from the host.
 
 ## Rejected alternatives
 
