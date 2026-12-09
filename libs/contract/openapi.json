@@ -23472,6 +23472,12 @@
                   "properties": {
                     "account": {
                       "type": "string"
+                    },
+                    "isGuarded": {
+                      "type": "boolean"
+                    },
+                    "warning": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -23988,7 +23994,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "isGuarded": {
+                      "type": "boolean"
+                    },
+                    "warning": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -25063,6 +25077,12 @@
                               "ready",
                               "forgotten"
                             ],
+                            "type": "string"
+                          },
+                          "isGuarded": {
+                            "type": "boolean"
+                          },
+                          "warning": {
                             "type": "string"
                           }
                         },
