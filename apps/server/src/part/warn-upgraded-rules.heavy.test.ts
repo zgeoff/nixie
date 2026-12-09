@@ -85,3 +85,27 @@ test('it logs nothing when no rule has a * pattern and a rule allows installs', 
 
   expect(ctx.log).not.toHaveBeenCalled();
 });
+
+test('it leaves a rule for sites only out of the address rules, and still names the missing install rule', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRules(
+    [
+      'allow-example-pages:',
+      '  outcome: allow',
+      '  effects: [send]',
+      "  destinations: ['https://example.test/*']",
+    ].join('\n'),
+  );
+
+  await ctx.runSeed();
+  await ctx.warn();
+
+  expect(ctx.log).toHaveBeenCalledTimes(1);
+
+  expect(ctx.log).toHaveBeenCalledWith(
+    'policy.package_installs_ask',
+    { action: expect.any(String) },
+    'warn',
+  );
+});

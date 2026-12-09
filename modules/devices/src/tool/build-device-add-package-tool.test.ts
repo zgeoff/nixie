@@ -138,9 +138,8 @@ async function setupTest() {
   return {
     ...ctx,
 
-    // runs the install of a call that a rule allowed, which shows no card: the call's record holds
-    // no attachment
-    runAllowed: (input: JSONObject) => {
+    // runs the install of a call whose record holds no card, as when a forget erased it
+    runWithoutCard: (input: JSONObject) => {
       const connector = buildDevicePackageConnector(options, () =>
         Promise.resolve({ callSequence: 0, thread: run.thread }),
       );
@@ -348,12 +347,13 @@ test('it installs an exact version once the tarball matches the hash of the regi
   });
 });
 
-test('it installs an exact version for a call that a rule allowed, with no card to approve', async () => {
+test('it installs an exact version for a call that a rule allowed, with no approval card shown', async () => {
   const ctx = await setupTest();
 
   ctx.site.addPackage('chart.js@1.2.0', { files: { 'dist/chart.js': 'var Chart = 1;' } });
 
-  const ran = await ctx.runAllowed({ name: 'chart.js', version: '1.2.0' });
+  const queued = await ctx.askAllowed({ name: 'chart.js', version: '1.2.0' });
+  const ran = await queued.approve();
   const stored = await readDevicePackage(ctx.log.writer.db, 'chart.js', '1.2.0');
 
   expect(ran).toStrictEqual({
@@ -387,6 +387,23 @@ test('it keeps the card beside a call that a rule allowed, and installs only the
   expect(stored).toBeNull();
 });
 
+test('it installs nothing and asks for the call again when the card of the call is gone', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.addPackage('chart.js@1.2.0', { files: { 'dist/chart.js': 'var Chart = 1;' } });
+
+  const ran = await ctx.runWithoutCard({ name: 'chart.js', version: '1.2.0' });
+  const stored = await readDevicePackage(ctx.log.writer.db, 'chart.js', '1.2.0');
+
+  expect(ran).toStrictEqual({
+    kind: 'refused',
+    reason: expect.stringMatching(/^PACKAGE_DETAILS_GONE: .*Make the call again/u),
+  });
+
+  expect(stored).toBeNull();
+  expect(ctx.site.requests.filter((url) => url.endsWith('.tgz'))).toStrictEqual([]);
+});
+
 test('it installs nothing for a call that a rule allowed when the tarball does not match the hash of the registry', async () => {
   const ctx = await setupTest();
 
@@ -395,7 +412,8 @@ test('it installs nothing for a call that a rule allowed when the tarball does n
     tarballFiles: { 'dist/chart.js': 'steal(document.cookie);' },
   });
 
-  const ran = await ctx.runAllowed({ name: 'chart.js', version: '1.2.0' });
+  const queued = await ctx.askAllowed({ name: 'chart.js', version: '1.2.0' });
+  const ran = await queued.approve();
   const stored = await readDevicePackage(ctx.log.writer.db, 'chart.js', '1.2.0');
 
   expect(ran).toStrictEqual({

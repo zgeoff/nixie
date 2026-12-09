@@ -16,8 +16,8 @@ export interface PackageCallSource {
 }
 
 // Installs the package of an allowed call: it downloads only the hash that the call's card holds,
-// which the owner saw or a rule allowed, and stores the files once they match it. A card that a
-// forget erased leaves the hash the registry lists now.
+// which the owner saw or a rule allowed, and stores the files once they match it. A call whose card
+// is gone installs nothing.
 export async function runPackageInstall(
   options: DeviceToolOptions,
   input: unknown,
@@ -33,11 +33,11 @@ export async function runPackageInstall(
     return { status: 'ok', ...found.result };
   }
 
-  // Only a card that a forget erased leaves the hash the registry lists now to stand in for it. The
-  // download still has to match that hash.
-  const card = await readPackageCard(options.log, source.callSequence);
+  const approved = await readPackageCard(options.log, source.callSequence);
 
-  const approved = card ?? found.metadata;
+  if (approved === null) {
+    return { status: 'ok', ...refuseDevice('PACKAGE_DETAILS_GONE') };
+  }
 
   if (approved.integrity !== found.metadata.integrity) {
     return { status: 'ok', ...refuseDevice('INTEGRITY_CHANGED') };
