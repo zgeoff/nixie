@@ -895,18 +895,25 @@ test.each([
   expect(earlier).toBeNull();
 });
 
-test('it reads a pending action of the task whatever step queued it', async () => {
-  const ctx = await setupTest();
-  const step = await createTestStep(ctx.context);
+test.each([
+  ['names no step', {}],
+  ['names only other steps', { stepKeys: ['other-task:7'] }],
+])(
+  'it reads a pending action of the task whatever step queued it, when the lookup %s',
+  async (_title, steps) => {
+    const ctx = await setupTest();
+    const step = await createTestStep(ctx.context);
 
-  const seed = buildActionSeeder({ context: ctx.context });
+    const seed = buildActionSeeder({ context: ctx.context });
 
-  const pending = await seed.action({ step, actionHash: 'hash-1' });
+    const pending = await seed.action({ step, actionHash: 'hash-1' });
 
-  const earlier = await ctx.bridge.queue.readRepeat({
-    taskID: step.lease.workID,
-    actionHash: 'hash-1',
-  });
+    const earlier = await ctx.bridge.queue.readRepeat({
+      taskID: step.lease.workID,
+      actionHash: 'hash-1',
+      ...steps,
+    });
 
-  expect(earlier).toStrictEqual({ actionID: pending.action_id, status: 'pending' });
-});
+    expect(earlier).toStrictEqual({ actionID: pending.action_id, status: 'pending' });
+  },
+);
