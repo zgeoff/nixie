@@ -25,10 +25,10 @@ async function setupTest(apiSettings = defaultAPISettings) {
 
   const dayMs = 24 * 60 * 60 * 1000;
 
-  const readProposedRules = async () => {
+  const readProposedRules = async (cause: 'proposed_rule' | 'mandate' = 'proposed_rule') => {
     const open = await readOpenProposals(rules.log.writer.db, rules.clock.now());
 
-    const rows = open.filter((row) => row.cause === 'proposed_rule');
+    const rows = open.filter((row) => row.cause === cause);
     const handler = rules.deps.handlers.get('rule_change');
 
     invariant(handler, 'the server wires the rule change handler');
@@ -153,6 +153,47 @@ async function setupTest(apiSettings = defaultAPISettings) {
               editOf: null,
             },
             erasable: { rule },
+          },
+        ]);
+
+        return proposed.proposalID;
+      }),
+
+    // A mandate whose sealed rules an earlier release wrote.
+    proposeSealedMandate: (rule: JSONObject) =>
+      withWriteTransaction(rules.log.writer, async (tx) => {
+        const actionHash = 'c'.repeat(64);
+        const expires = rules.clock.now() + dayMs;
+
+        const proposed = await proposeInTransaction(buildProposeDeps(rules.context), tx, {
+          family: 'rule_change',
+          kind: 'internal_change',
+          cause: 'mandate',
+          riskClass: 'always_ask',
+          actionHash,
+          ruleHash: null,
+          thread: null,
+          taskID: null,
+          deadlineAt: expires,
+          sameThing: null,
+          intervalMs: null,
+        });
+
+        await writeRecordsInTransaction(tx, rules.log, [
+          {
+            kind: 'rules.mandate_proposed',
+            definitions: rules.context.definitions(),
+            payload: {
+              proposalID: proposed.proposalID,
+              shortID: proposed.shortID,
+              mandateID: 'm1',
+              ruleHashes: ['d'.repeat(64)],
+              actionHash,
+              riskClass: 'always_ask',
+              expires,
+              proposedBy: 'nixie',
+            },
+            erasable: { title: 'Triage sends', rules: [{ id: 'mandate-m1-1', ...rule }] },
           },
         ]);
 
@@ -862,6 +903,56 @@ test.each<[string, JSONObject]>([
     ]);
   },
 );
+
+test.each<[string, JSONObject]>([
+  [
+    'the retired field definitions',
+    { outcome: 'allow', tools: ['test.send'], definitions: ['inbox-triage'], mandate: true },
+  ],
+  [
+    'the retired condition variable definition',
+    {
+      outcome: 'allow',
+      tools: ['test.send'],
+      cel: 'definition == "inbox-triage"',
+      note: 'Triage only.',
+      mandate: true,
+    },
+  ],
+])(
+  'it shows no rule on the card of a mandate whose sealed rule holds %s, and refuses its approval',
+  async (_title, rule) => {
+    const ctx = await setupTest();
+    const proposalID = await ctx.proposeSealedMandate(rule);
+    const [proposed] = await ctx.readProposedRules('mandate');
+    const answered = await ctx.answer(proposalID, 'approve');
+
+    expect([proposed?.body, answered]).toStrictEqual([
+      null,
+      expect.objectContaining({
+        status: 'refused',
+        refusal: expect.objectContaining({ reason: 'rule_gone' }),
+      }),
+    ]);
+  },
+);
+
+test('it declines a mandate whose sealed rule holds a retired name', async () => {
+  const ctx = await setupTest();
+
+  const proposalID = await ctx.proposeSealedMandate({
+    outcome: 'allow',
+    tools: ['test.send'],
+    definitions: ['inbox-triage'],
+    mandate: true,
+  });
+
+  await ctx.answer(proposalID, 'decline');
+
+  const row = await readProposal(ctx.log.writer.db, proposalID);
+
+  expect(row?.state).toBe('declined');
+});
 
 test('it declines a proposed rule whose sealed body holds a retired name', async () => {
   const ctx = await setupTest();
