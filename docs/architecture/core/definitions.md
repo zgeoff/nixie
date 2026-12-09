@@ -113,11 +113,10 @@ The seed refuses a lock entry whose folder is missing or whose content hash diff
 
 List the source skills the conversation can pin in the manifest. Omit the list to include the whole
 source catalog. List the skills a task needs in its definition. A task that `task.start` starts gets
-the skills its start names, and a start may name only skills its starter can load. A task with
-skills holds `skill.read`, `skill.reload` and `skill.reload_all`, and never the tools that write or
-vendor a skill. The assistant gets skill names and descriptions from the catalog. The `skill.read`
-tool refuses names outside the caller's available skills and paths outside the skill folder. Reading
-a skill grants no tools or permissions. nixie treats the returned text and file paths as untrusted.
+the skills its start names, and a start may name only skills its starter can load. The assistant
+gets skill names and descriptions from the catalog. The `skill.read` tool refuses names outside the
+caller's available skills and paths outside the skill folder. Reading a skill grants no tools or
+permissions. nixie treats the returned text and file paths as untrusted.
 
 When definitions are in force and the thread has no pin, the skill loader pins names to stored
 versions. A task run with its own list can read a pinned skill only if the list includes it. When a

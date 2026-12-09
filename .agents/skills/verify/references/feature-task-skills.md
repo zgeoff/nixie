@@ -8,12 +8,13 @@ thread with a `skills.pinned` record, and gets the skill tools and the catalog f
 only. A task with no persona and no memory may hold skills, so the assistant can ask a fresh reader
 to read a new skill and report what it says. In this journey, the conversation starts such a task
 with `tide-tables`, and the task calls `skill.read` for `tide-tables` and for `bird-log`, which is
-off its list. You check the start's options, the pin, and the outcome of each call.
+off its list. The scripted task replies with text and sends no report, so you check the start's
+options, the pin, and the outcome of each call on the task's thread.
 
 Run this journey on `local` only. It needs the scripted model and the `task` command, which
 `preview` lacks. It also needs a start with `NIXIE_VERIFY_JOB_SKILLS=1`, which puts the skills
 `tide-tables` and `bird-log` in the definitions. The conversation's list holds both, because the
-manifest lists no skills. The journey opens no browser page past the sign-in.
+manifest lists no skills. The journey sends its message from the chat page.
 
 Before you start, run `NIXIE_VERIFY_JOB_SKILLS=1 bun verify up --restart` and `bun verify doctor`.
 Restart again when an earlier attempt since `up` pressed Send in step 2, because the `task` command
