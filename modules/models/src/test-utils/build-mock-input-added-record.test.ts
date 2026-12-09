@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { buildMockInputAddedRecord } from './build-mock-input-added-record';
 
-test('it builds a readable notice input, and lets a test override its source', () => {
+test('it builds a readable notice input, and lets a test override its payload', () => {
   expect(
-    buildMockInputAddedRecord({ sequence: 9, source: { kind: 'images', from: 4 } }),
+    buildMockInputAddedRecord({ sequence: 9, payload: { source: 'images', from: 4 } }),
   ).toStrictEqual({
     sequence: 9,
     recordedAt: expect.any(Date),
@@ -19,7 +19,8 @@ test('it builds a readable notice input, and lets a test override its source', (
     payload: {
       model: 'claude-test-1',
       profile: 'chat-direct',
-      source: { kind: 'images', from: 4 },
+      source: 'images',
+      from: 4,
     },
     erasable: {
       status: 'readable',
@@ -27,7 +28,6 @@ test('it builds a readable notice input, and lets a test override its source', (
         messages: [
           { role: 'user', content: [{ type: 'text', text: 'Older images were left out.' }] },
         ],
-        markers: [],
       },
     },
   });

@@ -45,3 +45,25 @@ test('it builds a readable answer that counts the calls of the content a test gi
     },
   });
 });
+
+test('it stores the call count a test gives in place of the count of the content', () => {
+  expect(
+    buildMockMessageRecord({
+      content: [{ type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } }],
+      calls: 0,
+    }).payload,
+  ).toStrictEqual({
+    model: 'claude-test-1',
+    profile: 'chat-direct',
+    request: 2,
+    stop: 'calls',
+    calls: 0,
+    usage: {
+      uncachedInputTokens: 120,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 40,
+    },
+  });
+});

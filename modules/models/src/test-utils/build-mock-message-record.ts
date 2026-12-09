@@ -7,10 +7,9 @@ interface MessageOverrides {
   readonly sequence?: number;
   readonly request?: number;
   readonly content?: AnswerBlock[];
+  readonly calls?: number;
 }
 
-// A model's answer with one text block and no calls, with its fields readable. The payload's call
-// count is the number of call blocks in the content.
 export function buildMockMessageRecord(overrides: MessageOverrides = {}): LogRecord {
   const content = overrides.content ?? [{ type: 'text', text: 'Bed 3 holds kale.' }];
 
@@ -23,7 +22,7 @@ export function buildMockMessageRecord(overrides: MessageOverrides = {}): LogRec
       profile: 'chat-direct',
       request: overrides.request ?? 2,
       stop: content.some((block) => block.type === 'call') ? 'calls' : 'end',
-      calls: content.filter((block) => block.type === 'call').length,
+      calls: overrides.calls ?? content.filter((block) => block.type === 'call').length,
       usage: {
         uncachedInputTokens: 120,
         cacheReadTokens: 0,

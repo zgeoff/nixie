@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
-import { inputAddedFieldsSchema, modelInputAddedCodec } from './model-input-added-codec';
+import {
+  imagesFieldsSchema,
+  modelInputAddedCodec,
+  toolFieldsSchema,
+} from './model-input-added-codec';
 
 test.each([
   {
-    kind: 'inbox',
-    source: {
-      kind: 'inbox',
+    source: 'inbox',
+    fields: {
       read: [40, 41],
       marks: {
         pinnedCore: [{ itemID: 'item-1', version: 2 }],
@@ -15,20 +18,22 @@ test.each([
       },
     },
   },
-  { kind: 'tool', source: { kind: 'tool', callKey: '52:1', result: 58, endsTurn: true } },
-  { kind: 'notice', source: { kind: 'notice' } },
-  { kind: 'images', source: { kind: 'images', from: 44 } },
-] as const)('it decodes the $kind payload a writer encodes', (row) => {
+  { source: 'tool', fields: { callKey: '52:1', result: 58, endsTurn: true } },
+  { source: 'notice', fields: {} },
+  { source: 'images', fields: { from: 44 } },
+] as const)('it decodes the $source payload a writer encodes', (row) => {
   const payload = modelInputAddedCodec.encode({
     model: 'claude-test-1',
     profile: 'chat-direct',
     source: row.source,
+    ...row.fields,
   });
 
   expect(modelInputAddedCodec.decode(payload)).toStrictEqual({
     model: 'claude-test-1',
     profile: 'chat-direct',
     source: row.source,
+    ...row.fields,
   });
 });
 
@@ -37,7 +42,10 @@ test('it refuses a call ID in a tool payload', () => {
     modelInputAddedCodec.parse({
       model: 'claude-test-1',
       profile: 'chat-direct',
-      source: { kind: 'tool', callKey: '52:0', result: 58, callID: 'toolu_01' },
+      source: 'tool',
+      callKey: '52:0',
+      result: 58,
+      callID: 'toolu_01',
     }),
   ).toThrow(/callID/u);
 });
@@ -47,7 +55,9 @@ test('it refuses a call key that is not a sequence and a place', () => {
     modelInputAddedCodec.parse({
       model: 'claude-test-1',
       profile: 'chat-direct',
-      source: { kind: 'tool', callKey: 'toolu_01', result: 58 },
+      source: 'tool',
+      callKey: 'toolu_01',
+      result: 58,
     }),
   ).toThrow(/callKey/u);
 });
@@ -57,34 +67,74 @@ test('it refuses an images payload with no first record', () => {
     modelInputAddedCodec.parse({
       model: 'claude-test-1',
       profile: 'chat-direct',
-      source: { kind: 'images' },
+      source: 'images',
     }),
   ).toThrow(/from/u);
 });
 
+test.each([
+  { source: 'notice', field: 'from', fields: { from: 44 } },
+  { source: 'tool', field: 'read', fields: { callKey: '52:0', result: 58, read: [40] } },
+  {
+    source: 'inbox',
+    field: 'callKey',
+    fields: {
+      read: [40],
+      marks: { pinnedCore: [], retrieved: [], invalidatedThrough: 39 },
+      callKey: '52:0',
+    },
+  },
+])('it refuses a $source payload that holds $field', (row) => {
+  expect(() =>
+    modelInputAddedCodec.parse({
+      model: 'claude-test-1',
+      profile: 'chat-direct',
+      source: row.source,
+      ...row.fields,
+    }),
+  ).toThrow(new RegExp(row.field, 'u'));
+});
+
 test('it reads the markers of an images record', () => {
-  const fields = {
+  expect(
+    imagesFieldsSchema.parse({
+      messages: [],
+      markers: [{ record: 44, place: 1, text: '<dropped-image id="b1" n="1"/>' }],
+    }),
+  ).toStrictEqual({
     messages: [],
     markers: [{ record: 44, place: 1, text: '<dropped-image id="b1" n="1"/>' }],
-  };
-
-  expect(inputAddedFieldsSchema.parse(fields)).toStrictEqual(fields);
+  });
 });
 
-test('it refuses a marker with no place', () => {
-  expect(() =>
-    inputAddedFieldsSchema.parse({
-      messages: [],
-      markers: [{ record: 44, text: '<dropped-image id="b1" n="1"/>' }],
-    }),
-  ).toThrow(/place/u);
+test('it refuses an images record with no markers', () => {
+  expect(() => imagesFieldsSchema.parse({ messages: [] })).toThrow(/markers/u);
 });
 
-test('it refuses a marker with no record', () => {
+test('it refuses an images record that holds a message', () => {
   expect(() =>
-    inputAddedFieldsSchema.parse({
-      messages: [],
-      markers: [{ place: 0, text: '<dropped-image id="b1" n="1"/>' }],
+    imagesFieldsSchema.parse({
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'Bed 3: kale.' }] }],
+      markers: [],
     }),
-  ).toThrow(/record/u);
+  ).toThrow(/messages/u);
+});
+
+test.each([
+  { field: 'place', marker: { record: 44, text: '<dropped-image id="b1" n="1"/>' } },
+  { field: 'record', marker: { place: 0, text: '<dropped-image id="b1" n="1"/>' } },
+])('it refuses a marker with no $field', (row) => {
+  expect(() => imagesFieldsSchema.parse({ messages: [], markers: [row.marker] })).toThrow(
+    new RegExp(row.field, 'u'),
+  );
+});
+
+test.each([
+  { case: 'no message', messages: [] },
+  {
+    case: 'a user message',
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'Bed 3: kale.' }] }],
+  },
+])('it refuses a tool record that holds $case in place of its result', (row) => {
+  expect(() => toolFieldsSchema.parse({ messages: row.messages })).toThrow(/messages/u);
 });

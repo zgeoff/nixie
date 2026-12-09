@@ -5,7 +5,7 @@ export { answerMessageSchema } from '../../loop/answer-message';
 export type { InputBlock } from '../../loop/input-block';
 export { inputBlockSchema } from '../../loop/input-block';
 export type { InputMessage } from '../../loop/input-message';
-export { inputMessageSchema } from '../../loop/input-message';
+export { inputMessageSchema, resultMessageSchema } from '../../loop/input-message';
 export type { JSONObject } from '../../loop/json-object';
 export { jsonObjectSchema } from '../../loop/json-object';
 export type { ModelInput } from '../../loop/model-input';

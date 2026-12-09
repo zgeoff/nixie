@@ -20,7 +20,7 @@ test('it gives equal bytes when it builds the same records twice', () => {
     }),
     buildMockInputAddedRecord({
       sequence: 4,
-      source: { kind: 'tool', callKey: '3:1', result: 40 },
+      payload: { source: 'tool', callKey: '3:1', result: 40 },
       messages: [
         {
           role: 'result',
@@ -32,7 +32,7 @@ test('it gives equal bytes when it builds the same records twice', () => {
     }),
     buildMockInputAddedRecord({
       sequence: 5,
-      source: { kind: 'tool', callKey: '3:0', result: 41 },
+      payload: { source: 'tool', callKey: '3:0', result: 41 },
       messages: [
         {
           role: 'result',
@@ -53,13 +53,13 @@ test('it gives the bytes of sequence order for records read in another order', (
 
   const question = buildMockInputAddedRecord({
     sequence: 3,
-    source: { kind: 'notice' },
+    payload: { source: 'notice' },
     messages: [{ role: 'user', content: [{ type: 'text', text: 'How is bed 3?' }] }],
   });
 
   const followUp = buildMockInputAddedRecord({
     sequence: 4,
-    source: { kind: 'notice' },
+    payload: { source: 'notice' },
     messages: [{ role: 'user', content: [{ type: 'text', text: 'And bed 4?' }] }],
   });
 
@@ -93,7 +93,7 @@ test('it ignores every record before the newest opening', () => {
       }),
       buildMockInputAddedRecord({
         sequence: 2,
-        source: { kind: 'notice' },
+        payload: { source: 'notice' },
         messages: [{ role: 'user', content: [{ type: 'text', text: 'Before the new opening.' }] }],
       }),
       buildMockTranscriptOpenedRecord({
@@ -104,7 +104,7 @@ test('it ignores every record before the newest opening', () => {
       }),
       buildMockInputAddedRecord({
         sequence: 4,
-        source: { kind: 'notice' },
+        payload: { source: 'notice' },
         messages: [{ role: 'user', content: [{ type: 'text', text: 'After the new opening.' }] }],
       }),
     ]),
@@ -137,7 +137,7 @@ test('it answers open_round with the message whose call has no input record', ()
       }),
       buildMockInputAddedRecord({
         sequence: 4,
-        source: { kind: 'tool', callKey: '3:0', result: 40 },
+        payload: { source: 'tool', callKey: '3:0', result: 40 },
         messages: [
           {
             role: 'result',
@@ -161,7 +161,7 @@ test('it answers ready once every call of the message has an input record', () =
       }),
       buildMockInputAddedRecord({
         sequence: 4,
-        source: { kind: 'tool', callKey: '3:0', result: 40 },
+        payload: { source: 'tool', callKey: '3:0', result: 40 },
         messages: [
           {
             role: 'result',
@@ -198,14 +198,57 @@ test('it answers ready once every call of the message has an input record', () =
   });
 });
 
+test('it answers open_round for a call that its message holds and its stored count leaves out', () => {
+  expect(
+    buildInput([
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockMessageRecord({
+        sequence: 3,
+        content: [{ type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } }],
+        calls: 0,
+      }),
+    ]),
+  ).toStrictEqual({ status: 'open_round', message: 3 });
+});
+
+test('it refuses a tool input record that holds no result for its call', () => {
+  expect(() =>
+    buildInput([
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockMessageRecord({
+        sequence: 3,
+        content: [{ type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } }],
+      }),
+      buildMockInputAddedRecord({
+        sequence: 4,
+        payload: { source: 'tool', callKey: '3:0', result: 40 },
+        messages: [],
+      }),
+    ]),
+  ).toThrow(/messages/u);
+});
+
+test('it refuses an images record with no markers', () => {
+  expect(() =>
+    buildInput([
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockInputAddedRecord({
+        sequence: 2,
+        payload: { source: 'images', from: 2 },
+        messages: [],
+      }),
+    ]),
+  ).toThrow(/markers/u);
+});
+
 test('it puts results stored out of call order after their message in call order', () => {
   expect(
     buildInput([
       buildMockTranscriptOpenedRecord({ sequence: 1 }),
       buildMockInputAddedRecord({
         sequence: 2,
-        source: {
-          kind: 'inbox',
+        payload: {
+          source: 'inbox',
           read: [20],
           marks: { pinnedCore: [], retrieved: [], invalidatedThrough: 0 },
         },
@@ -220,7 +263,7 @@ test('it puts results stored out of call order after their message in call order
       }),
       buildMockInputAddedRecord({
         sequence: 4,
-        source: { kind: 'tool', callKey: '3:1', result: 40 },
+        payload: { source: 'tool', callKey: '3:1', result: 40 },
         messages: [
           {
             role: 'result',
@@ -232,7 +275,7 @@ test('it puts results stored out of call order after their message in call order
       }),
       buildMockInputAddedRecord({
         sequence: 5,
-        source: { kind: 'tool', callKey: '3:0', result: 41 },
+        payload: { source: 'tool', callKey: '3:0', result: 41 },
         messages: [
           {
             role: 'result',
@@ -343,7 +386,7 @@ test('it gives each cut image its own marker when results were stored out of cal
       }),
       buildMockInputAddedRecord({
         sequence: 4,
-        source: { kind: 'tool', callKey: '3:1', result: 40 },
+        payload: { source: 'tool', callKey: '3:1', result: 40 },
         messages: [
           {
             role: 'result',
@@ -361,7 +404,7 @@ test('it gives each cut image its own marker when results were stored out of cal
       }),
       buildMockInputAddedRecord({
         sequence: 5,
-        source: { kind: 'tool', callKey: '3:0', result: 41 },
+        payload: { source: 'tool', callKey: '3:0', result: 41 },
         messages: [
           {
             role: 'result',
@@ -379,7 +422,7 @@ test('it gives each cut image its own marker when results were stored out of cal
       }),
       buildMockInputAddedRecord({
         sequence: 6,
-        source: { kind: 'images', from: 6 },
+        payload: { source: 'images', from: 6 },
         messages: [],
         markers: [
           { record: 4, place: 0, text: '<dropped-image id="bed-4" n="1"/>' },
@@ -442,13 +485,13 @@ test('it takes the markers of the newer images record and keeps an image at or a
       }),
       buildMockInputAddedRecord({
         sequence: 2,
-        source: { kind: 'images', from: 2 },
+        payload: { source: 'images', from: 2 },
         messages: [],
         markers: [{ record: 1, place: 0, text: '<dropped-image id="older-mark" n="1"/>' }],
       }),
       buildMockInputAddedRecord({
         sequence: 3,
-        source: { kind: 'notice' },
+        payload: { source: 'notice' },
         messages: [
           {
             role: 'user',
@@ -464,7 +507,7 @@ test('it takes the markers of the newer images record and keeps an image at or a
       }),
       buildMockInputAddedRecord({
         sequence: 4,
-        source: { kind: 'images', from: 3 },
+        payload: { source: 'images', from: 3 },
         messages: [],
         markers: [{ record: 1, place: 0, text: '<dropped-image id="newer-mark" n="1"/>' }],
       }),
@@ -503,7 +546,7 @@ test('it keeps 2 equal images in one record as 2 images, each with its own marke
       buildMockTranscriptOpenedRecord({ sequence: 1 }),
       buildMockInputAddedRecord({
         sequence: 2,
-        source: { kind: 'notice' },
+        payload: { source: 'notice' },
         messages: [
           {
             role: 'user',
@@ -525,7 +568,7 @@ test('it keeps 2 equal images in one record as 2 images, each with its own marke
       }),
       buildMockInputAddedRecord({
         sequence: 3,
-        source: { kind: 'images', from: 3 },
+        payload: { source: 'images', from: 3 },
         messages: [],
         markers: [
           { record: 2, place: 1, text: '<dropped-image id="second" n="1"/>' },

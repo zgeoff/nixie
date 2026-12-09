@@ -1,18 +1,25 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
 import type { InputMessage } from '@heynixie/wire/loop';
+import type { z } from 'zod';
+import type { inputAddedPayloadSchema } from '../transcript/model-input-added-codec';
 import { modelInputAddedCodec } from '../transcript/model-input-added-codec';
 
-type InputSource = Parameters<typeof modelInputAddedCodec.encode>[0]['source'];
+type InputAddedPayload = z.input<typeof inputAddedPayloadSchema>;
+
+type InputSource = InputAddedPayload extends infer Payload
+  ? Payload extends unknown
+    ? Omit<Payload, 'model' | 'profile'>
+    : never
+  : never;
 
 interface InputAddedOverrides {
   readonly sequence?: number;
-  readonly source?: InputSource;
+  readonly payload?: InputSource;
   readonly messages?: InputMessage[];
   readonly markers?: { record: number; place: number; text: string }[];
 }
 
-// A notice input with one user message and no markers, with its fields readable.
 export function buildMockInputAddedRecord(overrides: InputAddedOverrides = {}): LogRecord {
   return buildMockLogRecord({
     sequence: overrides.sequence ?? 2,
@@ -21,7 +28,7 @@ export function buildMockInputAddedRecord(overrides: InputAddedOverrides = {}): 
     payload: modelInputAddedCodec.encode({
       model: 'claude-test-1',
       profile: 'chat-direct',
-      source: overrides.source ?? { kind: 'notice' },
+      ...(overrides.payload ?? { source: 'notice' }),
     }),
     erasable: {
       status: 'readable',
@@ -29,7 +36,7 @@ export function buildMockInputAddedRecord(overrides: InputAddedOverrides = {}): 
         messages: overrides.messages ?? [
           { role: 'user', content: [{ type: 'text', text: 'Older images were left out.' }] },
         ],
-        markers: overrides.markers ?? [],
+        ...(overrides.markers === undefined ? {} : { markers: overrides.markers }),
       },
     },
   });

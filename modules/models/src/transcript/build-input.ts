@@ -2,8 +2,15 @@ import type { JSONObject, LogRecord } from '@heynixie/log/records';
 import type { AnswerMessage, InputBlock, InputMessage, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { inputAddedFieldsSchema, modelInputAddedCodec } from './model-input-added-codec';
-import { messageFieldsSchema, modelMessageCodec } from './model-message-codec';
+import type { z } from 'zod';
+import {
+  imagesFieldsSchema,
+  inputAddedFieldsSchema,
+  inputAddedPayloadSchema,
+  modelInputAddedCodec,
+  toolFieldsSchema,
+} from './model-input-added-codec';
+import { messageFieldsSchema } from './model-message-codec';
 import {
   modelTranscriptOpenedCodec,
   transcriptOpenedFieldsSchema,
@@ -14,9 +21,6 @@ export type BuiltInput =
   | { status: 'open_round'; message: number }
   | { status: 'no_opening' };
 
-// Builds one model input from the transcript records alone: the newest opening record, and each
-// input record and message record after it, in sequence order. It reads no other record, no clock
-// and no state in memory, and it makes no ID, so equal records give equal inputs.
 export function buildInput(records: readonly LogRecord[]): BuiltInput {
   const ordered = records.toSorted((left, right) => left.sequence - right.sequence);
   const opening = ordered.findLast((record) => record.kind === 'model.transcript_opened');
@@ -49,7 +53,7 @@ export function buildInput(records: readonly LogRecord[]): BuiltInput {
         entry.message,
         ...answered.flatMap((result) => renderMessages(result.sequence, result.messages, cut)),
       );
-    } else if (isInTurnOrder(entry.source)) {
+    } else if (isInTurnOrder(entry.payload)) {
       messages.push(...renderMessages(entry.sequence, entry.messages, cut));
     }
   }
@@ -72,7 +76,7 @@ interface MessageEntry {
   message: AnswerMessage;
 }
 
-type InputSource = ReturnType<typeof modelInputAddedCodec.decode>['source'];
+type InputAddedPayload = z.output<typeof inputAddedPayloadSchema>;
 
 interface Marker {
   record: number;
@@ -83,7 +87,7 @@ interface Marker {
 interface InputEntry {
   kind: 'input';
   sequence: number;
-  source: InputSource;
+  payload: InputAddedPayload;
   messages: InputMessage[];
   markers: Marker[];
 }
@@ -93,26 +97,37 @@ type TranscriptEntry = MessageEntry | InputEntry;
 function collectTranscriptEntries(records: readonly LogRecord[]): TranscriptEntry[] {
   return records.flatMap((record): TranscriptEntry[] => {
     if (record.kind === 'model.message') {
+      const message = messageFieldsSchema.parse(getReadableFields(record)).message;
+
+      // The provider refuses an input with an unanswered call, so the count comes from the calls
+      // it would receive, never from the stored count.
       return [
         {
           kind: 'message',
           sequence: record.sequence,
-          calls: modelMessageCodec.decode(record.payload).calls,
-          message: messageFieldsSchema.parse(getReadableFields(record)).message,
+          calls: message.content.filter((block) => block.type === 'call').length,
+          message,
         },
       ];
     }
 
     if (record.kind === 'model.input_added') {
-      const fields = inputAddedFieldsSchema.parse(getReadableFields(record));
+      const payload = inputAddedPayloadSchema.parse(modelInputAddedCodec.decode(record.payload));
+      const fields = getReadableFields(record);
 
       return [
         {
           kind: 'input',
           sequence: record.sequence,
-          source: modelInputAddedCodec.decode(record.payload).source,
-          messages: fields.messages,
-          markers: fields.markers ?? [],
+          payload,
+          ...match(payload.source)
+            .with('images', () => imagesFieldsSchema.parse(fields))
+            .with('tool', () => ({ ...toolFieldsSchema.parse(fields), markers: [] }))
+            .with('inbox', 'notice', () => ({
+              ...inputAddedFieldsSchema.parse(fields),
+              markers: [],
+            }))
+            .exhaustive(),
         },
       ];
     }
@@ -140,8 +155,8 @@ interface ImageCut {
 // Only the newest images record counts, because each one keeps the markers of the one before it.
 function findImageCut(entries: readonly TranscriptEntry[]): ImageCut | null {
   for (const entry of entries.toReversed()) {
-    if (entry.kind === 'input' && entry.source.kind === 'images') {
-      return { from: entry.source.from, markers: entry.markers };
+    if (entry.kind === 'input' && entry.payload.source === 'images') {
+      return { from: entry.payload.from, markers: entry.markers };
     }
   }
 
@@ -154,10 +169,10 @@ function collectResults(entries: readonly TranscriptEntry[]): ReadonlyMap<string
   for (const entry of entries) {
     if (
       entry.kind === 'input' &&
-      entry.source.kind === 'tool' &&
-      !results.has(entry.source.callKey)
+      entry.payload.source === 'tool' &&
+      !results.has(entry.payload.callKey)
     ) {
-      results.set(entry.source.callKey, entry);
+      results.set(entry.payload.callKey, entry);
     }
   }
 
@@ -197,7 +212,6 @@ function renderMessages(
   }));
 }
 
-// The results of a message's calls in call order, or null while one of its calls has none.
 function collectAnsweredCalls(
   entry: MessageEntry,
   results: ReadonlyMap<string, InputEntry>,
@@ -217,9 +231,8 @@ function collectAnsweredCalls(
   return answered;
 }
 
-// A tool's result joins after its message, and an images record holds no message.
-function isInTurnOrder(source: InputSource): boolean {
-  return match(source.kind)
+function isInTurnOrder(payload: InputAddedPayload): boolean {
+  return match(payload.source)
     .with('inbox', 'notice', () => true)
     .with('tool', 'images', () => false)
     .exhaustive();
