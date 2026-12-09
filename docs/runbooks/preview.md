@@ -1,82 +1,55 @@
 # Preview recipe
 
-The files in [`preview/`](../../preview/) run a throwaway nixie for one pull request: a test build
-of the branch's source, the web client, and one origin in front of both. Each new Compose project
-starts with a fresh database and a fresh deployment key, and holds invented data only.
+Start a temporary nixie instance to try a change from a pull request. Use invented data and a host
+that a test guest can safely access. A guest has the same read access as the account that runs nixie
+and can reach the container's network.
 
-The preview runs every sandbox in the test sandbox, which runs each guest as a local process beside
-nixie. The test sandbox is not a security boundary: a guest reads whatever nixie's user can and
-reaches any network the container reaches. Run a preview only on a host that holds nothing a guest
-must not reach, such as an imp of its own.
+## Start a preview
 
-## Run it
+To make a model call with the supplied profile, use a host with a credential broker. Before you
+start the preview, set `HTTPS_PROXY` to the broker's proxy and `SSL_CERT_FILE` to its CA bundle. If
+your host uses a [model gateway](../architecture/policy/model-gateway.md) to cap the preview's
+spend, set `PREVIEW_MODEL_ROUTE` to the route the gateway assigns to the preview.
 
-1. Start the preview from the `preview/` folder. On a PC, keep the origin on the loopback address,
-   so the test sandbox stays off your network:
+1. From the [`preview/` folder](../../preview/), start a local preview on the loopback address.
 
    ```bash
-   NIXIE_PREVIEW_BIND=127.0.0.1 docker compose up --build --wait
+   NIXIE_PREVIEW_BIND=127.0.0.1 NIXIE_PREVIEW_PORT=8080 docker compose up --build --wait
    ```
 
-   Expect every service healthy and `enrol` exited 0.
-
-2. Read the sign-in code that the `enrol` service printed, and enter it on the sign-in page at
-   `http://127.0.0.1:8080`:
+2. Read the sign-in code and enter it at `http://127.0.0.1:8080`.
 
    ```bash
    docker compose logs --no-log-prefix enrol
    ```
 
-   A code signs in one device, once. Run `docker compose run --rm enrol` for another.
+3. Check `http://127.0.0.1:8080/health/ready` for HTTP 200.
 
-3. Check the health URL, `http://127.0.0.1:8080/health/ready`. Expect HTTP 200 with every part
-   ready.
+## Check a preview
 
-4. Stop the preview and delete its data:
+Use `bun verify` to check a conversation turn or see when the scheduled task runs. See the
+[client API](../architecture/channels/api.md) for credentials, request handling and live streams.
 
-   ```bash
-   docker compose down --volumes
-   ```
+## Troubleshoot sign-in through the API
 
-`NIXIE_PREVIEW_BIND` and `NIXIE_PREVIEW_PORT` set the origin's address and port. The address
-defaults to `0.0.0.0`, so a preview environment's proxy reaches the origin from outside its host.
+If the browser rejects a sign-in code, run `docker compose run --rm enrol` to get a fresh code. Use
+that code to enrol through the API and see the server's response.
 
-## Check a turn through the API
+```bash
+jq -n --arg id "$(uuidgen)" --arg code '<sign_in_code>' \
+  '{json: {clientActionID: $id, code: $code, deviceName: "Preview API check", tokenDelivery: "bearer"}}' |
+  curl -sS http://127.0.0.1:8080/rpc/sessions/enrol \
+    -H 'content-type: application/json' -H 'x-nixie-client: preview-check' -d @- |
+  jq 'del(.json.token)'
+```
 
-To confirm a turn from its records, enrol a device with the sign-in code through `sessions/enrol`,
-send one message with `conversation/send`, and read the conversation with `conversation/read`: its
-`owner_message`, each `model.reply`, `model.turn_ended` and the `task.step_*` records of its step.
-The [preview API check](preview-api-check.md) gives each request and a worked turn.
+Expect a `sessionID` on success. If you get `ENROLMENT_CODE_INVALID`, check that you copied the
+fresh code and used it before it expired.
 
-## Scheduled task
+## Remove the preview
 
-The preview's definitions hold one scheduled task, `preview-tick`, which runs every 5 minutes and
-reports to the conversation. Each task run and the conversation turn it wakes are real model calls
-on the preview's profile. [Preview API check](preview-api-check.md#see-the-scheduled-task-fire)
-shows how to see a task run's report.
+If you no longer need the preview's data, stop it and delete its volumes.
 
-The preview holds no policy rules, so nixie holds each task run's `task.report` call for approval on
-the approvals page. The conversation turn that the task run wakes can add another held call. Each
-held call lapses after 3 days.
-
-## Model calls
-
-The preview's model profile names a placeholder credential. A model call reaches the model's API
-only through a host credential broker that adds the real credential on the way out, so no key enters
-the preview. `compose.yaml` reads the broker from the host's environment: `HTTPS_PROXY` holds its
-proxy, and `SSL_CERT_FILE` the CA bundle that holds the certificate its proxy signs with. An imp
-sets both, so every `docker compose` command there keeps the broker in place. Without them, nixie
-starts and reports ready, and each turn fails at its model call.
-
-A host that caps each preview's model spend with a
-[model gateway](../architecture/policy/model-gateway.md) of its own sends the model API's host to
-that proxy and names the preview's route in `PREVIEW_MODEL_ROUTE`. That route sits on a provider
-with day and month limits in the gateway's config. nixie then runs on a copy of `config.yaml` with
-the route on the end of each model profile's base URL.
-
-## Files
-
-- `compose.yaml` runs nixie, the `enrol` service, the web client and the Caddy origin.
-- `config.yaml` selects the test sandbox and the preview's model profile, with its model's prices.
-- `run-preview.sh` writes the throwaway secrets file on the first start and the routed copy of the
-  config when a host names a model route, then runs nixie.
+```bash
+docker compose down --volumes
+```

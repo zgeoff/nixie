@@ -1,10 +1,11 @@
 # Spike results: the model picks a connector account from its label
 
-A connector tool takes a `connection` argument whose allowed values are short IDs, and the
-connection's label and account appear only as each value's description
-([the connection argument](../../docs/design/platform/connectors/connector.md#the-connection-argument)).
-This spike tests whether the model passes the ID of the account that the message names, and whether
-it asks when the message names none. Every account, label and message here is invented.
+The mock tool gives the model a
+[choice of connections](../../docs/architecture/connectors/tool-calls.md#the-calls-scope-and-result).
+In the main comparison, the mock uses short IDs for `connection` and describes each value with its
+account label and any distinct account name. This spike tests whether the model passes the ID of the
+account that the message names, and whether it asks when the message names none. Every account,
+label and message here is invented.
 
 ## Question
 

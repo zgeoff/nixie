@@ -45,8 +45,9 @@ count of tool runs survives a kill of the host.
 
 Each row killed the guest (G) or the host (H) with `SIGKILL` at the point its name gives, once
 except in K11. `K0` is the turn with no kill. Every row ran on the scripted model and on the loop
-package. [measured] The [pi-durable spike](../pi-durable-own-file/results.md#kill-points) has the
-same rows and the same columns.
+package. [measured] The
+[pi-durable spike](https://github.com/zgeoff/nixie/tree/add511267613d7a2d691222fb6251bf6f12e9354/research/pi-durable-own-file)
+has the same rows and the same columns.
 
 In both spikes, each of these kills waits for the state its name gives, never for a length of time:
 
@@ -393,11 +394,10 @@ interrupted. Then the host commits the step. Rows K5 to K8 show it with none, so
 intents stored. The builder refuses to build an input for a round with a call that has no outcome.
 [measured]
 
-**When do the call list, each intent and each outcome become durable?** In 4 commits inside a step,
-each before the guest gets its answer: the call list when the stream ends, a tool's intent before
-its side effect starts, its outcome when the side effect returns, and the step commit after the last
-outcome. The host writes a fifth record, the request's start, before the request leaves. Rows K4 to
-K9 and B1 kill between each pair. [measured]
+**When do the call list, each intent and each outcome become durable?** The host records the request
+start before the guest calls the model and saves the call list when the stream ends. For each tool
+call, the host saves its intent before execution and its outcome before replying to the guest. The
+host commits the step after the last outcome. Rows K4 to K9 and B1 test these boundaries. [measured]
 
 **How does a block ID stay unguessable and still render the same?** Make it a keyed hash of the
 record's number, with a key that stays on the host. Find the checks in [Block IDs](#block-ids).
@@ -411,17 +411,18 @@ that the spike's own loop lacks. [measured]
 ## Verdict
 
 A turn cut once at any of the points resumed from records alone. A turn cut 5 times in a row at one
-point failed at the spike's restart limit, in K11. A resumed turn repeated a model request only when
-the cut came before the answer was committed. It repeated a tool only when the host died between the
-tool's intent and its outcome and the tool is safe to repeat. The model input was the same bytes in
-each of the 7 rows the builder check compared.
+point failed at the spike's restart limit, in K11. A resumed turn could repeat a request if the cut
+left it without a saved answer. In K10-H the host resumed a retry after a recorded request failure.
+It repeated a tool only when the host died between the tool's intent and its outcome and the tool is
+safe to repeat. The model input was the same bytes in each of the 7 rows the builder check compared.
 
-Set these rows beside the [pi-durable spike's](../pi-durable-own-file/results.md#kill-points): the 2
-tables have the same rows, the same columns and the same kill states. The 2 designs differ at 4
-places. This one has no K3 and no K10 for the guest. A kill of the guest in K6 to K8 repeats no tool
-here and repeats the safe ones there. A cut request leaves no partial answer here and an aborted
-entry there in K3 and K4. K11 fails here at the spike's own limit of 5, and there at the library's 4
-attempts.
+Set these rows beside the
+[pi-durable spike's](https://github.com/zgeoff/nixie/tree/add511267613d7a2d691222fb6251bf6f12e9354/research/pi-durable-own-file):
+the 2 tables have the same rows, the same columns and the same kill states. The 2 designs differ at
+4 places. This one has no K3 and no K10 for the guest. A kill of the guest in K6 to K8 repeats no
+tool here and repeats the safe ones there. A cut request leaves no partial answer here and an
+aborted entry there in K3 and K4. K11 fails here at the spike's own limit of 5, and there at the
+library's 4 attempts.
 
 A design still has to settle these, and the
 [thin-loop issue](https://linear.app/zgeoff/issue/GEO-2968) holds them:

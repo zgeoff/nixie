@@ -1,31 +1,17 @@
-# The queue design
+# Designs for work still to build
 
-Designs for work that nixie has not built yet live in this folder. The owner opens a design when two
-or more pieces of work build on the same contract, so the pieces fit together when different people
-or agents build them. Work that one piece builds alone needs no design here. When you hold the
-Linear issue for such work, read the issue first, then the sections of the design that it links.
-With no issue, find the design by area in the table below.
+Start with the Linear issue for the change you are building. Use the design it links when the change
+shares a contract with other work. Read the [decision records](../../decisions/) for lasting choices
+and the [architecture](../../architecture/) for how nixie works today.
 
-Write a design as code sketches, constraint bullets and a diagram. List the Linear issues that build
-on it and the questions still open. Start the design with a `Status` line: `draft` until the owner
-approves it, then `agreed`. Give every design in this folder a row in the table.
-
-When the work is built, move the design's lasting facts to
-[`docs/architecture/`](../../architecture/), then delete the design and its row in the table. A
-built design left here would describe code that has since changed, and a reader could not tell it
-from one still to build. When only part is built, move the built part's facts and trim the design to
-what is still to build.
-
-| Area            | Designs                                                                             |
-| --------------- | ----------------------------------------------------------------------------------- |
-| Definitions     | [calendar polls](calendar-polls.md)                                                 |
-| Policy          | [rules decide the gates](rules-decide-the-gates/README.md)                          |
-| The computer    | [the rest of the browser and the shell](computer.md)                                |
-| Vault           | [trusted places](trusted-places.md)                                                 |
-| Forgetting      | [one way to forget](erasure.md)                                                     |
-| Model harnesses | [the turn-input log](turn-input-log.md), [the loop harness](loop-harness/README.md) |
-| Devices         | [the camera, the speaker and the microphone](devices.md)                            |
-
-Work that no design covers, such as the port rules and the voice and typing design sessions, lives
-in its Linear issue alone and has no row here. The decision records these designs follow are in
-[`docs/decisions/`](../../decisions/).
+| Area            | Design                                                     |
+| --------------- | ---------------------------------------------------------- |
+| Calendar        | [Calendar polls](calendar-polls.md)                        |
+| Computer        | [Paging, file transfers and reset](computer.md)            |
+| Credentials     | [Disconnect file-backed credentials](credentials.md)       |
+| Devices         | [Camera, speaker and microphone](devices.md)               |
+| Forgetting      | [Forget a vault entry from a record](erasure.md)           |
+| Model harness   | [The loop harness](loop-harness/README.md)                 |
+| Offsite backups | [The offsite replica](offsite-replica.md)                  |
+| Policy          | [Rules decide the gates](rules-decide-the-gates/README.md) |
+| Trusted places  | [Search and browser downloads](trusted-places.md)          |

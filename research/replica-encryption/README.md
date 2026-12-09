@@ -3,8 +3,7 @@
 This spike replicates SQLite with Litestream through a host-local rclone S3 gateway over a crypt
 remote, the host-side encryption that [0013](../../docs/decisions/0013-host-encrypted-backups.md)
 chose. It checks restores after process outages and a recovery without the original database, for
-the gateway in the
-[offsite replica design](../../docs/design/platform/deployment/offsite-replica.md).
+the gateway in the [offsite replica design](../../docs/design/queue/offsite-replica.md).
 
 ## Question
 

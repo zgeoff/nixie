@@ -1,9 +1,9 @@
 # Spike: the model picks a connector account from its label
 
-This spike gives the model a mock connector tool whose `connection` values are short IDs, with each
-account's label only in the value's description, and checks which account the model picks. It tests
-[the connection argument](../../docs/design/platform/connectors/connector.md#the-connection-argument)
-of the connector design. Every account, label and message here is invented.
+In the main comparison, the mock tool gives the model a
+[choice of connections](../../docs/architecture/connectors/tool-calls.md#the-calls-scope-and-result)
+by short ID. Each value's description includes the account label. The spike checks whether the model
+picks the account named in the message. Every account, label and message here is invented.
 
 ## Question
 
@@ -30,13 +30,13 @@ Keep the short ID with the label and account in each value's description.
 
 ```bash
 bun install
-bun run.ts --out results/<run_name> --configs haiku-low --samples 5
-bun run.ts --out results/<run_name> --configs sonnet-low,opus-low --arms id-label --samples 4
-bun report.ts results/<run_name> --misses
+bun run.ts --out runs/account-pick --configs haiku-low --samples 5
+bun run.ts --out runs/account-pick --configs sonnet-low,opus-low --arms id-label --samples 4
+bun report.ts runs/account-pick --misses
 bun test
 ```
 
-The recorded run is local output that git ignores. Save the
+To reproduce the recorded results, save the
 [archived run](https://github.com/zgeoff/nixie/blob/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/connector-account-pick/runs/main.jsonl)
 to `runs/main.jsonl` and run `bun report.ts runs/main.jsonl` to print its report.
 

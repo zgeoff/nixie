@@ -1,133 +1,109 @@
 # Glossary
 
-These are the terms the docs and the code use. Each term means one thing. The docs address you, the
-one person a nixie deployment works for, and the architecture docs call that person the user.
+Look up terms you meet in the code and runbooks. A nixie deployment works for one person. In
+architecture docs, call that person **the user**. In guides, address that person as **you**. Follow
+a term's links to read more.
 
-## Work
+## Conversations and tasks
 
-| Term                     | Meaning                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------ |
-| conversation             | Your single chat with nixie. It is a task that never closes, and it routes work to tasks         |
-| task                     | A durable piece of work with its own context, which you can open and talk to                     |
-| task run                 | One stretch of a started task's work, from the claim that opens it to its one report             |
-| report                   | What ends a task run: a summary and the fields of the report shape, sent to the starter          |
-| report shape             | The fields a started task must pass with its report, which nixie checks and never trusts         |
-| task definition          | A definition in the `tasks` folder: a trigger, instructions and a tool list                      |
-| task run of a definition | One task run of a task definition, which is itself a task                                        |
-| trigger                  | What starts a task run of a definition without you, such as a schedule, a webhook or a new email |
-| code run                 | One program that the code tool runs in a disposable imp with no grants                           |
-| wait                     | What a task waits on: your answer, a timer, an action's outcome or a trigger event               |
-| inbox                    | A task's queue of messages and events that reach it between task runs                            |
-| lease                    | A task's claim on the runner, which expires so that a crashed task run can restart               |
-| supervised agent         | An agent nixie starts and steers but that runs under its own rules, such as an atc session       |
-| model profile            | A named route to one model: endpoint, credential, model, effort and prices                       |
-| model role               | A part a model plays for nixie, such as the conversation or the checker, with its profile        |
+| Term             | Meaning                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Conversation     | Your ongoing chat with nixie, backed by a task. [Conversation turns](architecture/core/conversation-turns.md)                                                |
+| Task             | A piece of work with its own thread and state. [Tasks](architecture/core/tasks.md)                                                                           |
+| Task run         | One stretch of work within a task. The task can stay open after the task run ends. [Task runs and reports](architecture/core/tasks.md#task-runs-and-reports) |
+| Report           | The outcome and summary recorded when a task run ends. [Task runs and reports](architecture/core/tasks.md#task-runs-and-reports)                             |
+| Report shape     | The schema nixie checks when a task run submits structured report fields. [Task runs and reports](architecture/core/tasks.md#task-runs-and-reports)          |
+| Supervised agent | An agent nixie starts and steers through another service, such as the agent in a coding session. [Coding tasks](architecture/connectors/coding.md)           |
+| Task definition  | Reusable instructions and settings for a task. [Task definitions](architecture/core/definitions.md#task-definitions)                                         |
+| Trigger          | An event or condition that can start or wake a task, such as a schedule or incoming email. [Triggers](architecture/core/triggers.md)                         |
+| Wait             | A condition that can wake a task, such as an answer or a timer. [Inbox and waits](architecture/core/tasks.md#inbox-and-waits)                                |
+| Inbox            | Messages and events waiting for a task to read them. [Inbox and waits](architecture/core/tasks.md#inbox-and-waits)                                           |
+| Lease            | A runner's time-limited claim to work on a task step. [Claims and leases](architecture/core/tasks.md#claims-and-leases)                                      |
+| Code run         | An execution of code the assistant submits to a disposable sandbox. [Sandbox access](architecture/connectors/sandboxes.md#sandbox-access)                    |
+| Model profile    | A named configuration for running a model. [Model gateway](architecture/policy/model-gateway.md)                                                             |
+| Model role       | A job that uses a model profile, such as the checker. [Model gateway](architecture/policy/model-gateway.md)                                                  |
 
-## Policy
+## Policy and approvals
 
-| Term            | Meaning                                                                                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| tool            | Anything the model can call. Every action goes through one                                                                                                                   |
-| effect          | What a tool declares it does, such as read, send or spend                                                                                                                    |
-| action          | A tool call with side effects outside nixie, which runs on the action queue                                                                                                  |
-| action queue    | The durable queue that runs actions and records each outcome: done, failed or unknown                                                                                        |
-| rule            | An allow, ask or deny, matched on the tool, its effects and the context                                                                                                      |
-| always-ask set  | The 5 effects that always ask: spending money, widening a rule or a place's trust, raising a budget, adding an origin to a vault entry, and installing a package on a device |
-| lift            | A field of an allow rule that lets a purchase skip the ask for spend, up to a cost per purchase within one budget                                                            |
-| mandate         | Rules that share an expiry, such as "full authority to ship until 6 pm", ended as one                                                                                        |
-| consent checker | A checker model that confirms your own message asked for an action                                                                                                           |
-| prompt cause    | Why a prompt reached you, recorded with every prompt                                                                                                                         |
-| proposal        | An action that waits for your answer                                                                                                                                         |
-| approval        | Your yes to one proposal, bound to that exact action and used once                                                                                                           |
-| card            | A proposal shown in its thread, with Approve, Always allow, Defer and Decline                                                                                                |
-| defer           | Your answer "not now": the proposal stays pending and returns at the time you pick                                                                                           |
-| approval digest | Everything that waits on your answer, gathered in one place                                                                                                                  |
-| notice          | A quiet line in a thread that says what nixie did, such as a memory write or a new task definition                                                                           |
-| untrusted       | Content that did not come from your own words or your own data                                                                                                               |
+| Term            | Meaning                                                                                                                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tool            | An operation the assistant can call. [Tool calls](architecture/connectors/tool-calls.md)                                                                                                                                                                                                   |
+| Effect          | A declared description of what a tool does, such as read, send or spend. [Policy decision point](architecture/policy/decision-point.md)                                                                                                                                                    |
+| Action          | Work that nixie queues to attempt separately from the call that requested it. [Actions](architecture/core/actions.md)                                                                                                                                                                      |
+| Action queue    | The durable queue that tracks attempts and their outcomes. [Actions](architecture/core/actions.md)                                                                                                                                                                                         |
+| Rule            | An allow, ask or deny that applies to matching calls. [Rules](architecture/policy/rules.md)                                                                                                                                                                                                |
+| Always-ask set  | Effects that require approval if the call reaches the always-ask check. A spend call can proceed without a prompt when policy allows it and the applicable budget checks pass. [Policy decision point](architecture/policy/decision-point.md), [spending](architecture/policy/spending.md) |
+| Mandate         | A group of rules with a shared expiry that you can end together. [Rules](architecture/policy/rules.md)                                                                                                                                                                                     |
+| Consent checker | The model that checks whether you requested a call. [Permission to act](architecture/policy/decision-point.md#permission-to-act)                                                                                                                                                           |
+| Prompt cause    | The reason nixie recorded for asking you to decide. [Proposals and approvals](architecture/policy/approvals.md)                                                                                                                                                                            |
+| Proposal        | A request nixie holds for your decision. [Proposals and approvals](architecture/policy/approvals.md)                                                                                                                                                                                       |
+| Approval        | Your permission to proceed with the action or change described in a proposal. [Proposals and approvals](architecture/policy/approvals.md)                                                                                                                                                  |
+| Card            | A proposal and its available answers as shown in the client. [The proposal and its card](architecture/policy/approvals.md#the-proposal-and-its-card)                                                                                                                                       |
+| Defer           | Put a proposal aside for later review. [Answers and retries](architecture/policy/approvals.md#answers-and-retries)                                                                                                                                                                         |
+| Approval digest | The client view for proposals and actions that need your attention. [Web client](architecture/channels/web-client.md)                                                                                                                                                                      |
 
 ## Memory and definitions
 
-| Term               | Meaning                                                                                      |
-| ------------------ | -------------------------------------------------------------------------------------------- |
-| memory item        | One stored fact, with its provenance and its evidence                                        |
-| subject            | Whose a memory item is: owner for a fact about you, shared, or self for a self-note          |
-| note               | One entry of the assistant's notebook: a titled markdown body with versions, tags and links  |
-| notebook           | The assistant's own notes, which it opens and searches and nixie never puts in a turn        |
-| shared item        | A memory item that lives between you and nixie, such as a deal, a nickname or a running joke |
-| self-note          | A memory item nixie writes about itself in its own voice, which you always review            |
-| evidence           | Your quote that backs a memory item                                                          |
-| retire             | Stop using a memory item in recall, with undo                                                |
-| forget             | Destroy a memory item's key, so the item is unreadable everywhere                            |
-| moment             | A range of records in one thread that nixie keeps whole, with a title, note and reflections  |
-| reflection         | A model's reading of a moment, labelled with its model ID and date                           |
-| definitions        | Your persona, task definitions, skills and policy seed                                       |
-| definitions source | The local directory nixie reads the definitions from, such as a git-sync checkout            |
-| skill              | A procedure in your definitions: instructions, references and scripts, which grants nothing  |
-| skill catalog      | The name and description of each skill a caller may load, in its system prompt               |
-| vendored skill     | A third-party skill copied into your definitions at a pinned upstream commit                 |
-| pin                | A vendored skill's lock entry, a pinned memory item or a task's skill pin: always say which  |
+| Term               | Meaning                                                                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Memory item        | A saved statement nixie can recall. [Memory](architecture/core/memory.md)                                                                                                                                          |
+| Subject            | Who a memory item concerns. `owner` means you, `shared` means you and nixie, and `self` means nixie. [Memory](architecture/core/memory.md)                                                                         |
+| Self-note          | A memory item about nixie written in its own voice. [Memory](architecture/core/memory.md)                                                                                                                          |
+| Notebook           | The assistant's collection of titled notes that it can open and search. [Memory](architecture/core/memory.md)                                                                                                      |
+| Evidence           | A quote from a source message that supports a memory item or a request to retire it. [The write gate](architecture/core/memory.md#the-write-gate)                                                                  |
+| Retire             | Remove an item from recall while keeping it available to restore. [Memory](architecture/core/memory.md)                                                                                                            |
+| Forget             | Erase sealed content by destroying the keys that open it. If backups are enabled, nixie tracks their cleanup separately. Copies outside nixie's control can survive. [Forgetting](architecture/core/forgetting.md) |
+| Moment             | A span of records kept together from a thread. [Moments and expiry](architecture/core/memory.md#moments-and-expiry)                                                                                                |
+| Reflection         | A model's interpretation of a moment, stored with the moment. [Moments and expiry](architecture/core/memory.md#moments-and-expiry)                                                                                 |
+| Definitions        | The persona, tasks, skills and policy inputs nixie loads. [Definitions](architecture/core/definitions.md)                                                                                                          |
+| Definitions source | Where nixie reads your definitions. [The definitions source](architecture/core/definitions.md#the-definitions-source)                                                                                              |
+| Skill              | Instructions the assistant can load for a kind of work. [Skills](architecture/core/definitions.md#skills)                                                                                                          |
+| Skill catalog      | The skills and descriptions the assistant sees before loading a skill. [Skills](architecture/core/definitions.md#skills)                                                                                           |
+| Vendored skill     | A skill copied from another repository at a pinned revision. [Skills](architecture/core/definitions.md#skills)                                                                                                     |
 
-## Connectors and sandboxes
+## Connections and sandboxes
 
-| Term             | Meaning                                                                                                                                                   |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| connector        | nixie's code for one outside service                                                                                                                      |
-| external server  | Any MCP server that is not part of nixie's code                                                                                                           |
-| coding adapter   | How nixie starts and steers coding sessions, with atc first                                                                                               |
-| sandbox adapter  | How nixie runs sandboxed work, with imp as the reference and containers as an alternative                                                                 |
-| imp              | A sandboxed microVM, from the imp project, that runs tasks, the conversation and code runs                                                                |
-| test sandbox     | The test-build sandbox adapter that runs each guest as a local process, with no isolation                                                                 |
-| guest program    | A program nixie starts in a guest: the guest turn, the sandbox check, the guest purge, the guest summary, the fetcher or a code run's program             |
-| memory kill      | The guest's kernel killing one of its processes because the guest used more memory than its sandbox's size                                                |
-| size row         | A row of `sandboxSizes`, which belongs to a role and never to a sandbox kind or an image, planned in [GEO-2417](https://linear.app/zgeoff/issue/GEO-2417) |
-| image key        | A key of `sandboxImageKeys`, which names one sandbox image and never a sandbox kind or a size row                                                         |
-| sandbox manifest | The file in the nixie image that maps each image key to its image ref, pinned by digest                                                                   |
-| grant            | A credential that imp's broker injects into one imp, so the guest sees only a placeholder                                                                 |
-| binding          | The link between a connector and the credential it uses                                                                                                   |
-| disconnected     | The status of a connection you turned off: its calls stop, and it keeps its grant, so turning it on again needs no new consent                            |
+| Term             | Meaning                                                                                                                                                                                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connector        | The part of nixie that talks to an outside service. [Architecture overview](architecture/overview.md)                                                                                                                                                                             |
+| Connection       | An account and the access nixie has to it. [Connections and accounts](architecture/connectors/connections.md)                                                                                                                                                                     |
+| Disconnected     | The state of a connection you turned off. Nixie keeps its grant. [Status and scopes](architecture/connectors/connections.md#status-and-scopes)                                                                                                                                    |
+| Sandbox adapter  | The part that starts guest programs and manages their sandboxes. [Sandboxes](architecture/connectors/sandboxes.md)                                                                                                                                                                |
+| imp              | A sandboxed microVM that can run guest programs. [Sandboxes](architecture/connectors/sandboxes.md)                                                                                                                                                                                |
+| Guest            | A program nixie starts inside a sandbox. [Sandboxes](architecture/connectors/sandboxes.md)                                                                                                                                                                                        |
+| Test sandbox     | The test substitute that runs guest programs as local processes. [Sandboxes](architecture/connectors/sandboxes.md)                                                                                                                                                                |
+| Memory kill      | A process kill by the sandbox's out-of-memory handler. [Sandbox access](architecture/connectors/sandboxes.md#sandbox-access)                                                                                                                                                      |
+| Size row         | The CPU, memory and disk limits nixie selects by sandbox role. [Sandbox access](architecture/connectors/sandboxes.md#sandbox-access)                                                                                                                                              |
+| Image key        | The name nixie uses to look up a sandbox image in the manifest. [Deployment](architecture/platform/deployment.md)                                                                                                                                                                 |
+| Sandbox manifest | The release's mapping from image keys to image references pinned by digest. [Deployment](architecture/platform/deployment.md)                                                                                                                                                     |
+| Grant            | In an imp, permission for the broker to attach a credential to matching requests. For a connection, the access issued by the outside service. [Sandbox grants](architecture/connectors/sandboxes.md#grants), [connection consent](architecture/connectors/connections.md#consent) |
 
-## Views and records
+## Records and recovery
 
-| Term       | Meaning                                                                                   |
-| ---------- | ----------------------------------------------------------------------------------------- |
-| dashboard  | The tier 1 view: every task's status, last update and what it waits on, with its controls |
-| live view  | The tier 2 view: the dashboard plus finished tasks and what each did and why              |
-| event log  | nixie's record of everything it does                                                      |
-| record     | One entry in the event log                                                                |
-| projection | A table built from the event log, such as the data the dashboard reads                    |
+| Term           | Meaning                                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Event log      | The durable history nixie records as work proceeds. [Event log](architecture/core/event-log.md)                                                                                                                          |
+| Thread         | The records grouped under a conversation or task. [Event log](architecture/core/event-log.md)                                                                                                                            |
+| Record         | An entry in the event log. [Records](architecture/core/event-log.md#records)                                                                                                                                             |
+| Projection     | Stored state built from event log records for nixie to read. [Projections](architecture/core/event-log.md#projections)                                                                                                   |
+| Dashboard      | The client view for tracking and controlling active tasks. [Web client](architecture/channels/web-client.md)                                                                                                             |
+| Backup job     | The process that publishes staged backup sets to the backup repositories. [Staged sets and receipts](architecture/platform/backups.md#staged-sets-and-receipts)                                                          |
+| Backup set     | The data and key store copies nixie stages together for publishing. [Backups and restores](architecture/platform/backups.md)                                                                                             |
+| Publish number | The number a publish assigns to both its data and key snapshots. [Backup pairs](architecture/platform/backups.md#backup-pairs)                                                                                           |
+| Backup pair    | The compatible data and key snapshots selected for a restore. [Backup pairs](architecture/platform/backups.md#backup-pairs)                                                                                              |
+| Recovery       | A restore that nixie tracks under a recovery ID. [Backups and restores](architecture/platform/backups.md)                                                                                                                |
+| Restart sweep  | Startup work that reconciles interrupted work before runners resume. [Restart sweep](architecture/core/actions.md#restart-sweep)                                                                                         |
+| Restore marker | The marker the server reads to distinguish a restore in progress from one ready for the restore pause. [File replacement and the restore pause](architecture/platform/backups.md#file-replacement-and-the-restore-pause) |
+| Reader gate    | The minimum schema version a build must support to open the database. [Releases](architecture/platform/releases.md)                                                                                                      |
 
-## Operations
+## Code and harnesses
 
-| Term           | Meaning                                                                                                                                                          |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| backup job     | The separate container that ships each backup set to the restic repositories                                                                                     |
-| backup set     | One `nixie.db` copy and one `keys.db` copy that nixie stages in one folder of the staging folder                                                                 |
-| publish number | The positive integer that one publish gives to both the data snapshot and the key snapshot it writes                                                             |
-| backup pair    | The key snapshot and the data snapshot that the fetch picks to restore from                                                                                      |
-| recovery       | One restore, under one recovery ID                                                                                                                               |
-| restart sweep  | The start part that runs before any runner and puts the work a crash left in flight back into a state a runner can claim                                         |
-| restore marker | The file `restore-incomplete` in the data directory, which a restore writes first and ends by renaming a `holding` marker over, once both databases are in place |
-| reader gate    | The stored `oldest_reader` value, raised while nixie is paused so that a release without the pause refuses the database                                          |
-| test seed      | A function in a module's test utils that puts one record into one state, which is not the definitions seed                                                       |
-| seeder         | An object whose members are test seeds, bound to a test's dependencies. Each module that owns records a test needs has one                                       |
-
-## Code
-
-| Term     | Meaning                                                                                                                                                                                                          |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| provider | One implementation of a module's interface: the server picks the real one at start, and a test passes a fake in its place, as [the composition root](architecture/code-layout.md#the-composition-root) describes |
-| adapter  | A package that implements a module's interface on one system the module doesn't hold, such as imp or ONNX Runtime, as [the code layout](architecture/code-layout.md#dependency-boundaries) describes             |
-
-## Harnesses
-
-| Term               | Meaning                                                                                                                                      |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| harness            | The model loop that runs a profile's turns inside a sandbox, such as the Agent SDK                                                           |
-| guest              | The program that runs a harness's loop inside a sandbox, such as the conversation guest of the Agent SDK                                     |
-| model runtime      | The program inside a harness that calls the model API, such as the Claude CLI                                                                |
-| capability         | One thing a harness can do, such as `resume`, from the wire library's `harnessCapabilities`                                                  |
-| harness record     | The `Harness` that `bindHarness` builds from a profile, which host code reads in place of a harness ID                                       |
-| harness definition | The one file in the models module that holds a harness's profile type, its schema and its `bind`                                             |
-| session point      | The place in a harness's own session where the next step resumes                                                                             |
-| turn outcome       | The word in an `ended` frame that tells how a turn ended: `finished`, `stopped`, `limit`, `interrupted` or `overflow`                        |
-| `unkept`           | The session position of a task that has an opening, no summary and no session point its harness owns, which nixie derives and stores nowhere |
+| Term               | Meaning                                                                                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider           | An implementation supplied to a module for an interface the module uses. [The composition root](architecture/code-layout.md#the-composition-root)                          |
+| Adapter            | The implementation that connects a module to an outside system. [Dependency boundaries](architecture/code-layout.md#dependency-boundaries)                                 |
+| Harness            | The part that runs a model loop in a guest. [The wire](architecture/connectors/sandboxes.md#the-wire)                                                                      |
+| Model runtime      | The program the harness uses to call the model API. [Model gateway](architecture/policy/model-gateway.md)                                                                  |
+| Harness capability | A feature the harness declares it supports, such as resuming a session. [The wire](architecture/connectors/sandboxes.md#the-wire)                                          |
+| Session point      | The position in a harness session that the harness can resume from. [Replies and the session point](architecture/core/conversation-turns.md#replies-and-the-session-point) |
+| Turn outcome       | How the guest reports that a model turn ended. [Replies and the session point](architecture/core/conversation-turns.md#replies-and-the-session-point)                      |
