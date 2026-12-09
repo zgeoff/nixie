@@ -113,9 +113,10 @@ Records inside a step:
 - A reply in the published contract gains the optional `isKept: true`, which the API sets from that
   payload in a live record and in step lists whole or paged. The client marks no reply with `isKept`
   as voided, whatever became of its step.
-- A message whose `stop` is `output_cap` or `refusal` holds no call, because the adapter drops a
-  call from such an answer. The message ends the turn as an `end` message does, and its reply shows
-  what the model wrote.
+- A message whose `stop` is `output_cap` or `refusal` holds no call. The adapter drops a call from
+  such an answer, and the host drops one again before it stores the message, so the step and its
+  recovery run none. The message ends the turn as an `end` message does, and its reply shows what
+  the model wrote.
 
 Where a step meets the records and results that exist:
 
@@ -171,6 +172,9 @@ limit is never sent.
 
 The inbox:
 
+- The runner reads the inbox before the session guard, and a forget can remove a record's key in
+  between. A step therefore reads its inbox records again by sequence inside the guard before it
+  uses one, so the input and the memory query hold no text that a forget took.
 - The turn's cursor is the read cursor of the `task.step_committed` that the last `model.turn_ended`
   was written with. The step stores as one `model.input_added` record every inbox record that is
   past that cursor and that no input record of the transcript names. The record's `read` names each
@@ -197,6 +201,8 @@ One request at a time:
   is still open. A request therefore ends once, whichever step and lease generation started it.
 - The host reads frames only from the guest process that the running step started, so a guest that
   outlives its step reaches no record.
+- The host stops the guest as soon as its request ends, before it stores the answer or runs a call.
+  A tool round therefore has no guest that could still be sending a request.
 
 After a kill of the guest or the host:
 
@@ -227,8 +233,11 @@ After a kill of the guest or the host:
 
 Queued actions across a turn:
 
-- The step passes `turnStepKeys` with every call: the step key of each `task.step_committed` since
-  the last `model.turn_ended`, and its own.
+- The step passes `turnStepKeys` with every call: its own step key, and the step key of each
+  `task.step_committed` of the open turn. The commit that ends a turn is written after that turn's
+  `model.turn_ended`, in the same transaction, and belongs to the turn it ended. The first commit
+  after the last `model.turn_ended` is therefore left out, so a new turn never gets back an action
+  of the turn before.
 - The action queue returns an earlier action with an equal action hash when that action came from
   any step in `turnStepKeys`, as [actions](../../../architecture/core/actions.md#action-queue)
   describes. A call that passes no `turnStepKeys` matches its own step only.
@@ -292,8 +301,9 @@ Retries, held by the host:
   step-error limit, as it does today.
 - A request that the model API refuses as the caller's fault ends with the error `invalid_request`,
   and its input is never sent again. The step throws a step error with `isFinal` and
-  `isWaitingForOwner`, whose cause is the provider's reason. `isFinal` fails a task that is not the
-  conversation at once, and `isWaitingForOwner` makes the conversation wait for you.
+  `isWaitingForOwner`. Its cause is the host's own sentence, and the provider's reason is erasable,
+  as [records](records.md#constraints) says. `isFinal` fails a task that is not the conversation at
+  once, and `isWaitingForOwner` makes the conversation wait for you.
 - On every thread, a step whose input hashes to the `inputHash` of the thread's newest request that
   ended so throws the same step error and sends nothing. A host that dies between the refusal and
   the step error's commit therefore sends the refused input to no model again.
