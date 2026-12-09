@@ -1,36 +1,27 @@
-# 0020: A sandbox reaches the tools over a channel bound to it
+# 0020: A sandbox calls tools over its own channel
 
-- Date: 2026-11-22
+- Date: 2026-10-09
+- Decided by: the user
 - Status: decided
 
 ## Decision
 
-A program in a [sandbox](../architecture/connectors/sandboxes.md) calls nixie's tools over one
-connection that the sandbox adapter opens for that sandbox alone, and the sandbox has no network
-route to the host. A sandbox adapter runs sandboxes on one runtime behind nixie's `Sandbox`
-interface, and every adapter must give each sandbox that calls tools such a connection. nixie learns
-which sandbox a tool call came from by the connection it arrives on, and ignores any name the
-program in the sandbox claims.
-[The tool route](../architecture/connectors/sandboxes.md#the-tool-route) covers the connection that
-the reference adapter, on imp, opens.
+In release builds, give each sandbox that calls tools its own channel to its tool endpoint. nixie
+identifies the sandbox by its channel and accepts calls only with a live bearer token for that
+endpoint.
+
+See [how sandboxes reach the tool endpoint](../architecture/connectors/sandboxes.md#the-tool-route).
 
 ## Why
 
-- nixie runs each tool call as the conversation or task run that the sandbox belongs to. A program
-  in one sandbox therefore never calls a tool as another conversation or task run.
-- A network route opens more of the host than the tool endpoint. imp, the microVM runtime of the
-  reference adapter, lets a guest reach an outside address only through a firewall rule that opens
-  the whole address. A rule that let an imp reach the tool endpoint would also let it reach impd,
-  the daemon that runs every imp.
+- A sandbox cannot impersonate another conversation or task run by naming it in a tool call.
+- A sandbox can call tools with network access to other host services blocked.
 
 ## Rejected alternatives
 
-| Option                                       | Why not                                                               |
-| -------------------------------------------- | --------------------------------------------------------------------- |
-| a network route from the sandbox to the host | It opens other services on the host's address.                        |
-| the program in the sandbox names its caller  | Any program in a sandbox could name another conversation or task run. |
-
-## Consequences
-
-- An adapter for a runtime that cannot open a connection for one sandbox alone cannot run a kind of
-  sandbox that calls tools, such as the conversation's or a worker's, until it builds one.
+| Option                                                     | Why not                                                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Allow the sandbox to reach the host address                | In the October 2026 test, the sandbox reached the imp daemon through the allowed bridge address. |
+| Allow a single port on the host for a shared tool endpoint | imp would need rules that allow access by port.                                                  |
+| Give the tool endpoint its own host address                | The sandbox could still reach services that listen on every host address.                        |
+| Trust the sandbox to name the caller                       | The sandbox can supply another caller's name.                                                    |

@@ -1,28 +1,27 @@
-# 0015: nixie compacts the conversation's session itself
+# 0015: nixie compacts conversation sessions
 
 - Date: 2026-10-14
+- Decided by: the user
 - Status: decided
 
 ## Decision
 
-nixie compacts the conversation's session itself, and the SDK's auto-compaction is off. When a
-session grows past a threshold, nixie asks the model to write a summary of it against fixed
-criteria, stores the summary in the event log, and opens a new session from that summary. The event
-log then holds everything a new session opens with, and a forget can erase all of it.
+nixie compacts resumable conversation sessions and disables the Agent SDK's automatic compaction.
+nixie keeps compaction summaries in the event log and uses them to open later sessions.
+
+See [when and how nixie compacts](../architecture/core/conversation-turns.md#compaction).
 
 ## Why
 
-- A summary in the event log is under nixie's control: the forget path reaches it, the live view
-  shows it, and a rebuild reads it. A summary that lives only in the SDK transcript is lost with the
-  transcript and can outlive a forget in a copy nixie cannot see.
-- The model writes the summary against nixie's criteria, so the events and open threads it carries
-  are the ones the next session needs, not what a generic summary keeps.
-- With auto-compaction on as a fallback, a broken compactor would go unseen while the SDK hid it. A
-  loud failure and a hard stop at the window make the fault visible.
+- If forgetting a memory item invalidates a session, nixie can erase that session's summary. If
+  nixie loses a session, it can recover a readable summary from the event log.
+- You can inspect the same summary that nixie uses to open a session.
+- nixie sets the criteria the model uses to choose which decisions and unfinished work to carry into
+  the next session.
 
 ## Rejected alternatives
 
-| Option                          | Why not                                                                                                    |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| the SDK's auto-compaction alone | It needs no step of nixie's, and its summary stays in a transcript that nixie cannot read, store or erase. |
-| auto-compaction as a fallback   | It saves a turn that overflows, and it hides a broken compactor.                                           |
+| Option                                 | Why not                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------- |
+| Use the SDK's automatic compaction     | If nixie loses the SDK transcript, it loses any summary stored only there. |
+| Use automatic compaction as a fallback | The SDK can hide a failure in nixie's compactor by compacting the session. |

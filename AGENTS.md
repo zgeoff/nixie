@@ -51,8 +51,7 @@ each release publishes to npm: the Pulumi component in `deploy/pulumi-k8s/` and 
 lists a few named subpaths, one per area, such as `@heynixie/tools/registry`. Each subpath points at
 a small entry file that re-exports only that area, and a package that is one area keeps `.`,
 pointing at `src/index.ts`. A package that offers several areas has no `.`, so each import names the
-area it uses, as [decision 0058](docs/decisions/0058-a-shared-package-exposes-a-subpath-per-area.md)
-says.
+area it uses.
 
 ```text
 apps/              deployables
