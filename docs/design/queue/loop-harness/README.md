@@ -94,10 +94,10 @@ or in how nixie counts spend.
 
 ## Decisions
 
-- **nixie runs one harness.** Each difference between 2 harnesses costs a branch in a feature that
-  should not know which model answers. nixie runs 3 harnesses until the swap.
+- **nixie runs one harness once the swap lands.** Each difference between 2 harnesses costs a branch
+  in a feature that should not know which model answers. Until the swap, nixie runs 3.
 - **nixie has no workers, and this harness serves none.** A started task with no persona and no
-  memory does a worker's job, and its start names the skills the task may load.
+  memory does the job a worker run did, and its start names the skills the task may load.
   [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 - **The harness is a thin loop, and the event log is its only transcript.** A lease, a forget and a
   restore then each reach one store.
