@@ -45,6 +45,35 @@ test.each<[string, LogRecord[], { hasNewWork: boolean; isTask: boolean }, boolea
     { hasNewWork: false, isTask: true },
     false,
   ],
+  [
+    'no new work after an interrupt cut a task turn',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockLogRecord({
+        sequence: 2,
+        kind: 'model.turn_ended',
+        thread: 'conversation',
+        payload: { outcome: 'interrupted', isInterrupted: true },
+      }),
+      buildMockLogRecord({ sequence: 3, kind: 'task.step_committed', thread: 'conversation' }),
+    ],
+    { hasNewWork: false, isTask: true },
+    true,
+  ],
+  [
+    'no new work after an interrupt ended a conversation turn',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockLogRecord({
+        sequence: 2,
+        kind: 'model.turn_ended',
+        thread: 'conversation',
+        payload: { outcome: 'interrupted' },
+      }),
+    ],
+    { hasNewWork: false, isTask: false },
+    false,
+  ],
 ])('it tells whether a step has work for %s', (_title, records, facts, expected) => {
   expect(hasStepWork(records, facts)).toBe(expected);
 });

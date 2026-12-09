@@ -6,7 +6,7 @@ import type { ApprovedReply } from '@heynixie/tools/run';
 import { makeImageReserver } from '../task/make-image-reserver';
 import { makeImageRoomHolder } from '../task/make-image-room-holder';
 import { makeImageRoomReader } from '../task/make-image-room-reader';
-import type { ConversationRun } from '../types';
+import type { ConversationRun, InStepActions } from '../types';
 
 export interface ApprovedCallsPlan {
   // the session the calls run on
@@ -40,34 +40,53 @@ export async function runApprovedCalls(
   );
 
   try {
-    const settled = await actions
-      .run({
-        lease: input.lease,
-        runCall: (request) => run.endpoint.runApproved(token.token, request),
-      })
-      .catch((error: unknown) => {
-        markBeforeTurnFailure(error);
-        throw error;
-      });
-
-    if (settled.length === 0) {
-      return input;
-    }
-
-    // an outcome can land behind a message that arrived since the step began, and the read mark
-    // moves over a contiguous run of records only, so the turn takes the inbox as it is now
-    const inbox = await readInbox(run.context, input.taskID);
-
-    for (const entry of settled) {
-      if (entry.reply !== null) {
-        keepReply(actions.replies, entry.outcomeSequence, entry.reply);
-      }
-    }
-
-    return { ...input, inbox };
+    return await runApprovedOnToken(run, { actions, input, token: token.token });
   } finally {
     await token.stop();
   }
+}
+
+export interface HeldApprovedRun {
+  readonly actions: InStepActions;
+  readonly input: StepInput;
+
+  // the token of the step that holds the task, which its caller stops
+  readonly token: string;
+}
+
+// Runs each pending call under a step token its caller holds, and gives the input with the inbox as
+// it is after the calls.
+export async function runApprovedOnToken(
+  run: ConversationRun,
+  held: HeldApprovedRun,
+): Promise<StepInput> {
+  const input = held.input;
+
+  const settled = await held.actions
+    .run({
+      lease: input.lease,
+      runCall: (request) => run.endpoint.runApproved(held.token, request),
+    })
+    .catch((error: unknown) => {
+      markBeforeTurnFailure(error);
+      throw error;
+    });
+
+  if (settled.length === 0) {
+    return input;
+  }
+
+  // an outcome can land behind a message that arrived since the step began, and the read mark
+  // moves over a contiguous run of records only, so the turn takes the inbox as it is now
+  const inbox = await readInbox(run.context, input.taskID);
+
+  for (const entry of settled) {
+    if (entry.reply !== null) {
+      keepReply(held.actions.replies, entry.outcomeSequence, entry.reply);
+    }
+  }
+
+  return { ...input, inbox };
 }
 
 export function buildTaskRun(input: StepInput): ToolRun['taskRun'] {

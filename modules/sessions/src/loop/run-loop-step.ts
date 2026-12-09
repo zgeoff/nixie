@@ -1,6 +1,6 @@
 import { buildStepRunID } from '@heynixie/tasks/runner';
 import type { StepResult } from '@heynixie/tasks/task';
-import { buildTaskRun } from '../turn/run-approved-calls';
+import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
 import type { LoopHarness, SessionStep } from '../types';
 import { buildLoopResult } from './build-loop-result';
 import { buildLoopStepError } from './build-loop-step-error';
@@ -72,6 +72,7 @@ async function runTokenStep(loop: LoopStep): Promise<StepResult> {
     pickTurnEnd(state, collectTurnRecords(loop.records), pickTurnFacts(loop)) === null;
 
   if (isRequestDue) {
+    await runApprovedBeforeRequest(loop);
     await writeTurnInput(loop);
     await runTurnRequest(loop);
   }
@@ -112,4 +113,23 @@ function pickTurnFacts(loop: LoopStep): TurnFacts {
     modelCallLimit: loop.step.run.modelCallLimit ?? null,
     isInterrupted: loop.step.input.interrupt.aborted,
   };
+}
+
+// An approved call that no step ran goes before the request, and its outcome joins the inbox the
+// request reads.
+async function runApprovedBeforeRequest(loop: LoopStep): Promise<void> {
+  const run = loop.step.run;
+  const actions = run.inStepActions;
+
+  if (actions === undefined || !(await actions.probePending(loop.step.input.taskID))) {
+    return;
+  }
+
+  const input = await runApprovedOnToken(run, {
+    actions,
+    input: loop.step.input,
+    token: loop.token,
+  });
+
+  loop.step = { ...loop.step, input };
 }

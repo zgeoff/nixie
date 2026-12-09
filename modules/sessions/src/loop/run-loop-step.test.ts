@@ -8,6 +8,7 @@ import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask } from '@heynixie/tasks/task';
+import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { writeSessionInvalidated } from '../session/write-session-invalidated';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
@@ -15,6 +16,7 @@ import type { ScriptedReply } from '../test-utils/build-scripted-loop-guest';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { runNextStep } from '../test-utils/run-next-step';
+import type { InStepActions } from '../types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
@@ -29,8 +31,55 @@ async function setupTest() {
 
   await createConversationTask(tasks.context);
 
+  const tools = buildStubToolEndpoint({
+    runApproved: () => Promise.resolve({ status: 'failed', resultSequence: 0 }),
+  });
+
+  // one approved call that waits for a step, which writes its outcome to the inbox when it runs
+  const approval = { isPending: false };
+
+  const inStepActions: InStepActions = {
+    replies: new Map(),
+    probePending: () => Promise.resolve(approval.isPending),
+    run: async (request) => {
+      if (!approval.isPending) {
+        return [];
+      }
+
+      approval.isPending = false;
+
+      await request.runCall({
+        actionID: 'action-1',
+        tool: 'time.now',
+        input: {},
+        callSequence: 1,
+        actionHash: 'sha256:any',
+      });
+
+      const [outcome] = await writeInboxRecords(tasks.context, [
+        {
+          kind: 'action.outcome',
+          definitions: { snapshotHash: 'sha256:test' },
+          thread: 'conversation',
+          payload: {
+            actionID: 'action-1',
+            status: 'failed',
+            attempt: 1,
+            reason: 'unknown_tool',
+            resultSequence: 0,
+          },
+          erasable: {},
+        },
+      ]);
+
+      return [{ outcomeSequence: outcome?.sequence ?? 0, reply: null }];
+    },
+  };
+
   return {
     ...tasks,
+    tools,
+    approval,
     startRunner: async (replies: readonly ScriptedReply[]) => {
       const scripted = buildScriptedLoopGuest(replies);
 
@@ -39,8 +88,9 @@ async function setupTest() {
         profile: { profile: buildMockModelProfile(), credential: buildMockCredentialRef() },
         store: credentials.store,
         sandboxes: sandboxes.adapter,
-        tools: buildStubToolEndpoint().endpoint,
+        tools: tools.endpoint,
         toolNames: [],
+        inStepActions,
         image: 'conversation',
         limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
         command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
@@ -317,4 +367,28 @@ test('it stores the inbox once when a step that the guest failed runs again', as
     ['model.request_started', { purpose: 'turn' }],
     ['model.turn_ended', { outcome: 'finished', turns: 2 }],
   ]);
+});
+
+test('it runs an approved call before its request, sends its outcome, and leaves the task waiting', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('The clock call failed.') },
+  ]);
+
+  ctx.approval.isPending = true;
+
+  await ctx.sendMessage(started.runner, 'Did the clock call run?');
+
+  const progress = await readTestTaskProgress(ctx.context, 'conversation');
+
+  expect({
+    approved: ctx.tools.approved.length,
+    input: JSON.stringify(started.scripted.sent.at(0)),
+    state: progress.state,
+  }).toMatchObject({
+    approved: 1,
+    input: expect.stringContaining('the tool is not one nixie knows'),
+    state: 'waiting',
+  });
 });

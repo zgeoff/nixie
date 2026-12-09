@@ -2,10 +2,11 @@ import type { LogRecord } from '@heynixie/log/records';
 import type { LoopGuestFrame, LoopHostFrame } from '@heynixie/wire/loop';
 import type { LoopHarness, SessionStep } from '../types';
 
-// One run of the loop step: its session step, its harness, the token of its tool run, and the
-// thread's records it has read or written, in sequence order.
+// One run of the loop step: its session step, whose inbox an approved call's outcome joins, its
+// harness, the token of its tool run, and the thread's records it has read or written, in sequence
+// order.
 export interface LoopStep {
-  readonly step: SessionStep;
+  step: SessionStep;
   readonly loop: LoopHarness;
   readonly token: string;
   records: LogRecord[];
