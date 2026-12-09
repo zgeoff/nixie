@@ -1280,9 +1280,14 @@ test('it cuts a stored secret that a page holds across the end of one part and t
 
   invariant(second.status === 'ok');
 
-  expect(`${String(first.result['text'])}${String(second.result['text'])}`).toBe(
-    `${'a'.repeat(20)}[cut]${'b'.repeat(10)}`,
+  const texts = [first.result['text'], second.result['text']];
+
+  invariant(
+    texts.every((text) => typeof text === 'string'),
+    'each part holds text',
   );
+
+  expect(texts.join('')).toBe(`${'a'.repeat(20)}[cut]${'b'.repeat(10)}`);
 });
 
 test('it cuts the link text of a long page full of links from about 42,000 characters to under 10,000', async () => {

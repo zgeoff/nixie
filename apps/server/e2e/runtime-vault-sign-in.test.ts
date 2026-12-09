@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { createTestClient, makeHasTool, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
@@ -72,6 +73,8 @@ test('it signs in to the page, and the password reaches no model request, record
     username: ctx.username,
     password: ctx.phrase,
   });
+
+  invariant(typeof account === 'string', 'the harness returns the account short ID');
 
   ctx.nixie.model.addReplies(
     {
