@@ -2,7 +2,7 @@
 
 Lock an entry in the vault so that nixie reads its secret only after you tap a passkey. A rule, a
 bug or a tricked assistant then reads nothing from that entry. The
-[vault](../architecture/connectors/vault.md#locked-entries) doc covers how a lock works.
+[credentials](../architecture/connectors/credentials.md#vault-entries) doc covers how a lock works.
 
 ## Before you start
 

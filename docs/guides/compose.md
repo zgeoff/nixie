@@ -6,7 +6,8 @@ digest, and one Caddy origin that sends `/rpc` to nixie and every other path to 
 runs on the same host as its own stack, outside this recipe, and nixie reaches it outbound by the
 URL in `config.yaml`. nixie decrypts its sops secrets file in its own process at start, so no
 decrypted secret reaches the container's configuration or its disk.
-[The server](../architecture/deployment/server.md) covers the process and its secrets.
+[The server](../architecture/platform/deployment.md#server-process) covers the process and its
+secrets.
 
 ## The host
 
@@ -25,7 +26,7 @@ decrypted secret reaches the container's configuration or its disk.
 3. Replace the persona in `definitions/` with your own. Keep or edit the starter rules in
    `definitions/rules/starter.yaml`. `definitions/nixie.yaml` holds format 2, which leaves rule
    files unapplied. To apply them, set `format: 3`. The next seed applies every rule in the files at
-   once. [The definitions format](../architecture/core/definitions.md#the-definitions-format)
+   once. [The definitions format](../architecture/core/definitions.md#the-definitions-source)
    describes each format.
 
    `config.yaml` holds `computer: {}`, which keeps the assistant's computer on. The image that
@@ -41,7 +42,7 @@ decrypted secret reaches the container's configuration or its disk.
    `NIXIE_BACKUP_KEY_REPOSITORY` and `NIXIE_BACKUP_KEY_PASSWORD`. When the repositories sit on a
    remote backend, add each variable that restic reads for it, such as `AWS_ACCESS_KEY_ID`, to the
    `environment` of the `nixie-backup` service, with no value, so it passes through from the shell.
-   [Backups](../architecture/deployment/backups.md) covers the job.
+   [Backups](../architecture/platform/backups.md) covers the job.
 6. Start the recipe from your copy of the folder, with the paths of the sops file and the host's age
    key:
 
@@ -113,7 +114,6 @@ takes one to an entry in `connector_credentials`.
 4. Start nixie. Expect it to refuse to start, and to name the key, when a reference has no entry.
 
 A plain value in the config still works.
-[The assistant's phone](../architecture/connectors/phone.md#configuration) describes each key.
 
 ## How CI checks it
 

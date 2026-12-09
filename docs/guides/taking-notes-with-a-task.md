@@ -29,5 +29,5 @@ message can go unread when a task run does not finish.
 
 For each fact worth remembering, the task calls `memory.remember` with your words as the quote and
 the event ID of your message. Each save is one memory write with the origin `task`, and the
-[write gate](../architecture/memory/writes.md) decides whether it applies or waits as a proposal for
-your review. The task lists `memory.edit` as well, to change an item in place.
+[write gate](../architecture/core/memory.md#the-write-gate) decides whether it applies or waits as a
+proposal for your review. The task lists `memory.edit` as well, to change an item in place.

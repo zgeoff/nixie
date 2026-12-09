@@ -78,8 +78,7 @@ reason, or `still_running` or `task_held` from the task. It stores the cursor on
 changes. **Why:** a sync token covers a set of changes, so it commits only with every event it
 covers. The match of a polled calendar change to a definition or a wait arrives with
 [the calendar polls](../../queue/calendar-polls.md). Every task run of a definition starts untrusted
-in the first build. [The architecture doc](../../../architecture/core/triggers.md#one-deliver-call)
-holds the full table.
+in the first build.
 
 ## Schedules
 
@@ -103,14 +102,11 @@ After any late tick, a restart included, a fire more than 60 s late is a catch-u
 An `at` trigger fires once, however late. Schedules run in your time zone: a time that daylight
 saving skips fires just after the gap, and a repeated time fires once. A changed task definition
 reaches its schedule at once, and a started task run of a definition keeps its pinned version.
-[The architecture doc](../../../architecture/core/triggers.md#the-schedule-source) holds the full
-decision table.
 
 ## Polls
 
 A poll asks an outside service what changed since its cursor, every 5 min by default. The connector
-supplies the call and the service's own cursor. The [mailbox](../../../architecture/core/mailbox.md)
-polls mail. This source polls calendars:
+supplies the call and the service's own cursor. The mailbox polls mail. This source polls calendars:
 
 | Service         | Cursor                            |
 | --------------- | --------------------------------- |
@@ -126,7 +122,8 @@ record the possible gap.
 
 nixie takes no push from any service: no webhook and no held connection. A 5-minute poll covers
 calendars with no inbound route, and the
-[Gmail poll](../../../architecture/connectors/gmail-tools.md) covers mail on its own interval.
+[Gmail poll](../../../architecture/connectors/google.md#gmail-poll-and-wake-rules) covers mail on
+its own interval.
 
 The connector supplies each poll's call and runs it under its read effect, the credential store
 gives the connector its token, and the definitions source supplies schedules and task definition

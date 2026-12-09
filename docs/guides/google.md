@@ -2,13 +2,11 @@
 
 Make an OAuth client in your own Google Cloud project, register it in nixie, and connect a Google
 account from Settings → Connections. nixie keeps the account's refresh token sealed in its database.
-Once you connect an account, the model can use the
-[Gmail tools](../architecture/connectors/gmail-tools.md) to search, read and label your mail, write
-drafts and send mail. It can also wake the conversation or a task when new mail matches a rule it
-sets. With the [Calendar and Drive tools](../architecture/connectors/calendar-drive-tools.md) it can
-read and change your events, and search, read and change the files in your Drive. To learn how
-consent, refresh and Forget work, read the
-[Google connections](../architecture/connectors/google-connections.md) doc.
+Once you connect an account, the model can use the Gmail tools to search, read and label your mail,
+write drafts and send mail. It can also wake the conversation or a task when new mail matches a rule
+it sets. With the Calendar and Drive tools it can read and change your events, and search, read and
+change the files in your Drive. To learn how consent, refresh and Forget work, read the
+[connections](../architecture/connectors/connections.md) doc.
 
 Settings → Connections shows the same 6 steps as this guide, from "Create a Google Cloud project" to
 "Connect an account", with your nixie address filled in where a step needs it.

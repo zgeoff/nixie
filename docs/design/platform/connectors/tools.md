@@ -25,15 +25,14 @@ interface ToolDefinition<Input, Output> {
 ```
 
 For the declaration, read the
-[policy decision point](../../../architecture/policy/decision-point.md#effects-and-declarations). A
-tool runs `queued`, as an [action](../../../architecture/core/actions.md#queuing-a-call) with an ID
-and an outcome, or `direct` in the turn. The author sets `execution`, and the registry refuses a
-value that the declared effects don't give. A read runs direct, because a read retried after a crash
-repeats nothing.
+[policy decision point](../../../architecture/policy/decision-point.md#call-scope). A tool runs
+`queued`, as an [action](../../../architecture/core/actions.md#action-queue) with an ID and an
+outcome, or `direct` in the turn. The author sets `execution`, and the registry refuses a value that
+the declared effects don't give. A read runs direct, because a read retried after a crash repeats
+nothing.
 
-The [MCP proxy](../../../architecture/connectors/mcp-proxy.md) defines each proxied tool with JSON
-Schema in place of the Zod schemas, because a proxied tool's schemas come from its server as JSON
-Schema.
+The [MCP proxy](../../../architecture/connectors/mcp.md) defines each proxied tool with JSON Schema
+in place of the Zod schemas, because a proxied tool's schemas come from its server as JSON Schema.
 
 Every call runs the same steps on the host:
 
@@ -66,12 +65,12 @@ declaration lives in nixie's registry.
 
 [A failed direct call](#a-failed-direct-call) covers the last row. Text from nixie counts as your
 own data, and the model's input and the provider's text count as untrusted, as the
-[source of content](../../../architecture/connectors/tool-calls.md#records) sets.
+[source of content](../../../architecture/connectors/tool-calls.md#the-call-record) sets.
 
 ### A failed direct call
 
-[Tool calls](../../../architecture/connectors/tool-calls.md#a-failed-direct-call) describes how a
-failed direct call retries and what the model reads, including the fields of
+[Tool calls](../../../architecture/connectors/tool-calls.md#the-calls-scope-and-result) describes
+how a failed direct call retries and what the model reads, including the fields of
 `connection_unavailable`. The status line below, and the events-block entries that follow it, are
 not built yet. [GEO-2889](https://linear.app/zgeoff/issue/GEO-2889) tracks them.
 
@@ -98,15 +97,16 @@ Each place lists a connection on the caller's list that is `needs_consent`, `dis
 `failing` or `expiring`, and never a `forgotten` one, as [the statuses](credentials.md#statuses)
 set.
 
-- **The status entry** joins the [status](../../../architecture/core/session-opening.md#status) in
-  the session's first user message, and lists each such connection when the session opens. The model
-  credential joins the entry when it is `expiring`, although it has no tools. The entry in a
-  [job run](../../../architecture/connectors/google-connections.md#the-status-line) leaves it out.
-  The entry renders nothing when every connection is `active`.
+- **The status entry** joins the
+  [status](../../../architecture/core/conversation-turns.md#the-inbox-and-the-turn) in the session's
+  first user message, and lists each such connection when the session opens. The model credential
+  joins the entry when it is `expiring`, although it has no tools. The entry in a
+  [job run](../../../architecture/connectors/connections.md#status-and-scopes) leaves it out. The
+  entry renders nothing when every connection is `active`.
 - **The events-block entry** joins
-  [the events block](../../../architecture/core/conversation-turns.md#the-events-block), before the
-  next message, with each change into one of the 4 statuses, each return to `active`, and a break
-  that has lasted 2 days, once per break. The 2 days are a configurable default.
+  [the events block](../../../architecture/core/conversation-turns.md#the-inbox-and-the-turn),
+  before the next message, with each change into one of the 4 statuses, each return to `active`, and
+  a break that has lasted 2 days, once per break. The 2 days are a configurable default.
 
 **Why:** the system prompt and the tool list stay as they were, so the cached prefix holds, and the
 status entry costs nothing while every connection is `active`.
@@ -149,11 +149,10 @@ ahead.
 A `failing` connection keeps its tools listed, so a call can succeed once the connection recovers. A
 call that a status stops returns [`connection_unavailable`](#a-failed-direct-call). A job run starts
 whatever the status of its pinned connections, and nixie records each connection it ran without, as
-[status events](../../../architecture/connectors/google-connections.md#status-events) sets out.
+[status events](../../../architecture/connectors/connections.md#status-and-scopes) sets out.
 
 ## Starting a model loop
 
 The conversation's model loop is built. See
-[conversation turns](../../../architecture/core/conversation-turns.md#what-a-query-holds) for the
-options every query holds, and [workers](../../../architecture/core/tasks.md#workers) for how a
-worker's model loop starts.
+[conversation turns](../../../architecture/core/conversation-turns.md#session-openings) for the
+sessions its turns run in.

@@ -8,8 +8,7 @@
 Each memory item has labels, and one of them is a topic, a short name that groups it with other
 items. nixie stores the labels only encrypted, under a key that belongs to that item alone, and
 never stores a topic ID or a hash of a topic in any record or table.
-[Labels and the revision](../architecture/memory/store.md#labels-and-the-revision) covers the
-labels.
+[Labels and the revision](../architecture/core/memory.md#versions-and-revisions) covers the labels.
 
 ## Why
 

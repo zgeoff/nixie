@@ -8,8 +8,8 @@
 When no allow rule of yours matches a memory write, the write applies at once, with a notice and
 undo, only when all 3 checks pass. Every other memory write is a proposal, which reads as text the
 model wrote with your quote kept as its evidence. The
-[memory writes](../architecture/memory/writes.md) doc states the allow rules and the other
-exceptions.
+[memory writes](../architecture/core/memory.md#the-write-gate) doc states the allow rules and the
+other exceptions.
 
 1. **Your typed quote.** The quote appears word for word in text you typed, in a message as nixie
    recorded it.

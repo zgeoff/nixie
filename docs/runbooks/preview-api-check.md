@@ -98,7 +98,7 @@ HTTP 403 with the text `the client header is missing`. The commands below use `c
 
 To follow the records as nixie writes them, instead of repeating the read, call `records/follow`
 with `afterSequence`. The API answers it with a live event stream, which the
-[API](../architecture/channels/api.md#reading-and-the-live-stream) describes.
+[API](../architecture/channels/api.md#live-streams) describes.
 
 ## See the scheduled task fire
 

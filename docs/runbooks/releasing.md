@@ -1,10 +1,10 @@
 # Releasing
 
-The [release pipeline](../architecture/deployment/release-pipeline.md) merges the release pull
-request that release-please keeps open on `main`, and the first passed run that holds the merge tags
-the release. These are the steps it leaves to you: the release App it runs with, watching a release,
-clearing a failed config schema check, the package visibility that GHCR sets on a first publish, the
-npm package that trusted publishing needs, repairs after a run, and deploying in milestones.
+The [release pipeline](../architecture/platform/releases.md) merges the release pull request that
+release-please keeps open on `main`, and the first passed run that holds the merge tags the release.
+These are the steps it leaves to you: the release App it runs with, watching a release, clearing a
+failed config schema check, the package visibility that GHCR sets on a first publish, the npm
+package that trusted publishing needs, repairs after a run, and deploying in milestones.
 
 ## Set up the release App and environment
 

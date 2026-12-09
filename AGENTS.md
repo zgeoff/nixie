@@ -153,8 +153,8 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the pa
   model reads and passes that ID, never the record's UUID.
   [Short IDs](docs/architecture/core/database.md#short-ids) gives the reason.
 - One exception: the link IDs of the web fetch and search tools, such as `L12`, come from a count
-  per conversation session, as [link IDs](docs/architecture/connectors/web-fetch.md#link-ids)
-  explains.
+  per conversation session, as
+  [link IDs](docs/architecture/connectors/outbound-requests.md#link-ids) explains.
 
 ## Public repo
 
