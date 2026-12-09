@@ -28,11 +28,11 @@ batch of old images becomes markers?
 - A queued call never ran twice under the design's rule. With the duplicate check that nixie has
   today, which matches one step, an equal call 2 steps later queued a second action.
 - A request that is cut goes out again once, with a body equal byte for byte to the first. The log
-  holds an estimate of its usage, and the estimate matched what the scripted model counted in no
-  row.
-- A request cut 3 times in a row stops the task, in 2 different ways. 3 kills of the guest fail the
-  task on its third step error, and 3 kills of the host hold it for you. The design says a task
-  fails at the fourth interruption of one step, and neither row reaches a fourth.
+  holds an estimate of its usage, and in no row did the estimate match what the scripted model
+  counted.
+- A request cut 3 times in a row stops the task. 3 kills of the guest fail the task on its third
+  step error, and 3 kills of the host hold it for you. The design says a task fails at the fourth
+  interruption of one step, and neither row reaches a fourth.
 - Yes, the cache held with a new process for each step. On `claude-haiku-5-5` a turn read 0, then
   8,046, then 8,338 tokens from the cache, and after a kill of the host 671, then 8,046, then 8,338.
 - Yes, a whole turn with tools ran on a Claude plan login behind a local stand-in for the credential
@@ -40,8 +40,8 @@ batch of old images becomes markers?
 - Yes, images reach the model through the guest. After 2 old images became markers, the next request
   read 7,910 tokens from the cache where the request before it had read 8,006, and the request after
   read 8,112.
-- The model API refuses a request with 601 images with HTTP 400, and the provider package does not
-  report that as an overflow.
+- The model API refuses a request that holds 601 images with HTTP 400, and the provider package does
+  not report that as an overflow.
 
 ## Run it
 

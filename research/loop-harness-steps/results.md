@@ -1,12 +1,12 @@
 # Results: the loop harness, one step for each model request
 
-Read this file when you fix or build from the
-[loop harness design](../../docs/design/queue/loop-harness/README.md): it holds every table of the
-spike, the answer to each question of its issue, and each place where the design could not be built
-as written. The [README](README.md) says what the spike is and how to run it.
+When you fix or build from the
+[loop harness design](../../docs/design/queue/loop-harness/README.md), start here. This file holds
+every table of the spike, the answer to each question of its issue, and each place where the design
+could not be built as written. For what the spike is and how to run it, see the [README](README.md).
 
 Each result carries one mark: `[measured]` for a result of this spike, `[code]` for a fact read in
-code, and `[guess]` for the rest. A sentence that says how a row ran or what a column counts carries
+code, and `[guess]` for the rest. A sentence about how a row ran or what a column counts carries
 none. The spike's rows ran on 2026-12-09 against `@earendil-works/pi-ai` 1.8.0.
 
 ## What the spike built
@@ -122,8 +122,8 @@ request holds one `model.request_ended` record. `[measured]`
 | Q9-turn | host, after every side effect returned and before any result (K7) | the turn's steps | 1                  | 1               | the call settled as its finished action, and an equal call 2 steps later returned that action            |
 | Q9-step | the same                                                          | one step         | 2                  | 2               | an equal call 2 steps later queued a second action, as the queue does today for an action that is done   |
 
-The design's change to the action queue, which matches an equal call from any step of the turn, is
-what keeps Q9-turn at one action. `[measured]`
+Q9-turn stays at one action because of the design's change to the action queue, which matches an
+equal call from any step of the turn. `[measured]`
 
 ## Equal bytes from 2 guest processes
 
@@ -253,11 +253,10 @@ Each answer opens with its mark: measured in this spike, read in code, or not me
    measured one change in the middle of a transcript: the cache read fell from 8,006 to 7,910
    tokens.
 5. **Does the model gateway's count include a cut request's tokens?** Read in code, and not
-   measured: no row ran the gateway. `pickReplyCharge` in
-   `apps/model-gateway/src/proxy/pick-reply-charge.ts` has 3 answers for a reply that is not whole.
-   It charges nothing when the gateway marks the reply as not spent. It charges an estimate when the
-   reply has one with a bound. It marks the count as lost when the reply has no estimate, or an
-   estimate with no bound.
+   measured: no row ran the gateway. For a reply that is not whole, `pickReplyCharge` in
+   `apps/model-gateway/src/proxy/pick-reply-charge.ts` charges nothing when the gateway marks the
+   reply as not spent. It charges an estimate when the reply has one with a bound. It marks the
+   count as lost when the reply has no estimate, or an estimate with no bound.
 6. **Do the kill points hold on one step for each request, with a new guest process for each step?**
    Measured on a scripted model, with both processes on one machine: yes, as the kill-point table
    shows.
