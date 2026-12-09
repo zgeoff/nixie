@@ -31,37 +31,42 @@ export interface RequestWatch {
 const abortWaitMs = 5000;
 
 // Sends one request and reads the guest's frames until one ends it. A frame for another request is
-// dropped with a log line. A stop throws once the guest has stopped.
+// dropped with a log line. A stop throws once the guest has stopped. No abort frame is awaited, so
+// a guest that takes none is still stopped.
 export async function runLoopRequest(
   guest: LoopGuest,
   frame: RequestFrame,
   watch: RequestWatch,
 ): Promise<RequestEnd> {
+  const cut = AbortSignal.any([watch.interrupt, watch.stop]);
+
+  if (cut.aborted) {
+    watch.stop.throwIfAborted();
+
+    return { kind: 'aborted', usage: null };
+  }
+
   const reader = makeFrameReader(guest);
 
-  await guest.send(frame);
+  if (!(await sendRequest(guest, frame))) {
+    return { kind: 'closed' };
+  }
+
   await watch.afterSend();
 
-  const ended = await readRequestEnd(
-    reader,
-    frame.request,
-    AbortSignal.any([watch.interrupt, watch.stop]),
-    watch,
-  );
+  const ended = await readRequestEnd(reader, frame.request, cut, watch);
 
   if (ended !== null) {
     return ended;
   }
 
-  await sendAbort(guest, frame.request);
+  const deadline = AbortSignal.any([AbortSignal.timeout(abortWaitMs), watch.stop]);
+
+  void sendAbort(guest, frame.request);
+
   await stopOnStop(guest, watch.stop);
 
-  const late = await readRequestEnd(
-    reader,
-    frame.request,
-    AbortSignal.any([AbortSignal.timeout(abortWaitMs), watch.stop]),
-    watch,
-  );
+  const late = await readRequestEnd(reader, frame.request, deadline, watch);
 
   await stopOnStop(guest, watch.stop);
 
@@ -96,6 +101,17 @@ function makeFrameReader(guest: LoopGuest): FrameReader {
       state.pending = null;
     },
   };
+}
+
+// A guest whose channel closed before it took the request answers nothing, as one that closes after.
+async function sendRequest(guest: LoopGuest, frame: RequestFrame): Promise<boolean> {
+  try {
+    await guest.send(frame);
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Gives null when the signal aborts first.
