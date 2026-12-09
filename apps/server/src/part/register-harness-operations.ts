@@ -103,6 +103,16 @@ export function registerHarnessOperations(
     return Promise.resolve(null);
   });
 
+  link.registerOperation('readLoopInputs', schemas.readLoopInputs, () => {
+    invariant(parts.loopGuest !== null, 'this nixie runs the conversation on no loop guest');
+
+    const inputs = parts.loopGuest.sent.flatMap((frame) =>
+      frame.type === 'request' ? [frame.input] : [],
+    );
+
+    return Promise.resolve(inputs);
+  });
+
   link.registerOperation('controlTask', schemas.controlTask, async (request) => {
     const outcome = await writeTaskControl(context, request);
 

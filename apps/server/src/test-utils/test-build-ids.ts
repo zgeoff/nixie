@@ -91,5 +91,6 @@ export const testBuildIDs: readonly string[] = [
   'the tool relay has no TCP address',
   'NIXIE_TEST_LOOP_HARNESS',
   'addLoopReplies',
+  'readLoopInputs',
   'http://broker.test/anthropic',
 ];

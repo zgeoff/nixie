@@ -155,6 +155,9 @@ export function buildNixieOperationSchemas() {
     // replies of the scripted loop guest, in request order; a close ends the guest's channel
     addLoopReplies: z.object({ replies: z.array(loopReplySchema) }),
 
+    // the input of each request frame that the scripted loop guest took, in order
+    readLoopInputs: z.null(),
+
     connectCredential: credentialProviderSchema,
     refreshCredential: credentialProviderSchema,
     readCredentialStatus: credentialProviderSchema,
