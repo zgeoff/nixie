@@ -28,8 +28,5 @@ message for each accepted quote. Check the history for the writer and source cat
 | Require quote, destination and checker tests for every text write | You could have to review writes your rules allow.                       |
 | Propose every write                                               | You would have to sift through everyday writes in your approval digest. |
 | Skip review only for writes you request                           | You would have to approve facts you mention in passing.                 |
-| Save the quote itself as the memory                               | You may need the conversation to understand the quote.                  |
 | Approve a write on a matching quote alone                         | The assistant can attach a real quote to an unrelated memory.           |
 | Give the checker only the quote                                   | The checker can miss a question or denial around the quote.             |
-| Use quotes only to label sources                                  | With only a source label, you have no words to check.                   |
-| Cite every event the assistant read that turn                     | You could see unrelated events among the sources.                       |

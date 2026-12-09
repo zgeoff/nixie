@@ -21,12 +21,11 @@ both. See [You give nixie standing consent through rules](0059-the-rules-are-the
 
 ## Rejected alternatives
 
-| Option                                                                             | Why not                                                                                              |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Set a taint flag on outside free text and exempt structured results                | Structured search results can still contain outside text.                                            |
-| Clear taint at your next message                                                   | The model can still have the outside content in context.                                             |
-| Track taint per task, job run or worker                                            | nixie would use what the task or worker read to decide which permissions apply.                      |
-| Keep outside content out of the planner                                            | The planner needs to read the material you ask it to work with.                                      |
-| Clear a job's taint when you approve the action                                    | When you approve the action, you tell nixie nothing about whether to trust the content the job read. |
-| Ask before acting at each destination unless you give separate standing permission | You can authorize an eligible action at its destination with one rule.                               |
-| Rely on the model alone to decide whether you asked for the action                 | Outside content can influence the model's decision.                                                  |
+| Option                                                              | Why not                                                                                              |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Set a taint flag on outside free text and exempt structured results | Structured search results can still contain outside text.                                            |
+| Clear taint at your next message                                    | The model can still have the outside content in context.                                             |
+| Track taint per task, job run or worker                             | nixie would use what the task or worker read to decide which permissions apply.                      |
+| Keep outside content out of the planner                             | The planner needs to read the material you ask it to work with.                                      |
+| Clear a job's taint when you approve the action                     | When you approve the action, you tell nixie nothing about whether to trust the content the job read. |
+| Rely on the model alone to decide whether you asked for the action  | Outside content can influence the model's decision.                                                  |

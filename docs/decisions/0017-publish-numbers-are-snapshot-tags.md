@@ -24,10 +24,9 @@ See the [backup pairing rules](../architecture/platform/backups.md#backup-pairs)
 
 ## Rejected alternatives
 
-| Option                                                                 | Why not                                                                                                       |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Store the publish number in the backup manifest or receipt             | After recording the receipt, nixie clears the staged set.                                                     |
-| Store the publish number in the local database                         | When you restore a backup, you replace the local database and can roll back the counter.                      |
-| Keep a lower limit on the sequence and track gaps in staging           | Before you publish from a replacement host, you would have to recover that limit and the history of gaps.     |
-| Give each set a random ID and record in nixie how the sets are related | You could match snapshots by ID. To recover the publish order without timestamps, you would need that record. |
-| Pick both snapshots by hand using times and set numbers                | After a restore or interrupted publish, you could pick the wrong pair.                                        |
+| Option                                                       | Why not                                                                                                   |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Store the publish number in the backup manifest or receipt   | After recording the receipt, nixie clears the staged set.                                                 |
+| Store the publish number in the local database               | When you restore a backup, you replace the local database and can roll back the counter.                  |
+| Keep a lower limit on the sequence and track gaps in staging | Before you publish from a replacement host, you would have to recover that limit and the history of gaps. |
+| Pick both snapshots by hand using times and set numbers      | After a restore or interrupted publish, you could pick the wrong pair.                                    |
