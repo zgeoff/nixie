@@ -1,33 +1,21 @@
-# Taking notes with a task
+# Taking notes and tidying memory with tasks
 
-Add a daily task to your definitions that reads your messages and saves the facts worth remembering
-as memories. The [task definitions](../architecture/core/definitions.md) doc covers how nixie seeds
-a task from a folder.
+Install [Take notes](examples/note-taking/) to ask nixie to save facts from your messages daily.
+Install [Tidy memory](examples/memory-consolidation/) to ask nixie to merge, rewrite or retire
+memory items weekly. Use the same steps for either example.
 
-## Before you start
+nixie schedules both tasks in the last time zone you sent. If you haven't sent one, nixie uses the
+deployment default. See the [memory write gate](../architecture/core/memory.md#the-write-gate) to
+find out when you need to review a change.
 
-- A checkout of your definitions repo whose `nixie.yaml` holds `format: 4`.
+## Install a task
 
-## Steps
+1. Check that `nixie.yaml` sets `format` to a supported version of 4 or later.
+2. Copy the example folder into `tasks/` in your definitions source. Keep both files together.
+3. To change when the task runs, edit `trigger.schedule`.
+4. Update your deployment's definitions directory. In **Definitions**, check that **Take notes** or
+   **Tidy memory** appears without `off`. If the task is missing, check the operator log for
+   warnings. If `definitions.seeded` reports `refused`, read its error.
 
-1. Copy the 2 files of the example into `tasks/note-taking/` in your definitions repo:
-   - [`task.yaml`](examples/note-taking/task.yaml)
-   - [`instructions.md`](examples/note-taking/instructions.md)
-2. To change when the task starts, edit the `schedule` under `trigger` in `task.yaml`. The example
-   starts every day at 21:00 in your time zone.
-3. Merge the change and let nixie seed the definitions. Expect a `definitions.seeded` line with
-   `status` `seeded` in the operator log. A `status` of `refused` carries an error that holds the
-   file's path and the fault.
-
-## What the task does
-
-The task sets `log: conversation`, so it holds the log grant and reads the conversation's thread
-with `log.read`. It reads from the start of the previous task run to the start of this task run.
-
-The task tracks no message it has read. When 2 task runs overlap, both can read one message, and a
-message can go unread when a task run does not finish.
-
-For each fact worth remembering, the task calls `memory.remember` with your words as the quote and
-the event ID of your message. Each save is one memory write with the origin `task`, and the
-[write gate](../architecture/core/memory.md#the-write-gate) decides whether it applies or waits as a
-proposal for your review. The task lists `memory.edit` as well, to change an item in place.
+See [task definitions](../architecture/core/definitions.md#task-definitions) for how nixie reads and
+applies a task.

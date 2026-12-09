@@ -27,14 +27,13 @@ use a route with a spending stop. The gateway counts spending from each route to
 allowance. While a provider's spending stop is active, the server holds tasks that try to use its
 routes.
 
-For the deployment's day and month turn limits, count committed assistant turn ends, and the worker
-turn ends that an earlier release recorded. A failed turn can use dollars without leaving a turn-end
-record. Keep the turn check ahead of approved calls so a held step leaves those calls queued. The
-server rechecks the count in the write transaction before stopping work because a raise or period
-reset can make the earlier count stale. Hold model work across the deployment if the gateway loses
-its accounting or stays unreachable. If the gateway stays unreachable from startup through the first
-poll, the watcher stops model work on that poll. The user cannot resume a task past a deployment
-stop.
+For the deployment's day and month turn limits, count committed assistant turn ends. A failed turn
+can use dollars without leaving a turn-end record. Keep the turn check ahead of approved calls so a
+held step leaves those calls queued. The server rechecks the count in the write transaction before
+stopping work because a raise or period reset can make the earlier count stale. Hold model work
+across the deployment if the gateway loses its accounting or stays unreachable. If the gateway stays
+unreachable from startup through the first poll, the watcher stops model work on that poll. The user
+cannot resume a task past a deployment stop.
 
 The user can raise the daily total from the client up to the configured cap. The gateway rejects a
 dollar raise for a stale period or a route without a limit of its own. Keep the higher total when
@@ -68,10 +67,9 @@ its metered sandboxes before ending the run. If the gateway reports that a sandb
 last count.
 
 For each sandbox, subtract its count at the start of the task run from its highest count. Use zero
-if there is no starting count. Add separately what the worker runs of an earlier release spent in
-the task run. Replace the total on a meter read so a later read or rebuild cannot add the same
-dollars again. For older task runs that still price records, count the larger amount when a failure
-tally and a turn record describe the same spend.
+if there is no starting count. Replace the total on a meter read so a later read or rebuild cannot
+add the same dollars again. For older task runs that still price records, count the larger amount
+when a failure tally and a turn record describe the same spend.
 
 The gateway settles each billable reply at most once across stream end, cancellation and shutdown.
 It prices complete usage or estimates possible spend it can bound. The gateway skips the charge when

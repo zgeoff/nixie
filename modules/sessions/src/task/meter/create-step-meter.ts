@@ -9,7 +9,6 @@ import invariant from 'tiny-invariant';
 import type { CallBudget } from '../create-call-budget';
 import { createCallBudget } from '../create-call-budget';
 import { readRunUsage } from '../read-run-usage';
-import { readWorkerDollars } from '../read-worker-dollars';
 import { createGatewayBudget } from './create-gateway-budget';
 import { patchSandboxLimit } from './patch-sandbox-limit';
 
@@ -113,13 +112,11 @@ function createGatewayStepMeter(deps: GatewayMeterDeps, facts: StepMeterFacts): 
   };
 
   // The dollars that the records of a task run from before the meter reads hold, which the task
-  // run's own count under the task's ID carries on. The dollars of the worker runs of an earlier
-  // release count apart.
+  // run's own count under the task's ID carries on.
   const writeLegacyDollars = async () => {
     const usage = await readRunUsage(deps.context, taskRun);
-    const workerDollars = await readWorkerDollars(deps.context, taskRun);
 
-    const legacyMicros = Math.max(0, toMicrosUp(usage.used.dollars) - toMicrosUp(workerDollars));
+    const legacyMicros = toMicrosUp(usage.used.dollars);
 
     if (legacyMicros > 0) {
       await write(taskID, 'step_start', legacyMicros);

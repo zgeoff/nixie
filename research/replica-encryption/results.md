@@ -7,8 +7,7 @@ remote, restore after process outages and recover without the original database?
 
 The owner chose host-side encryption before upload in
 [0013](../../docs/decisions/0013-host-encrypted-backups.md). The owner chose the rclone component
-too, as the
-[offsite replica design](../../docs/design/platform/deployment/offsite-replica.md#the-offsite-replica)
+too, as the [offsite replica design](../../docs/design/queue/offsite-replica.md#the-offsite-replica)
 records. [rclone serve s3](https://rclone.org/commands/rclone_serve_s3/) is experimental;
 [crypt](https://rclone.org/crypt/) encrypts payloads and filenames before they enter the backing
 store. Litestream 0.5.x does not support client-side age encryption
@@ -44,8 +43,8 @@ The local run passes 7 checks:
 
 The gateway can recover from these process outages, and restoring requires the encryption password
 as well as the remote objects. This supports the selected gateway in the
-[offsite replica design](../../docs/design/platform/deployment/offsite-replica.md), not cloud
-validation or a production recovery bound.
+[offsite replica design](../../docs/design/queue/offsite-replica.md), not cloud validation or a
+production recovery bound.
 
 ## Untested
 

@@ -2,8 +2,6 @@ import type { SetupStep } from '@heynixie/google';
 
 const consoleURL = 'https://console.cloud.google.com';
 
-// The steps the web client shows, in order. `docs/guides/google.md` holds the same steps under the
-// same titles, and a step's id names its section there.
 export const googleSetupSteps: readonly SetupStep[] = [
   {
     id: 'project',

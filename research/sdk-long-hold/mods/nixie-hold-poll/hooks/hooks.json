@@ -1,4 +1,0 @@
-{
-  "description": "The nixie-hold-poll hooks module",
-  "modules": ["./register.js"]
-}

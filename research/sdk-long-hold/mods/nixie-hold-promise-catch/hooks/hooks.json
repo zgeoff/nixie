@@ -1,4 +1,0 @@
-{
-  "description": "The nixie-hold-promise-catch hooks module",
-  "modules": ["./register.js"]
-}

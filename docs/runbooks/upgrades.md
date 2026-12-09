@@ -1,175 +1,87 @@
 # Upgrade and roll back
 
-To upgrade or roll back by one release, merge one pull request in your deployment repo that moves
-the pinned images: nixie, web, and backup when the deployment runs a backup job. Then deploy, on
-Compose, on Kubernetes with the reference manifests, or on Kubernetes with the Pulumi component.
-[The database](../architecture/core/database.md#migrations) covers what a release does to the
-database on start.
-
-## Before an upgrade
-
-1. Read the release notes for each migration, and for whether the release before can read the schema
-   this release leaves, as the
-   [release pipeline](../architecture/platform/releases.md#database-upgrades-and-rollback)
-   describes.
-2. When the deployment skips releases, also follow
-   [deploy in milestones](releasing.md#deploy-in-milestones).
-3. When your copy of the starter rules has `ask-coding-sessions` on `task.start/atc` and
-   `allow-coding-spawns` on `coding.start`, edit them to match
-   [`starter.yaml`](../../deploy/compose/definitions/rules/starter.yaml): ask on `coding.start`, and
-   allow on `coding.spawn`. Without the edit, your allow rule covers the model's `coding.start`
-   call, so a join of a coding session needs no approval.
-4. Open the rules files in your deployment repo's `definitions/rules/` folder. When a rule has a
-   `cel` key and no `note`, add a `note`: one plain sentence on what the condition checks. The next
-   seed refuses the whole rules file when it holds such a rule. Only a rule you write by hand in
-   that folder needs this. A rule that arrives through a proposal carries its own note. See
-   [rule conditions](../architecture/policy/rules.md#conditions) for what a condition reads.
-5. When the release notes say the release refuses the retired rule names, rename each one in the
-   same pull request that moves the pins. The previous release does not know the new names. It skips
-   an allow rule that holds `tasks`, drops `tasks` from an ask or deny rule, and refuses a condition
-   that reads `task`. Rename the fields `definitions` and `jobs` to `tasks`, the context `job` to
-   `task`, and the condition variable `definition` to `task`. Expect: the next seed reports each
-   rule as unchanged, because the release's migration already moved the stored rules to the same
-   names.
+Update the pins in your deployment repo to change releases. On upgrade, deploy the server before the
+web client. On rollback, deploy the web client before the server. Before rolling back, check the
+older release's compatibility with the database, configuration and shared formats. See
+[release compatibility](../architecture/platform/releases.md#database-upgrades-and-rollback).
 
 ## Upgrade
 
-Make the change in a pull request in the deployment repo. Take each tag and digest from the release
-notes, and move every pin together.
+1. Read the release notes for the target release and any releases you skip. Check for required
+   deployment changes and whether you can return to the release you run now.
 
-1. Change the pins:
-   - Compose: every `ghcr.io/zgeoff/nixie` image, in the `setup`, `nixie` and `enrol` services, the
-     `nixie-web` image, and the `nixie-backup` image when the deployment runs a backup job.
-   - Kubernetes manifests: the image in `nixie.yaml` and the image in `web.yaml`.
-   - Pulumi component: the nixie image and the web image arguments, and the `@heynixie/pulumi-k8s`
-     version. The version brings the release's backup image. When `backup.image` names one, move
-     `backup.image` too.
-2. Merge the pull request.
-3. Deploy in this order: the backup job, then nixie, then web. **Why:** the backup job reads the
-   snapshot set format of its own release and of the one before. The web client then only calls an
-   API of its own release or a newer one, and a failed nixie step stops the rollout before the web
-   client changes. The Pulumi component sets its own order, so on Pulumi follow
-   [Deploy with Pulumi](#deploy-with-pulumi) in place of this one.
+   If you copied the coding starter rules, check `ask-coding-sessions` and `allow-coding-spawns` in
+   your deployment's rules. Change `task.start/atc` to `coding.start` in the ask rule and
+   `coding.start` to `coding.spawn` in the allow rule. The old allow rule lets nixie join a coding
+   session without approval after the upgrade.
 
-### Deploy on Compose
-
-Run these on the host, in the deployment repo's checkout.
-
-1. Fast-forward the checkout:
-
-   ```bash
-   git pull --ff-only
-   ```
-
-2. Pull the new images while the old version keeps running:
-
-   ```bash
-   NIXIE_SECRETS_FILE=<sops_file> NIXIE_AGE_KEY_FILE=<age_key_file> docker compose pull
-   ```
-
-3. Replace the backup service first:
-
-   ```bash
-   docker compose up -d --wait --no-deps <backup_service>
-   ```
-
-4. Replace nixie:
-
-   ```bash
-   docker compose up -d --wait --no-deps nixie
-   ```
-
-5. Replace the web client:
-
-   ```bash
-   docker compose up -d --wait --no-deps web
-   ```
-
-Set `NIXIE_SECRETS_FILE` and `NIXIE_AGE_KEY_FILE` on each `docker compose` command, as the
-[Compose guide](../guides/compose.md) does. Steps 3 to 5 show only the command, so add the two
-assignments before it.
-
-### Deploy on Kubernetes with the manifests
-
-The reference manifests have no backup job, so there is no backup step here. When you run a backup
-job beside them, apply its change first.
-
-1. Apply nixie, then wait for the StatefulSet:
-
-   ```bash
-   kubectl -n <namespace> apply -f nixie.yaml
-   kubectl -n <namespace> rollout status statefulset/nixie
-   ```
-
-2. Apply web, then wait for its Deployment:
-
-   ```bash
-   kubectl -n <namespace> apply -f web.yaml
-   kubectl -n <namespace> rollout status deployment/nixie-web
-   ```
-
-### Deploy with Pulumi
-
-The component rolls nixie's StatefulSet first, then the web Deployment and the backup CronJob. The
-backup job moves after nixie here, which is safe: it reads the snapshot set format of its own
-release and of the one before. Run the update:
-
-```bash
-pulumi up
-```
+2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
+   the key snapshot when it next publishes a backup, see
+   [local backup and restore](restore.md#restore-from-a-local-copy).
+3. Use one pull request to update the image pins. For every server, web client and backup job image
+   you use, pin the target tag and digest. With Compose, update the server image pin in `setup`,
+   `nixie` and `enrol`. With Pulumi, update the component version and any explicit `backup.image`
+   pin. Check that the updated pins match the target release.
+4. Merge the pull request. Update your deployment checkout to the merged commit. Check that the
+   checkout contains the target pins and the deployment changes from the release notes.
+5. Follow the upgrade order for your platform below. If a step fails, check the failing service
+   before deploying the next one.
 
 ## Roll back
 
-A rollback reverts the upgrade and deploys in the reverse order. When the release before reads the
-schema, the revert loses no write.
+1. Check the target release notes. If the older release cannot open the current database, keep or
+   redeploy a compatible release. A restore replaces the live databases and discards writes made
+   after the backup. If you still need the older release, confirm that it supports starting paused
+   after a restore, then follow the [restore runbook](restore.md) with a compatible pre-upgrade
+   backup.
+2. For a compatible rollback, revert the upgrade in a pull request in the deployment repo. Check
+   that the revert restores the previous pins and the deployment settings that go with them.
+3. Merge the pull request. Update your deployment checkout to the merged commit. Check that the
+   checkout contains the rollback pins.
+4. Follow the rollback order for your platform below. If the live web client matches the rollback
+   settings, skip its rollout. If the server reports `SchemaTooNewError`, return to a release that
+   can open the database or follow step 1 to restore a backup.
 
-1. Revert the upgrade commit in a pull request:
+## Deploy on Compose
 
-   ```bash
-   git revert <upgrade_commit>
-   ```
+1. From the deployment checkout, export the environment variables your deployment uses. See the
+   [Compose guide](../guides/compose.md). Run `docker compose pull`. The current services keep
+   running while Compose pulls images for the enabled services. Check that those images are
+   available locally.
+2. Run `docker compose run --rm --no-deps setup`. Check that setup exits successfully.
+3. Run `docker compose up -d --wait --no-deps <service>` for each service in order. On upgrade,
+   deploy the backup service if enabled, then `nixie`, then `web`. On rollback, deploy `web`, then
+   `nixie`, then the backup service if enabled. Wait for each service to be running or healthy
+   before deploying the next one.
+4. Open the web client and check that it loads your data. If backups are enabled, check that the
+   backup job publishes its next backup.
 
-2. Merge the pull request.
-3. Deploy in this order: web, then nixie, then the backup job. **Why:** the web client then only
-   calls an API of its own release or a newer one, and the newer backup job, which reads the
-   snapshot set format of the release before, keeps running until nixie has moved back.
+## Deploy on Kubernetes with the reference manifests
 
-On Compose, follow [Deploy on Compose](#deploy-on-compose) with `web` first, then `nixie`, then the
-backup service. On the Kubernetes manifests, apply `web.yaml` and wait for its rollout, then apply
-`nixie.yaml` and wait for the StatefulSet. With Pulumi, the update must replace web first:
+1. On upgrade, update any separate backup job first. The next backup job run uses the target image.
+2. Apply each changed configuration before you apply its workload. Apply the server and web
+   manifests separately with `kubectl -n <namespace> apply -f <manifest>`. On upgrade, apply the
+   server first. On rollback, apply the web client first. After applying each workload, run
+   `kubectl -n <namespace> rollout status statefulset/nixie` for the server or
+   `kubectl -n <namespace> rollout status deployment/nixie-web` for the web client. Wait for the
+   rollout to succeed before you apply the next manifest.
 
-1. Find the URN of the web Deployment:
+   If the server rollback stalls after you revert its pod template, follow the
+   [StatefulSet forced rollback procedure](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#forced-rollback).
 
-   ```bash
-   pulumi stack --show-urns
-   ```
+3. On rollback, update any separate backup job after the server is ready. The next backup job run
+   uses the target image.
+4. Open the web client and check that it loads your data. If backups are enabled, check that the
+   backup job publishes its next backup.
 
-   Pick the line whose type is `kubernetes:apps/v1:Deployment` and whose name is `nixie-web`.
+## Deploy with Pulumi
 
-2. Update web alone:
-
-   ```bash
-   pulumi up --target <web_urn>
-   ```
-
-3. Update the rest:
-
-   ```bash
-   pulumi up
-   ```
-
-## Past a declared break
-
-When the release notes say the release before cannot read the schema, do not revert. The older build
-refuses to start, and its error names the pre-migration copy. That copy stays for `nixie rollback`,
-a later stage. When a revert is already deployed, return to the newer pin through the upgrade steps.
-This runbook gives no manual steps that restore a copy.
-
-To run a release from before the break anyway, restore the backup taken before the upgrade, as the
-[restore runbook](restore.md) says. You lose every change made since that backup.
-
-## What a start keeps
-
-Each start that takes a pre-migration copy keeps the newest 3 copies in the data directory, named
-`nixie-schema-<version>.db`, and removes the older ones. See
-[the database](../architecture/core/database.md#migrations) for the rule.
+1. If you need to roll back the web Deployment, run `pulumi stack --show-urns`. Find the URN for the
+   Deployment named `nixie-web`.
+2. Run `pulumi up --target '<web_urn>'` with that URN to roll back the web Deployment. Wait for the
+   rollout to finish before you update the rest of the stack.
+3. Run `pulumi up`. On upgrade, check that any server StatefulSet rollout finishes before Pulumi
+   updates the web Deployment or backup CronJob. On rollback, check that the full update applies the
+   rollback pins to the remaining resources.
+4. Open the web client and check that it loads your data. If backups are enabled, check that the
+   backup job publishes its next backup.

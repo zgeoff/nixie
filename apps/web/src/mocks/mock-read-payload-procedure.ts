@@ -31,20 +31,5 @@ export const mockReadPayloadProcedure = mockImplementer.records.readPayload.hand
             ...(record.toolCall.content === undefined ? {} : { content: record.toolCall.content }),
           },
         }),
-    ...(record.worker === undefined ? {} : { worker: pickWorkerPayload(record.worker) }),
   };
 });
-
-function pickWorkerPayload(
-  worker: NonNullable<ReturnType<typeof store.records.all>[number]['worker']>,
-) {
-  if (worker.phase === 'turn' && worker.text !== undefined) {
-    return { text: worker.text };
-  }
-
-  if (worker.phase === 'ended' && worker.detail !== undefined) {
-    return { detail: worker.detail };
-  }
-
-  return {};
-}

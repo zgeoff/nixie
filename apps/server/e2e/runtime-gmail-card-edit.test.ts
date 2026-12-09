@@ -216,6 +216,9 @@ test('it sends only the approved mail once when nixie dies after Gmail took it a
   const ctx = await setupTest();
   const asked = await ctx.askForSend({ text: 'The notes are attached.' });
 
+  // a kill before the turn that asked commits reruns that turn, and the rerun takes the reply
+  // scripted for the turn that reads the result
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
   await asked.process.request('arm', { point: 'attempt.result.before' });
 
   const answering = asked.api.client.approvals.answerProposal({

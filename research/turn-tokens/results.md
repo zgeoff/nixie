@@ -1,15 +1,11 @@
 # Spike results: token use per turn
 
 This spike measures the input, cache write, cached input and output tokens of a turn for each model
-role, through the production guest code, and sets the
-[model cost](../../docs/design/platform/policy/budgets.md#model-cost) defaults from them. A turn's
-tokens come to about its model calls times its context: a conversation turn makes 1.6 to 2.1 model
-calls, and every call re-reads the whole session from the cache. The fixed part of the context, the
-Claude Code preamble with nixie's tools, persona and pinned core, is about 5,800 tokens. Every cache
-entry the Claude Code command-line interface (CLI) wrote lived 5 minutes, so the first turn after a
-pause writes the whole context to the cache again, at about 13 times the cost of a warm turn. The
-conversation dominates every limit, and the checker, the memory writer and the consolidator add
-about 3% to an ordinary day.
+role, through the production guest code, and uses the measurements to propose spending limits. A
+conversation turn averaged 1.6 to 2.1 model calls, each with the session context. The fixed part of
+that context was about 5,800 tokens. The measured turn after a pause rewrote about four fifths of
+its context to the cache and cost about 13 times as much as the warm comparison. The checker, memory
+writer and consolidator added about 3% to the ordinary-day estimate.
 
 ## Question
 
@@ -34,11 +30,9 @@ system prompt and the tool list the production builders give the role, from
 those tools over Streamable HTTP, as the run's endpoint does, and returns a scripted result for each
 call.
 
-Every model request goes through [`start-count-proxy.ts`](start-count-proxy.ts), a local stand-in
-for the [model gateway](../../docs/design/platform/policy/budgets.md#the-hard-spending-stop). The
-profile's base URL points at the proxy, which forwards each request to the model API and reads the
-usage from each response. The proxy's totals matched the guest's turn-ended usage in every turn, so
-the turn records count every model call a turn makes.
+The spike checks the guest's totals against a [local counting proxy](start-count-proxy.ts) that
+stands in for the [model gateway](../../docs/architecture/policy/model-gateway.md). The proxy and
+the guest agreed on token use for each recorded turn.
 
 [`spike-fixtures.ts`](spike-fixtures.ts) holds the invented input: a 175-word persona for an owner
 called Sam, 10 pinned and 50 other memories with the words Sam said, and 12 messages with the
@@ -123,7 +117,7 @@ context cap. At about 1,200 tokens a turn, a session runs about 160 turns betwee
 mean context near 100,000 tokens. The mean conversation turn on Opus then counts about 210,000
 tokens, and a late one near the window about 400,000.
 
-### A turn after a pause rewrites its context to the cache
+### Cache use after a pause
 
 All 136 model calls in the recorded runs wrote 5-minute cache entries, and none wrote a 1-hour
 entry. The cold turn ran 400 seconds after turn 12 and wrote 15,168 tokens of its 18,889-token
@@ -150,9 +144,8 @@ measured worker runs and job runs stayed under 28,000 tokens and $0.05 each.
 
 ## Budget defaults
 
-The defaults in [model cost](../../docs/design/platform/policy/budgets.md#model-cost) follow from
-these numbers, each about twice the heaviest legitimate use or more, because a limit exists to stop
-a fault:
+The spike proposes limits of roughly twice its estimates for heavy use or more, to leave room for
+ordinary work:
 
 | Limit          | Was                      | Set to                   | Reason                                                      |
 | -------------- | ------------------------ | ------------------------ | ----------------------------------------------------------- |

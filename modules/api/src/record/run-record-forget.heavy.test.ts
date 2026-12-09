@@ -17,7 +17,6 @@ import {
   reminderSetCodec,
   reminderUpdatedCodec,
 } from '@heynixie/reminders';
-import { seedWorkerRun } from '@heynixie/sessions/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
@@ -311,32 +310,6 @@ test.each([
     });
 
     expect(result).toStrictEqual({ status: 'wrong_kind', kind });
-  },
-);
-
-test.each(['turnEnded', 'ended'] as const)(
-  "it forgets the %s record of an earlier release's worker run and shreds its erasable field",
-  async (which) => {
-    const ctx = await setupTest();
-
-    const seeded = await seedWorkerRun(ctx.context, {
-      thread: 'conversation',
-      text: 'Three cafes open before seven.',
-      turnDollars: 0.01,
-      failure: 'the model answered 403',
-    });
-
-    const sequence = seeded[which].sequence;
-
-    const forgotten = await runRecordForget(ctx.context, { thread: 'conversation', sequence });
-
-    const [entry] = await readRecords(ctx.context.log, {
-      afterSequence: sequence - 1,
-      limit: 1,
-    });
-
-    expect(forgotten).toStrictEqual({ status: 'forgotten', forgottenAt: expect.toBeNumber() });
-    expect(entry?.record.erasable.status).toBe('shredded');
   },
 );
 

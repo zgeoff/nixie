@@ -106,17 +106,17 @@ test('it keeps the latest raise of a route in one row and leaves the turns alone
   ]);
 });
 
-test('it counts each model turn record and each worker turn record once, in its 15-minute bucket', async () => {
+test('it counts each model turn record once, in its 15-minute bucket', async () => {
   const ctx = await setupTest();
 
   const first = ctx.clock.now();
 
-  await ctx.writeTurn('model.turn_ended');
-  await ctx.writeTurn('worker.turn_ended');
+  await ctx.writeTurn();
+  await ctx.writeTurn();
 
   ctx.clock.advance(20 * 60 * 1000);
 
-  await ctx.writeTurn('model.turn_ended');
+  await ctx.writeTurn();
 
   const rows = await ctx.readRows('spend_turns');
 

@@ -1,48 +1,29 @@
 # The computer
 
 - **Status:** draft
-- **Work items:**
-  [the assistant has a computer of its own](https://linear.app/zgeoff/issue/GEO-2730), then
-  [its own email and accounts](https://linear.app/zgeoff/issue/GEO-2731), which sign in through its
-  browser
+- **Related work:** [the assistant's computer](https://linear.app/zgeoff/issue/GEO-2730) and
+  [the assistant's accounts](https://linear.app/zgeoff/issue/GEO-2731)
 
-The assistant's browser and shell are built. This design holds what is still open.
+Extend [the assistant's computer](../../architecture/connectors/computer.md) so the assistant can
+page through long text, open a stored link and copy existing content into the shell. Keep the
+desktop, take-over and filled-tab checks. Add a web-client reset so you can replace the computer.
 
 ## Contracts
 
-- `computer.browser_read` and `computer.read_file` take a `part`, and page a long text as
-  `web.fetch` does. Until then, `computer.browser_read` stores the page, and `web.fetch` with the
-  page ID reads its parts.
-- `computer.write_file` takes `from: { image }`, `from: { file }` or `from: { note }`, which copies
-  an image, a `code.run` file or a note's current body into the shell. It returns `voids`, the
-  action IDs of the waiting `computer.run` calls that the write cancelled. Until then, a waiting run
-  returns `FILES_CHANGED` when it starts.
-- A waiting `computer.run`'s pending result tells the assistant that a write before the decision
-  cancels it.
-- `computer.browser_open` takes `link`, the `L` ID of a link on a stored page, as `web.fetch` does.
-- `computer.browser_download` returns `FILLED_TAB` for a tab that holds a field the sign-in broker
-  filled.
-- The web client has a reset for the computer. It calls the computer's reset, which destroys the
-  sandbox.
+- Add a `part` input to `computer.browser_read` and `computer.read_file` so the assistant can page
+  through long text as it does with
+  [web fetch](../../architecture/connectors/outbound-requests.md#web-fetch).
+- Accept a `link` from a stored page in `computer.browser_open`. Use the same link IDs as
+  `web.fetch`.
+- In `computer.write_file`, accept `from: { image }`, `from: { file }` or `from: { note }`. Copy the
+  image, the `code.run` file or the note's current body into the shell.
+- When a write changes the computer's files, cancel queued `computer.run` calls for that computer
+  and return their action IDs in `voids`. Tell the assistant in the pending command result that a
+  write before approval cancels the command.
+- On a reset in the web client, call the connector's reset to destroy the computer's sandbox.
 
-## Constraints
+## Open work to measure
 
-- When a wake keeps the browser's memory, the tabs and their IDs survive the sleep. Until a spike
-  shows that a wake does, every wake is a restart.
-- A release replaces a sandbox whose spec changed, and a queued act on one of its tabs returns
-  `TAB_GONE`.
-- A queued act re-reads the tab's URL when it runs, and returns `destinations_changed` when the host
-  differs from the one the decision checked. The guest's `expectURL` check covers it today.
-
-## Out of scope
-
-- Signing in. [Email and accounts](https://linear.app/zgeoff/issue/GEO-2731) adds the sign-in
-  broker.
-- A shell session that persists between `computer.run` calls. The desktop's terminal window is the
-  owner's, and `computer.run` never uses it.
-- The desktop and take-over.
-
-## Open questions
-
-- **Does a wake keep the browser's memory?** A spike settles it.
-- **Do the sizes and the idle timeouts fit?** A spike in a sandbox settles them.
+- Check whether the browser can keep its tab IDs across sleep. Keep the current sleep behavior until
+  the check passes.
+- Measure the computer's memory needs and idle timeouts in a sandbox.

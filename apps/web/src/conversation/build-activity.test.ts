@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildMockLogRecord } from '../test-utils/build-mock-log-record';
 import { buildActivity } from './build-activity';
 
-test("it keeps an earlier release's worker run on the step of its call as its records, with the worker's own calls among the step's calls", () => {
+test('it keeps the calls that a call of another run started among the calls of its step', () => {
   const started = buildMockLogRecord({
     kind: 'task.step_started',
     sequence: 1,
@@ -21,24 +21,9 @@ test("it keeps an earlier release's worker run on the step of its call as its re
     },
   });
 
-  const workerStarted = buildMockLogRecord({
-    kind: 'worker.run_started',
-    sequence: 3,
-    worker: {
-      phase: 'started',
-      workerRunID: 'w1',
-      shortID: 'w7k2m9qa4x',
-      callID: 'call-1',
-      model: 'test-model',
-      tools: ['web.fetch'],
-      limits: { minutes: 5, turns: 8, tokens: 100_000, dollars: 0.5 },
-      isTaskLimit: false,
-    },
-  });
-
   const sourceCall = buildMockLogRecord({
     kind: 'tool_called',
-    sequence: 4,
+    sequence: 3,
     toolCall: {
       callID: 'call-2',
       input: { url: 'https://seeds.test/list' },
@@ -49,7 +34,7 @@ test("it keeps an earlier release's worker run on the step of its call as its re
 
   const sourceResult = buildMockLogRecord({
     kind: 'tool_result',
-    sequence: 5,
+    sequence: 4,
     toolCall: {
       callID: 'call-2',
       content: { result: { status: 200 } },
@@ -58,22 +43,7 @@ test("it keeps an earlier release's worker run on the step of its call as its re
     },
   });
 
-  const turn = buildMockLogRecord({
-    kind: 'worker.turn_ended',
-    sequence: 6,
-    thread: 'k3vq8m2xpa',
-    worker: {
-      phase: 'turn',
-      workerRunID: 'w1',
-      callID: 'call-1',
-      turn: 1,
-      tokens: 120,
-      dollars: 0.01,
-      text: 'The peas came.',
-    },
-  });
-
-  const items = buildActivity([started, call, workerStarted, sourceCall, sourceResult, turn]);
+  const items = buildActivity([started, call, sourceCall, sourceResult]);
   const step = items.find((item) => item.kind === 'step');
 
   expect({
@@ -84,14 +54,7 @@ test("it keeps an earlier release's worker run on the step of its call as its re
       ['call-1', 'worker.run'],
       ['call-2', 'web.fetch'],
     ],
-    records: [
-      'task.step_started',
-      'tool_called',
-      'worker.run_started',
-      'tool_called',
-      'tool_result',
-      'worker.turn_ended',
-    ],
+    records: ['task.step_started', 'tool_called', 'tool_called', 'tool_result'],
   });
 });
 

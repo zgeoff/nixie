@@ -17,9 +17,7 @@ async function setupTest() {
 
   return {
     ...spend,
-    writeOlderRecord: (
-      kind: 'model.turn_ended' | 'worker.turn_ended' | 'task.created' | TriggersRecordKind,
-    ) =>
+    writeOlderRecord: (kind: 'model.turn_ended' | 'task.created' | TriggersRecordKind) =>
       withWriteTransaction(spend.writer, (tx) =>
         writeRecordsInTransaction(tx, olderLog, [
           { kind, definitions: { snapshotHash: 'sha256:aa11' }, thread: 'task-a', payload: {} },
@@ -45,7 +43,7 @@ test('it counts the turn records that no fold counted into their 15-minute bucke
 
   ctx.clock.advance(15 * 60 * 1000);
 
-  await ctx.writeOlderRecord('worker.turn_ended');
+  await ctx.writeOlderRecord('model.turn_ended');
 
   const counted = await ctx.writeMissedTurns();
   const buckets = await ctx.readBuckets();
