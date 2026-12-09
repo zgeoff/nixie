@@ -120,25 +120,25 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
     heldSecrets: held,
   });
 
-  const result = await redactHeldSecrets(
-    run.options.service.guard,
-    pickFillResult(sorted.reply, {
-      tool: 'account.sign_up',
-      tab: input.tab,
-      account,
-      isAssistantOwned: true,
-      isMailOn: run.options.isMailOn,
-      ownerName: run.options.ownerName,
-    }),
-    held,
-  );
+  const picked = pickFillResult(sorted.reply, {
+    tool: 'account.sign_up',
+    tab: input.tab,
+    account,
+    isAssistantOwned: true,
+    isMailOn: run.options.isMailOn,
+    ownerName: run.options.ownerName,
+  });
+
+  // read from the result as the fill made it, because a scrub could cut a status word that another
+  // entry's password happens to equal
+  const isReady =
+    picked.result['status'] === 'signed_in' || picked.result['status'] === 'next_step';
+
+  const result = await redactHeldSecrets(run.options.service.guard, picked, held);
 
   if (!sorted.reply.ok) {
     return isUnsent ? removeUnsent(run, account, result) : keepPending(result, account);
   }
-
-  const isReady =
-    result.result['status'] === 'signed_in' || result.result['status'] === 'next_step';
 
   if (isReady) {
     await run.options.service.readyEntry(account);

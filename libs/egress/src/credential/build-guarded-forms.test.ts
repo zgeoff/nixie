@@ -8,6 +8,12 @@ test.each([
   { title: 'a text value of 1 character', value: 'e', kind: 'text', isBelow: true },
   { title: 'a text value of 7 characters', value: 'abcdefg', kind: 'text', isBelow: true },
   { title: 'a text value of 8 characters', value: 'abcdefgh', kind: 'text', isBelow: false },
+  {
+    title: 'a card number of 16 digits',
+    value: '4929111122223333',
+    kind: 'card_number',
+    isBelow: false,
+  },
   { title: 'a card code of 3 digits', value: '581', kind: 'card_code', isBelow: false },
 ] as const)('#isBelowMinimum answers $isBelow for $title with a minimum of 8', (row) => {
   expect(isBelowMinimum({ value: row.value, kind: row.kind, marker: '' }, 8)).toBe(row.isBelow);
@@ -33,6 +39,14 @@ test('#buildGuardedForms cuts each value with the marker that names it', () => {
   expect(scrubMarkedText(text, buildGuardedForms(values, 8))).toBe(
     'pw [vault password removed: A3] card [vault card number removed: B7] code [vault card code removed: B7] end',
   );
+});
+
+test('#buildGuardedForms keeps a card number whatever the minimum is', () => {
+  const values: GuardedValue[] = [
+    { value: '4929111122223333', kind: 'card_number', marker: '[n]' },
+  ];
+
+  expect(scrubMarkedText('card 4929111122223333', buildGuardedForms(values, 64))).toBe('card [n]');
 });
 
 test('#buildGuardedForms keeps a card code whatever the minimum is', () => {

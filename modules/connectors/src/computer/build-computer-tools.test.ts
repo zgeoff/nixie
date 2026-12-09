@@ -636,6 +636,32 @@ test('it runs a queued command in a bash login shell and returns its output', as
   });
 });
 
+test('it cuts a vault secret from the result of a queued command before the action stores it', async () => {
+  const guard: SecretGuard = {
+    readScrubber: () =>
+      Promise.resolve((text) => text.replaceAll('hunter22', '[vault password removed: A3]')),
+    readURLRefusal: () => Promise.resolve(null),
+  };
+
+  const ctx = await setupTest({
+    guard,
+    answer: (replies) => () =>
+      Promise.resolve({
+        ...replies.run,
+        run: { ...replies.run.run, stdout: { text: 'pw hunter22\n', isCut: false } },
+      }),
+  });
+
+  await ctx.prepare('computer.run', { command: 'cat notes' });
+
+  const response = await ctx.attempt('computer.run', { command: 'cat notes' });
+
+  expect(response).toMatchObject({
+    kind: 'success',
+    result: { stdout: 'pw [vault password removed: A3]\n' },
+  });
+});
+
 test('it refuses a waiting command after a file was written to the disk', async () => {
   const ctx = await setupTest({
     answer: (replies) => (request) => {

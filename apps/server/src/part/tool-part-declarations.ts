@@ -31,7 +31,7 @@ import { startWalletPart } from '../wallet/start-wallet-part';
 import { buildDeviceFetch } from './build-device-fetch';
 import { collectHostHeldNames } from './collect-host-held-names';
 import { makeLazyToolSource } from './make-lazy-tool-source';
-import { readGuardedValues } from './read-guarded-values';
+import { buildGuardedOptions } from './read-guarded-values';
 import type { ServerPartValues } from './server-part-values';
 import { startCodeRunPart } from './start-code-run-part';
 import { startComputerPart } from './start-computer-part';
@@ -336,11 +336,11 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           search: parts.find('web_search'),
           images: parts.find('image_tools'),
           listen: parts.find('listen_tool'),
-          guarded: {
-            readValues: () =>
-              readGuardedValues(options.secrets.ownValues, parts.find('vault')?.service.guard),
-            minChars: options.config.web_fetch.secretOwnValueMinChars,
-          },
+          guarded: buildGuardedOptions(
+            options.secrets.ownValues,
+            () => parts.find('vault')?.service.guard,
+            options.config.web_fetch.secretOwnValueMinChars,
+          ),
           testTools:
             NIXIE_TEST_BUILD && options.harness !== undefined
               ? testSendKinds.map((kind) =>

@@ -9,7 +9,7 @@ export { toCaseInsensitiveForms } from '../../credential/to-case-insensitive-for
 export { scrubText } from '../../credential/scrub-text';
 export type { GuardedKind } from '../../credential/build-value-forms';
 export type { GuardedValue, MarkedForm } from '../../credential/build-guarded-forms';
-export { buildGuardedForms, isBelowMinimum } from '../../credential/build-guarded-forms';
+export { buildGuardedForms } from '../../credential/build-guarded-forms';
 export { hasMarkedForm } from '../../credential/has-marked-form';
 export { scrubMarkedBytes } from '../../credential/scrub-marked-bytes';
 export { scrubMarkedText } from '../../credential/scrub-marked-text';

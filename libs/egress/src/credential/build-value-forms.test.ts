@@ -19,6 +19,12 @@ test.each([
     () => 'a fake-key%2Fwith%2Bchars%3D1%20%28x%29%21%27%2A b',
   ],
   ['in form encoding', () => "a fake-key%2Fwith%2Bchars%3D1+(x)!'* b"],
+  [
+    'URL-encoded with every character escaped',
+    () =>
+      'a %66%61%6b%65%2d%6B%65%79%2f%77%69%74%68%2B%63%68%61%72%73%3d%31%20%28%78%29%21%27%2A b',
+  ],
+  ['URL-encoded with only some letters escaped', () => "a fak%65-key%2Fwith%2Bchars%3D1+(x)!'* b"],
   ['URL-encoded with mixed-case hex', () => "a fake-key%2fwith%2Bchars%3d1%20(x)%21'%2a b"],
 ])('it cuts the value %s', (_name, build) => {
   const ctx = setupTest();

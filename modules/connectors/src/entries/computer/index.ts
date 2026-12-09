@@ -64,3 +64,4 @@ export {
 
 export { findURLHost } from '../../computer/find-url-host';
 export { takeoverGuardedTools } from '../../computer/takeover-guarded-tools';
+export { scrubStringsInObject } from '../../utils/scrub-strings-in-object';

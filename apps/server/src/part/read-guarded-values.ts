@@ -16,3 +16,16 @@ export async function readGuardedValues(
 
   return [...own, ...(vault === undefined ? [] : await vault.readGuardedValues())];
 }
+
+// What the tool recorder takes to scrub every tool result: the values to cut, and the minimum length
+// under which a text value is left in
+export function buildGuardedOptions(
+  ownValues: Pick<OwnValueSet, 'read'>,
+  vault: () => Pick<VaultGuard, 'readGuardedValues'> | undefined,
+  minChars: number,
+) {
+  return {
+    readValues: () => readGuardedValues(ownValues, vault()),
+    minChars,
+  };
+}

@@ -126,3 +126,27 @@ test('it leaves a text that holds a value shorter than the minimum as it is', ()
 
   expect(removeGuardedValues(settled, marked).content).toStrictEqual(settled.content);
 });
+
+test('it cuts a card number and a card code that a tool returns as JSON numbers', () => {
+  const ctx = setupTest();
+
+  const marked = buildGuardedForms(
+    [
+      { value: '4929111122223333', kind: 'card_number', marker: '[vault card number removed: B7]' },
+      { value: '581', kind: 'card_code', marker: '[vault card code removed: B7]' },
+    ],
+    64,
+  );
+
+  const cut = removeGuardedValues(
+    { ...ctx.base, content: { number: 4_929_111_122_223_333, code: 581, count: 3, nested: [581] } },
+    marked,
+  );
+
+  expect(cut.content).toStrictEqual({
+    number: '[vault card number removed: B7]',
+    code: '[vault card code removed: B7]',
+    count: 3,
+    nested: ['[vault card code removed: B7]'],
+  });
+});

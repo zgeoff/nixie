@@ -569,3 +569,25 @@ test('it deletes the dump of a failed fill when its record is forgotten', async 
 
   expect([before, after]).toStrictEqual([[expect.stringMatching(/\.tar\.zst$/u)], []]);
 });
+
+test('it leaves the new entry ready when another entry holds a password that equals the status word', async () => {
+  const ctx = await setupTest();
+
+  await ctx.api.vault.addEntry({
+    label: 'an entry whose password is a status word',
+    origins: ['https://other.example.org'],
+    username: null,
+    password: 'signed_in',
+    group: undefined,
+    isAssistantOwned: false,
+    guard: () => Promise.resolve(true),
+  });
+
+  const response = await ctx.runCall('account.sign_up', ctx.signUpInput);
+
+  const account = ctx.readSignedUpAccount(response);
+
+  const facts = await ctx.api.vault.readEntryFacts(account);
+
+  expect(facts?.state).toBe('ready');
+});

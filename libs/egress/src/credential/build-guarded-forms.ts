@@ -16,7 +16,8 @@ export interface MarkedForm {
 }
 
 // Whether the minimum length leaves the value out: a text value shorter than the minimum is never
-// matched, because a letter or two would cut most of any text. A card's code ignores the minimum.
+// matched, because a letter or two would cut most of any text. A card's number and code ignore the
+// minimum.
 export function isBelowMinimum(guarded: GuardedValue, minChars: number): boolean {
   return guarded.kind === 'text' && guarded.value.length < minChars;
 }

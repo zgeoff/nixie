@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createOwnValueSet } from '@heynixie/credentials';
-import { buildGuardedForms, scrubMarkedText } from '@heynixie/egress/credential';
+import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
+import { buildMockJsonToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import { startTestVault } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
-import { readGuardedValues } from './read-guarded-values';
+import { buildGuardedOptions } from './read-guarded-values';
 
 async function setupTest() {
   const api = await startTestVault();
@@ -29,10 +32,48 @@ async function setupTest() {
   return {
     add,
     ownValues,
-    scrub: async (text: string) => {
-      const values = await readGuardedValues(ownValues, api.vault.guard);
 
-      return scrubMarkedText(text, buildGuardedForms(values, 8));
+    // the text as the model reads it when a tool returns it, through the recorder that the server wires
+    scrub: async (text: string) => {
+      const tool = buildMockJsonToolDefinition({
+        name: 'web.fetch',
+        declaration: { effects: ['fetch'], results: { text: 'untrusted' } },
+        run: () => Promise.resolve({ status: 'ok', result: { text } }),
+      });
+
+      const registry = buildToolRegistry([tool], testToolTextValues);
+
+      const result = await runToolCall(
+        { tool: 'web.fetch', input: { query: 'page' }, toolUseID: null },
+        {
+          runID: 'run-1',
+          thread: 'conversation',
+          logThread: 'conversation',
+          tools: ['web.fetch'],
+          model: { model: 'claude-test-1', profile: 'chat-direct' },
+        },
+        {
+          registry,
+          decide: readStarterDecisionPoint(() => tool.declaration),
+          log: api.context.log,
+          definitions: api.context.definitions,
+          queue: {
+            enqueue: () => Promise.reject(new Error('a direct call queues nothing')),
+            readOpenRepeat: () => Promise.resolve(null),
+            readOpenAsk: () => Promise.resolve(null),
+            waitForOutcome: () => Promise.resolve(null),
+          },
+          queuedWaitMs: 1000,
+          guarded: buildGuardedOptions(ownValues, () => api.vault.guard, 8),
+        },
+      );
+
+      const block = result.content.find((candidate) => candidate.type === 'text');
+
+      invariant(block?.type === 'text', 'the result holds a text block');
+
+      // the block fences the text as untrusted, on a line of its own before and after it
+      return block.text.split('\n').slice(1, -1).join('\n');
     },
     readURLRefusal: (url: string) => api.vault.guard.readURLRefusal(url),
   };

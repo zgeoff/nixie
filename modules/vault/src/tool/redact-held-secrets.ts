@@ -1,6 +1,6 @@
+import { scrubStringsInObject } from '@heynixie/connectors/computer';
 import type { GuardedValue } from '@heynixie/egress/credential';
 import type { DirectResult } from '@heynixie/tools/definition';
-import { scrubStringsInObject } from '../guard/scrub-strings-in-object';
 import type { VaultGuard } from '../types';
 
 // Cuts each value that a fill typed out of its result, with the marker that names it. The recorder

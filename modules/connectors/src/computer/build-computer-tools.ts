@@ -1,6 +1,8 @@
+import type { JSONObject } from '@heynixie/log/records';
 import type { DirectResult, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ActionConnector, ProviderResponse } from '../types';
+import { scrubStringsInObject } from '../utils/scrub-strings-in-object';
 import { buildBrowserActTools, runBrowserAct } from './build-browser-act-tools';
 import { buildBrowserLoadTools } from './build-browser-load-tools';
 import { buildBrowserReadTools } from './build-browser-read-tools';
@@ -67,14 +69,15 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
           async (): Promise<ProviderResponse> => {
             const moving = await refuseUntilMoved(options);
             const ran = await (moving ?? runQueued(options, state, attempt));
+            const result = await scrubQueuedResult(options, ran.result);
 
-            const refused = refusedSchema.safeParse(ran.result['refused']);
+            const refused = refusedSchema.safeParse(result['refused']);
 
             return refused.success
               ? toRefusal(refused.data)
               : {
                   kind: 'success',
-                  result: ran.result,
+                  result,
                   ...(ran.images === undefined || ran.images.length === 0
                     ? {}
                     : { images: ran.images }),
@@ -191,6 +194,21 @@ function runQueued(
   }
 
   return runBrowserAct(options, state, attempt);
+}
+
+// A queued tool's result is written to the action's outcome before the recorder reads it, so the
+// stored secrets are cut from it here, as the recorder cuts them from the copy that the model reads.
+async function scrubQueuedResult(
+  options: Pick<ComputerToolOptions, 'readGuard'>,
+  result: JSONObject,
+): Promise<JSONObject> {
+  if (options.readGuard === undefined) {
+    return result;
+  }
+
+  const scrub = await options.readGuard().readScrubber();
+
+  return scrubStringsInObject(result, scrub);
 }
 
 function toRefusal(refused: z.infer<typeof refusedSchema>): ProviderResponse {

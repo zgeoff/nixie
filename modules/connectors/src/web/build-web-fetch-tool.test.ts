@@ -1118,6 +1118,85 @@ test('it refuses a link that does not read as a link ID', async () => {
   });
 });
 
+test('it cuts a stored secret that a page holds across the end of one part and the start of the next', async () => {
+  const ctx = await setupTest();
+
+  const secret = 'violet-harbour-passphrase';
+
+  const reply: PageReply = {
+    kind: 'page',
+    retryAfterMs: null,
+    isGated: true,
+    url: 'https://lighthouse.test/keeper',
+    status: 200,
+    contentType: 'text/html',
+    text: `${'a'.repeat(20)}${secret}${'b'.repeat(10)}`,
+    links: [],
+    isTruncated: false,
+    blocked: null,
+  };
+
+  const tool = buildWebFetchTool(() => Promise.resolve(reply), {
+    log: ctx.log,
+    textBytes: 30,
+    linkPathChars: 24,
+    pageStoreBytes: 20_971_520,
+    imageLongEdge: 1568,
+    backoff: ctx.backoff,
+    backoffWaitMs: 5000,
+    cacheMs: 0,
+    findSecret: () => null,
+    isOwnerTyped: () => Promise.resolve(false),
+    logger: () => {},
+    secretTypedURLCovers: 'redirects',
+    clock: ctx.clock,
+    readGuard: () => ({
+      readScrubber: () => Promise.resolve((text) => text.replaceAll(secret, '[cut]')),
+      readURLRefusal: () => Promise.resolve(null),
+    }),
+  });
+
+  const run = {
+    callSequence: 1,
+    run: {
+      runID: 'conversation',
+      thread: 'conversation',
+      logThread: 'conversation',
+      tools: ['web.fetch'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+      session: { key: 'session-a', invalidatedThrough: 0 },
+    },
+  };
+
+  const first = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'web.fetch',
+      input: { url: 'https://lighthouse.test/keeper' },
+      toolUseID: null,
+    },
+    run,
+  );
+
+  invariant(first.status === 'ok' && typeof first.result['page'] === 'string');
+
+  const second = await tool.run(
+    {
+      callID: 'call-2',
+      tool: 'web.fetch',
+      input: { page: first.result['page'], part: 2 },
+      toolUseID: null,
+    },
+    run,
+  );
+
+  invariant(second.status === 'ok');
+
+  expect(`${String(first.result['text'])}${String(second.result['text'])}`).toBe(
+    `${'a'.repeat(20)}[cut]${'b'.repeat(10)}`,
+  );
+});
+
 test('it cuts the link text of a long page full of links from about 42,000 characters to under 10,000', async () => {
   const ctx = await setupTest();
 

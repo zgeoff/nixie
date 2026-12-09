@@ -44,11 +44,24 @@ function scrubValue(value: JSONValue, values: readonly MarkedForm[]): JSONValue 
     return value.map((item) => scrubValue(item, values));
   }
 
+  if (typeof value === 'number') {
+    return scrubNumber(value, values);
+  }
+
   return value !== null && typeof value === 'object' ? scrubObject(value, values) : value;
 }
 
 function isJSONArray(value: JSONValue): value is readonly JSONValue[] {
   return Array.isArray(value);
+}
+
+// A number that holds a guarded value, such as a card number or a code that a tool returns as a JSON
+// number, becomes the text with the marker in it
+function scrubNumber(value: number, values: readonly MarkedForm[]): JSONValue {
+  const text = String(value);
+  const scrubbed = scrubMarkedText(text, values);
+
+  return scrubbed === text ? value : scrubbed;
 }
 
 function scrubAttachment(

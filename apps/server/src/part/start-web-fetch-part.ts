@@ -12,7 +12,7 @@ import { startWebFetch } from './start-web-fetch';
 export interface WebFetchPartInputs {
   readonly options: Pick<
     ServerPartsOptions,
-    'sandbox' | 'images' | 'config' | 'cleanup' | 'harness' | 'log'
+    'sandbox' | 'images' | 'config' | 'cleanup' | 'harness' | 'log' | 'vaultSlot'
   > & { readonly secrets: Pick<Secrets, 'ownValues'> };
   readonly adapter: SandboxAdapter;
   readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
@@ -43,6 +43,7 @@ export async function startWebFetchPart(inputs: WebFetchPartInputs): Promise<Web
     isDeviceFetchOn: options.config.devices !== undefined,
     logger: options.log,
     makeBlockedPlaceFinder: makeBlockedPlaceFinder(inputs.log),
+    readGuard: () => options.vaultSlot.readGuard(),
     ...(options.harness === undefined ? {} : { clock: options.harness.link.clock }),
   });
 

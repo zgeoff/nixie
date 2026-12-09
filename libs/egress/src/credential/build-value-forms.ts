@@ -1,9 +1,10 @@
 // A form a scrub cuts: a literal text, or a pattern over the bytes read as latin1.
 export type ValueForm = string | RegExp;
 
-// What a guarded value is: a text, which any run of text can hold, or a card's code, whose 3 or 4
-// digits sit in many other numbers.
-export type GuardedKind = 'text' | 'card_code';
+// What a guarded value is: a text, which any run of text can hold; a card's number, which is a text
+// that the minimum length never leaves out, because its digits are always worth cutting; or a card's
+// code, whose 3 or 4 digits sit in many other numbers.
+export type GuardedKind = 'text' | 'card_number' | 'card_code';
 
 // The forms a value takes in a header, a body, a page or an error: as written, URL-encoded in each
 // way a sender writes it, escaped for HTML and JSON, and as base64 at each of its 3 alignments. A
@@ -49,30 +50,16 @@ function escapeHTML(text: string): string {
     .replaceAll("'", '&#39;');
 }
 
-// encodeURIComponent writes upper-case hex and leaves !'()* bare. Another sender writes lower-case
-// or mixed-case hex, escapes those 5 characters, or writes a space as a plus.
+// Each character as it is or percent-encoded, with the hex in either case, so a sender that encodes
+// every character, only some, or only the reserved ones is matched. A space is also a plus.
 function buildPercentPattern(value: string): RegExp {
-  const parts = encodeURIComponent(value).split(/(?<piece>%[\dA-F]{2}|[!'()*])/u);
+  const source = Array.from(value, (char) => {
+    const encoded = [...Buffer.from(char, 'utf8')]
+      .map((byte) => `%${buildHexClasses(byte.toString(16).padStart(2, '0'))}`)
+      .join('');
 
-  const source = parts
-    .map((part) => {
-      if (part === '%20') {
-        return String.raw`(?:%20|\+)`;
-      }
-
-      if (part.startsWith('%')) {
-        return `%${buildHexClasses(part.slice(1))}`;
-      }
-
-      if (/^[!'()*]$/u.test(part)) {
-        const hex = (part.codePointAt(0) ?? 0).toString(16);
-
-        return `(?:${escapePattern(part)}|%${buildHexClasses(hex)})`;
-      }
-
-      return escapePattern(part);
-    })
-    .join('');
+    return char === ' ' ? `(?:${encoded}|\\+| )` : `(?:${escapePattern(char)}|${encoded})`;
+  }).join('');
 
   return new RegExp(source, 'gu');
 }

@@ -41,9 +41,17 @@ export function createVaultGuard(holders: SecretHolderReader, minChars: number):
 function toGuardedValues(holders: readonly SecretHolder[]): readonly GuardedValue[] {
   return holders.map((holder) => ({
     value: holder.secret,
-    kind: holder.isCardCode ? 'card_code' : 'text',
+    kind: pickKind(holder),
     marker: holder.marker,
   }));
+}
+
+function pickKind(holder: SecretHolder): GuardedValue['kind'] {
+  if (holder.isCardCode) {
+    return 'card_code';
+  }
+
+  return holder.part === 'card number' ? 'card_number' : 'text';
 }
 
 // The reason to refuse a request to this URL: it carries a secret, in the clear or encoded, and its

@@ -19,6 +19,7 @@ import type { IsOwnerTyped } from '../page/secret-scan';
 import { getPageSession } from '../utils/get-page-session';
 import type { PageView, WebFetchRequest } from '../utils/parse-web-fetch-request';
 import { parseWebFetchRequest } from '../utils/parse-web-fetch-request';
+import type { SecretGuard } from '../utils/secret-guard';
 import { readLinkTarget } from './read-link-target';
 import { readWebFetchPage } from './read-web-fetch-page';
 import type { PageLimits } from './write-web-fetch-page';
@@ -129,6 +130,10 @@ export interface WebFetchToolOptions {
   // whether the exemption of a typed URL covers its redirects
   readonly secretTypedURLCovers: 'named_url' | 'redirects';
 
+  // keeps a stored secret out of a page before it is split into parts, so no part ends where a
+  // secret begins; read at each use, because the feature that binds it starts after this tool
+  readonly readGuard?: () => SecretGuard;
+
   // starts the finder of one call, by its sequence: it finds the short ID of the place that the call's
   // snapshot blocks and that covers a URL, which ends a fetch of it or of a hop
   readonly makeBlockedPlaceFinder?: (
@@ -141,6 +146,7 @@ export function buildWebFetchTool(
   options: WebFetchToolOptions,
 ): ToolDefinition {
   const log = options.log;
+  const readGuard = options.readGuard;
 
   const limits: PageLimits = {
     textBytes: options.textBytes,
@@ -202,6 +208,7 @@ export function buildWebFetchTool(
           ...(options.makeBlockedPlaceFinder === undefined
             ? {}
             : { findBlockedPlace: options.makeBlockedPlaceFinder(context.callSequence) }),
+          ...(readGuard === undefined ? {} : { readScrubber: () => readGuard().readScrubber() }),
           secretScan: {
             findSecret: options.findSecret,
             isOwnerTyped: options.isOwnerTyped,

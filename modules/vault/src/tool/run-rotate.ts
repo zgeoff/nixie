@@ -112,20 +112,22 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     heldSecrets: held,
   });
 
-  const result = await redactHeldSecrets(
-    run.options.service.guard,
-    pickFillResult(sorted.reply, {
-      tool: 'account.rotate',
-      tab: input.tab,
-      account: input.account,
-      isAssistantOwned: true,
-      isMailOn: run.options.isMailOn,
-      ownerName: run.options.ownerName,
-    }),
-    held,
-  );
+  const picked = pickFillResult(sorted.reply, {
+    tool: 'account.rotate',
+    tab: input.tab,
+    account: input.account,
+    isAssistantOwned: true,
+    isMailOn: run.options.isMailOn,
+    ownerName: run.options.ownerName,
+  });
 
-  if (result.result['status'] !== 'changed') {
+  // read from the result as the fill made it, because a scrub could cut a status word that another
+  // entry's password happens to equal
+  const isChanged = picked.result['status'] === 'changed';
+
+  const result = await redactHeldSecrets(run.options.service.guard, picked, held);
+
+  if (!isChanged) {
     return { ...result, result: { ...result.result, account: input.account } };
   }
 
