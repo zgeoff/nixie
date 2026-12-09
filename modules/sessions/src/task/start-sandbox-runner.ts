@@ -38,7 +38,6 @@ import { runGuestPurge } from '../utils/run-guest-purge';
 import { buildLimitResult } from './build-limit-result';
 import { buildReachedLimit } from './build-reached-limit';
 import { buildTaskRun } from './build-task-run';
-import { buildWorkedRun } from './build-worked-run';
 import { collectEndpointTools } from './collect-endpoint-tools';
 import { getHarnessImage } from './get-harness-image';
 import { holdTaskStep } from './hold-task-step';
@@ -477,9 +476,13 @@ async function runTaskTurn(
     throw ended.error;
   }
 
-  const dollars = plan.isLimitReached ? buildReachedLimit('dollars', spent.used, limits) : null;
-
-  return { ...ended.result, run: buildWorkedRun(ended.result.run, dollars) };
+  return {
+    ...ended.result,
+    run: {
+      activity: 'worked',
+      ...(plan.isLimitReached ? { limit: buildReachedLimit('dollars', spent.used, limits) } : {}),
+    },
+  };
 }
 
 // An endpoint keeps the tool list of the version it started with. A task run that pins another
