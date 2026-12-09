@@ -1,8 +1,6 @@
-import type { LogRecord } from '@heynixie/log/records';
 import {
   buildInput,
   countInputBytes,
-  modelRequestEndedCodec,
   modelRequestStartedCodec,
   serializeInput,
 } from '@heynixie/models';
@@ -12,6 +10,7 @@ import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
+import { pickRefusedDetail } from './pick-refused-detail';
 import { pickRequestEstimate } from './pick-request-estimate';
 import { runLoopAnswer } from './run-loop-answer';
 import type { RequestEnd } from './run-loop-request';
@@ -31,12 +30,13 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
   const serialized = serializeInput(built.input);
   const inputHash = hashText(serialized);
   const inputBytes = countInputBytes(serialized);
+  const refused = pickRefusedDetail(loop.records, inputHash);
 
-  if (isRefusedInput(loop.records, inputHash)) {
+  if (refused !== null) {
     throw buildLoopStepError(loop, 'invalid_request', {
       isWaitingForOwner: true,
       isFinal: true,
-      causeText: 'The model API refused this input, so nixie will not send it again.',
+      causeText: refused,
     });
   }
 
@@ -73,26 +73,6 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
   } finally {
     await guest.stop();
   }
-}
-
-// The thread's newest request that the model API refused as the caller's fault, when its input
-// hashes to this one.
-function isRefusedInput(records: readonly LogRecord[], inputHash: string): boolean {
-  const refused = records.findLast(
-    (record) =>
-      record.kind === modelRequestEndedCodec.kind &&
-      modelRequestEndedCodec.decode(record.payload).error === 'invalid_request',
-  );
-
-  const request =
-    refused === undefined ? null : modelRequestEndedCodec.decode(refused.payload).request;
-
-  const started = records.find((record) => record.sequence === request);
-
-  return (
-    started !== undefined &&
-    modelRequestStartedCodec.decode(started.payload).inputHash === inputHash
-  );
 }
 
 async function writeRequestStart(
