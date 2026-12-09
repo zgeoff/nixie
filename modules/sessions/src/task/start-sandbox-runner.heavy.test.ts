@@ -2882,7 +2882,7 @@ test("it counts in the task run's dollars what an earlier release's worker run s
         const step = ctx.steps.at(-1);
 
         invariant(run !== null, 'the claim opened a task run');
-        invariant(step?.stepRunID, 'the task turn opened a step');
+        invariant(step?.stepRunID !== undefined, 'the task turn opened a step');
 
         const seeded = await seedWorkerRun(ctx.context, {
           thread: taskID,
