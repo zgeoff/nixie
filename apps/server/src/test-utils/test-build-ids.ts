@@ -89,4 +89,7 @@ export const testBuildIDs: readonly string[] = [
   'credential.refresh.key_created',
   'test-snapshot',
   'the tool relay has no TCP address',
+  'NIXIE_TEST_LOOP_HARNESS',
+  'addLoopReplies',
+  'http://broker.test/anthropic',
 ];

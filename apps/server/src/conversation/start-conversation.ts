@@ -52,6 +52,8 @@ export interface ConversationOptions {
 
   readonly inStepActions?: ConversationRunnerOptions['inStepActions'];
 
+  readonly loop?: ConversationRunnerOptions['loop'];
+
   readonly log: Logger;
 }
 
@@ -99,6 +101,7 @@ export function startConversation(options: ConversationOptions): Promise<Convers
     ...(options.gateway === undefined ? {} : { gateway: options.gateway }),
     clearFetchPauses: options.clearFetchPauses,
     ...(options.inStepActions === undefined ? {} : { inStepActions: options.inStepActions }),
+    ...(options.loop === undefined ? {} : { loop: options.loop }),
     log: options.log,
   });
 }

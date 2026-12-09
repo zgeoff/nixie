@@ -1,6 +1,7 @@
 import { readTasksWithPendingActions } from '@heynixie/actions';
 import { removeRestoreMarker } from '@heynixie/log/storage';
 import { installRestorePause } from '@heynixie/tasks/task';
+import { buildTestLoopHarness } from '../conversation/build-test-loop-harness';
 import { startConversationImp } from '../conversation/start-conversation-imp';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import { registerSandboxImages } from '../sandbox/register-sandbox-images';
@@ -41,15 +42,23 @@ export const restartSweepPartDeclarations: readonly AnyPartDeclaration<ServerPar
   },
   {
     name: 'conversation_imp',
-    needs: ['server_parts', 'add_images', 'held_credentials'],
+    needs: ['inputs', 'server_parts', 'add_images', 'held_credentials'],
     uses: ['memory', 'connections'],
-    start: makeRetriedStart('conversation_imp', (parts, reader) =>
-      startConversationImp(
+    start: makeRetriedStart('conversation_imp', (parts, reader) => {
+      const loop = NIXIE_TEST_BUILD
+        ? buildTestLoopHarness(
+            reader.get('inputs').options.harness,
+            parts.config.models.limits.unansweredRequests,
+          )
+        : undefined;
+
+      return startConversationImp(
         parts,
         () => reader.get('memory'),
         () => reader.find('connections') ?? null,
-      ),
-    ),
+        loop,
+      );
+    }),
   },
 ];
 

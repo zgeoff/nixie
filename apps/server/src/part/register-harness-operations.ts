@@ -20,6 +20,7 @@ import {
   writePlaceChanged,
 } from '@heynixie/policy/place';
 import { proposalsReturnedCodec } from '@heynixie/proposals';
+import type { ScriptedLoopGuest } from '@heynixie/sessions/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { createTask, writeTaskControl } from '@heynixie/tasks/task';
@@ -43,6 +44,9 @@ export interface HarnessParts {
   readonly runInForceSeed: () => Promise<unknown>;
   readonly runInForce: PlaceContext['runInForce'];
   readonly readToolNames: () => readonly string[];
+
+  // the guest that answers the conversation's loop steps, null when the conversation runs no loop
+  readonly loopGuest: ScriptedLoopGuest | null;
 }
 
 const signInToolNames: ReadonlySet<string> = new Set([
@@ -89,6 +93,14 @@ export function registerHarnessOperations(
     ]);
 
     return record?.sequence ?? null;
+  });
+
+  link.registerOperation('addLoopReplies', schemas.addLoopReplies, (request) => {
+    invariant(parts.loopGuest !== null, 'this nixie runs the conversation on no loop guest');
+
+    parts.loopGuest.addReplies(request.replies);
+
+    return Promise.resolve(null);
   });
 
   link.registerOperation('controlTask', schemas.controlTask, async (request) => {

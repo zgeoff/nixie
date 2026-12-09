@@ -214,6 +214,42 @@ test('it answers each request with the next scripted answer under the same reque
   ]);
 });
 
+test('it answers a request with a reply the test added after it started', async () => {
+  const scripted = buildScriptedLoopGuest([]);
+
+  scripted.addReplies([
+    { kind: 'answer', answer: { type: 'failed', error: 'overloaded', detail: 'try later' } },
+  ]);
+
+  await scripted.guest.send({
+    type: 'request',
+    request: 4810,
+    profile: {
+      harness: 'loop',
+      api: 'anthropic-messages',
+      model: 'claude-test-1',
+      baseURL: 'http://broker.test/anthropic',
+      effort: 'high',
+      cacheLifetime: 'short',
+      credential: { kind: 'api_key' },
+    },
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [],
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'How is bed 3?' }] }],
+    },
+  });
+
+  await scripted.guest.stop();
+
+  const frames = await Array.fromAsync(scripted.guest.frames);
+
+  expect(frames).toStrictEqual([
+    { request: 4810, type: 'failed', error: 'overloaded', detail: 'try later' },
+  ]);
+});
+
 test('it ends its frames with no answer when the script closes its channel', async () => {
   const scripted = buildScriptedLoopGuest([{ kind: 'close' }]);
 

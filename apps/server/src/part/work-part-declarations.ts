@@ -482,6 +482,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           runInForceSeed: () => runInForceSeedAndWake(parts, null),
           runInForce: makePlaceSeed(parts, null),
           readToolNames: reader.get('tool_endpoint').readToolNames,
+          loopGuest: harness.loopGuest,
         });
 
         registerCredentialOperations(harness.link, parts.context, reader.get('erasure'));
