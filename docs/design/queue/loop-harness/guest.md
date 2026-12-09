@@ -240,14 +240,14 @@ Tool search:
 
 - The search is a plain tool call on both APIs. No adapter declares an API's own search tool, so no
   answer holds a search call that the provider package cannot read.
-- The provider package sends neither Messages API shape. Each `anthropic-messages` adapter sets both
-  in the package's `onPayload` hook, which gives the adapter the request body before the package
-  sends it. The adapter sets `defer_loading` on each deferred tool, and puts the `tool_reference`
-  blocks in place of the content of each result with `loads`. On a plan login it writes each name as
-  the package sent that tool's name.
-- Each `openai-responses` adapter defines its model with the package's `supportsToolSearch`, and
-  gives the package a system message with `toolsAdded` after each result with `loads`. The package
-  writes the pair from that message, with a call ID that it hashes from the tool names.
+- The provider package sends none of these shapes with the tool list unchanged. Each adapter sets
+  them in the package's `onPayload` hook, which gives the adapter the request body before the
+  package sends it, and gives the package no `toolsAdded`.
+- An `anthropic-messages` adapter sets `defer_loading` on each deferred tool, and puts the
+  `tool_reference` blocks in place of the content of each result with `loads`. On a plan login it
+  writes each name as the package sent that tool's name.
+- An `openai-responses` adapter takes each deferred tool out of the tool list, and puts the pair
+  after each result with `loads`. The pair's call ID is the search call's ID with a fixed suffix.
 - Both APIs put a loaded definition after the cached prefix and before the next message, so a load
   costs no cache miss. The Messages API refuses a list in which every tool is deferred, and a
   deferred tool that holds a cache breakpoint.
@@ -279,7 +279,8 @@ Selecting the harness:
   false. Its `secretHeader` is `x-api-key` for a profile on an Anthropic API key and `bearer` for
   every other profile, and its `contextWindow` is the profile's.
 - A tool that keys its rows by session, such as the web fetch links, takes the sequence of the
-  transcript's opening record as the session key.
+  transcript's opening record as the session key. Every opening record, whatever its reason,
+  therefore starts a new set of link IDs, as a new session does today.
 - The provider package is `@earendil-works/pi-ai`, pinned at 1.8.0 in the workspace catalog, the
   version both spikes ran. The `zgeoff/import-zones` lint rule gains a zone that refuses the package
   outside `guests/loop`.
@@ -347,13 +348,13 @@ The `checker` role:
   hints that nixie's tool groups hold today would go unused. Declaring the Responses API's own
   client-executed `tool_search` tool was a third. The package's stream reader drops a
   `tool_search_call` item, so the adapter would have to read the stream itself.
-- **The Messages API adapter writes the 2 tool shapes itself, in the package's payload hook.**
-  Version 1.8.0 adds a tool inside a conversation its own way, from a system message with
-  `toolsAdded`. On the Messages API it sends a `tool_addition` block under a beta header, and only
-  for a model whose entry allows it. Otherwise it sends the grown tool list at the front, which
-  misses the cache on every load. Using that was the other option, and it ties tool search to a beta
-  and to the package's table of models. On the Responses API the package's own way is the documented
-  pair, so the adapter uses it.
+- **Each adapter writes the tool shapes itself, in the package's payload hook.** Version 1.8.0 adds
+  a tool inside a conversation its own way, from a system message with `toolsAdded`. On the Messages
+  API it sends a `tool_addition` block under a beta header, and only for a model whose entry allows
+  it. Otherwise it sends the grown tool list at the front, which misses the cache on every load. On
+  the Responses API it writes the documented pair and also adds the loaded tool to the tool list at
+  the front. Using that was the other option, and it ties tool search to a beta and to the package's
+  table of models, and changes the cached prefix on the Responses API.
 - **Assumes each API takes these shapes from the package and keeps the cache.** No spike sent one.
   Before building part 5, the builder sends one search that loads a tool on each API and on each
   plan login. The builder then sends the next request from a new guest process and reads its cached
@@ -366,8 +367,9 @@ The `checker` role:
 - **A profile turns tool search off, and nixie keeps no table of models.** A profile's model is any
   name, so nixie cannot tell which model loads a tool inside a conversation. Refusing such a profile
   when the config loads was the other option, and it needs that table. A profile that leaves the
-  search on for a model without it fails its first request with `invalid_request`, which shows the
-  API's message.
+  search on for a model without it fails with `invalid_request`, which shows the API's message: on
+  its first request on the Messages API, and on the first request after a search finds a tool on the
+  Responses API.
 - **Assumes the ChatGPT plan route answers the plan adapter with those 3 changes.** The spike ran it
   against the gateway's plan route with the route key in the guest and no broker. The builder runs
   one turn through the broker. When the gateway refuses, its message names the rule, and the builder

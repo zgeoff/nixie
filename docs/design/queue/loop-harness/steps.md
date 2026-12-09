@@ -306,8 +306,10 @@ Compaction and overflow:
 - A step that starts a turn compacts first when the newest `model.message` after the transcript's
   opening record holds a context at or past the threshold that
   [compaction](../../../architecture/core/conversation-turns.md#compaction) describes. A transcript
-  with no answer since its opening never compacts. The context is the count the model API gave for
-  that request, so it holds the tokens of every image the request carried.
+  with no answer since its opening never compacts. The step first writes any opening record that
+  [records](records.md#constraints) calls for, so it never compacts an invalidated transcript, and a
+  summary always follows the opening of the transcript it sums up. The context is the count the
+  model API gave for that request, so it holds the tokens of every image the request carried.
 - To compact, the step sends one request with the purpose `compaction` and no tools. Its input is
   the transcript's system prompt and one user message that holds the transcript's messages as text
   inside blocks, then the compaction instruction.
