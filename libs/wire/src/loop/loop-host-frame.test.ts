@@ -79,7 +79,7 @@ test('it refuses an image block whose data is not base64', () => {
         messages: [
           {
             role: 'user',
-            content: [{ type: 'image', mediaType: 'image/png', sha256: 'a1'.repeat(32) }],
+            content: [{ type: 'image', mediaType: 'image/png', data: 'not base64!' }],
           },
         ],
       },

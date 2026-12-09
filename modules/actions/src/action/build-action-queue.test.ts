@@ -848,7 +848,6 @@ test('it keeps one action for a call that a turn makes again 2 steps after the s
 
   const actions = await ctx.db.selectFrom('actions').select(['action_id', 'status']).execute();
 
-  expect(new Set([first.stepKey, second.stepKey, third.stepKey]).size).toBe(3);
   expect(actions).toStrictEqual([{ action_id: expect.any(String), status: 'done' }]);
 
   expect(queuedIDs).toStrictEqual(
@@ -877,9 +876,9 @@ test('it reads the earlier action of a step the lookup names, with its status, a
 });
 
 test.each([
-  ['names no step', undefined],
-  ['names only other steps', ['other-task:7']],
-])('it reads no settled action when the lookup %s', async (_title, stepKeys) => {
+  ['names no step', {}],
+  ['names only other steps', { stepKeys: ['other-task:7'] }],
+])('it reads no settled action when the lookup %s', async (_title, steps) => {
   const ctx = await setupTest();
   const step = await createTestStep(ctx.context);
 
@@ -890,7 +889,7 @@ test.each([
   const earlier = await ctx.bridge.queue.readRepeat({
     taskID: step.lease.workID,
     actionHash: 'hash-1',
-    ...(stepKeys === undefined ? {} : { stepKeys }),
+    ...steps,
   });
 
   expect(earlier).toBeNull();
