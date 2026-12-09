@@ -41,11 +41,8 @@ parse a policy decision. Keep decision contexts registered even when their featu
 readers parse stored decisions. When a record carries a step key, SQLite refuses a second record
 with that key.
 
-Keep the codec of a record kind that nixie no longer writes, because an older log still holds it.
-The worker runs of an earlier release left `worker.run_started`, `worker.turn_ended`,
-`worker.gateway_charged` and `worker.run_ended`. nixie reads, forgets and expires those records, and
-counts their spend. The API gives the start, turn and end records each a `worker` field that names
-the worker run and holds what the record says of it, and gives the gateway charge none.
+Keep the codec of a record kind that nixie no longer writes, because an older log still holds it. To
+drop such a codec, remove its records in a migration first.
 
 ## The writer
 

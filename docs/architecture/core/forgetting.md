@@ -100,9 +100,9 @@ their keys on the named threads. Include cleaned session threads when the store 
 threads, include the log position itself because a request received at that position can hold the
 text. If the scope calls for removal without a position, remove all saved requests.
 
-When expiring old tool results, action outcomes and helper notes, use the same runner and keep the
-record of the work. Recheck keys covered by a kept moment under the writer that guards the deletion,
-so a moment kept after expiry starts can still protect its content.
+When expiring old tool results and action outcomes, use the same runner and keep the record of the
+work. Recheck keys covered by a kept moment under the writer that guards the deletion, so a moment
+kept after expiry starts can still protect its content.
 
 ## Forgetting and backups
 

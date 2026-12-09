@@ -5,24 +5,23 @@ one person a nixie deployment works for, and the architecture docs call that per
 
 ## Work
 
-| Term                     | Meaning                                                                                                                 |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| conversation             | Your single chat with nixie. It is a task that never closes, and it routes work to tasks                                |
-| task                     | A durable piece of work with its own context, which you can open and talk to                                            |
-| task run                 | One stretch of a started task's work, from the claim that opens it to its one report                                    |
-| report                   | What ends a task run: a summary and the fields of the report shape, sent to the starter                                 |
-| report shape             | The fields a started task must pass with its report, which nixie checks and never trusts                                |
-| worker run               | A one-question model loop that an earlier release ran for a `worker.run` call. nixie starts none, and keeps its records |
-| task definition          | A definition in the `tasks` folder: a trigger, instructions and a tool list                                             |
-| task run of a definition | One task run of a task definition, which is itself a task                                                               |
-| trigger                  | What starts a task run of a definition without you, such as a schedule, a webhook or a new email                        |
-| code run                 | One program that the code tool runs in a disposable imp with no grants                                                  |
-| wait                     | What a task waits on: your answer, a timer, an action's outcome or a trigger event                                      |
-| inbox                    | A task's queue of messages and events that reach it between task runs                                                   |
-| lease                    | A task's claim on the runner, which expires so that a crashed task run can restart                                      |
-| supervised agent         | An agent nixie starts and steers but that runs under its own rules, such as an atc session                              |
-| model profile            | A named route to one model: endpoint, credential, model, effort and prices                                              |
-| model role               | A part a model plays for nixie, such as the conversation or the checker, with its profile                               |
+| Term                     | Meaning                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| conversation             | Your single chat with nixie. It is a task that never closes, and it routes work to tasks         |
+| task                     | A durable piece of work with its own context, which you can open and talk to                     |
+| task run                 | One stretch of a started task's work, from the claim that opens it to its one report             |
+| report                   | What ends a task run: a summary and the fields of the report shape, sent to the starter          |
+| report shape             | The fields a started task must pass with its report, which nixie checks and never trusts         |
+| task definition          | A definition in the `tasks` folder: a trigger, instructions and a tool list                      |
+| task run of a definition | One task run of a task definition, which is itself a task                                        |
+| trigger                  | What starts a task run of a definition without you, such as a schedule, a webhook or a new email |
+| code run                 | One program that the code tool runs in a disposable imp with no grants                           |
+| wait                     | What a task waits on: your answer, a timer, an action's outcome or a trigger event               |
+| inbox                    | A task's queue of messages and events that reach it between task runs                            |
+| lease                    | A task's claim on the runner, which expires so that a crashed task run can restart               |
+| supervised agent         | An agent nixie starts and steers but that runs under its own rules, such as an atc session       |
+| model profile            | A named route to one model: endpoint, credential, model, effort and prices                       |
+| model role               | A part a model plays for nixie, such as the conversation or the checker, with its profile        |
 
 ## Policy
 
