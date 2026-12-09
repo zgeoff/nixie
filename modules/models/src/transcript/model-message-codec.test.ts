@@ -57,7 +57,7 @@ test('it refuses a call name in the payload', () => {
 });
 
 test('it reads the message in the erasable fields', () => {
-  const fields: z.input<typeof messageFieldsSchema> = {
+  const fields: z.output<typeof messageFieldsSchema> = {
     message: {
       role: 'assistant',
       content: [

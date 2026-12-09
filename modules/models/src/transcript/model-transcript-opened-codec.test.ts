@@ -57,7 +57,7 @@ test('it refuses a hash that is not a SHA-256 digest', () => {
 });
 
 test('it reads the erasable fields of an opening', () => {
-  const fields: z.input<typeof transcriptOpenedFieldsSchema> = {
+  const fields: z.output<typeof transcriptOpenedFieldsSchema> = {
     system: 'You keep the garden log.',
     tools: [{ name: 'beds.read', description: 'Reads one bed.', inputSchema: { type: 'object' } }],
     messages: [{ role: 'user', content: [{ type: 'text', text: 'Summary: kale is in.' }] }],
