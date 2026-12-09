@@ -4,13 +4,13 @@ import type { DirectResult } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildPasswordHeldValue } from '../guard/build-password-held-value';
+import { redactHeldResult } from '../guard/redact-held-result';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { createPassword } from './create-password';
 import { isFillUnsent } from './is-fill-unsent';
 import { passwordRulesSchema } from './password-rules';
 import { pickFillResult } from './pick-fill-result';
-import { redactHeldSecrets } from './redact-held-secrets';
 import { refuseAccount } from './refuse-account';
 import { writeFillFailureRecord } from './write-fill-failure-record';
 
@@ -101,7 +101,7 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
   const isUnsent = isFillUnsent(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    const refused = await redactHeldSecrets(run.options.service.guard, sorted.result, held);
+    const refused = await redactHeldResult(run.options.service.guard, sorted.result, held);
 
     return isUnsent ? removeUnsent(run, account, refused) : keepPending(refused, account);
   }
@@ -134,7 +134,7 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
   const isReady =
     picked.result['status'] === 'signed_in' || picked.result['status'] === 'next_step';
 
-  const result = await redactHeldSecrets(run.options.service.guard, picked, held);
+  const result = await redactHeldResult(run.options.service.guard, picked, held);
 
   if (!sorted.reply.ok) {
     return isUnsent ? removeUnsent(run, account, result) : keepPending(result, account);

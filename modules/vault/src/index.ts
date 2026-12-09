@@ -32,5 +32,4 @@ export type { CardSummary } from './entry/read-card-summary';
 export { readCardSummary } from './entry/read-card-summary';
 export type { EntryFacts } from './entry/read-entry-facts';
 export { buildCardHeldValues } from './guard/build-card-held-values';
-export { redactHeldResponse } from './tool/redact-held-response';
 export type { GuardedValue } from '@heynixie/egress/credential';

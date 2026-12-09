@@ -1,6 +1,6 @@
 import { scrubMarkedBytes, scrubMarkedText } from '@heynixie/egress/credential';
 import type { MarkedForm } from '@heynixie/egress/credential';
-import type { JSONObject, JSONValue } from '@heynixie/log/records';
+import { scrubJSONObject } from './scrub-json-object';
 import type { Settled } from './types';
 
 // Cuts each guarded value out of a settled result, in its content, its reply and its attachments,
@@ -11,57 +11,21 @@ export function removeGuardedValues(settled: Settled, values: readonly MarkedFor
     return settled;
   }
 
+  const scrub = (text: string): string => scrubMarkedText(text, values);
+
   const reply =
     settled.reply.kind === 'text'
-      ? { ...settled.reply, text: scrubMarkedText(settled.reply.text, values) }
-      : { ...settled.reply, result: scrubObject(settled.reply.result, values) };
+      ? { ...settled.reply, text: scrub(settled.reply.text) }
+      : { ...settled.reply, result: scrubJSONObject(settled.reply.result, scrub) };
 
   const attachments = settled.attachments?.map((bytes) => scrubAttachment(bytes, values));
 
   return {
     ...settled,
-    content: scrubObject(settled.content, values),
+    content: scrubJSONObject(settled.content, scrub),
     reply,
     ...(attachments === undefined ? {} : { attachments }),
   };
-}
-
-function scrubObject(object: JSONObject, values: readonly MarkedForm[]): JSONObject {
-  return Object.fromEntries(
-    Object.entries(object).map(([key, value]) => [
-      scrubMarkedText(key, values),
-      scrubValue(value, values),
-    ]),
-  );
-}
-
-function scrubValue(value: JSONValue, values: readonly MarkedForm[]): JSONValue {
-  if (typeof value === 'string') {
-    return scrubMarkedText(value, values);
-  }
-
-  if (isJSONArray(value)) {
-    return value.map((item) => scrubValue(item, values));
-  }
-
-  if (typeof value === 'number') {
-    return scrubNumber(value, values);
-  }
-
-  return value !== null && typeof value === 'object' ? scrubObject(value, values) : value;
-}
-
-function isJSONArray(value: JSONValue): value is readonly JSONValue[] {
-  return Array.isArray(value);
-}
-
-// A number that holds a guarded value, such as a card number or a code that a tool returns as a JSON
-// number, becomes the text with the marker in it
-function scrubNumber(value: number, values: readonly MarkedForm[]): JSONValue {
-  const text = String(value);
-  const scrubbed = scrubMarkedText(text, values);
-
-  return scrubbed === text ? value : scrubbed;
 }
 
 function scrubAttachment(

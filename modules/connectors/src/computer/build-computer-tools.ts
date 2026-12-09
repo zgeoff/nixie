@@ -1,8 +1,8 @@
 import type { JSONObject } from '@heynixie/log/records';
+import { scrubJSONObject } from '@heynixie/tools/definition';
 import type { DirectResult, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ActionConnector, ProviderResponse } from '../types';
-import { scrubStringsInObject } from '../utils/scrub-strings-in-object';
 import { buildBrowserActTools, runBrowserAct } from './build-browser-act-tools';
 import { buildBrowserLoadTools } from './build-browser-load-tools';
 import { buildBrowserReadTools } from './build-browser-read-tools';
@@ -214,7 +214,7 @@ async function scrubQueuedResult(
 
   const scrub = await options.readGuard().readScrubber();
 
-  return scrubStringsInObject(result, scrub);
+  return scrubJSONObject(result, scrub);
 }
 
 function toRefusal(code: string, message: string): ProviderResponse {

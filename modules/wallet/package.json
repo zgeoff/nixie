@@ -18,6 +18,7 @@
     "@heynixie/connectors": "workspace:*",
     "@heynixie/credentials": "workspace:*",
     "@heynixie/db": "workspace:*",
+    "@heynixie/egress": "workspace:*",
     "@heynixie/log": "workspace:*",
     "@heynixie/policy": "workspace:*",
     "@heynixie/tools": "workspace:*",

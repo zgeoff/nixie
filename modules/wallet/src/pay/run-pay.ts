@@ -1,11 +1,9 @@
 import { makeActionScans, refuseTabGone, sortCallResult } from '@heynixie/connectors/computer';
 import type { ActionAttempt, ProviderResponse } from '@heynixie/connectors/connector';
-import {
-  buildCardHeldValues,
-  buildFillScans,
-  cardSecretSchema,
-  redactHeldResponse,
-} from '@heynixie/vault';
+import type { GuardedValue } from '@heynixie/egress/credential';
+import { scrubJSONObject } from '@heynixie/tools/definition';
+import { buildCardHeldValues, buildFillScans, cardSecretSchema } from '@heynixie/vault';
+import type { VaultGuard } from '@heynixie/vault';
 import { buildSubmitting } from './build-submitting';
 import { payArguments } from './pay-arguments';
 import type { PickedFrames } from './probe-picked-frames';
@@ -133,13 +131,13 @@ export async function runPay(
 
     const settled = await settleUnconfirmed(options, facts, reason);
 
-    return redactHeldResponse(options.service.guard, settled, held);
+    return redactPayResponse(options.service.guard, settled, held);
   }
 
   const sorted = sortCallResult(called);
 
   if (sorted.kind === 'refused') {
-    return redactHeldResponse(options.service.guard, toProviderRefusal(sorted.result), held);
+    return redactPayResponse(options.service.guard, toProviderRefusal(sorted.result), held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -156,5 +154,19 @@ export async function runPay(
 
   const settled = await settleReply(options, sorted.reply, facts);
 
-  return redactHeldResponse(options.service.guard, settled, held);
+  return redactPayResponse(options.service.guard, settled, held);
+}
+
+// Cuts the vault's secrets, and each card value the fill typed, out of what the model and the
+// action's record read
+async function redactPayResponse(
+  guard: Pick<VaultGuard, 'readScrubber'>,
+  response: ProviderResponse,
+  held: readonly GuardedValue[],
+): Promise<ProviderResponse> {
+  const scrub = await guard.readScrubber(held);
+
+  return response.kind === 'success'
+    ? { ...response, result: scrubJSONObject(response.result, scrub) }
+    : { ...response, reason: scrub(response.reason) };
 }

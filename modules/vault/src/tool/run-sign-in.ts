@@ -2,11 +2,11 @@ import { sortCallResult } from '@heynixie/connectors/computer';
 import type { DirectResult } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildPasswordHeldValue } from '../guard/build-password-held-value';
+import { redactHeldResult } from '../guard/redact-held-result';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { buildLockedMessage } from './build-locked-message';
 import { pickFillResult } from './pick-fill-result';
-import { redactHeldSecrets } from './redact-held-secrets';
 import { refuseAccount } from './refuse-account';
 import { writeFillFailureRecord } from './write-fill-failure-record';
 
@@ -84,7 +84,7 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
   const sorted = sortCallResult(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    return redactHeldSecrets(run.options.service.guard, sorted.result, held);
+    return redactHeldResult(run.options.service.guard, sorted.result, held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -106,7 +106,7 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     await run.options.service.readyEntry(input.account);
   }
 
-  return redactHeldSecrets(
+  return redactHeldResult(
     run.options.service.guard,
     pickFillResult(sorted.reply, {
       tool: 'account.sign_in',
