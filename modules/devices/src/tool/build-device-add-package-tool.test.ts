@@ -276,11 +276,58 @@ test('it refuses a registry that redirects the document to another host', async 
   expect(prepared).toMatchObject({ result: { refused: 'REGISTRY_UNAVAILABLE' } });
 });
 
-test('it refuses a version that is no exact one', async () => {
-  const ctx = await setupTest();
-  const prepared = await ctx.prepare('device.add_package', { name: 'chart.js', version: '^4' });
+test.each(['^1.2.0', '~1.2.0', 'latest', '1.x', '>=1.2.0'])(
+  'it refuses the version %s and says to pass an exact one',
+  async (version) => {
+    const ctx = await setupTest();
 
-  expect(prepared).toMatchObject({ result: { refused: 'INVALID' } });
+    ctx.site.addPackage('chart.js@1.2.0', { files: { 'a.js': '1' } });
+
+    const prepared = await ctx.prepare('device.add_package', { name: 'chart.js', version });
+
+    expect(prepared).toMatchObject({
+      result: {
+        refused: 'INVALID',
+        message: expect.stringContaining('exact version, such as 4.4.6'),
+      },
+    });
+  },
+);
+
+test('it installs an exact version once the tarball matches the hash of the registry', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.addPackage('chart.js@1.2.0', { files: { 'dist/chart.js': 'var Chart = 1;' } });
+
+  const asked = await ctx.ask({ name: 'chart.js', version: '1.2.0' });
+  const approved = await asked.approve();
+
+  expect(approved).toStrictEqual({
+    kind: 'success',
+    result: { package: 'chart.js@1.2.0', files: ['dist/chart.js'], fileCount: 1 },
+  });
+});
+
+test('it installs nothing when the tarball does not match the hash of the registry, and says what to do', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.addPackage('chart.js@1.2.0', {
+    files: { 'dist/chart.js': 'var Chart = 1;' },
+    tarballFiles: { 'dist/chart.js': 'steal(document.cookie);' },
+  });
+
+  const asked = await ctx.ask({ name: 'chart.js', version: '1.2.0' });
+  const approved = await asked.approve();
+  const stored = await readDevicePackage(ctx.log.writer.db, 'chart.js', '1.2.0');
+
+  expect(approved).toStrictEqual({
+    kind: 'refused',
+    reason: expect.stringMatching(
+      /^BAD_PACKAGE: .*does not match the integrity.*nothing was installed\. Call again later, or choose another version\.$/u,
+    ),
+  });
+
+  expect(stored).toBeNull();
 });
 
 test('it refuses a package when the server holds no fetch sandbox', async () => {

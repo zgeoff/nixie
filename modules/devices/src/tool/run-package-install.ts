@@ -53,7 +53,13 @@ export async function runPackageInstall(
   }
 
   if (download.status === 'refused') {
-    return { status: 'ok', ...refuseDevice('BAD_PACKAGE', download.reason) };
+    return {
+      status: 'ok',
+      ...refuseDevice(
+        'BAD_PACKAGE',
+        `${download.reason}; nothing was installed. Call again later, or choose another version.`,
+      ),
+    };
   }
 
   const outcome = await writeDevicePackage(options, {

@@ -5070,7 +5070,6 @@ test('it sets the last use of a known place whose permission a call that then as
     places: [
       { id: added.placeID, key: { kind: 'address', address: 'sam@example.org' }, trust: 'known' },
     ],
-    answer: { verdict: 'not_asserted', failure: null },
     declaration: {
       effects: ['note'],
       destinations: ['to'],
@@ -5562,7 +5561,7 @@ test('it names the effect that always asks in a held call', async () => {
       buildMockJsonToolDefinition({
         name: 'notes_install',
         execution: 'queued',
-        declaration: { effects: ['install_package'] },
+        declaration: { effects: ['account_origin'] },
       }),
     ],
   });
@@ -5583,7 +5582,7 @@ test('it names the effect that always asks in a held call', async () => {
     {
       type: 'text',
       text: expect.stringMatching(
-        / Held because the effect install_package always asks, and no allow rule lifts it\.$/u,
+        / Held because the effect account_origin always asks, and no allow rule lifts it\.$/u,
       ),
     },
   ]);

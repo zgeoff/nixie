@@ -50,22 +50,23 @@ function pickPermission(
     return { by: 'reply_target' };
   }
 
-  if (sources.taskDestinations.some((pattern) => isCovering(pattern, destination.value))) {
+  if (sources.taskDestinations.some((pattern) => isTaskCovering(pattern, destination.value))) {
     return { by: 'task' };
   }
 
   const [covering] = sources.allowRules
     .filter((entry) =>
-      (entry.rule.destinations ?? []).some((pattern) => isCovering(pattern, destination.value)),
+      (entry.rule.destinations ?? []).some((pattern) =>
+        isDestinationPatternMatch(pattern, destination.value),
+      ),
     )
     .toSorted((left, right) => (left.id < right.id ? -1 : 1));
 
   return covering === undefined ? null : { by: 'rule', ruleID: covering.id };
 }
 
-// A pattern with a wildcard never covers an email address: only an exact address holds act trust,
-// and a whole domain holds read trust only.
-function isCovering(pattern: string, value: string): boolean {
+// A task's wildcard pattern never covers an email address. A rule's pattern does.
+function isTaskCovering(pattern: string, value: string): boolean {
   return isEmailAddress(value) && pattern.includes('*')
     ? false
     : isDestinationPatternMatch(pattern, value);

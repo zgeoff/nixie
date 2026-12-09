@@ -5,7 +5,6 @@ import type { CallsContext } from '@heynixie/calls';
 import { connectCall, startCall } from '@heynixie/calls';
 import { seedRingingCall } from '@heynixie/calls/test-utils';
 import { buildNoticePayload, writePushSubscription } from '@heynixie/channels';
-import { readDevicePackages } from '@heynixie/devices';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { MemoryMailHost } from '@heynixie/mail/memory-host';
 import { runMcpProposalAnswer } from '@heynixie/mcp';
@@ -24,7 +23,6 @@ import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { createTask, writeTaskControl } from '@heynixie/tasks/task';
 import type { HarnessLink } from '@heynixie/testing';
-import { waitForCondition } from '@heynixie/testing';
 import type { VaultService } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildNixieOperationSchemas } from './build-nixie-operation-schemas';
@@ -113,33 +111,6 @@ export function registerHarnessOperations(
     }
 
     return parts.phone.deliver(incoming).messageID;
-  });
-
-  // The owner's approval of each pending device.add_package call, which a check cannot give with a
-  // passkey: it answers as the host command does, which needs none, and the action queue then runs
-  // the install as it runs any approved call. It returns once each package is stored.
-  link.registerOperation('approvePackage', schemas.approvePackage, async () => {
-    const pending = await readPendingActionProposals(context.log, context.clock.now());
-
-    const installs = pending.filter((proposal) => proposal.tool === 'device.add_package');
-
-    if (installs.length === 0) {
-      throw new Error('no call of device.add_package waits for an answer');
-    }
-
-    const before = await readDevicePackages(context.log.writer.db);
-
-    for (const install of installs) {
-      await runActionProposalAnswer(context, { answer: 'approve', proposalID: install.shortID });
-    }
-
-    await waitForCondition(async () => {
-      const stored = await readDevicePackages(context.log.writer.db);
-
-      return stored.length >= before.length + installs.length;
-    });
-
-    return installs.length;
   });
 
   // An entry in the vault, which the vault page adds only after a passkey tap. It returns the

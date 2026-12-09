@@ -7,8 +7,10 @@ import { pickDestinationPermissions } from './pick-destination-permissions';
 
 test.each<[string, string, DestinationPermission | null]>([
   ['an exact address', 'orders@grocer.example', { by: 'rule', ruleID: 'allow-mail' }],
-  ['a whole domain', '*@grocer.example', null],
-  ['a wildcard in the local part', 'orders*@grocer.example', null],
+  ['a whole domain', '*@grocer.example', { by: 'rule', ruleID: 'allow-mail' }],
+  ['a wildcard in the local part', 'orders*@grocer.example', { by: 'rule', ruleID: 'allow-mail' }],
+  ['a bare wildcard', '*', { by: 'rule', ruleID: 'allow-mail' }],
+  ['another domain', '*@other.example', null],
 ])(
   'it picks for an email address and %s as a rule pattern the permission %j',
   (_title, pattern, expected) => {
@@ -40,6 +42,7 @@ test.each<[string, string, DestinationPermission | null]>([
 test.each<[string, string, DestinationPermission | null]>([
   ['an exact address', 'orders@grocer.example', { by: 'task' }],
   ['a whole domain', '*@grocer.example', null],
+  ['a bare wildcard', '*', null],
 ])(
   'it picks for an email address and %s as a task destination the permission %j',
   (_title, pattern, expected) => {
