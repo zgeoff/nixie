@@ -36,7 +36,7 @@ const fileSendOutput = z.strictObject({
 
 const fileSendDescription =
   'Shows {{ owner.name }} a file under your reply: an image inline, and any other file as a ' +
-  'download. Use it to hand over a file that code.run wrote in this conversation, or a ' +
+  'download. Use it to hand over a file that a tool saved in this conversation, or a ' +
   'stored image, such as one you drew. Send one file per call. It sends nothing outside ' +
   'nixie, and it refuses a forgotten file and the output that code.run printed.';
 

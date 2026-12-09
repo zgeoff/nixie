@@ -29,8 +29,9 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
     description:
       'Shows you a stored image again, with the prompt it was drawn from, or null for an ' +
       'imported one. Use it to look at a picture from earlier before you edit it or talk about ' +
-      'it. To find an image, use image.list. The picture shows only when this session has room ' +
-      'for another image, and isShown says whether it did. When it has none, the next turn ' +
+      'it. To find an image, use image.list, and to show one to {{ owner.name }}, use ' +
+      'file.send. The picture comes back to you only when this session has room for another ' +
+      'image, and isShown says whether it did. When it has none, the next turn ' +
       'opens a new session with room again.',
     input: readInput,
     output: readOutput.output,
