@@ -2,6 +2,14 @@ import { expect, test } from 'bun:test';
 import type { LoopHostFrame } from '@heynixie/wire/loop';
 import { buildScriptedLoopGuest } from './build-scripted-loop-guest';
 
+test('it starts the same guest each time a step starts one', async () => {
+  const scripted = buildScriptedLoopGuest([]);
+
+  const started = await scripted.startGuest();
+
+  expect(started).toBe(scripted.guest);
+});
+
 test('it records every frame the host sends, in order', async () => {
   const scripted = buildScriptedLoopGuest([
     { kind: 'answer', answer: { type: 'failed', error: 'aborted', detail: 'aborted' } },

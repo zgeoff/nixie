@@ -1,5 +1,5 @@
 import type { LoopGuestFrame, LoopHostFrame, ModelAnswer } from '@heynixie/wire/loop';
-import type { LoopGuest } from '../loop/types';
+import type { LoopGuest, StartLoopGuest } from '../loop/types';
 
 // One reply for each request frame, in order. An answer goes out at once, on a release or on an
 // abort of its request. A stale request number sends one frame under that number first. A close
@@ -15,6 +15,9 @@ export type ScriptedReply =
 
 export interface ScriptedLoopGuest {
   readonly guest: LoopGuest;
+
+  // starts the same guest, for a step that takes a start function
+  readonly startGuest: StartLoopGuest;
 
   // every frame the host sent, in order
   readonly sent: readonly LoopHostFrame[];
@@ -39,63 +42,66 @@ export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): Scrip
     channel.push({ request, ...answer });
   };
 
-  return {
-    sent,
-    guest: {
-      send: (frame) => {
-        if (channel.isClosed()) {
-          return Promise.reject(new Error('the guest channel is closed'));
-        }
+  const guest: LoopGuest = {
+    send: (frame) => {
+      if (channel.isClosed()) {
+        return Promise.reject(new Error('the guest channel is closed'));
+      }
 
-        sent.push(frame);
+      sent.push(frame);
 
-        if (frame.type === 'abort') {
-          const entry = held.find(
-            (candidate) => candidate.request === frame.request && candidate.when === 'on_abort',
-          );
+      if (frame.type === 'abort') {
+        const entry = held.find(
+          (candidate) => candidate.request === frame.request && candidate.when === 'on_abort',
+        );
 
-          if (entry !== undefined) {
-            held.splice(held.indexOf(entry), 1);
+        if (entry !== undefined) {
+          held.splice(held.indexOf(entry), 1);
 
-            sendAnswer(entry.request, entry.answer);
-          }
-
-          return Promise.resolve();
-        }
-
-        const reply = pending.shift();
-
-        if (reply === undefined) {
-          return Promise.reject(new Error(`no scripted reply for request ${frame.request}`));
-        }
-
-        if (reply.kind === 'close') {
-          channel.close();
-
-          return Promise.resolve();
-        }
-
-        if (reply.staleRequest !== undefined) {
-          sendAnswer(reply.staleRequest, reply.answer);
-        }
-
-        const when = reply.when ?? 'at_once';
-
-        if (when === 'at_once') {
-          sendAnswer(frame.request, reply.answer);
-        } else {
-          held.push({ request: frame.request, answer: reply.answer, when });
+          sendAnswer(entry.request, entry.answer);
         }
 
         return Promise.resolve();
-      },
-      frames: channel.frames,
-      stop: () => {
+      }
+
+      const reply = pending.shift();
+
+      if (reply === undefined) {
+        return Promise.reject(new Error(`no scripted reply for request ${frame.request}`));
+      }
+
+      if (reply.kind === 'close') {
         channel.close();
 
         return Promise.resolve();
-      },
+      }
+
+      if (reply.staleRequest !== undefined) {
+        sendAnswer(reply.staleRequest, reply.answer);
+      }
+
+      const when = reply.when ?? 'at_once';
+
+      if (when === 'at_once') {
+        sendAnswer(frame.request, reply.answer);
+      } else {
+        held.push({ request: frame.request, answer: reply.answer, when });
+      }
+
+      return Promise.resolve();
     },
+    frames: channel.frames,
+    stop: () => {
+      channel.close();
+
+      return Promise.resolve();
+    },
+  };
+
+  return {
+    sent,
+    guest,
+    startGuest: () => Promise.resolve(guest),
     releaseAnswer: () => {
       const entry = held.find((candidate) => candidate.when === 'on_release');
 
