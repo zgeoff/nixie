@@ -6,10 +6,10 @@ import { isToolInputAnswer } from './is-tool-input-answer';
 import type { StepState } from './types';
 
 // What the records cannot say: the task run's model call limit, which the conversation has none
-// of, and whether the task was stopped.
+// of, and whether an interrupt cut the step.
 export interface TurnFacts {
   readonly modelCallLimit: number | null;
-  readonly isStopped: boolean;
+  readonly isInterrupted: boolean;
 }
 
 // what a model.turn_ended holds for the end of a turn
@@ -18,16 +18,13 @@ export type TurnEnd =
   | { readonly outcome: Extract<TurnOutcome, 'limit' | 'interrupted'> };
 
 // Takes the turn's records, in sequence order, which span every step of the turn, because the
-// limit counts each request the turn sent. Gives null while the turn goes on.
+// limit counts each request the turn sent. Gives null while the turn goes on. An interrupt lets an
+// open round finish, and a message that already ended the turn keeps its own end.
 export function pickTurnEnd(
   state: StepState,
   records: readonly LogRecord[],
   facts: TurnFacts,
 ): TurnEnd | null {
-  if (facts.isStopped) {
-    return { outcome: 'interrupted' };
-  }
-
   if (state.kind === 'open_round') {
     return null;
   }
@@ -38,6 +35,10 @@ export function pickTurnEnd(
     if (end !== null) {
       return end;
     }
+  }
+
+  if (facts.isInterrupted) {
+    return { outcome: 'interrupted' };
   }
 
   return isAtLimit(records, facts.modelCallLimit) ? { outcome: 'limit' } : null;

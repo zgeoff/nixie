@@ -43,6 +43,21 @@ test("it invalidates an ended task's session, then removes the keys of the trans
   ]);
 });
 
+test('it marks the invalidation it writes as the end of the task, which no forget writes', async () => {
+  const ctx = await setupTest();
+  const taskID = await seedDefinitionTask(ctx, { definitionID: 'tides', definitionHash: null });
+
+  await seedTranscriptRecords(ctx.context, taskID);
+  await removeEndedTaskKeys(ctx.context, taskID);
+
+  const entries = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    kinds: ['model.session_invalidated'],
+  });
+
+  expect(entries.map((entry) => entry.record.payload)).toStrictEqual([{ scope: 'task_end' }]);
+});
+
 test('it removes no key and writes nothing for a task whose definition was restored after it ended', async () => {
   const ctx = await setupTest();
   const taskID = await seedDefinitionTask(ctx, { definitionID: 'tides', definitionHash: null });

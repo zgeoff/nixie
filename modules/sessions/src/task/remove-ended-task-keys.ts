@@ -38,7 +38,7 @@ export async function removeEndedTaskKeys(
         kind: modelSessionInvalidatedCodec.kind,
         definitions: context.definitions(),
         thread: taskID,
-        payload: modelSessionInvalidatedCodec.encode({}),
+        payload: modelSessionInvalidatedCodec.encode({ scope: 'task_end' }),
       },
     ]);
 

@@ -102,6 +102,10 @@ const limitsSchema = z.strictObject({
   workerRun: workerKeySchema,
   day: daySchema.default(daySchema.parse({})),
   month: monthSchema.default(monthSchema.parse({})),
+
+  // how many requests in a row of one conversation turn may end with no answer before the turn
+  // waits for the owner
+  unansweredRequests: z.int().positive().default(3),
 });
 
 export function buildModelsConfigSchema(

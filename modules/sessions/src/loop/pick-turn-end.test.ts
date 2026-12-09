@@ -24,7 +24,7 @@ test.each<{
       buildMockRequestStartedRecord({ sequence: 10 }),
       buildMockMessageRecord({ sequence: 11, request: 10 }),
     ],
-    facts: { modelCallLimit: 5, isStopped: false },
+    facts: { modelCallLimit: 5, isInterrupted: false },
     expected: { outcome: 'finished' },
   },
   {
@@ -34,7 +34,7 @@ test.each<{
       buildMockRequestStartedRecord({ sequence: 10 }),
       buildMockMessageRecord({ sequence: 11, request: 10, stop: 'output_cap' }),
     ],
-    facts: { modelCallLimit: 5, isStopped: false },
+    facts: { modelCallLimit: 5, isInterrupted: false },
     expected: { outcome: 'finished' },
   },
   {
@@ -44,7 +44,7 @@ test.each<{
       buildMockRequestStartedRecord({ sequence: 10 }),
       buildMockMessageRecord({ sequence: 11, request: 10, stop: 'refusal', calls: 1 }),
     ],
-    facts: { modelCallLimit: 5, isStopped: false },
+    facts: { modelCallLimit: 5, isInterrupted: false },
     expected: { outcome: 'finished' },
   },
   {
@@ -63,7 +63,7 @@ test.each<{
         messages: [{ role: 'result', call: 0, isError: false, content: [] }],
       }),
     ],
-    facts: { modelCallLimit: 5, isStopped: false },
+    facts: { modelCallLimit: 5, isInterrupted: false },
     expected: { outcome: 'finished', isSilent: true },
   },
   {
@@ -87,7 +87,7 @@ test.each<{
         messages: [{ role: 'result', call: 0, isError: false, content: [] }],
       }),
     ],
-    facts: { modelCallLimit: 5, isStopped: false },
+    facts: { modelCallLimit: 5, isInterrupted: false },
     expected: null,
   },
   {
@@ -107,7 +107,7 @@ test.each<{
         messages: [{ role: 'result', call: 0, isError: false, content: [] }],
       }),
     ],
-    facts: { modelCallLimit: 2, isStopped: false },
+    facts: { modelCallLimit: 2, isInterrupted: false },
     expected: { outcome: 'limit' },
   },
   {
@@ -117,11 +117,47 @@ test.each<{
       buildMockRequestStartedRecord({ sequence: 10 }),
       buildMockRequestStartedRecord({ sequence: 12 }),
     ],
-    facts: { modelCallLimit: 2, isStopped: false },
+    facts: { modelCallLimit: 2, isInterrupted: false },
     expected: { outcome: 'limit' },
   },
   {
-    title: 'interrupted for a stop of the task',
+    title: 'interrupted for an interrupt after a round that the turn goes on from',
+    state: { kind: 'needs_commit', message: 11 },
+    records: [
+      buildMockRequestStartedRecord({ sequence: 10 }),
+      buildMockMessageRecord({
+        sequence: 11,
+        request: 10,
+        content: [{ type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } }],
+      }),
+      buildMockInputAddedRecord({
+        sequence: 13,
+        payload: { source: 'tool', callKey: '11:0', result: 12 },
+        messages: [{ role: 'result', call: 0, isError: false, content: [] }],
+      }),
+    ],
+    facts: { modelCallLimit: 5, isInterrupted: true },
+    expected: { outcome: 'interrupted' },
+  },
+  {
+    title: 'interrupted for an interrupt of a request that no message answered',
+    state: { kind: 'needs_request', openRequest: null },
+    records: [buildMockRequestStartedRecord({ sequence: 10 })],
+    facts: { modelCallLimit: 5, isInterrupted: true },
+    expected: { outcome: 'interrupted' },
+  },
+  {
+    title: 'finished for an interrupt that lands after the message that ends the turn',
+    state: { kind: 'needs_commit', message: 11 },
+    records: [
+      buildMockRequestStartedRecord({ sequence: 10 }),
+      buildMockMessageRecord({ sequence: 11, request: 10 }),
+    ],
+    facts: { modelCallLimit: 5, isInterrupted: true },
+    expected: { outcome: 'finished' },
+  },
+  {
+    title: 'no end for an interrupt while a round is open',
     state: {
       kind: 'open_round',
       message: 11,
@@ -135,8 +171,8 @@ test.each<{
         content: [{ type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } }],
       }),
     ],
-    facts: { modelCallLimit: 5, isStopped: true },
-    expected: { outcome: 'interrupted' },
+    facts: { modelCallLimit: 5, isInterrupted: true },
+    expected: null,
   },
   {
     title: 'no end for the conversation, which has no limit',
@@ -146,7 +182,7 @@ test.each<{
       buildMockRequestStartedRecord({ sequence: 12 }),
       buildMockRequestStartedRecord({ sequence: 14 }),
     ],
-    facts: { modelCallLimit: null, isStopped: false },
+    facts: { modelCallLimit: null, isInterrupted: false },
     expected: null,
   },
   {
@@ -165,7 +201,7 @@ test.each<{
         messages: [{ role: 'result', call: 0, isError: false, content: [] }],
       }),
     ],
-    facts: { modelCallLimit: 5, isStopped: false },
+    facts: { modelCallLimit: 5, isInterrupted: false },
     expected: null,
   },
   {
@@ -183,7 +219,7 @@ test.each<{
         content: [{ type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } }],
       }),
     ],
-    facts: { modelCallLimit: 1, isStopped: false },
+    facts: { modelCallLimit: 1, isInterrupted: false },
     expected: null,
   },
   {
@@ -195,7 +231,7 @@ test.each<{
       buildMockLogRecord({ sequence: 14, kind: 'model.turn_ended', thread: 'conversation' }),
       buildMockRequestStartedRecord({ sequence: 16 }),
     ],
-    facts: { modelCallLimit: 2, isStopped: false },
+    facts: { modelCallLimit: 2, isInterrupted: false },
     expected: null,
   },
 ])('it gives $title', (row) => {

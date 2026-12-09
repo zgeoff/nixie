@@ -79,6 +79,7 @@ export interface ModelsConfig {
     readonly taskRun: { readonly default: TaskRunLimits; readonly max: TaskRunLimits };
     readonly day: DayLimits;
     readonly month: MonthLimits;
+    readonly unansweredRequests: number;
   };
 }
 
