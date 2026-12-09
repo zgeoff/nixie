@@ -105,5 +105,5 @@ header check. The server returns HTTP 404 for an unknown or replaced ticket. On 
 client can fetch files from installed public packages without credentials. The server serves files
 from the stored list for the named package version. A package reaches that list through
 `device.add_package`, which installs one exact version, never a range or a tag, and stores the files
-only when the tarball matches the integrity hash that the registry lists. A rule allows the install,
-as the starter rules do, and without a rule the call asks.
+only when the tarball matches the integrity hash that the registry lists. The call asks unless an
+allow rule covers the install, as one in the starter rules does.

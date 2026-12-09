@@ -30,11 +30,11 @@ on an ask or deny rule matches with the allow semantics, so the block must cover
 way, a call that a block covers only in part gets the stricter outcome. Nixie refuses a block with
 no field, because that block would skip every call.
 
-A rule can match a call without giving its destinations permission. To give permission through an
-allow rule, cover the destination in the rule's destination field. A wildcard pattern covers an
-email address like any other destination: `*` covers every address, and `*@example.org` covers each
-address at that domain. A rule with `*` lets nixie write to anyone, so narrow it to the domains you
-want.
+To give a destination permission through an allow rule, cover it in the rule's destination field. A
+rule that matches the call gives no permission to a destination it doesn't cover. A wildcard pattern
+covers an email address like any other destination: `*` covers every address, and `*@example.org`
+covers each address at that domain. With `*` in a rule, nixie can write to anyone, so narrow the
+rule to the domains you want.
 
 ## Conditions
 

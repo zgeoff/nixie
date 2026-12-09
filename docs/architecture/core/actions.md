@@ -53,8 +53,8 @@ lease, and approval or a user-requested retry can wake the task to run it. Requi
 hold its lease when it records an attempt's start or result. If the worker loses its lease during
 the call, the attempt stays open for recovery.
 
-When nixie can replay a call, use the queued arguments, including any saved edits, to recheck
-current policy. Reuse the stored context and destinations. For a runner action, use its declared
+When nixie can replay a call, recheck it against current policy with the queued arguments, including
+any saved edits. Reuse the stored context and destinations. For a runner action, use its declared
 effects and treat the task as the caller. If an action came from outside the runner and has no
 stored call to recheck, let it pass the attempt check. Require readable queued arguments before
 sending.
