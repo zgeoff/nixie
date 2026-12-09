@@ -212,27 +212,23 @@ Queued actions across a turn:
 - The step passes `turnStepKeys` with every call: the step key of each `task.step_committed` since
   the last `model.turn_ended`, and its own.
 - The action queue returns an earlier action with an equal action hash when that action came from
-  any step in `turnStepKeys`, where today it asks for the same step. An equal call in a later round
-  of one turn therefore queues nothing, as it does today inside one step.
+  any step in `turnStepKeys`, where today it asks for the same step.
 
 The restart rule and the step-error limit:
 
 - Every error a step throws on this harness is a step error, which
   [step endings](../../../architecture/core/tasks.md#step-endings) describes. A task fails at its
   third step error, the default limit of the tasks module, and the conversation never fails.
-- A step counts the `task.step_interrupted` records that name its step key. The first costs nothing:
-  the step goes on at once.
-- From the second on, when the newest of those records is newer than every `task.step_errored` of
+- A step counts the `task.step_interrupted` records that name its step key. The first costs nothing.
+  From the second on, when the newest of those records is newer than every `task.step_errored` of
   the step key, the step throws a step error with the reason `interrupted` before it does anything
-  else.
+  else. A step commit clears the count, because the next step has a new step key.
 - A task therefore fails at the fourth interruption of one step when the step has no other error,
   and at the third death of its guest, because each death is a step error with the error `guest`.
-- A step commit clears the count, because the next step has a new step key.
 - The conversation needs a stop of its own, because no step error fails it. When the last 3 requests
   of the conversation's turn each ended as `interrupted`, or as `failed` with the error `guest`, the
-  step sends no request. It throws a step error with the reason `requests_unanswered` that waits for
-  you, so a conversation stops paying for requests that never answer. The count starts again after
-  that step error. The 3 is a default in the models config. No other task has this rule.
+  step sends no request and throws a step error with the reason `requests_unanswered` that waits for
+  you. The count starts again after that step error. The 3 is a default in the models config.
 
 Request limits and spend:
 
@@ -287,9 +283,8 @@ Retries, held by the host:
 
 Messages that arrive while a step works:
 
-- An inbox record that arrives during a step waits for the step's commit, which sets the task
-  `ready`. The next step stores it as input before its request, so the model reads it between 2
-  rounds.
+- An inbox record that arrives during a step waits for the step's commit. The next step stores it as
+  input before its request, so the model reads it between 2 rounds.
 - A record that today cuts a model call aborts `StepInput.interrupt`, under the rule in
   `isStepTurnCut`, and the host then sends the `abort` frame. The host waits up to 5 seconds for the
   frame that ends the request, then stores `model.request_ended` with the outcome `aborted`, with
@@ -399,13 +394,12 @@ Compaction and overflow:
 ## Open questions
 
 - **For the owner: does the published contract gain `isKept`?** The client marks a reply in a failed
-  step as voided, and on this harness the next step goes on from that reply. The field joins the API
-  contract that each release publishes. Having the server leave such a reply out of its failed step,
-  with no contract change, is the other option. The lean is the field. Until then the reply's
-  payload holds `isKept`, the API and the client ignore it, and such a reply shows as voided, which
-  no release build may ship. [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
+  step as voided, and on this harness the next step goes on from that reply. The other option is a
+  server that leaves such a reply out of its failed step, with no contract change. The lean is the
+  field. Until then the reply's payload holds `isKept`, the API and the client ignore it, and such a
+  reply shows as voided, which no release build may ship.
+  [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
 - **For the owner: how do deferred tools reach this harness?** The older harnesses let the model
   load a group of tools with a search. The lean is to send every tool of the task run's tool list in
-  each request at first, inside the cached prefix, and to design a search when a measurement shows
-  the list costs too much. Until then the harness sends every tool.
-  [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
+  each request, and to design a search when a measurement shows the list costs too much. Until then
+  the harness sends every tool. [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
