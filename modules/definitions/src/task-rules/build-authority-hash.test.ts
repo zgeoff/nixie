@@ -25,6 +25,14 @@ test.each([
   expect(after).toBe(before);
 });
 
+test('it hashes a form with no step, as a parsed definition holds it', () => {
+  const form = { name: 'Tidy Downloads', brief: 'Delete old files.', step: null, enabled: true };
+
+  expect(buildAuthorityHash({ definitionID: 'tidy-downloads', form, files: {} })).toMatch(
+    /^[0-9a-f]{64}$/u,
+  );
+});
+
 test.each([
   ['the brief', { brief: 'Delete every file in Downloads.' }],
   ['the tools', { tools: ['files.list', 'files.delete', 'mail.send'] }],

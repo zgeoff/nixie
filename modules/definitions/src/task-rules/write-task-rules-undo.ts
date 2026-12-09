@@ -9,6 +9,7 @@ import { readCurrentRule } from '../runtime/read-current-rule';
 import { writeRuntimeRuleInTransaction } from '../runtime/write-runtime-rule';
 import type { InForceSeedOptions } from '../seed/run-in-force-seed';
 import { runInForceSeedInTransaction } from '../seed/run-in-force-seed';
+import type { DefinitionsTables } from '../types';
 import { buildRuleHash } from '../utils/build-rule-hash';
 import { readTaskRulesContext } from './read-task-rules-context';
 import { taskRulesAnsweredCodec } from './task-rules-answered-codec';
@@ -33,8 +34,9 @@ export async function writeTaskRulesUndo(
   proposalID: string,
 ): Promise<TaskRulesUndo> {
   const answer = await readAnswer(tx, proposalID);
+  const isUndone = await probeUndone(tx, proposalID);
 
-  if (answer === null) {
+  if (answer === null || isUndone) {
     return { status: 'not_found' };
   }
 
@@ -50,7 +52,16 @@ export async function writeTaskRulesUndo(
   for (const write of answer.written) {
     const held = inForce.get(write.ruleID);
 
-    if (held === undefined || held.revision !== write.revision || held.rule.hash !== write.hash) {
+    // an edit commits before its seed moves the revision, so the change in force must be this one
+    const current = await readInForceChangeID(tx, write.ruleID);
+
+    const isAsWritten =
+      held !== undefined &&
+      held.revision === write.revision &&
+      held.rule.hash === write.hash &&
+      current === write.changeID;
+
+    if (!isAsWritten) {
       left.push({ ruleID: write.ruleID, reason: 'edited' });
       continue;
     }
@@ -107,6 +118,30 @@ async function readAnswer(tx: Transaction<unknown>, proposalID: string) {
     .executeTakeFirst();
 
   return row === undefined ? null : taskRulesAnsweredCodec.decode(parseJSONObject(row.payload));
+}
+
+async function probeUndone(tx: Transaction<unknown>, proposalID: string): Promise<boolean> {
+  const row = await tx
+    .$extendTables<LogTables>()
+    .selectFrom('records')
+    .select('sequence')
+    .where('kind', '=', taskRulesTakenBackCodec.kind)
+    .where(sql`json_extract(payload, '$.proposalID')`, '=', proposalID)
+    .executeTakeFirst();
+
+  return row !== undefined;
+}
+
+async function readInForceChangeID(tx: Transaction<unknown>, ruleID: string) {
+  const row = await tx
+    .$extendTables<DefinitionsTables>()
+    .selectFrom('runtime_rules')
+    .select('change_id')
+    .where('rule_id', '=', ruleID)
+    .where('state', '=', 'in_force')
+    .executeTakeFirst();
+
+  return row?.change_id ?? null;
 }
 
 // The ask rule without the block that names the task, which is the one block the approval added.

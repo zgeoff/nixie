@@ -12,7 +12,7 @@ export interface AuthorityVersion {
   readonly files: Readonly<Record<string, string>>;
 }
 
-const stepSchema = z.looseObject({ step: z.object({ file: z.string() }).optional() });
+const stepSchema = z.looseObject({ step: z.object({ file: z.string() }).nullish() });
 
 // The hash of what a version lets its task do and tells it to do. The name, the trigger and
 // whether the definition is on are left out, so a rename or a new schedule keeps the hash.

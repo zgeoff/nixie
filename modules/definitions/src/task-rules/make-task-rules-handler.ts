@@ -146,6 +146,13 @@ async function writeApproval(
     return { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'not_started' } };
   }
 
+  // a rule edit commits before its own seed runs, so seed first and compare with what it put in force
+  const before = await runInForceSeedInTransaction(tx, seeding.inForceSeed);
+
+  if (before.status === 'refused') {
+    throw before.error;
+  }
+
   if (!(await probeBaseCurrent(tx, sealed))) {
     return {
       status: 'refused',
