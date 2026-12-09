@@ -292,9 +292,9 @@ Tool calls:
   [steps](steps.md#constraints).
 - The call recorder calls `writeBesideResult` from `writeResultInTransaction`, which every write of
   a result goes through: the result written with its call, the result written after the tool ran,
-  and the error that replaces a result its tool's result schema refused. A result that the lease
-  check refuses is not written at all. The sessions module passes the hook, and writes the result's
-  `model.input_added` there.
+  and the error that replaces a result whose tool refused its own write, as a code run does when its
+  session has ended. A result that the lease check refuses is not written at all. The sessions
+  module passes the hook, and writes the result's `model.input_added` there.
 - `toResultMessage` gives the text that `toCallToolResult` gives the 2 older harnesses. Where that
   function returns structured content with no text, `toResultMessage` gives the result as JSON text.
 - 2 calls of one message never share a call key, even when the provider gives both one ID.
