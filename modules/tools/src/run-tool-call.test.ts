@@ -5724,7 +5724,10 @@ test('it fences a destination that no place or rule covers inside the held call 
 });
 
 test('it stores the call key and the hash of the allowed operation on the call record of a call with a call key', async () => {
-  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
+  });
 
   await runToolCall(
     { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null, callKey: '14:0' },
@@ -5775,7 +5778,10 @@ test('it stores neither a call key nor an action hash on the call record of a ca
 });
 
 test('it stores the call key and no action hash on a keyed call that no decision point read', async () => {
-  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
+  });
 
   await runToolCall(
     { tool: 'notes_read', input: { query: 7 }, toolUseID: null, callKey: '14:1' },
@@ -5796,7 +5802,10 @@ test('it stores the call key and no action hash on a keyed call that no decision
 });
 
 test('it stores the call key and no action hash on a keyed call that the decision point denied', async () => {
-  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
+  });
 
   await runToolCall(
     { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null, callKey: '14:2' },
@@ -5826,6 +5835,7 @@ test('it stores the call key and the hash of the operation on a keyed call that 
         declaration: { effects: ['delete'] },
       }),
     ],
+    requireStepHeld: () => Promise.resolve(),
   });
 
   await runToolCall(
@@ -6001,6 +6011,7 @@ test('it runs the hook beside the result of a keyed call with the key and the re
 
   const ctx = await setupTest({
     tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
     writeBesideResult: (_tx, callKey, written) => {
       seen.push({ callKey, sequence: written.sequence, reply: written.settled.reply });
 
@@ -6034,6 +6045,7 @@ test('it runs the hook beside a result that a keyed call writes with its call', 
 
   const ctx = await setupTest({
     tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
     writeBesideResult: (_tx, callKey, written) => {
       seen.push({ callKey, sequence: written.sequence, outcome: written.settled.outcome });
 
@@ -6072,6 +6084,7 @@ test('it runs the hook beside the error that replaces a refused result of a keye
           }),
       }),
     ],
+    requireStepHeld: () => Promise.resolve(),
     writeBesideResult: (_tx, callKey, written) => {
       seen.push({ callKey, sequence: written.sequence, reply: written.settled.reply });
 
@@ -6112,6 +6125,7 @@ test('it gives the hook the result with the values nixie holds cut out', async (
         run: () => Promise.resolve({ status: 'ok', result: { text: `the key is ${planted}` } }),
       }),
     ],
+    requireStepHeld: () => Promise.resolve(),
     writeBesideResult: (_tx, _callKey, written) => {
       seen.push(written.settled.reply);
 
@@ -6139,6 +6153,7 @@ test('it gives the hook the result with the values nixie holds cut out', async (
 test('it commits what the hook writes in the transaction of the result', async () => {
   const ctx = await setupTest({
     tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
     writeBesideResult: async (tx) => {
       await writeRecordsInTransaction(tx, ctx.log, [
         {
@@ -6175,6 +6190,7 @@ test('it commits what the hook writes in the transaction of the result', async (
 test('it rejects a keyed call and stores no result when the hook beside the result throws', async () => {
   const ctx = await setupTest({
     tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
     writeBesideResult: () => Promise.reject(new Error('the input record failed')),
   });
 
@@ -6216,4 +6232,117 @@ test('it runs no hook beside the result of a call with no call key', async () =>
   await ctx.callNotesRead();
 
   expect(seen).toStrictEqual([]);
+});
+
+test('it refuses a keyed call and stores nothing when no lease check is passed', async () => {
+  const ctx = await setupTest({ tools: [buildMockJsonToolDefinition({ name: 'notes_read' })] });
+
+  const settled = await Promise.allSettled([
+    runToolCall(
+      { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null, callKey: '14:0' },
+      {
+        runID: 'run-1',
+        thread: 'task-1',
+        logThread: 'task-1',
+        tools: ['notes_read'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+      },
+      ctx.options,
+    ),
+  ]);
+
+  const entries = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect(settled).toMatchObject([
+    { status: 'rejected', reason: { message: expect.stringContaining('requireStepHeld') } },
+  ]);
+
+  expect(entries).toStrictEqual([]);
+});
+
+test('it rejects a keyed call and runs the hook once when the hook refuses the result', async () => {
+  const hook = { calls: 0 };
+
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
+    writeBesideResult: () => {
+      hook.calls += 1;
+
+      return Promise.reject(new ToolResultRefusedError('the input record refused'));
+    },
+  });
+
+  const settled = await Promise.allSettled([
+    runToolCall(
+      { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null, callKey: '14:0' },
+      {
+        runID: 'run-1',
+        thread: 'task-1',
+        logThread: 'task-1',
+        tools: ['notes_read'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+      },
+      ctx.options,
+    ),
+  ]);
+
+  const entries = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect(hook.calls).toBe(1);
+
+  expect(settled).toMatchObject([
+    { status: 'rejected', reason: { message: 'the input record refused' } },
+  ]);
+
+  expect(entries.map((entry) => entry.record.kind)).toStrictEqual(['tool_called']);
+});
+
+test('it cuts the values nixie holds out of the error that replaces a refused result', async () => {
+  const planted = 'fake-planted-value-7731';
+  const seen: unknown[] = [];
+
+  const ctx = await setupTest({
+    ownValues: () => [planted],
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'notes_read',
+        run: () =>
+          Promise.resolve({
+            status: 'ok',
+            result: { text: 'beside' },
+            writeBeside: () => Promise.reject(new ToolResultRefusedError(`refused ${planted}`)),
+          }),
+      }),
+    ],
+    requireStepHeld: () => Promise.resolve(),
+    writeBesideResult: (_tx, _callKey, written) => {
+      seen.push(written.settled.reply);
+
+      return Promise.resolve();
+    },
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null, callKey: '14:0' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  const [stored] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_result'] });
+
+  expect(seen).toStrictEqual([{ kind: 'text', text: 'refused [secret removed]', isError: true }]);
+
+  expect(result).toStrictEqual({
+    content: [{ type: 'text', text: 'refused [secret removed]' }],
+    isError: true,
+  });
+
+  expect(JSON.stringify(stored?.record.erasable)).not.toContain(planted);
 });

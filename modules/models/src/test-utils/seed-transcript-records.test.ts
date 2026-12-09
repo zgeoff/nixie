@@ -25,3 +25,25 @@ test('it writes a transcript on the thread whose records each decode', async () 
     ['conversation', 'model.request_ended', 'readable'],
   ]);
 });
+
+test('it points the message and the failed request of a later thread at that thread own requests', async () => {
+  const ctx = await setupTest();
+
+  await seedTranscriptRecords(ctx, 'conversation');
+  await seedTranscriptRecords(ctx, 'task-tides');
+
+  const read = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect(
+    read
+      .filter((entry) => entry.record.thread === 'task-tides')
+      .map((entry) => [entry.sequence, entry.record.kind, entry.record.payload['request']]),
+  ).toStrictEqual([
+    [7, 'model.transcript_opened', undefined],
+    [8, 'model.request_started', undefined],
+    [9, 'model.message', 8],
+    [10, 'model.input_added', undefined],
+    [11, 'model.request_started', undefined],
+    [12, 'model.request_ended', 11],
+  ]);
+});

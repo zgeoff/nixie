@@ -137,11 +137,17 @@ export function makeCallRecorder(
 
   const recordInput = options.registry.findTool(call.tool)?.definition.recordInput;
   const callKey = fields.callKey;
+  const requireStepHeld = options.requireStepHeld;
+
+  invariant(
+    callKey === undefined || requireStepHeld !== undefined,
+    'a call with a call key needs requireStepHeld, which checks its step lease in each write',
+  );
 
   // A call with a call key writes nothing once its step has lost the lease.
   const requireKeyedStepHeld = async (tx: WriteTransaction): Promise<void> => {
     if (callKey !== undefined) {
-      await options.requireStepHeld?.(tx, run);
+      await requireStepHeld?.(tx, run);
     }
   };
 
@@ -402,7 +408,11 @@ export function makeCallRecorder(
       return result;
     },
     writeSettled: async (callSequence, raw) => {
-      const settled = removeOwnValues(raw, options.readOwnValues?.() ?? []);
+      const ownValues = options.readOwnValues?.() ?? [];
+      const settled = removeOwnValues(raw, ownValues);
+
+      // only the tool's own writeBeside refuses its result; a refusal the hook throws fails the call
+      const toolRefusal: { error: ToolResultRefusedError | null } = { error: null };
 
       const writeSettled = (toWrite: Settled): Promise<number> =>
         withWriteTransaction(options.log.writer, async (tx) => {
@@ -410,7 +420,16 @@ export function makeCallRecorder(
 
           const sequence = await writeResultInTransaction(tx, callSequence, toWrite);
 
-          await toWrite.writeBeside?.(tx, sequence);
+          try {
+            await toWrite.writeBeside?.(tx, sequence);
+          } catch (error) {
+            if (error instanceof ToolResultRefusedError) {
+              toolRefusal.error = error;
+            }
+
+            throw error;
+          }
+
           await toWrite.writeCharge?.(tx);
 
           await writeKeyedBeside(tx, { sequence, settled: toWrite });
@@ -421,14 +440,19 @@ export function makeCallRecorder(
       try {
         return { sequence: await writeSettled(settled), settled };
       } catch (error) {
-        if (!(error instanceof ToolResultRefusedError)) {
+        const refusal = toolRefusal.error;
+
+        if (refusal === null || error !== refusal) {
           throw error;
         }
 
-        const refused: Settled = {
-          ...buildMessage('error', error.message, { source: 'untrusted' }),
-          ...(settled.writeCharge === undefined ? {} : { writeCharge: settled.writeCharge }),
-        };
+        const refused: Settled = removeOwnValues(
+          {
+            ...buildMessage('error', refusal.message, { source: 'untrusted' }),
+            ...(settled.writeCharge === undefined ? {} : { writeCharge: settled.writeCharge }),
+          },
+          ownValues,
+        );
 
         return { sequence: await writeSettled(refused), settled: refused };
       }

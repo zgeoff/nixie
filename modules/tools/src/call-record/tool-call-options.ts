@@ -35,7 +35,7 @@ export interface ToolCallOptions {
 
   // Throws when the run's step no longer holds its lease. It runs in the transaction of a new ask,
   // and for a call with a call key first in each transaction that writes the call or its result.
-  // Absent, no step is checked.
+  // Absent, no step is checked, and a call with a call key is refused before it writes anything.
   readonly requireStepHeld?: (tx: Transaction<unknown>, run: ToolRun) => Promise<void>;
 
   // Runs for a call with a call key in each transaction that writes its result, after the result,
