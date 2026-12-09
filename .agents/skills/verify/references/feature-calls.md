@@ -81,8 +81,9 @@ For a hand-off with a holding line, play a call that the speech layer starts: `c
 of the hand-off.
 
 For a ring, have nixie ring the browser with `action call-step --step ring --get callID`, and open
-the answer screen with `browser goto '/call?ring=<callID>'`, using the call ID it printed. Answer,
-and read the `call.rang` record, and the reason in `data.speech` and in the captions:
+the answer screen with `browser goto '/call?ring=<callID>'`, using the call ID that the ring
+printed. Answer the call, then read the `call.rang` record and the reason in `data.speech` and in
+the captions:
 
 ```wringer
 bun verify browser click --role button --name Answer
