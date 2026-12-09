@@ -124,6 +124,6 @@ must be empty. Before a second pass, run `bun verify up --restart` and `bun veri
 - Step 3: the card shows the note, the condition in words and the expression, each under its own
   rule and labelled by whose note it is.
 - Step 4: the first mandate is approved.
-- Step 7: the second mandate's card names its exception for the task definition `weekly-digest`.
 - Step 5: nixie held the item that the first condition did not cover.
+- Step 7: the second mandate's card names its exception for the task definition `weekly-digest`.
 - Step 8: the item that the second condition covers is active, and nixie added no hold.

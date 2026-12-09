@@ -22,13 +22,13 @@ least one covered value for each fixed restriction of those kinds. A matching de
 a matching ask beats an allow, regardless of specificity. When nixie chooses among matching rules of
 the same outcome, it picks the first by ID.
 
-A rule names the task definitions it covers in `tasks`, and its condition reads a task run's
-definition ID as `task`. A rule can list exceptions in `except`. Each block holds only fixed
-restrictions, and a call that a block matches skips the rule before nixie evaluates its condition. A
-block on an allow rule matches with the ask and deny semantics, so one covered value of each field
-is enough. A block on an ask or deny rule matches with the allow semantics, so the block must cover
-every value. Either way, a call that a block covers only in part gets the stricter outcome. Nixie
-refuses a block with no field, because that block would skip every call.
+A rule names the task definitions it covers in `tasks`, and its [condition](#conditions) reads a
+task run's definition ID as `task`. A rule can list exceptions in `except`. Each block holds only
+fixed restrictions, and a call that a block matches skips the rule before nixie evaluates its
+condition. A block on an allow rule matches with the ask and deny semantics, so one covered value of
+each field is enough. A block on an ask or deny rule matches with the allow semantics, so the block
+must cover every value. Either way, a call that a block covers only in part gets the stricter
+outcome. Nixie refuses a block with no field, because that block would skip every call.
 
 A rule can match a call without giving its destinations permission. To give permission through an
 allow rule, cover the destination in the rule's destination field. For email, use the exact address
