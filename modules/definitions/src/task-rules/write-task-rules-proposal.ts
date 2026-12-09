@@ -51,7 +51,10 @@ export async function writeTaskRulesProposal(
   const version = await readDefinitionVersion(tx, request.definitionHash);
   const authorityHash = await readAuthorityHash(tx, request.definitionHash);
 
-  invariant(inForce && version && authorityHash, 'a proposal follows the version it put in force');
+  invariant(
+    inForce && version && typeof authorityHash === 'string' && authorityHash !== '',
+    'a proposal follows the version it put in force',
+  );
 
   const effects = await readSnapshotToolEffects(tx, inForce.snapshotHash);
 

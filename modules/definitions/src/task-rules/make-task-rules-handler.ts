@@ -288,8 +288,15 @@ async function readWritten(
     const held = current.get(change.ruleID);
     const changeID = changeIDs.get(change.ruleID);
 
-    invariant(held?.rule_hash, `the approved rule ${change.ruleID} is in force after its seed`);
-    invariant(changeID, `the approved rule ${change.ruleID} has its change`);
+    invariant(
+      typeof held?.rule_hash === 'string' && held.rule_hash !== '',
+      `the approved rule ${change.ruleID} is in force after its seed`,
+    );
+
+    invariant(
+      changeID !== undefined && changeID !== '',
+      `the approved rule ${change.ruleID} has its change`,
+    );
 
     return {
       ruleID: change.ruleID,

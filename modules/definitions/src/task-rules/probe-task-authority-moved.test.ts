@@ -26,7 +26,10 @@ async function setupTest() {
 
       const row = rows.at(-1);
 
-      invariant(row?.definition_hash, 'the define put a version in force');
+      invariant(
+        typeof row?.definition_hash === 'string' && row.definition_hash !== '',
+        'the define put a version in force',
+      );
 
       return row.definition_hash;
     },
@@ -35,7 +38,7 @@ async function setupTest() {
     writeAnswer: async (definitionHash: string) => {
       const authorityHash = await readAuthorityHash(ctx.writer.db, definitionHash);
 
-      invariant(authorityHash, 'the version is stored');
+      invariant(typeof authorityHash === 'string' && authorityHash !== '', 'the version is stored');
 
       await withWriteTransaction(ctx.writer, (tx) =>
         writeRecordsInTransaction(tx, ctx.log, [
