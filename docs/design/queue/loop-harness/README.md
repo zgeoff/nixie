@@ -25,11 +25,11 @@ flowchart LR
   tools --> log
 ```
 
-| Doc                   | Holds                                                                                        |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| [Records](records.md) | the transcript records, what each copies, the input builder, images, and what a forget does  |
-| [Steps](steps.md)     | what one task step does, what the host does after a kill, the request limits, and compaction |
-| [The guest](guest.md) | the frames, the model adapters, the credential path, and how a profile picks the harness     |
+| Doc                   | Holds                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| [Records](records.md) | the transcript records, what each copies, the input builder, images, and what a forget does |
+| [Steps](steps.md)     | what one task step does, what the host does after a kill, the limits, compaction, and calls |
+| [The guest](guest.md) | the frames, the model adapters, the credential path, the roles, and the checker             |
 
 ## Terms
 
@@ -47,15 +47,20 @@ flowchart LR
 
 ## Readiness
 
-The design is ready for the owner to read, and it is not ready to build.
+The design waits for the owner's answers to its open questions, and a builder can start on the
+records.
 
-- No builder has tested [steps](steps.md) or [the guest](guest.md) by reading them cold.
-- A builder's second cold test of [records](records.md) drew 17 questions. The last pass answered
-  those it could from the code, and nobody has tested the result.
-- No spike has run a task step per round. The spike kept the loop in the guest.
+- [A spike](../../../../research/loop-harness-steps/README.md) built this shape, with a task step
+  for each request and a new guest process for each step. A turn resumed after a kill of the guest
+  or the host at each of 11 points, and the design holds each fix the spike asked for.
+- No builder has tested [steps](steps.md) or [the guest](guest.md) by reading them cold, and the
+  `checker` and `call` rules have had no review.
+- Nothing has run in a real sandbox, behind nixie's credential broker or on a ChatGPT plan. Those
+  measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979), and the harness serves no
+  role in a release build until they pass.
 
-The first build step is the spike in [Linear](https://linear.app/zgeoff/issue/GEO-2979), which
-builds the records and runs the kill points on a step per round.
+The build goes in this order, each part on the one before: the records and `buildInput`, the step
+and its recovery, the guest and its adapters, then the profile and the roles.
 
 ## Constraints
 
@@ -108,7 +113,6 @@ The harness adds no table, no column and no migration.
   in [Linear](https://linear.app/zgeoff/issue/GEO-2985).
 - Workers. A worker stays on an older harness until nixie removes workers, in
   [Linear](https://linear.app/zgeoff/issue/GEO-2980), and the swap waits for that removal.
-- The `checker` and `call` roles. The harness serves the conversation and tasks first.
 - Text that streams to the client while a request runs. The client gets each reply when its message
   is stored, as today.
 - A change to the decision point, leases or the restart sweep. The harness calls each as it stands.

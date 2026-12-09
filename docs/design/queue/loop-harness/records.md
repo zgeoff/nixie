@@ -57,7 +57,8 @@ const built = buildInput(records); // the thread's transcript records, from the 
 //   or { status: 'no_opening' } when the thread has no opening record
 
 const bytes = serializeInput(input);
-// → JSON text with each object's keys sorted, so equal inputs give equal bytes
+// → JSON text with each object's keys sorted, so equal inputs give equal bytes.
+//   It writes each object itself, key by key, and writes null for a hole in an array.
 ```
 
 ```ts
@@ -69,7 +70,8 @@ type InputBlock =
 type AnswerBlock =
   | { type: 'text'; text: string; signature?: string }
   | { type: 'reasoning'; text: string; signature?: string; isRedacted?: true }
-  | { type: 'call'; id: string; name: string; input: JSONObject }; // id is the provider's own
+  // id is the provider's own. signature is what some providers attach to a call.
+  | { type: 'call'; id: string; name: string; input: JSONObject; signature?: string };
 
 // Block is InputBlock in a record and in buildInput, and FrameBlock in a request frame
 type InputMessage<Block = InputBlock> =
@@ -80,6 +82,8 @@ type InputMessage<Block = InputBlock> =
 interface AnswerMessage {
   role: 'assistant';
   content: AnswerBlock[]; // in the order the model gave them
+  // What answered. The provider package sends a reasoning block back only to the same 3.
+  source: { provider: string; api: string; model: string };
 }
 
 interface ToolDeclaration {
@@ -122,9 +126,12 @@ interface InputAdded {
     | { source: 'images'; from: number }; // the first record whose images still go to the model
   erasable: {
     messages: InputMessage[]; // empty on an `images` record
-    markers?: string[]; // on an `images` record, one marker for each image it leaves out, oldest first
+    // On an `images` record, one marker for each image it leaves out. record is the sequence of
+    // the record that holds the image, and place is the image's place among that record's images.
+    markers?: { record: number; place: number; text: string }[];
   };
-  // attachments: as on the opening record
+  // attachments: as on the opening record. A list in block order, never keyed by digest, so 2
+  // equal images in one record stay 2.
 }
 
 interface RequestStarted {
@@ -133,7 +140,7 @@ interface RequestStarted {
     purpose: 'turn' | 'compaction';
     stepKey: string;
     inputHash: string; // SHA-256 of serializeInput
-    inputBytes: number;
+    inputBytes: number; // the UTF-8 bytes of serializeInput, never a string's length
   };
 }
 
@@ -153,7 +160,8 @@ interface RequestEnded {
   payload: {
     request: number;
     outcome: 'interrupted' | 'failed' | 'aborted';
-    error?: ModelAPIErrorKind | 'overflow' | 'auth' | 'guest'; // set when outcome is failed
+    // set when outcome is failed
+    error?: ModelAPIErrorKind | 'overflow' | 'invalid_request' | 'auth' | 'guest';
     usage: ModelCallUsage;
     isEstimated?: true; // set when the guest reported no usage
   };
@@ -211,6 +219,8 @@ Opening records:
 - An opening record holds no text of an unread inbox record. The step writes the inbox as a
   `model.input_added` record after it.
 - An opening record with the reason `compaction` holds the summary, and no recent turns.
+- A thread's first opening record is built as a rebuilt session is today, so it opens with a summary
+  that an older harness left on the thread.
 - A step writes an opening record before its request in each of these cases, and in no other:
 
   | Case                                                                                    | Reason        |
@@ -231,13 +241,20 @@ Images:
   digest.
 - A profile's `images` limit is the most images, and the most base64 bytes of images, that one
   request to its model carries. The default is 100 images and 24 MiB, the caps a session has today.
+  100 is what the Messages API takes for a model with a 200,000-token window. A profile on a model
+  that takes more sets its own: [the spike](../../../../research/loop-harness-steps/results.md) had
+  101 images accepted and 601 refused on one model.
 - Before a request, when the input's images pass either limit, the step writes one
   `model.input_added` record with the source `images`. Its `from` is the sequence of the oldest
   record at which the images from that record on come to half of each limit or less. The record that
   holds the newest image always stays whole.
 - The step renders one marker for each image the record leaves out, as a rebuilt session shows an
   earlier image today: `<dropped-image id="…" n="1"/>`, with a block ID from `mintBlockID`. The
-  record stores the markers, so the host renders each one once.
+  record stores each marker with the record and the place of its image, so the host renders each one
+  once and a result stored out of call order keeps its own marker.
+- In the same transaction the step writes one `model.input_added` record with the source `notice`.
+  Its labelled block tells the model how many older images were left out, and that it can no longer
+  see them. In the spike a model that read only the markers said it could still see every image.
 - `buildInput` reads the newest `images` record after the opening, and gives that record's marker in
   place of each image in a record before its `from`. It makes no other choice about an image and
   mints no ID, so equal records still give equal bytes.
@@ -245,8 +262,10 @@ Images:
   model has read never changes.
 - Old images therefore go in one batch, and the prompt cache misses once for each batch. No request
   drops one image at a time.
-- When the images of the newest record alone pass a limit, the request ends as one that failed with
-  `overflow` does.
+- When the images of the newest record alone pass a limit, the step sends no request and goes on as
+  it does after a request that failed with `overflow`.
+- A model API that refuses a request for its images gives the error `invalid_request`, never
+  `overflow`, as [the guest](guest.md#constraints) says.
 - On a thread of this harness, the image room that a tool reserves from never fills, and
   `toResultMessage` leaves `isShown` and `roomLeft` out of what the model reads. No step opens a new
   transcript for images.
@@ -257,8 +276,9 @@ Tool calls:
 - When a call holds a `callKey`, the call recorder runs `requireStepHeld` first in each of its
   transactions. It has that option today, and runs it only before a new ask. The check is the tasks
   module's `readLeasedStepHop`, which compares the task's started step key, the lease's generation
-  and its expiry, and no holder. The step passes its `stepRunID` in the `ToolRun`. The
-  conversation's step passes none today.
+  and its expiry, and no holder. The step passes its `stepRunID` in the `ToolRun`. On this harness
+  the conversation's step passes one too, where today it passes none and the check lets every call
+  through.
 - A check that fails after the tool ran stores no result. The next holder settles the call as
   [steps](steps.md#constraints) says.
 - The call recorder calls `writeBesideResult` from `writeResultInTransaction`, which every write of
@@ -335,10 +355,11 @@ Forgetting and expiry:
   catalog, the names and the open task run's report, so a task's transcript opens again at each task
   run. When the builder finds a value that changes by turn, the builder reports it before building
   the comparison.
-- **Assumes the provider package sends equal bytes for an equal `ModelInput`.** The spike's request
-  hashes matched across 7 rows on one version. Before building on it, the builder sends one input
-  twice from 2 guest processes and compares the bodies. When they differ, the builder finds the
-  field that varies and fixes it in the adapter.
+- **The provider package sends equal bytes for an equal `ModelInput`.**
+  [The spike](../../../../research/loop-harness-steps/results.md) hashed the raw bytes of one input
+  sent from 2 guest processes, and they matched on a scripted model and on a live one, on version
+  1.8.0. The builder keeps that check as a test, so a new version of the package that breaks it
+  fails the build.
 
 ## Accepted risks
 
@@ -377,7 +398,7 @@ Forgetting and expiry:
   shows any record with no card of its own. Until then the code changes nothing there.
   [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
 - **For a measurement: does a signed text block survive the trip through a record, and what does the
-  prompt cache read after a new opening record?** A signed reasoning block with 3 calls survived,
-  and no model has yet returned a signed text block. Until then the harness stores a signature and
-  sends it back as given, and assumes a full cache write on the first request of a transcript.
-  [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
+  prompt cache read after a new opening record?** A signed reasoning block survived in 9 requests of
+  the spike, and no model has yet returned a signed text block. Until then the harness stores a
+  signature and sends it back as given, and assumes a full cache write on the first request of a
+  transcript. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
