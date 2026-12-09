@@ -45,11 +45,13 @@ bun verify db query "select state from mcp_tools"
 ```
 
 Queue a reply that calls the tool, send a message as the [chat map](feature-chat.md) says, and read
-the call's result:
+the call in the turn's records and the tool's output in the model's input. The `tool_result` record
+holds the call's outcome and sources, never the output:
 
 ```wringer
 bun verify action script-reply --text 'Issue 7 is open.' --mcp-call '{"tool":"tracker.lookup","input":{"number":7}}'
-bun verify db query "select payload from records where kind = 'tool_result' order by sequence desc limit 1"
+bun verify conversation turn
+bun verify model input
 ```
 
 ## Gotchas

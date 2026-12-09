@@ -20,9 +20,9 @@ those skills only.
   run, and withdraws a proposal the task made that waits for an answer.
 - task-message: the conversation shows that a message came from the task, and links to it on the
   task's page.
-- job-skills: a job's task pins the skills its definition lists. A `skill.read` call for a listed
-  skill returns the skill, and one for any other skill fails. The model's system prompt lists the
-  pinned skills' catalog.
+- job-skills: a job's task pins the skills its definition lists, on its own thread. A `skill.read`
+  call for a listed skill returns the skill, and one for any other skill fails. The model's system
+  prompt lists the pinned skills' catalog.
 - start-skills: the conversation can start a task with skills it can read now, in the `skills`
   option of `task.start`. The task pins them with a `skills.pinned` record on its own thread. A task
   with no persona and no memory can hold skills, so a fresh reader can read a skill and report what
@@ -60,17 +60,23 @@ bun verify task --name 'Tide tables'
 bun verify db query "select task_id, state, resume_state from tasks"
 ```
 
-For job skills, start the run with `NIXIE_VERIFY_JOB_SKILLS=1`. It adds the skills `tide-tables` and
-`bird-log` and the job "Water the tomatoes", which lists `tide-tables` and fires every 5 minutes.
-Queue the job's reply, move the clock to its next fire, and read the pins and the system prompt,
-whose catalog lists `tide-tables` and not `bird-log`:
+For job skills, start a new run with `up --restart` and `NIXIE_VERIFY_JOB_SKILLS=1`, and drive the
+job before anything else. The flag adds the skills `tide-tables` and `bird-log` and the job "Water
+the tomatoes", which lists `tide-tables` and fires every 5 minutes of nixie's clock. Queue the job's
+reply, move the clock 5 minutes, which fires the job once, and read the job's pin, its two skill
+reads, and the system prompt of its turn, whose catalog lists `tide-tables` and not `bird-log`:
 
 ```wringer
 bun verify action script-reply --text 'The tomatoes are watered.' --skill-read '{"names":["tide-tables","bird-log"]}'
 bun verify action advance-clock --minutes 5
-bun verify db query "select payload from records where kind = 'skills.pinned' order by sequence desc limit 1"
+bun verify db query "select payload from records where kind = 'skills.pinned' and thread in (select thread from records where kind = 'task.definition_set')"
+bun verify db query "select json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread in (select thread from records where kind = 'task.definition_set')"
 bun verify model input --in-system
 ```
+
+Read the system prompt straight after the fire: `model input` reads the newest model request, and a
+later turn replaces it. Each further 5 minutes fires the job again, and a fire with no reply queued
+ends in `task.step_errored`.
 
 For skills at a start, run with `NIXIE_VERIFY_JOB_SKILLS=1` too. Queue a start of a fresh reader
 with no persona and the skill `tide-tables`, which reads `tide-tables`, then `bird-log`, which is
@@ -101,3 +107,7 @@ conversation's last input holds the report with the text of the `tide-tables` sk
 - A mandate in force from the [mandates map](feature-mandates.md) can cover the task's memory, so
   the approvals page shows no card for it.
 - The job's run may take more than 10 s; read its state again before you judge it.
+- The tasks page shows a task that rests between turns as "Idle", while `tasks.state` reads
+  `waiting`.
+- On `/tasks`, each task has its own "Pause", "Stop" and "Close". Press them on the task's own page,
+  where each name is unique, or inside the group "Controls for <name>".

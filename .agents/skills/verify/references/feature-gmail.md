@@ -9,8 +9,8 @@ it answers, and a send to a recipient with no permission waits on a card until t
 - read: `gmail.search` and `gmail.read` return the mails, marked as outside content.
 - held-reply: `gmail.reply` waits on the approvals page as a reply card, with the recipient, the
   account and the subject, and sends nothing until the user answers.
-- edit: "Edit" on the card opens the textbox "Text". An edit of a mail with an HTML part says that
-  nixie drops the HTML part and sends your text alone.
+- edit: "Edit" on the card opens the textbox "Text". Once you change the text of a mail with an HTML
+  version, a status under it says the HTML version is dropped and nixie sends your text alone.
 - wake-rule: `gmail.wake_set` waits as a routine proposal. Once approved, the rule watches the
   account's mail.
 - wake: nixie polls Gmail, and a new mail that a rule matches starts a turn. A mail that no rule
@@ -23,9 +23,10 @@ it answers, and a send to a recipient with no permission waits on a card until t
 
 ## How to drive it
 
-Connect the account first. Its inbox holds a mail from `reports@example.org` about "Q3 numbers".
-Queue a reply that answers the mail, send a message as the [chat map](feature-chat.md) says, wait
-for the card, then queue the turn after the approval:
+Connect the account first. Gmail needs no start variable: `NIXIE_VERIFY_MAIL=1` turns on the
+assistant's own mailbox, which the [mail map](feature-mail.md) covers. The inbox holds a mail from
+`reports@example.org` about "Q3 numbers". Queue a reply that answers the mail, send a message as the
+[chat map](feature-chat.md) says, wait for the card, then queue the turn after the approval:
 
 ```wringer
 bun verify action script-reply --text 'The reply waits for your approval.' --gmail-reply '{"query":"numbers","text":"Thanks, I will look at the sheet.","html":"<p>Thanks, I will look at the sheet.</p>"}'
@@ -71,3 +72,5 @@ again after a few seconds before you judge it, because the wake's turn can come 
 - A sent reply sets a wake rule on its own thread, so `wake_rules` holds a row for that thread
   beside the one you set.
 - `gmail sent` lists every mail since the app started, so find your reply by its subject.
+- "Approve all routine" approves every routine card on the page, including those other checks left,
+  such as a held `computer.run`. Drive the wake on a new run, or answer the leftover cards first.
