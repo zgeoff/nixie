@@ -1014,7 +1014,10 @@ test('it refuses a skill that a started task does not hold to a task it starts, 
     }),
   );
 
-  const started = await readStartedTaskIDs(ctx.context, { end: 'open' });
+  const started = await Promise.all([
+    readStartedTaskIDs(ctx.context, { end: 'open' }),
+    readStartedTaskIDs(ctx.context, { end: 'ended' }),
+  ]);
 
   expect(outcome).toStrictEqual({
     status: 'error',
@@ -1022,7 +1025,7 @@ test('it refuses a skill that a started task does not hold to a task it starts, 
       'a task gets only skills you hold, and you do not hold knot-tying, so nixie started nothing. A task can get the skills tide-tables.',
   });
 
-  expect(started).toStrictEqual([taskID]);
+  expect(started).toStrictEqual([[taskID], []]);
 });
 
 test('it tells the model that a task started with no report sends none', async () => {
