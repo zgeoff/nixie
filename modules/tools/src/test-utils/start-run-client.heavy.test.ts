@@ -38,6 +38,9 @@ test('it sends the run token over the run socket', async () => {
     target: { path: socketPath },
     startStep: () => ({ token: 'step-token', stop: () => Promise.resolve() }),
     runApproved: () => Promise.resolve({ status: 'unavailable' as const }),
+    readTools: () => Promise.resolve([]),
+    runCall: () => Promise.reject(new Error('the test runs no call')),
+    settleCall: () => Promise.reject(new Error('the test settles no call')),
     stop: () => Promise.resolve(),
   }).catch((error: unknown) => error);
 
@@ -72,6 +75,9 @@ test('it sends the token given in place of the run token', async () => {
       target: { path: socketPath },
       startStep: () => ({ token: 'step-token', stop: () => Promise.resolve() }),
       runApproved: () => Promise.resolve({ status: 'unavailable' as const }),
+      readTools: () => Promise.resolve([]),
+      runCall: () => Promise.reject(new Error('the test runs no call')),
+      settleCall: () => Promise.reject(new Error('the test settles no call')),
       stop: () => Promise.resolve(),
     },
     'step-token',

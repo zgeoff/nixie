@@ -75,6 +75,9 @@ export function buildStubToolEndpoint(options: StubToolEndpointOptions = {}): St
               ? Promise.reject(new Error('the stub endpoint runs no approved call'))
               : options.runApproved(token, request);
           },
+          readTools: () => Promise.resolve([]),
+          runCall: () => Promise.reject(new Error('the stub endpoint runs no call')),
+          settleCall: () => Promise.reject(new Error('the stub endpoint settles no call')),
           stop: () => Promise.resolve(),
         });
       },

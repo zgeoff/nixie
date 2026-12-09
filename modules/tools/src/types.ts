@@ -1,4 +1,10 @@
-import type { ContentSource, Decision, JSONObject, WriteTransaction } from '@heynixie/log/records';
+import type {
+  ContentSource,
+  Decision,
+  JSONObject,
+  LogRecord,
+  WriteTransaction,
+} from '@heynixie/log/records';
 import type {
   AllowingRule,
   CallDestination,
@@ -8,8 +14,11 @@ import type {
   RuleSource,
 } from '@heynixie/policy/rules';
 import type { SandboxRef, ToolTarget } from '@heynixie/sandbox';
+import type { ToolDeclaration } from '@heynixie/wire/loop';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { z } from 'zod';
 import type { ApprovedCallRequest, ApprovedRun } from './approved-call/run-approved-call';
+import type { WrittenResult } from './call-record/types';
 import type { PaidCallCap } from './cap/types';
 import type { ConnectorFailure } from './failure/types';
 import type { ToolRun, ToolSession } from './session/types';
@@ -535,10 +544,45 @@ export interface RunEndpoint {
   // token of a step that has stopped refuses.
   readonly runApproved: (token: string, request: ApprovedCallRequest) => Promise<ApprovedRun>;
 
+  // The tools that the step's model may call now, each under the name a call gives it, for a step
+  // that sends the list to its guest itself.
+  readonly readTools: (token: string) => Promise<ToolDeclaration[]>;
+
+  // Runs one call of a model message in process, with the tool run of the step that the token
+  // belongs to. The call carries a call key, so each of its writes checks the step's lease.
+  readonly runCall: (
+    token: string,
+    request: KeyedCallRequest,
+    step: StepCallHooks,
+  ) => Promise<CallToolResult>;
+
+  // Stores the result of a call whose tool_called record exists and has no result, and runs no
+  // tool.
+  readonly settleCall: (token: string, called: LogRecord, step: StepCallHooks) => Promise<void>;
+
   readonly socketPath: string;
   readonly target: ToolTarget;
 
   readonly stop: () => Promise<void>;
+}
+
+// A call of a model message that a step runs in process. Its call key finds it after a crash.
+export interface KeyedCallRequest {
+  readonly tool: string;
+  readonly input: JSONObject;
+  readonly callKey: string;
+}
+
+export interface StepCallHooks {
+  // the key of each step of the turn so far, the running one included
+  readonly turnStepKeys: readonly string[];
+
+  // runs in each transaction that writes the call's result, after the result
+  readonly writeBesideResult: (
+    tx: WriteTransaction,
+    callKey: string,
+    written: WrittenResult,
+  ) => Promise<void>;
 }
 
 interface StepToken {

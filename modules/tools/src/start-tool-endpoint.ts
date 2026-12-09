@@ -4,10 +4,14 @@ import { join } from 'node:path';
 import type { Logger } from '@heynixie/logger';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { runApprovedCall } from './approved-call/run-approved-call';
+import { settleOpenCall } from './call-record/settle-open-call';
 import type { ToolCallOptions } from './call-record/tool-call-options';
 import { createRunServer } from './create-run-server';
+import { runToolCall } from './run-tool-call';
+import { readLiveTools } from './tool-list/read-live-tools';
+import { readToolDeclarations } from './tool-list/read-tool-declarations';
 import { collectHeldToolNames } from './tool-name/collect-held-tool-names';
-import type { GuestToolRun, RunEndpoint, ToolEndpoint } from './types';
+import type { GuestToolRun, RunEndpoint, ToolEndpoint, ToolRun } from './types';
 
 export interface ToolEndpointOptions extends Omit<ToolCallOptions, 'queuedWaitMs'> {
   readonly socketDir: string;
@@ -130,6 +134,31 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
 
       return runApprovedCall(request, { ...run, tools: [...names.held] }, spec.options);
     },
+    readTools: (stepToken) => {
+      const run = readStepRun(stepRuns, stepToken, state.isRevoked);
+
+      return readToolDeclarations(run, spec.options);
+    },
+    runCall: async (stepToken, request, step) => {
+      const run = readStepRun(stepRuns, stepToken, state.isRevoked);
+
+      const live = await readLiveTools(run, spec.options);
+
+      return runToolCall(
+        { ...request, toolUseID: null },
+        { ...run, tools: live.names, turnStepKeys: step.turnStepKeys },
+        { ...spec.options, writeBesideResult: step.writeBesideResult },
+      );
+    },
+    settleCall: async (stepToken, called, step) => {
+      const run = readStepRun(stepRuns, stepToken, state.isRevoked);
+
+      await settleOpenCall(
+        called,
+        { ...run, turnStepKeys: step.turnStepKeys },
+        { ...spec.options, writeBesideResult: step.writeBesideResult },
+      );
+    },
     stop: async () => {
       if (state.isRevoked) {
         return;
@@ -226,4 +255,21 @@ function makeStepStarter(spec: RunEndpointSpec, tokens: StepTokens): RunEndpoint
       },
     };
   };
+}
+
+// A token of a step that has stopped, or of a run whose endpoint stopped, runs no call.
+function readStepRun(
+  stepRuns: ReadonlyMap<string, GuestToolRun>,
+  stepToken: string,
+  isRevoked: boolean,
+): ToolRun {
+  const stepRun = stepRuns.get(stepToken);
+
+  if (stepRun === undefined || isRevoked) {
+    throw new Error('the step of this token has stopped, so it runs no call');
+  }
+
+  const { toolUseMetaKey: _key, ...run } = stepRun;
+
+  return run;
 }
