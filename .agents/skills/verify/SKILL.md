@@ -77,7 +77,7 @@ These hold for every feature, so keep them here and out of each map. The help ma
 
 <!-- repo: conventions -->
 
-- Check a change on `local`, the test build with a scripted model. Run
+- Check a change on `local`, the read-write test build with a scripted model. Run
   `bun verify use --target local`, then `bun verify up`.
 - On `local`, run `up --restart` with each start variable a map names, such as
   `NIXIE_VERIFY_MAIL=1 bun verify up --restart`, to add the fakes that map needs. You can set
