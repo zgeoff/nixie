@@ -49,6 +49,7 @@ export {
   transcriptOpenedFieldsSchema,
 } from './transcript/model-transcript-opened-codec';
 
+export { probeTranscriptKeys } from './transcript/probe-transcript-keys';
 export { removeTranscriptKeys } from './transcript/remove-transcript-keys';
 export { serializeInput } from './transcript/serialize-input';
 

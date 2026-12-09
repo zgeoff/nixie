@@ -6,7 +6,6 @@ import {
   modelSessionCleanupCompletedCodec,
   modelSessionInvalidatedCodec,
   probeStoredKeyMissing,
-  removeTranscriptKeys,
   resolveModelCredentials,
 } from '@heynixie/models';
 import type { Sandbox } from '@heynixie/sandbox';
@@ -54,6 +53,7 @@ import { readRunUsage } from './read-run-usage';
 import type { StartedRun } from './read-started-run';
 import { readStartedRun } from './read-started-run';
 import { releaseTaskImp } from './release-task-imp';
+import { removeEndedTaskKeys } from './remove-ended-task-keys';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
 
@@ -204,7 +204,7 @@ async function removeEndedTasks(runner: TaskRunner): Promise<void> {
 
 async function removeEndedTask(runner: TaskRunner, taskID: string): Promise<void> {
   // before the sandboxes, which the sweep finds an ended task through
-  await removeTranscriptKeys(runner.options.context.log, taskID, null);
+  await removeEndedTaskKeys(runner.options.context, taskID);
 
   const imp = resolveTaskImp(runner, taskID);
   const removed = Promise.withResolvers<number>();
