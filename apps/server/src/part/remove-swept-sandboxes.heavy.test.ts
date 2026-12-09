@@ -11,8 +11,11 @@ import {
   seedDesktopDisk,
 } from '@heynixie/connectors/test-utils';
 import { writeRecords } from '@heynixie/log/records';
+import { withSandboxCounts } from '@heynixie/models';
+import { buildStubModelMeter } from '@heynixie/models/test-utils';
+import type { Sandbox } from '@heynixie/sandbox';
 import { buildSandboxRecorder } from '@heynixie/sandbox';
-import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
+import { buildMockSandboxSpec, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { checkerOwner } from '@heynixie/sessions/checker';
 import { conversationTaskID, taskCreatedCodec } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
@@ -128,6 +131,15 @@ async function setupTest() {
           adapter: 'stub',
           spec: buildMockSandboxSpec({ owner, ...(image === undefined ? {} : { image }) }),
         }),
+
+      // a sandbox that an adapter holds, with the record of its creation
+      recordedSandbox: (adapterID: string, sandbox: Pick<Sandbox, 'id' | 'spec'>) =>
+        recorder.write({
+          event: 'created',
+          sandboxID: sandbox.id,
+          adapter: adapterID,
+          spec: sandbox.spec,
+        }),
     },
   };
 }
@@ -171,6 +183,34 @@ test("it removes the leftover sandbox of an earlier release's worker run", async
   });
 
   expect(ctx.destroyed).toStrictEqual([`sandbox-of-${owner}`]);
+});
+
+test("it removes the leftover sandbox of an earlier release's worker run through the spend counts while the gateway is down", async () => {
+  const ctx = await setupTest();
+
+  const sandboxes = buildStubSandboxes();
+  const gateway = buildStubModelMeter();
+
+  gateway.readSandbox.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
+  gateway.removeSandbox.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
+
+  const leftover = await sandboxes.adapter.create(
+    buildMockSandboxSpec({
+      kind: 'worker',
+      owner: 'worker_run:4e1a7c9d-2b6f-4d3e-8a5c-9f0b1d2e3c4a',
+    }),
+  );
+
+  await ctx.seed.recordedSandbox(sandboxes.adapter.id, leftover);
+
+  await removeSweptSandboxes(ctx.context, {
+    logger: () => {},
+    adapter: withSandboxCounts(sandboxes.adapter, { gateway, log: () => {} }),
+    currentImages: [],
+    imageExemptOwners: [],
+  });
+
+  expect(sandboxes.destroyed).toStrictEqual([leftover.id]);
 });
 
 test('it keeps the browser and shell sandboxes of an earlier release on images the manifest no longer lists', async () => {
