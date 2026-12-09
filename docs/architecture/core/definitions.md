@@ -112,15 +112,17 @@ Find each vendored skill's upstream source, path, commit and content hash in the
 The seed refuses a lock entry whose folder is missing or whose content hash differs.
 
 List the source skills the conversation can pin in the manifest. Omit the list to include the whole
-source catalog. List the skills a task needs in its definition. For a task that `task.start` starts,
-name its skills in the start's `skills` option. A start that leaves `skills` out gives the task no
-skills. A start may name only skills that are in force and that its starter can read now, so a skill
-seeded after the starter's pin waits for the starter's reload. A task with skills gets `skill.read`,
-`skill.reload` and `skill.reload_all`, and the code tool when it is on, as a job run does. nixie
-refuses a start that names one of the 3 skill tools in `tools`. The assistant gets skill names and
+source catalog. List the skills a task needs in its definition. The assistant gets skill names and
 descriptions from the catalog. The `skill.read` tool refuses names outside the caller's available
 skills and paths outside the skill folder. Reading a skill grants no tools or permissions. nixie
 treats the returned text and file paths as untrusted.
+
+For a task that `task.start` starts, name its skills in the start's `skills` option. A start that
+leaves `skills` out gives the task no skills. A start may name only skills that are in force and
+that its starter can read now, so a skill seeded after the starter's pin waits for the starter's
+reload. A task with skills gets `skill.read`, `skill.reload` and `skill.reload_all`, and the code
+tool when it is on, as a job run does. nixie refuses a start that names one of the 3 skill tools in
+`tools`.
 
 When definitions are in force and the thread has no pin, the skill loader pins names to stored
 versions. A task run with its own list can read a pinned skill only if the list includes it. When a

@@ -6,12 +6,13 @@ The assistant can start a task with skills, by naming them in the `skills` optio
 The conversation can name only a skill it can read now: one on its pin that is still in force. The
 task pins the named skills on its own thread with a `skills.pinned` record, and gets the skill tools
 and the catalog for those skills only. A task with no persona and no memory may hold skills, so the
-assistant can ask a fresh reader to read a new skill and report what it says. In this journey, the
-conversation starts such a task with `tide-tables`, and the task calls `skill.read` for
-`tide-tables` and for `bird-log`, which is off its list. The scripted task then reports the text
-that its read of `tide-tables` returned, and the report wakes the conversation. You check the
-start's options, the pin, the outcome of each call on the task's thread, and the report that reached
-the conversation.
+assistant can ask a fresh reader to read a new skill and report what it says.
+
+In this journey, the conversation starts such a task with `tide-tables`, and the task calls
+`skill.read` for `tide-tables` and for `bird-log`, which is off its list. The scripted task then
+reports the text that its read of `tide-tables` returned, and the report wakes the conversation. You
+check the start's options, the pin, the outcome of each call on the task's thread, and the report
+that reached the conversation.
 
 Run this journey on `local` only. It needs the scripted model and the `task` command, which
 `preview` lacks. It also needs a start with `NIXIE_VERIFY_JOB_SKILLS=1`, which puts the skills
