@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { TaskRulesBody } from './task-rules-body-schema';
 import { taskRulesBodySchema } from './task-rules-body-schema';
 
-export interface SealedRuleChange {
+interface SealedRuleChange {
   readonly ruleID: string;
   readonly before: Rule | null;
   readonly after: Rule | null;

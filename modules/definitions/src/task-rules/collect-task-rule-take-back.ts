@@ -1,7 +1,7 @@
 import type { Rule } from '@heynixie/policy/rules';
 import { pickRuleChange } from '@heynixie/policy/rules';
 
-export interface HeldRule {
+interface HeldRule {
   readonly rule: Rule;
   readonly hash: string;
 }
