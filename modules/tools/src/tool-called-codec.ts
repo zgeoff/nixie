@@ -19,5 +19,13 @@ export const toolCalledCodec = defineRecordCodec(
     deadlineAt: z.number().nullable().exactOptional(),
     pinHash: z.string().exactOptional(),
     definitionsHash: z.string().exactOptional(),
+
+    // The model message's sequence and the call's place in it, as `<sequence>:<place>`, which find
+    // the call after a crash. Only a call that a step records under such a key holds one. The
+    // payload is never erased, so the schema takes digits alone and no text the model wrote.
+    callKey: z
+      .string()
+      .regex(/^\d+:\d+$/u)
+      .exactOptional(),
   }),
 );

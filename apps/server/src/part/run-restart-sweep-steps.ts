@@ -1,5 +1,6 @@
 import { writeUnknownOutcomes } from '@heynixie/actions';
 import { removeUnheldSecrets } from '@heynixie/sandbox';
+import { removeEndedTasksKeys } from '@heynixie/sessions/runner';
 import { runRestartSweep } from '@heynixie/tasks/runner';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ServerParts } from '../types';
@@ -11,6 +12,9 @@ export async function runRestartSweepSteps(parts: ServerParts): Promise<void> {
     writeUnknownOutcomes: () => writeUnknownOutcomes(parts.context, parts.tools.actions.connectors),
     sandboxes: {
       removeStaleSandboxes: async () => {
+        // before the sandboxes go, because the sweep of ended tasks finds a task through them
+        await removeEndedTasksKeys(parts.context);
+
         await removeSweptSandboxes(parts.context, {
           logger: parts.log,
           adapter: parts.tools.adapter,

@@ -6,7 +6,7 @@ import type { Definitions, JSONObject, RecordInput } from '@heynixie/log/records
 import { writeRecords } from '@heynixie/log/records';
 import type { ModelMeter } from '@heynixie/models';
 import { buildTaskRunLimits, modelsConfigSchema, withSandboxCounts } from '@heynixie/models';
-import { buildStubModelMeter } from '@heynixie/models/test-utils';
+import { buildStubModelMeter, seedTranscriptRecords } from '@heynixie/models/test-utils';
 import type { SecretSpec } from '@heynixie/sandbox';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { buildStepRunID, buildTaskStartTool, writeStepCommit } from '@heynixie/tasks/runner';
@@ -972,6 +972,36 @@ test('it logs a destroy that fails, leaves the close committed, and destroys the
   expect(closed).toHaveLength(1);
 });
 
+test("it removes the keys of an ended task's transcript before its sandbox, even when the destroy fails", async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const runner = await ctx.startRunner();
+
+  await ctx.runNextStep(runner);
+
+  await seedTranscriptRecords(ctx.context, taskID);
+  await seedTranscriptRecords(ctx.context, 'conversation');
+
+  ctx.guest.failNextDestroy(taskID, 'the imp would not stop');
+
+  await writeTaskControl(ctx.context, { taskID, control: 'close' });
+  await waitForCondition(() => ctx.events.includes('sandbox_runner.remove_failed'));
+
+  const messages = await ctx.readKinds('model.message');
+
+  expect(messages.map((record) => [record.thread, record.erasable.status])).toStrictEqual([
+    [taskID, 'shredded'],
+    ['conversation', 'readable'],
+  ]);
+});
+
 test('it rebuilds the session of a task whose imp is gone with the messages the task sent', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
@@ -1468,6 +1498,62 @@ test("it shreds the summary and removes the web fetch links of a task that reads
 
   expect(taskLink).toBeNull();
   expect(otherLink).toBe('https://harbour.test/ferry');
+});
+
+test('it removes the keys of the transcript of a task that reads memory on a forget', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+    options: { persona: 'default', memory: 'read' },
+  });
+
+  const runner = await ctx.startRunner();
+
+  await ctx.runNextStep(runner);
+
+  await seedTranscriptRecords(ctx.context, taskID);
+
+  await runner.cleanupSessions({ itemID: 'item-bees' });
+
+  const messages = await ctx.readKinds('model.message');
+
+  expect(messages.map((record) => [record.thread, record.erasable.status])).toStrictEqual([
+    [taskID, 'shredded'],
+  ]);
+});
+
+test("it keeps the keys of a task's transcript on a forget whose invalidation fails to write", async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+    options: { persona: 'default', memory: 'read' },
+  });
+
+  const runner = await ctx.startRunner();
+
+  await ctx.runNextStep(runner);
+
+  await seedTranscriptRecords(ctx.context, taskID);
+
+  // a record sequence that is no whole number fails the invalidation record's schema
+  const settled = await Promise.allSettled([runner.cleanupSessions({ recordSequence: 1.5 })]);
+  const invalidated = await ctx.readKinds('model.session_invalidated');
+  const messages = await ctx.readKinds('model.message');
+
+  expect(settled).toMatchObject([{ status: 'rejected' }]);
+
+  expect([invalidated, messages.map((record) => record.erasable.status)]).toStrictEqual([
+    [],
+    ['readable'],
+  ]);
 });
 
 test('it runs the brief of a task that reads memory when a forget comes before its first session', async () => {

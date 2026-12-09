@@ -13,6 +13,7 @@ import { buildServerToolSource } from './test-utils/build-server-tool-source';
 import { setupTestLog } from './test-utils/setup-test-log';
 import { startRunClient } from './test-utils/start-run-client';
 import { testToolTextValues } from './test-utils/test-tool-text-values';
+import { readToolDeclarations } from './tool-list/read-tool-declarations';
 import type { JsonToolDefinition, ToolContext, ToolSource } from './types';
 
 interface SetupConfig {
@@ -43,20 +44,22 @@ async function setupTest(config: SetupConfig) {
   const logLines: { event: string; fields: LogFields | undefined; level: LogLevel | undefined }[] =
     [];
 
+  const readConnectionScope = () =>
+    Promise.resolve({
+      heldBack: heldBack.names,
+      connections: (config.liveConnections ?? []).map((connection, index) => ({
+        connection,
+        label: `Label ${index + 1}`,
+        account: `account${index + 1}@example.org`,
+      })),
+    });
+
   const endpoint = await startToolEndpoint({
     logger: (event, fields, level) => {
       logLines.push({ event, fields, level });
     },
     socketDir: join(testLog.dataDir, 'tools'),
-    readConnectionScope: () =>
-      Promise.resolve({
-        heldBack: heldBack.names,
-        connections: (config.liveConnections ?? []).map((connection, index) => ({
-          connection,
-          label: `Label ${index + 1}`,
-          account: `account${index + 1}@example.org`,
-        })),
-      }),
+    readConnectionScope,
     registry,
     ...(config.toolGroups === undefined ? {} : { toolGroups: config.toolGroups }),
     decide: readStarterDecisionPoint(
@@ -82,6 +85,8 @@ async function setupTest(config: SetupConfig) {
     logLines,
     heldBack,
     server,
+    readToolDeclarations: (run: Parameters<typeof readToolDeclarations>[0]) =>
+      readToolDeclarations(run, { registry, readConnectionScope }),
     startServerRun: (tools: readonly string[]) =>
       endpoint.startRun({
         toolUseMetaKey: null,
@@ -1431,4 +1436,47 @@ test('it defers a tool that an MCP server exposes and hints it with the descript
     ],
     ['boxxy2.other', { 'anthropic/alwaysLoad': false }],
   ]);
+});
+
+test('it lists in a tools/list the declarations that a step reads for the same run', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockJsonToolDefinition({ name: 'notes.read' }),
+      buildMockJsonToolDefinition({
+        name: 'stub.read_mail',
+        input: { properties: { connection: { type: 'string' } } },
+      }),
+      buildMockJsonToolDefinition({ name: 'stub.held' }),
+    ],
+    heldBack: ['stub.held'],
+    liveConnections: ['k3x9m2p7qa', 'p8d2v6n4rc'],
+  });
+
+  const guestRun = {
+    toolUseMetaKey: null,
+    runID: 'run-1',
+    thread: 'task-1',
+    logThread: 'task-1',
+    tools: ['notes.read', 'stub.read_mail', 'stub.held'],
+    connectionPins: { 'stub.read_mail': ['k3x9m2p7qa', 'p8d2v6n4rc'] },
+    model: { model: 'model-a', profile: 'chat-direct' },
+  };
+
+  const run = await ctx.endpoint.startRun(guestRun);
+  const client = await startRunClient(run);
+  const listed = await client.listTools();
+  const declarations = await ctx.readToolDeclarations(guestRun);
+
+  const listedDeclarations: unknown = listed.tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    inputSchema: tool.inputSchema,
+  }));
+
+  expect(declarations.map((declaration) => declaration.name)).toStrictEqual([
+    'notes.read',
+    'stub.read_mail',
+  ]);
+
+  expect(listedDeclarations).toStrictEqual(declarations);
 });
