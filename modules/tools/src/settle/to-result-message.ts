@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import type { InputBlock, InputMessage } from '@heynixie/wire/loop';
-import { mintBlockID } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import type { ToolImage } from '../types';
 import { renderResultText } from './render-result-text';
@@ -24,7 +23,7 @@ export interface RenderedResult {
 export function toResultMessage(
   settled: Settled,
   place: number,
-  mint: () => string = mintBlockID,
+  mint: () => string,
 ): RenderedResult {
   const shown = withoutRoomFields(settled);
   const reply = shown.reply;

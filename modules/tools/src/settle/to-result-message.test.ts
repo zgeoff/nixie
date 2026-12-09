@@ -1,14 +1,15 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { resultMessageSchema } from '@heynixie/wire/loop';
 import { parseFencedResult } from '../test-utils/parse-fenced-result';
 import { buildMessage } from './build-message';
+import { renderResultText } from './render-result-text';
 import { toCallToolResult } from './to-call-tool-result';
 import { toResultMessage } from './to-result-message';
 import type { Settled } from './types';
 
 test('it gives a text result the text that the older harnesses read, at the place it is given', () => {
   const settled = buildMessage('denied', 'the owner said no', { isError: true });
-  const rendered = toResultMessage(settled, 2);
+  const rendered = toResultMessage(settled, 2, () => 'f00d');
 
   expect(rendered).toStrictEqual({
     message: {
@@ -35,7 +36,7 @@ test('it gives a typed result that the older harnesses send as structured conten
     reply: { kind: 'typed', result: { beds: 3, crop: 'kale' }, images: [] },
   };
 
-  const rendered = toResultMessage(settled, 0);
+  const rendered = toResultMessage(settled, 0, () => 'f00d');
 
   expect(toCallToolResult(settled)).toStrictEqual({
     content: [],
@@ -59,7 +60,7 @@ test('it marks a typed error result as an error', () => {
     reply: { kind: 'typed', result: { reason: 'locked' }, images: [], isError: true },
   };
 
-  const rendered = toResultMessage(settled, 1);
+  const rendered = toResultMessage(settled, 1, () => 'f00d');
 
   expect(rendered.message.isError).toBe(true);
 });
@@ -77,7 +78,7 @@ test('it fences an untrusted result as the older harnesses do', () => {
     },
   };
 
-  const rendered = toResultMessage(settled, 0);
+  const rendered = toResultMessage(settled, 0, () => 'f00d');
 
   const text = rendered.message.content.flatMap((block) =>
     block.type === 'text' ? [{ type: 'text' as const, text: block.text }] : [],
@@ -107,7 +108,7 @@ test('it gives the images after the text in their order, each named by the diges
     },
   };
 
-  const rendered = toResultMessage(settled, 0);
+  const rendered = toResultMessage(settled, 0, () => 'f00d');
 
   expect(rendered.message.content).toStrictEqual([
     { type: 'text', text: '{"caption":"the harbour"}' },
@@ -140,7 +141,7 @@ test('it leaves out the image room fields of a typed result', () => {
     },
   };
 
-  const rendered = toResultMessage(settled, 0);
+  const rendered = toResultMessage(settled, 0, () => 'f00d');
 
   expect(rendered.message.content).toStrictEqual([{ type: 'text', text: '{"image":"I4"}' }]);
 });
@@ -161,7 +162,7 @@ test('it leaves out the image room fields inside the objects and lists of a type
     },
   };
 
-  const rendered = toResultMessage(settled, 0);
+  const rendered = toResultMessage(settled, 0, () => 'f00d');
 
   expect(rendered.message.content).toStrictEqual([
     {
@@ -194,7 +195,12 @@ test('it says the result ends the turn when the settled result does', () => {
     endsTurn: true,
   };
 
-  const rendered = toResultMessage(settled, 0);
+  const rendered = toResultMessage(settled, 0, () => 'f00d');
 
   expect(rendered.endsTurn).toBe(true);
+});
+
+test('it takes the mint of the fence ID from every caller, so no render mints one of its own', () => {
+  expectTypeOf(toResultMessage).parameters.toEqualTypeOf<[Settled, number, () => string]>();
+  expectTypeOf(renderResultText).parameters.toEqualTypeOf<[Settled, () => string]>();
 });

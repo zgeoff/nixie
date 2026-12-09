@@ -1,3 +1,4 @@
+import { mintBlockID } from '@heynixie/wire/text';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import invariant from 'tiny-invariant';
 import type { ToolImage } from '../types';
@@ -6,7 +7,7 @@ import type { Settled } from './types';
 
 export function toCallToolResult(settled: Settled): CallToolResult {
   const reply = settled.reply;
-  const text = renderResultText(settled);
+  const text = renderResultText(settled, mintBlockID);
 
   if (reply.kind === 'text') {
     invariant(text !== null, 'a text reply renders as text');
