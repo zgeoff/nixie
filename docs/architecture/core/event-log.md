@@ -46,8 +46,8 @@ drop such a codec, remove its records in a migration first. When that migration 
 record, write a `record.purged` record at its sequence, on no thread. SQLite gives a new record the
 sequence after the highest one left, so without it the next record would take the removed sequence,
 and a reader that had read past that sequence would skip the record. No reader decodes a
-`record.purged` record, and the API shows no record that belongs to no thread, so the kind needs no
-codec.
+`record.purged` record, so the kind needs no codec. The API serves a record on no thread only when
+its kind is a place kind, and `record.purged` is none of them.
 
 ## The writer
 
