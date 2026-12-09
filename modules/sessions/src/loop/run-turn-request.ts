@@ -15,7 +15,7 @@ import { pickRequestEstimate } from './pick-request-estimate';
 import { runLoopAnswer } from './run-loop-answer';
 import type { RequestEnd } from './run-loop-request';
 import { runLoopRequest } from './run-loop-request';
-import type { LoopStep } from './types';
+import type { LoopGuest, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
 import { writeRequestEnd } from './write-request-end';
 import { writeStepRecords } from './write-step-records';
@@ -46,7 +46,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
     await waitAtLoopPoint(loop, 'loop.request.stored');
   }
 
-  const guest = await loop.loop.startGuest();
+  const guest = await startRequestGuest(loop, { request, inputBytes });
 
   const input = loop.step.input;
 
@@ -105,6 +105,28 @@ async function writeRequestStart(
   return started.sequence;
 }
 
+interface SentRequest {
+  readonly request: number;
+  readonly inputBytes: number;
+}
+
+// A guest that never starts answers nothing, so the request ends as one whose channel closed.
+async function startRequestGuest(loop: LoopStep, sent: SentRequest): Promise<LoopGuest> {
+  try {
+    return await loop.loop.startGuest();
+  } catch (error) {
+    await writeRequestEnd(loop, sent.request, {
+      outcome: 'failed',
+      error: 'guest',
+      usage: pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes),
+      isEstimated: true,
+      detail: `no guest started: ${error instanceof Error ? error.message : String(error)}`,
+    });
+
+    throw buildLoopStepError(loop, 'guest', { isWaitingForOwner: false });
+  }
+}
+
 // The loop step stores no image yet, so each block it sends is text.
 function toFrameInput(input: ModelInput): FrameInput {
   const messages = input.messages.map((message) => {
@@ -122,11 +144,6 @@ function toFrameInput(input: ModelInput): FrameInput {
   });
 
   return { ...input, messages };
-}
-
-interface SentRequest {
-  readonly request: number;
-  readonly inputBytes: number;
 }
 
 async function runRequestEnd(loop: LoopStep, sent: SentRequest, end: RequestEnd): Promise<void> {

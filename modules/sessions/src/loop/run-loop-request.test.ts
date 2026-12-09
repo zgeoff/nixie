@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { LoopHostFrame } from '@heynixie/wire/loop';
+import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { runLoopRequest } from './run-loop-request';
 import type { LoopGuest } from './types';
@@ -94,4 +95,57 @@ test('it stops the guest on a stop even when the abort frame never leaves', asyn
   await expect(request).rejects.toThrow();
 
   expect(stopped.count).toBe(1);
+});
+
+test('it takes the usage of the frame that ends an interrupted request though the abort frame never leaves', async () => {
+  const ctx = setupTest();
+
+  const interrupt = new AbortController();
+
+  const answer = buildMockLoopAnswer('Bed 3 holds kale.');
+  const abortSeen = Promise.withResolvers<void>();
+
+  const guest: LoopGuest = {
+    send: (frame) => {
+      if (frame.type === 'abort') {
+        abortSeen.resolve();
+
+        return new Promise(() => {});
+      }
+
+      return Promise.resolve();
+    },
+    frames: {
+      [Symbol.asyncIterator]: () => ({
+        next: async () => {
+          await abortSeen.promise;
+
+          return { done: false, value: { request: 1, ...answer } };
+        },
+      }),
+    },
+    stop: () => Promise.resolve(),
+  };
+
+  const end = await runLoopRequest(guest, ctx.buildRequest(), {
+    interrupt: interrupt.signal,
+    stop: new AbortController().signal,
+    afterSend: () => {
+      interrupt.abort();
+
+      return Promise.resolve();
+    },
+    log: () => {},
+  });
+
+  expect(end).toStrictEqual({
+    kind: 'aborted',
+    usage: {
+      uncachedInputTokens: 300,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 20,
+    },
+  });
 });

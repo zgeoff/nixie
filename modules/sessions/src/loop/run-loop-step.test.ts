@@ -18,8 +18,14 @@ import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest'
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { runNextStep } from '../test-utils/run-next-step';
 import type { ImageTally, InStepActions } from '../types';
+import type { StartLoopGuest } from './types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
+
+interface RunnerOptions {
+  readonly imageBudget?: ImageTally;
+  readonly startGuest?: StartLoopGuest;
+}
 
 async function setupTest() {
   const tasks = await startTestActions();
@@ -81,11 +87,11 @@ async function setupTest() {
     ...tasks,
     tools,
     approval,
-    startRunner: async (replies: readonly ScriptedReply[], imageBudget?: ImageTally) => {
+    startRunner: async (replies: readonly ScriptedReply[], options: RunnerOptions = {}) => {
       const scripted = buildScriptedLoopGuest(replies);
 
       const runner = await startConversationRunner({
-        ...(imageBudget === undefined ? {} : { imageBudget }),
+        ...(options.imageBudget === undefined ? {} : { imageBudget: options.imageBudget }),
         context: tasks.context,
         profile: { profile: buildMockModelProfile(), credential: buildMockCredentialRef() },
         store: credentials.store,
@@ -121,7 +127,7 @@ async function setupTest() {
         log: () => {},
         clearFetchPauses: () => {},
         loop: {
-          startGuest: scripted.startGuest,
+          startGuest: options.startGuest ?? scripted.startGuest,
           profile: {
             harness: 'loop',
             api: 'anthropic-messages',
@@ -432,7 +438,7 @@ test('it sends the text of every unread message, however many images they hold',
 
   const started = await ctx.startRunner(
     [{ kind: 'answer', answer: buildMockLoopAnswer('Both plans fit the bed.') }],
-    { bytes: 1_000_000, count: 1 },
+    { imageBudget: { bytes: 1_000_000, count: 1 } },
   );
 
   await writeInboxRecords(ctx.context, [
@@ -459,4 +465,21 @@ test('it sends the text of every unread message, however many images they hold',
   const sent = JSON.stringify(started.scripted.sent.at(0));
 
   expect(sent).toIncludeMultiple(['The first plan.', 'The second plan.']);
+});
+
+test('it stores the request as failed with the guest error and fails the step when no guest starts', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([], {
+    startGuest: () => Promise.reject(new Error('the sandbox has no room for a guest')),
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds(['model.request_ended', 'task.step_errored']);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_ended', { outcome: 'failed', error: 'guest' }],
+    ['task.step_errored', { reason: 'guest' }],
+  ]);
 });
