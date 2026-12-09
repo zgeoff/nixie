@@ -5,17 +5,18 @@ export interface OldRuleRow {
   readonly form: Record<string, unknown>;
 }
 
-// The row the release before wrote for a rule: jobs for definitions, and job for a task context that
-// names definitions, beside task for one that does not. A rule with neither has no old row.
+// The row the releases before the rule names definitions and task wrote for a rule: jobs for tasks,
+// and job for a task context that names tasks, beside task for one that does not. A rule with
+// neither has no old row.
 export function buildOldRuleRow(form: Record<string, unknown>): OldRuleRow | null {
   const contexts = z.array(z.string()).safeParse(form['contexts']);
-  const definitions = form['definitions'];
+  const definitions = form['tasks'];
 
   if (!(contexts.success && contexts.data.includes('task')) && definitions === undefined) {
     return null;
   }
 
-  const { definitions: _definitions, contexts: _contexts, ...rest } = form;
+  const { tasks: _tasks, contexts: _contexts, ...rest } = form;
 
   const oldContexts = (contexts.success ? contexts.data : []).flatMap((context) => {
     if (context !== 'task') {

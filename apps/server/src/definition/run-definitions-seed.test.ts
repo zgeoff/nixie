@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { nixieSchema } from '@heynixie/db/migration';
+import { buildRenamedCondition, nixieSchema } from '@heynixie/db/migration';
 import {
   createPathSource,
   readDefinitionsInForce,
@@ -14,13 +14,15 @@ import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
 import { readPlaces } from '@heynixie/policy/place';
 import type { PolicyCall, RuleForm } from '@heynixie/policy/rules';
-import { makeDecisionPoint } from '@heynixie/policy/rules';
+import { evaluateCondition, makeDecisionPoint } from '@heynixie/policy/rules';
+import { buildRuleCall, evaluateRetiredCondition } from '@heynixie/policy/test-utils';
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { createServerContext } from '../server/create-server-context';
 import { buildOldRuleRow, toCanonical } from '../test-utils/build-old-rule-row';
+import { buildRetiredRuleRow } from '../test-utils/build-retired-rule-row';
 import { seedClosedRuleProposal } from '../test-utils/seed-closed-rule-proposal';
 import { seedOldRuleNames } from '../test-utils/seed-old-rule-names';
 import { startTestLog } from '../test-utils/start-test-log';
@@ -57,22 +59,22 @@ async function setupTest() {
     root,
     context,
 
-    // A database that seeds a rules file with the new rule names, which a test then turns back to
-    // the old names and migrates forward again.
-    startRulesMigration: async () => {
+    // A database that seeds a rules file with the current rule names, which a test then turns back
+    // to the names of an earlier release and migrates forward again: the names jobs and job, which
+    // both rule migrations move, or the names definitions and definition, which the last one moves.
+    startRulesMigration: async (from: 'jobs' | 'definitions') => {
       const db = log.writer.db;
       const migrationRoot = join(dataDir, 'rules-definitions');
 
-      // The file spells some rules with the new names and some with the old ones.
       const rulesFile = `deny-triage-sends:
   outcome: deny
   tools: [mail.send]
   contexts: [task]
-  definitions: [inbox-triage]
+  tasks: [inbox-triage]
 deny-chat-tasks:
   outcome: deny
   tools: [mail.bulk]
-  contexts: [job, task]
+  contexts: [task]
 ask-in-chat:
   outcome: ask
   tools: [mail.send]
@@ -80,8 +82,13 @@ ask-in-chat:
 deny-old-names:
   outcome: deny
   tools: [mail.archive]
-  contexts: [job]
-  jobs: [nightly-sweep]
+  contexts: [task]
+  tasks: [nightly-sweep]
+ask-digest-forwards:
+  outcome: ask
+  tools: [mail.forward]
+  cel: task == "weekly-digest"
+  note: Only the weekly digest.
 `;
 
       await mkdir(join(migrationRoot, 'rules'), { recursive: true });
@@ -89,11 +96,21 @@ deny-old-names:
       await writeFile(join(migrationRoot, 'persona.md'), '# Persona\n');
       await writeFile(join(migrationRoot, 'rules', 'mail.yaml'), rulesFile);
 
-      const migration = nixieSchema.migrations.find(
-        (candidate) => candidate.name === 'store rules in the new names definitions and task',
+      const names =
+        from === 'jobs'
+          ? [
+              'store rules in the new names definitions and task',
+              'store rules in the names tasks and task',
+            ]
+          : ['store rules in the names tasks and task'];
+
+      const migrations = nixieSchema.migrations.filter((candidate) =>
+        names.includes(candidate.name),
       );
 
-      invariant(migration);
+      invariant(migrations.length === names.length);
+
+      const buildOldRow = from === 'jobs' ? buildOldRuleRow : buildRetiredRuleRow;
 
       const ruleHashTables = [
         ['rules', 'rule_hash'],
@@ -132,8 +149,13 @@ deny-old-names:
             state: buildStartState({ isReady: true, reason: null }),
             log: () => {},
           }),
-        migrate: () => withWriteTransaction(log.writer, (tx) => migration.up(tx)),
-        downgrade: () => seedOldRuleNames(log.writer),
+        migrate: () =>
+          withWriteTransaction(log.writer, async (tx) => {
+            for (const migration of migrations) {
+              await migration.up(tx);
+            }
+          }),
+        downgrade: () => seedOldRuleNames(log.writer, buildOldRow),
         rebuild: () => runProjectionRebuild(context.apiContext.log),
         readStored: async () => {
           const versions = await sql`select rule_hash, rule from rule_versions
@@ -154,9 +176,9 @@ deny-old-names:
           return { versions: versions.rows, references, snapshots: snapshots.rows };
         },
         readOldNames: async () => {
-          const rows = await sql`select rule from rule_versions where rule like '%"jobs"%'`.execute(
-            db,
-          );
+          const rows = await sql`select rule from rule_versions
+            where rule like '%"jobs"%' or rule like '%"definitions"%'
+              or rule like '%definition ==%'`.execute(db);
 
           return rows.rows.length;
         },
@@ -167,7 +189,7 @@ deny-old-names:
 
           const call = (overrides: Partial<PolicyCall>): PolicyCall => ({
             tool: 'mail.send',
-            toolList: ['mail.send', 'mail.bulk', 'mail.archive'],
+            toolList: ['mail.send', 'mail.bulk', 'mail.archive', 'mail.forward'],
             context: 'conversation',
             definitionID: null,
             args: {},
@@ -186,6 +208,8 @@ deny-old-names:
             call({ tool: 'mail.bulk', context: 'task' }),
             call({ tool: 'mail.archive', context: 'task', definitionID: 'nightly-sweep' }),
             call({ tool: 'mail.archive', context: 'task', definitionID: 'other-definition' }),
+            call({ tool: 'mail.forward', context: 'task', definitionID: 'weekly-digest' }),
+            call({ tool: 'mail.forward', context: 'task', definitionID: 'other-definition' }),
             call({}),
           ];
 
@@ -378,78 +402,92 @@ test('it turns the definitions part unready when a task definition has a fault',
   });
 });
 
-test('it leaves the rows the new code writes for the same rules, and the rules match the same calls', async () => {
-  const base = await setupTest();
-  const ctx = await base.startRulesMigration();
+test.each([
+  ['jobs', 2],
+  ['definitions', 3],
+] as const)(
+  'it leaves the rows the current code writes for the same rules from the names %s, and the rules match the same calls',
+  async (from, oldRowCount) => {
+    const base = await setupTest();
+    const ctx = await base.startRulesMigration(from);
 
-  await ctx.runSeedAgain();
+    await ctx.runSeedAgain();
 
-  const written = await ctx.readStored();
-  const decidedBefore = await ctx.decideAll();
+    const written = await ctx.readStored();
+    const decidedBefore = await ctx.decideAll();
 
-  await ctx.downgrade();
+    await ctx.downgrade();
 
-  const oldRows = await ctx.readOldNames();
+    const oldRows = await ctx.readOldNames();
 
-  await ctx.migrate();
+    await ctx.migrate();
 
-  const migrated = await ctx.readStored();
-  const decidedAfter = await ctx.decideAll();
+    const migrated = await ctx.readStored();
+    const decidedAfter = await ctx.decideAll();
 
-  expect(oldRows).toBe(2);
-  expect(migrated).toStrictEqual(written);
+    expect(oldRows).toBe(oldRowCount);
+    expect(migrated).toStrictEqual(written);
 
-  expect(decidedBefore).toStrictEqual([
-    'deny-triage-sends',
-    null,
-    'deny-chat-tasks',
-    'deny-old-names',
-    null,
-    'ask-in-chat',
-  ]);
+    expect(decidedBefore).toStrictEqual([
+      'deny-triage-sends',
+      null,
+      'deny-chat-tasks',
+      'deny-old-names',
+      null,
+      'ask-digest-forwards',
+      null,
+      'ask-in-chat',
+    ]);
 
-  expect(decidedAfter).toStrictEqual(decidedBefore);
-});
+    expect(decidedAfter).toStrictEqual(decidedBefore);
+  },
+);
 
-test('it records no new revision and no conflict when the same rules file seeds again', async () => {
-  const base = await setupTest();
-  const ctx = await base.startRulesMigration();
+test.each(['jobs', 'definitions'] as const)(
+  'it records no new revision and no conflict when the same rules file seeds again after a migration from the names %s',
+  async (from) => {
+    const base = await setupTest();
+    const ctx = await base.startRulesMigration(from);
 
-  await ctx.runSeedAgain();
-  await ctx.downgrade();
-  await ctx.migrate();
+    await ctx.runSeedAgain();
+    await ctx.downgrade();
+    await ctx.migrate();
 
-  const before = await ctx.readStored();
-  const result = await ctx.runSeedAgain();
-  const after = await ctx.readStored();
+    const before = await ctx.readStored();
+    const result = await ctx.runSeedAgain();
+    const after = await ctx.readStored();
 
-  expect(result.status).toBe('unchanged');
-  expect(after).toStrictEqual(before);
-});
+    expect(result.status).toBe('unchanged');
+    expect(after).toStrictEqual(before);
+  },
+);
 
-test('it gives the same rows after a projection rebuild as the migration left', async () => {
-  const base = await setupTest();
-  const ctx = await base.startRulesMigration();
+test.each(['jobs', 'definitions'] as const)(
+  'it gives the same rows after a projection rebuild as the migration from the names %s left',
+  async (from) => {
+    const base = await setupTest();
+    const ctx = await base.startRulesMigration(from);
 
-  await ctx.runSeedAgain();
-  await ctx.downgrade();
-  await ctx.migrate();
+    await ctx.runSeedAgain();
+    await ctx.downgrade();
+    await ctx.migrate();
 
-  const migrated = await ctx.readStored();
-  const inForce = await ctx.readInForce();
+    const migrated = await ctx.readStored();
+    const inForce = await ctx.readInForce();
 
-  await ctx.rebuild();
+    await ctx.rebuild();
 
-  const rebuilt = await ctx.readStored();
-  const rebuiltInForce = await ctx.readInForce();
+    const rebuilt = await ctx.readStored();
+    const rebuiltInForce = await ctx.readInForce();
 
-  expect(rebuilt).toStrictEqual(migrated);
-  expect(rebuiltInForce).toStrictEqual(inForce);
-});
+    expect(rebuilt).toStrictEqual(migrated);
+    expect(rebuiltInForce).toStrictEqual(inForce);
+  },
+);
 
 test('it puts a widening in force after the migration, even one rejected before a log reset', async () => {
   const base = await setupTest();
-  const ctx = await base.startRulesMigration();
+  const ctx = await base.startRulesMigration('jobs');
 
   await ctx.runSeedAgain();
   await ctx.downgrade();
@@ -459,7 +497,7 @@ test('it puts a widening in force after the migration, even one rejected before 
     outcome: 'deny',
     tools: ['mail.archive'],
     contexts: ['task'],
-    definitions: ['nightly-sweep'],
+    tasks: ['nightly-sweep'],
   };
 
   const before = buildOldRuleRow(stored);
@@ -478,11 +516,11 @@ test('it puts a widening in force after the migration, even one rejected before 
   outcome: deny
   tools: [mail.send]
   contexts: [task]
-  definitions: [inbox-triage]
+  tasks: [inbox-triage]
 deny-chat-tasks:
   outcome: deny
   tools: [mail.bulk]
-  contexts: [job, task]
+  contexts: [task]
 ask-in-chat:
   outcome: ask
   tools: [mail.send]
@@ -491,7 +529,12 @@ deny-old-names:
   outcome: ask
   tools: [mail.archive]
   contexts: [task]
-  definitions: [nightly-sweep]
+  tasks: [nightly-sweep]
+ask-digest-forwards:
+  outcome: ask
+  tools: [mail.forward]
+  cel: task == "weekly-digest"
+  note: Only the weekly digest.
 `);
 
   await ctx.runSeedAgain();
@@ -511,10 +554,55 @@ deny-old-names:
           outcome: 'ask',
           tools: ['mail.archive'],
           contexts: ['task'],
-          definitions: ['nightly-sweep'],
+          tasks: ['nightly-sweep'],
         },
       ],
     ],
     proposals: [],
   });
+});
+
+// The migration renames the condition variable definition to task with a text scanner, because the
+// CEL library stays in the policy module. Each condition here gives the same verdict as written,
+// under the release before's variable, as the scanner's text does under the evaluator in force.
+test.each([
+  ['a comparison', 'definition == "tidy-downloads"'],
+  ['a comparison that fails', 'definition == "morning"'],
+  ['a method of the global', 'definition.startsWith("tidy")'],
+  ['the global and a field of the same name', 'definition == args.definition'],
+  ['a field alone', 'args.definition == "tidy-downloads"'],
+  ['a field after a comment', 'args. // the field\n definition == "tidy-downloads"'],
+  ['a field after spaces', 'args.  definition == "tidy-downloads"'],
+  ['the bound variable of exists', 'effects.exists(definition, definition == "delete")'],
+  ['the bound variable of all', 'effects.all(definition, definition != "send")'],
+  [
+    'the global as a macro receiver, and the bound variable of the same name',
+    'args.tags.exists(definition, definition == "a") && definition == "tidy-downloads"',
+  ],
+  ['a double-quoted string', 'tool != "definition" && definition == "tidy-downloads"'],
+  ['a single-quoted string', "tool != 'definition' && definition == 'tidy-downloads'"],
+  ['an escaped quote', String.raw`tool != "a\" definition" && definition == "tidy-downloads"`],
+  ['a triple-quoted string', 'tool != """a " definition""" && definition == "tidy-downloads"'],
+  [
+    'a triple-single-quoted string',
+    "tool != '''a ' definition''' && definition == 'tidy-downloads'",
+  ],
+  ['a raw string', String.raw`tool != r"definition\" && definition == "tidy-downloads"`],
+  ['a raw triple-quoted string', 'tool != r"""definition""" && definition == "tidy-downloads"'],
+  ['a comment after the global', 'definition == "tidy-downloads" // definition'],
+  ['an index', 'args.paths[0].startsWith("/") && definition in ["tidy-downloads"]'],
+])('#buildRenamedCondition renames %s to the same verdict', (_title, cel) => {
+  const call = buildRuleCall({
+    tool: 'files.delete',
+    effects: ['delete'],
+    context: 'task',
+    task: 'tidy-downloads',
+    args: { definition: 'tidy-downloads', tags: ['a', 'b'], paths: ['/tmp/x'] },
+  });
+
+  const renamed = buildRenamedCondition(cel, 'definition', 'task');
+
+  expect(evaluateCondition({ cel: renamed, note: 'n' }, call)).toStrictEqual(
+    evaluateRetiredCondition(cel, call),
+  );
 });
