@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.150.0](https://github.com/zgeoff/nixie/compare/v0.149.0...v0.150.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **secrets:** scrub each secret once, with one minimum length ([#1906](https://github.com/zgeoff/nixie/issues/1906))
+* **tasks:** a config that sets models.roles.worker, models.limits.workerRun or tasks.workerRuns now fails to load and says to remove the key.
+* **policy:** rules files must use tasks, the context task and the condition variable task. The seed refuses the retired names.
+
+### Features
+
+* **definitions:** propose the rule changes a new job needs ([#1910](https://github.com/zgeoff/nixie/issues/1910)) ([1f02917](https://github.com/zgeoff/nixie/commit/1f029171bf12b63ad2d6b17aed65655e965878a6))
+* **models:** add the loop harness's transcript records ([#1905](https://github.com/zgeoff/nixie/issues/1905)) ([6665146](https://github.com/zgeoff/nixie/commit/66651463d216c50087f7f44e19c2818c91091f38))
+* **policy:** name tasks in rules, and let a rule list exceptions ([#1907](https://github.com/zgeoff/nixie/issues/1907)) ([27b12f0](https://github.com/zgeoff/nixie/commit/27b12f05547e10f9b57f11c0c7acdd7021fe1f07))
+* **tasks:** let a started task load the skills its start names ([#1903](https://github.com/zgeoff/nixie/issues/1903)) ([51959a5](https://github.com/zgeoff/nixie/commit/51959a57df4a9cdfa44dcc24129f14ae915fd6eb))
+* **tasks:** remove workers ([#1909](https://github.com/zgeoff/nixie/issues/1909)) ([4089cb0](https://github.com/zgeoff/nixie/commit/4089cb0e878ffdd5c94aea9f79c92b961a414720))
+* **tools:** record a loop step's tool calls and drop transcript keys ([#1912](https://github.com/zgeoff/nixie/issues/1912)) ([b762b83](https://github.com/zgeoff/nixie/commit/b762b83d95abdf15fda9ca6ea04e53959e2de1b1))
+
+
+### Bug Fixes
+
+* **images:** say the user sees a picture only through file.send ([#1899](https://github.com/zgeoff/nixie/issues/1899)) ([edef076](https://github.com/zgeoff/nixie/commit/edef07699183c2af456684cd7da35be8b812add0))
+* **secrets:** scrub each secret once, with one minimum length ([#1906](https://github.com/zgeoff/nixie/issues/1906)) ([7357b3b](https://github.com/zgeoff/nixie/commit/7357b3b943ef07bed68860c021753d1ccb456c94))
+
 ## [0.149.0](https://github.com/zgeoff/nixie/compare/v0.148.0...v0.149.0) (2026-12-08)
 
 
