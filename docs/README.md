@@ -228,12 +228,8 @@ The durable layer, the sandbox boundary, the database and compaction.
   with only nixie's tools, which run on the host
 - [0011: The database](decisions/0011-sqlite-on-one-host.md) — one SQLite database on one host, and
   Postgres only for a second host
-- [0018: Recurrence](decisions/0018-use-rrule-temporal-for-recurrence.md) — nixie expands schedules
-  with `rrule-temporal` and maps local times onto the clock itself
 - [0019: Possibly-sent actions](decisions/0019-never-retry-a-possibly-sent-action-blindly.md) — an
   action that may have reached its provider is never sent again without a key, a check or the user
-- [0022: A busy task's fires](decisions/0022-a-busy-task-skips-a-fire.md) — a trigger that fires
-  while the task is still busy is skipped
 - [0024: Undoing a definition change](decisions/0024-only-the-user-undoes-a-definition-change.md) —
   only the user undoes one, and the agent has no tool for it
 - [0015: Compaction](decisions/0015-own-compaction.md) — nixie's own compactor with the summary in
