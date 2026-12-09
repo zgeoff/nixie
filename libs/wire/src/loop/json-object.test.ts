@@ -12,23 +12,24 @@ test.each([
 });
 
 test('it refuses a call whose input holds the key __proto__', () => {
+  const input: unknown = JSON.parse('{"field":{"__proto__":"kept text"}}');
+
   expect(() =>
-    answerBlockSchema.parse({
-      type: 'call',
-      id: 'toolu_01',
-      name: 'beds.read',
-      input: JSON.parse('{"field":{"__proto__":"kept text"}}'),
-    }),
+    answerBlockSchema.parse({ type: 'call', id: 'toolu_01', name: 'beds.read', input }),
   ).toThrow(/__proto__/u);
 });
 
 test('it refuses to encode a call whose input holds the key __proto__', () => {
+  const field: Record<string, string> = {};
+
+  Object.defineProperty(field, '__proto__', { value: 'kept text', enumerable: true });
+
   expect(
     z.safeEncode(answerBlockSchema, {
       type: 'call',
       id: 'toolu_01',
       name: 'beds.read',
-      input: JSON.parse('{"field":{"__proto__":"kept text"}}'),
+      input: { field },
     }).error?.issues,
   ).toStrictEqual([expect.objectContaining({ message: expect.stringMatching(/__proto__/u) })]);
 });
