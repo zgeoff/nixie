@@ -1,13 +1,12 @@
 import type { LogRecord } from '@heynixie/log/records';
 import {
-  isAnswerToKey,
   modelInputAddedCodec,
   modelMessageCodec,
   modelRequestEndedCodec,
   modelRequestStartedCodec,
-  toolFieldsSchema,
 } from '@heynixie/models';
 import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
+import { isToolInputAnswer } from './is-tool-input-answer';
 import type { CallState, StepState } from './types';
 
 // Takes the thread's records after the last task.step_committed, in sequence order. Only the
@@ -99,23 +98,17 @@ function findToolInput(
     if (record.kind === 'model.input_added') {
       const payload = modelInputAddedCodec.decode(record.payload);
 
-      if (payload.source === 'tool' && payload.callKey === callKey && isAnswer(record, callKey)) {
+      if (
+        payload.source === 'tool' &&
+        payload.callKey === callKey &&
+        isToolInputAnswer(record, callKey)
+      ) {
         return { result: payload.result };
       }
     }
   }
 
   return undefined;
-}
-
-// An input record whose key a forget removed still answers the call its payload names, because
-// nothing is left to check it against.
-function isAnswer(record: LogRecord, callKey: string): boolean {
-  if (record.erasable.status !== 'readable') {
-    return true;
-  }
-
-  return isAnswerToKey(callKey, toolFieldsSchema.parse(record.erasable.fields).messages);
 }
 
 // A tool_result answers the tool_called record that holds the same call ID.

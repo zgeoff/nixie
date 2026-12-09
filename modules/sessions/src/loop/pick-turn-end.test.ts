@@ -67,6 +67,30 @@ test.each<{
     expected: { outcome: 'finished', isSilent: true },
   },
   {
+    title: 'no end for an input record that ends the turn with the result of another call',
+    state: { kind: 'needs_commit', message: 11 },
+    records: [
+      buildMockRequestStartedRecord({ sequence: 10 }),
+      buildMockMessageRecord({
+        sequence: 11,
+        request: 10,
+        content: [{ type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } }],
+      }),
+      buildMockInputAddedRecord({
+        sequence: 13,
+        payload: { source: 'tool', callKey: '11:0', result: 12, endsTurn: true },
+        messages: [{ role: 'result', call: 1, isError: false, content: [] }],
+      }),
+      buildMockInputAddedRecord({
+        sequence: 15,
+        payload: { source: 'tool', callKey: '11:0', result: 14 },
+        messages: [{ role: 'result', call: 0, isError: false, content: [] }],
+      }),
+    ],
+    facts: { modelCallLimit: 5, isStopped: false },
+    expected: null,
+  },
+  {
     title: 'the limit once the turn holds as many requests as the limit',
     state: { kind: 'needs_commit', message: 15 },
     records: [

@@ -2,6 +2,7 @@ import type { LogRecord } from '@heynixie/log/records';
 import { modelInputAddedCodec, modelMessageCodec } from '@heynixie/models';
 import type { TurnOutcome } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
+import { isToolInputAnswer } from './is-tool-input-answer';
 import type { StepState } from './types';
 
 // What the records cannot say: the task run's model call limit, which the conversation has none
@@ -65,7 +66,8 @@ function pickMessageEnd(message: number, records: readonly LogRecord[]): TurnEnd
     return (
       input.source === 'tool' &&
       input.callKey?.startsWith(`${message}:`) === true &&
-      input.endsTurn === true
+      input.endsTurn === true &&
+      isToolInputAnswer(candidate, input.callKey)
     );
   });
 
