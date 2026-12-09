@@ -64,15 +64,6 @@ async function setupTest() {
         { context, gateway, logger: mock<Logger>(() => {}) },
         { taskRun, used: { turns: 0, dollars: 0 }, prices: null },
       ),
-    recordsMeter: () =>
-      createStepMeter(
-        { context, gateway: undefined, logger: mock<Logger>(() => {}) },
-        {
-          taskRun: { ...run, opened: { ...run.opened, meter: 'records' as const } },
-          used: { turns: 0, dollars: 0 },
-          prices: { input: 3, cacheWrite: 3.75, cacheWrite1h: 6, cachedInput: 0.3, output: 15 },
-        },
-      ),
     writeLegacyTurn: (dollars: number) =>
       writeRecords(tasks.context.log, [
         {
