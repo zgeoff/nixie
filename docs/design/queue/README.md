@@ -19,6 +19,7 @@ what is still to build.
 | Area            | Designs                                                                             |
 | --------------- | ----------------------------------------------------------------------------------- |
 | Definitions     | [calendar polls](calendar-polls.md)                                                 |
+| Policy          | [rules decide the gates](rules-decide-the-gates/README.md)                          |
 | The computer    | [the rest of the browser and the shell](computer.md)                                |
 | Vault           | [trusted places](trusted-places.md)                                                 |
 | Forgetting      | [one way to forget](erasure.md)                                                     |

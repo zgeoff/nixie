@@ -31,3 +31,5 @@ type.
 | Skip review only for writes you request                                             | You would have to approve facts you mention in passing.           |
 | Approve a write based only on a matching quote                                      | The assistant can attach a real quote to an unrelated memory.     |
 | Give the checker only the quote                                                     | The checker can miss a nearby question or denial.                 |
+| Keep the quote as a label only, with no checker                                     | The assistant rarely passes a quote, so the label shows nothing.  |
+| Label a memory by every event its turn read                                         | One email in a turn would label every memory from that turn.      |
