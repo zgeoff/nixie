@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitForCondition } from '@heynixie/testing';
 import type { LoopHostFrame } from '@heynixie/wire/loop';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
@@ -126,13 +127,20 @@ test('it stops the guest on a stop that comes while the request frame has not le
     log: () => {},
   });
 
+  const ending = Promise.allSettled([request]);
+
   await requestSeen.promise;
 
   stop.abort();
 
-  await expect(request).rejects.toThrow();
+  await waitForCondition(() => stopped.count > 0, { timeoutMs: 1000 });
 
-  expect(stopped.count).toBe(1);
+  const [settled] = await ending;
+
+  expect({ status: settled?.status, stops: stopped.count }).toStrictEqual({
+    status: 'rejected',
+    stops: 1,
+  });
 });
 
 test('it stops the guest and sends nothing when the stop came before the send', async () => {

@@ -16,6 +16,88 @@ async function setupTest() {
   return { nixie, inputsSchema: z.array(inputSchema) };
 }
 
+test('it sends the same input again after a host kill between the first request of a turn and its send', async () => {
+  const ctx = await setupTest();
+
+  const textAnswer = {
+    kind: 'answer' as const,
+    answer: {
+      type: 'answer' as const,
+      stop: 'end' as const,
+      message: {
+        role: 'assistant' as const,
+        content: [{ type: 'text' as const, text: 'Bed 3 holds kale.' }],
+        source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
+      },
+      usage: {
+        uncachedInputTokens: 300,
+        cacheReadTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
+        outputTokens: 20,
+      },
+    },
+  };
+
+  const first = ctx.nixie.harness.start();
+
+  await first.ready;
+
+  await first.request('arm', { point: 'loop.request.stored', times: 1 });
+  await first.request('addLoopReplies', { replies: [textAnswer] });
+
+  void first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
+
+  await first.waitForArrival('loop.request.stored');
+  await first.kill();
+
+  const second = ctx.nixie.harness.start();
+
+  await second.ready;
+
+  await second.request('addLoopReplies', { replies: [textAnswer] });
+
+  await ctx.nixie.advanceUntilRecord(
+    10_000,
+    6,
+    (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
+  );
+
+  await second.kill();
+
+  const allRecords = await ctx.nixie.readRecords();
+
+  const records = allRecords.filter((record) => record.thread === 'conversation');
+
+  expect({
+    openings: records.filter((record) => record.kind === 'model.transcript_opened').length,
+    inboxInputs: records.filter(
+      (record) => record.kind === 'model.input_added' && record.payload['source'] === 'inbox',
+    ).length,
+    requests: records
+      .filter((record) => record.kind === 'model.request_started')
+      .map((record) => [record.payload['inputHash'], record.payload['inputBytes']]),
+    requestEnds: records
+      .filter((record) => record.kind === 'model.request_ended')
+      .map((record) => record.payload['outcome']),
+    ended: records
+      .filter((record) => record.kind === 'model.turn_ended')
+      .map((record) => record.payload['outcome']),
+  }).toStrictEqual({
+    openings: 1,
+    inboxInputs: 1,
+    requests: [
+      [expect.any(String), expect.any(Number)],
+      [
+        records.find((record) => record.kind === 'model.request_started')?.payload['inputHash'],
+        records.find((record) => record.kind === 'model.request_started')?.payload['inputBytes'],
+      ],
+    ],
+    requestEnds: ['interrupted'],
+    ended: ['finished'],
+  });
+});
+
 // 2 clock reads, safe to repeat, beside a queued send that is not, then a send alone, then text.
 // A kill at K1 lands on the second request, after the first round, so the model answers that
 // request again. `arrival` is the arrival at the point the kill lands on.
