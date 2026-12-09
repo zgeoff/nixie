@@ -13,8 +13,7 @@ page shows a page that says the feature is off.
   "Computer", "Device view", "Add a device", "MCP servers", "Images", "Connections" and "Vault".
 - off-page: a direct visit, such as to `/call`, `/spend`, `/computer`, `/device-view`,
   `/settings/mcp`, `/images` or `/settings/connections`, shows the heading "This feature is off in
-  this nixie" and "The <feature> feature is not set up here, so there is nothing to show. Add its
-  section to the deployment config to turn it on."
+  this nixie", names the feature, and says to add its section to the deployment config.
 - no-page: search, mail and coding have no page of their own, so only their tools and background
   work go away.
 
@@ -28,10 +27,9 @@ A plain `up` leaves out the sections of calls, spending, mail, coding, the vault
 because only their `NIXIE_VERIFY_*` variable adds them. The other features are on by default, and
 each has a `NIXIE_VERIFY_NO_*` variable that turns it off: `NO_COMPUTER`, `NO_DEVICES`, `NO_MCP`,
 `NO_IMAGES`, `NO_SEARCH` and `NO_GOOGLE`. They combine on one `up`. Run `up --restart` with all of
-them, sign in, and read the navigation and each page:
+them, and read the navigation and each page:
 
 ```wringer
-bun verify sign-in
 bun verify browser goto /
 bun verify browser goto /call
 bun verify browser snapshot --until-text 'This feature is off in this nixie'

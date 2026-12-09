@@ -12,8 +12,8 @@ connection's keys.
   origin.
 - register: the textboxes "Client ID" and "Client secret" and the button "Register the client" store
   the client. The button "Connect a Google account" then starts the consent.
-- connection-page: after the consent, the page shows the account as its heading, "Status" "Active",
-  "Scopes granted" and the button "Forget this connection". The list under "Your connections" links
+- connection-page: after the consent, the page shows the account as its heading, its status, the
+  scopes granted and the button "Forget this connection". The list under "Your connections" links
   it.
 - forget: "Forget this connection", then "Forget for good", revokes the grant and removes the keys.
   The page then shows the erasure, the revocation and the key backups apart.
@@ -46,6 +46,6 @@ bun verify db query "select binding, status, refresh_token_sealed is null as no_
 
 ## Gotchas
 
-- The `gmail`, `calendar` and `drive` maps need the connection: forget it only after their checks,
-  or connect again.
+- The [gmail](feature-gmail.md), [calendar](feature-calendar.md) and [drive](feature-drive.md) maps
+  need the connection: forget it only after their checks, or connect again.
 - `preview` and `prod` reach the real Google, so drive the connection on `local` only.

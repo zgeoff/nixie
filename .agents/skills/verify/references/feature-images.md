@@ -9,12 +9,11 @@ and its name.
 ## Sub-features
 
 - list: `/images` shows the heading "Images" and the checkbox "Show all". With no pinned image, it
-  says "No image is pinned. The assistant pins an image when you ask it to. Tick Show all to see
-  every image.". "Show all" adds `?all=true` and lists a button "Open <short ID>" per image.
-- lightbox: the dialog shows the picture, the prompt, "Made <time>", "Edited from <short ID>" for an
-  edit, "Close" and "Forget".
-- forget: "Forget", then "Forget for good", erases the image and shows "Forgotten" with the state of
-  the key backups. The image leaves the list.
+  says so. "Show all" adds `?all=true` and lists a button "Open <short ID>" per image.
+- lightbox: the dialog shows the picture, the prompt, when it was made, a link to the image it was
+  edited from for an edit, "Close" and "Forget".
+- forget: "Forget", then "Forget for good", erases the image and shows that it is forgotten, with
+  the state of the key backups. The image leaves the list.
 
 ## How a user reaches it
 
@@ -24,8 +23,8 @@ and its name.
 ## How to drive it
 
 The local test build answers each image call with a stub, so no image provider is called. Queue a
-reply that draws an image and edits it, send a message as the `chat` map says, and read the two
-images:
+reply that draws an image and edits it, send a message as the [chat map](feature-chat.md) says, and
+read the two images:
 
 ```wringer
 bun verify action script-reply --draw '{"prompt":"A heron standing in a pond at dawn.","edit":"Make the sky pink."}' --text 'The heron and its edit are in the gallery.'
@@ -41,12 +40,12 @@ that image:
 ```wringer
 bun verify browser click --role button --name Forget
 bun verify browser click --role button --name 'Forget for good'
-bun verify browser snapshot --until-text 'Forgotten'
+bun verify browser snapshot
 bun verify browser goto '/images?all=true'
 ```
 
 ## Gotchas
 
 - A forgotten image keeps its row in `images`, with its keys erased. Judge the forget by the list
-  and by the `erasure.finished` records, not by a count of rows.
+  and by the image's `erasure.finished` record.
 - `preview` holds only a placeholder image key, so no image call works there.

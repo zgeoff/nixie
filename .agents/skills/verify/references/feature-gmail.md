@@ -1,56 +1,50 @@
 # gmail
 
 With a connected Google account, the assistant searches, reads and answers its Gmail with the
-`gmail` tools, and a new mail can wake the conversation. Each result that holds a mail's words
-counts as outside content. A reply takes its recipients from the mail it answers, and a send to a
-recipient with no permission waits on a card until the user approves it. The sent mail carries the
-action's ID in its `Message-ID`.
+`gmail` tools, and a new mail can wake the conversation. A reply takes its recipients from the mail
+it answers, and a send to a recipient with no permission waits on a card until the user approves it.
 
 ## Sub-features
 
 - read: `gmail.search` and `gmail.read` return the mails, marked as outside content.
-- held-reply: `gmail.reply` waits on the approvals page under "Routine", in the group
-  "Conversation", as "Reply to <recipient> from <account>: "<subject>"". The card has "Send reply",
-  "Trust this place to read", "Trust this place to act", "Always allow", "Defer" and "Decline".
-- edit: "Edit" on the card opens the textbox "Text". An edit of a mail with an HTML part shows "The
-  HTML version of this mail is dropped, and nixie sends your text alone.".
-- wake-rule: `gmail.wake_set` waits as a routine proposal. Once approved, the rule's mailbox starts
-  with `gmail:`.
-- wake: nixie polls Gmail on a clock, and a new mail that a rule matches starts a turn. A mail that
-  no rule matches leaves nothing behind.
+- held-reply: `gmail.reply` waits on the approvals page as a reply card, with the recipient, the
+  account and the subject, and sends nothing until the user answers.
+- edit: "Edit" on the card opens the textbox "Text". An edit of a mail with an HTML part says that
+  nixie drops the HTML part and sends your text alone.
+- wake-rule: `gmail.wake_set` waits as a routine proposal. Once approved, the rule watches the
+  account's mail.
+- wake: nixie polls Gmail, and a new mail that a rule matches starts a turn. A mail that no rule
+  matches leaves nothing behind.
 
 ## How a user reaches it
 
-- Connect a Google account on the connections page, as the `google-connections` map says.
+- Connect a Google account, as the [google-connections map](feature-google-connections.md) says.
 - Ask in the conversation to answer or watch a mail, then answer the card on "Proposals".
 
 ## How to drive it
 
-Connect the fake Google account first. Its inbox holds a mail from `reports@example.org` about "Q3
-numbers". Read the mails the fake Gmail already sent, in `data.sent`. Queue a reply that answers the
-mail, send a message as the `chat` map says, wait for the card, then queue the turn after the
-approval:
+Connect the account first. Its inbox holds a mail from `reports@example.org` about "Q3 numbers".
+Queue a reply that answers the mail, send a message as the [chat map](feature-chat.md) says, wait
+for the card, then queue the turn after the approval:
 
 ```wringer
-bun verify gmail sent
 bun verify action script-reply --text 'The reply waits for your approval.' --gmail-reply '{"query":"numbers","text":"Thanks, I will look at the sheet.","html":"<p>Thanks, I will look at the sheet.</p>"}'
-bun verify proposals --tool gmail.reply --waiting pending --wait-ms 10000
+bun verify proposals --tool gmail.reply
+bun verify gmail sent
 bun verify action script-reply --text 'The reply is sent.'
 bun verify browser goto /proposals
 ```
 
-Run `bun verify gmail sent --count <n>`, with n the number of mails the first read listed: a held
-reply sends nothing. Expand the entry by its ref, press "Edit", change the text, and press "Send
-reply":
+The held call is in `data.proposals`, and `data.sent` holds no reply to "Q3 numbers". Expand the
+entry, press "Edit", change the text, press "Send reply", and read the sent mails again:
 
 ```wringer
 bun verify browser type --role textbox --name 'Text' --value 'Thanks, I read the sheet and it is fine.'
 bun verify browser click --role button --name 'Send reply'
+bun verify gmail sent
 ```
 
-Run
-`bun verify gmail sent --count <n+1> --to reports@example.org --subject 'Re: Q3 numbers' --text 'Thanks, I read the sheet and it is fine.' --html without`:
-one mail went out, with your text and no HTML part.
+Now `data.sent` holds the reply to "Q3 numbers", with your edited text and no HTML part.
 
 For a wake, queue `--gmail-watch '{"from":"@library.example.org"}'` and send a message. Queue the
 reply for the turn that the approval starts, and approve the routine proposal with "Approve all
@@ -66,13 +60,12 @@ bun verify action advance-clock --minutes 3
 bun verify model received --text 'Your sign-in code'
 ```
 
+The model got the mail when `data.requests` is more than 0.
+
 ## Gotchas
 
-- nixie polls Gmail only when the clock moves. Run `action advance-clock --minutes 3` once after the
-  connection, so the first poll sets its cursor, and again after each delivery.
-- A sent reply sets a wake rule on its own thread, so `wake_rules` holds a row with a `thread` match
+- Run `action advance-clock --minutes 3` once after the connection, so the first poll sets its
+  cursor, and again after each delivery.
+- A sent reply sets a wake rule on its own thread, so `wake_rules` holds a row for that thread
   beside the one you set.
-- `gmail sent` lists every mail since the app started, and checks `--to`, `--subject`, `--text` and
-  `--html` against the last one. Pass `--count` from a read taken before the message, so a mail sent
-  before the approval, or no new mail, fails the check.
-- Queue a reply before each approval: the approval starts a turn, which takes the next queued reply.
+- `gmail sent` lists every mail since the app started, so find your reply by its subject.

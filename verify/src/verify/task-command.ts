@@ -3,15 +3,8 @@ import { z } from 'zod';
 import { controlRoutes } from './harness/control-routes';
 import { postControl } from './post-control';
 import { refuseHarnessless } from './refuse-harnessless';
-import { waitForTask } from './wait-for-task';
 
-const argsSchema = z.strictObject({
-  name: z.string().min(1),
-  state: z.string().min(1),
-  record: z.string().min(1),
-  waitMs: z.int().positive().optional(),
-});
-
+const argsSchema = z.strictObject({ name: z.string().min(1) });
 const taskOutput = controlRoutes.tasks.output;
 
 interface TaskContext {
@@ -19,17 +12,22 @@ interface TaskContext {
   readonly drivers: { readonly http: HttpClient };
 }
 
-// `data.task` holds the matched task, so a check reads its ID with `--get task.taskID`.
+// `data.task` holds the task named --name, or null when none has it yet, so a check reads its ID
+// with `--get task.taskID`. It checks no value: an agent reads the task's state and last record.
 export const taskCommand = {
   path: ['task'],
   summary:
-    'Check that the task named --name is in the state --state, and that its last record other than a card sighting is --record, waiting up to --wait-ms (no wait by default); `data.task` holds the matched task',
+    'Read the task named --name, with its state and its last record other than a card sighting, in `data.task`, or null when no task has the name',
   effect: 'read',
   args: argsSchema,
-  data: taskOutput.extend({ task: taskOutput.shape.tasks.element }),
-  run: (args: z.output<typeof argsSchema>, ctx: TaskContext) => {
+  data: taskOutput.extend({ task: taskOutput.shape.tasks.element.nullable() }),
+  run: async (args: z.output<typeof argsSchema>, ctx: TaskContext) => {
     refuseHarnessless(ctx.target, 'task');
 
-    return waitForTask(() => postControl(ctx.drivers.http, controlRoutes.tasks, {}), args);
+    const listed = await postControl(ctx.drivers.http, controlRoutes.tasks, {});
+
+    const named = listed.tasks.filter((task) => task.name === args.name);
+
+    return { tasks: named, task: named.at(-1) ?? null };
   },
 } as const;

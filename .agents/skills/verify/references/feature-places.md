@@ -8,9 +8,8 @@ card of a held call.
 ## Sub-features
 
 - places-page: `/places` shows the form "Add a place", with the textbox "Place", the radio group
-  "Level" and the textbox "Name", and the list "Places". Each entry shows its kind, such as
-  "website", a radio group "Level of <place>", a "Remove <place>" button, and who added it and when
-  a call last used it.
+  "Level" and the textbox "Name", and the list "Places". Each entry shows its kind, a radio group
+  "Level of <place>", a "Remove <place>" button, and who added it and when a call last used it.
 - levels: a raise to Act, an unblock and a key that covers subdomains take a passkey. Known and Read
   take none.
 - one-answer: once a site is at Read, `web.fetch` and `computer.browser_open` on it both run with no
@@ -19,13 +18,13 @@ card of a held call.
   place to act" beside the approval. "Trust this place to read" approves the call and adds the site
   at Read, with no rule.
 - acted-line: once a site is at Act, a screen click on it runs with no card, and the conversation
-  shows the region "places acted" with a heading per site and tool, such as "pages.test:
-  computer.screen_click".
+  shows the region "places acted" with a heading per site and tool.
 
 ## How a user reaches it
 
 - Open "Places" in the main navigation.
-- Expand a held call on the approvals page, as the `approvals` map says, and press a trust button.
+- Expand a held call on the approvals page, as the [approvals map](feature-approvals.md) says, and
+  press a trust button.
 
 ## How to drive it
 
@@ -53,18 +52,16 @@ bun verify db query "select payload, decision from records where kind = 'tool_ca
 For the acted line, raise the site with `action trust-site --domain pages.test --trust act`, run
 `action use-computer --kind screen`, and read the conversation page and
 `select payload from records where kind = 'places.acted'`. For the trust card, run
-`use-computer --kind screen` on a site at Read or below, and answer its card as the `computer` map
-says.
+`use-computer --kind screen` on a site at Read or below, and answer its card as the
+[computer map](feature-computer.md) says.
 
 ## Gotchas
 
-- While the assistant acts in its browser, the page changes nothing and shows the alert "The
-  assistant is acting in a browser right now". A conversation turn left waiting on a reply keeps it
-  acting; start a new run with `up --restart`.
-- A browser that `bun verify` drives can't give a passkey. `action trust-site` writes the change
-  that a passkey answer writes: say so in `--not-reached` of `done`.
+- While the assistant acts in its browser, the page changes nothing and shows an alert that says so.
+  A conversation turn left waiting on a reply keeps it acting; start a new run with `up --restart`.
+- `action trust-site` writes the change that a passkey answer writes: say so in `--not-reached` of
+  `done`.
 - An earlier check that opened a page in the assistant's browser, such as a computer check that
   approved a call on `pages.test`, changes what the trust card shows. Drive one trust path per run,
   before any other check that opens a page there, and start a new run with `up --restart` for the
   next.
-- The test build lists a phone number in the directory from its own setup.

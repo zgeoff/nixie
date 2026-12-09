@@ -7,10 +7,11 @@ tap opens the proposals.
 ## Sub-features
 
 - page: `/notices` shows the heading "Notices", a link to "Proposals", and what a notice holds.
-- blocked: in a browser that refuses the notification permission, the page says "This browser blocks
-  notices from nixie. Allow them in its site settings.", and nixie stores no subscription.
+- blocked: in a browser that refuses the notification permission, the page says the browser blocks
+  notices and how to allow them, and nixie stores no subscription.
 - subscribe: in a browser that allows notices, the page subscribes it, and `push_subscriptions`
-  gains a row.
+  holds its subscription. Can't be driven: the browser that `bun verify` drives refuses the
+  permission and reaches no push service.
 
 ## How a user reaches it
 
@@ -18,13 +19,12 @@ tap opens the proposals.
 
 ## How to drive it
 
-The browser that `bun verify` drives refuses the permission and reaches no push service, so read the
-blocked state and the empty store:
+Read the blocked state, and that the store holds no subscription for this browser:
 
 ```wringer
 bun verify browser goto /notices
-bun verify browser snapshot --until-text 'This browser blocks notices from nixie.'
-bun verify db query "select count(*) as subscriptions from push_subscriptions"
+bun verify browser snapshot
+bun verify db query "select * from push_subscriptions"
 ```
 
 ## Gotchas

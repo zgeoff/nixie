@@ -6,8 +6,8 @@ and shows a banner with no reload.
 
 ## Sub-features
 
-- banner: every page shows the region "nixie is paused", with who paused it and since when, "No task
-  takes a new step until you resume it.", and a "Resume nixie" button.
+- banner: every page shows the region "nixie is paused", with who paused it and since when, that no
+  task takes a new step, and a "Resume nixie" button.
 - live: the banner comes and goes in an open tab when the host pauses or resumes nixie, with no
   reload.
 - resume: "Resume nixie" on the banner, or `nixie resume` on the host, ends the pause.
@@ -28,26 +28,27 @@ bun verify browser goto /
 bun verify action pause-from-host --state paused
 bun verify browser snapshot --until-text 'region "nixie is paused"'
 bun verify db query "select cause from nixie_pause"
-bun verify live opens --min-opened 1
+bun verify live opens
 ```
 
-Resume from the host, or press "Resume nixie" on the page, and check that the banner goes and the
-table empties:
+Resume from the host, or press "Resume nixie" on the page, and read that the banner goes and the
+pause row is gone:
 
 ```wringer
 bun verify action pause-from-host --state running
 bun verify browser snapshot --until-no-text 'region "nixie is paused"'
-bun verify db query "select count(*) as paused from nixie_pause"
+bun verify db query "select cause from nixie_pause"
 ```
 
-- To show that a change reached the tab over its open stream, read `live opens` before and after the
-  change: the same count means the tab got no new stream.
+To show that the pause reached the tab over its open stream, read `live opens` before and after the
+pause: the same number means the tab got no new stream.
 
 ## Gotchas
 
 - A tab that comes to the front, a reload and a `goto` each open a new live stream, so the count
-  moves. Keep one tab in front, and don't reload between the two reads.
-- The first pause can land while the stream is still opening. Count from the first banner.
+  number moves. Keep one tab in front, and don't reload between the two reads.
+- The first pause can land while the stream is still opening. Read `live opens` after the first
+  banner.
 - Resume nixie before you hand the run to another feature: a paused nixie takes no turn.
 - `live opens` reads the test build, so it runs on `local` only. On `preview`, judge the banner
   alone.

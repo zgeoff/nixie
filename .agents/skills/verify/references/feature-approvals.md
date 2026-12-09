@@ -8,19 +8,18 @@ deletes, such as `forget.message`.
 
 ## Sub-features
 
-- empty: with nothing waiting, the approvals page reads "Nothing waits for your answer."
+- empty: with nothing waiting, the approvals page says so.
 - held-call: the approvals page, `/proposals`, lists the call under its risk group, such as
-  "Routine", then under the task that made it, such as "Conversation", as a collapsed entry like
-  "Run forget.message (delete).".
-- card: expanded, the entry shows the call's input as terms and values (for `forget.message`, the
-  record, its kind and its text), "Asked because: a rule of yours asks before it.", the task, the
-  list "How this came about", when it lapses, and the buttons "Run <tool>", "Defer" and "Decline".
+  "Routine", then under the task that made it, as a collapsed entry.
+- card: expanded, the entry shows the call's input, why it was held, the task, how it came about,
+  when it lapses, and the buttons "Run <tool>", "Defer" and "Decline".
 - batch: each routine entry has a "Select" checkbox, and the group has "Approve selected" and
   "Approve all routine".
 - approve: "Run <tool>" settles the proposal as approved, nixie runs the call, and the model's next
   turn reads the outcome. For `forget.message`, the erased message leaves the conversation page.
 - decline: "Decline" settles the proposal, and the model's next turn reads the decline.
-- links: the page links "Mandates" and "Rules", which the `mandates` and `rules` maps cover.
+- links: the page links "Mandates" and "Rules", which the [mandates map](feature-mandates.md) and
+  the [rules map](feature-rules.md) cover.
 
 ## How a user reaches it
 
@@ -29,50 +28,43 @@ deletes, such as `forget.message`.
 
 ## How to drive it
 
-With nothing waiting, sign in and read the empty page:
+With nothing waiting, read the empty page:
 
 ```wringer
-bun verify sign-in
 bun verify browser goto /proposals
-bun verify browser snapshot --until-text 'Nothing waits for your answer.' --wait-ms 10000
+bun verify browser snapshot
 ```
 
-To hold a call on `local`, send a message as the `chat` map says, so the conversation has one to
-erase, and read its sequence with the query below. Queue a reply that calls `forget.message` on it
-with `action script-reply --forget-message <sequence> --text '<reply>'`, then send a message as the
-`chat` map says. Check that nixie holds the call, and queue the reply for the turn that the answer
-starts:
+To hold a call on `local`, send a message as the [chat map](feature-chat.md) says, so the
+conversation has one to erase, and read its sequence with the query below. Queue a reply that calls
+`forget.message` on it with `action script-reply --forget-message <sequence> --text '<reply>'`, then
+send another message. Read the held call, and queue the reply for the turn that the answer starts:
 
 ```wringer
-bun verify db query "select sequence, payload from records where kind = 'owner_message' order by sequence limit 1"
-bun verify proposals --tool forget.message --waiting pending
+bun verify db query "select sequence, payload from records where kind = 'owner_message' order by sequence desc limit 1"
+bun verify proposals --tool forget.message
 bun verify action script-reply --text 'Thanks, I have your answer.'
 ```
 
-Answer it on the page, the way the user does:
+Answer it on the page, the way the user does: open `/proposals`, expand the entry, and press the
+button.
 
 ```wringer
 bun verify browser goto /proposals
-bun verify browser click --text 'Run forget.message (delete).'
 bun verify browser click --role button --name 'Run forget.message'
 ```
 
-Then read the answer and the call's effect beyond the page:
+Then read the answer and the call's effect beyond the page. Your call has left `data.proposals`, its
+proposal row is approved, and the records hold its settlement, outcome and erasure:
 
 ```wringer
-bun verify proposals --tool forget.message --waiting none --wait-ms 10000
+bun verify proposals --tool forget.message
 bun verify db query "select state from proposals where family = 'action'"
-bun verify db query "select kind from records where kind in ('proposals.settled', 'action.outcome', 'erasure.finished') order by sequence"
+bun verify db query "select kind from records where kind in ('proposals.settled', 'action.outcome', 'erasure.finished') order by sequence desc limit 3"
 ```
 
 ## Gotchas
 
-- Queue a reply before you answer: the answer starts a model turn, and on `local` a turn with no
-  queued reply waits for one.
 - The `proposals` table also holds memory proposals and rule changes: read the rows whose `family`
   is `action`.
-- `proposals --waiting pending` passes only when one call of the tool waits. Earlier checks since
-  the last `up` may leave calls; run `up --restart` when you need a clean count.
-- After an answer, the page keeps the entry, marked "Approved, applied", until you open it again.
-- A proposal lapses in less than a minute on `local`, so answer it soon after the turn.
-- The `proposals` command reads a list that only the test build serves, so it runs on `local` only.
+- After an answer, the page keeps the entry, marked as approved, until you open it again.

@@ -6,12 +6,11 @@ versions side by side, and the user keeps one.
 
 ## Sub-features
 
-- conflicts: `/rules` shows the region "Rule conflicts", headed "Conflicts", with "The repo changed
-  a rule that nixie also changed.". Each entry names the rule, such as `ask-mail`, shows "Nixie's
-  rule" beside "The repo's rule" in words, and has the buttons "Keep nixie's rule" and "Keep the
-  repo's rule".
-- resolve: after a choice, the entry leaves the list, and the list "Resolved conflicts" shows
-  "<rule> now reads:" with the version that applies.
+- conflicts: `/rules` shows the region "Rule conflicts". Each entry names the rule, shows nixie's
+  version beside the repo's in words, and has the buttons "Keep nixie's rule" and "Keep the repo's
+  rule".
+- resolve: after a choice, the entry leaves the list, and the list "Resolved conflicts" shows the
+  version that applies.
 - empty: with no conflict, the page shows the heading "Rules" and the "Approvals" link only.
 
 ## How a user reaches it

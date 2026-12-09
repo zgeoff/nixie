@@ -9,13 +9,13 @@ the user sees it on the next open.
 ## Sub-features
 
 - device-page: `/device` in a signed-in browser shows that browser's device full screen, with no
-  name and no code. In a browser with no session, it shows "Enrol this browser", with "Enrolment
-  code" and "Device name".
+  name and no code. In a browser with no session, it shows the enrol form of the
+  [sign-in map](feature-sign-in.md).
 - device-mode: after a device enrolment, the page shows "Device mode", with "Switch on screen" or
-  "Switch off screen", "Full screen" and "Sign out". With the screen off, it says "The screen of
-  this device is off, so the assistant cannot show anything on it."
-- show: `device.show` puts a picture on a device whose screen is on, as `img "Picture"`, and nixie
-  records what the device shows.
+  "Switch off screen", "Full screen" and "Sign out". With the screen off, it says the assistant can
+  show nothing on it.
+- show: `device.show` puts a picture on a device whose screen is on, and nixie records what the
+  device shows.
 - device-view: "Device view" in the main navigation draws the browser's own device at the size of
   the content area. During a call, it shows the call bar too.
 
@@ -50,6 +50,5 @@ bun verify browser click --role button --name 'Switch on screen'
 
 - `show-on-device` sends the user's message and queues the turn. Pass `--device` to aim at a device
   other than the first one enrolled with a code.
-- The harness's own session is a client device, `laptop`, that comes first in the list.
 - Enrolling a device replaces the browser's session. Run `up --restart` before any check that needs
   the signed-in browser.

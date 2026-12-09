@@ -13,20 +13,17 @@ computer page shows the desktop live, and the user can take it over and hand it 
   approval first.
 - browser: `computer.browser_open`, `computer.browser_navigate` and `computer.browser_reload` run at
   once on a site that no place names, and nixie stores each page it loads.
-- screen: `computer.screenshot` runs at once. `computer.screen_click` on a browser window waits as
-  "Run computer.screen_click to <host> (send).", whose card shows the group "Screen this click lands
-  on" with the screen and the click point, and the buttons "Run computer.screen_click to <host>",
-  "Trust this place to read", "Trust this place to act", "Always allow" and "Defer". The approved
-  click's outcome keeps a picture of the screen.
-- turn-details: the conversation names each call in the turn's details, such as "computer write
-  file: notes/hello.txt". Expanded, the group "Tools <n>" holds a region per call, with its input,
-  its result and "Forget this result".
-- watch: `/computer` shows the heading "Computer", the desktop as the image "The computer's
-  desktop", and a status: "The computer is waking." while it starts, then "Your input won't reach
-  the computer until you take over.".
-- take-over: "Take over" gives the user's keys and pointer to the desktop, and the status reads "You
-  have taken over the computer.". "Hand back" ends it. Each writes a record that the model reads,
-  and the hand-back lists every open tab with its tab ID and site.
+- screen: `computer.screenshot` runs at once. `computer.screen_click` on a browser window waits on a
+  card that names the site and shows the screen with the click point, with a button that runs the
+  click and buttons that trust the place. The approved click's outcome keeps a picture of the
+  screen.
+- turn-details: the conversation names each call in the turn's details. Expanded, the group "Tools"
+  holds a region per call, with its input, its result and "Forget this result".
+- watch: `/computer` shows the desktop as an image, and a status that says whether the computer is
+  waking and whether your input reaches it.
+- take-over: "Take over" gives the user's keys and pointer to the desktop, and the status says so.
+  "Hand back" ends it. Each writes a record that the model reads, and the hand-back lists every open
+  tab with its tab ID and site.
 - handover: the model can ask the user to take over, for a reason, such as a page that asks for a
   CAPTCHA.
 
@@ -50,13 +47,13 @@ bun verify browser snapshot --wait-ms 20000 --until-text 'The assistant opened t
 bun verify db query "select url from web_fetch_pages"
 ```
 
-The held click needs the reply for the turn after its answer. Queue it, find the card, and approve
-it with the buttons above:
+Queue the reply for the turn after the answer, read the held click, and approve it on the approvals
+page. The newest outcome is the click's:
 
 ```wringer
 bun verify action use-computer --kind screen --text 'The assistant clicked the middle of the screen.'
 bun verify action script-reply --text 'Thanks, I have your answer.'
-bun verify proposals --tool computer.screen_click --waiting pending --wait-ms 20000
+bun verify proposals --tool computer.screen_click
 bun verify browser goto /proposals
 bun verify db query "select kind, payload from records where kind = 'action.outcome' order by sequence desc limit 1"
 ```
@@ -76,11 +73,10 @@ Other kinds of `use-computer` cover the rest: `browser-two-tabs`, `browser-navig
 
 ## Gotchas
 
-- Only the first computer call after `up` finds the disk new. Run `up --restart` when your check
-  needs `isDiskNew: true`.
+- Only the first computer call after `up` finds the disk new. Run `up --restart` to drive a new
+  disk.
 - A click lands on the tab that an earlier `--kind browser` left open. With no tab, the card names
   no host. Open a page before you click.
 - The test build runs the shell as a plain process and the browser headless, with no network limits,
   and its desktop is a fixed picture. A pass shows nothing about the sandbox's network.
-- `browser click --text` misses a card's summary whose text sits in several elements. Click its ref.
 - `use-computer` waits for nothing: read the page or the records until the closing reply shows.

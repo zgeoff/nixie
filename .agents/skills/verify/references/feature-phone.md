@@ -10,9 +10,9 @@ model sends waits for the user's approval, unless an "Always allow" rule covers 
   window.
 - no-wake: a text from a number that no rule names is stored and wakes nothing.
 - wake: a matching text starts a turn, and the model reads it as outside content.
-- send: `phone.send` waits on the approvals page as "Run phone.send to <number> (send).". "Always
-  allow" on the card lets later sends to that number run without a card, and a send to another
-  number still waits.
+- send: `phone.send` waits on the approvals page on a card that names the number. "Always allow" on
+  the card lets later sends to that number run without a card, and a send to another number still
+  waits.
 
 ## How a user reaches it
 
@@ -23,7 +23,8 @@ model sends waits for the user's approval, unless an "Always allow" rule covers 
 ## How to drive it
 
 Start the run with `NIXIE_VERIFY_PHONE=1`, which gives the assistant a number on a provider in
-memory. Queue a reply that sets the rule, send a message as the `chat` map says, and read the rule:
+memory. Queue a reply that sets the rule, send a message as the [chat map](feature-chat.md) says,
+and read the rule:
 
 ```wringer
 bun verify action script-reply --text 'I will watch for the text.' --phone-watch '{"from":"+61422222222"}'
@@ -31,25 +32,24 @@ bun verify db query "select match, window_ms from wake_rules"
 ```
 
 Queue the turn that a matching text starts, deliver the text, and move the clock to the next poll of
-the number:
+the number. The model got the text when `data.requests` is more than 0, `phone_texts` holds it, and
+the turn's send waits in `data.proposals`:
 
 ```wringer
 bun verify action script-reply --text 'I read the text and answered it.' --phone-read '{"from":"+61422222222"}' --phone-send '{"to":"+61422222222","body":"Thanks, I will be there."}'
 bun verify action deliver-text --from +61422222222 --body 'Your code is 481516.'
 bun verify action advance-clock --minutes 1
 bun verify model received --text '481516'
-bun verify db query "select count(*) as stored from phone_texts"
-bun verify proposals --tool phone.send --waiting pending --wait-ms 15000
+bun verify db query "select short_id, received_at from phone_texts order by received_at desc limit 1"
+bun verify proposals --tool phone.send
 ```
 
-For the no-wake path, deliver a text from another number, such as `+61433333333`, and read that the
-store grew and no turn started.
+For the no-wake path, deliver a text from another number, such as `+61433333333`, and read that
+`phone_texts` holds it and no turn started.
 
 ## Gotchas
 
-- The number is read on a poll that only the clock moves: run `action advance-clock --minutes 1`
-  after each delivery.
+- Run `action advance-clock --minutes 1` after each delivery, so the poll reads the number.
 - `--phone-send` queues a held text, so the turn's closing reply comes before the user's answer.
   Queue a reply for the turn that the answer starts before you approve it.
-- The test build's directory holds the number `+61411111111` from its own setup.
 - The provider in memory and `deliver-text` need the test build, so phone runs on `local` only.

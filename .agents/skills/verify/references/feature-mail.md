@@ -10,10 +10,10 @@ number in place of its address.
 - wake-rule: the model sets a rule for mail from an address or a domain, such as
   `@library.example.org`, with a time window.
 - no-wake: a mail that no rule matches is stored and wakes nothing.
-- wake: a matching mail starts a turn. The conversation shows the turn, whose details name each
-  call, such as "mail list: @library.example.org; mail read: <short ID>", then the reply.
-- links: the model reads a link in a mail as text with a number, such as "Reset password [L1 ·
-  library.example.org/reset]", and never the query string, which can hold a token.
+- wake: a matching mail starts a turn. The conversation shows the turn, whose details name each mail
+  call, then the reply.
+- links: the model reads a link in a mail as its text with a link number and the site, and never the
+  query string, which can hold a token.
 - read-state: a mail the model opened is no longer unread.
 
 ## How a user reaches it
@@ -24,7 +24,8 @@ number in place of its address.
 ## How to drive it
 
 Run `up --restart` with `NIXIE_VERIFY_MAIL=1`, which gives the assistant a mailbox on a mail host in
-memory. Queue a reply that sets the rule, send a message as the `chat` map says, and read the rule:
+memory. Queue a reply that sets the rule, send a message as the [chat map](feature-chat.md) says,
+and read the rule:
 
 ```wringer
 bun verify action script-reply --text 'I will watch for the mail.' --mail-watch '{"from":"@library.example.org"}'
@@ -38,12 +39,14 @@ bun verify action deliver-mail --from news@school.example.org --subject 'Term da
 bun verify db query "select direction, unread, received_at from mail_messages"
 ```
 
-Queue the turn that the matching mail starts, deliver the mail, and read what the model got:
+Queue the turn that the matching mail starts, deliver the mail, and read what the model got. Its
+input shows the link by its number and site, with no token, and `web_fetch_links` holds the full
+address under that number:
 
 ```wringer
 bun verify action script-reply --text 'I read the sign-in mail.' --mail-read '{"from":"@library.example.org"}'
 bun verify action deliver-mail --from hello@library.example.org --subject 'Reset your password' --text '' --html '<p>Tap <a href="https://library.example.org/reset?token=t0k3n">Reset password</a>.</p>'
-bun verify model input --contains 'Tap Reset password [L1 · library.example.org/reset].' --lacks 't0k3n'
+bun verify model input
 bun verify db query "select number, url from web_fetch_links"
 ```
 
@@ -51,6 +54,5 @@ bun verify db query "select number, url from web_fetch_links"
 
 - The host reads the mailbox on a poll, so a stored mail can take a few seconds. Read
   `mail_messages` again before you judge it.
-- The wake counts and the link numbers start from an empty mailbox. A second mail check since `up`
-  sees the first one's mail and links.
+- A second mail check since `up` sees the first one's mail and links, so find yours by its sender.
 - The mailbox and the `deliver-mail` action need the test build, so mail runs on `local` only.

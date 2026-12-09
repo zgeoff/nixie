@@ -7,13 +7,12 @@ The next turn starts with no history.
 
 ## Sub-features
 
-- host-command: the command prints "nixie removed <n> keys of the conversation up to sequence <n> at
-  <time>.", that the server restarts, and a "Key backups" line.
-- log: the log holds `erasure.started`, `erasure.finished` with the count of removed keys, and
-  `log_reset`, in that order. Each record keeps its `key_id`, and its key is gone from the key
-  store.
-- page: after the restart, the list "Conversation" holds only the note "reset", "Reset at <time>",
-  and no earlier message.
+- host-command: the command prints how many keys of the conversation it removed, that the server
+  restarts, and the state of the key backups.
+- log: the log holds `erasure.started`, `erasure.finished` and `log_reset`, in that order. Each
+  record keeps its `key_id`, and its key is gone from the key store.
+- page: after the restart, the list "Conversation" holds only the reset note, and no earlier
+  message.
 - keeps: the memory items, the other records and the device sessions stay, and the conversation gets
   a new sandbox and a new model session.
 
@@ -24,12 +23,12 @@ The next turn starts with no history.
 
 ## How to drive it
 
-Send a message as the `chat` map says, so the thread holds something to forget. Then reset from the
-host:
+Send a message as the [chat map](feature-chat.md) says, so the thread holds something to forget.
+Then reset from the host:
 
 ```wringer
 bun verify action reset-conversations-from-host
-bun verify db query "select kind, payload from records where kind in ('erasure.started', 'erasure.finished', 'log_reset') order by sequence"
+bun verify db query "select kind, payload from records where kind in ('erasure.started', 'erasure.finished', 'log_reset') order by sequence desc limit 3"
 ```
 
 Wait for the restart, then reload the page and read the note:
