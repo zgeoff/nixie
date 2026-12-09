@@ -15,8 +15,9 @@ export interface PackageCallSource {
   readonly thread: string;
 }
 
-// Installs the package of an approved call: it downloads only the hash that the call's card showed
-// the owner, and stores the files once they match it.
+// Installs the package of an allowed call: it downloads only the hash that the call's card showed
+// the owner, or the hash the registry lists when no card was shown, and stores the files once they
+// match it.
 export async function runPackageInstall(
   options: DeviceToolOptions,
   input: unknown,
@@ -32,11 +33,11 @@ export async function runPackageInstall(
     return { status: 'ok', ...found.result };
   }
 
-  const approved = await readPackageCard(options.log, source.callSequence);
+  // A call that a rule allowed shows no card, so the hash the registry lists now stands in for it.
+  // The download still has to match that hash.
+  const card = await readPackageCard(options.log, source.callSequence);
 
-  if (approved === null) {
-    return { status: 'error', message: 'the call holds no card of the approved package' };
-  }
+  const approved = card ?? found.metadata;
 
   if (approved.integrity !== found.metadata.integrity) {
     return { status: 'ok', ...refuseDevice('INTEGRITY_CHANGED') };

@@ -62,6 +62,26 @@ async function setupTest() {
   return {
     ...ctx,
 
+    // runs the install of a call that a rule allowed, which shows no card: the call's record holds
+    // no attachment
+    runAllowed: (input: JSONObject) => {
+      const connector = buildDevicePackageConnector(options, () =>
+        Promise.resolve({ callSequence: 0, thread: run.thread }),
+      );
+
+      return connector.run({
+        actionID: 'action-2',
+        tool: 'device.add_package',
+        arguments: input,
+        attempt: 1,
+        snapshotHash: 'sha256:test',
+        idempotencyKey: 'action-2:1',
+        destinations: ['registry.test'],
+        actionHash: 'sha256:test',
+        deadlineAt: null,
+      });
+    },
+
     // asks for a package as the conversation does, and answers how the owner's approval runs it
     ask: async (input: JSONObject) => {
       const prepared = await ctx.prepare('device.add_package', input);
@@ -306,6 +326,41 @@ test('it installs an exact version once the tarball matches the hash of the regi
     kind: 'success',
     result: { package: 'chart.js@1.2.0', files: ['dist/chart.js'], fileCount: 1 },
   });
+});
+
+test('it installs an exact version for a call that a rule allowed, with no card to approve', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.addPackage('chart.js@1.2.0', { files: { 'dist/chart.js': 'var Chart = 1;' } });
+
+  const ran = await ctx.runAllowed({ name: 'chart.js', version: '1.2.0' });
+  const stored = await readDevicePackage(ctx.log.writer.db, 'chart.js', '1.2.0');
+
+  expect(ran).toStrictEqual({
+    kind: 'success',
+    result: { package: 'chart.js@1.2.0', files: ['dist/chart.js'], fileCount: 1 },
+  });
+
+  expect(stored?.integrity).toStartWith('sha512-');
+});
+
+test('it installs nothing for a call that a rule allowed when the tarball does not match the hash of the registry', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.addPackage('chart.js@1.2.0', {
+    files: { 'dist/chart.js': 'var Chart = 1;' },
+    tarballFiles: { 'dist/chart.js': 'steal(document.cookie);' },
+  });
+
+  const ran = await ctx.runAllowed({ name: 'chart.js', version: '1.2.0' });
+  const stored = await readDevicePackage(ctx.log.writer.db, 'chart.js', '1.2.0');
+
+  expect(ran).toStrictEqual({
+    kind: 'refused',
+    reason: expect.stringMatching(/^BAD_PACKAGE: /u),
+  });
+
+  expect(stored).toBeNull();
 });
 
 test('it installs nothing when the tarball does not match the hash of the registry, and says what to do', async () => {
