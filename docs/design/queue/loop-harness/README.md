@@ -1,17 +1,16 @@
 # The loop harness
 
-- **Status:** draft
+- **Status:** agreed
 - **Work item:** [the design of the thin-loop harness](https://linear.app/zgeoff/issue/GEO-2978)
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
 nixie gets a third model harness, built beside the Agent SDK harness and the Codex harness. Its
 guest makes one model request at a time and keeps nothing, and the host builds every request from
 records in the event log. A turn that a crash cuts therefore goes on from its last stored record,
-and no tool call whose result is stored runs again. `loop` is the working name of the harness in
-these docs, until the owner names it.
+and no tool call whose result is stored runs again. A model profile names the harness `loop`.
 
-The owner reads this page to check the approach and to find each open question. A builder reads it
-for the build order, then builds from the page of their part.
+The owner reads this page to check the approach. A builder reads it for the build order, then builds
+from the page of their part.
 
 ## Shape
 
@@ -32,7 +31,7 @@ flowchart LR
 | --------------------- | ------------------------------------------------------------------------------------------- |
 | [Records](records.md) | the transcript records, what each copies, the input builder, images, and what a forget does |
 | [Steps](steps.md)     | what one task step does, what the host does after a kill, the limits, spend, and compaction |
-| [The guest](guest.md) | the frames, the model adapters, the credential path, the roles, and the checker             |
+| [The guest](guest.md) | the frames, the model adapters, the credential path, tool search, the roles and the checker |
 
 ## Terms
 
@@ -50,13 +49,14 @@ flowchart LR
 
 ## Readiness
 
-The owner still has to answer the open questions, and a builder can start on the records.
+The owner has answered every question of the design, and what stays open is a measurement.
 
+- Part 1 is built: the records, the input builder, the recorder's lease check and hook, and the key
+  removal. Part 2 is in build. The guest of part 3 has no question left to wait for.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.
-- A builder has read each part cold once, and the design holds an answer to each contract question
-  they asked. No builder has read the answers.
+- No spike ran tool search, and no builder has read its rules.
 - Nothing has run in a real sandbox, behind nixie's credential broker or on a ChatGPT plan. Those
   measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979), and the harness serves no
   role in a release build until they pass.
@@ -67,13 +67,14 @@ Build the parts in this order. Each ships on its own, and no role uses the harne
 | ---------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | 1. Records                   | the 5 codecs, `buildInput`, `serializeInput`, the recorder's lease check and hook, the key removal        | records written by the tests          |
 | 2. Steps and recovery        | `pickStepState`, `pickTurnEnd`, `settleOpenCall`, the queue's lookup, the restart rule, the request limit | a scripted `LoopGuest`                |
-| 3. The guest and its profile | `guests/loop`, the frames, the 4 adapters, `startLoopGuest`, the profile schema, `harnessRoles`           | a scripted model, then a real sandbox |
+| 3. The guest and its profile | `guests/loop`, the 4 adapters, the import zone, `startLoopGuest`, the profile schema, `harnessRoles`      | a scripted model, then a real sandbox |
 | 4. Compaction and images     | compaction, overflow, the `images` record and its notice                                                  | the step of part 2                    |
-| 5. Roles                     | `conversation` and `task` on a profile, then the checker                                                  | the crash tests of each kill point    |
+| 5. Tool search               | the search tool, a result that loads tools, and what each adapter sends for it                            | a live request on each API            |
+| 6. Roles and the client      | `conversation` and `task` on a profile, the checker, `isKept`, the notice and the log view's switch       | the crash tests of each kill point    |
 
 ## Constraints
 
-The harness calls the core as it stands, with these 10 changes. Each one's rule is in the part
+The harness calls the core as it stands, with these 14 changes. Each one's rule is in the part
 named.
 
 | Part of the core         | What changes, and why                                                                           | Rule in                           |
@@ -88,6 +89,10 @@ named.
 | the harness record       | it gains `roles`, which the config's load and a task's start check for this harness             | [the guest](guest.md#constraints) |
 | the log                  | it exports the chunked key delete of its erasure runner, so one checkpoint covers a transcript  | [records](records.md#constraints) |
 | a tool's image room      | it never fills on a thread of this harness, because the host picks each request's images        | [records](records.md#constraints) |
+| a forget's cleanup       | it invalidates every live transcript, because a tool can copy a record's text to any thread     | [records](records.md#constraints) |
+| a reply in the API       | it gains `isKept`, so the client marks no reply voided that the turn went on from               | [steps](steps.md#constraints)     |
+| the log view             | it hides the 5 transcript kinds behind one switch, because each copies text another row shows   | [records](records.md#constraints) |
+| the import zones         | one more zone keeps the provider package inside `guests/loop`                                   | [the guest](guest.md#constraints) |
 
 The harness adds no table, no column and no migration, and it changes nothing in the model gateway
 or in how nixie counts spend.
@@ -114,6 +119,24 @@ or in how nixie counts spend.
   as outcome unknown.
 - **Both plan logins reach their provider through the provider package.** The guest holds a
   stand-in, and the real login stays with the credential broker or the model gateway.
+- **The provider package is `@earendil-works/pi-ai`, pinned at 1.8.0, and only `guests/loop` imports
+  it.** An import zone holds that rule. [The guest](guest.md#constraints) lists what the package
+  costs.
+- **The names stay.** They are `loop`, the 5 `model.` record kinds, `guests/loop`,
+  `@heynixie/wire/loop` and the `plan_login` key.
+- **The swap removes the `harness` key from a profile.** A config that still holds the key then
+  fails to load with an error that says to delete it, because one harness needs no name.
+- **The client's rebuild notice shows after a forget and after a failed compaction only.** A new
+  transcript for any other reason tells the client nothing. [Records](records.md#constraints) holds
+  the rule.
+- **The log view hides the 5 transcript kinds behind one switch.** The API returns them as before.
+- **A reply in the published contract gains `isKept`.** The swap removes that field and the client's
+  "not sent" marking together, because no harness then throws a reply away.
+- **Deferred tools stay, and the model loads one with a search.** The tool list at the front of a
+  request never changes inside a transcript, so a load keeps the prompt cache.
+  [The guest](guest.md#constraints) holds the rules.
+- **Any forget invalidates every live transcript.** nixie builds no record of which thread read
+  which record. [GEO-2988](https://linear.app/zgeoff/issue/GEO-2988)
 
 ## Out of scope
 
@@ -130,13 +153,7 @@ or in how nixie counts spend.
 
 ## Open questions
 
-- **For the owner: what are the public names?** They are the harness ID, the 5 new record kinds, the
-  2 packages and the `plan_login` config key. Until then the code uses `loop`, the kinds in
-  [records](records.md#contracts), `guests/loop` and `@heynixie/wire/loop`. The lean is to keep
-  `loop` and the `model.` prefix, because a profile then reads `harness: loop` and every transcript
-  record sorts beside the other model records. [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
-- **For the owner: 6 more questions sit in the parts.** [Records](records.md#open-questions) holds
-  whether the client keeps its rebuild notice and whether the new kinds show in the log view.
-  [Steps](steps.md#open-questions) holds the questions on `isKept` in the published contract and on
-  deferred tools. [The guest](guest.md#open-questions) holds the ones on an import zone for the
-  provider package and on approving the package as a dependency. Each has a lean.
+- **For a measurement: 3 questions sit in the parts.** [Records](records.md#open-questions) holds
+  the one on a signed text block and the cache after an opening.
+  [The guest](guest.md#open-questions) holds the ones on a real sandbox and on what a tool load
+  costs the prompt cache. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)

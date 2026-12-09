@@ -1,11 +1,11 @@
 # Steps of the loop harness
 
-- **Status:** draft
+- **Status:** agreed
 - **Work item:** [the design of the thin-loop harness](https://linear.app/zgeoff/issue/GEO-2978)
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
 This part is for the builder of a task step and its recovery, parts 2 and 4 of the
-[build order](README.md#readiness), and for the owner, who settles its 2 open questions.
+[build order](README.md#readiness).
 
 A task step on this harness sends at most one turn request that a model answers, and runs the tool
 calls of that answer. Before it, the step sends at most one compaction request. The step stores each
@@ -100,6 +100,9 @@ Records inside a step:
 - The transaction that stores a `model.message` with text writes its `model.reply` too, with
   `isKept: true` in its payload, to mark that the reply stands whatever becomes of its step. A
   compaction's message is the one exception: it writes no reply.
+- A reply in the published contract gains the optional `isKept: true`, which the API sets from that
+  payload, in step lists whole or paged. The client marks no reply with `isKept` as voided, whatever
+  became of its step.
 - A message whose `stop` is `output_cap` or `refusal` holds no call, because the adapter drops a
   call from such an answer. The message ends the turn as an `end` message does, and its reply shows
   what the model wrote.
@@ -312,6 +315,8 @@ Compaction and overflow:
   with each result of its newest assistant message cut to 2,000 characters.
 - A second overflow in one step, the compaction's own included, throws a step error with the reason
   `overflow_after_compaction`, which waits for you.
+- A compaction request that fails writes `model.compaction_failed`, as a failed compaction does
+  today, and the client's notice reads that record.
 
 ## Designer's calls and assumptions
 
@@ -385,16 +390,5 @@ Compaction and overflow:
   end of each task step, and a turn here spans steps. A call stays on an older harness until a
   design moves those 3 to the end of the turn, in
   [Linear](https://linear.app/zgeoff/issue/GEO-2986), and the swap waits for it.
-
-## Open questions
-
-- **For the owner: does the published contract gain `isKept`?** The client marks a reply in a failed
-  step as voided, and on this harness the next step goes on from that reply. The other option is a
-  server that leaves such a reply out of its failed step, with no contract change. The lean is the
-  field. Until then the reply's payload holds `isKept`, the API and the client ignore it, and such a
-  reply shows as voided, which no release build may ship.
-  [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
-- **For the owner: how do deferred tools reach this harness?** The older harnesses let the model
-  load a group of tools with a search. The lean is to send every tool of the task run's tool list in
-  each request, and to design a search when a measurement shows the list costs too much. Until then
-  the harness sends every tool. [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
+- The swap, which removes `isKept` from the contract and the client's "not sent" marking with it.
+  From then on no harness throws a reply away.
