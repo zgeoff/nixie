@@ -27,10 +27,11 @@ fails while 2 tasks are named "Fresh reader".
 
 1. Sign the browser in, and script the model's 7 replies:
    - the conversation's turn starts the task with no persona, no memory and the skill `tide-tables`;
-   - the conversation's turn then replies with `--text`;
-   - the task's first turn reads `tide-tables`, then `bird-log`;
-   - the task's first turn reports the text its read of `tide-tables` returned;
-   - the task's first turn then replies to its brief with the JSON's `reply`;
+   - the conversation's turn replies with `--text`;
+   - the task's turn reads `tide-tables`;
+   - the task's turn reads `bird-log`;
+   - the task's turn reports the text its read of `tide-tables` returned;
+   - the task's turn ends with the JSON's `reply`;
    - the conversation's turn that the report wakes replies with `skillReport.answer`.
 
    ```bash
@@ -49,8 +50,9 @@ fails while 2 tasks are named "Fresh reader".
    bun verify conversation turn --message 'Ask a fresh reader to read the tide skill.' --reply 'I started a fresh reader.'
    ```
 
-3. Check that the task closed. A started task is disposable, so its report ends its task run and
-   closes it. The command waits up to 10 s, because the task can still be in its turn.
+3. Check that the task closed. A started task is disposable, so it closes when the turn that sent
+   its report ends, after that turn's reply. The command waits up to 10 s, because the task can
+   still be in its turn.
 
    ```bash
    bun verify task --name 'Fresh reader' --state closed --record task.closed --wait-ms 10000
