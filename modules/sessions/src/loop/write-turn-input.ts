@@ -1,0 +1,70 @@
+import type { LogRecord } from '@heynixie/log/records';
+import { modelInputAddedCodec, modelRequestStartedCodec, serializeInput } from '@heynixie/models';
+import { collectNamedInbox } from './build-loop-result';
+import { collectTranscript } from './collect-transcript';
+import { collectTurnRecords } from './collect-turn-records';
+import { hashText } from './hash-text';
+import { pickOpeningReason } from './pick-opening-reason';
+import { readLoopTurnInput } from './read-loop-turn-input';
+import type { LoopStep } from './types';
+import { writeOpening } from './write-opening';
+import { writeStepRecords } from './write-step-records';
+
+// Writes an opening record when the thread needs one, then the unread inbox as one input record.
+// A turn with no inbox input yet, such as a started task's first, gets the preamble alone.
+export async function writeTurnInput(loop: LoopStep): Promise<void> {
+  const run = loop.step.run;
+
+  const tools = await run.endpoint.readTools(loop.token);
+  const probe = await readLoopTurnInput(loop.step, [], null);
+
+  const turn = collectTurnRecords(loop.records);
+
+  const reason = pickOpeningReason(loop.records, {
+    isTurnStart: !turn.some((record) => record.kind === modelRequestStartedCodec.kind),
+    systemHash: hashText(probe.system),
+    toolsHash: hashText(serializeInput(tools)),
+    model: run.model.model,
+    profile: run.model.profile,
+  });
+
+  if (reason !== null) {
+    await writeOpening(loop, reason, tools);
+  }
+
+  const turnInputs = collectTranscript(loop.records).filter(
+    (record) => isInboxInput(record) && turn.some((entry) => entry.sequence === record.sequence),
+  );
+
+  const named = collectNamedInbox(turnInputs);
+  const unread = loop.step.input.inbox.filter((record) => !named.has(record.sequence));
+
+  if (unread.length === 0 && turnInputs.length > 0) {
+    return;
+  }
+
+  const rendered = await readLoopTurnInput(loop.step, unread, null);
+
+  const payload = modelInputAddedCodec.parse({
+    ...run.model,
+    source: 'inbox',
+    read: rendered.read,
+    marks: rendered.marks,
+  });
+
+  await writeStepRecords(loop, [
+    {
+      kind: modelInputAddedCodec.kind,
+      definitions: run.context.definitions(),
+      payload: modelInputAddedCodec.encode(payload),
+      erasable: { messages: rendered.messages },
+    },
+  ]);
+}
+
+function isInboxInput(record: LogRecord): boolean {
+  return (
+    record.kind === modelInputAddedCodec.kind &&
+    modelInputAddedCodec.decode(record.payload).source === 'inbox'
+  );
+}

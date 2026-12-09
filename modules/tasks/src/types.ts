@@ -14,6 +14,7 @@ import type { ResumeState, TaskState } from '@heynixie/task-control';
 import type { HarnessCapability } from '@heynixie/wire/guest';
 import type { Expression, Kysely, RawBuilder, Transaction } from 'kysely';
 import type { z } from 'zod';
+import type { FaultPointID } from './lease/fault-point-id';
 import type { ReportShape } from './report/types';
 import type { ProbeAuthorityMoved, RunLimits, RunSettings, TaskRun } from './run/types';
 import type { RunnerAction, TaskRunnerRegistry } from './runner/types';
@@ -412,56 +413,7 @@ export interface SandboxCleanup {
   readonly removeStaleSandboxes: () => Promise<void>;
 }
 
-export type FaultPointID =
-  | 'claim.before'
-  | 'claim.after'
-  | 'trigger.batch.before'
-  | 'trigger.batch.after'
-  | 'renew.before'
-  | 'renew.after'
-  | 'step.commit.before'
-  | 'step.commit.after'
-  | 'queue.commit.before'
-  | 'queue.commit.after'
-  | 'attempt.record.after'
-  | 'attempt.admit.before'
-  | 'attempt.result.before'
-  | 'attempt.result.after'
-  | 'timer.fire.before'
-  | 'control.commit.before'
-  | 'proposal.commit.after'
-  | 'consume.commit.before'
-  | 'policy.recheck.after'
-  | 'defer.commit.after'
-  | 'lapse.commit.before'
-  | 'inbox.write.after'
-  | 'task_list.read.after'
-  | 'turn.reply.after'
-  | 'time.now.running'
-  | 'restart_sweep.step.1'
-  | 'restart_sweep.step.2'
-  | 'restart_sweep.step.3'
-  | 'restart_sweep.step.4'
-  | 'restart_sweep.step.5'
-  | 'recovery.pause.committed'
-  | 'recovery.pause.marker_cleared'
-  | 'sigterm.grace'
-  | 'memory.recall.ranked'
-  | 'memory.recall.checked'
-  | 'memory.lapse.read'
-  | 'memory.approval.opened'
-  | 'memory.purge.keys_created'
-  | 'memory.purge.closed'
-  | 'memory.purge.keys_removed'
-  | 'erasure.begun'
-  | 'erasure.sandboxes_destroyed'
-  | 'erasure.revoked'
-  | 'erasure.keys_removed'
-  | 'erasure.cleaned'
-  | 'erasure.turn_inputs_removed'
-  | 'backup.set.copied'
-  | 'session.checked'
-  | 'rule_change.started';
+export type { FaultPointID } from './lease/fault-point-id';
 
 export interface FaultPointContext {
   readonly kind:

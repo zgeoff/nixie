@@ -347,9 +347,9 @@ async function runGuardedStep(
   const taskRun = input.run;
 
   // The rerun of a step that asked for its report runs no model turn, and it voids the replies the
-  // attempt that died left.
+  // attempt that died left, unless the loop harness, which keeps each reply, wrote them.
   if (taskRun.reportID !== null) {
-    await voidLostReplies({ context }, input);
+    await (runner.options.loop === undefined ? voidLostReplies({ context }, input) : undefined);
 
     return {
       next: 'wait',
