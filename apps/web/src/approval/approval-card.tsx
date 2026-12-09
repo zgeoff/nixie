@@ -20,6 +20,7 @@ import { ApprovalPackage } from './approval-package';
 import { ApprovalRuleEditor } from './approval-rule-editor';
 import { ApprovalRuleNotice } from './approval-rule-notice';
 import { ApprovalScreen } from './approval-screen';
+import { ApprovalTaskRulesNotice } from './approval-task-rules-notice';
 import { buildApprovalChanges } from './build-approval-changes';
 import type { DeferSettings } from './build-defer-times';
 import { formatApprovalCause } from './format-approval-cause';
@@ -119,6 +120,12 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
     isChanged && shown.body !== null && body !== null ? buildApprovalChanges(shown.body, body) : [];
 
   const state = formatApprovalState(item);
+
+  const isTaskRulesApproved =
+    proposal.cause === 'task_rules' &&
+    (proposal.state === 'approved' ||
+      (outcome?.status === 'answered' && outcome.result.state === 'approved'));
+
   const isLifting = proposal.riskClass === 'lifting';
   const memory = body?.memory;
   const proposedRule = proposal.cause === 'proposed_rule' ? body?.rule : undefined;
@@ -292,6 +299,7 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
         />
       ) : null}
       {ruleID === null ? null : <ApprovalRuleNotice ruleID={ruleID} />}
+      {isTaskRulesApproved ? <ApprovalTaskRulesNotice proposalID={proposal.proposalID} /> : null}
     </section>
   );
 }

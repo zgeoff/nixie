@@ -29,6 +29,9 @@ export function DefinitionRow(props: DefinitionRowProps): ReactNode {
         {definition.next === null ? '' : ` · next: ${definition.next}`}
         {definition.enabled ? '' : ' · off'}
       </p>
+      {definition.isUnreadable || definition.tools.length === 0 ? null : (
+        <p className={quiet}>Tools: {definition.tools.join(', ')}</p>
+      )}
       <p className={quiet}>
         {origin} · created by the {createdBy}
       </p>

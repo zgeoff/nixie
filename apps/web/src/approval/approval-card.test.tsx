@@ -542,3 +542,58 @@ test('it sends no answer and offers a setup when the passkey tapped on a fresh-t
     answers: [],
   });
 });
+
+test('it undoes an approved job rules card and names each rule that changed since', async () => {
+  const ctx = setupTest();
+  const undoes: unknown[] = [];
+
+  server.use(
+    http.post('*/rpc/rules/undoTaskRules', async (info) => {
+      const raw: unknown = await info.request.clone().json();
+
+      undoes.push(raw);
+
+      return HttpResponse.json({
+        json: { undone: ['task-k3p9m2x7qa'], left: [{ ruleID: 'deletes', reason: 'edited' }] },
+      });
+    }),
+  );
+
+  ctx.show({
+    proposal: {
+      proposalID: 'proposal-7',
+      shortID: 'p7m2x9k3qa',
+      kind: 'internal_change',
+      riskClass: 'always_ask',
+      actionHash: 'sha256:action',
+      ruleHash: 'sha256:rule',
+      cause: 'task_rules',
+      state: 'approved',
+      createdAt: new Date('2026-11-28T00:00:00Z'),
+      lapsesAt: new Date('2026-12-12T00:00:00Z'),
+      deadlineAt: null,
+      deferGeneration: 0,
+      deferUntil: null,
+      thread: 'conversation',
+      taskID: null,
+      sequence: 1,
+    },
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+  const status = await screen.findByText(/^Undone/u);
+
+  expect({ status: status.textContent, undoes }).toStrictEqual({
+    status: 'Undone, except the rules changed since: deletes. Those stay as they are.',
+    undoes: [{ json: { proposalID: 'proposal-7', clientActionID: expect.any(String) } }],
+  });
+});
+
+test('it offers no job rules Undo on a card of another cause', () => {
+  const ctx = setupTest();
+
+  ctx.show({});
+
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
