@@ -15,7 +15,7 @@ const fileSendInput = z.strictObject({
     .max(100)
     .describe(
       "A file's ID from a code.run, computer.export_file or mail.save_attachment result " +
-        "in this conversation, or an image's ID from image.list or image.draw, such as k3v9q2m7xa.",
+        "in this conversation, or an image's ID from image.list, image.draw or image.import, such as k3v9q2m7xa.",
     ),
   caption: z
     .string()

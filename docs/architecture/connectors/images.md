@@ -47,8 +47,9 @@ its size, `isShown` and `roomLeft`. `isShown` is true when the picture came back
 it does not mean the user saw it. `roomLeft` is how many more images at the largest size the
 session's caps still take. The picture itself comes beside the result, as with
 [web fetch images](./web-fetch-images.md), and counts against the same session caps. `isShown` is
-false on `image.read` and `image.import` when the caps leave no room. The user sees a picture only
-when the model sends it with [`file.send`](./code-tool.md#sending-a-file).
+false on `image.read` and `image.import` when the caps leave no room. In the chat, the user sees a
+picture only when the model sends it with [`file.send`](./code-tool.md#sending-a-file). The user can
+also open a stored picture on the [images page](../channels/client.md#the-images-page).
 
 ## Refusals
 

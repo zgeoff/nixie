@@ -129,11 +129,12 @@ the `codeRun` size row after a memory kill, because the program chose how much m
 
 ## Sending a file
 
-`file.send` shows the user a file that a code run on the same thread wrote, or a stored
-[image](./images.md), under nixie's reply. It takes a `file` ID from a `code.run` result's `files`
-or an image's short ID, and an optional plain-text `caption` of 1 to 1,000 characters, and sends one
-file per call. The result holds the file's `file`, `name`, `bytes` and `mediaType`, and every field
-is outside content, because the program chose the name and the type of a code-run file.
+`file.send` shows the user a file of the same thread, or a stored [image](./images.md), under
+nixie's reply. A file of the thread is one that a code run wrote, that `computer.export_file`
+exported or that `mail.save_attachment` saved. It takes a `file` ID from one of those results or an
+image's short ID, and an optional plain-text `caption` of 1 to 1,000 characters, and sends one file
+per call. The result holds the file's `file`, `name`, `bytes` and `mediaType`, and every field is
+outside content, because the program chose the name and the type of a code-run file.
 
 - The tool declares the `note` effect, no destination and no amount, with `caption` as its content.
   The file goes only to the user inside nixie, so the starter rule `allow-notes` allows it, and the
