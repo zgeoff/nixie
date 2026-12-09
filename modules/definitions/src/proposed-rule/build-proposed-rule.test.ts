@@ -44,7 +44,7 @@ test('it builds the narrowest rule of 3 identical calls', () => {
     outcome: 'allow',
     tools: ['mail.send'],
     contexts: ['task'],
-    definitions: ['weekly-report'],
+    tasks: ['weekly-report'],
     checks: [
       { arg: 'account', op: 'eq', value: 'work' },
       { arg: 'to.address', op: 'eq', value: 'sam@example.org' },
@@ -76,7 +76,7 @@ test('it names a definition only when every call came from the same one', () => 
   const ctx = setupTest();
   const rule = buildProposedRule([ctx.call(), ctx.call({ definitionID: 'other-report' })]);
 
-  expect(rule?.definitions).toBeUndefined();
+  expect(rule?.tasks).toBeUndefined();
 });
 
 test('it names the union of the sources, and none when a call had none', () => {

@@ -2,6 +2,7 @@ import type { ParseResult } from '@marcbachmann/cel-js';
 import { buildConditionView } from './build-condition-view';
 import { maxConditionChars, maxConditionDepth, maxConditionNodes } from './constants';
 import { getConditionDepth } from './get-condition-depth';
+import { hasRetiredVariable } from './has-retired-variable';
 import { makeConditionEnvironment } from './make-condition-environment';
 import { normalizeConditionLiterals } from './normalize-condition-literals';
 import { pickRefusedConstruct } from './pick-refused-construct';
@@ -46,6 +47,7 @@ const environment = makeConditionEnvironment();
 // Each macro adds one wrapper node, and the node limit bounds the macros, so the node limit again is
 // room enough. The wrapper adds at most one level, and the room in depth covers it.
 const runEnvironment = makeConditionEnvironment(maxConditionNodes);
+const retiredTaskVariable = 'definition';
 
 // The steps run in this order and stop at the first fault.
 function compile(text: string, hasNote: boolean): CompiledCondition {
@@ -65,6 +67,12 @@ function compile(text: string, hasNote: boolean): CompiledCondition {
     const fault = isLimitError(error) ? 'condition_too_large' : 'condition_syntax';
 
     return refuse(fault, describeError(error));
+  }
+
+  // A condition that reads the old name of `task` would fail the type check with no word on the
+  // rename, so it is refused first with the new name.
+  if (hasRetiredVariable(parsed.ast, retiredTaskVariable)) {
+    return refuse('condition_retired_name', 'the condition variable definition is now task');
   }
 
   normalizeConditionLiterals(parsed.ast);

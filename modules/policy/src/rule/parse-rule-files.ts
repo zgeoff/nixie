@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { checkCondition } from '../condition/check-condition';
 import type { ConditionSource } from '../condition/types';
 import type { RuleForm } from '../types';
-import { ruleFieldNames } from './rules-file-body-schema';
+import { ruleFieldNames } from './rule-field-names';
 import { rulesFileSchema } from './rules-file-schema';
 import { toRuleForm } from './to-rule-form';
 
@@ -85,6 +85,14 @@ function parseRuleFile(path: string, text: string): ParsedRuleFiles {
     return { status: 'parsed', rules: [], warnings: [] };
   }
 
+  // A retired name would otherwise count as an unknown field, which skips an allow rule and drops
+  // the field from an ask or deny rule, so a rule limited to one task would match every call.
+  const retired = collectRetiredNameProblems(path, yaml);
+
+  if (retired.length > 0) {
+    return { status: 'refused', problems: retired };
+  }
+
   const stripped = stripUnknownFields(path, yaml);
   const result = rulesFileSchema.safeParse(stripped.yaml);
 
@@ -118,6 +126,59 @@ function parseYAML(text: string): unknown {
   } catch (error) {
     return error instanceof Error ? error : new Error(String(error));
   }
+}
+
+// Each retired name in a rule or in one of its except blocks, with the rename that replaces it. A
+// condition that reads a retired variable is refused by the condition check.
+function collectRetiredNameProblems(path: string, yaml: unknown): RuleFileProblem[] {
+  if (!isRecord(yaml)) {
+    return [];
+  }
+
+  return Object.entries(yaml).flatMap(([ruleID, body]) => {
+    const blocks: unknown[] = isRecord(body) && Array.isArray(body['except']) ? body['except'] : [];
+
+    const places = [
+      { at: ruleID, fields: body },
+      ...blocks.map((block, index) => ({ at: `${ruleID}.except.${String(index)}`, fields: block })),
+    ];
+
+    return places.flatMap((place) => collectRetiredFieldProblems(path, place.at, place.fields));
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const retiredFields: ReadonlyMap<string, string> = new Map([
+  ['definitions', 'rename definitions to tasks'],
+  ['jobs', 'rename jobs to tasks'],
+]);
+
+const retiredContext = 'job';
+
+function collectRetiredFieldProblems(path: string, at: string, fields: unknown): RuleFileProblem[] {
+  if (!isRecord(fields)) {
+    return [];
+  }
+
+  const renamed = [...retiredFields]
+    .filter(([field]) => field in fields)
+    .map(([field, rename]) => ({ path, reason: `${at}.${field}: rule_name_retired: ${rename}` }));
+
+  const contexts = fields['contexts'];
+  const hasRetiredContext = Array.isArray(contexts) && contexts.includes(retiredContext);
+
+  return hasRetiredContext
+    ? [
+        ...renamed,
+        {
+          path,
+          reason: `${at}.contexts: rule_name_retired: rename the context ${retiredContext} to task`,
+        },
+      ]
+    : renamed;
 }
 
 // A field nested inside a checks entry is not stripped, so the schema still refuses it. A skipped
@@ -164,10 +225,6 @@ function stripUnknownFields(
   }
 
   return { yaml: kept, warnings, skippedIDs };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function formatIssue(issue: z.core.$ZodIssue): string {

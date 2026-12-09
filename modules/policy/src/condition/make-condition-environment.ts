@@ -25,7 +25,8 @@ class ListReceiverError extends Error {
 
 // The environment registers no async function. Every name a condition reads is declared here, and
 // an undeclared one fails the type check. The room in nodes and depth is for the receiver wrappers.
-export function makeConditionEnvironment(wrapperRoom = 0): Environment {
+// A test reads a condition of the release before under that release's name for the task variable.
+export function makeConditionEnvironment(wrapperRoom = 0, taskVariable = 'task'): Environment {
   const environment = new Environment({
     unlistedVariablesAreDyn: false,
     limits: {
@@ -38,7 +39,7 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
     .registerVariable('tool', 'string')
     .registerVariable('effects', 'list<string>')
     .registerVariable('context', 'string')
-    .registerVariable('definition', 'string')
+    .registerVariable(taskVariable, 'string')
     .registerVariable('args', 'map<string, dyn>')
     .registerVariable('destinations', 'list<string>')
     .registerVariable('sources', 'list<string>')

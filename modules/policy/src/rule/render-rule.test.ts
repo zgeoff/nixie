@@ -90,7 +90,7 @@ test.each<[string, Rule, string]>([
       outcome: 'ask',
       effects: ['send'],
       contexts: ['task'],
-      definitions: ['inbox-triage', 'evening'],
+      tasks: ['inbox-triage', 'evening'],
     },
     '**Ask** before a call when it has the effect `send`, it runs in a task and it runs as a task of the definition `inbox-triage` or `evening`.',
   ],
@@ -195,6 +195,43 @@ test('it renders every rule of the starter template as one sentence', async () =
       '**Ask** before starting a task in sandbox when `memory` is `read` and `persona` is `none`.',
     ],
   ]);
+});
+
+test.each<[string, Rule, string]>([
+  [
+    'an ask rule with one block',
+    {
+      id: 'ask-permanent-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'], tools: ['files.delete'] }],
+    },
+    '**Ask** before a call when it has the effect `delete`, except when the tool is `files.delete` and it runs as a task of the definition `tidy-downloads`.',
+  ],
+  [
+    'an ask rule with two blocks, each in the words of an allow',
+    {
+      id: 'ask-sends',
+      outcome: 'ask',
+      effects: ['send'],
+      except: [{ effects: ['send'] }, { destinations: ['sam@example.org'] }],
+      cel: 'size(args.to) > 1',
+      note: 'Group sends.',
+    },
+    '**Ask** before a call when it has the effect `send`, when its condition holds, except when every effect it has is `send` or every destination matches `sam@example.org`.',
+  ],
+  [
+    'an allow rule with a block in the words of an ask',
+    {
+      id: 'allow-reads',
+      outcome: 'allow',
+      effects: ['read', 'fetch'],
+      except: [{ effects: ['fetch'] }],
+    },
+    '**Allow** a call when every effect it has is `read` or `fetch`, except when it has the effect `fetch`.',
+  ],
+])('it renders %s with its blocks at the end', (_title, rule, sentence) => {
+  expect(renderRule(rule)).toBe(sentence);
 });
 
 test('it shows each vault group by its name and keeps the short ID of a group whose name is gone', () => {

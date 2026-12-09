@@ -24,7 +24,7 @@ export interface RuleDraft {
   readonly tools: string;
   readonly effects: string;
   readonly contexts: readonly string[];
-  readonly definitions: string;
+  readonly tasks: string;
   readonly destinations: string;
   readonly sources: readonly string[];
   readonly checks: readonly CheckDraft[];
@@ -65,7 +65,7 @@ const knownKeys = new Set([
   'tools',
   'effects',
   'contexts',
-  'definitions',
+  'tasks',
   'destinations',
   'sources',
   'checks',
@@ -76,7 +76,7 @@ export function buildEmptyRuleDraft(): RuleDraft {
     tools: '',
     effects: '',
     contexts: [],
-    definitions: '',
+    tasks: '',
     destinations: '',
     sources: [],
     checks: [],
@@ -93,7 +93,7 @@ export function toRuleDraft(rule: Readonly<Record<string, unknown>>): RuleDraft 
     tools: collectList(rule['tools']).join('\n'),
     effects: collectList(rule['effects']).join('\n'),
     contexts: collectList(rule['contexts']),
-    definitions: collectList(rule['definitions']).join('\n'),
+    tasks: collectList(rule['tasks']).join('\n'),
     destinations: collectList(rule['destinations']).join('\n'),
     sources: collectList(rule['sources']),
     checks: checks.map((check) => ({
@@ -150,7 +150,7 @@ export function toRuleForm(draft: RuleDraft): Record<string, unknown> {
     tools: toLines(draft.tools),
     effects: toLines(draft.effects),
     contexts: [...draft.contexts],
-    definitions: toLines(draft.definitions),
+    tasks: toLines(draft.tasks),
     destinations: toLines(draft.destinations),
     sources: [...draft.sources],
   };

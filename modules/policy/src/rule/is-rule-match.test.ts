@@ -418,17 +418,16 @@ test.each([
   },
 );
 
-test.each([
-  [
-    'definitions and task',
-    'ask-triage-sends:\n  outcome: ask\n  contexts: [task]\n  definitions: [inbox-triage]\n',
-  ],
-  [
-    'the old names jobs and job',
-    'ask-triage-sends:\n  outcome: ask\n  contexts: [job]\n  jobs: [inbox-triage]\n',
-  ],
-])('it matches only a task run of the listed definition for a rule with %s', (_label, text) => {
-  const parsed = parseRuleFiles(new Map([['rules/mail.yaml', text]]));
+test('it matches only a task run of the listed definition for a rule with tasks', () => {
+  const parsed = parseRuleFiles(
+    new Map([
+      [
+        'rules/mail.yaml',
+        'ask-triage-sends:\n  outcome: ask\n  contexts: [task]\n  tasks: [inbox-triage]\n',
+      ],
+    ]),
+  );
+
   const rule = parsed.status === 'parsed' ? parsed.rules[0]?.rule : undefined;
 
   invariant(rule !== undefined, 'the rule file parses');
@@ -452,11 +451,11 @@ test.each([
   ]).toStrictEqual([true, false, false]);
 });
 
-test.each([
-  ['the old context job', 'ask-task-sends:\n  outcome: ask\n  contexts: [job]\n'],
-  ['the context task', 'ask-task-sends:\n  outcome: ask\n  contexts: [task]\n'],
-])('it matches a chat task and a definition task run for a rule with %s', (_label, text) => {
-  const parsed = parseRuleFiles(new Map([['rules/mail.yaml', text]]));
+test('it matches a chat task and a definition task run for a rule with the context task', () => {
+  const parsed = parseRuleFiles(
+    new Map([['rules/mail.yaml', 'ask-task-sends:\n  outcome: ask\n  contexts: [task]\n']]),
+  );
+
   const rule = parsed.status === 'parsed' ? parsed.rules[0]?.rule : undefined;
 
   invariant(rule !== undefined, 'the rule file parses');
@@ -515,4 +514,135 @@ test.each([
   );
 
   expect(isMatch).toBe(row.isMatch);
+});
+
+test.each<[string, Rule, Partial<RuleCall>, boolean]>([
+  [
+    'an ask rule skips a call that its block covers whole',
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'], effects: ['delete'] }],
+    },
+    { context: 'task', task: 'tidy-downloads', effects: ['delete'] },
+    false,
+  ],
+  [
+    'an ask rule still catches a call with an effect its block lacks',
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'], effects: ['delete'] }],
+    },
+    { context: 'task', task: 'tidy-downloads', effects: ['delete', 'send'] },
+    true,
+  ],
+  [
+    'a deny rule still catches a call with a destination its block lacks',
+    {
+      id: 'deny-mail',
+      outcome: 'deny',
+      effects: ['send'],
+      except: [{ destinations: ['sam@example.org'] }],
+    },
+    { effects: ['send'], destinations: ['sam@example.org', 'kim@example.org'] },
+    true,
+  ],
+  [
+    'an ask rule still catches a call with a list element its block check misses',
+    {
+      id: 'ask-mail',
+      outcome: 'ask',
+      tools: ['mail.send'],
+      except: [{ checks: [{ arg: 'to', op: 'eq', value: 'sam@example.org' }] }],
+    },
+    { tool: 'mail.send', args: { to: ['sam@example.org', 'kim@example.org'] } },
+    true,
+  ],
+  [
+    "a block's tasks misses a call outside a task run",
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'] }],
+    },
+    { context: 'conversation', task: null, effects: ['delete'] },
+    true,
+  ],
+  [
+    'an allow rule stops covering a call that its block catches in part',
+    {
+      id: 'allow-reads-and-sends',
+      outcome: 'allow',
+      effects: ['read', 'send'],
+      except: [{ effects: ['send'] }],
+    },
+    { effects: ['read', 'send'] },
+    false,
+  ],
+  [
+    'an allow rule covers a call that its block leaves',
+    {
+      id: 'allow-reads-and-sends',
+      outcome: 'allow',
+      effects: ['read', 'send'],
+      except: [{ effects: ['send'] }],
+    },
+    { effects: ['read'] },
+    true,
+  ],
+  [
+    'a rule skips a call that any one of its blocks matches',
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tools: ['notes.delete'] }, { tools: ['files.delete'] }],
+    },
+    { tool: 'files.delete', effects: ['delete'] },
+    false,
+  ],
+])('it reads an except block so that %s', (_title, rule, overrides, isMatch) => {
+  const call: RuleCall = {
+    tool: 'files.delete',
+    effects: ['read'],
+    context: 'conversation',
+    task: null,
+    args: {},
+    destinations: [],
+    sources: [],
+    contentArgs: [],
+    at: 0,
+    ...overrides,
+  };
+
+  expect(isRuleMatch(rule, call)).toBe(isMatch);
+});
+
+test('it skips the condition of a rule whose block matches the call', () => {
+  const rule: Rule = {
+    id: 'ask-deletes',
+    outcome: 'ask',
+    effects: ['delete'],
+    except: [{ tools: ['files.delete'] }],
+    cel: 'args.path.startsWith("/")',
+    note: 'Only absolute paths.',
+  };
+
+  expect(
+    isRuleMatch(rule, {
+      tool: 'files.delete',
+      effects: ['delete'],
+      context: 'conversation',
+      task: null,
+      args: {},
+      destinations: [],
+      sources: [],
+      contentArgs: [],
+      at: 0,
+    }),
+  ).toBe(false);
 });

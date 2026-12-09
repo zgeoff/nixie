@@ -212,7 +212,7 @@ function buildBestCall(
     effects: ['memory_write'],
     context: place.context,
     contentArgs: [],
-    task: place.context === 'task' ? (rule.definitions?.[0] ?? 'definition') : null,
+    task: place.context === 'task' ? (rule.tasks?.[0] ?? 'task') : null,
     args: {
       subject: variant.subject,
       ...(kind.hasImage ? { image: { eventID: '1', number: 1 } } : {}),

@@ -225,7 +225,7 @@ test('it lists the standing allow and ask rules for the conversation and no othe
     outcome: 'ask',
     tools: ['test.send'],
     contexts: ['task'],
-    definitions: ['inbox-triage'],
+    tasks: ['inbox-triage'],
   });
 
   await ctx.start({ title: 'Mandate sends', rules: [{ outcome: 'allow', tools: ['test.send'] }] });
@@ -341,5 +341,28 @@ test('it shows a vault group of a standing rule by its name, and by its short ID
 
   expect(listed).toMatchObject({
     rules: [{ sentence: expect.stringContaining('the vault group `household` or `z9z9z9z9z9`') }],
+  });
+});
+
+test('it lists a standing rule with except blocks in one sentence', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addRule('ask-sends', {
+    outcome: 'ask',
+    tools: ['test.send'],
+    except: [{ tasks: ['inbox-triage'] }, { destinations: ['sam@example.org'] }],
+  });
+
+  const listed = await ctx.list();
+
+  expect(listed).toStrictEqual({
+    mandates: [],
+    rules: [
+      {
+        rule: 'ask-sends',
+        sentence:
+          '**Ask** before `test.send`, except when every destination matches `sam@example.org` or it runs as a task of the definition `inbox-triage`.',
+      },
+    ],
   });
 });

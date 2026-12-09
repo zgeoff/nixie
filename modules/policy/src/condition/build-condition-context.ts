@@ -43,7 +43,7 @@ export function buildConditionContext(call: RuleCall): ConditionContext {
         tool: convertText(call.tool, budget),
         effects: convertList(call.effects, budget),
         context: call.context,
-        definition: convertText(call.task ?? '', budget),
+        task: convertText(call.task ?? '', budget),
         args,
         destinations: convertList(call.destinations, budget),
         sources: convertList(call.sources, budget),

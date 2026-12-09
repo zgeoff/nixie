@@ -8,18 +8,18 @@ export interface RenamedRules {
   readonly warnings: readonly ToolRenameWarning[];
 }
 
-// Moves each rule that lists a tool by the name of an earlier release to the tool's current name,
-// with one warning for each old name of a file. The list is sorted and deduplicated again, so a
-// rule hashes as it does when its file already holds the current names.
+// Moves each rule, or except block, that lists a tool by the name of an earlier release to the
+// tool's current name, with one warning for each old name of a file. The list is sorted and
+// deduplicated again, so a rule hashes as it does when its file already holds the current names.
 export function renameRuleTools(entries: readonly RuleFileEntry[]): RenamedRules {
   const warnings: ToolRenameWarning[] = [];
 
   const seen = new Set<string>();
 
   const rules = entries.map((entry) => {
-    const listed = entry.rule.tools;
+    const lists = [entry.rule.tools, ...(entry.rule.except ?? []).map((block) => block.tools)];
 
-    for (const from of listed ?? []) {
+    for (const from of lists.flatMap((listed) => listed ?? [])) {
       const to = findRenamedToolName(from);
       const key = `${entry.path}\n${from}`;
 
@@ -31,13 +31,21 @@ export function renameRuleTools(entries: readonly RuleFileEntry[]): RenamedRules
 
     warnings.push(...collectConditionWarnings(entry));
 
-    if (listed === undefined || !listed.some((tool) => findRenamedToolName(tool) !== null)) {
+    if (
+      !lists.some((listed) => (listed ?? []).some((tool) => findRenamedToolName(tool) !== null))
+    ) {
       return entry;
     }
 
-    const tools = [...new Set(listed.map((tool) => findRenamedToolName(tool) ?? tool))].toSorted();
-
-    return { ...entry, rule: toRuleForm({ ...entry.rule, tools }) };
+    return {
+      ...entry,
+      rule: toRuleForm({
+        ...renameTools(entry.rule),
+        ...(entry.rule.except === undefined
+          ? {}
+          : { except: entry.rule.except.map((block) => renameTools(block)) }),
+      }),
+    };
   });
 
   return { rules, warnings };
@@ -60,4 +68,13 @@ function collectConditionWarnings(entry: RuleFileEntry): ToolRenameWarning[] {
       from,
       to,
     }));
+}
+
+// The fields with each tool moved to its current name. The form sorts and deduplicates the list.
+function renameTools<Fields extends { readonly tools?: readonly string[] | undefined }>(
+  fields: Fields,
+): Fields {
+  return fields.tools === undefined
+    ? fields
+    : { ...fields, tools: fields.tools.map((tool) => findRenamedToolName(tool) ?? tool) };
 }

@@ -3,6 +3,7 @@ import type { Rule, RuleCheck } from '../types';
 import { isCommandMatch } from './is-command-match';
 import { isPatternInside } from './is-pattern-inside';
 import { isPatternMatch } from './is-pattern-match';
+import { toRuleForm } from './to-rule-form';
 
 export function isRuleMatchInside(inner: Rule, outer: Rule): boolean {
   return (
@@ -11,13 +12,14 @@ export function isRuleMatchInside(inner: Rule, outer: Rule): boolean {
     isPatternListInside(inner.tools, outer.tools, isToolPatternInside) &&
     isSetInside(inner.effects, outer.effects) &&
     isSetInside(inner.contexts, outer.contexts) &&
-    isSetInside(inner.definitions, outer.definitions) &&
+    isSetInside(inner.tasks, outer.tasks) &&
     isSetInside(inner.sources, outer.sources) &&
     isSetInside(inner.vaultGroups, outer.vaultGroups) &&
     isPatternListInside(inner.destinations, outer.destinations, isPatternInside) &&
     (outer.checks ?? []).every((weak) =>
       (inner.checks ?? []).some((strong) => isCheckImplied(strong, weak)),
-    )
+    ) &&
+    isEachBlockKept(inner, outer)
   );
 }
 
@@ -106,4 +108,23 @@ const commandArg = 'command';
 // when every reading of the check would pass it too.
 function isValueMatched(pattern: string, value: string, arg: string): boolean {
   return isPatternMatch(pattern, value) && (arg !== commandArg || isCommandMatch(pattern, value));
+}
+
+// A block skips calls the rule would otherwise match, so the inner rule matches no more than the
+// outer only when it skips at least what the outer skips. Blocks compare by canonical form, so a
+// changed block counts as one removed and one added.
+function isEachBlockKept(inner: Rule, outer: Rule): boolean {
+  const kept = new Set(collectBlockForms(inner));
+
+  return collectBlockForms(outer).every((block) => kept.has(block));
+}
+
+function collectBlockForms(rule: Rule): readonly string[] {
+  const form = toRuleForm({ id: rule.id, outcome: rule.outcome, ...pickExcept(rule) });
+
+  return (form.except ?? []).map((block) => JSON.stringify(block));
+}
+
+function pickExcept(rule: Rule): Pick<Rule, 'except'> {
+  return rule.except === undefined ? {} : { except: rule.except };
 }

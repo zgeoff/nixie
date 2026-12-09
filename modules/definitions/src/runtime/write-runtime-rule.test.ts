@@ -212,7 +212,7 @@ test('it gives a rule a new revision when a runtime change brings back an earlie
   ]);
 });
 
-test('it stores a runtime rule in the new names definitions and task', async () => {
+test('it stores a runtime rule with tasks and except blocks in the order of the rule form', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 3\n');
@@ -222,7 +222,12 @@ test('it stores a runtime rule in the new names definitions and task', async () 
 
   await writeRuntimeRule(ctx.context, {
     ruleID: 'ask-triage',
-    rule: { outcome: 'ask', contexts: ['task'], definitions: ['inbox-triage'] },
+    rule: {
+      outcome: 'ask',
+      contexts: ['task'],
+      tasks: ['inbox-triage'],
+      except: [{ tools: ['mail.send'], effects: ['send'] }],
+    },
     changedBy: 'owner',
     reason: 'Ask before triage sends.',
   });
@@ -231,7 +236,7 @@ test('it stores a runtime rule in the new names definitions and task', async () 
 
   expect(versions.rows).toStrictEqual([
     {
-      rule: '{"id":"ask-triage","outcome":"ask","contexts":["task"],"definitions":["inbox-triage"]}',
+      rule: '{"id":"ask-triage","outcome":"ask","contexts":["task"],"tasks":["inbox-triage"],"except":[{"tools":["mail.send"],"effects":["send"]}]}',
     },
   ]);
 });

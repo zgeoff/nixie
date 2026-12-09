@@ -8,9 +8,12 @@ import {
   withWriteTransaction,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
+import type { JSONObject } from '@heynixie/log/records';
 import { ruleGroupNames } from '@heynixie/policy/rules';
 import {
   answerProposal,
+  buildProposeDeps,
+  proposeInTransaction,
   readOpenProposals,
   readProposal,
   runProposalLapses,
@@ -114,6 +117,47 @@ async function setupTest(apiSettings = defaultAPISettings) {
         ]),
       ),
     runLapses: () => runProposalLapses(rules.deps),
+
+    // A proposed rule whose sealed body an earlier release wrote, which the current rule writer
+    // can no longer produce.
+    proposeSealedRule: (rule: JSONObject) =>
+      withWriteTransaction(rules.log.writer, async (tx) => {
+        const actionHash = 'a'.repeat(64);
+
+        const proposed = await proposeInTransaction(buildProposeDeps(rules.context), tx, {
+          family: 'rule_change',
+          kind: 'internal_change',
+          cause: 'proposed_rule',
+          riskClass: 'always_ask',
+          actionHash,
+          ruleHash: null,
+          thread: null,
+          taskID: null,
+          deadlineAt: null,
+          sameThing: null,
+          intervalMs: 30 * dayMs,
+        });
+
+        await writeRecordsInTransaction(tx, rules.log, [
+          {
+            kind: 'rules.rule_proposed',
+            definitions: rules.context.definitions(),
+            payload: {
+              proposalID: proposed.proposalID,
+              shortID: proposed.shortID,
+              groupHash: 'group-old',
+              ruleHash: 'b'.repeat(64),
+              actionHash,
+              riskClass: 'always_ask',
+              approvals: [],
+              editOf: null,
+            },
+            erasable: { rule },
+          },
+        ]);
+
+        return proposed.proposalID;
+      }),
   };
 }
 
@@ -785,4 +829,52 @@ test('it shows a vault group on the card of a proposed rule by its name', async 
   expect(proposed?.body?.sentence).toBe(
     '**Allow** `account.sign_in` when its content comes only from you and the entry sits in the vault group `household`.',
   );
+});
+
+test.each<[string, JSONObject]>([
+  [
+    'the retired field definitions',
+    { outcome: 'allow', tools: ['test.send'], definitions: ['inbox-triage'] },
+  ],
+  [
+    'the retired condition variable definition',
+    {
+      outcome: 'allow',
+      tools: ['test.send'],
+      cel: 'definition == "inbox-triage"',
+      note: 'Triage only.',
+    },
+  ],
+])(
+  'it shows no rule on the card of a proposed rule whose sealed body holds %s, and refuses its approval',
+  async (_title, rule) => {
+    const ctx = await setupTest();
+    const proposalID = await ctx.proposeSealedRule(rule);
+    const [proposed] = await ctx.readProposedRules();
+    const answered = await ctx.answer(proposalID, 'approve');
+
+    expect([proposed?.body, answered]).toStrictEqual([
+      null,
+      expect.objectContaining({
+        status: 'refused',
+        refusal: expect.objectContaining({ reason: 'rule_gone' }),
+      }),
+    ]);
+  },
+);
+
+test('it declines a proposed rule whose sealed body holds a retired name', async () => {
+  const ctx = await setupTest();
+
+  const proposalID = await ctx.proposeSealedRule({
+    outcome: 'allow',
+    tools: ['test.send'],
+    definitions: ['inbox-triage'],
+  });
+
+  await ctx.answer(proposalID, 'decline');
+
+  const row = await readProposal(ctx.log.writer.db, proposalID);
+
+  expect(row?.state).toBe('declined');
 });
