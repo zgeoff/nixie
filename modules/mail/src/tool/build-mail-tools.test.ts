@@ -204,6 +204,7 @@ test.each([
       definitions: ctx.context.definitions,
       queue: {
         enqueue: () => Promise.reject(new Error('the mail tools run direct')),
+        readRepeat: () => Promise.resolve(null),
         readOpenRepeat: () => Promise.resolve(null),
         readOpenAsk: () => Promise.resolve(null),
         waitForOutcome: () => Promise.resolve(null),

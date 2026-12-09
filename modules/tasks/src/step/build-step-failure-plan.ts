@@ -41,6 +41,7 @@ export function buildStepFailurePlan(
     {
       isConversation: facts.isConversation,
       isWaitingForOwner: stepFailure?.isWaitingForOwner === true,
+      isFinal: stepFailure?.isFinal === true,
       hasWakeSinceStart: facts.hasWakeSinceStart,
     },
     errors,
@@ -85,6 +86,8 @@ interface RetryFacts {
 
   readonly isWaitingForOwner: boolean;
 
+  readonly isFinal: boolean;
+
   readonly hasWakeSinceStart: boolean;
 }
 
@@ -111,7 +114,7 @@ function planRetry(
   }
 
   return {
-    nextState: errors >= options.maxStepErrors ? 'failed' : 'ready',
+    nextState: facts.isFinal || errors >= options.maxStepErrors ? 'failed' : 'ready',
     delayMs: options.retryDelayMs,
   };
 }

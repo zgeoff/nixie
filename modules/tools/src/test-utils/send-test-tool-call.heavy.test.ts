@@ -39,6 +39,7 @@ test('it calls a tool on the run endpoint with the run token and returns its res
 
     queue: {
       enqueue: mock(),
+      readRepeat: mock(),
       readOpenRepeat: mock(),
       readOpenAsk: mock(),
       waitForOutcome: mock(),
@@ -86,6 +87,7 @@ test('it rejects a call that carries a token the endpoint does not know', async 
 
     queue: {
       enqueue: mock(),
+      readRepeat: mock(),
       readOpenRepeat: mock(),
       readOpenAsk: mock(),
       waitForOutcome: mock(),

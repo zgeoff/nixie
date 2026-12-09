@@ -87,6 +87,7 @@ async function setupTest() {
           definitions: api.context.definitions,
           queue: {
             enqueue: () => Promise.reject(new Error('a direct call queues nothing')),
+            readRepeat: () => Promise.resolve(null),
             readOpenRepeat: () => Promise.resolve(null),
             readOpenAsk: () => Promise.resolve(null),
             waitForOutcome: () => Promise.resolve(null),

@@ -5,7 +5,7 @@ import { readActionProposals } from '@heynixie/policy/action';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildStepRunID, writeStepCommit } from '@heynixie/tasks/runner';
 import type { StartedClaim, StepInput } from '@heynixie/tasks/task';
-import { writeTaskControl } from '@heynixie/tasks/task';
+import { claimTask, writeTaskControl } from '@heynixie/tasks/task';
 import { seedDefinitionTask, seedOpenDefinitionRun } from '@heynixie/tasks/test-utils';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
@@ -740,3 +740,180 @@ test('it answers a retried tool call that the owner declined in this run with th
 
   expect(records.filter((entry) => entry.record.kind === 'policy.action_proposed')).toHaveLength(1);
 });
+
+test('it keeps one action for a call that a turn makes again 2 steps after the step that queued it', async () => {
+  const ctx = await setupTest();
+  const first = await createTestStep(ctx.context);
+
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
+  const queuedIDs: string[] = [];
+
+  const firstInput: StepInput = {
+    run: null,
+    taskID: first.lease.workID,
+    stepKey: first.stepKey,
+    lease: first.lease,
+    inbox: [],
+    wake: first.wake,
+    sessionBoundary: null,
+    signal: new AbortController().signal,
+    interrupt: new AbortController().signal,
+  };
+
+  const queueInFirst = queue.trackSteps(async () => {
+    const queued = await queue.queue.enqueue({
+      call: { callID: 'call-1', tool: 'test.send', input: { to: 'team' }, toolUseID: null },
+      run: {
+        runID: firstInput.taskID,
+        thread: firstInput.taskID,
+        logThread: firstInput.taskID,
+        tools: ['test.send'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+        stepRunID: buildStepRunID(firstInput),
+        turnStepKeys: [first.stepKey],
+      },
+      decision: { outcome: 'allow', stage: 3, rule: { id: 'test.allow-send', revision: 1 } },
+      callSequence: 1,
+      actionHash: 'hash-1',
+      deadlineAt: null,
+      effects: ['send'],
+    });
+
+    queuedIDs.push(queued.actionID);
+
+    return { next: 'continue', records: [], acknowledged: [] };
+  });
+
+  await queueInFirst(firstInput);
+  await writeStepCommit(ctx.context, first, { next: 'continue', records: [], acknowledged: [] });
+
+  const lease = await claimAction(ctx.context, { holder: 'action-runner', leaseMs: 60_000 });
+
+  invariant(lease);
+
+  await runActionAttempt(ctx.context, lease, {
+    connectors: new Map([
+      ['test.send', { run: () => Promise.resolve({ kind: 'success', result: { sent: true } }) }],
+    ]),
+    leaseMs: 60_000,
+  });
+
+  const second = await claimTask(ctx.context, { holder: 'step-runner', leaseMs: 60_000 });
+
+  invariant(second);
+
+  await writeStepCommit(ctx.context, second, { next: 'continue', records: [], acknowledged: [] });
+
+  const third = await claimTask(ctx.context, { holder: 'step-runner', leaseMs: 60_000 });
+
+  invariant(third);
+
+  const thirdInput: StepInput = {
+    run: null,
+    taskID: third.lease.workID,
+    stepKey: third.stepKey,
+    lease: third.lease,
+    inbox: [],
+    wake: third.wake,
+    sessionBoundary: null,
+    signal: new AbortController().signal,
+    interrupt: new AbortController().signal,
+  };
+
+  const queueInThird = queue.trackSteps(async () => {
+    const queued = await queue.queue.enqueue({
+      call: { callID: 'call-2', tool: 'test.send', input: { to: 'team' }, toolUseID: null },
+      run: {
+        runID: thirdInput.taskID,
+        thread: thirdInput.taskID,
+        logThread: thirdInput.taskID,
+        tools: ['test.send'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+        stepRunID: buildStepRunID(thirdInput),
+        turnStepKeys: [first.stepKey, second.stepKey, third.stepKey],
+      },
+      decision: { outcome: 'allow', stage: 3, rule: { id: 'test.allow-send', revision: 1 } },
+      callSequence: 5,
+      actionHash: 'hash-1',
+      deadlineAt: null,
+      effects: ['send'],
+    });
+
+    queuedIDs.push(queued.actionID);
+
+    return { next: 'wait', records: [], acknowledged: [] };
+  });
+
+  await queueInThird(thirdInput);
+
+  const actions = await ctx.db.selectFrom('actions').select(['action_id', 'status']).execute();
+
+  expect(actions).toStrictEqual([{ action_id: expect.any(String), status: 'done' }]);
+
+  expect(queuedIDs).toStrictEqual(
+    actions.flatMap((action) => [action.action_id, action.action_id]),
+  );
+});
+
+test('it reads the earlier action of a step the lookup names, with its status, and queues nothing', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  const seed = buildActionSeeder({ context: ctx.context });
+
+  const done = await seed.doneAction({ step, actionHash: 'hash-1' });
+
+  const earlier = await ctx.bridge.queue.readRepeat({
+    taskID: step.lease.workID,
+    actionHash: 'hash-1',
+    stepKeys: [step.stepKey],
+  });
+
+  const actions = await ctx.db.selectFrom('actions').select('action_id').execute();
+
+  expect(earlier).toStrictEqual({ actionID: done.action_id, status: 'done' });
+  expect(actions).toHaveLength(1);
+});
+
+test.each([
+  ['names no step', {}],
+  ['names only other steps', { stepKeys: ['other-task:7'] }],
+])('it reads no settled action when the lookup %s', async (_title, steps) => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  const seed = buildActionSeeder({ context: ctx.context });
+
+  await seed.failedAction({ step, actionHash: 'hash-1' });
+
+  const earlier = await ctx.bridge.queue.readRepeat({
+    taskID: step.lease.workID,
+    actionHash: 'hash-1',
+    ...steps,
+  });
+
+  expect(earlier).toBeNull();
+});
+
+test.each([
+  ['names no step', {}],
+  ['names only other steps', { stepKeys: ['other-task:7'] }],
+])(
+  'it reads a pending action of the task whatever step queued it, when the lookup %s',
+  async (_title, steps) => {
+    const ctx = await setupTest();
+    const step = await createTestStep(ctx.context);
+
+    const seed = buildActionSeeder({ context: ctx.context });
+
+    const pending = await seed.action({ step, actionHash: 'hash-1' });
+
+    const earlier = await ctx.bridge.queue.readRepeat({
+      taskID: step.lease.workID,
+      actionHash: 'hash-1',
+      ...steps,
+    });
+
+    expect(earlier).toStrictEqual({ actionID: pending.action_id, status: 'pending' });
+  },
+);

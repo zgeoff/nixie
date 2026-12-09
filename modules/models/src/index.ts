@@ -26,6 +26,7 @@ export { modelTurnEndedCodec } from './session/model-turn-ended-codec';
 export type { BuiltInput } from './transcript/build-input';
 export { buildInput } from './transcript/build-input';
 export { countInputBytes } from './transcript/count-input-bytes';
+export { isAnswerToKey } from './transcript/is-answer-to-key';
 
 export {
   imagesFieldsSchema,

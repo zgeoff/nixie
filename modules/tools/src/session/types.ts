@@ -39,6 +39,10 @@ export interface ToolRun {
 
   // the conversation session the step's turn runs on; absent for a call under the run's own token
   readonly session?: ToolSession;
+
+  // The key of each step of the turn so far, the running one included. An equal call that any of
+  // them queued gets that action back in place of a new one.
+  readonly turnStepKeys?: readonly string[];
 }
 
 // A conversation session as a tool call sees it: its random key, which a store that lasts a session

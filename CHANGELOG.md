@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.151.0](https://github.com/zgeoff/nixie/compare/v0.150.0...v0.151.0) (2026-12-09)
+
+
+### Features
+
+* **sessions:** add the loop step's pickers, guest port and turn lookup ([#1915](https://github.com/zgeoff/nixie/issues/1915)) ([c6c7513](https://github.com/zgeoff/nixie/commit/c6c751318ed626e218e1b652a9076a77bf9f4cb7))
+* **verify:** describe each feature as a map ([#1870](https://github.com/zgeoff/nixie/issues/1870)) ([484d6e0](https://github.com/zgeoff/nixie/commit/484d6e009fa47ba7c818d9f172f41c76534406bf))
+
 ## [0.150.0](https://github.com/zgeoff/nixie/compare/v0.149.0...v0.150.0) (2026-12-09)
 
 

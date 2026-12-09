@@ -6,10 +6,13 @@
 
 ## Decision
 
-Use rules to give nixie standing consent for eligible actions. nixie enforces destination
-restrictions and protects secrets. Even when an allow rule matches, you must approve some actions.
-When policy allows a purchase under a rule, nixie can attempt it without asking if the card is
-unlocked and the safety checks pass. nixie relies on any card limit you set with your bank.
+Use rules to give nixie standing consent for eligible actions. Inside your rules, nixie acts without
+asking and never tries to prove that you asked. nixie keeps your secrets from outsiders itself: it
+refuses or fails and tells you why, and never hands that work to you as an approval or a tap. Even
+when an allow rule matches, you approve 3 kinds of action: widening a rule or raising a budget,
+adding a site to a saved password, and using a locked entry. When policy allows a purchase under a
+rule, nixie can attempt it without asking if the card is unlocked and the safety checks pass. nixie
+relies on any card limit you set with your bank.
 
 Read how nixie [authorizes actions](../architecture/policy/decision-point.md) and
 [handles checkout](../architecture/policy/spending.md).

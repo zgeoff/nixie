@@ -70,6 +70,7 @@ async function setupTest(config: SetupConfig) {
 
     queue: {
       enqueue: mock(),
+      readRepeat: mock(() => Promise.resolve(null)),
       readOpenRepeat: mock(() => Promise.resolve(null)),
       readOpenAsk: mock(() => Promise.resolve(null)),
       waitForOutcome: mock(),
@@ -1072,6 +1073,7 @@ test("it leaves a later writer's socket for the same run in place when its run s
 
     queue: {
       enqueue: mock(),
+      readRepeat: mock(() => Promise.resolve(null)),
       readOpenRepeat: mock(() => Promise.resolve(null)),
       readOpenAsk: mock(() => Promise.resolve(null)),
       waitForOutcome: mock(),
@@ -1147,6 +1149,7 @@ test('it gives a sandbox the socket of a run that another endpoint of the same w
 
     queue: {
       enqueue: mock(),
+      readRepeat: mock(() => Promise.resolve(null)),
       readOpenRepeat: mock(() => Promise.resolve(null)),
       readOpenAsk: mock(() => Promise.resolve(null)),
       waitForOutcome: mock(),

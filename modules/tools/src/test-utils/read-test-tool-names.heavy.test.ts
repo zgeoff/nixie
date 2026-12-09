@@ -37,6 +37,7 @@ test('it reads the names of the tools a run endpoint offers to the run token', a
 
     queue: {
       enqueue: mock(),
+      readRepeat: mock(),
       readOpenRepeat: mock(),
       readOpenAsk: mock(),
       waitForOutcome: mock(),

@@ -51,6 +51,7 @@ async function setupTest() {
         definitions: () => ({ snapshotHash: 'sha256:test' }),
         queue: {
           enqueue: () => Promise.resolve({ status: 'queued', actionID: 'action-1' }),
+          readRepeat: () => Promise.resolve(null),
           readOpenRepeat: () => Promise.resolve(null),
           readOpenAsk: () => Promise.resolve(null),
           waitForOutcome: () => Promise.resolve(null),

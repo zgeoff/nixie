@@ -5,6 +5,7 @@ import type { ActionOutcome, ActionQueue } from '@heynixie/tools/definition';
 import type { ModelView } from '../types';
 import { createAllowedAction } from './create-allowed-action';
 import { readOpenRepeat } from './read-open-repeat';
+import { readRepeat } from './read-repeat';
 import { readRunDecline } from './read-run-decline';
 import { waitForActionOutcome } from './wait-for-action-outcome';
 
@@ -52,10 +53,19 @@ export function buildActionQueue(
           content: action.content ?? [],
           ...(action.expectURL === undefined ? {} : { expectURL: action.expectURL }),
           ...(action.expectWindow === undefined ? {} : { expectWindow: action.expectWindow }),
+          ...(action.run.turnStepKeys === undefined
+            ? {}
+            : { turnStepKeys: action.run.turnStepKeys }),
         });
 
         return { status: 'queued', actionID: queued.actionID };
       },
+      readRepeat: (lookup) =>
+        readRepeat(context.log.writer.db, {
+          taskID: lookup.taskID,
+          actionHashes: [lookup.actionHash],
+          stepKeys: lookup.stepKeys ?? [],
+        }),
       readOpenRepeat: (query) =>
         readOpenRepeat(context.log.writer.db, {
           taskID: query.run.thread,

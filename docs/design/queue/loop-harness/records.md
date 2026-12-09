@@ -1,16 +1,17 @@
 # Records of the loop harness
 
-- **Status:** draft
+- **Status:** agreed
 - **Work item:** [the design of the thin-loop harness](https://linear.app/zgeoff/issue/GEO-2978)
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
-This part is for the builder of the records, part 1 of the [build order](README.md#readiness), and
-for the owner, who settles its 2 open questions.
+This part is for the builder of the records, part 1 of the [build order](README.md#readiness). It
+also holds the image rules of part 4, and the notice and the log view's switch of part 6.
 
-The harness stores every message it sends a model, and every message a model answers with, as a
-record on the task's thread. The input builder reads only those records, so 2 builds from the same
-records give the same bytes. A tool call keeps the 2 records it has today, and gains a key that
-finds it again after a crash.
+The harness stores every message of a turn request, sent or answered, as a record on the task's
+thread. The input builder reads only those records, so 2 builds from the same records give the same
+bytes. A tool call keeps the 2 records it has today, and gains a key that finds it again after a
+crash. The input of a compaction request and of a check is built from other records and is never
+stored, as [steps](steps.md#constraints) and [the guest](guest.md#constraints) say.
 
 ## Shape
 
@@ -81,8 +82,9 @@ type AnswerBlock =
 // Block is InputBlock in a record and in buildInput, and FrameBlock in a request frame
 type InputMessage<Block = InputBlock> =
   | { role: 'user'; content: Block[] }
-  // call is the place of its call among the calls of the nearest assistant message before it
-  | { role: 'result'; call: number; isError: boolean; content: Block[] };
+  // call is the place of its call among the calls of the nearest assistant message before it.
+  // loads names the deferred tools that this result makes callable, on a search's result alone.
+  | { role: 'result'; call: number; isError: boolean; content: Block[]; loads?: string[] };
 
 interface AnswerMessage {
   role: 'assistant';
@@ -92,9 +94,10 @@ interface AnswerMessage {
 }
 
 interface ToolDeclaration {
-  name: string;
+  name: string; // the name the model reads, as in the guest's tool search rules
   description: string;
   inputSchema: JSONObject;
+  isDeferred?: true; // the model reads its definition only after a search loads it
 }
 
 interface ModelInput<Block = InputBlock> {
@@ -116,7 +119,9 @@ interface TranscriptOpened {
     summary: number | null; // the sequence of the summary record it opens with
     cacheKey: string; // a random UUID that the host makes for this transcript
     systemHash: string; // SHA-256 of system
-    toolsHash: string; // SHA-256 of the tool list, serialized as serializeInput does
+    // SHA-256 of the tool list with no tool's isDeferred, serialized as serializeInput does. A
+    // compaction that loads a tool therefore keeps the hash.
+    toolsHash: string;
   };
   erasable: { system: string; tools: ToolDeclaration[]; messages: InputMessage[] };
   // attachments: the bytes of each image in messages, in the order of the image blocks
@@ -129,7 +134,8 @@ interface InputAdded {
     // pinnedCore, retrieved, retrievedMessages, invalidatedThrough, recalledThrough,
     // memoryNotedThrough and waitNoticesTold, as rendering this input set them.
     | { source: 'inbox'; read: number[]; marks: TurnMarks }
-    // result: the tool_result record. endsTurn: set when the settled result ends the turn.
+    // result: the tool_result record. endsTurn: set when the settled result ends the turn. Its
+    // result message holds `loads` when the tool is the search.
     | { source: 'tool'; callKey: string; result: number; endsTurn?: true }
     | { source: 'notice' } // the sentence that goes with an `images` record
     | { source: 'images'; from: number }; // the first record whose images still go to the model
@@ -218,6 +224,9 @@ Building the input:
 - No `model.request_ended` record and no text of a request that ended that way reaches an input.
 - The host renders each message once, when it writes the record that holds it, and that record holds
   the text as sent. Each renderer mints a block ID with `mintBlockID`, as today.
+- `buildInput` gives the opening record's `tools` as they are, deferred ones included, and each
+  result message with its `loads`. Which tools the model can call at a point in the input therefore
+  comes from the records alone, as [tool search](guest.md#constraints) needs.
 
 Opening records:
 
@@ -225,7 +234,7 @@ Opening records:
   prompt that `renderSessionPrompt` gives. `messages` is one user message with one text block for
   each block that `readSessionOpening` returns. `tools` is the list that the `tools/list` handler in
   `create-run-server.ts` builds today, moved into a function that the handler and the step both
-  call.
+  call. A tool that `isToolDeferred` defers today holds `isDeferred`.
 - An opening record holds no text of an unread inbox record. The step writes the inbox as a
   `model.input_added` record after it.
 - An opening record with the reason `compaction` holds the summary, and no recent turns.
@@ -284,11 +293,9 @@ Tool calls:
 
 - A call's `tool_called` record is its intent, and its `tool_result` record is its outcome.
 - When a call holds a `callKey`, the call recorder runs `requireStepHeld` first in each of its
-  transactions. It has that option today, and runs it only before a new ask. The check is the tasks
-  module's `readLeasedStepHop`, which compares the task's started step key, the lease's generation
-  and its expiry, and no holder. The step passes its `stepRunID` in the `ToolRun`. On this harness
-  the conversation's step passes one too, where today it passes none and the check lets every call
-  through.
+  transactions. The check is the tasks module's `readLeasedStepHop`, which compares the task's
+  started step key, the lease's generation and its expiry, and no holder. The step passes its
+  `stepRunID` in the `ToolRun`, and on this harness the conversation's step passes one too.
 - A check that fails after the tool ran stores no result. The next holder settles the call as in
   [steps](steps.md#constraints).
 - The call recorder calls `writeBesideResult` from `writeResultInTransaction`, which every write of
@@ -306,8 +313,9 @@ Strings the guest sends:
   and its input, and the detail of a failure, sit in erasable fields only.
 - On this harness `tool_called` holds null for `toolUseID`, and the call key links the call to its
   message.
-- The `tool` of a `tool_called` is the host's own name for the tool, from the transcript's tool
-  list. When a call names no tool in that list, `tool_called` holds `unknown` for `tool`.
+- The `tool` of a `tool_called` is the host's own name for the tool. The host finds it from the
+  call's name, which must be in the transcript's tool list, as [tool search](guest.md#constraints)
+  says. When a call names no tool in that list, `tool_called` holds `unknown` for `tool`.
 - The host checks each enum and each number of a frame against its schema before it stores one.
 
 Forgetting and expiry:
@@ -315,22 +323,22 @@ Forgetting and expiry:
 - The 4 transcript kinds with erasable fields join the `unforgettable` list of
   `recordErasableDescriptor` in the API module, so no forget names one of them. They stay out of
   `expirableKinds`, the expiry sweep's list.
-- A transcript record loses its key in 3 places only. Each calls one function, which removes the key
+- A transcript record loses its key in 4 places only. Each calls one function, which removes the key
   of every transcript record on a thread before a given sequence:
 
   | Where                                                                                        | Which records                                         |
   | -------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
   | a step, after it writes an opening record and before it sends a request                      | those before the opening                              |
   | the session cleanup of a forget, where it sends the purge frame today                        | all on each thread it visits                          |
+  | the transcript invalidation of a forget, on each thread that the session cleanup left        | those before the invalidation that it writes          |
   | the removal of an ended task's keys, in the sandbox runner's sweep and at the server's start | those before the invalidation that the removal writes |
 
-- The function deletes the keys in chunks with one checkpoint, as `removeKeyIDs` in the erasure
-  runner does. That function is private today, so the log exports it. The log's `removeRecordKey`
-  costs a transaction and a checkpoint for each key.
+- The function deletes the keys in chunks with one checkpoint. The log's `removeRecordKey` costs a
+  transaction and a checkpoint for each key.
 - The removal of an ended task's keys checks in one write transaction that the task is still ended,
-  and writes `model.session_invalidated` there. It then removes the keys of the records before that
-  invalidation. A definition that is withdrawn and restored keeps its task ID, so a task that is
-  open again loses no key.
+  and writes `model.session_invalidated` there, with `scope: 'task_end'`. It then removes the keys
+  of the records before that invalidation. A definition that is withdrawn and restored keeps its
+  task ID, so a task that is open again loses no key.
 - The sweep removes an ended task's keys before its sandbox, because it finds ended tasks through
   their sandboxes. A restart can remove that sandbox first, so the server also runs the removal for
   every ended task at start, before its restart sweep removes sandboxes. A thread whose keys are
@@ -339,6 +347,35 @@ Forgetting and expiry:
   new transcript. A live transcript therefore never holds a record without its key.
 - A thread's first step after the expiry age opens a new transcript, so no request sends the copy of
   a result that the sweep took.
+- Every forget invalidates every live transcript. A tool can copy a record's text into a transcript
+  on a thread that the record never woke, and nixie keeps no list of which thread read which record.
+- The session cleanup runs for the same causes as today, and it alone removes a thread's summaries
+  and web fetch links. `cleanErasure` in the log's erasure tree then calls a second effect,
+  `invalidateTranscripts`, for every forget, including the cause `sessions: 'none'` and a cause with
+  no wake.
+- `invalidateTranscripts` visits the conversation and every open task whose thread still holds a
+  transcript key, which `probeTranscriptKeys` reads. On each it waits for the step in flight, as the
+  session cleanup does. It then writes `model.session_invalidated` with `scope: 'transcript'` and no
+  cause field, and removes the keys of the transcript records before that record. It removes nothing
+  else, and a second call finds no key and writes nothing.
+
+What the client shows:
+
+- The step writes `model.session_opened` in the transaction of an opening record only when the
+  opening's reason is `forget` and a forget wrote the invalidation it answers. The removal of an
+  ended task's keys writes its invalidation with `scope: 'task_end'`, and no forget writes that
+  scope. A task that opens again after that removal therefore gets a new transcript with the reason
+  `forget` and no notice.
+- That `model.session_opened` holds the kind `rebuild` and the reason `forget`, which the API's
+  `toRebuild` turns into the client's notice. An opening for any other reason writes none.
+- The client marks a summary as erased when a `model.session_invalidated` record is newer than the
+  opening before that summary. It counts a `model.transcript_opened` record as an opening there, as
+  it counts `model.session_opened`, and it skips an invalidation with a `scope`, which removes no
+  summary.
+- The client's notice of a failed compaction reads `model.compaction_failed`, which
+  [steps](steps.md#constraints) writes.
+- The log view leaves the 5 transcript kinds out unless its one switch for them is on. The switch is
+  the client's, and `toContractRecord` and the API return every record as before.
 
 ## Designer's calls and assumptions
 
@@ -357,6 +394,10 @@ Forgetting and expiry:
   check of the opening's age then covers every record after it. Adding the kinds to the sweep was
   the other option. It needed a rule for a transcript with a gap, and a time on each opening for the
   oldest text its summary holds.
+- **The step decides on the notice from the invalidation's scope, and the opening keeps its 6
+  reasons.** A forget's invalidation can hold an empty cause today, so only a mark on the ended
+  task's own record tells the 2 apart. A seventh opening reason was the other option, and the step
+  would still need that mark to pick it.
 - **No transcript record takes a short ID.** The rule on
   [short IDs](../../../architecture/core/database.md#short-ids) covers a record that the model names
   by an ID, and the model names a call by the provider's call ID inside one request.
@@ -380,9 +421,10 @@ Forgetting and expiry:
 
 ## Accepted risks
 
-- **A forget, or a transcript that reaches the expiry age, costs the next request its prompt cache
-  and the turn its exact history.** It reaches you as a slower, dearer next reply that works from
-  the opening's recent turns. It is the cost of a forget today.
+- **A forget costs the next request on every open thread its prompt cache and its exact history, and
+  so does a transcript that reaches the expiry age, on its own thread.** It reaches you as a slower,
+  dearer next reply that works from the opening's recent turns. A forget today costs the same on the
+  threads it cleans.
 - **An image is stored twice, in the record that received it and in the transcript record.** It
   reaches the disk only, and the transcript's copy goes when its transcript is superseded.
 - **A summary outlives the tool results it read, and a new opening can send it again.** It reaches
@@ -393,11 +435,10 @@ Forgetting and expiry:
 
 ## Builder decides
 
-- The codec file and the test layout of each record kind.
 - Whether the step reads the thread's records once and passes them to `buildInput`, or keeps a
   cursor inside one step.
 - How the step finds an image's bytes from its digest.
-- How the key removal finds the transcript records that still hold a key.
+- The label of the log view's switch, and where the client keeps its state.
 
 ## Out of scope
 
@@ -406,15 +447,6 @@ Forgetting and expiry:
 
 ## Open questions
 
-- **For the owner: does the client keep its rebuild notice on this harness?** The client reads
-  `model.session_opened` to show that a session was rebuilt. The lean is to keep the notice, as
-  today. Until then the step writes `model.session_opened` in the transaction of each opening
-  record, with the record that `readSessionOpening` returns.
-  [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
-- **For the owner: do the 5 new kinds show in the log view?** `toContractRecord` turns every record
-  on a thread into an API record. The lean is to leave that as it is, so the view shows them as it
-  shows any record with no card of its own. Until then the code changes nothing there.
-  [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
 - **For a measurement: does a signed text block survive the trip through a record, and what does the
   prompt cache read after a new opening record?** A signed reasoning block survived in 9 requests of
   the spike, and no model has yet returned a signed text block. Until then the harness stores a
