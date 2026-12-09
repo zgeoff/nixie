@@ -41,7 +41,7 @@ and what the seed checks.
    expect a `prompts.safety_missing` line in the operator log that lists each such prompt. That line
    is the one sign that a prompt runs without its built-in safety rules.
 6. When a `prompts.task._template` override exists, add `{{ parts.skillCatalog }}` to it. Without
-   that line, a job run never sees the catalog of its skills.
+   that line, a task run never sees the catalog of its skills.
 
 ## Answering an override that nixie proposes
 
@@ -96,7 +96,7 @@ Each path holds one value:
 | Path                        | Value                                                                             |
 | --------------------------- | --------------------------------------------------------------------------------- |
 | `persona`                   | The persona in force                                                              |
-| `skillCatalog`              | The catalog of skills the conversation or the job run may load, or empty text     |
+| `skillCatalog`              | The catalog of skills the conversation or the task run may load, or empty text    |
 | `deferredTools`             | One line for each group of tools the assistant loads with a search, or empty text |
 | `owner.name`                | Your configured name, or "your human" when you set none                           |
 | `owner.nameAtSentenceStart` | Your name at a sentence start, with its first letter capitalized                  |
