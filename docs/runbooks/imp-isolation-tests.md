@@ -2,7 +2,7 @@
 
 Run these tests when you change sandbox isolation or need to check it on a real impd. Pick the suite
 for the behavior you changed. Check the pass, fail and skip counts. For the fetch suite, also check
-for addresses the tests could not verify. For how nixie restricts access, see
+which addresses the tests could not verify. For how nixie restricts access, see
 [Sandbox access](../architecture/connectors/sandboxes.md#sandbox-access).
 
 ## Prepare the test host
@@ -25,18 +25,18 @@ for addresses the tests could not verify. For how nixie restricts access, see
 
 3. Before the tests, save the output of `impz ls --json`, `impz secret ls --json` and
    `impz image ls --json`. If other work is creating resources on the host, use a dedicated test
-   impd so you can identify any resources the tests left. Use names unique to this session for any
-   images you build.
+   impd so you can identify any resources left after testing. Give each image you build a name
+   unique to this test session.
 
    Expect an inventory you can compare with the one after testing.
 
-Run `bun run test:imp` with the path for your suite so the tests connect to impd without the web
+Pass the path to your suite to `bun run test:imp`. The tests connect to impd and bypass the web
 mocks.
 
 ## Check the imp adapter
 
 1. Export `NIXIE_IMP_TEST_IMAGE` with the name of an image on impd with `sh`, `curl` and GNU `tail`.
-   If you need to build one, export the name you want the build to create.
+   If you need to build an image, export the name you want to give it.
 
    ```bash
    probe_context=$(mktemp -d)
@@ -49,8 +49,8 @@ mocks.
    finishes.
 
 2. To include the gateway route checks, export `NIXIE_IMP_TEST_UPSTREAM_HOST` as a host name or IPv4
-   address that impd can reach on the test machine. The tests start their own listener on a free
-   port unless you set `NIXIE_IMP_TEST_UPSTREAM_PORT`. If impd cannot reach the test machine, use
+   address that impd can reach on the test machine. For a free port, leave
+   `NIXIE_IMP_TEST_UPSTREAM_PORT` unset or set it to `0`. If impd cannot reach the test machine, use
    the first three steps of the [relay setup](#check-codex-through-the-gateway) with local port
    `18081`. Get the relay's IP from `impz ls --json`. Export `NIXIE_IMP_TEST_UPSTREAM_HOST` with
    that IP and `NIXIE_IMP_TEST_UPSTREAM_PORT` with `18081`.
@@ -63,9 +63,8 @@ mocks.
    bun run test:imp adapters/sandbox-imp/src/sandbox/build-imp-port.imp.test.ts
    ```
 
-   Expect `0 fail`. If you leave `NIXIE_IMP_TEST_UPSTREAM_HOST` unset or empty, expect two skips.
-   Otherwise, expect zero skips. If you leave it unset, the broker must reach the model host for the
-   basic checks.
+   Expect `0 fail` and zero skips with the upstream host set. To skip the two route checks, unset
+   `NIXIE_IMP_TEST_UPSTREAM_HOST`. The basic checks then need broker access to the model host.
 
 ## Check the fetch sandbox
 
@@ -87,8 +86,8 @@ mocks.
 
    Expect `0 fail` and zero skips. Check for `no listener proof` even if the tests pass. For an
    address named in that output, make a listener reachable from the test machine on the port the
-   probe reports, then rerun. For an IPv6 address, use a test machine with routable IPv6. Expect the
-   warning for that address to disappear.
+   probe reports, then rerun the suite. For IPv6, use a test machine with routable IPv6. Expect the
+   warning to clear when the test machine connects to the listener.
 
 ## Check the computer sandbox
 
@@ -133,8 +132,8 @@ Use a relay so the broker on impd can reach the gateway's loopback listener. The
 gateway on the test machine and uses scripted model replies. See the
 [model gateway](../architecture/policy/model-gateway.md) for how model routes work.
 
-1. With the [Codex image](#check-the-codex-image) built, set `relay_name` to a unique name for the
-   relay. Choose a free local port and export it as `NIXIE_IMP_TEST_CODEX_GATEWAY_PORT`.
+1. After you build the [Codex image](#check-the-codex-image), set `relay_name` to a unique relay
+   name. Choose a free local port and export it as `NIXIE_IMP_TEST_CODEX_GATEWAY_PORT`.
 
    ```bash
    impz new --image "$NIXIE_IMP_TEST_CODEX_IMAGE" --policy none "$relay_name"
@@ -172,8 +171,8 @@ gateway on the test machine and uses scripted model replies. See the
 
 ## Check a ChatGPT plan login
 
-1. With the [Codex image](#check-the-codex-image) built and exported, follow the
-   [plan login runbook](chatgpt-plan-login.md) to prepare a route and read its status.
+1. After you build the [Codex image](#check-the-codex-image) and export its name, follow the
+   [plan login runbook](chatgpt-plan-login.md) to sign in and check the plan route's status.
 
    Expect `GET /chatgpt-logins` to report the route as `active`.
 
@@ -189,7 +188,7 @@ gateway on the test machine and uses scripted model replies. See the
    The route ID and model both default to `gpt-6-luna`. Export `NIXIE_IMP_TEST_CODEX_PLAN_ROUTE` for
    a different route ID and `NIXIE_IMP_TEST_CODEX_PLAN_MODEL` for a different model.
 
-3. Run the tests if you intend to spend the account's plan allowance.
+3. If you intend to spend the account's plan allowance, run the tests.
 
    ```bash
    bun run test:imp apps/server/src/spend/create-spend-inputs.imp.test.ts
@@ -204,11 +203,11 @@ gateway on the test machine and uses scripted model replies. See the
    Expect both commands to exit.
 
 2. Compare `impz ls --json` and `impz secret ls --json` with your starting inventory. The tests
-   register cleanup for their imps and secrets. After an interruption or failed cleanup, verify what
-   this test session left before removing anything. The tests use `nixie-<id>` for imps and
-   `nixie-test-<id>` for secrets.
+   register cleanup for their imps and secrets. After an interruption or failed cleanup, verify
+   which resources remain from this test session before you remove anything. The tests use
+   `nixie-<id>` for imps and `nixie-test-<id>` for secrets.
 
-   Expect the inventory to match apart from the resources you can attribute to this test session.
+   Expect the inventories to differ only by resources you can attribute to this test session.
 
 3. If a test imp or your relay remains, run `impz rm` with its exact name. If an interrupted plan
    test left a gateway registration for that imp, send `DELETE /sandboxes/<sandbox_id>` to the

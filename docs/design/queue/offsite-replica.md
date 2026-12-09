@@ -5,69 +5,65 @@
 - **Work item:**
   [stream the database offsite with Litestream](https://linear.app/zgeoff/issue/GEO-2897)
 
-nixie's [backups](../../architecture/platform/backups.md) copy both databases on an interval, so a
-failed disk loses the writes since the last published set. Add an offsite replica of `nixie.db` that
-keeps the data within seconds, a key snapshot that follows each key change, and a generation barrier
-that lets key publication and forget run at once.
+With [backups](../../architecture/platform/backups.md) enabled, nixie schedules copies of both
+databases regularly and after a forget. If you restore from offsite storage, you can lose writes
+since the last published set. Add an offsite replica of `nixie.db` to cut replication lag to
+seconds, a key snapshot trigger for key changes, and a generation barrier to stop stale key copies
+from publishing during a forget.
 
-To build the replica stage of the work item, build the replica and the key snapshot trigger
-together, because the replica alone gives no recovery bound. Build the barrier after them.
+Build the replica and key snapshot trigger together because the replica alone still relies on
+scheduled copies of the keys to recover encrypted content. Build the barrier after them.
 
 ## The offsite replica
 
-A later stage adds Litestream, which replicates `nixie.db` offsite to the S3-compatible storage the
-deployment configures. Litestream reads the database without pause, so it and the rclone gateway run
-in a long-lived backup container that the replica stage adds beside the backup job. The replica
-sends its objects to the gateway, which listens on that container's loopback and uses a crypt remote
-that encrypts payloads and filenames before upload, so the provider never holds readable pages. The
-crypt password and salt live in that container's secrets. A restore needs that configuration as well
-as the objects.
+Use Litestream to replicate `nixie.db` offsite to the S3-compatible storage configured for the
+deployment. Run Litestream and the rclone gateway in a long-lived backup container beside the backup
+job. Send replica objects to the gateway over loopback and use a crypt remote to encrypt payloads
+and filenames before upload, so the provider receives encrypted pages. Keep the crypt password and
+salt in that container's secrets. Use matching crypt settings to restore from the replica.
 
-Litestream reads the live database and its write-ahead log, so its container mounts the whole data
-directory. Litestream never takes the [writer lock](../../architecture/core/event-log.md#the-writer)
-and never writes nixie's tables: its own transactions write only its `_litestream_` tables. Its WAL
-checkpoints go through SQLite's own locks, which hold because both containers run on one kernel. The
-replica stage's spike sets nixie's checkpoint settings beside it.
+Mount the whole data directory in the backup container because Litestream reads the live database
+and its write-ahead log. Litestream never takes the
+[writer lock](../../architecture/core/event-log.md#the-writer) or writes to nixie's tables. Run both
+containers on one host with the data directory on a local filesystem so SQLite's locks can
+coordinate checkpoints. Use the replica stage's spike to choose nixie's checkpoint settings for
+running alongside Litestream.
 
-Litestream never replicates `keys.db`, because its retained history would keep deleted keys. Hourly
-key snapshots alone would leave new encrypted items unrecoverable for up to an hour after host loss,
-so the replica ships with the key snapshot trigger that [the recovery bound](#the-recovery-bound)
-describes. The
-[paired recovery spike](https://github.com/zgeoff/nixie/blob/e232631a587680970a5c8804455415e7f97140bc/docs/design/platform/spikes/paired-recovery/README.md)
-restores new content once the matching key snapshot exists. The
-[replica encryption spike](../../../research/replica-encryption/README.md) tests the gateway through
-process outages. Neither tests a cloud provider.
+Keep `keys.db` out of the replica because Litestream would retain deleted keys in its history. With
+scheduled key snapshots alone, you can lose access to encrypted items after host loss if their keys
+have yet to reach offsite storage, so ship the replica with the
+[key snapshot trigger](#the-recovery-bound). You can restore new content once the matching key
+snapshot exists, as shown in the
+[paired recovery spike](https://github.com/zgeoff/nixie/blob/e232631a587680970a5c8804455415e7f97140bc/docs/design/platform/spikes/paired-recovery/README.md).
+The gateway test in the [replica encryption spike](../../../research/replica-encryption/README.md)
+included process outages. Neither test covered a cloud provider.
 
 ### The recovery bound
 
-Once the replica ships, a restore after total host loss loses at most 5 minutes of encrypted
-content. The replica keeps the data within seconds, so the key snapshot sets the bound: new content
-restores only with the key that encrypts it.
+After total host loss, aim to lose no more than 5 minutes of encrypted content. Recovery requires
+both the data and its key to reach offsite storage.
 
-A key change makes nixie stage a key set once 60 seconds pass with no further key change, and never
-later than 5 minutes after the first unpublished key change. **Why:** the quiet wait turns a burst
-of new memories into one snapshot, and the cap holds the bound while keys keep changing. The hourly
-key set stays as a fallback.
+Wait for 60 seconds with no further key changes before staging a key set so nixie can group nearby
+changes into one snapshot. Stage the set within 5 minutes of the first unpublished key change even
+if keys keep changing. Keep the scheduled key set as a fallback.
 
-The bound counts until the key set is published, not until it is staged, so the cap holds it only
-while publication takes seconds. The
-[paired recovery spike](https://github.com/zgeoff/nixie/blob/e232631a587680970a5c8804455415e7f97140bc/docs/design/platform/spikes/paired-recovery/README.md)
-published a key set in under a second on a local backend, and
-[GEO-273](https://linear.app/zgeoff/issue/GEO-273) measures a real backend. A slow upload or an
-earlier set ahead in the sequence can push publication past the bound, so nixie sends a push when a
-key change stays unpublished for more than 5 minutes. A triggered key set follows the same sequence
-and publication rules as a scheduled one, and a forget's own key set never waits for the quiet
-period.
+Count publication time toward the recovery bound. Publishing a key set took under a second on a
+local backend in the
+[paired recovery spike](https://github.com/zgeoff/nixie/blob/e232631a587680970a5c8804455415e7f97140bc/docs/design/platform/spikes/paired-recovery/README.md),
+excluding repository setup and snapshot copy time. Measure publication time on a real backend in the
+[offsite replica spike](https://linear.app/zgeoff/issue/GEO-273). A slow upload or an earlier set
+can delay publication past the bound. Send a push notification when a key change stays unpublished
+for more than 5 minutes. Apply the scheduled sets' sequence and publication rules to triggered sets.
+Let nixie request staging for a forget without waiting for the quiet period.
 
 ## The generation barrier
 
-A later stage adds a generation barrier that rejects stale staged copies, so key publication and
-forget run concurrently.
+Add a generation barrier that rejects stale staged copies even after the backup job's last floor
+check.
 
-Key publication and forget already overlap. A finished erasure writes a floor, and the job withdraws
-a set at or below it at each floor read, as
-[staging a set](../../architecture/platform/backups.md#staged-sets-and-receipts) describes. A set
-whose last floor read came before the erasure finished still publishes with the deleted keys, and
-the forget waits for a later set, as
-[a forget's backup state](../../architecture/core/forgetting.md#forgetting-and-backups) sets out.
-The barrier closes that gap.
+With backups enabled, nixie can publish keys during a forget. Nixie records a floor when an erasure
+finishes, and the job
+[skips stale sets or tries to remove their snapshots](../../architecture/platform/backups.md#data-and-key-repositories).
+If an erasure finishes after the last floor check, the job can still publish deleted keys, and nixie
+[keeps backup erasure pending](../../architecture/core/forgetting.md#forgetting-and-backups) until
+it records a successful receipt for a set that covers the forget.

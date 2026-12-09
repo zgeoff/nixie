@@ -7,12 +7,12 @@
   </p>
 </div>
 
-**nixie** is a self-hosted personal assistant that can work on tasks in the background.
+**nixie** is a self-hosted personal assistant that can run tasks in the background.
 
 ## Install
 
-Follow the [Docker Compose guide](./docs/guides/compose.md) to install nixie, or use the
-[Kubernetes guide](./docs/guides/kubernetes.md) for a Kubernetes deployment.
+To install nixie, follow the [Docker Compose guide](./docs/guides/compose.md) or adapt the
+[Kubernetes reference manifests](./docs/guides/kubernetes.md).
 
 ## Documentation
 

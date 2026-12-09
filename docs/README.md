@@ -61,9 +61,9 @@
 
 - [Install nixie with Docker Compose](guides/compose.md)
 - [Run nixie on Kubernetes](guides/kubernetes.md)
-- [Vendoring a skill](guides/vendoring-a-skill.md)
-- [Overriding a prompt](guides/overriding-a-prompt.md)
-- [Taking notes and tidying memory with tasks](guides/taking-notes-with-a-task.md)
+- [Vendor a skill](guides/vendoring-a-skill.md)
+- [Override a prompt](guides/overriding-a-prompt.md)
+- [Take notes and tidy memory with tasks](guides/taking-notes-with-a-task.md)
 - [Connect a Google account](guides/google.md)
 - [Connect an MCP server](guides/mcp-servers.md)
 - [Lock a vault entry](guides/vault.md)
@@ -77,13 +77,13 @@
 
 ## Runbooks
 
-- [Releasing](runbooks/releasing.md)
+- [Release nixie](runbooks/releasing.md)
 - [Upgrade and roll back](runbooks/upgrades.md)
 - [Run a preview](runbooks/preview.md)
 - [Run the memory checker eval](runbooks/memory-checker-eval.md)
 - [Run the Agent SDK contract suite](runbooks/sdk-contract-suite.md)
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md)
-- [Evidence lanes](runbooks/evidence-lanes.md)
+- [Choose a verification check](runbooks/evidence-lanes.md)
 - [Declare an erasable kind](runbooks/declare-an-erasable-kind.md)
 - [Change the decision point](runbooks/change-the-decision-point.md)
 - [Run Codex tasks on a ChatGPT plan login](runbooks/chatgpt-plan-login.md)
@@ -93,19 +93,19 @@
 
 - [Design queue](design/queue/README.md)
 - [Calendar polls](design/queue/calendar-polls.md)
-- [The assistant's computer](design/queue/computer.md)
+- [Paging, shell imports and reset](design/queue/computer.md)
 - [Disconnect file-backed credentials](design/queue/credentials.md)
-- [Devices](design/queue/devices.md)
+- [Camera, speaker and microphone](design/queue/devices.md)
 - [Forget a vault entry from a record](design/queue/erasure.md)
 - [The offsite replica](design/queue/offsite-replica.md)
-- [Trusted places for search and browser downloads](design/queue/trusted-places.md)
+- [Search and download permissions](design/queue/trusted-places.md)
 
 ### Loop harness
 
-- [The loop harness](design/queue/loop-harness/README.md)
-- [The guest of the loop harness](design/queue/loop-harness/guest.md)
-- [Records of the loop harness](design/queue/loop-harness/records.md)
-- [Steps of the loop harness](design/queue/loop-harness/steps.md)
+- [Remaining harness work](design/queue/loop-harness/README.md)
+- [The harness guest](design/queue/loop-harness/guest.md)
+- [Remaining transcript work](design/queue/loop-harness/records.md)
+- [Harness steps](design/queue/loop-harness/steps.md)
 
 ## Decisions
 

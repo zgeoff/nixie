@@ -3,15 +3,15 @@
 - **Status:** agreed
 - **Related work:** [locked vault entries](https://linear.app/zgeoff/issue/GEO-2814)
 
-You can start a vault entry forget from a record that identifies the entry. Extend the
-[vault entry forget](../../architecture/connectors/credentials.md#vault-entries) to remove the
-entry's page dumps through
+You can [forget a vault entry](../../architecture/connectors/credentials.md#vault-entries) from a
+record that identifies it. Reuse the cleanup for page dumps from forgotten failed-fill records when
+nixie forgets an entry through
 [the erasure runner](../../architecture/core/forgetting.md#the-erasure-runner).
 
 ## Contracts
 
-- If you start a forget from a vault record, resolve the entry by its ID and apply the same passkey
-  check as a forget started from that entry in the vault. If the record identifies a group without
-  an entry, refuse the entry forget.
-- When you forget a vault entry, remove the page dumps tied to that entry's failed fills, whether
+- When you ask to forget an entry from a vault record, nixie looks up the entry by its ID and
+  applies the same passkey check as when you forget the entry from the vault. If the record
+  identifies only a group, nixie rejects the request to forget the entry.
+- When nixie forgets a vault entry, remove the page dumps tied to that entry's failed fills, whether
   the entry is locked or unlocked. Leave dumps tied to other entries in place.

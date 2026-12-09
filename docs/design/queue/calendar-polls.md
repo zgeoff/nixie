@@ -2,8 +2,9 @@
 
 Poll each eligible Google account's primary calendar to start task runs or wake tasks that are
 waiting for a calendar event. Keep unmatched changes so tasks can look them up when they open a
-wait. Match changes in the trigger core before calling a model. Build this through
-[the calendar polling work item](https://linear.app/zgeoff/issue/GEO-2945).
+wait. Match changes in the trigger core before calling a model. Follow
+[the calendar polling work item](https://linear.app/zgeoff/issue/GEO-2945) to build calendar
+polling.
 
 ## Shape
 
@@ -11,7 +12,7 @@ wait. Match changes in the trigger core before calling a model. Build this throu
 flowchart LR
   calendar[Google Calendar] --> reader[Calendar poll adapter]
   reader -->|"Changes and next cursor"| source[Calendar poll source]
-  source -->|"One batch per connection"| core[Trigger core]
+  source -->|"Poll batch or cursor cleanup"| core[Trigger core]
   core --> change[(Calendar change records)]
   core -->|"Matching batch"| definition[Task definition]
   core -->|"Matching change"| wait[Event wait]
@@ -31,7 +32,7 @@ source's stop signal. Keep credentials behind the
 [connection boundary](../../architecture/connectors/credentials.md).
 
 ```ts
-// Calendar poll source calls the Google adapter once per connection.
+// One adapter call per poll.
 type CalendarPoll = (input: {
   previous: { syncToken: string; polledAt: number } | null; // polledAt is the last successful poll's start, in epoch ms
   fetch: (url: string, init?: RequestInit) => Promise<Response>; // the connection's read fetcher
@@ -68,26 +69,26 @@ type CalendarChange = {
 ### Trigger delivery
 
 Extend the [trigger port](../../architecture/core/triggers.md) with a `poll` source kind and a
-calendar change event. Keep schedule, mail, text and direct task input events from the coding stream
-in the union. Route calendar changes through their own delivery branch. Use `calendar` as the stable
-source ID. In the cursor, map each internal connection ID to its sync token and the start of its
-last successful poll.
+provider-neutral poll event. Keep schedule, mail, text and direct task input events in the union.
+Route poll events through their own delivery branch. Use `calendar` as the calendar source ID. In
+its cursor, map each internal connection ID to its sync token and the start of its last successful
+poll.
 
 ```ts
-// New trigger event variant. The trigger core gets the source ID from the delivery port.
-type CalendarPollEvent = {
+// The delivery port supplies the source ID.
+type PollEvent = {
   kind: 'poll';
   connectionID: string;
   occurredAt: string; // ISO instant at the start of the poll
   dedupeKey: string;
-  isKeyPartial?: true; // a cancellation without an etag
-  change: CalendarChange;
+  isKeyPartial?: true; // no provider version
+  change: JSONObject; // the calendar source supplies CalendarChange
 };
 
 // Calendar batch submitted to the trigger core, including when events is empty.
 type CalendarPollBatch = {
   cursor: Record<string, { syncToken: string; polledAt: number }>; // replacement map, pruned at commit
-  events: readonly CalendarPollEvent[];
+  events: readonly PollEvent[];
   poll?: { connectionID: string; startedAt: string }; // omitted for cursor cleanup without a poll
   resync?: {
     reason: 'sync_token_gone';
@@ -97,13 +98,13 @@ type CalendarPollBatch = {
 };
 ```
 
-Include the poll metadata for an empty baseline or resync. Return the committed cursor map to the
-calendar source so a concurrent Forget cannot leave the source using a rejected token. Store the
-change in `trigger.polled` with its source, connection, poll time and completed dedupe key. Record a
-successful resync in `trigger.resynced` with the connection and gap bounds. Use the poll start for
-the end of the gap. When a poll records `trigger.fired`, put the matching change sequences in
-`polled` in batch order. Use the poll start for the fire or skip time slot. For a skip, include the
-number of matching changes.
+Include the poll metadata for an empty baseline or resync. Return the committed cursor map so a
+concurrent Forget cannot leave the source using a rejected token. Store the source, connection, poll
+time, completed key and partial-key flag with the change in `trigger.polled`. Record a successful
+resync in `trigger.resynced` with the connection and the start and end of the gap. End the gap when
+the poll starts. Fill the existing `polled` field of `trigger.fired` with matching change sequences
+in batch order. Use the time the poll starts for the fire or skip slot. For a skip, record how many
+changes matched.
 
 ### Task definitions and event waits
 
@@ -136,9 +137,9 @@ type EventWaitResult = { wait: string; matched: boolean }; // wait is a short ID
 Arm a definition with `poll.calendar` on the calendar source for its task. If the configured
 connection is unavailable, keep the definition armed and match changes when the connection becomes
 eligible. When a task opens a wait, store the wait's internal and short IDs, the resolved connection
-and event, and the lookback boundary in `task.event_wait_opened`. When a change closes a wait, write
-`task.event_wait_met` with the wait ID and a reference to the change. When the task or task run ends
-with the wait open, write `task.event_wait_released` with the wait ID and reason.
+and event, and the lookback boundary in `task.event_wait_opened`. When you close a wait on a match,
+write `task.event_wait_met` with the wait ID and a reference to the change. When the task or task
+run ends with the wait open, write `task.event_wait_released` with the wait ID and reason.
 
 For `events.wait`, accept a
 [Calendar event reference](../../architecture/connectors/google.md#account-selection-and-scopes) or
@@ -167,21 +168,21 @@ write.
   and `events.wait` out of startup. See
   [feature switches](../../decisions/0057-every-optional-feature-has-a-switch.md).
 - For baseline, incremental and resync polls, use `events.list` on `primary` with
-  `showDeleted: true` and recurrence expansion off. Finish paging before using the final
+  `showDeleted: true` and `singleEvents: false`. Finish paging before using the final
   `nextSyncToken`.
   [Google Calendar sync](https://developers.google.com/workspace/calendar/api/guides/sync).
 - On a first poll, deliver the baseline token with an empty batch so existing calendar entries do
   not wake tasks. On an incremental poll, pass the last committed `syncToken`.
-- On HTTP 410, list the calendar again without a token. Keep events whose `updated` is at or after
-  10 minutes before the last successful poll began. Leave out undated cancellations because Google
-  can return old cancellations in the full list. Deliver the selected events with the new token and
-  the resync metadata.
+- If Google rejects the sync token with HTTP 410, list again without it. Keep events whose `updated`
+  is at or after 10 minutes before the last successful poll began. Leave out undated cancellations
+  because Google can return old cancellations in the full list. Deliver the selected events with the
+  new token and the resync metadata.
   [Google Calendar event fields](https://developers.google.com/workspace/calendar/api/v3/reference/events).
 - If a fetch or delivery fails before commit, keep the last committed cursor. Retry after 1 minute,
   doubling after each failure up to 1 hour. Honor a longer provider retry delay.
 - Start at `running`. Report `unhealthy` when a connection reaches 3 consecutive failures. Recover
   to `running` when each remaining eligible connection has no outstanding failures. Discard failure
-  counts for connections that leave the eligible set.
+  counts for connections that become ineligible.
 - At commit, discard results and cursor entries once Forget starts for the connection. If no other
   connection is due, submit an empty delivery to prune the cursor. Keep the cursor on a temporary
   loss of eligibility.
@@ -191,16 +192,18 @@ write.
 - Commit one connection's changes, met waits, definition outcomes, resync record and cursor in the
   same [delivery transaction](../../architecture/core/triggers.md#delivery-and-restart). Advance the
   cursor when the batch is empty or deduplication discards its changes.
-- Key changes by connection ID, event ID and `etag`. When Google omits the tag on a cancellation,
-  use the connection ID, event ID, a cancellation marker, and the sequence of that event's latest
-  recorded change with a tag, or zero if none exists. A cancellation after a recorded restoration
-  then gets a distinct key.
-- Record new changes in batch order, meeting each change's open waits from oldest to newest.
+- Key calendar changes by connection ID, event ID and `etag`. For an untagged cancellation, have the
+  source supply a partial key with the connection, event and cancellation marker. In the core,
+  append the sequence of the event's latest change with a complete key, or zero if no such change
+  exists. With that sequence, an untagged cancellation gets a distinct key after a tagged
+  restoration.
+- Record new changes in batch order. For each change, close matching open waits from oldest to
+  newest.
 - After deduplication, match newly recorded changes against the calendar definitions armed in the
-  transaction. Use the definition's filter as the scope for its calendar input. Require each
-  configured field to match. Record at most one fire or skip per definition per batch, keyed by
-  definition ID and the first matching change's key.
-- If the task is held, record `task_held`. Otherwise, when a task run is pending or active, record
+  transaction. Use the definition's filter to limit its calendar input. Require each configured
+  field to match. Record at most one fire or skip per definition per batch, keyed by definition ID
+  and the first matching change's key.
+- If the task is held, record `task_held`. Otherwise, when a task run is pending or non-idle, record
   `still_running`. For an eligible failed task, use the
   [definition's revival path](../../architecture/core/triggers.md#scheduled-targets).
 - During a system pause or spending stop, accept calendar changes and queue eligible wakes. Use the
@@ -213,14 +216,13 @@ write.
 - Match on the connection and either the provider event ID or a recurring series ID in the change.
   If the same task has an open wait for the resolved connection and event, return the existing
   wait's short ID and keep its lookback boundary.
-- When opening a wait, write it during the tool call and search for the oldest matching change at or
-  after `since` in the same
-  [write transaction](../../architecture/core/event-log.md#write-transactions). Check the calling
-  step's lease in that transaction. Return `matched: true` when the transaction closes the wait and
-  queues its wake.
-- When a delivery meets an open wait, close it and queue its wake in the delivery transaction.
-  Require the change's poll time to be at or after `since`. Close the wait once, using whichever
-  matching change lookback or delivery finds first.
+- During the tool call, write the wait and find the oldest match with a poll time at or after
+  `since` in the same [write transaction](../../architecture/core/event-log.md#write-transactions).
+  Check the calling step's lease in that transaction. Return `matched: true` when you close the wait
+  and queue its wake in that transaction.
+- When a delivered change matches an open wait, close the wait and queue its wake in the delivery
+  transaction. Require the change's poll time to be at or after `since`. Close the wait once, on the
+  first match you find through lookback or delivery.
 - Count the wait with the task's [inbox waits](../../architecture/core/tasks.md#inbox-and-waits).
   Apply the 20-wait limit to open calendar waits. If you forget the connection, nixie releases the
   wait when the task or task run ends.
@@ -239,14 +241,15 @@ write.
   dedupe and match data. Follow
   [record erasure](../../architecture/core/forgetting.md#what-a-forget-reaches).
 - When you forget the connection, keep the change records under the same record erasure rules. Keep
-  unmatched changes for lookback. Apply record erasure to those changes once a task record refers to
-  them. Match erased changes by ID and render them as forgotten.
+  unmatched changes for lookback. Erase change content by forgetting a met wait or fire that
+  references it. Match erased changes by ID and render them as forgotten.
 
 ## Accepted risks
 
 When a token expires, the resync can miss an undated cancellation or a change that leaves `updated`
-unchanged. The resync recovers an event's latest state, so a task may miss intermediate changes. Use
-the resync record's gap bounds to check the interval with Google.
+unchanged. A task can miss intermediate changes because resync returns only the latest state of
+recovered events. Check the interval with Google using the gap's start and end from the resync
+record.
 
 ## Builder decides
 

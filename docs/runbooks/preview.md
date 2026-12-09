@@ -6,34 +6,36 @@ and can reach the container's network.
 
 ## Start a preview
 
-To make a model call with the supplied profile, use a host with a credential broker. Before you
-start the preview, set `HTTPS_PROXY` to the broker's proxy and `SSL_CERT_FILE` to its CA bundle. If
-your host uses a [model gateway](../architecture/policy/model-gateway.md) to cap the preview's
-spend, set `PREVIEW_MODEL_ROUTE` to the route the gateway assigns to the preview.
+For model calls with the supplied profile, use a credential broker that the container can reach.
+Before you start the preview, set `HTTPS_PROXY` to the broker's proxy and `SSL_CERT_FILE` to its CA
+bundle. If your broker routes model calls through a
+[model gateway](../architecture/policy/model-gateway.md), set `PREVIEW_MODEL_ROUTE` to the preview's
+lowercase route slug.
 
-1. From the [`preview/` folder](../../preview/), start a local preview on the loopback address.
+1. From [`preview/`](../../preview/) in the pull request checkout, start the preview on loopback.
 
    ```bash
    NIXIE_PREVIEW_BIND=127.0.0.1 NIXIE_PREVIEW_PORT=8080 docker compose up --build --wait
    ```
 
-2. Read the sign-in code and enter it at `http://127.0.0.1:8080`.
+2. Read the latest sign-in code from the logs. Enter it at `http://127.0.0.1:8080`.
 
    ```bash
    docker compose logs --no-log-prefix enrol
    ```
 
-3. Check `http://127.0.0.1:8080/health/ready` for HTTP 200.
+3. Check `http://127.0.0.1:8080/health/ready` for HTTP 200 and `"status":"ready"`.
 
 ## Check a preview
 
-Use `bun verify` to check a conversation turn or see when the scheduled task runs. See the
-[client API](../architecture/channels/api.md) for credentials, request handling and live streams.
+To check a conversation turn, send a message in the browser. To see finished `Preview tick` task
+runs, open `/tasks/ended`. See the [client API](../architecture/channels/api.md) for credentials,
+request handling and live streams.
 
 ## Troubleshoot sign-in through the API
 
-If the browser rejects a sign-in code, run `docker compose run --rm enrol` to get a fresh code. Use
-that code to enrol through the API and see the server's response.
+If the browser rejects a sign-in code, get a fresh code with `docker compose run --rm enrol`. Enrol
+through the API with the fresh code and check the server's response.
 
 ```bash
 jq -n --arg id "$(uuidgen)" --arg code '<sign_in_code>' \
@@ -43,12 +45,12 @@ jq -n --arg id "$(uuidgen)" --arg code '<sign_in_code>' \
   jq 'del(.json.token)'
 ```
 
-Expect a `sessionID` on success. If you get `ENROLMENT_CODE_INVALID`, check that you copied the
-fresh code and used it before it expired.
+Expect a `sessionID` on success. If you get `ENROLMENT_CODE_INVALID`, check that you sent an unused
+code before it expired.
 
 ## Remove the preview
 
-If you no longer need the preview's data, stop it and delete its volumes.
+If you no longer need the preview's data, stop the preview and delete its volumes.
 
 ```bash
 docker compose down --volumes

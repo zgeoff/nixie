@@ -6,14 +6,15 @@ Google Drive for you. To learn how consent, refresh and Forget work, read
 
 ## Before you start
 
-- A Google account that can create a Google Cloud project.
-- A web address for nixie that starts with `https://` and has a domain name, such as
-  `https://nixie.example.org`. Google checks it against the OAuth client exactly.
-- A home page and a privacy policy page on a domain you control. Google asks for both when you
-  publish the app.
-- A `google: {}` section in nixie's config. Without it, Settings → Connections says Google is off.
+- Use a Google account with permission to create a Google Cloud project.
+- Use an `https://` address with a domain name for nixie, such as `https://nixie.example.org`.
+- Have a home page and a privacy policy page on a domain you control because Google asks for both
+  when you publish the app.
+- Add a `google: {}` section to nixie's config. Without that section, Google appears as off under
+  Settings → Connections.
 
 ## Connect
 
-Open Settings → Connections in nixie, on the address above, and follow its steps. They fill in your
-nixie address and link each Google Cloud page you need.
+Open nixie at your `https://` address. Go to Settings → Connections and follow the steps. Copy the
+JavaScript origin and redirect URI that nixie shows into your OAuth client. Follow the links to the
+Google Cloud pages.
