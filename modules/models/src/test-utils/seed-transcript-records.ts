@@ -1,6 +1,7 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { writeRecords } from '@heynixie/log/records';
 import type { LogSeederDeps } from '@heynixie/log/test-utils';
+import invariant from 'tiny-invariant';
 import { modelInputAddedCodec } from '../transcript/model-input-added-codec';
 import { modelMessageCodec } from '../transcript/model-message-codec';
 import { modelRequestEndedCodec } from '../transcript/model-request-ended-codec';
@@ -16,16 +17,15 @@ const usage = {
 };
 
 const model = { model: 'claude-test-1', profile: 'chat-direct' };
+const definitions = { snapshotHash: 'sha256:test' };
 
 // Writes a transcript on the thread: its opening, a request, the message that answered it, a
 // notice, and a second request that failed. Each record but the request starts holds a key.
-export function seedTranscriptRecords(
+export async function seedTranscriptRecords(
   deps: Pick<LogSeederDeps, 'log'>,
   thread: string,
 ): Promise<readonly LogRecord[]> {
-  const definitions = { snapshotHash: 'sha256:test' };
-
-  return writeRecords(deps.log, [
+  const opening = await writeRecords(deps.log, [
     {
       kind: modelTranscriptOpenedCodec.kind,
       definitions,
@@ -56,11 +56,24 @@ export function seedTranscriptRecords(
         inputBytes: 812,
       }),
     },
+  ]);
+
+  const [, answered] = opening;
+
+  invariant(answered, 'the log wrote the first request');
+
+  const answer = await writeRecords(deps.log, [
     {
       kind: modelMessageCodec.kind,
       definitions,
       thread,
-      payload: modelMessageCodec.encode({ ...model, request: 2, stop: 'end', calls: 0, usage }),
+      payload: modelMessageCodec.encode({
+        ...model,
+        request: answered.sequence,
+        stop: 'end',
+        calls: 0,
+        usage,
+      }),
       erasable: {
         message: {
           role: 'assistant',
@@ -90,13 +103,20 @@ export function seedTranscriptRecords(
         inputBytes: 930,
       }),
     },
+  ]);
+
+  const failed = answer.at(-1);
+
+  invariant(failed, 'the log wrote the second request');
+
+  const ending = await writeRecords(deps.log, [
     {
       kind: modelRequestEndedCodec.kind,
       definitions,
       thread,
       payload: modelRequestEndedCodec.encode({
         ...model,
-        request: 5,
+        request: failed.sequence,
         outcome: 'failed',
         error: 'overflow',
         usage,
@@ -104,4 +124,6 @@ export function seedTranscriptRecords(
       erasable: { detail: 'the input passed the window' },
     },
   ]);
+
+  return [...opening, ...answer, ...ending];
 }
