@@ -19,8 +19,7 @@ export function buildGmailWakeCancelTool(deps: GmailDeps): ToolDefinition {
     description:
       'Cancels a wake rule of a connected Google account, whoever set it, so no later mail ' +
       'matches it. Use it when you no longer need to hear about that mail, such as a thread ' +
-      'that is settled. Mail the rule already held still arrives in one later wake. It ' +
-      "needs no one's review, because it only narrows what wakes you.",
+      'that is settled. Mail the rule already held still arrives in one later wake.',
     input: z.strictObject({
       rule: z
         .string()

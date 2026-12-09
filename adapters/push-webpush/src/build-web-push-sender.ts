@@ -31,9 +31,9 @@ export function buildWebPushSender(options: WebPushOptions): PushSender {
   };
 }
 
-// A push service keeps a message for an offline browser this long. A notice that old counts items
-// that may be gone.
-const timeToLiveSeconds = 3600;
+// A push service keeps a message for an offline browser this long, unless the notice sets its own
+// time. A notice that old counts items that may be gone.
+const defaultTimeToLiveSeconds = 3600;
 
 async function sendNotice(
   options: WebPushOptions,
@@ -45,7 +45,7 @@ async function sendNotice(
     JSON.stringify(buildNoticePayload(notice)),
     {
       vapidDetails: options.vapid,
-      TTL: timeToLiveSeconds,
+      TTL: notice.timeToLiveSeconds ?? defaultTimeToLiveSeconds,
       urgency: notice.level === 'loud' ? 'high' : 'low',
     },
   );

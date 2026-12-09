@@ -11,24 +11,43 @@ test('it writes a purchase that the projection holds with the seeded amounts', a
   const rows = await wallet.context.log.writer.db
     .$extendTables<WalletTables>()
     .selectFrom('wallet_purchases')
-    .select(['purchase', 'charged_micros', 'approval', 'repeats'])
+    .select([
+      'purchase',
+      'charged_micros',
+      'allowed_by_kind',
+      'allowed_by_ref',
+      'status',
+      'repeats',
+    ])
     .execute();
 
   expect(rows).toStrictEqual([
-    { purchase: 'abc', charged_micros: 5_000_000, approval: 'lift', repeats: null },
+    {
+      purchase: 'abc',
+      charged_micros: 5_000_000,
+      allowed_by_kind: 'rule',
+      allowed_by_ref: 'allow-spending',
+      status: 'paid',
+      repeats: null,
+    },
   ]);
 });
 
-test('it applies the overrides to the approval and the repeat', async () => {
+test('it applies the overrides to what allowed the purchase and to the repeat', async () => {
   const wallet = await startTestWallet();
 
-  await seedPurchase(wallet.context, { approval: 'approval-9', repeats: 'yearly' });
+  await seedPurchase(wallet.context, {
+    allowedBy: { kind: 'approval', approval: 'approval-9' },
+    repeats: 'yearly',
+  });
 
   const rows = await wallet.context.log.writer.db
     .$extendTables<WalletTables>()
     .selectFrom('wallet_purchases')
-    .select(['approval', 'repeats'])
+    .select(['allowed_by_kind', 'allowed_by_ref', 'repeats'])
     .execute();
 
-  expect(rows).toStrictEqual([{ approval: 'approval-9', repeats: 'yearly' }]);
+  expect(rows).toStrictEqual([
+    { allowed_by_kind: 'approval', allowed_by_ref: 'approval-9', repeats: 'yearly' },
+  ]);
 });

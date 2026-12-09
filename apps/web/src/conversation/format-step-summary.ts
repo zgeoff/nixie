@@ -62,7 +62,7 @@ function formatTools(step: StepActivity): string {
 
 const targetLimit = 60;
 
-export function formatTarget(call: ToolActivity): string | undefined {
+function formatTarget(call: ToolActivity): string | undefined {
   const text = findFinalURL(call) ?? findInputText(call.input);
 
   if (text === undefined || text === '') {
@@ -98,7 +98,7 @@ function formatShortURL(url: URL): string {
   return `${host}${path}`;
 }
 
-export function formatToolName(tool: string): string {
+function formatToolName(tool: string): string {
   return tool.replaceAll(/[_.]+/gu, ' ');
 }
 

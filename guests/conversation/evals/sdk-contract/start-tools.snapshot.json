@@ -1,14 +1,14 @@
 [
   {
     "name": "task.start",
-    "description": "Starts a new task that works on its own from a brief, and returns its ID. Its report comes back to you as a task message. Use it for work that needs its own context, can wait, or lasts beyond this turn, such as research. When you need the answer in this turn, use worker.run, and when a task may already cover the work, check task.list and send the work to it with task.message. To run a task on a schedule, or let it write self-notes, use task.define. The task speaks as you, and reads your memory only with memory set to read. It gets only tools you hold, and a memory read tool also needs memory set to read.",
+    "description": "Starts a new task that works on its own from a brief, and returns its ID. Its report comes back to you as a task message after this turn. Use it for work that needs its own context, can wait, or lasts beyond this turn, such as research. For a cold read of a skill or a document, set persona to none and leave memory out, so the task reads it with nothing you know. When a task may already cover the work, check task.list and send the work to it with task.message. To run a task on a schedule, or let it write self-notes, use task.define. The task speaks as you, and reads your memory only with memory set to read. It gets only tools you hold, and a memory read tool also needs memory set to read.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "runner": {
+          "description": "The runner of the task, which has one value here. Leave it out.",
           "type": "string",
-          "const": "sandbox",
-          "description": "The runner of the task, which has one value here. Leave it out."
+          "const": "sandbox"
         },
         "name": {
           "type": "string",
@@ -23,35 +23,43 @@
           "description": "Everything the task needs to do the work, up to 8,000 characters, because it sees only its brief and the messages it gets. Put the goal and what to report on the first line, because task.list shows only that line."
         },
         "persona": {
+          "description": "default for a task that speaks as you, or none for a task with no persona. Leave it out for your own persona.",
           "type": "string",
-          "enum": ["default", "none"],
-          "description": "default for a task that speaks as you, or none for a task with no persona. Leave it out for your own persona."
+          "enum": ["default", "none"]
         },
         "memory": {
+          "description": "read gives the task your pinned memory, recall and the memory read tools, and none gives it none of them. self_notes is refused here, so to let a task write self-notes, use task.define. Leave it out for none.",
           "type": "string",
-          "enum": ["none", "read", "self_notes"],
-          "description": "read gives the task your pinned memory, recall and the memory read tools, and none gives it none of them. self_notes is refused here, so to let a task write self-notes, use task.define. Leave it out for none."
+          "enum": ["none", "read", "self_notes"]
         },
         "log": {
+          "description": "conversation lets the task read the conversation's log with log.read and log.read_image, and own gives it only its own log. Leave it out for own.",
           "type": "string",
-          "enum": ["own", "conversation"],
-          "description": "conversation lets the task read the conversation's log with log.read and log.read_image, and own gives it only its own log. Leave it out for own."
+          "enum": ["own", "conversation"]
         },
         "tools": {
+          "description": "Up to 50 tools you hold that the task may use, by the name in your tool list or the nixie name, such as [\"web.search\", \"memory.recall\"]. The task always gets task.list, task.message and task.report. Leave it out for those and time.now.",
+          "maxItems": 50,
           "type": "array",
           "items": {
             "type": "string"
           },
-          "uniqueItems": true,
-          "maxItems": 50,
-          "description": "Up to 50 tools you hold that the task may use, by the name in your tool list or the nixie name, such as [\"web.search\", \"memory.recall\"]. The task always gets task.list, task.message and task.report. Leave it out for those and time.now."
+          "uniqueItems": true
+        },
+        "skills": {
+          "description": "The skills you hold that the task may read, by name, such as [\"tide-tables\"]. With any skill, the task also gets skill.read, skill.reload and skill.reload_all, so leave those out of tools. Leave it out for a task with no skills.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "report": {
+          "description": "How the report reaches you: wake to wake you, next_turn to wait for your next turn, or none for no report. Leave it out for wake.",
           "type": "string",
-          "enum": ["wake", "next_turn", "none"],
-          "description": "How the report reaches you: wake to wake you, next_turn to wait for your next turn, or none for no report. Leave it out for wake."
+          "enum": ["wake", "next_turn", "none"]
         },
         "reportShape": {
+          "description": "Fields the task must send with its report, beside its summary. nixie checks their shape, never that they are true. Leave it out for a summary only.",
           "type": "object",
           "properties": {
             "properties": {
@@ -59,37 +67,36 @@
               "description": "The fields the report must hold, by name, each a JSON schema that takes only type, description, enum, items, properties, required, maxLength, maxItems, minimum, maximum, such as { \"price\": { \"type\": \"number\" } }."
             },
             "required": {
+              "description": "The names of the fields the report must always hold. Leave it out to make every field optional.",
               "type": "array",
               "items": {
                 "type": "string"
-              },
-              "description": "The names of the fields the report must always hold. Leave it out to make every field optional."
+              }
             }
           },
           "required": ["properties"],
-          "additionalProperties": false,
-          "description": "Fields the task must send with its report, beside its summary. nixie checks their shape, never that they are true. Leave it out for a summary only."
+          "additionalProperties": false
         },
         "disposable": {
-          "type": "boolean",
-          "description": "false for a task you will message again with more work, which you then close with task.close when you no longer need it. Leave it out for a task that closes once it reports."
+          "description": "false for a task you will message again with more work, which you then close with task.close when you no longer need it. Leave it out for a task that closes once it reports.",
+          "type": "boolean"
         },
         "limits": {
+          "description": "The most turns and model spend the task may use. Leave it out for no limit on either.",
           "type": "object",
           "properties": {
             "turns": {
+              "description": "The most turns the task may take, such as 20.",
               "type": "integer",
-              "minimum": 1,
-              "description": "The most turns the task may take, such as 20."
+              "minimum": 1
             },
             "dollars": {
+              "description": "The most the task may spend on its model, in dollars, such as 2.5.",
               "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "The most the task may spend on its model, in dollars, such as 2.5."
+              "exclusiveMinimum": 0
             }
           },
-          "additionalProperties": false,
-          "description": "The most turns and model spend the task may use. Leave it out for no limit on either."
+          "additionalProperties": false
         }
       },
       "required": ["name", "brief"],
@@ -102,7 +109,7 @@
   },
   {
     "name": "coding.start",
-    "description": "Starts a coding task, in which a coding agent works on a repository in its own session, or joins a session that already runs, and returns the task ID. Use it when your human wants code written or changed in a repository. Give repo for a new session, or session to join one that coding.list_sessions found. It waits for your human's review unless an allow rule covers it. Follow the session with coding.read, steer it with coding.steer, and the events in wake come to you as it works.",
+    "description": "Starts a coding task, in which a coding agent works on a repository in its own session, or joins a session that already runs, and returns the task ID. Use it when your human wants code written or changed in a repository. Give repo for a new session, or session to join one that coding.list_sessions found. Follow the session with coding.read, steer it with coding.steer, and the events in wake come to you as it works.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -119,6 +126,7 @@
           "description": "With repo, everything the coding agent needs, up to 8,000 characters, because it gets nothing else. With session, a note on the task for you, which the session never gets."
         },
         "repo": {
+          "description": "The repository to start a new session on. Give repo or session, never both.",
           "type": "object",
           "properties": {
             "url": {
@@ -131,34 +139,33 @@
             }
           },
           "required": ["url", "ref"],
-          "additionalProperties": false,
-          "description": "The repository to start a new session on. Give repo or session, never both."
+          "additionalProperties": false
         },
         "target": {
+          "description": "With repo, the machine the session runs on. Leave it out for the usual one.",
           "type": "string",
-          "enum": ["cloud/cloud"],
-          "description": "With repo, the machine the session runs on. Leave it out for the usual one."
+          "enum": ["cloud/cloud"]
         },
         "agent": {
-          "type": "string",
-          "description": "With repo, the coding agent to run, such as claude. Leave it out for the usual one."
+          "description": "With repo, the coding agent to run, such as claude. Leave it out for the usual one.",
+          "type": "string"
         },
         "model": {
-          "type": "string",
-          "description": "With repo, the model the coding agent runs on. Leave it out for the agent's own."
+          "description": "With repo, the model the coding agent runs on. Leave it out for the agent's own.",
+          "type": "string"
         },
         "session": {
-          "type": "string",
-          "description": "The ID of a running session to join, as coding.list_sessions shows it, such as s2k7m4p9qa. Joining sends it nothing. Give repo or session, never both."
+          "description": "The ID of a running session to join, as coding.list_sessions shows it, such as s2k7m4p9qa. Joining sends it nothing. Give repo or session, never both.",
+          "type": "string"
         },
         "wake": {
+          "description": "The session events that wake you: waiting when the session waits for input, idle when it stops working, gone when it can no longer be reached, progress, blocked and decision for the notes it sends, and ended. ended, and the answer to coding.message, always wake you. Leave it out for the usual set.",
           "type": "array",
           "items": {
             "type": "string",
             "enum": ["waiting", "idle", "ended", "gone", "progress", "blocked", "decision"]
           },
-          "uniqueItems": true,
-          "description": "The session events that wake you: waiting when the session waits for input, idle when it stops working, gone when it can no longer be reached, progress, blocked and decision for the notes it sends, and ended. ended, and the answer to coding.message, always wake you. Leave it out for the usual set."
+          "uniqueItems": true
         }
       },
       "required": ["name", "brief"],

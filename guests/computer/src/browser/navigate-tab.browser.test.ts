@@ -60,6 +60,7 @@ async function setupTest() {
       request,
       () => Promise.resolve(),
       () => Promise.resolve(),
+      () => Promise.resolve(),
     );
 
     return computerReplySchema.parse(reply);

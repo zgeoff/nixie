@@ -1,43 +1,17 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { featureBudgets } from '@heynixie/policy/budget';
-import { collectToolGroupLines, featureToolGroups } from '@heynixie/tools/groups';
+import { expect, test } from 'bun:test';
+import { actionSettlers } from '@heynixie/actions';
 import { fillWalletLists } from './fill-wallet-lists';
 
-function setupTest() {
-  onTestFinished(() => {
-    featureBudgets.clear();
-    featureToolGroups.set([]);
+test('it empties the list of settlers that the wallet adds to', () => {
+  actionSettlers.add('wallet', {
+    probeNotReached: () => Promise.resolve(false),
+    probeUnconfirmed: () => Promise.resolve(false),
+    writeUnconfirmed: () => Promise.resolve(),
+    probeRetryRefused: () => Promise.resolve(false),
+    writeAnswered: () => Promise.resolve(),
   });
 
-  return {
-    readLineIDs: () =>
-      collectToolGroupLines(['wallet.read'], [], {
-        ownerName: 'Robin',
-        serverDescriptions: {},
-      }).map((line) => line.id),
-  };
-}
+  fillWalletLists();
 
-test('it lists a wallet group for the prompt when the wallet is on', () => {
-  const ctx = setupTest();
-
-  fillWalletLists({ wallet: {} });
-
-  expect(ctx.readLineIDs()).toStrictEqual(['wallet']);
-});
-
-test('it lists no wallet group when the wallet is off', () => {
-  const ctx = setupTest();
-
-  fillWalletLists({ wallet: {} });
-  fillWalletLists({});
-
-  expect(ctx.readLineIDs()).toStrictEqual([]);
-});
-
-test('it reserves the start of a card budget ID whether the wallet is on or not', () => {
-  setupTest();
-  fillWalletLists({});
-
-  expect(featureBudgets.listReservedPrefixes()).toStrictEqual(['card-']);
+  expect(actionSettlers.list()).toStrictEqual([]);
 });

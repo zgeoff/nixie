@@ -9,7 +9,7 @@ export function pickRuleChange(before: Rule | null, after: Rule | null): RuleCha
 
   const change = mergeChanges(pickMatchChange(before, after), pickGrantChange(before, after));
 
-  return mergeChanges(change, pickLiftChange(before.lift, after.lift));
+  return mergeChanges(change, pickLiftChange(before, after));
 }
 
 function pickPresenceChange(before: Rule | null, after: Rule | null): RuleChange {
@@ -78,44 +78,51 @@ function pickSameOutcomeChange(
 }
 
 function pickGrantChange(before: Rule, after: Rule): RuleChange {
-  const granted = collectGrantedTools(before);
-  const granting = collectGrantedTools(after);
+  const granted = collectGrants(before);
+  const granting = collectGrants(after);
 
-  if (granting.some((tool) => !granted.includes(tool))) {
+  if (granting.some((grant) => !granted.includes(grant))) {
     return 'widening';
   }
 
-  return granted.some((tool) => !granting.includes(tool)) ? 'narrowing' : 'unchanged';
+  return granted.some((grant) => !granting.includes(grant)) ? 'narrowing' : 'unchanged';
 }
 
 // An allow rule that lists one of these tools by its exact name lets the tool do more than a match
 // on its effect does, so a list that narrows the match can still widen what the rule grants.
 const grantingTools: ReadonlySet<string> = new Set(['skill.write']);
 
-function collectGrantedTools(rule: Rule): readonly string[] {
-  return rule.outcome === 'allow'
-    ? (rule.tools ?? []).filter((tool) => grantingTools.has(tool))
-    : [];
+// An allow rule grants destination permission to an email address only when it lists the address
+// exactly, never through a pattern, so listing a new exact address widens what the rule grants even
+// when the pattern it replaces matched more.
+function collectGrants(rule: Rule): readonly string[] {
+  if (rule.outcome !== 'allow') {
+    return [];
+  }
+
+  return [
+    ...(rule.tools ?? []).filter((tool) => grantingTools.has(tool)).map((tool) => `tool ${tool}`),
+    ...(rule.destinations ?? [])
+      .filter((destination) => isExactAddress(destination))
+      .map((destination) => `address ${destination.normalize('NFC')}`),
+  ];
 }
 
-// An added lift, a higher cap per action and another budget widen. A removed lift and a lower cap
-// narrow.
-function pickLiftChange(before: Rule['lift'], after: Rule['lift']): RuleChange {
-  if (before === undefined && after === undefined) {
+function isExactAddress(destination: string): boolean {
+  return !destination.includes('*') && /^[^@\s]+@[^@\s]+$/u.test(destination);
+}
+
+// An allow rule that holds a lift matches nothing, so adding a lift narrows the rule, and removing
+// it turns a rule that allowed nothing into a plain allow, which widens. A lift that stays, whatever
+// its figures, changes nothing.
+function pickLiftChange(before: Rule, after: Rule): RuleChange {
+  if (after.outcome !== 'allow') {
     return 'unchanged';
   }
 
-  if (before === undefined) {
+  if (before.lift !== undefined && after.lift === undefined) {
     return 'widening';
   }
 
-  if (after === undefined) {
-    return 'narrowing';
-  }
-
-  if (before.budget !== after.budget || after.perAction > before.perAction) {
-    return 'widening';
-  }
-
-  return after.perAction < before.perAction ? 'narrowing' : 'unchanged';
+  return before.lift === undefined && after.lift !== undefined ? 'narrowing' : 'unchanged';
 }

@@ -55,10 +55,12 @@ test.each([
     endedAtMs: null,
     endedBy: null,
     minutes: row.minutes,
+    rangSequence: null,
   } as const;
 
   const moves = pickCallMoves([call], {
     nowMs: row.nowMs,
+    voice: { ring_seconds: 45 },
     sessionCallIDs: new Set(['c1']),
     reconnectSinceMs: new Map(),
   });
@@ -86,10 +88,12 @@ test.each([
     endedAtMs: null,
     endedBy: null,
     minutes: 0,
+    rangSequence: 7,
   } as const;
 
   const moves = pickCallMoves([call], {
     nowMs: row.nowMs,
+    voice: { ring_seconds: 45 },
     sessionCallIDs: new Set(),
     reconnectSinceMs: new Map(),
   });
@@ -97,7 +101,14 @@ test.each([
   expect(moves).toStrictEqual(row.moves);
 });
 
-test('#pickCallMoves leaves a ringing call alone', () => {
+test.each([
+  { name: 'leaves it alone 1 ms before the ring limit', nowMs: 44_999, moves: [] },
+  {
+    name: 'ends it as missed at the ring limit',
+    nowMs: 45_000,
+    moves: [{ kind: 'end', callID: 'c1', endedBy: 'missed' }],
+  },
+] as const)('#pickCallMoves for a ringing call $name', (row) => {
   const call = {
     callID: 'c1',
     taskID: 't1',
@@ -110,15 +121,17 @@ test('#pickCallMoves leaves a ringing call alone', () => {
     endedAtMs: null,
     endedBy: null,
     minutes: 0,
+    rangSequence: 7,
   } as const;
 
   const moves = pickCallMoves([call], {
-    nowMs: 600_000,
+    nowMs: row.nowMs,
+    voice: { ring_seconds: 45 },
     sessionCallIDs: new Set(),
     reconnectSinceMs: new Map(),
   });
 
-  expect(moves).toStrictEqual([]);
+  expect(moves).toStrictEqual(row.moves);
 });
 
 test.each([
@@ -148,12 +161,14 @@ test.each([
     endedAtMs: null,
     endedBy: null,
     minutes: 1,
+    rangSequence: null,
   } as const;
 
   const waits: [string, number][] = row.sinceMs === null ? [] : [['c1', row.sinceMs]];
 
   const moves = pickCallMoves([call], {
     nowMs: row.nowMs,
+    voice: { ring_seconds: 45 },
     sessionCallIDs: new Set(),
     reconnectSinceMs: new Map(waits),
   });

@@ -20,8 +20,7 @@ export function buildMomentKeepTool(
       'read it again in its own words, and returns its momentID. Use it where a rule was set ' +
       'or a hard case was decided, so the reason behind a fact survives. Write no reflection ' +
       'now: on a later turn, read the moment again with moment.read, then add your reading ' +
-      'with moment.edit. The result counts the moments kept in the last 7 days across every ' +
-      'task, and the count never stops a keep.',
+      'with moment.edit.',
     input: z.strictObject({
       firstEventID: momentInputSchema.firstEventID,
       lastEventID: momentInputSchema.lastEventID,

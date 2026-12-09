@@ -17,6 +17,9 @@ export function runDefinitionsSeed(parts: SeedParts): Promise<SeedResult> {
       onRuleWarning: (warning) => {
         parts.log('definitions.rule_field_unknown', { ...warning }, 'warn');
       },
+      onBudgetWarning: (warning) => {
+        parts.log('definitions.budget_skipped', { ...warning }, 'warn');
+      },
       onToolRenamed: (warning) => {
         parts.log('definitions.tool_renamed', { ...warning }, 'warn');
       },

@@ -2,7 +2,6 @@ import type {
   ConsentCheck,
   ContentSource,
   DecisionFault,
-  DecisionLift,
   DecisionPlace,
   DestinationPermission,
   JSONObject,
@@ -25,6 +24,8 @@ export type RuleOutcome = Rule['outcome'];
 
 export type RuleCheck = NonNullable<Rule['checks']>[number];
 
+export type RuleExceptBlock = NonNullable<Rule['except']>[number];
+
 export type RuleContext = string;
 
 export type RuleSource = (typeof ruleSources)[number];
@@ -34,7 +35,7 @@ export interface RuleCall {
   readonly effects: readonly Effect[];
   readonly context: RuleContext;
 
-  // the definition ID of the task run, or null
+  // the task definition ID of the task run, or null
   readonly task: string | null;
   readonly args: Readonly<Record<string, unknown>>;
 
@@ -113,17 +114,9 @@ export interface PolicyCall {
   readonly entryGroup?: string | null;
   readonly at: number;
 
-  // The call asks whatever an allow rule says, and no lift covers it, such as a call that needs its
+  // The call asks whatever an allow rule says, such as a call that needs its
   // owner's fresh tap. A deny still refuses it.
   readonly alwaysAsk?: boolean;
-
-  // False when the tool's prepare step refuses every lift for the call, so a spend that a lift
-  // covers asks instead. Absent leaves the lift as it is.
-  readonly canLift?: boolean;
-
-  // The only budget a lift may name for the call, such as the budget of the card a purchase pays
-  // with. Absent lets a lift name any budget.
-  readonly liftBudget?: string;
 
   // Joins the effects in force for the tool, for a call whose effects depend on what its input
   // names. A call without it takes the effects in force alone.
@@ -185,9 +178,6 @@ export interface DecisionDetail {
 
   // every rule whose condition errored on this call, whatever its outcome
   readonly conditionErrors?: readonly ConditionError[];
-
-  // set when an allow rule's lift let a purchase past stage 4
-  readonly lift?: DecisionLift;
 }
 
 // An allow rule that matched the call, with the checks the memory gate reads to see what it covers.

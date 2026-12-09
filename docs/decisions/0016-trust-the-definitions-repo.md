@@ -11,7 +11,7 @@ A seed of the definitions repo applies every edit at once, a widening as much as
 - a rule that widens;
 - an effect that leaves a tool;
 - a higher budget limit, or a change to a budget's period or to what it counts;
-- a new lift, or a lift that rises.
+- a new lift, or a lift that rises, while the rule format held lifts.
 
 A seed never writes a rule change proposal, and it withdraws each pending rule change proposal that
 the log holds. A seed leaves every other kind of proposal pending, such as a proposed rule or a
@@ -24,8 +24,7 @@ A widening that starts inside nixie still asks for the user's approval:
 - a [mandate](../architecture/policy/rules.md#mandates).
 
 The device calls `rules.removeRule` and `rules.editRule` refuse a widening, as
-[narrowing a rule from the client](../architecture/policy/rules.md#narrowing-a-rule-from-the-client)
-describes.
+[narrowing a rule from the client](../architecture/policy/rules.md#rules-in-force) describes.
 
 ## Terms
 
@@ -33,19 +32,17 @@ describes.
   persona, the task definitions, the skills, the rules, the tool effects and the budgets.
 - **Seed:** the step that reads the definitions and puts them in force, as
   [seeding](../architecture/core/definitions.md#seeding) describes.
-- **Widening and narrowing:**
-  [the widening check](../architecture/policy/rules.md#the-widening-check) classifies each edit. A
-  widening lets a call through with fewer asks, and a narrowing asks more or denies more.
+- **Widening and narrowing:** [the widening check](../architecture/policy/rules.md#rules-in-force)
+  classifies each edit. A widening lets a call through with fewer asks, and a narrowing asks more or
+  denies more.
 - **Effect:** what a tool declares it does, such as `send` or `spend`. Rules match a tool by its
   effects, so an effect that leaves a tool takes the tool out of the rules that match that effect,
-  as [effects and declarations](../architecture/policy/decision-point.md#effects-and-declarations)
-  describes.
-- **Lift:** the field of an allow rule that lets nixie make purchases without an ask, each up to a
-  cost per purchase and all within one budget, as [lifts](../architecture/policy/budgets.md#lifts)
-  describes.
+  as [effects and declarations](../architecture/policy/decision-point.md#call-scope) describes.
+- **Lift:** the field of an allow rule that let nixie make purchases without an ask, each up to a
+  cost per purchase and all within one budget. No rule holds one now, as
+  [the wallet](../architecture/policy/spending.md#wallet-and-purchases) says.
 - **Rule change proposal:** a proposal that holds a seed's widenings until the user answers it. The
-  [commands](../architecture/policy/rules.md#commands-and-the-proposals-screen) still answer the
-  ones that the log holds.
+  [commands](../architecture/policy/rules.md) still answer the ones that the log holds.
 
 ## Why
 
@@ -64,11 +61,11 @@ describes.
 
 ## Consequences
 
-- A budget raise or a lift from the repo goes in force with no
-  [passkey check](../architecture/policy/passkeys.md#which-answers-take-the-passkey), because the
-  seed writes no proposal for the user to answer. Inside nixie, the user still answers each of these
-  with the passkey: a budget raise in the `always_ask` risk class and a lift in the `lifting` risk
-  class.
+- A budget raise from the repo goes in force with no
+  [passkey check](../architecture/policy/approvals.md#passkey-taps), because the seed writes no
+  proposal for the user to answer. Inside nixie, the user still answers it with the passkey, in the
+  `always_ask` risk class. A lift followed the same path while rules held lifts, with the `lifting`
+  risk class, which now goes to a rule that lets an always-ask effect through.
 - The app can never keep out a widening that the repo holds. To keep a widening out, remove it from
   the repo.
 - A nixie release can drop an effect from a tool's declaration. The next seed applies the drop with

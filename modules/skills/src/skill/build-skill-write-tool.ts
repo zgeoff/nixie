@@ -53,8 +53,7 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
       'Writes a new skill, or a new version of one, with its complete set of files, and ' +
       'returns applied or pending with a message. Use it to keep a procedure for a job that ' +
       'recurs, once you know the steps that work. Read the version in force with skill.read ' +
-      "first. It waits for {{ owner.name }}'s review as a proposal, unless an allow rule " +
-      'names skill.write, and then it applies at once for new tasks, so call skill.reload to ' +
+      'first. When it returns applied, it is in force for new tasks, so call skill.reload to ' +
       'use it here. A file holds text of up to 1 MiB, and the skill up to 10 MiB. When it ' +
       'applies, related lists memory close to the skill.',
     input: skillWriteInput,

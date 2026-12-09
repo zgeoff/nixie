@@ -11,6 +11,7 @@ export function buildSilentEndTool(messaging: Pick<TaskMessaging, 'ownerName'>):
 
   return defineTool({
     name: silentEndToolName,
+    loaded: true,
     description:
       'Ends this turn with nothing sent: no reply to {{ owner.name }} and no task message. Use ' +
       'it when only a task message or a timer woke you and nothing needs saying, in place of ' +

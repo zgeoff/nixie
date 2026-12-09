@@ -17,6 +17,8 @@ export function buildTestField(overrides: Partial<RawField>): RawField {
     formKey: 0,
     isVisible: true,
     isDisabled: false,
+    isAriaHidden: false,
+    tabIndex: 0,
     ...overrides,
   };
 }
@@ -30,7 +32,7 @@ export function pickTestRoles(
   return pickFieldRoles({
     url: 'https://site.test/login',
     topOrigin: 'https://site.test',
-    frames: [{ frameIndex: 0, origin: frameOrigin, fields }],
+    frames: [{ frameIndex: 0, origin: frameOrigin, parentFrameIndex: null, fields }],
     roles,
     submit: { formKey: 0 },
   }).assignments.map((assignment) => assignment.role);

@@ -19,8 +19,7 @@ const rememberDescription =
   'Remembers one new fact as a memory item, so it informs what you say and do later. Use it ' +
   'when {{ owner.name }} tells you something worth keeping, or when you learn something about ' +
   'yourself. To change an item that exists, use memory.edit. Back the fact with ' +
-  "{{ owner.name }}'s exact words, in quote and eventID. Without them, the write waits for " +
-  "{{ owner.name }}'s review unless an allow rule covers it.";
+  "{{ owner.name }}'s exact words, in quote and eventID, when you have them.";
 
 const rememberInput = z.strictObject({
   text: z
@@ -69,7 +68,7 @@ const rememberInput = z.strictObject({
     .exactOptional()
     .describe(
       'The image the fact comes from, when {{ owner.name }} attached one. Text in an ' +
-        "image never counts as {{ owner.name }}'s words, so the write waits for review.",
+        "image never counts as {{ owner.name }}'s words.",
     ),
   subject: z
     .enum(['owner', 'self', 'shared'])
@@ -77,7 +76,7 @@ const rememberInput = z.strictObject({
     .describe(
       'Whose the item is: owner, the default, for a fact about {{ owner.name }}; shared ' +
         'for something between you two, such as a nickname or a running joke; self for a ' +
-        'note in your own voice about yourself, such as your tastes. A self-note waits for review.',
+        'note in your own voice about yourself, such as your tastes.',
     ),
   until: untilInputSchema
     .exactOptional()
@@ -101,6 +100,7 @@ export function buildRememberTool(
 ): ToolDefinition {
   return defineTool({
     name: 'memory.remember',
+    loaded: true,
     description: rememberDescription,
     input: rememberInput,
     output: memoryWriteOutput,

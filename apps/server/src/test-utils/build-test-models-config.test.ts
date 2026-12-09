@@ -23,7 +23,6 @@ test('it builds a conversation role on one profile at the model URL, with no con
     selectable: [],
     limits: {
       taskRun: { default: {}, max: {} },
-      workerRun: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
     },

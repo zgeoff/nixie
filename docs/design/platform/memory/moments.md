@@ -8,7 +8,7 @@ model's reflections beside it. The moment refers to its records by sequence and 
 so the event log stays the one history. A model reaches a moment only through a tool call, either
 from a search or from a memory item's link, and never through per-turn retrieval. Destroying a
 moment shreds the moment's own text and leaves the conversation in the event log.
-[The memory store](../../../architecture/memory/store.md) covers the facts that moments sit beside.
+[The memory store](../../../architecture/core/memory.md) covers the facts that moments sit beside.
 
 ## The first build
 
@@ -20,7 +20,7 @@ The first build implements every part of this design with keyword search:
 - **Export:** moments in the memory export.
 
 Search by meaning over titles, notes and reflections is built. See
-[moments](../../../architecture/memory/moments.md) for how it works.
+[moments](../../../architecture/core/memory.md#moments-and-expiry) for how it works.
 
 ## What a moment holds
 
@@ -123,8 +123,9 @@ week. The places, with invented titles:
 descriptions of `memory.recall` and `moment.read` tell the model to read a linked moment when the
 reason behind a fact matters. Per-turn retrieval and the pinned core never include a moment's title,
 note or reflection. The memory package adds the [weekly count](#the-weekly-count) to the
-[session opening](../../../architecture/core/session-opening.md#status) status, and a moment that
-another task or you keep during a session reaches that session through the events block.
+[session opening](../../../architecture/core/conversation-turns.md#the-inbox-and-the-turn) status,
+and a moment that another task or you keep during a session reaches that session through the events
+block.
 
 `moment.read` returns each record with its source of content. A span that holds outside content
 stays untrusted when it is read, so the task that reads it is tainted under
@@ -140,8 +141,8 @@ date.
 
 `moment.retire` from chat retires a moment, with undo. Only a checked action in the client destroys
 a moment, after a preview bound to the moment and its versions, as
-[the memory store](../../../architecture/memory/store.md#states) sets for memory. An edit after the
-preview opens makes the preview stale.
+[the memory store](../../../architecture/core/memory.md#versions-and-revisions) sets for memory. An
+edit after the preview opens makes the preview stale.
 
 Destroying a moment shreds the keys of its own records: every version of the title, the note and
 each reflection. The span's records stay in the event log, because they are your conversation, not
@@ -150,20 +151,20 @@ the moment.
 The record of a moment tool call holds references, not text: moment IDs, versions and record
 sequences. The title, the note and each reflection live only in the moment records, under their
 keys. **Why:** a destroy then leaves no readable copy in the tool-call records, as the recall record
-does for memory in [the store](../../../architecture/memory/store.md#recall). A destroy also
-rebuilds live sessions and deletes compaction summaries, as
-[destroying a moment](../../../architecture/memory/moments.md#destroying-a-moment) covers. Your
-messages and the replies that quote a moment stay under their own record keys, and the destroy
-preview shows that scope.
+does for memory in [the store](../../../architecture/core/memory.md#memory-in-a-session). A destroy
+also rebuilds live sessions and deletes compaction summaries, as
+[destroying a moment](../../../architecture/core/memory.md#moments-and-expiry) covers. Your messages
+and the replies that quote a moment stay under their own record keys, and the destroy preview shows
+that scope.
 
 For forgetting a record inside a span, see
-[forgetting a record](../../../architecture/channels/api.md#forgetting-a-record),
-[the moment tools](../../../architecture/memory/moments.md#the-tools) and
-[expiry](../../../architecture/core/event-log.md#expiry).
+[forgetting a record](../../../architecture/core/forgetting.md#what-a-forget-reaches),
+[the moment tools](../../../architecture/core/memory.md#moments-and-expiry) and
+[expiry](../../../architecture/core/forgetting.md#what-a-forget-reaches).
 
 ## Storage, backup and export
 
 Moments add no store. Their records and projection live in `nixie.db` and their keys in `keys.db`,
-so the [backups](../../../architecture/deployment/backups.md) and the forget path cover them with no
+so the [backups](../../../architecture/platform/backups.md) and the forget path cover them with no
 change. The memory export includes moments, with each span's text decrypted, under the `export`
 effect.

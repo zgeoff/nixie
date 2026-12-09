@@ -54,7 +54,7 @@ test('it writes the ended record on the conversation thread once, however often 
   const found = await readRecords(ctx.log, { afterSequence: 0, kinds: ['call.ended'] });
 
   expect(found.map((entry) => [entry.record.thread, entry.record.payload])).toStrictEqual([
-    [conversationTaskID, { callID: ctx.callID, endedBy: 'you', minutes: 0 }],
+    [conversationTaskID, { callID: ctx.callID, endedBy: 'you', minutes: 0, wake: true }],
   ]);
 });
 
@@ -127,7 +127,7 @@ test('it charges the minute that has started and no sweep has charged before it 
 
   expect([call?.minutes, found.map((entry) => entry.record.payload)]).toStrictEqual([
     2,
-    [{ callID: ctx.callID, endedBy: 'you', minutes: 2 }],
+    [{ callID: ctx.callID, endedBy: 'you', minutes: 2, wake: true }],
   ]);
 });
 
@@ -241,7 +241,7 @@ test('it answers a second decline of the same ring the same way, and ends the ri
 
   expect([again, found.map((entry) => [entry.record.thread, entry.record.payload])]).toStrictEqual([
     { status: 'done', state: 'ended', endedBy: 'declined' },
-    [[conversationTaskID, { callID: ringing.callID, endedBy: 'declined', minutes: 0 }]],
+    [[conversationTaskID, { callID: ringing.callID, endedBy: 'declined', minutes: 0, wake: true }]],
   ]);
 });
 

@@ -2,7 +2,6 @@ import { logProjections, parseJSONObject } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import type { ToolOutcome } from '@heynixie/tools/definition';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
-import { walletBudgetsProjection } from '../store/wallet-budgets-projection';
 import { walletPurchasesProjection } from '../store/wallet-purchases-projection';
 import { buildWalletTools } from '../tool/build-wallet-tools';
 import type { WalletContext } from '../types';
@@ -21,7 +20,7 @@ export async function startTestWallet(): Promise<TestWallet> {
 
   const log = {
     ...started.log,
-    projections: [...logProjections, walletBudgetsProjection, walletPurchasesProjection],
+    projections: [...logProjections, walletPurchasesProjection],
   };
 
   const context: WalletContext = {
@@ -33,13 +32,6 @@ export async function startTestWallet(): Promise<TestWallet> {
   const tools = new Map(
     buildWalletTools({
       context,
-      budgets: {
-        log,
-        clock: started.clock,
-        zone: 'UTC',
-        definitions: context.definitions,
-        builtIn: () => [],
-      },
       readEntries: () => Promise.resolve([]),
     }).tools.map((tool) => [tool.name, tool]),
   );

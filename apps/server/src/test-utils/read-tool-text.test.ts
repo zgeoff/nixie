@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { featureIDs } from '@heynixie/contract';
-import { loadedToolNames } from '@heynixie/tools/groups';
 import { collectToolTextFailures } from './collect-tool-text-failures';
 import { readToolText } from './read-tool-text';
 import { toolTextExemptions } from './tool-text-exemptions';
@@ -19,18 +18,47 @@ test('it has every feature that adds a tool on, so the checks see every tool', a
   );
 });
 
-test('it finds each tool that a session loads in the tools it checks', async () => {
+test('it loads exactly the tools that most turns need or that the assistant must call at once', async () => {
   const ctx = await setupTest();
 
   expect(
-    [...loadedToolNames].filter((name) => !ctx.tools.some((tool) => tool.name === name)),
-  ).toStrictEqual([]);
+    ctx.tools
+      .filter((tool) => tool.loaded)
+      .map((tool) => tool.name)
+      .toSorted(),
+  ).toStrictEqual([
+    'call.hang_up',
+    'log.read',
+    'memory.edit',
+    'memory.recall',
+    'memory.remember',
+    'notebook.edit',
+    'notebook.find',
+    'notebook.read',
+    'notebook.write',
+    'reminder.list',
+    'reminder.set',
+    'skill.read',
+    'task.list',
+    'task.message',
+    'task.report',
+    'time.now',
+    'turn.end_silently',
+    'web.fetch',
+    'web.search',
+  ]);
 });
 
 test('it reads the tools that only a definitions export adds', async () => {
   const ctx = await setupTest();
 
   expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers(['prompt.write', 'skill.vendor']);
+});
+
+test('it reads no worker.run, because nixie has no workers', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.tools.map((tool) => tool.name)).not.toContain('worker.run');
 });
 
 test('it finds no tool text that breaks a rule, beyond the fields in the exemption list', async () => {

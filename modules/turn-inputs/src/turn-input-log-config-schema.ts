@@ -19,19 +19,26 @@ export interface TurnInputLogConfig {
   readonly sources: Readonly<Record<string, TurnInputSource>>;
 }
 
-const refusedRoleSchema = z.enum(['checker', 'worker']).transform((role, issues) => {
-  issues.addIssue({
-    code: 'custom',
-    message:
-      role === 'checker'
-        ? 'the checker sends no turn frame, so the log cannot capture it'
-        : 'no runner uses the worker role',
+const refusedRoles = {
+  checker: 'the checker sends no turn frame, so the log cannot capture it',
+  worker: 'nixie has no workers, and a started task does their job, so remove this role',
+} as const;
+
+// One enum, not a union of the kept and the refused roles: the config loader prints only each
+// top-level issue, and a union would hide the refusal's sentence behind "Invalid input". The
+// published JSON schema lists only the kept roles, so an editor refuses a refused role too.
+const roleSchema = z
+  .enum([...turnInputRoles, 'checker', 'worker'])
+  .meta({ enum: [...turnInputRoles] })
+  .transform((role, issues): TurnInputRole => {
+    if (role === 'checker' || role === 'worker') {
+      issues.addIssue({ code: 'custom', message: refusedRoles[role] });
+
+      return z.NEVER;
+    }
+
+    return role;
   });
-
-  return z.NEVER;
-});
-
-const roleSchema = z.union([z.enum(turnInputRoles), refusedRoleSchema]);
 
 const sourceSchema = z.strictObject({
   base_url: z.url({ protocol: /^https?$/u }),

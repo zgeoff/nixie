@@ -17,6 +17,7 @@ const outputSchema = z.strictObject({
 export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
   return defineTool({
     name: 'skill.read',
+    loaded: true,
     description:
       "Reads one of your skills, at the version you run with, and returns the skill's " +
       'instructions and the list of its other files, or one of those files. Use it when the ' +

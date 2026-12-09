@@ -12,9 +12,8 @@ const leading: readonly ToolGroup[] = [
   { id: 'computer', names: ['computer.'], buildText: () => 'your own desktop, browser and shell.' },
   {
     id: 'code',
-    names: ['code.', 'file.send'],
-    buildText: (ownerName) =>
-      `run a short program in a sandbox, and give ${ownerName} a file it makes.`,
+    names: ['code.'],
+    buildText: () => 'run a short program in a sandbox.',
   },
   {
     id: 'mail',
@@ -43,6 +42,11 @@ const leading: readonly ToolGroup[] = [
     buildText: () => 'coding agents that work on a repository.',
   },
   { id: 'images', names: ['image.'], buildText: () => 'draw pictures and keep them.' },
+  {
+    id: 'files',
+    names: ['file.send'],
+    buildText: (ownerName) => `show ${ownerName} a file or a picture under your reply.`,
+  },
 ];
 
 // the groups the prompt shows after the MCP servers
@@ -92,7 +96,7 @@ const placed: readonly ToolGroup[] = [
   },
   {
     id: 'tasks',
-    names: ['task.', 'worker.'],
+    names: ['task.'],
     buildText: () => 'start a task for work that should run on its own, and manage your tasks.',
   },
 ];

@@ -27,11 +27,20 @@ export function buildNixieOperationSchemas() {
     heardChars: z.number(),
   });
 
+  const answerPlayedSchema = z.object({
+    kind: z.literal('answer_played'),
+    handOffID: z.string(),
+    firstAudioMs: z.number(),
+    isCutOffByLayer: z.boolean(),
+    isInterruptedByYou: z.boolean(),
+  });
+
   const speechEventSchema = z.discriminatedUnion('kind', [
     heardSchema,
     spokeSchema,
     handOffSchema,
     cutSchema,
+    answerPlayedSchema,
   ]);
 
   // the fake provider a credential test reaches, and the credentials it connects
@@ -74,6 +83,14 @@ export function buildNixieOperationSchemas() {
 
     // a call that rings, with no device carrying it yet, which returns its call ID
     ringHarnessCall: z.null(),
+
+    // a push subscription of a browser on the harness's push service, for a run that opens no
+    // browser to subscribe
+    subscribeHarnessPush: z.null(),
+
+    // the sentence, the link and the payload a browser receives of each push that the harness's
+    // push service took, oldest first
+    readHarnessPushes: z.null(),
 
     // an event that the speech layer's session raises, as the provider would
     emitSpeech: z.object({ sessionID: z.string(), event: speechEventSchema }),

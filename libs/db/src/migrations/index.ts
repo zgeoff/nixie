@@ -119,6 +119,9 @@ import { actionTapHoldMigration } from './0117-action-tap-hold-migration';
 import { walletTablesMigration } from './0118-wallet-tables-migration';
 import { vaultLockMigration } from './0119-vault-lock-migration';
 import { callDoNotDisturbMigration } from './0120-call-do-not-disturb-migration';
+import { callRangSequenceMigration } from './0121-call-rang-sequence-migration';
+import { walletInsideLimitsMigration } from './0122-wallet-inside-limits-migration';
+import { ruleTaskNamesMigration } from './0123-rule-task-names-migration';
 
 // Every migration file in number order. A new migration file adds its import and its line here.
 export const migrationFiles: readonly MigrationFile[] = [
@@ -289,5 +292,17 @@ export const migrationFiles: readonly MigrationFile[] = [
   {
     fileName: '0120-call-do-not-disturb-migration.ts',
     module: { callDoNotDisturbMigration },
+  },
+  {
+    fileName: '0121-call-rang-sequence-migration.ts',
+    module: { callRangSequenceMigration },
+  },
+  {
+    fileName: '0122-wallet-inside-limits-migration.ts',
+    module: { walletInsideLimitsMigration },
+  },
+  {
+    fileName: '0123-rule-task-names-migration.ts',
+    module: { ruleTaskNamesMigration },
   },
 ];

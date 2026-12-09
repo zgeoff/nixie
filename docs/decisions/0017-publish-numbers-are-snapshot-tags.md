@@ -7,7 +7,7 @@
 
 A restore on a new host needs a key snapshot and a data snapshot that belong together, so that the
 key snapshot can decrypt every record in the data snapshot.
-[Backups](../architecture/deployment/backups.md) describes the parts: nixie stages a set, a copy of
+[Backups](../architecture/platform/backups.md) describes the parts: nixie stages a set, a copy of
 its 2 databases, and the backup job publishes each set to 2 restic repositories, one for keys and
 one for data.
 
@@ -15,7 +15,7 @@ The backup job numbers each publish one above the highest `publish-<n>` tag in e
 and tags both snapshots of the publish with that number. Each key snapshot also carries a
 `proven-from-<n>` tag: the lowest publish number of a data snapshot that the key snapshot can
 decrypt. `nixie-backup fetch` matches a data snapshot to the newest key snapshot by these tags, and
-refuses one below that limit, as [the backup pair](../architecture/deployment/backup-pair.md)
+refuses one below that limit, as [the backup pair](../architecture/platform/backups.md#backup-pairs)
 describes. nixie's database, and each set's manifest and receipt, hold no publish number.
 
 ## Why

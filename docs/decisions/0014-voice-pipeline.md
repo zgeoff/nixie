@@ -21,8 +21,8 @@ the answer to every request and GPT-Live speaks it.
 - Once Claude writes the answers, Grok Voice would wait for nixie's turn the same way. What sets the
   two apart is each one's own turn-taking, which the reply run measured on real speech: GPT-Live's
   end-of-turn wait has the shorter tail, it answered quiet speech that Grok Voice missed, and its
-  delegation is built and measured. [Voice calls](../design/platform/channels/voice.md) designs the
-  call on it.
+  delegation is built and measured. [Voice calls](../architecture/channels/calls.md) describes the
+  call built on it.
 
 ## Rejected alternatives
 

@@ -723,6 +723,78 @@ test.each([
     },
     false,
   ],
+  [
+    'the worker role in the turn input log',
+    {
+      models: {
+        profiles: {
+          main: {
+            harness: 'agent-sdk',
+            base_url: 'https://models.example.com',
+            credential: 'deployment:models',
+            auth_header: 'bearer',
+            model: 'model-large',
+            outside_claude: false,
+            effort: 'medium',
+            prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+          },
+        },
+        roles: { conversation: 'main' },
+      },
+      imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
+      definitions: { source: { kind: 'path', path: '/definitions' } },
+      turn_input_log: { roles: ['task', 'worker'] },
+    },
+    false,
+  ],
+  [
+    'the checker role in the turn input log',
+    {
+      models: {
+        profiles: {
+          main: {
+            harness: 'agent-sdk',
+            base_url: 'https://models.example.com',
+            credential: 'deployment:models',
+            auth_header: 'bearer',
+            model: 'model-large',
+            outside_claude: false,
+            effort: 'medium',
+            prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+          },
+        },
+        roles: { conversation: 'main' },
+      },
+      imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
+      definitions: { source: { kind: 'path', path: '/definitions' } },
+      turn_input_log: { roles: ['checker'] },
+    },
+    false,
+  ],
+  [
+    'the task role in the turn input log',
+    {
+      models: {
+        profiles: {
+          main: {
+            harness: 'agent-sdk',
+            base_url: 'https://models.example.com',
+            credential: 'deployment:models',
+            auth_header: 'bearer',
+            model: 'model-large',
+            outside_claude: false,
+            effort: 'medium',
+            prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+          },
+        },
+        roles: { conversation: 'main' },
+      },
+      imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
+      definitions: { source: { kind: 'path', path: '/definitions' } },
+      turn_input_log: { roles: ['task'] },
+    },
+    true,
+  ],
 ])('it gives the same answer as a release build for %s', (_label, config, expected) => {
   Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
 

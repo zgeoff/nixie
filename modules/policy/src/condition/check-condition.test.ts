@@ -60,13 +60,41 @@ test('it names the refused construct', () => {
   });
 });
 
+test.each([
+  ['a comparison', 'definition == "tidy-downloads"'],
+  ['a method call', 'definition.startsWith("tidy")'],
+  ['the receiver of a macro', 'definition.exists(x, x == "a")'],
+  ['a macro body whose variable has another name', 'effects.exists(x, definition == x)'],
+  ['an index', 'args[definition] == "a"'],
+])('it refuses the retired variable definition in %s with the rename', (_title, cel) => {
+  const ctx = setupTest();
+
+  expect(ctx.check(cel)).toStrictEqual({
+    ok: false,
+    fault: 'condition_retired_name',
+    detail: 'the condition variable definition is now task',
+  });
+});
+
+test.each([
+  ['a field named definition', 'args.definition == "a"'],
+  ['a field named definition after a comment', 'args. // a note\n definition == "a"'],
+  ['the bound variable of exists', 'effects.exists(definition, definition == "send")'],
+  ['the bound variable of all', 'effects.all(definition, definition != "send")'],
+  ['a string literal', 'tool == "definition"'],
+])('it accepts %s, which reads no retired variable', (_title, cel) => {
+  const ctx = setupTest();
+
+  expect(ctx.check(cel)).toMatchObject({ ok: true });
+});
+
 test('it refuses an undeclared variable with condition_type', () => {
   const ctx = setupTest();
 
   expect(ctx.check('user.name == "a"')).toMatchObject({ fault: 'condition_type' });
 });
 
-test.each(['tool.exists(x, x == "a")', 'definition.all(x, x == "a")', 'now.exists(x, x)'])(
+test.each(['tool.exists(x, x == "a")', 'task.all(x, x == "a")', 'now.exists(x, x)'])(
   'it refuses a macro over a name that is no list with condition_type: %s',
   (cel) => {
     const ctx = setupTest();
@@ -291,7 +319,7 @@ test.each<readonly [string, string]>([
   ['a macro over a map with all', 'args.all(key, key == "a")'],
   ['a loop body that reads args', 'args.list.exists(x, x == args.count)'],
   ['a loop body that reads args with all', 'args.list.all(x, args.name.contains("a"))'],
-  ['a loop body that reads the definition', 'args.list.exists(x, definition.lowerAscii() == "a")'],
+  ['a loop body that reads the task', 'args.list.exists(x, task.lowerAscii() == "a")'],
   ['a loop body that reads the tool', 'args.names.all(x, x == tool)'],
   ['a loop body that reads args behind has', 'args.list.exists(x, has(args.name))'],
   ['a loop body that reads another list', 'args.list.exists(x, x in args.other)'],

@@ -64,6 +64,8 @@ export const testBuildIDs: readonly string[] = [
   'releaseWriterLock',
   'placeHarnessCall',
   'ringHarnessCall',
+  'subscribeHarnessPush',
+  'readHarnessPushes',
   'emitSpeech',
   'readSpeechCalls',
   'readRegisteredTools',

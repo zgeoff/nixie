@@ -49,7 +49,7 @@ const readTimeoutMs = 30_000;
 
 const screenNote = [
   ' For a web page, use the page tools first, such as computer.browser_read and ',
-  'computer.browser_click, because page text costs far fewer tokens than a screenshot.',
+  'computer.browser_click.',
 ].join('');
 
 const focusSchema = z.strictObject({
@@ -247,9 +247,7 @@ function refuseWheelSteps(by: number): DirectResult | null {
 }
 
 const queuedNote = [
-  " It waits for {{ owner.name }}'s review unless an allow rule covers the site. It then runs ",
-  'against the window it was asked about, and another window there by then refuses it with ',
-  'SCREEN_CHANGED. On the terminal it is refused with USE_RUN, so use computer.run, and on ',
+  ' Another window in its place before it runs refuses it with SCREEN_CHANGED. On the terminal it is refused with USE_RUN, so use computer.run, and on ',
   "the browser's address bar, tabs or window controls with USE_BROWSER_OPEN, so use the ",
   'browser tools. The result names the window that has focus, and shows you the desktop ',
   'after the act.',

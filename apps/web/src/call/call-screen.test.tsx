@@ -9,6 +9,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { fireEvent, within } from '@testing-library/react';
+import { waitFor } from '@zgeoff/testing';
 import { HttpResponse, http } from 'msw';
 import { store } from '../mocks/store';
 import { buildStubCallEnvironment } from '../test-utils/build-stub-call-environment';
@@ -61,7 +62,7 @@ test('it shows a ringing call from its link, with Answer and Decline and no star
   network.use(
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null },
+        json: { callID: 'r1', state: 'ringing', thread: 'rt1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),
@@ -91,6 +92,7 @@ test('it answers the ringing call and connects it when the user presses Answer',
         json: {
           callID: 'r1',
           state: answered.length === 0 ? 'ringing' : 'live',
+          thread: 'rt1',
           endedBy: null,
           reconnect: null,
         },
@@ -124,13 +126,63 @@ test('it answers the ringing call and connects it when the user presses Answer',
   }).toStrictEqual({ answered: 1, offers: 1 });
 });
 
+test('it shows the captions of a call that this device answered', async () => {
+  await createDeviceSession();
+
+  const answered: unknown[] = [];
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: {
+          callID: 'r1',
+          state: answered.length === 0 ? 'ringing' : 'live',
+          thread: 'rt1',
+          endedBy: null,
+          reconnect: null,
+        },
+        meta: [],
+      }),
+    ),
+    http.post('https://nixie.test/rpc/calls/answer', async (options) => {
+      const body = await options.request.json();
+
+      answered.push(body);
+
+      return HttpResponse.json({ json: { callID: 'r1', state: 'connecting' }, meta: [] });
+    }),
+    http.post('https://nixie.test/rpc/calls/connect', () =>
+      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount('/call?ring=r1');
+
+  const answer = await rendered.findByRole('button', { name: 'Answer' });
+
+  fireEvent.click(answer);
+
+  await rendered.findByRole('button', { name: /hang up/iu });
+
+  await store.records.create({
+    thread: 'rt1',
+    kind: 'call.spoke',
+    message: { text: 'Hi, it is me.' },
+  });
+
+  const caption = await rendered.findByText('Hi, it is me.');
+
+  expect(caption.closest('section')?.getAttribute('aria-label')).toBe('Captions');
+});
+
 test('it shows Answer and Decline again after an answer that failed while the call still rings', async () => {
   await createDeviceSession();
 
   network.use(
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null },
+        json: { callID: 'r1', state: 'ringing', thread: 'rt1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),
@@ -173,6 +225,7 @@ test('it answers again with the same action ID after the reply to an answer got 
         json: {
           callID: 'r1',
           state: answered.length === 0 ? 'ringing' : 'connecting',
+          thread: 'rt1',
           endedBy: null,
           reconnect: null,
         },
@@ -223,7 +276,10 @@ test('it says a call that this device answered and could not connect has ended, 
 
   network.use(
     http.post('https://nixie.test/rpc/calls/get', () =>
-      HttpResponse.json({ json: { callID: 'r1', ...call, reconnect: null }, meta: [] }),
+      HttpResponse.json({
+        json: { callID: 'r1', ...call, thread: 'rt1', reconnect: null },
+        meta: [],
+      }),
     ),
     http.post('https://nixie.test/rpc/calls/answer', () => {
       call.state = 'connecting';
@@ -272,7 +328,7 @@ test('it declines the ringing call when the user presses Decline, and opens no m
   network.use(
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null },
+        json: { callID: 'r1', state: 'ringing', thread: 'rt1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),
@@ -302,7 +358,7 @@ test('it says another device answered a call that no longer rings, and offers no
   network.use(
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'r1', state: 'connecting', endedBy: null, reconnect: null },
+        json: { callID: 'r1', state: 'connecting', thread: 'rt1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),
@@ -325,7 +381,7 @@ test('it says a ring that went unanswered has ended, and offers to start a call 
   network.use(
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'r1', state: 'ended', endedBy: 'missed', reconnect: null },
+        json: { callID: 'r1', state: 'ended', thread: 'rt1', endedBy: 'missed', reconnect: null },
         meta: [],
       }),
     ),
@@ -353,7 +409,7 @@ test('it says the call no longer rings when the answer comes too late, and then 
   network.use(
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'r1', state: 'ringing', endedBy: null, reconnect: null },
+        json: { callID: 'r1', state: 'ringing', thread: 'rt1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),
@@ -438,7 +494,7 @@ test('it says the budget ran out when the hang-up reply names the budget before 
     ),
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'c1', state: 'live', endedBy: null, reconnect: null },
+        json: { callID: 'c1', state: 'live', thread: 't1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),
@@ -464,6 +520,71 @@ test('it says the budget ran out when the hang-up reply names the budget before 
   expect(rendered.queryByText('You hung up.')).toBeNull();
 });
 
+test('it shows the captions of both speakers as they arrive, and keeps them coming after a reconnect', async () => {
+  await createDeviceSession();
+
+  network.use(
+    http.post('https://nixie.test/rpc/calls/start', () =>
+      HttpResponse.json({ json: { callID: 'c1', state: 'connecting', thread: 't1' }, meta: [] }),
+    ),
+    http.post('https://nixie.test/rpc/calls/connect', () =>
+      HttpResponse.json({ json: { sdpAnswer: 'answer-1' }, meta: [] }),
+    ),
+    http.post('https://nixie.test/rpc/calls/get', () =>
+      HttpResponse.json({
+        json: { callID: 'c1', state: 'live', thread: 't1', endedBy: null, reconnect: null },
+        meta: [],
+      }),
+    ),
+  );
+
+  const ctx = setupTest();
+  const rendered = ctx.mount();
+
+  const start = await rendered.findByRole('button', { name: 'Start a call' });
+
+  fireEvent.click(start);
+
+  await rendered.findByRole('button', { name: /hang up/iu });
+  await store.records.create({ thread: 't1', kind: 'call.spoke', message: { text: 'Hi there!' } });
+
+  await store.records.create({
+    thread: 't1',
+    kind: 'owner_message',
+    message: { text: 'what is on today', spans: [{ start: 0, end: 16, source: 'dictated' }] },
+  });
+
+  await rendered.findByText('what is on today');
+
+  ctx.peers[0]?.emitConnectionState('failed');
+
+  await rendered.findByText('Reconnecting');
+
+  await waitFor(() => {
+    expect(ctx.peers[1]?.answers).toStrictEqual(['answer-1']);
+  });
+
+  ctx.peers[1]?.emitConnectionState('connected');
+
+  await rendered.findByText('Connected');
+
+  await store.records.create({
+    thread: 't1',
+    kind: 'call.spoke',
+    message: { text: 'Back again.' },
+  });
+
+  await rendered.findByText('Back again.');
+
+  const captions = rendered.getByRole('region', { name: 'Captions' });
+
+  expect(
+    within(captions)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toStrictEqual(['nixie: Hi there!', 'You: what is on today', 'nixie: Back again.']);
+});
+
 test('it shows the code block in the card of a code run proposal that the call made', async () => {
   await createDeviceSession();
 
@@ -476,7 +597,7 @@ test('it shows the code block in the card of a code run proposal that the call m
     ),
     http.post('https://nixie.test/rpc/calls/get', () =>
       HttpResponse.json({
-        json: { callID: 'c1', state: 'live', endedBy: null, reconnect: null },
+        json: { callID: 'c1', state: 'live', thread: 't1', endedBy: null, reconnect: null },
         meta: [],
       }),
     ),

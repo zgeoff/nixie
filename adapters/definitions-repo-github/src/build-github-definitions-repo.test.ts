@@ -3,11 +3,23 @@ import { network } from '@heynixie/mock-server';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { buildGitHubDefinitionsRepo } from './build-github-definitions-repo';
+import { githubDefinitionsAPI } from './github-definitions-api';
 import { createMockGitHubRepo } from './mocks/create-mock-github-repo';
 import { githubAPIURL } from './mocks/github-api-url';
 import { githubStore } from './mocks/github-store';
 import { readMockFiles } from './mocks/read-mock-files';
 import { writeMockBranchFile } from './mocks/write-mock-branch-file';
+
+function setupTest() {
+  return {
+    repo: buildGitHubDefinitionsRepo({
+      repository: 'harbour/definitions',
+      base: 'main',
+      readToken: () => Promise.resolve('token-a'),
+      apiURL: githubDefinitionsAPI.url,
+    }),
+  };
+}
 
 test("it reads the base branch's newest commit as the base revision", async () => {
   await createMockGitHubRepo({ repository: 'harbour/definitions', base: 'main', token: 'token-a' });
@@ -39,6 +51,20 @@ test("it reads the base branch's newest commit as the base revision", async () =
 
   expect(first).toBeString();
   expect(second).not.toBe(first);
+});
+
+test("it reaches GitHub's own API at the adapter's API URL", async () => {
+  const ctx = setupTest();
+
+  network.use(
+    http.get('https://api.github.com/repos/harbour/definitions/git/ref/heads/main', () =>
+      HttpResponse.json({ object: { sha: 'c0ffee' } }),
+    ),
+  );
+
+  const revision = await ctx.repo.readBaseRevision();
+
+  expect(revision).toBe('c0ffee');
 });
 
 test('it reads a file at a revision, and null for a missing one', async () => {

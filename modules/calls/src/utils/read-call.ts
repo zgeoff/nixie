@@ -58,6 +58,19 @@ export async function readEndedCallsSince(
   return rows.map((row) => toCall(row));
 }
 
+// How many calls nixie rang after the time.
+export async function countRingsAfter(db: Kysely<unknown>, afterMs: number): Promise<number> {
+  const row = await db
+    .$extendTables<CallsTables>()
+    .selectFrom('calls')
+    .select((eb) => eb.fn.countAll<number>().as('count'))
+    .where('started_by', '=', 'nixie')
+    .where('started_at', '>', afterMs)
+    .executeTakeFirstOrThrow();
+
+  return row.count;
+}
+
 const rowSchema = z.object({
   call_id: z.string(),
   task_id: z.string(),
@@ -70,6 +83,7 @@ const rowSchema = z.object({
   ended_at: z.number().nullable(),
   ended_by: z.enum(callEndedBys).nullable(),
   minutes: z.number(),
+  rang_sequence: z.number().nullable(),
 });
 
 function toCall(row: CallRow): Call {
@@ -87,5 +101,6 @@ function toCall(row: CallRow): Call {
     endedAtMs: parsed.ended_at,
     endedBy: parsed.ended_by,
     minutes: parsed.minutes,
+    rangSequence: parsed.rang_sequence,
   };
 }

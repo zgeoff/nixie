@@ -35,7 +35,7 @@ import { pickWaitTelling } from './pick-wait-telling';
 import type { OpeningBatch } from './read-opening-batch';
 import { readOpeningBatch } from './read-opening-batch';
 import { readTurnRecalledThrough } from './read-turn-recalled-through';
-import { buildStepHold, buildTaskRun, runApprovedCalls } from './run-approved-calls';
+import { buildTaskRun, runApprovedCalls } from './run-approved-calls';
 import { writeLiveReply } from './write-live-reply';
 import { writeReplyVoids } from './write-reply-voids';
 
@@ -108,7 +108,6 @@ export async function runLiveTurn(
         sources,
         input.run?.opened ?? null,
       ),
-      step: buildStepHold(run, input, plan.signal),
     },
     taskRun,
   );

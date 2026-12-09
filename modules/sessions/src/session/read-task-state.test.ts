@@ -2,17 +2,18 @@ import { expect, test } from 'bun:test';
 import { createAllowedAction } from '@heynixie/actions';
 import {
   buildActionSeeder,
-  buildMockLiftedCall,
+  buildMockPurchaseCall,
   createTestStep,
   seedApprovedProposal,
+  seedAskedAction,
   seedDeclinedProposal,
-  startTestBudgetedActions,
+  startTestActions,
 } from '@heynixie/actions/test-utils';
 import invariant from 'tiny-invariant';
 import { readTaskState } from './read-task-state';
 
 async function setupTest() {
-  const actions = await startTestBudgetedActions();
+  const actions = await startTestActions();
   const step = await createTestStep(actions.context);
 
   return { ...actions, step, taskID: step.lease.workID, seed: buildActionSeeder(actions) };
@@ -21,12 +22,10 @@ async function setupTest() {
 test('#readTaskState reads the pending and approved proposals and each action of a task', async () => {
   const ctx = await setupTest();
 
-  await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 6_000_000));
+  await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
 
-  const pending = await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 7_000_000));
-  const approved = await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 8_000_000));
-
-  invariant('shortID' in pending && 'shortID' in approved);
+  const pending = await seedAskedAction(ctx.context, buildMockPurchaseCall(ctx.step, 7_000_000));
+  const approved = await seedAskedAction(ctx.context, buildMockPurchaseCall(ctx.step, 8_000_000));
 
   await seedApprovedProposal(ctx.context, approved.shortID);
 
@@ -55,11 +54,9 @@ test('#readTaskState reads the pending and approved proposals and each action of
 test('#readTaskState reads a proposal that the owner declined', async () => {
   const ctx = await setupTest();
 
-  await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 6_000_000));
+  await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
 
-  const asked = await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 7_000_000));
-
-  invariant('shortID' in asked);
+  const asked = await seedAskedAction(ctx.context, buildMockPurchaseCall(ctx.step, 7_000_000));
 
   await seedDeclinedProposal(ctx.context, asked.shortID);
 
@@ -73,11 +70,9 @@ test('#readTaskState reads a proposal that the owner declined', async () => {
 test('#readTaskState keeps every proposal and action of a task with dozens of them', async () => {
   const ctx = await setupTest();
 
-  await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 6_000_000));
+  await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
 
-  const asked = await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 7_000_000));
-
-  invariant('shortID' in asked);
+  const asked = await seedAskedAction(ctx.context, buildMockPurchaseCall(ctx.step, 7_000_000));
 
   await ctx.seed.unknownAction({ step: ctx.step, tool: 'test.unknown' });
 
@@ -109,11 +104,9 @@ test('#readTaskState reads an action with an automatic retry after an ambiguous 
 test('#readTaskState reads only the actions of the step and the proposals after its start', async () => {
   const ctx = await setupTest();
 
-  await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 6_000_000));
+  await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
 
-  const asked = await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 7_000_000));
-
-  invariant('shortID' in asked);
+  const asked = await seedAskedAction(ctx.context, buildMockPurchaseCall(ctx.step, 7_000_000));
 
   const state = await readTaskState(ctx.context, {
     taskID: ctx.taskID,
@@ -134,7 +127,7 @@ test('#readTaskState reads only the actions of the step and the proposals after 
 
 test('#readTaskState names an action by a short ID, never by its UUID', async () => {
   const ctx = await setupTest();
-  const queued = await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 6_000_000));
+  const queued = await createAllowedAction(ctx.context, buildMockPurchaseCall(ctx.step, 6_000_000));
 
   invariant('actionID' in queued);
 

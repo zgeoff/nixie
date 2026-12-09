@@ -9,6 +9,7 @@ import {
 } from '@heynixie/model-gateway/test-utils';
 import type { TestModelGateway } from '@heynixie/model-gateway/test-utils';
 import {
+  buildPushConfig,
   connectTestGoogle,
   createSpawnedNixie,
   createTestClient,
@@ -25,7 +26,6 @@ import { approveHeldMcp } from './approve-held-mcp';
 import { approveHeldRegion } from './approve-held-region';
 import { buildAccountHandlers } from './build-account-handlers';
 import { buildFrontHeadScript } from './build-front-head-script';
-import { buildPushConfig } from './build-push-config';
 import { buildScriptedReplies } from './build-scripted-replies';
 import { buildVaultConfigLines } from './build-vault-config-lines';
 import { collectActionProposals } from './collect-action-proposals';
@@ -46,6 +46,7 @@ import { sendSpendProbe } from './send-spend-probe';
 import { serveControl } from './serve-control';
 import { startAPIRelay } from './start-api-relay';
 import { startFakeRateSite } from './start-fake-rate-site';
+import { startHarnessCheckout } from './start-harness-checkout';
 import { startHarnessSite } from './start-harness-site';
 import { trustSite } from './trust-site';
 import { writeRecordLines } from './write-record-lines';
@@ -150,7 +151,9 @@ export async function runVerifyHarness(): Promise<void> {
   // A start with NIXIE_VERIFY_JOB_SKILLS=1 puts 2 skills and a job in the definitions: the job lists
   // one skill and fires every 5 minutes.
   const isJobSkillsOn = process.env['NIXIE_VERIFY_JOB_SKILLS'] === '1';
-  const push = buildPushConfig();
+
+  // the ring's link names a host of its own, because the step reads the link and opens no browser
+  const push = buildPushConfig('https://nixie.test');
 
   const nixie = await createSpawnedNixie(stack, {
     isDataEmpty: true,
@@ -320,6 +323,10 @@ export async function runVerifyHarness(): Promise<void> {
 
   stack.defer(() => site.stop(true));
 
+  const checkout = startHarnessCheckout();
+
+  stack.defer(checkout.stop);
+
   const callState: CallState = { callID: null, gate: null };
 
   const control = serveControl({
@@ -341,6 +348,7 @@ export async function runVerifyHarness(): Promise<void> {
       model: nixie.model,
       request: (operation, args) => server.request(operation, args),
       siteURL: `http://pages.test:${String(site.port)}/`,
+      checkoutURL: `https://shop.test:${String(checkout.port)}/`,
     }),
     showOnDevice: (show) => runDeviceShow(api.client, nixie.model, show),
     listenToAudio: (listen) => Promise.resolve(runListenToAudio(nixie.model, listen)),
@@ -371,6 +379,8 @@ export async function runVerifyHarness(): Promise<void> {
           emitSpeech: (event) =>
             server.request('emitSpeech', { sessionID: 'fake-session-1', event }),
           readSpeechCalls: () => server.request('readSpeechCalls', null),
+          subscribePush: () => server.request('subscribeHarnessPush', null),
+          readPushes: () => server.request('readHarnessPushes', null),
           readStartedCallID: async () => {
             const records = await nixie.readRecords();
 

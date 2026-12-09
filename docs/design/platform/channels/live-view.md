@@ -7,8 +7,9 @@ see the same state. Read the projections in the [event log design](../core/event
 conversation's task tools and task states in [tasks](../../../architecture/core/tasks.md).
 
 Read this before you build or change the dashboard, a task's view, the task controls or the stream
-the client follows. Then read [the client architecture](../../../architecture/channels/client.md),
-which describes what is built, before you change code.
+the client follows. Then read
+[the client architecture](../../../architecture/channels/web-client.md), which describes what is
+built, before you change code.
 
 | Tier | View      | Holds                                                                                                   |
 | ---- | --------- | ------------------------------------------------------------------------------------------------------- |
@@ -28,10 +29,8 @@ nixie and not a task group, holds the coding sessions that nixie supervises thro
 shows the title, state, last update and what the task waits on, such as "approval: send email". A
 job run also shows its scheduled time and whether it is a catch-up. The trigger report lists the
 scheduled times a job run skipped or ran late;
-[what opens a task run](../../../architecture/core/definitions.md#what-opens-a-task-run) holds a job
-run's trigger details. The dashboard filters by job and state. For what is built, which keeps 3
-groups, Conversation, Working and Held, read
-[the task dashboard](../../../architecture/channels/client.md#the-task-dashboard).
+[what opens a task run](../../../architecture/core/tasks.md#task-runs-and-reports) holds a job run's
+trigger details. The dashboard filters by job and state.
 
 ## A task as a conversation
 
@@ -40,16 +39,13 @@ reports. Each step's work shows as a compact line that expands. A tool call show
 decision and its rule, a worker its question, answer and sources, an action its recorded outcome,
 and a memory read or write its items and versions. A proposal draws no line, and its card can show
 in a toast beside the list under the rules in
-[the client](../../../architecture/channels/client.md#approvals). A record with no renderer still
-shows by its kind. No line in a task's view offers its raw record, because the raw record is a
-debugging view and belongs to the live view in tier 2. A raw record is the stored event-log record
-as written, with all its fields.
+[the client](../../../architecture/policy/approvals.md#the-proposal-and-its-card). A record with no
+renderer still shows by its kind. No line in a task's view offers its raw record, because the raw
+record is a debugging view and belongs to the live view in tier 2. A raw record is the stored
+event-log record as written, with all its fields.
 
 Payloads over 4 KB load on demand, which keeps a long task's page small; the cut size is
-`payloadClipBytes`, set in the
-[API's large payloads](../../../architecture/channels/api.md#large-payloads). The
-[client architecture](../../../architecture/channels/client.md#worker-runs-and-large-payloads)
-describes the worker line and the load on demand.
+`payloadClipBytes`.
 
 ## Stepping in
 
@@ -75,6 +71,4 @@ destroyed arrives as a gap.
 ## After reading
 
 Build tier 1 first: the dashboard, a task as a conversation and the controls. Build tier 2 as views
-over the same projections. For the coding-session group, its controls and its stream events, read
-[the client doc](../../../architecture/channels/client.md#the-task-dashboard) and
-[supervising in the live view](../../../architecture/core/coding-tasks.md#supervising-in-the-live-view).
+over the same projections.

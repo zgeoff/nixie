@@ -1,126 +1,122 @@
-# Architecture overview
+# nixie architecture
 
-nixie keeps all of its state in one SQLite database, which one process writes, and records
-everything it does in an append-only event log. Every model loop runs in a sandbox, an imp microVM
-with no network of its own, and acts on the world only by calling nixie's tools. The tools run on
-the host, outside the sandbox, and every call passes a decision point before it runs. A call whose
-effects reach outside nixie becomes an action on a durable queue, so a crash never runs it twice.
-[The product overview](../overview.md) says what nixie is for and who it works for.
-
-The code is one Bun workspace, which the [code layout](./code-layout.md) describes: domain modules
-under `modules/`, adapters to outside systems under `adapters/`, the programs that run inside a
-sandbox under `guests/`, shared libraries under `libs/`, and the deployables under `apps/`. Modules
-never import adapters and never form a cycle, so the server, as the composition root, passes each
-module what it needs from the others. The conversation runs each turn as a task step that spawns a
-model loop in its long-lived sandbox ([conversation turns](./core/conversation-turns.md)), on the
-model profile that the deployment configuration maps to the conversation role
-([model profiles](./core/model-profiles.md)).
-
-## The path of a tool call
-
-A tool call starts in a model loop inside a sandbox and ends as records in the log, with an action
-on the queue when the call acts outside nixie.
+nixie records work on the server so the user can see what happened and the server can recover after
+a restart. The assistant uses a sandbox and asks the server to run tools. The server decides what
+the assistant can do and uses its records to answer client requests.
 
 ```mermaid
 flowchart LR
-  M["model loop<br>in a sandbox"] -->|"tool route"| E["tool endpoint<br>one socket per run"]
-  E --> S{"input schema"}
-  S -->|valid| D{"decision point"}
-  D -->|deny| R["result record"]
-  D -->|"allow, direct"| T["the tool runs"] --> R
-  D -->|"allow, queued"| Q[("action queue")]
-  Q --> A["action runner"] --> C["connector"] --> O["outcome record<br>in the task's inbox"]
-  Q -.->|"outcome, or the action ID"| R
+    User["The user"] -->|message| API["API"]
+    API -->|accepted input| Inbox["Task inbox"]
+    Inbox --> Runner["Task runner"]
+    Runner -->|turn| Guest["Assistant in a sandbox"]
+    Guest -->|tool request| Tools["Host tools and policy"]
+    Tools -->|result or pending work| Guest
+    Tools -->|call records| Log["Event log"]
+    Guest -->|reply| Runner
+    Runner -->|turn records| Log
+    Log -->|visible records and changes| Client["Web client"]
 ```
 
-The sandbox has no network route to the host. Its tool route is a reverse forward that imp opens
-from a loopback port inside the guest to the host, and the sandbox adapter relays each connection to
-the tool endpoint of the run that owns the sandbox ([sandboxes](./connectors/sandboxes.md)). The
-socket a connection arrives on decides its run, so a guest can never act as another run. The
-endpoint lists only the tools on the run's tool list, checks each call's input, asks the decision
-point, and records the call with its decision before the tool runs
-([tool calls](./connectors/tool-calls.md)). The decision point decides each call from the user's
-rules: a deny rule beats an ask rule, an ask rule beats an allow rule, and a call that no rule
-covers asks the user ([the decision point](./policy/decision-point.md)).
+A task is a piece of work the server keeps across restarts. Its inbox holds messages and events for
+the runner. A turn is one invocation of the assistant on a thread, such as the ongoing conversation.
+The event log is the server's ordered record of what happened.
 
-A tool with effects outside nixie, such as a send or a write, never runs inside the turn. The call
-becomes an action whose ID keys each attempt that the connector sends to its provider, and a pool of
-action runners attempts it apart from the task runners ([actions](./core/actions.md)). The turn
-waits a bounded time for the outcome. The outcome reaches the task's inbox either way, so the task's
-next step reads it. Besides the calls that a rule or the user's approval allows, the queue carries
-the action that the queue check queues at each start, and the crash tests' send tool in a test
-build.
+Start at the server's wiring and trace what your change touches. Check package boundaries in
+[Code layout](./code-layout.md), then read the linked subsystem docs for rules to preserve.
 
-A task runner can queue actions of its own too. A [coding task](./core/coding-tasks.md) steers a
-coding session that runs in another program. Each spawn, steer, note and stop of that session is
-such an action, and the decision point decides it before each attempt, as it decides a tool call.
+## From a message to a reply
 
-## The client path
+When the user sends a chat message, the [API](./channels/api.md) acknowledges the stored input
+without waiting for the [conversation turn](./core/conversation-turns.md) to start. If the client
+retries with matching input, it can recover the acknowledgement without queuing the message again.
+The [web client](./channels/web-client.md) follows committed records by sequence, so it can catch up
+on a reply after reconnecting.
 
-The user talks to nixie through a client that calls one typed API, the oRPC contract in
-`libs/contract` ([the client](./channels/client.md)). The web client is a TanStack Start server of
-its own beside the API, and the deployment design puts both behind a reverse proxy on one host name.
+[Triggers](./core/triggers.md) can start or wake work while the browser is closed. During a
+[voice call](./channels/calls.md), the server can start a turn when the speech layer passes a
+request to the assistant. The server can wake work through configured rules when a message arrives
+by [text](./connectors/texts.md), in [Gmail](./connectors/google.md), or in the
+[assistant's mailbox](./connectors/mailbox.md).
+
+Keep waits in [task state](./core/tasks.md) so the server can resume work without keeping the
+process that ran the last step. At step commit, check that the runner still holds its claim so a
+replaced runner cannot commit. An [action](./core/actions.md) can reach an outside service before
+nixie records the outcome. If a crash leaves the outcome uncertain, keep it unknown until the server
+can confirm the outcome or retry the action safely.
+
+## Server, sandboxes, and services
 
 ```mermaid
 flowchart LR
-  B["browser"] -->|"every request"| P["reverse proxy"]
-  P -->|"/rpc"| API["nixie API"]
-  P -->|"every other path"| W["web server<br>TanStack Start"]
-  W -->|"private URL,<br>session as a bearer token"| API
+    Browser["Browser"] --> Origin["Shared web origin"]
+    Origin --> Web["Web server"]
+    Origin --> Server["nixie server"]
+    Web -->|API| Server
+    Server -->|outbound control and tool relay| Imp["imp host and credential broker"]
+    Imp <-->|guest wire and grants| Guest["Guest microVMs"]
+    Imp -->|direct model route| Provider["Model provider"]
+    Imp -.->|gateway model route| Gateway["Model gateway"]
+    Gateway --> Provider
+    Server -.->|spend control| Gateway
+    Server -->|connector calls| Services["Outside services"]
+    Server -.->|staged snapshots| Backup["Backup job"]
+    Backup --> Restic["Restic repositories"]
 ```
 
-The browser calls the API on its own origin, so one host-only session cookie reaches both servers
-and no call crosses origins. The web server holds no session of its own. When it renders a page, it
-forwards the browser's session to the API as a bearer token, so a render carries exactly the
-authority of the browser that asked for it. [The API](./channels/api.md) covers device sessions,
-message sends and the live stream on the server side.
+On Compose and Kubernetes, serve the web server and API from one origin so the browser can use the
+same session. Scale the web server independently of the database writer. Keep the writer on local
+storage because its lock protects processes on one host. See [deployment](./platform/deployment.md).
 
-## Topology
+Keep the [sandbox](./connectors/sandboxes.md) tool route tied to its guest so the server can apply
+the permissions for that work. The test build can use local processes in place of microVMs. To
+change how the server steers the [assistant's computer](./connectors/computer.md) or supervised
+[coding sessions](./connectors/coding.md), use the server interface for that work. The server keeps
+both interfaces separate from the conversation guest.
 
-The built parts run in two kinds of process. The nixie server is the one process that writes the
-database, and it holds an exclusive lock on its data directory for its whole life, so a second copy,
-such as the new pod of a rollout, exits instead of writing ([the database](./core/database.md)). It
-reaches impd, imp's daemon, which runs every sandbox as a microVM, through the sandbox adapter. The
-tool endpoint listens on Unix sockets in a directory only nixie's user may enter, and nothing
-reaches it except through a sandbox's reverse forward. [The server](./deployment/server.md) covers
-how the nixie process starts, reports its health and stops, and the nixie image it ships in. The web
-server is the second process. The repo builds its image and the conversation's guest image, which
-holds the guest's 2 bundles and the Agent SDK's CLI and runs in a sandbox.
-[Kubernetes](./deployment/kubernetes.md) covers the reference manifests that run both processes in a
-cluster, and the [Compose recipe](../guides/compose.md) runs them on one host.
+## Records, keys, and definitions
 
-## Data
+The server keeps the [event log](./core/event-log.md) in its main database. Messages, task and
+action state, approvals, and account metadata share the writer. A projection is a table derived from
+records. For projections maintained on append, keep the record and the projection update in the same
+transaction so readers see one committed change. See [the database](./core/database.md).
 
-The data directory sits on a local volume and holds two SQLite files:
+The server can leave ciphertext in the log when it deletes the key from the key store. When changing
+where the assistant's context is stored, account for that copy in
+[forgetting](./core/forgetting.md). A sandbox can hold session state. The
+[backup job](./platform/backups.md) publishes eligible staged snapshots of both databases to
+separate repositories. When the server deletes a key from the live database, have the job remove
+older key snapshots from the backup repository too.
 
-- **`nixie.db`** holds the event log, the projections that fold it into tables, the definitions in
-  force, and the state that lives outside the log: the leases runners hold, the writer epoch and the
-  schema version. Before a release migrates it, nixie writes a copy of it beside it.
-- **`keys.db`** is the key store. It holds one key per record that has free text and one per memory
-  item, each wrapped by the deployment key, so a backup of `nixie.db` holds only ciphertext, and
-  deleting a key forgets that record's or that item's text in every copy
-  ([erasable fields](./core/erasable-fields.md), [the memory store](./memory/store.md)).
+The server records the [definitions](./core/definitions.md) it puts in force. It keeps
+[memory](./core/memory.md) as facts with optional evidence.
 
-Every fact nixie keeps is a record first. A projection, such as the tasks table or the actions
-table, changes in the same transaction as the record that changes it, and a rebuild from the first
-record gives the same rows ([the event log](./core/event-log.md)). The leases, the writer epoch and
-the schema version sit outside the log, because they say who may write now and what shape the file
-has, not what happened.
+## Authority, credentials, and spending
 
-## Cross-cutting
+The server grants each client its own scope at [sign-in](./channels/auth.md). It checks that scope
+on writes and ends a live feed when it revokes the session. When the host checks a tool call against
+[policy](./policy/decision-point.md), it considers the caller's scope, the tool's effects, and the
+user's [rules](./policy/rules.md). The client reads the
+[tool call record](./connectors/tool-calls.md). Bind an [approval](./policy/approvals.md) to the
+operation the user saw. Before attempting a queued call with stored policy inputs, recheck policy
+because rules can change while work waits.
 
-- **One writer.** The writer lock, and a writer epoch that every write transaction checks first,
-  keep a second process from writing, even when a bug drops the lock
-  ([the single writer](./core/database.md#the-single-writer)).
-- **Definitions on every record.** Every record carries the snapshot hash of the definitions in
-  force, so a replay of a decision can read the persona and the policy it ran under
-  ([the definitions](./core/definitions.md)).
-- **One claim path.** Task steps and action attempts claim their work through one lease with a
-  generation, and every write a runner makes checks that generation, so a runner that lost its claim
-  commits nothing ([leases and the restart sweep](./core/leases-and-restart-sweep.md)).
-- **Free text is erasable.** Message text, tool arguments and tool results sit in a record's
-  encrypted fields under the record's own key, never in its plain payload, and no projection reads
-  them.
-- **Test builds.** One compile-time flag marks a test build. The release bundle drops every branch
-  behind it with its imports, so the test sandbox, the crash-test fault points and the test policy
-  rule never ship.
+Resolve [connections](./connectors/connections.md) at the point of use so a call respects a
+disconnection. Bind [credentials](./connectors/credentials.md) to the intended service and keep
+their values out of the assistant's input. Keep [MCP tool](./connectors/mcp.md) calls bound to the
+pinned declaration because the tool can change at its server. Connect to the checked address for
+[public web requests](./connectors/outbound-requests.md) so a later DNS answer cannot redirect the
+request.
+
+For limits on gateway routes, consult the [model gateway](./policy/model-gateway.md) because it
+keeps its usage counters and plan logins outside nixie's database. A deployment that calls the
+provider directly can account for turns using profile prices. Preserve
+[turn charges](./policy/spending.md) when changing an exit path, including when a turn completes
+without a reply.
+
+## Features and releases
+
+Use the server's [feature switches](./platform/feature-switches.md) to decide which tools,
+background work, and client controls to expose. The database can still hold a feature's records
+after you turn it off. Before rolling back to an older [release](./platform/releases.md), check that
+the release supports the database's reader version.

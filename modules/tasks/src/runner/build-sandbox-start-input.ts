@@ -13,6 +13,15 @@ const toolsSchema = uniqueItems(z.array(z.string()).max(50))
       'task.list, task.message and task.report. Leave it out for those and time.now.',
   );
 
+const skillsSchema = z
+  .array(z.string())
+  .exactOptional()
+  .describe(
+    'The skills you hold that the task may read, by name, such as ["tide-tables"]. ' +
+      'With any skill, the task also gets skill.read, skill.reload and skill.reload_all, so ' +
+      'leave those out of tools. Leave it out for a task with no skills.',
+  );
+
 const reportShapeSchema = z
   .strictObject({
     properties: z
@@ -84,6 +93,7 @@ export function buildSandboxStartInput(bounds: TaskStartBounds): z.ZodType<Sandb
           'log.read_image, and own gives it only its own log. Leave it out for own.',
       ),
     tools: toolsSchema,
+    skills: skillsSchema,
     report: z
       .enum(['wake', 'next_turn', 'none'])
       .exactOptional()

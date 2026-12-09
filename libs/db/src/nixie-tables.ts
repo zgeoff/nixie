@@ -83,6 +83,7 @@ export interface NixieTables {
     readonly minutes: number;
     readonly updated_sequence: number;
     readonly answered_at: number | null;
+    readonly rang_sequence: number | null;
   };
   readonly client_actions: {
     readonly client_action_id: string;
@@ -1133,9 +1134,6 @@ export interface NixieTables {
     readonly created_at: number | null;
     readonly is_noticed: number;
     readonly fingerprint: string | null;
-    readonly frame_origins: string;
-    readonly currency: string | null;
-    readonly budget: string | null;
     readonly entry_key_id: string | null;
   };
   readonly vault_groups: {
@@ -1189,12 +1187,6 @@ export interface NixieTables {
     readonly end_reason: string | null;
     readonly updated_sequence: number;
   };
-  readonly wallet_budgets: {
-    readonly budget_id: string;
-    readonly account: string;
-    readonly limit_micros: number;
-    readonly updated_sequence: number;
-  };
   readonly wallet_purchases: {
     readonly purchase: string;
     readonly action_id: string;
@@ -1204,10 +1196,15 @@ export interface NixieTables {
     readonly amount_micros: number;
     readonly currency: string;
     readonly page_total_micros: number | null;
-    readonly charged_micros: number;
+    readonly charged_micros: number | null;
     readonly rate: string | null;
     readonly merchant: string;
-    readonly approval: string;
+    readonly status: string;
+    readonly allowed_by_kind: string;
+    readonly allowed_by_ref: string | null;
+    readonly allowed_by_revision: number | null;
+    readonly origin_kind: string | null;
+    readonly origin_task: string | null;
     readonly card: string;
     readonly repeats: string | null;
     readonly cancelled_at: number | null;

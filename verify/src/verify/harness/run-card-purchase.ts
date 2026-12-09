@@ -25,8 +25,9 @@ const cardPurchase = {
   expiry: '12/31',
   code: '58173',
 
-  // the pay button of the harness checkout, which the snapshot numbers fourth
-  submit: 'E4',
+  // the pay button of the harness checkout; a snapshot numbers only the page's own controls, never
+  // those inside the card frame, so the button is the first
+  submit: 'E1',
 } as const;
 
 // Adds the stand-in card to the vault, which the vault page adds only after a passkey tap, then

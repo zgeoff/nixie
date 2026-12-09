@@ -2,7 +2,9 @@ import { collectOfferedToolNames } from '@heynixie/server/test-utils';
 import type { ScriptedModelRequest, ScriptedReply } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildMandateReplies } from './build-mandate-replies';
 import { buildReminderReplies } from './build-reminder-replies';
+import { buildTaskSkillReplies } from './build-task-skill-replies';
 import type { controlRoutes } from './control-routes';
 
 type ScriptedBody = NonNullable<ScriptedModelRequest['body']>;
@@ -47,26 +49,7 @@ export function buildScriptedReplies(
         ];
 
   const ruleCondition =
-    reply.ruleCondition === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'mcp__nixie__rule_propose_mandate',
-              input: {
-                title: reply.ruleCondition.title,
-                rules: [
-                  {
-                    outcome: 'allow',
-                    tools: ['memory.remember'],
-                    cel: reply.ruleCondition.cel,
-                    note: reply.ruleCondition.note,
-                  },
-                ],
-              },
-            },
-          },
-        ];
+    reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
   const drawing = reply.draw === undefined ? [] : buildDrawingReplies(reply.draw);
 
@@ -217,7 +200,8 @@ export function buildScriptedReplies(
     ];
   }
 
-  const { reply: taskReply, memory: taskMemory, ...task } = reply.task;
+  const { reply: taskReply, memory: taskMemory, skillReads, skillReport, ...task } = reply.task;
+  const forTask = { when: (body: ScriptedBody) => !isConversationTurn(body) };
 
   // A task writes memory only when its start grants the read and the tool
   const taskStart =
@@ -232,7 +216,7 @@ export function buildScriptedReplies(
               name: 'mcp__nixie__memory_remember',
               input: { text: taskMemory, gist: 'a scripted note', topic: 'verify' },
             },
-            when: (body: ScriptedBody) => !isConversationTurn(body),
+            ...forTask,
           },
         ];
 
@@ -260,7 +244,9 @@ export function buildScriptedReplies(
     { text: reply.text, ...forCost, ...forConversation },
     ...handoverAnswer,
     ...taskProposal,
-    { text: taskReply, when: (body: ScriptedBody) => !isConversationTurn(body) },
+    ...buildTaskSkillReplies({ skills: task.skills, skillReads, skillReport }, forTask),
+    { text: taskReply, ...forTask },
+    ...(skillReport === undefined ? [] : [{ text: skillReport.answer, ...forConversation }]),
   ];
 }
 

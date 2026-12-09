@@ -27,8 +27,8 @@ export interface SandboxRunnerOptions extends SystemTaskOptions {
   // run of a definition with memory read gets them too
   readonly memoryReadTools: readonly string[];
 
-  // the tools that mount a run's listed skills under /skills/<name>/, so the task run of a
-  // definition that lists skills holds them beside its skill tools
+  // the tools that mount a run's listed skills under /skills/<name>/, so a task run that lists
+  // skills holds them beside its skill tools
   readonly skillMountTools: readonly string[];
 
   // the tools that would mount skills and are off, so no tool registers under their names: such a
@@ -55,7 +55,7 @@ export interface SandboxRunnerOptions extends SystemTaskOptions {
   readonly spend?: TurnStop;
   readonly log: Logger;
 
-  // the skills of a run whose definition lists some, or absent where no skills are loaded
+  // the skills of a task run that lists some, or absent where no skills are loaded
   readonly skills?: RunSkills;
 
   // the calls module's side of a call's turns, or absent where calls are off
@@ -80,6 +80,9 @@ export interface CallStepHooks {
 
   // the tools that only a call's session holds
   readonly addedToolNames: readonly string[];
+
+  // the conversation's tools of the calls feature that a call's session never holds
+  readonly excludedToolNames: readonly string[];
 
   // Runs one step of a call's thread around the model turn, answers the speech layer when the turn
   // ends and ends the call when the turn asked to hang up.

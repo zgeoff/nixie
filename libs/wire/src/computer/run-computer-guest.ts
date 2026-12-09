@@ -21,15 +21,21 @@ export type AskScan = (url: string) => Promise<void>;
 // asks the server to scan the text of a request's headers or body, which holds no URL to exempt
 export type AskScanText = (text: string) => Promise<void>;
 
+// tells the server which frames hold the card fields a fill picked, and waits for its pass; rejects
+// when the server cancels the fill
+export type AskCardFramesPicked = (fill: string, origins: readonly string[]) => Promise<void>;
+
 export type ComputerHandler = (
   request: ComputerRequest,
   askScan: AskScan,
   askScanText: AskScanText,
+  askCardFramesPicked: AskCardFramesPicked,
 ) => Promise<ComputerReply>;
 
 export interface ComputerScanAsks {
   readonly askScan: AskScan;
   readonly askScanText: AskScanText;
+  readonly askCardFramesPicked: AskCardFramesPicked;
 }
 
 // sends a VNC frame to the server, between the frames of any reply
@@ -63,6 +69,8 @@ export async function runComputerGuest(
   const asks: ComputerScanAsks = {
     askScan: (url) => askServer({ kind: 'hop', url }),
     askScanText: (text) => askServer({ kind: 'hop-content', text }),
+    askCardFramesPicked: (fill, origins) =>
+      askServer({ kind: 'card_frames_picked', fill, origins }),
   };
 
   options.onReady?.(asks);
@@ -81,7 +89,12 @@ export async function runComputerGuest(
       break;
     }
 
-    const reply = await handle(decodeComputerRequest(frame), asks.askScan, asks.askScanText);
+    const reply = await handle(
+      decodeComputerRequest(frame),
+      asks.askScan,
+      asks.askScanText,
+      asks.askCardFramesPicked,
+    );
 
     await send(encodeFrame(encodeComputerMessage(reply)));
   }

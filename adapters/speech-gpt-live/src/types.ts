@@ -59,6 +59,16 @@ export interface SpokenLine {
   // the cut has been raised, so the line's later speech is no longer its own
   isCut: boolean;
   readonly spoken: TranscriptSlice[];
+
+  // on the adapter's clock: when the adapter sent the line, and when its first spoken words arrived
+  readonly sentAtMs: number;
+  firstSpokenAtMs: number | null;
+
+  // the provider refused a part of the line, or ended the session while the line played
+  isCutOffByLayer: boolean;
+
+  // set once an answer's `answer_played` event has gone out
+  isPlayedRaised: boolean;
 }
 
 export interface GPTLiveSession {

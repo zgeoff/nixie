@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import type { Rule, RuleCheck, RuleContext, RuleSource } from '../types';
+import type { Rule, RuleCheck, RuleContext, RuleExceptBlock, RuleSource } from '../types';
 import { ruleContexts } from './rule-contexts';
 import type { RuleGroupNames } from './rule-group-names';
 
@@ -15,34 +15,19 @@ export function renderRule(rule: Rule, groupNames?: RuleGroupNames): string {
   const subject =
     rule.tools === undefined ? 'a call' : joinOr(rule.tools.map((tool) => renderTool(tool)));
 
-  const conditions = [
-    ...(rule.effects === undefined ? [] : [renderEffects(rule.effects, isAllow)]),
-    ...(rule.contexts === undefined ? [] : [renderContexts(rule.contexts)]),
-    ...(rule.definitions === undefined
-      ? []
-      : [
-          `it runs as a task of the definition ${joinOr(rule.definitions.map((definition) => renderCode(definition)))}`,
-        ]),
-    ...(rule.checks ?? []).map((check) => renderCheck(check)),
-    ...(rule.destinations === undefined ? [] : [renderDestinations(rule.destinations, isAllow)]),
-    ...(rule.sources === undefined ? [] : [renderSources(rule.sources, isAllow)]),
-    ...(rule.vaultGroups === undefined
-      ? []
-      : [
-          `the entry sits in the vault group ${joinOr(rule.vaultGroups.map((group) => renderCode(groupNames?.get(group) ?? group)))}`,
-        ]),
-  ];
-
+  const conditions = renderConditions(rule, isAllow, groupNames);
   const when = conditions.length === 0 ? '' : ` when ${joinAnd(conditions)}`;
   const until = rule.expires === undefined ? '' : `, until ${rule.expires}`;
   const cel = rule.cel === undefined ? '' : ', when its condition holds';
 
-  const lift =
-    rule.lift === undefined
+  // A block reads its lists the opposite way to its rule, so each block renders with the other
+  // outcome's words.
+  const except =
+    rule.except === undefined
       ? ''
-      : `, with no ask for a purchase of up to $${rule.lift.perAction} each within the budget ${renderCode(rule.lift.budget)}`;
+      : `, except when ${joinOr(rule.except.map((block) => renderBlock(block, !isAllow, groupNames)))}`;
 
-  return `${lead} ${subject}${when}${until}${lift}${cel}.`;
+  return `${lead} ${subject}${when}${until}${cel}${except}.`;
 }
 
 function joinOr(items: readonly string[]): string {
@@ -67,6 +52,32 @@ function renderTool(tool: string): string {
 
 function renderCode(text: string): string {
   return `\`${text}\``;
+}
+
+function renderConditions(
+  fields: RuleExceptBlock,
+  isAllow: boolean,
+  groupNames: RuleGroupNames | undefined,
+): string[] {
+  return [
+    ...(fields.effects === undefined ? [] : [renderEffects(fields.effects, isAllow)]),
+    ...(fields.contexts === undefined ? [] : [renderContexts(fields.contexts)]),
+    ...(fields.tasks === undefined
+      ? []
+      : [
+          `it runs as a task of the definition ${joinOr(fields.tasks.map((task) => renderCode(task)))}`,
+        ]),
+    ...(fields.checks ?? []).map((check) => renderCheck(check)),
+    ...(fields.destinations === undefined
+      ? []
+      : [renderDestinations(fields.destinations, isAllow)]),
+    ...(fields.sources === undefined ? [] : [renderSources(fields.sources, isAllow)]),
+    ...(fields.vaultGroups === undefined
+      ? []
+      : [
+          `the entry sits in the vault group ${joinOr(fields.vaultGroups.map((group) => renderCode(groupNames?.get(group) ?? group)))}`,
+        ]),
+  ];
 }
 
 function renderEffects(effects: readonly string[], isAllow: boolean): string {
@@ -115,4 +126,17 @@ function renderSources(sources: readonly RuleSource[], isAllow: boolean): string
 
 function joinAnd(items: readonly string[]): string {
   return joinList(items, 'and');
+}
+
+function renderBlock(
+  block: RuleExceptBlock,
+  isAllow: boolean,
+  groupNames: RuleGroupNames | undefined,
+): string {
+  const tools =
+    block.tools === undefined
+      ? []
+      : [`the tool is ${joinOr(block.tools.map((tool) => renderTool(tool)))}`];
+
+  return joinAnd([...tools, ...renderConditions(block, isAllow, groupNames)]);
 }

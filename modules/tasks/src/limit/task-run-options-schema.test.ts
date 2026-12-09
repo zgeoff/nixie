@@ -37,3 +37,17 @@ test('it fails to decode a log value outside own and conversation', () => {
     taskRunOptionsSchema.safeParse(ctx.buildStoredOptions({ log: 'everything' })).success,
   ).toBe(false);
 });
+
+test('it decodes stored options with no skills key as options with no skills', () => {
+  const ctx = setupTest();
+
+  expect(taskRunOptionsSchema.parse(ctx.buildStoredOptions({}))).not.toHaveProperty('skills');
+});
+
+test('it decodes the skills a start named', () => {
+  const ctx = setupTest();
+
+  expect(
+    taskRunOptionsSchema.parse(ctx.buildStoredOptions({ skills: ['tide-tables'] })).skills,
+  ).toStrictEqual(['tide-tables']);
+});

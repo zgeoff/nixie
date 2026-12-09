@@ -23,6 +23,21 @@ export interface TestCallsOptions {
 
   // the price per minute in micros that the voice definitions hold; null leaves it unset
   readonly pricePerMinuteMicros?: number | null;
+
+  // how many devices hold a push subscription; 'off' sends no web push, as a server with no
+  // `channels.push` section does
+  readonly pushDevices?: number | 'off';
+
+  // whether every time falls in the quiet hours
+  readonly isQuietHours?: boolean;
+
+  // the voice config's `ring_in_quiet_hours`
+  readonly ringInQuietHours?: boolean;
+}
+
+interface SentRing {
+  readonly callID: string;
+  readonly timeToLiveSeconds: number;
 }
 
 export interface TestCallsContext {
@@ -46,6 +61,13 @@ export interface TestCallsContext {
 
   // Makes the call task the seam created run no more turns, as a failed or closed task does.
   readonly endTask: (taskID: string) => void;
+
+  // each ring that the module sent as a push, with its call ID and the push's lifetime; a ring
+  // whose lifetime read null sends nothing and reaches no device
+  readonly ringsSent: readonly SentRing[];
+
+  // Sets how many push services take the next rings, as when every device's subscription is gone.
+  readonly setRingReach: (count: number) => void;
 }
 
 export interface TestCalls extends TestCallsContext {
@@ -75,6 +97,10 @@ export function buildTestCallsContext(
 
   const endedTasks = new Set<string>();
 
+  const ringsSent: SentRing[] = [];
+  const pushDevices = options.pushDevices ?? 1;
+  const reach = { count: pushDevices === 'off' ? 0 : pushDevices };
+
   const voice: VoiceDefinitions = {
     ...defaultVoiceDefinitions,
     pricePerMinuteMicros:
@@ -98,7 +124,12 @@ export function buildTestCallsContext(
     voice:
       options.voice === 'off'
         ? null
-        : { provider: 'gpt-live', credential: 'deployment:speech_key' },
+        : {
+            provider: 'gpt-live',
+            credential: 'deployment:speech_key',
+            ring_in_quiet_hours: options.ringInQuietHours ?? false,
+            ring_seconds: 45,
+          },
     speech: options.speech === 'absent' ? null : speech,
     readVoiceDefinitions: () => voice,
     createTask: (_tx, input) => {
@@ -128,6 +159,24 @@ export function buildTestCallsContext(
 
       return Promise.resolve();
     },
+    ringPush:
+      pushDevices === 'off'
+        ? null
+        : {
+            countDevices: () => Promise.resolve(pushDevices),
+            send: async (ring) => {
+              const check = await ring.readSendCheck();
+
+              if (check.kind === 'hold') {
+                return { kind: 'held', reason: check.reason };
+              }
+
+              ringsSent.push({ callID: ring.callID, timeToLiveSeconds: check.timeToLiveSeconds });
+
+              return { kind: 'sent', reached: reach.count };
+            },
+          },
+    probeQuietHours: () => Promise.resolve(options.isQuietHours ?? false),
     runtime: buildCallRuntime(),
     sessions: new Map(),
     openings: new Set(),
@@ -143,6 +192,10 @@ export function buildTestCallsContext(
     closedTasks,
     endTask: (taskID) => {
       endedTasks.add(taskID);
+    },
+    ringsSent,
+    setRingReach: (count) => {
+      reach.count = count;
     },
   };
 }

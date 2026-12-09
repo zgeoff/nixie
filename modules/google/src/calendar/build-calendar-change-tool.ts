@@ -35,15 +35,12 @@ export function buildCalendarChangeTool(deps: GoogleDeps, withGuests: boolean): 
       ? 'Changes an event with guests that the connected Google account organizes, and ' +
         'Google emails each guest the change, a removed guest included. Use it to move an ' +
         'event, rename it, or add and remove guests. Read the event first with ' +
-        'calendar.read_event. A field you leave out keeps its value. It waits for ' +
-        "{{ owner.name }}'s review unless an allow " +
-        'rule covers each guest. The result holds the event ID and its link when it finishes ' +
+        'calendar.read_event. A field you leave out keeps its value. The result holds the event ID and its link when it finishes ' +
         "within a few seconds, and the action's ID otherwise."
       : 'Changes an event with no guests that the connected Google account organizes, and ' +
         'emails no one. Use it to move an event or rename it. For an event with guests, or to ' +
         'add one, use calendar.change_event_with_guests. A field you leave out keeps its ' +
-        'value. It waits for ' +
-        "{{ owner.name }}'s review unless an allow rule covers it. The result holds the event " +
+        'value. The result holds the event ' +
         "ID and its link when it finishes within a few seconds, and the action's ID otherwise.",
     input: z.strictObject({
       event: eventInput,

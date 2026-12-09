@@ -1,12 +1,12 @@
 import type { z } from 'zod';
 import type { budgetPeriods } from './budget-file-schema';
 import { budgetFileSchema } from './budget-file-schema';
-import { featureBudgets } from './feature-budgets';
 import { toMicros } from './to-micros';
 
 export type BudgetPeriod = (typeof budgetPeriods)[number];
 
-// What a budget counts: all purchases, or the calls of one paid tool.
+// What a budget counts: the calls of one paid tool. A stored budget from an earlier release may
+// count `spend`, which no purchase charges now.
 export type BudgetCounts = 'spend' | `tool:${string}`;
 
 export interface BudgetDefinition {
@@ -26,13 +26,25 @@ export interface BudgetFileProblem {
   readonly reason: string;
 }
 
+// A budget that counts spend, which no purchase charges any more. The file's budget is skipped, so
+// it never shows as 0 forever.
+export interface BudgetFileWarning {
+  readonly path: string;
+  readonly budgetID: string;
+}
+
 export type ParsedBudgetFiles =
-  | { readonly status: 'parsed'; readonly budgets: readonly BudgetFileEntry[] }
+  | {
+      readonly status: 'parsed';
+      readonly budgets: readonly BudgetFileEntry[];
+      readonly warnings: readonly BudgetFileWarning[];
+    }
   | { readonly status: 'refused'; readonly problems: readonly BudgetFileProblem[] };
 
 // A budget ID belongs to one budget across every file.
 export function parseBudgetFiles(files: ReadonlyMap<string, string>): ParsedBudgetFiles {
   const problems: BudgetFileProblem[] = [];
+  const warnings: BudgetFileWarning[] = [];
 
   const byID = new Map<string, BudgetFileEntry>();
 
@@ -44,16 +56,12 @@ export function parseBudgetFiles(files: ReadonlyMap<string, string>): ParsedBudg
       continue;
     }
 
+    warnings.push(...parsed.warnings);
+
     for (const entry of parsed.budgets) {
       const seen = byID.get(entry.budget.id);
-      const reserved = findReservedPrefix(entry.budget.id);
 
-      if (reserved !== undefined) {
-        problems.push({
-          path,
-          reason: `the budget ID ${entry.budget.id} starts with ${reserved}, which a feature keeps for its own budgets`,
-        });
-      } else if (seen === undefined) {
+      if (seen === undefined) {
         byID.set(entry.budget.id, entry);
       } else {
         problems.push({
@@ -71,6 +79,7 @@ export function parseBudgetFiles(files: ReadonlyMap<string, string>): ParsedBudg
         budgets: [...byID.values()].toSorted((left, right) =>
           left.budget.id < right.budget.id ? -1 : 1,
         ),
+        warnings,
       };
 }
 
@@ -82,7 +91,7 @@ function parseBudgetFile(path: string, text: string): ParsedBudgetFiles {
   }
 
   if (yaml === null) {
-    return { status: 'parsed', budgets: [] };
+    return { status: 'parsed', budgets: [], warnings: [] };
   }
 
   const result = budgetFileSchema.safeParse(yaml);
@@ -94,17 +103,24 @@ function parseBudgetFile(path: string, text: string): ParsedBudgetFiles {
     };
   }
 
+  const entries = Object.entries(result.data);
+
   return {
     status: 'parsed',
-    budgets: Object.entries(result.data).map(([id, body]) => ({
-      path,
-      budget: {
-        id,
-        counts: body.counts === 'spend' ? 'spend' : `tool:${body.counts.slice('tool:'.length)}`,
-        limitMicros: toMicros(body.limit),
-        period: body.period,
-      },
-    })),
+    budgets: entries
+      .filter(([, body]) => body.counts !== 'spend')
+      .map(([id, body]) => ({
+        path,
+        budget: {
+          id,
+          counts: `tool:${body.counts.slice('tool:'.length)}`,
+          limitMicros: toMicros(body.limit),
+          period: body.period,
+        },
+      })),
+    warnings: entries
+      .filter(([, body]) => body.counts === 'spend')
+      .map(([budgetID]) => ({ path, budgetID })),
   };
 }
 
@@ -120,8 +136,4 @@ function formatIssue(issue: z.core.$ZodIssue): string {
   const at = issue.path.map(String).join('.');
 
   return at.length === 0 ? issue.message : `${at}: ${issue.message}`;
-}
-
-function findReservedPrefix(budgetID: string): string | undefined {
-  return featureBudgets.listReservedPrefixes().find((prefix) => budgetID.startsWith(prefix));
 }

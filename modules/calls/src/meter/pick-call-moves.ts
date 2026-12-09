@@ -1,3 +1,5 @@
+import { countRingLeftMs } from '../config/count-ring-left-ms';
+import type { VoiceConfig } from '../config/voice-config-schema';
 import type { Call } from '../types';
 import type { CallEndedBy } from '../utils/call-ended-by';
 import { countOwedMinutes } from '../utils/count-owed-minutes';
@@ -15,6 +17,9 @@ export type CallMove =
 export interface CallFacts {
   readonly nowMs: number;
 
+  // the voice config, whose `ring_seconds` says how long a ring waits for an answer
+  readonly voice: Pick<VoiceConfig, 'ring_seconds'> | null;
+
   // the calls whose speech session this process holds
   readonly sessionCallIDs: ReadonlySet<string>;
 
@@ -22,11 +27,17 @@ export interface CallFacts {
   readonly reconnectSinceMs: ReadonlyMap<string, number>;
 }
 
-// A connecting call that gets no connect within 30 s of its answer ends as dropped. A live call
-// whose session this process lost waits for the device's new offer and ends as dropped after
-// 30 s. One that holds its session charges each started minute it has not paid.
+// An unanswered ring ends as missed at the ring limit, and a connecting call with no connect 30 s
+// after its answer as dropped. A live call that lost its session ends as dropped after 30 s with
+// no new offer, and one that holds its session charges each started minute it has not paid.
 export function pickCallMoves(calls: readonly Call[], facts: CallFacts): readonly CallMove[] {
   return calls.flatMap((call): CallMove[] => {
+    if (call.state === 'ringing') {
+      return countRingLeftMs(facts.voice, call, facts.nowMs) === 0
+        ? [{ kind: 'end', callID: call.callID, endedBy: 'missed' }]
+        : [];
+    }
+
     if (call.state === 'connecting') {
       return facts.nowMs - (call.answeredAtMs ?? call.startedAtMs) >= connectingLimitMs
         ? [{ kind: 'end', callID: call.callID, endedBy: 'dropped' }]

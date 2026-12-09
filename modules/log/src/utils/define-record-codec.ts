@@ -13,7 +13,9 @@ export function defineRecordCodec<Kind extends RecordKind, Shape extends z.core.
   ReadonlyDeep<z.output<z.ZodObject<Shape>>>,
   ReadonlyDeep<z.output<z.ZodObject<{ -readonly [Key in keyof Shape]: z.ZodOptional<Shape[Key]> }>>>
 > {
-  const partial = schema.partial();
+  // zod refuses .partial() on an object with a refinement, so a part read rebuilds the object
+  // from its fields, and leaves out the rule that ties one field to another.
+  const partial = z.object(schema.shape).partial();
   const strict = schema.strict();
   const encoder: z.ZodType = strict;
 

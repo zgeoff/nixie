@@ -103,7 +103,7 @@ const turnFailedFrameSchema = z
 
 // A quota is a rate limit whose wait the model API set too long for the CLI to retry within the
 // call.
-const modelAPIErrorSchema = z.enum([
+export const modelAPIErrorSchema = z.enum([
   'rate_limit',
   'quota',
   'overloaded',

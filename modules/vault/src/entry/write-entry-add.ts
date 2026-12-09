@@ -1,6 +1,5 @@
 import type { WriteGuard } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import { toCardBudgetID } from '../card/to-card-budget-id';
 import type { CardEntryFields } from '../card/types';
 import { vaultEntryAddedCodec } from '../record/vault-entry-added-codec';
 import { removeKeyMarks } from '../seal/remove-key-marks';
@@ -106,22 +105,10 @@ export async function writeEntryAdd(
                 ? {}
                 : {
                     fingerprint: request.card.fingerprint,
-                    frameOrigins: [...request.card.frameOrigins],
-                    currency: request.card.currency,
-                    budget: toCardBudgetID(account),
                   }),
             }),
           },
         ]);
-
-        if (request.card !== undefined) {
-          await request.card.hooks.writeBudgetSet(tx, {
-            account,
-            budgetID: toCardBudgetID(account),
-            limitMicros:
-              request.card.monthlyBudgetMicros ?? request.card.hooks.defaultMonthlyBudgetMicros,
-          });
-        }
 
         await removeKeyMarks(tx, keyIDs);
 

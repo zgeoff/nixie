@@ -10,13 +10,12 @@ export interface PricedModelsConfig {
   readonly roles: {
     readonly conversation?: string | undefined;
     readonly task?: string | undefined;
-    readonly worker?: string | undefined;
   };
   readonly selectable: readonly { readonly name: string; readonly profile: string }[];
 }
 
 // A task counts each model call against its dollar limit by the profile's prices, so each profile
-// that a task, a selectable model or a worker runs on needs a price table.
+// that a task or a selectable model runs on needs a price table.
 export function collectMissingPriceIssues(config: PricedModelsConfig): PriceIssue[] {
   const issues: PriceIssue[] = [];
 
@@ -45,13 +44,6 @@ export function collectMissingPriceIssues(config: PricedModelsConfig): PriceIssu
         config.roles.task === undefined
           ? `the task role is unset, so tasks run on the conversation's profile ${taskProfileID}, which sets no prices`
           : `the task role names the profile ${taskProfileID}, which sets no prices`,
-    });
-  }
-
-  if (config.roles.worker !== undefined && unpriced.has(config.roles.worker)) {
-    issues.push({
-      path: ['models', 'roles', 'worker'],
-      message: `the worker role names the profile ${config.roles.worker}, which sets no prices, and a worker run counts its cost against its dollar limit`,
     });
   }
 

@@ -20,7 +20,7 @@ export function collectStandingRules(
       (entry) =>
         entry.rule.rule.outcome !== 'deny' &&
         entry.rule.rule.mandate === undefined &&
-        entry.rule.rule.definitions === undefined &&
+        entry.rule.rule.tasks === undefined &&
         (entry.rule.rule.contexts === undefined ||
           entry.rule.rule.contexts.includes('conversation')) &&
         (entry.rule.rule.expires === undefined || Date.parse(entry.rule.rule.expires) > now),

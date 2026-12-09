@@ -1,11 +1,6 @@
-import type { Definitions, Log } from '@heynixie/log/records';
 import type { CodingTables } from '../types';
+import type { NamesContext } from './types';
 import { writeSessionNames } from './write-session-names';
-
-interface NamesContext {
-  readonly log: Log;
-  readonly definitions: () => Definitions;
-}
 
 // The short ID of the coding session that each of the given tasks binds. A session that no
 // listing has named yet, such as one a task just spawned, gets its short ID here. A task that binds

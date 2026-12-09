@@ -12,7 +12,6 @@
     "./runner": "./src/entries/runner/index.ts",
     "./status": "./src/entries/status/index.ts",
     "./turn": "./src/entries/turn/index.ts",
-    "./worker": "./src/entries/worker/index.ts",
     "./worker-records": "./src/entries/worker-records/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
@@ -26,7 +25,6 @@
     "@heynixie/connectors": "workspace:*",
     "@heynixie/contract": "workspace:*",
     "@heynixie/credentials": "workspace:*",
-    "@heynixie/db": "workspace:*",
     "@heynixie/log": "workspace:*",
     "@heynixie/logger": "workspace:*",
     "@heynixie/models": "workspace:*",

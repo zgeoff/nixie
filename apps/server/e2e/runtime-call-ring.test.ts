@@ -87,12 +87,19 @@ test('it asks the model for no turn of the call while the call rings', async () 
 
   const taskID = String(started.payload['taskID']);
 
-  // the first step of the call's task has nothing to read: it only starts the call's sandbox
+  // the first step of the call's task waits for the answer, and starts no sandbox
   await ctx.nixie.waitForRecord(
     (record) => record.kind === 'task.step_committed' && record.stepKey === `${taskID}:1`,
   );
 
-  expect(ctx.countCallTurns()).toBe(0);
+  const records = await ctx.nixie.readRecords();
+
+  const sandboxes = records.filter(
+    (record) =>
+      record.kind === 'sandbox.created' && JSON.stringify(record.payload).includes(taskID),
+  );
+
+  expect([ctx.countCallTurns(), sandboxes]).toStrictEqual([0, []]);
 });
 
 test('it answers a ring, connects it for the answering device, and lets a new call start once it ends', async () => {
@@ -114,7 +121,7 @@ test('it answers a ring, connects it for the answering device, and lets a new ca
   expect({ answered, connected, live, next: next.state }).toStrictEqual({
     answered: { callID, state: 'connecting' },
     connected: { sdpAnswer: 'fake-answer-1' },
-    live: { callID, state: 'live', endedBy: null, reconnect: null },
+    live: { callID, state: 'live', thread: expect.any(String), endedBy: null, reconnect: null },
     next: 'connecting',
   });
 });

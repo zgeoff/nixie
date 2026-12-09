@@ -1,4 +1,5 @@
-import { buildHangUpTool } from '@heynixie/calls';
+import { buildHangUpTool, buildRingTool } from '@heynixie/calls';
+import { buildFileSendTool } from '@heynixie/connectors/code';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
 import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
 import { addCodingConnectors } from '../coding/add-coding-connectors';
@@ -8,7 +9,6 @@ import { addComputerConnector } from '../computer/add-computer-connector';
 import { startConversationEndpoint } from '../conversation/start-conversation-endpoint';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { refreshDefinitions } from '../definition/refresh-definitions';
-import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
 import { addLogForget } from '../forget/add-log-forget';
 import { buildLogForgetTool } from '../forget/build-log-forget-tool';
@@ -41,7 +41,6 @@ import { startRenderPart } from './start-render-part';
 import { startSandboxAdapterPart } from './start-sandbox-adapter-part';
 import { startSearchPart } from './start-search-part';
 import { startWebFetchPart } from './start-web-fetch-part';
-import { startWorkerPart } from './start-worker-part';
 
 export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>[] = [
   {
@@ -214,21 +213,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       }),
   },
   {
-    name: 'worker',
-    needs: ['inputs', 'context', 'sandbox_adapter'],
-    uses: ['tool_endpoint'],
-    start: (parts) =>
-      startWorkerPart({
-        options: parts.get('inputs').options,
-        adapter: parts.get('sandbox_adapter'),
-        log: parts.get('context').apiContext.log,
-        definitions: parts.get('context').apiContext.definitions,
-        readTools: () => parts.find('tool_endpoint')?.endpoint ?? null,
-        spend: parts.get('context').spendContext ?? undefined,
-        readInForce: () => parts.get('context').inForce.read(),
-      }),
-  },
-  {
     name: 'actions',
     needs: ['inputs', 'context'],
     uses: ['computer', 'google_tools', 'phone', 'vault', 'wallet'],
@@ -239,7 +223,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       const actions = buildActions(apiContext, {
         log: options.log,
         ownerName: options.config.owner.name,
-        proposalConfig: buildProposalConfig(options.config),
         testProviderURL: NIXIE_TEST_BUILD ? (options.harness?.providerURL ?? null) : null,
       });
 
@@ -260,7 +243,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'tool_endpoint',
-    needs: ['inputs', 'context', 'web_fetch', 'worker', 'actions', 'decisions', 'log_index'],
+    needs: ['inputs', 'context', 'web_fetch', 'actions', 'decisions', 'log_index'],
     uses: [
       'render',
       'calls',
@@ -321,7 +304,10 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
 
           buildCodingStart: buildServerCodingStart(parts.get('context')),
           codeRun: parts.find('code_run')?.tool ?? null,
-          fileSend: parts.find('code_run')?.sendTool ?? null,
+
+          // a drawn image, an exported file and a saved attachment each need it, so it comes
+          // with no one feature
+          fileSend: buildFileSendTool({ log: parts.get('context').apiContext.log }),
           forget: parts.get('actions').forget.tool,
           readErasure: makeReadErasureStuckPort(() => parts.find('erasure'), {
             nowMs: () => parts.get('context').apiContext.clock.now(),
@@ -329,7 +315,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           }),
           deviceStreams: parts.find('device_streams'),
           deviceFetch: buildDeviceFetch(parts.get('web_fetch')),
-          worker: parts.get('worker'),
           search: parts.find('web_search'),
           images: parts.find('image_tools'),
           listen: parts.find('listen_tool'),
@@ -383,6 +368,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             calls === null
               ? []
               : [buildHangUpTool(() => calls.context, parts.get('context').apiContext)],
+          ringTools: calls === null ? [] : [buildRingTool(() => calls.context)],
         },
       );
     },

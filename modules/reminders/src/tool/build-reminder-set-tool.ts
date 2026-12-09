@@ -15,6 +15,7 @@ import { reminderToolParts } from './reminder-tool-parts';
 export function buildReminderSetTool(context: RemindersContext): ToolDefinition {
   return defineTool({
     name: 'reminder.set',
+    loaded: true,
     description:
       'Sets a reminder for {{ owner.name }}, at one time or on a repeating schedule, and ' +
       'returns its ID, its trigger in words and its next 3 fires. When it fires, its note ' +

@@ -541,16 +541,24 @@ test('it reads each name of the condition input from the call', () => {
 
   const cel =
     'tool == "task.start/sandbox" && "read" in effects && context == "task" && ' +
-    'definition == "weekly-digest" && destinations[0] == "sam@school.example" && ' +
+    'task == "weekly-digest" && destinations[0] == "sam@school.example" && ' +
     '"owner" in sources && now.getFullYear("UTC") == 2026';
 
   expect(ctx.evaluate(cel, call)).toStrictEqual({ kind: 'true' });
 });
 
-test('it gives an empty definition outside a task run', () => {
+test('it reads the task definition ID of a task run as task', () => {
   const ctx = setupTest();
 
-  expect(ctx.evaluate('definition == ""')).toStrictEqual({ kind: 'true' });
+  expect(
+    ctx.evaluate('task == "tidy-downloads"', { context: 'task', task: 'tidy-downloads' }),
+  ).toStrictEqual({ kind: 'true' });
+});
+
+test('it gives an empty task outside a task run', () => {
+  const ctx = setupTest();
+
+  expect(ctx.evaluate('task == ""')).toStrictEqual({ kind: 'true' });
 });
 
 test('it leaves a content argument out of args, so a condition that reads one errors', () => {
@@ -715,7 +723,7 @@ test('it stops the costliest condition over the largest 2-byte text with conditi
 
 test('it stops a chain of lowerAscii over text of İ once the text outgrows an input', () => {
   const ctx = setupTest();
-  const chain = `size(definition${'.lowerAscii()'.repeat(10)}) > 0`;
+  const chain = `size(task${'.lowerAscii()'.repeat(10)}) > 0`;
 
   expect(ctx.evaluate(chain, { task: 'İ'.repeat(200_000) })).toStrictEqual({
     kind: 'error',
@@ -726,9 +734,7 @@ test('it stops a chain of lowerAscii over text of İ once the text outgrows an i
 test('it stops a single lowerAscii call whose result outgrows an input', () => {
   const ctx = setupTest();
 
-  expect(
-    ctx.evaluate('size(definition.lowerAscii()) > 0', { task: 'İ'.repeat(200_000) }),
-  ).toStrictEqual({
+  expect(ctx.evaluate('size(task.lowerAscii()) > 0', { task: 'İ'.repeat(200_000) })).toStrictEqual({
     kind: 'error',
     code: 'condition_too_costly',
   });
@@ -739,7 +745,7 @@ test('it stops a condition that lowercases more text in total than the limit', (
 
   const terms = Array.from(
     { length: 6 },
-    (_, index) => `definition.lowerAscii().startsWith("m${index}")`,
+    (_, index) => `task.lowerAscii().startsWith("m${index}")`,
   );
 
   expect(ctx.evaluate(terms.join(' || '), { task: 'a'.repeat(200_000) })).toStrictEqual({
@@ -752,15 +758,15 @@ test('it refuses a loop body that lowercases the text with condition_invalid', (
   const ctx = setupTest();
 
   expect(
-    ctx.evaluate('args.items.exists(item, definition.lowerAscii().startsWith("m"))', {
+    ctx.evaluate('args.items.exists(item, task.lowerAscii().startsWith("m"))', {
       args: { items: [1, 2] },
     }),
   ).toStrictEqual({ kind: 'error', code: 'condition_invalid' });
 });
 
 test.each([
-  ['a false term that settles an and', 'definition.lowerAscii().startsWith("m") && false'],
-  ['a true term that settles an or', 'definition.lowerAscii().startsWith("m") || true'],
+  ['a false term that settles an and', 'task.lowerAscii().startsWith("m") && false'],
+  ['a true term that settles an or', 'task.lowerAscii().startsWith("m") || true'],
 ])('it stops with condition_too_costly even when %s', (_, cel) => {
   const ctx = setupTest();
 
@@ -774,7 +780,7 @@ test('it lowercases the text of the costliest input to exactly the limit on a re
   const ctx = setupTest();
   const costliest = buildCostliestCondition();
 
-  expect(ctx.evaluate('size(definition.lowerAscii()) > 0', costliest.call)).toStrictEqual({
+  expect(ctx.evaluate('size(task.lowerAscii()) > 0', costliest.call)).toStrictEqual({
     kind: 'true',
   });
 });
@@ -881,7 +887,7 @@ test('it lowercases the receiver of a loop once, not once per element', () => {
   const key = 'k'.repeat(2000);
 
   expect(
-    ctx.evaluate('args[definition.lowerAscii()].all(tag, tag == "ready")', {
+    ctx.evaluate('args[task.lowerAscii()].all(tag, tag == "ready")', {
       task: key,
       args: { [key]: Array.from({ length: 1000 }, () => 'ready') },
     }),

@@ -43,6 +43,8 @@ async function setupTest() {
     refuseRetries: () => {
       actionSettlers.add('test', {
         probeNotReached: () => Promise.resolve(false),
+        probeUnconfirmed: () => Promise.resolve(false),
+        writeUnconfirmed: () => Promise.resolve(),
         probeRetryRefused: (_log, _db, attempt) => Promise.resolve(attempt.tool === 'test.buy'),
         writeAnswered: () => Promise.resolve(),
       });

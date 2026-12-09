@@ -13,6 +13,9 @@ interface AccountHandlerFacts {
   // asks nixie's harness for one of its operations
   readonly request: HarnessRequest;
   readonly siteURL: string;
+
+  // the HTTPS harness checkout, which a card fill needs
+  readonly checkoutURL: string;
 }
 
 // The control handlers of the sessions that sign in to an account, sign up for one and pay with a
@@ -31,7 +34,7 @@ export function buildAccountHandlers(facts: AccountHandlerFacts) {
         facts.client,
         facts.model,
         (operation, args) => facts.request(operation, args),
-        { siteURL: facts.siteURL, text },
+        { siteURL: facts.checkoutURL, text },
       ),
     signUpForAccount: (text: string) =>
       runVaultSignUp(facts.client, facts.model, { siteURL: facts.siteURL, text }),

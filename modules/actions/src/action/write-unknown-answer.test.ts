@@ -1,26 +1,25 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readBudgetLedger } from '@heynixie/budgets';
 import { withWriteTransaction } from '@heynixie/log/records';
-import { buildMockLiftedCall } from '../test-utils/build-mock-lifted-call';
+import { buildMockPurchaseCall } from '../test-utils/build-mock-purchase-call';
 import { buildStubConnector } from '../test-utils/build-stub-connector';
 import { claimTestAction } from '../test-utils/claim-test-action';
 import { createTestStep } from '../test-utils/create-test-step';
 import { readTestAction } from '../test-utils/read-test-action';
-import { startTestBudgetedActions } from '../test-utils/start-test-budgeted-actions';
+import { startTestActions } from '../test-utils/start-test-actions';
 import type { UnknownChoice } from '../types';
 import { actionSettlers } from './action-settlers';
 import { createAllowedAction } from './create-allowed-action';
 import { runActionAttempt } from './run-action-attempt';
 import { writeUnknownAnswer } from './write-unknown-answer';
 
-// A purchase of 4 dollars that a lift passed, whose attempt ended with an unknown outcome
+// A purchase of 4 dollars, whose attempt ended with an unknown outcome
 async function setupTest() {
-  const actions = await startTestBudgetedActions();
+  const actions = await startTestActions();
   const step = await createTestStep(actions.context);
 
   const answered: string[] = [];
 
-  await createAllowedAction(actions.context, buildMockLiftedCall(step, 4_000_000));
+  await createAllowedAction(actions.context, buildMockPurchaseCall(step, 4_000_000));
 
   const lease = await claimTestAction(actions.context, { holder: 'runner-a', leaseMs: 60_000 });
 
@@ -33,6 +32,8 @@ async function setupTest() {
 
   actionSettlers.add('test', {
     probeNotReached: () => Promise.resolve(false),
+    probeUnconfirmed: () => Promise.resolve(false),
+    writeUnconfirmed: () => Promise.resolve(),
     probeRetryRefused: () => Promise.resolve(false),
     writeAnswered: (_tx, _log, answer) => {
       answered.push(answer.choice);
@@ -63,28 +64,22 @@ async function setupTest() {
 
       return read.status;
     },
-    readSpent: async () => {
-      const ledger = await readBudgetLedger(actions.writer.db, actions.budgets, 'groceries');
-
-      return ledger?.spentMicros;
-    },
   };
 }
 
 test.each([
-  { choice: 'didnt_happen', status: 'failed', spent: 0 },
-  { choice: 'drop', status: 'failed', spent: 4_000_000 },
-  { choice: 'happened', status: 'done', spent: 4_000_000 },
-] as const)(
-  'it settles a purchase as $status and leaves $spent micros spent on $choice',
-  async (row) => {
-    const ctx = await setupTest();
+  { choice: 'didnt_happen', status: 'failed' },
+  { choice: 'drop', status: 'failed' },
+  { choice: 'happened', status: 'done' },
+] as const)('it settles a purchase as $status on $choice', async (row) => {
+  const ctx = await setupTest();
 
-    await ctx.answer(row.choice);
+  await ctx.answer(row.choice);
 
-    expect([await ctx.readStatus(), await ctx.readSpent()]).toStrictEqual([row.status, row.spent]);
-  },
-);
+  const status = await ctx.readStatus();
+
+  expect(status).toBe(row.status);
+});
 
 test.each([
   { choice: 'happened', answered: ['happened'] },

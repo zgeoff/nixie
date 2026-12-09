@@ -45,18 +45,6 @@ export function startHarnessSite(): ReturnType<typeof Bun.serve> {
           `<h1>Your account</h1><p>Signed in. Your password is ${vaultSignIn.password}.</p>`,
           { headers: { 'content-type': 'text/html' } },
         ),
-      '/checkout': {
-        GET: () =>
-          new Response(
-            '<h1>Font shop checkout</h1><p>Order total: US$8.00</p><form method="post" action="/checkout"><label>Card number <input name="number" autocomplete="cc-number"></label><label>Expiry <input name="expiry" autocomplete="cc-exp"></label><label>Code <input name="code" autocomplete="cc-csc"></label><button type="submit">Pay</button></form>',
-            { headers: { 'content-type': 'text/html; charset=utf-8' } },
-          ),
-        POST: () => new Response(null, { status: 303, headers: { location: '/receipt' } }),
-      },
-      '/receipt': () =>
-        new Response('<h1>Thank you</h1><p>Your order is on its way.</p>', {
-          headers: { 'content-type': 'text/html; charset=utf-8' },
-        }),
       '/join': {
         GET: () =>
           new Response(

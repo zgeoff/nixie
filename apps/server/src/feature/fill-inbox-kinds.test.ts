@@ -21,6 +21,7 @@ function setupTest() {
     handedOff: { kind: 'call.handed_off' as const, thread: 'call-task', payload: {} },
     heardCut: { kind: 'call.heard_cut' as const, thread: 'call-task', payload: {} },
     spoke: { kind: 'call.spoke' as const, thread: 'call-task', payload: {} },
+    turnTimed: { kind: 'call.turn_timed' as const, thread: 'call-task', payload: {} },
     statusChanged: { kind: 'device.status_changed' as const, thread: 'conversation', payload: {} },
     pageEventKept: {
       kind: 'device.page_event' as const,
@@ -75,6 +76,14 @@ test('it adds the hand-off of a call to the inbox, and no wake for a cut, when v
     cut: isWakingRecord(ctx.heardCut),
     spoke: isWakingRecord(ctx.spoke),
   }).toStrictEqual({ handedOff: true, cut: false, spoke: false });
+});
+
+test('it keeps the timing of a call turn out of the inbox, so no turn reads it, when voice is on', () => {
+  const ctx = setupTest();
+
+  fillInboxKinds({ voice: {} });
+
+  expect(isInboxRecord(ctx.turnTimed)).toBeFalse();
 });
 
 test('it adds a page event to the inbox only when its wake was kept, when devices are on', () => {

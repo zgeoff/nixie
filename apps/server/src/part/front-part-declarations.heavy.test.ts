@@ -431,8 +431,13 @@ test('#approvals.listItems names the coding session that a task in the chain bin
   invariant(item !== undefined && sessionShortID !== undefined);
 
   expect(item.chain).toStrictEqual([
-    { kind: 'message', id: 'conversation', name: 'Your message: Join my session.' },
-    { kind: 'coding', id: sessionShortID, name: 'login fix' },
+    {
+      kind: 'message',
+      label: 'Message',
+      id: 'conversation',
+      name: 'Your message: Join my session.',
+    },
+    { kind: 'coding', label: 'Coding session', id: sessionShortID, name: 'login fix' },
   ]);
 });
 

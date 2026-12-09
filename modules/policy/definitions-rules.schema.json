@@ -61,28 +61,19 @@
         }
       },
       "contexts": {
+        "description": "Where the call runs: conversation, task for a started task or a task run of a definition, or another context a feature adds, such as coding. Leave it out to match any context.",
         "minItems": 1,
         "type": "array",
         "items": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "conversation",
-                "task",
-                "coding"
-              ]
-            },
-            {
-              "type": "string",
-              "const": "job",
-              "deprecated": true,
-              "description": "The old name of the context task"
-            }
+          "type": "string",
+          "enum": [
+            "conversation",
+            "task",
+            "coding"
           ]
         }
       },
-      "definitions": {
+      "tasks": {
         "description": "Task definition IDs, such as garden-plan, so the rule matches a task run of one of them. Leave it out to match any task.",
         "minItems": 1,
         "type": "array",
@@ -222,6 +213,215 @@
           "minLength": 1
         }
       },
+      "except": {
+        "description": "Blocks of calls the rule skips, each in the rule's own match fields, such as [{\"tasks\": [\"tidy-downloads\"], \"tools\": [\"files.delete\"]}]. The rule matches no call that one of its blocks matches. Leave it out to skip none.",
+        "minItems": 1,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "tools": {
+              "description": "The tools the rule matches, by name, such as mail.send, by a pattern, such as mail.*, or by a tool variant, such as task.start/sandbox. Leave it out to match any tool.",
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "description": "Exact text, or a pattern whose only wildcard is *, which matches any run of text"
+              }
+            },
+            "effects": {
+              "description": "The effects the rule matches, of those a tool declares, such as send or memory_write. Leave it out to match any effect.",
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "read",
+                  "fetch",
+                  "note",
+                  "memory_write",
+                  "write",
+                  "delete",
+                  "send",
+                  "spend",
+                  "sign_in",
+                  "account_origin",
+                  "account_create",
+                  "schedule",
+                  "code_run",
+                  "computer_run",
+                  "computer_take_back",
+                  "coding_start",
+                  "device",
+                  "install_package",
+                  "policy_widen",
+                  "policy_narrow",
+                  "budget_raise",
+                  "budget_lower",
+                  "export"
+                ]
+              }
+            },
+            "contexts": {
+              "description": "Where the call runs: conversation, task for a started task or a task run of a definition, or another context a feature adds, such as coding. Leave it out to match any context.",
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "conversation",
+                  "task",
+                  "coding"
+                ]
+              }
+            },
+            "tasks": {
+              "description": "Task definition IDs, such as garden-plan, so the rule matches a task run of one of them. Leave it out to match any task.",
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "checks": {
+              "description": "Checks on the call arguments, all of which must pass, such as [{\"arg\": \"subject\", \"op\": \"eq\", \"value\": \"self\"}]. Leave it out to check none.",
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "arg": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*$",
+                        "description": "The argument the check reads, such as subject or to.address."
+                      },
+                      "op": {
+                        "type": "string",
+                        "const": "eq",
+                        "description": "eq passes when the argument equals the value."
+                      },
+                      "value": {
+                        "description": "The value the argument must equal, such as self.",
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "arg",
+                      "op",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "arg": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*$",
+                        "description": "The argument the check reads, such as subject or to.address."
+                      },
+                      "op": {
+                        "type": "string",
+                        "const": "in",
+                        "description": "in passes when the argument is one of the values."
+                      },
+                      "value": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
+                        },
+                        "description": "The values the argument may take, such as [\"owner\", \"self\"]."
+                      }
+                    },
+                    "required": [
+                      "arg",
+                      "op",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "arg": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*$",
+                        "description": "The argument the check reads, such as subject or to.address."
+                      },
+                      "op": {
+                        "type": "string",
+                        "const": "matches",
+                        "description": "matches passes when the argument fits the pattern."
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Exact text, or a pattern whose only wildcard is *, which matches any run of text, such as *@example.org."
+                      }
+                    },
+                    "required": [
+                      "arg",
+                      "op",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "One check on an argument of the call, which the rule needs to pass."
+              }
+            },
+            "destinations": {
+              "description": "The destinations the rule matches, such as sam@example.org or *.example.org. A pattern never gives a mail address permission, so name each address. Leave it out to match any destination.",
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "description": "Exact text, or a pattern whose only wildcard is *, which matches any run of text"
+              }
+            },
+            "sources": {
+              "description": "Where the call's content came from: owner for text typed into the conversation, outside any pasted part, own_data for stored data of your own, task for the work of a task, or outside for anything else. Leave it out to match any source.",
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "own_data",
+                  "task",
+                  "outside"
+                ]
+              }
+            },
+            "vaultGroups": {
+              "description": "The short IDs of vault groups, so the rule matches only a call on an entry that sits in one of them. A mandate names each group by its name, and nixie stores its short ID. Leave it out to match any entry.",
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1,
+          "description": "Calls the rule skips. A block matches a call when all its fields match. On an ask or a deny rule, a block skips a call only when it covers the call whole, the way an allow rule would; on an allow rule, a block skips a call that it catches in part, the way an ask rule would."
+        }
+      },
       "expires": {
         "type": "string",
         "format": "date-time",
@@ -236,13 +436,11 @@
         "properties": {
           "perAction": {
             "type": "number",
-            "exclusiveMinimum": 0,
-            "description": "The most one call may cost, in dollars"
+            "exclusiveMinimum": 0
           },
           "budget": {
             "type": "string",
-            "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$",
-            "description": "The ID of a budget that counts spend"
+            "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"
           }
         },
         "required": [
@@ -250,10 +448,11 @@
           "budget"
         ],
         "additionalProperties": false,
-        "description": "Lets a purchase through without asking, within one call cap and a budget"
+        "deprecated": true,
+        "description": "A field that no longer takes effect"
       },
       "cel": {
-        "description": "A CEL condition the call must meet, which needs a note. It reads tool, effects, context, definition, args (the call input, without each argument the tool declares as content), destinations, sources and now. It may use comparisons, && || !, in, size, has, startsWith, endsWith, contains, lowerAscii, exists and all on a list, and getHours, getMinutes, getDayOfWeek, getDate, getMonth and getFullYear with a zone, such as now.getHours(\"Europe/London\") < 17. A condition that reads a missing argument errors: an allow rule then does not match, an ask rule matches, and a deny rule makes the call ask. Leave it out for no condition.",
+        "description": "A CEL condition the call must meet, which needs a note. It reads tool, effects, context, task (the task definition ID of a task run, or \"\" outside one), args (the call input, without each argument the tool declares as content), destinations, sources and now. It may use comparisons, && || !, in, size, has, startsWith, endsWith, contains, lowerAscii, exists and all on a list, and getHours, getMinutes, getDayOfWeek, getDate, getMonth and getFullYear with a zone, such as now.getHours(\"Europe/London\") < 17. A condition that reads a missing argument errors: an allow rule then does not match, an ask rule matches, and a deny rule makes the call ask. Leave it out for no condition.",
         "type": "string",
         "minLength": 1
       },
@@ -261,16 +460,6 @@
         "description": "What the rule or its condition means, in a sentence, such as \"Only before 5pm\". A rule with cel needs one.",
         "type": "string",
         "minLength": 1
-      },
-      "jobs": {
-        "deprecated": true,
-        "description": "The old name of definitions",
-        "minItems": 1,
-        "type": "array",
-        "items": {
-          "type": "string",
-          "minLength": 1
-        }
       }
     },
     "required": [

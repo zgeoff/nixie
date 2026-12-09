@@ -4,10 +4,10 @@
 - **Work items:** [the assistant uses your devices](https://linear.app/zgeoff/issue/GEO-2758), with
   [the notebook](https://linear.app/zgeoff/issue/GEO-2726) for the pages a screen shows
 
-[Devices](../../architecture/channels/devices.md) built the screen: enrolment, the scoped session,
-the stream, and the tools that show markdown and images. What is left is the camera, the speaker,
-the microphone, and a notebook page on a screen. A device record already holds a capability for each
-of the first three, and each stays off.
+[Devices](../../architecture/channels/web-client.md#page-reads-and-live-updates) built the screen:
+enrolment, the scoped session, the stream, and the tools that show markdown and images. What is left
+is the camera, the speaker, the microphone, and a notebook page on a screen. A device record already
+holds a capability for each of the first three, and each stays off.
 
 ## Contracts
 
@@ -74,6 +74,6 @@ type ScreenContent = … | { kind: 'page'; page: string }; // a notebook page's 
 ## Out of scope
 
 - Regions, live values, pages the assistant writes, and taps that come back as events, in
-  [devices](../../architecture/channels/devices.md).
+  [devices](../../architecture/channels/web-client.md).
 - The speaker and microphone tools.
 - Dimming a screen on a schedule. The assistant sets an empty scene at night.

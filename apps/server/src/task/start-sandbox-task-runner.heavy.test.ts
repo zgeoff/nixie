@@ -48,8 +48,9 @@ import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 function setupTest() {
   return {
-    startTaskRuns: async () => {
+    startTaskRuns: async (config: Pick<InProcessNixieOptions, 'skills'> = {}) => {
       const nixie = await startInProcessNixie({
+        ...config,
         roleModelURLs: { task: 'http://127.0.0.1:4040' },
         selectableModelURLs: { 'second-look': 'http://127.0.0.1:4060' },
       });
@@ -983,6 +984,68 @@ test("it refuses a whole read of the conversation's entry to a task with no log 
 
   expect(read?.result).toInclude('no such entry');
   expect(read?.result).not.toInclude('lantern walk');
+});
+
+test("it gives a task that the conversation starts with one skill that skill's instructions through skill.read, and refuses a skill off its list", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startTaskRuns({
+    skills: [
+      {
+        name: 'tide-tables',
+        description: 'Reads a tide table.',
+        body: '# Tides\nRead the HW column.',
+      },
+      { name: 'knot-tying', description: 'Ties a bowline.', body: '# Knots\nTie a bowline.' },
+    ],
+  });
+
+  ctx.nixie.guest.addKindReplies(
+    'conversation',
+    {
+      toolUse: {
+        name: 'task.start',
+        input: {
+          name: 'Fresh reader',
+          brief: 'Read the tide-tables skill and report what it tells you to do.',
+          persona: 'none',
+          memory: 'none',
+          skills: ['tide-tables'],
+        },
+      },
+    },
+    { text: 'Passed to the Fresh reader task.' },
+    { text: 'The fresh reader read the skill.' },
+  );
+
+  ctx.nixie.guest.addKindReplies(
+    'worker',
+    { toolUse: { name: 'skill.read', input: { name: 'tide-tables' } } },
+    { toolUse: { name: 'skill.read', input: { name: 'knot-tying' } } },
+    {
+      toolUse: {
+        name: 'task.message',
+        input: { to: 'conversation', kind: 'report', body: 'It says to read the HW column.' },
+      },
+    },
+    { text: 'Reported.' },
+  );
+
+  await sendClientMessage(
+    ctx.api.client,
+    { text: 'Check the tide skill with fresh eyes.' },
+    'Passed to the Fresh reader task.',
+  );
+
+  await waitForCondition(
+    () => ctx.nixie.toolResults.filter((result) => result.name === 'skill.read').length === 2,
+  );
+
+  const [read, offList] = ctx.nixie.toolResults.filter((result) => result.name === 'skill.read');
+
+  expect(read?.result).toInclude('Read the HW column.');
+  expect(offList?.result).toInclude('the skill knot-tying is not on your skill list');
+  expect(offList?.result).not.toInclude('Tie a bowline.');
 });
 
 test('it gives a job run that lists a skill the skill tools alone, and names no tool the registry lacks, when the code section is absent', async () => {

@@ -70,6 +70,60 @@ test('it resolves the definitions repo with its token, and no templates or names
   });
 });
 
+test("it resolves GitHub's API URL when the configuration names none", () => {
+  const ctx = setupTest();
+
+  expect(
+    resolveDefinitionsExport(
+      {
+        ...ctx.appConfig,
+        definitions: {
+          ...ctx.appConfig.definitions,
+          export: { ...ctx.appConfig.definitions.export, apiURL: null, app: null },
+        },
+      },
+      { token: 'export-token', appKey: null },
+    ),
+  ).toStrictEqual({
+    repo: {
+      repository: 'harbour/definitions',
+      base: 'main',
+      apiURL: 'https://api.github.com',
+      readToken: expect.any(Function),
+    },
+    text: { title: null, message: null, agentName: null, ownerName: 'your human' },
+  });
+});
+
+test('it resolves the API URL the configuration names', () => {
+  const ctx = setupTest();
+
+  expect(
+    resolveDefinitionsExport(
+      {
+        ...ctx.appConfig,
+        definitions: {
+          ...ctx.appConfig.definitions,
+          export: {
+            ...ctx.appConfig.definitions.export,
+            apiURL: 'https://git.harbour.test/api/v3',
+            app: null,
+          },
+        },
+      },
+      { token: 'export-token', appKey: null },
+    ),
+  ).toStrictEqual({
+    repo: {
+      repository: 'harbour/definitions',
+      base: 'main',
+      apiURL: 'https://git.harbour.test/api/v3',
+      readToken: expect.any(Function),
+    },
+    text: { title: null, message: null, agentName: null, ownerName: 'your human' },
+  });
+});
+
 test('it resolves the export text from the templates, the first agent name and the owner name', () => {
   expect(
     resolveDefinitionsExport(

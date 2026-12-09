@@ -1,4 +1,3 @@
-import type { BudgetDefinition } from '@heynixie/policy/budget';
 import type { RuleFileEntry, RuleFileWarning } from '@heynixie/policy/rules';
 import { parseRuleFiles } from '@heynixie/policy/rules';
 import type { ToolRenameWarning } from '../types';
@@ -18,13 +17,12 @@ const ruleFilePattern = /^rules\/.+\.ya?ml$/u;
 export function parseRuleDefinitions(
   texts: ReadonlyMap<string, string>,
   partFiles: ReadonlySet<string>,
-  budgets: ReadonlyMap<string, BudgetDefinition>,
 ): RuleDefinitions {
   const files = new Map(
     [...texts].filter(([path]) => ruleFilePattern.test(path) && !partFiles.has(path)),
   );
 
-  const parsed = parseRuleFiles(files, budgets);
+  const parsed = parseRuleFiles(files);
 
   if (parsed.status === 'refused') {
     throw new DefinitionsParseError(parsed.problems);

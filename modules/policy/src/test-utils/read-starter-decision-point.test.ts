@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildPolicyCall } from './build-policy-call';
+import { buildRuleEntry } from './build-rule-entry';
 import { readStarterDecisionPoint } from './read-starter-decision-point';
 
 test('it asks before a sandbox task start with memory read and no persona, under the starter rule', async () => {
@@ -179,4 +180,80 @@ test.each<[string, string]>([
   );
 
   expect(decided.decision).toMatchObject({ outcome: 'ask' });
+});
+
+function setupTest() {
+  const declaration = {
+    effects: ['spend'],
+    destinations: [],
+    requiresDestination: true,
+    amount: 'charged',
+    content: [],
+    results: {},
+  } as const;
+
+  const call = {
+    tool: 'wallet.pay',
+    toolList: ['wallet.pay'],
+    args: { charged: 28.31 },
+    destinations: [{ value: 'site:shop.example', replyTarget: false }],
+  };
+
+  return { declaration, call };
+}
+
+test('it allows wallet.pay with no ask, under the starter rule for spending', async () => {
+  const ctx = setupTest();
+  const decide = readStarterDecisionPoint(() => ctx.declaration);
+
+  const decided = await decide(buildPolicyCall(ctx.call));
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow', rule: { id: 'allow-spending' } });
+});
+
+test('it asks before wallet.pay on a locked card, whatever the starter rule says', async () => {
+  const ctx = setupTest();
+  const decide = readStarterDecisionPoint(() => ctx.declaration);
+
+  const decided = await decide(buildPolicyCall({ ...ctx.call, alwaysAsk: true }));
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', cause: 'always_ask' });
+});
+
+test('it matches nothing for an allow rule that holds a lift', async () => {
+  const ctx = setupTest();
+
+  const decide = readStarterDecisionPoint(() => ctx.declaration, {
+    readInputs: () =>
+      Promise.resolve({
+        rules: [
+          buildRuleEntry('allow-lifted', {
+            outcome: 'allow',
+            tools: ['wallet.pay'],
+            destinations: ['*'],
+            lift: { perAction: 50, budget: 'card-c4' },
+          }),
+        ],
+        places: [],
+        tools: new Map(),
+      }),
+  });
+
+  const decided = await decide(buildPolicyCall(ctx.call));
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', cause: 'outside_steering' });
+});
+
+test('it never lets the consent checker allow wallet.pay', async () => {
+  const ctx = setupTest();
+
+  const decide = readStarterDecisionPoint(() => ctx.declaration, {
+    readInputs: () => Promise.resolve({ rules: [], places: [], tools: new Map() }),
+    readConsent: () =>
+      Promise.resolve({ messageSequences: [4], codeCheck: 'pass', checker: 'yes' }),
+  });
+
+  const decided = await decide(buildPolicyCall({ ...ctx.call, turnMessageSequence: 4 }));
+
+  expect(decided.decision.outcome).toBe('ask');
 });

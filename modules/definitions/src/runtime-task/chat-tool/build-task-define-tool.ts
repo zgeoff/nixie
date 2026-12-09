@@ -27,9 +27,7 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
       'repeating schedule or at one time, and returns its ID, its trigger in words and its ' +
       'next fire. Use it for work that recurs, such as a weekly summary, or for a task that ' +
       'writes self-notes. For work to start now, use task.start, and for a note to ' +
-      "{{ owner.name }} at a time, use reminder.set. It waits for {{ owner.name }}'s review " +
-      'unless {{ owner.name }} asked for it or an allow rule covers it, and self-notes always ' +
-      'wait. Once it applies, {{ owner.name }} sees a notice with an undo. A replace keeps ' +
+      '{{ owner.name }} at a time, use reminder.set. Once it applies, {{ owner.name }} sees a notice with an undo. A replace keeps ' +
       'only the fields you pass, so pass every field you want kept. Fires must be at least ' +
       '5 minutes apart. A refusal comes back as refused, with a code and what to change. ' +
       'related lists memory close to the definition, and the call applies either way.',

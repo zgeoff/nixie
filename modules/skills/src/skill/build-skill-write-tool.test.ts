@@ -867,7 +867,7 @@ test('it proposes a skill whose version in force moved since the call read it, u
   expect(outcome.result['status']).toBe('pending');
 });
 
-test('it describes a write that a covering rule applies at once, and no approval of each one', async () => {
+test('it describes a write that applies at once as in force for new tasks, and no approval of each one', async () => {
   const ctx = await setupTest();
 
   const tool = buildSkillWriteTool({
@@ -879,6 +879,6 @@ test('it describes a write that a covering rule applies at once, and no approval
     readSkillList: () => [],
   });
 
-  expect(tool.description).toInclude('names skill.write, and then it applies at once');
+  expect(tool.description).toInclude('When it returns applied, it is in force for new tasks');
   expect(tool.description).not.toInclude('approves each proposal');
 });

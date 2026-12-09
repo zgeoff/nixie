@@ -43,6 +43,7 @@ async function foldStarted(
       carrying_session: started.carryingSession,
       started_at: record.recordedAt.getTime(),
       answered_at: null,
+      rang_sequence: null,
       connected_at: null,
       ended_at: null,
       ended_by: null,
@@ -55,13 +56,14 @@ async function foldStarted(
   return [started.callID];
 }
 
-// A ring leaves the call ringing, and the row changes so that its watchers see the ring.
+// A ring leaves the call ringing, and keeps the ring record's sequence, which names the thread that
+// rang. The row changes so that its watchers see the ring.
 async function foldRang(db: Transaction<CallsTables>, record: EnvelopeRecord): Promise<string[]> {
   const rang = callRangCodec.decode(record.payload);
 
   await db
     .updateTable('calls')
-    .set({ updated_sequence: record.sequence })
+    .set({ rang_sequence: record.sequence, updated_sequence: record.sequence })
     .where('call_id', '=', rang.callID)
     .where('state', '=', 'ringing')
     .execute();

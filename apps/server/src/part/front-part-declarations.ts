@@ -1,6 +1,6 @@
 import { createWatchTickets, defaultAPISettings } from '@heynixie/api';
 import { createCallsProcedures } from '@heynixie/calls';
-import { writeTaskSessionNames } from '@heynixie/coding';
+import { writeCodingChainSessions } from '@heynixie/coding';
 import { readOwnerAddress } from '@heynixie/connections/runtime';
 import { checkPromptProposal } from '@heynixie/definitions';
 import { buildDevicesFeatureProcedures } from '@heynixie/devices';
@@ -16,6 +16,7 @@ import {
   makeVaultOffRevokeGuard,
   readLockCopyHolders,
 } from '@heynixie/vault';
+import { buildWalletFeatureProcedures } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
 import { buildModelKeysPort } from '../admin/build-model-keys-port';
 import { createServerCoding } from '../coding/create-server-coding';
@@ -160,12 +161,8 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           ...(coding === null
             ? {}
             : {
-                readChainSessions: async (taskIDs: readonly string[]) =>
-                  new Map(
-                    [...(await writeTaskSessionNames(context.apiContext, taskIDs))].map(
-                      ([taskID, id]) => [taskID, { kind: 'coding', id }] as const,
-                    ),
-                  ),
+                readChainSessions: (taskIDs: readonly string[]) =>
+                  writeCodingChainSessions(context.apiContext, taskIDs),
               }),
           readFeatureProcedures: () => ({
             ...(options.config.mcp === undefined
@@ -213,7 +210,15 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
   {
     name: 'http',
     needs: ['inputs', 'state', 'context', 'tools', 'api_gate'],
-    uses: ['memory', 'server_parts', 'definitions_exports', 'calls', 'device_streams', 'vault'],
+    uses: [
+      'memory',
+      'server_parts',
+      'definitions_exports',
+      'calls',
+      'device_streams',
+      'vault',
+      'wallet',
+    ],
     start: async (parts) => {
       const options = parts.get('inputs').options;
 
@@ -227,6 +232,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             const calls = parts.find('calls');
             const streams = parts.find('device_streams');
             const vault = parts.find('vault');
+            const wallet = parts.find('wallet');
 
             return {
               ...parts.get('context').apiContext.readFeatureProcedures?.(),
@@ -235,6 +241,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
                 : { calls: (api) => createCallsProcedures(calls.context, api) }),
               ...(streams === null ? {} : buildDevicesFeatureProcedures(streams)),
               ...(vault === null ? {} : buildVaultFeatureProcedures(vault.service)),
+              ...(wallet === null ? {} : buildWalletFeatureProcedures(wallet.procedures)),
             };
           },
         },

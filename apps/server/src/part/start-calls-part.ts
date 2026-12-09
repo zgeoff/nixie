@@ -1,4 +1,5 @@
 import type { CallsContext } from '@heynixie/calls';
+import type { NoticeSend } from '@heynixie/channels';
 import invariant from 'tiny-invariant';
 import { buildServerCalls } from '../call/build-server-calls';
 import { buildServerSpeech } from '../call/build-server-speech';
@@ -12,8 +13,12 @@ export interface CallsPart {
 }
 
 // The calls module, which starts only with the voice section. Without a speech layer, a call
-// refuses to start.
-export function startCallsPart(inputs: ServerInputs, context: ServerContext): CallsPart {
+// refuses to start, and without the web push sender, a ring is refused as no_device.
+export function startCallsPart(
+  inputs: ServerInputs,
+  context: ServerContext,
+  pushSend: NoticeSend | null,
+): CallsPart {
   const options = inputs.options;
   const voice = options.config.voice;
   const api = context.apiContext;
@@ -41,6 +46,12 @@ export function startCallsPart(inputs: ServerInputs, context: ServerContext): Ca
           logEvent: options.log,
         }),
       messaging: buildTaskMessaging(options.config),
+      ring:
+        pushSend === null || options.config.channels?.push === undefined
+          ? null
+          : { send: pushSend, clientURL: options.config.channels.push.client_url },
+      quietHours: options.config.quiet_hours,
+      readZone: () => api.readZone('owner'),
       tasks: {
         log: api.log,
         clock: api.clock,

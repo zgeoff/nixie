@@ -1,21 +1,46 @@
 import { vaultGroupNameSchema } from '@heynixie/contract';
-import { ruleObjectSchema } from '@heynixie/policy/rules';
+import { isBlockHeld, ruleExceptFieldsSchema, ruleObjectSchema } from '@heynixie/policy/rules';
 import { z } from 'zod';
 
+const vaultGroupNamesSchema = z
+  .array(vaultGroupNameSchema)
+  .min(1)
+  .optional()
+  .describe(
+    'The names of vault groups, such as household, so the rule matches only a call on an ' +
+      'entry that sits in one of them. Each name must be a group the vault holds. ' +
+      'rule.list shows each group by its short ID. Leave it out to match any entry.',
+  );
+
+const mandateExceptBlockSchema = ruleExceptFieldsSchema
+  .extend({ vaultGroups: vaultGroupNamesSchema })
+  .refine((block) => isBlockHeld(block), {
+    message: 'an except block needs at least one field, or it would skip every call',
+  })
+  .meta({ minProperties: 1 })
+  .describe("Calls the rule leaves to ask, in the rule's own match fields.");
+
 const mandateRuleSchema = ruleObjectSchema
-  .omit({ outcome: true, mandate: true, expires: true, vaultGroups: true })
+  .omit({
+    outcome: true,
+    mandate: true,
+    expires: true,
+    vaultGroups: true,
+    except: true,
+    lift: true,
+  })
   .extend({
     outcome: z
       .literal('allow')
       .describe('Always allow, because a mandate only lets calls through.'),
-    vaultGroups: z
-      .array(vaultGroupNameSchema)
+    vaultGroups: vaultGroupNamesSchema,
+    except: z
+      .array(mandateExceptBlockSchema)
       .min(1)
       .optional()
       .describe(
-        'The names of vault groups, such as household, so the rule matches only a call on an ' +
-          'entry that sits in one of them. Each name must be a group the vault holds. ' +
-          'rule.list shows each group by its short ID. Leave it out to match any entry.',
+        'Blocks of calls the rule leaves out, such as [{"tools": ["mail.send"]}]. A block ' +
+          'leaves out a call it catches in part. Leave it out to leave none out.',
       ),
   });
 

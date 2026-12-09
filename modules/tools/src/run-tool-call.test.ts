@@ -1192,43 +1192,6 @@ test('it returns "queued as" the action ID when the action is still pending afte
   });
 });
 
-test('it answers with the waiting message when the queue asks the owner instead of queueing', async () => {
-  const ctx = await setupTest({
-    queue: { asksWith: 'k7f2' },
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'test.send',
-        execution: 'queued',
-        declaration: { effects: ['send'] },
-      }),
-    ],
-  });
-
-  const result = await runToolCall(
-    { tool: 'test.send', input: { query: 'hello' }, toolUseID: null },
-    {
-      runID: 'run-1',
-      thread: 'task-1',
-      logThread: 'task-1',
-      tools: ['test.send'],
-      model: { model: 'model-a', profile: 'chat-direct' },
-    },
-    ctx.options,
-  );
-
-  expect(result).toStrictEqual({
-    content: [
-      {
-        type: 'text',
-        text: 'Waiting for approval as `k7f2`. You can keep working; you will hear the answer in your inbox.',
-      },
-    ],
-    isError: false,
-  });
-
-  expect(ctx.queue.waits).toStrictEqual([]);
-});
-
 test('it returns a failed action outcome as text that is no tool error', async () => {
   const ctx = await setupTest({
     tools: [
@@ -5576,20 +5539,20 @@ test('it names the effect that always asks in a held call', async () => {
   const ctx = await setupTest({
     tools: [
       buildMockJsonToolDefinition({
-        name: 'notes_buy',
+        name: 'notes_install',
         execution: 'queued',
-        declaration: { effects: ['spend'] },
+        declaration: { effects: ['install_package'] },
       }),
     ],
   });
 
   const result = await runToolCall(
-    { tool: 'notes_buy', input: { query: 'hello' }, toolUseID: null },
+    { tool: 'notes_install', input: { query: 'hello' }, toolUseID: null },
     {
       runID: 'run-1',
       thread: 'task-1',
       logThread: 'task-1',
-      tools: ['notes_buy'],
+      tools: ['notes_install'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
     ctx.options,
@@ -5599,7 +5562,7 @@ test('it names the effect that always asks in a held call', async () => {
     {
       type: 'text',
       text: expect.stringMatching(
-        / Held because the effect spend always asks, and no allow rule lifts it\.$/u,
+        / Held because the effect install_package always asks, and no allow rule lifts it\.$/u,
       ),
     },
   ]);
@@ -5720,41 +5683,6 @@ test('it adds no cause to a memory write that an ask rule matched but the tool d
   );
 
   expect(result.content).toStrictEqual([]);
-});
-
-test('it says why the budget of a lift stops an allowed purchase that waits for approval', async () => {
-  const ctx = await setupTest({
-    queue: {
-      asksWith: 'k7f2',
-      asksBecause: 'budget reached: groceries ($6.00 of $10.00). Resets at midnight.',
-    },
-    tools: [
-      buildMockJsonToolDefinition({
-        name: 'test.send',
-        execution: 'queued',
-        declaration: { effects: ['send'] },
-      }),
-    ],
-  });
-
-  const result = await runToolCall(
-    { tool: 'test.send', input: { query: 'hello' }, toolUseID: null },
-    {
-      runID: 'run-1',
-      thread: 'task-1',
-      logThread: 'task-1',
-      tools: ['test.send'],
-      model: { model: 'model-a', profile: 'chat-direct' },
-    },
-    ctx.options,
-  );
-
-  expect(result.content).toStrictEqual([
-    {
-      type: 'text',
-      text: 'Waiting for approval as `k7f2`. You can keep working; you will hear the answer in your inbox. Held because a lift allows this purchase but its budget stops it: budget reached: groceries ($6.00 of $10.00). Resets at midnight.',
-    },
-  ]);
 });
 
 test('it fences a destination that no place or rule covers inside the held call result', async () => {

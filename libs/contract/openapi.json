@@ -23348,17 +23348,6 @@
                             "minLength": 1,
                             "maxLength": 200
                           },
-                          "currency": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "pattern": "^[A-Z]{3}$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
                           "secret": {
                             "type": "object",
                             "properties": {
@@ -23384,30 +23373,17 @@
                               "code"
                             ]
                           },
-                          "frameOrigins": {
-                            "type": "array",
-                            "maxItems": 20,
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 2048
-                            }
-                          },
                           "group": {
                             "type": "string",
                             "pattern": "^[a-z0-9-]{1,32}$"
-                          },
-                          "monthlyBudget": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 32
                           }
                         },
                         "required": [
                           "kind",
                           "label",
                           "secret"
-                        ]
+                        ],
+                        "additionalProperties": {}
                       }
                     ]
                   },
@@ -23500,66 +23476,6 @@
                   },
                   "required": [
                     "account"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "BAD_BUDGET"
-                        },
-                        "status": {
-                          "const": 400
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "The monthly budget is not an amount above 0, such as 65.00"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": false
-                        },
-                        "code": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "number"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    }
                   ]
                 }
               }
@@ -23964,11 +23880,6 @@
                         "required": [
                           "password"
                         ]
-                      },
-                      "monthlyBudget": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 32
                       }
                     },
                     "required": [
@@ -24088,31 +23999,6 @@
               "application/json": {
                 "schema": {
                   "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "BAD_BUDGET"
-                        },
-                        "status": {
-                          "const": 400
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "The monthly budget is not an amount above 0, such as 65.00"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
                     {
                       "type": "object",
                       "properties": {
@@ -25178,32 +25064,6 @@
                               "forgotten"
                             ],
                             "type": "string"
-                          },
-                          "currency": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "frameOrigins": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "monthlyBudget": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
                           }
                         },
                         "required": [
@@ -25215,10 +25075,7 @@
                           "isAssistantOwned",
                           "origins",
                           "username",
-                          "state",
-                          "currency",
-                          "frameOrigins",
-                          "monthlyBudget"
+                          "state"
                         ]
                       }
                     },
@@ -29637,6 +29494,902 @@
         }
       }
     },
+    "/wallet/spending": {
+      "post": {
+        "operationId": "wallet.spending",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])$"
+                  }
+                },
+                "required": [
+                  "month"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "shortID": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "spent": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "shortID",
+                          "label",
+                          "spent"
+                        ]
+                      }
+                    },
+                    "merchants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "merchant": {
+                            "type": "string"
+                          },
+                          "spent": {
+                            "type": "string"
+                          },
+                          "purchases": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "merchant",
+                          "spent",
+                          "purchases"
+                        ]
+                      }
+                    },
+                    "unpriced": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "cards",
+                    "merchants",
+                    "unpriced"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "UNAUTHORIZED"
+                        },
+                        "status": {
+                          "const": 401
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "The device session is missing, lapsed or revoked"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "FEATURE_OFF"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This feature is off in this nixie"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "enum": [
+                                "computer",
+                                "code",
+                                "voice",
+                                "devices",
+                                "google",
+                                "mcp",
+                                "coding",
+                                "search",
+                                "images",
+                                "listen",
+                                "mail",
+                                "spend",
+                                "phone",
+                                "vault",
+                                "wallet"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "feature"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallet/purchases": {
+      "post": {
+        "operationId": "wallet.purchases",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "before": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "before"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "purchases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "shortID": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "merchant": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "paid",
+                              "unconfirmed",
+                              "not_charged"
+                            ],
+                            "type": "string"
+                          },
+                          "item": {
+                            "type": "string"
+                          },
+                          "charged": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "pageTotal": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "card": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "repeats": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "monthly",
+                                  "yearly"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "allowedBy": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "rule"
+                                  },
+                                  "rule": {
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "rule",
+                                  "revision"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "approval"
+                                  },
+                                  "approval": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "approval"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "lift"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ]
+                              }
+                            ]
+                          },
+                          "origin": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "conversation"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "task"
+                                      },
+                                      "task": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "task"
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "shortID",
+                          "at",
+                          "merchant",
+                          "status",
+                          "item",
+                          "charged",
+                          "pageTotal",
+                          "card",
+                          "repeats",
+                          "allowedBy",
+                          "origin"
+                        ]
+                      }
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "purchases",
+                    "next"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "UNAUTHORIZED"
+                        },
+                        "status": {
+                          "const": 401
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "The device session is missing, lapsed or revoked"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "FEATURE_OFF"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This feature is off in this nixie"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "enum": [
+                                "computer",
+                                "code",
+                                "voice",
+                                "devices",
+                                "google",
+                                "mcp",
+                                "coding",
+                                "search",
+                                "images",
+                                "listen",
+                                "mail",
+                                "spend",
+                                "phone",
+                                "vault",
+                                "wallet"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "feature"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallet/markNotCharged": {
+      "post": {
+        "operationId": "wallet.markNotCharged",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "purchase": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "purchase"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "UNAUTHORIZED"
+                        },
+                        "status": {
+                          "const": 401
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "The device session is missing, lapsed or revoked"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "UNKNOWN_PURCHASE"
+                        },
+                        "status": {
+                          "const": 404
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "No purchase has this ID"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "FEATURE_OFF"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This feature is off in this nixie"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "enum": [
+                                "computer",
+                                "code",
+                                "voice",
+                                "devices",
+                                "google",
+                                "mcp",
+                                "coding",
+                                "search",
+                                "images",
+                                "listen",
+                                "mail",
+                                "spend",
+                                "phone",
+                                "vault",
+                                "wallet"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "feature"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "NOT_UNCONFIRMED"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "Only an unconfirmed purchase can be marked"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/mcp/listServers": {
       "post": {
         "operationId": "mcp.listServers",
@@ -32970,6 +33723,11 @@
                       ],
                       "type": "string"
                     },
+                    "thread": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
                     "endedBy": {
                       "anyOf": [
                         {
@@ -33007,6 +33765,7 @@
                   "required": [
                     "callID",
                     "state",
+                    "thread",
                     "endedBy",
                     "reconnect"
                   ]
@@ -46388,11 +47147,9 @@
                               "type": "object",
                               "properties": {
                                 "kind": {
-                                  "enum": [
-                                    "message",
-                                    "task",
-                                    "coding"
-                                  ],
+                                  "type": "string"
+                                },
+                                "label": {
                                   "type": "string"
                                 },
                                 "id": {
@@ -46404,6 +47161,7 @@
                               },
                               "required": [
                                 "kind",
+                                "label",
                                 "id",
                                 "name"
                               ]
@@ -47586,11 +48344,9 @@
                               "type": "object",
                               "properties": {
                                 "kind": {
-                                  "enum": [
-                                    "message",
-                                    "task",
-                                    "coding"
-                                  ],
+                                  "type": "string"
+                                },
+                                "label": {
                                   "type": "string"
                                 },
                                 "id": {
@@ -47602,6 +48358,7 @@
                               },
                               "required": [
                                 "kind",
+                                "label",
                                 "id",
                                 "name"
                               ]
@@ -50654,17 +51411,6 @@
                                             "minLength": 1,
                                             "maxLength": 200
                                           },
-                                          "currency": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string",
-                                                "pattern": "^[A-Z]{3}$"
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
                                           "secret": {
                                             "type": "object",
                                             "properties": {
@@ -50690,30 +51436,17 @@
                                               "code"
                                             ]
                                           },
-                                          "frameOrigins": {
-                                            "type": "array",
-                                            "maxItems": 20,
-                                            "items": {
-                                              "type": "string",
-                                              "minLength": 1,
-                                              "maxLength": 2048
-                                            }
-                                          },
                                           "group": {
                                             "type": "string",
                                             "pattern": "^[a-z0-9-]{1,32}$"
-                                          },
-                                          "monthlyBudget": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 32
                                           }
                                         },
                                         "required": [
                                           "kind",
                                           "label",
                                           "secret"
-                                        ]
+                                        ],
+                                        "additionalProperties": {}
                                       }
                                     ]
                                   }
@@ -50753,11 +51486,6 @@
                                         "required": [
                                           "password"
                                         ]
-                                      },
-                                      "monthlyBudget": {
-                                        "type": "string",
-                                        "minLength": 1,
-                                        "maxLength": 32
                                       }
                                     },
                                     "required": [
@@ -50891,11 +51619,6 @@
                                 "required": [
                                   "password"
                                 ]
-                              },
-                              "monthlyBudget": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 32
                               }
                             },
                             "required": [
@@ -51544,17 +52267,6 @@
                                             "minLength": 1,
                                             "maxLength": 200
                                           },
-                                          "currency": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string",
-                                                "pattern": "^[A-Z]{3}$"
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
                                           "secret": {
                                             "type": "object",
                                             "properties": {
@@ -51580,30 +52292,17 @@
                                               "code"
                                             ]
                                           },
-                                          "frameOrigins": {
-                                            "type": "array",
-                                            "maxItems": 20,
-                                            "items": {
-                                              "type": "string",
-                                              "minLength": 1,
-                                              "maxLength": 2048
-                                            }
-                                          },
                                           "group": {
                                             "type": "string",
                                             "pattern": "^[a-z0-9-]{1,32}$"
-                                          },
-                                          "monthlyBudget": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 32
                                           }
                                         },
                                         "required": [
                                           "kind",
                                           "label",
                                           "secret"
-                                        ]
+                                        ],
+                                        "additionalProperties": {}
                                       }
                                     ]
                                   }
@@ -51643,11 +52342,6 @@
                                         "required": [
                                           "password"
                                         ]
-                                      },
-                                      "monthlyBudget": {
-                                        "type": "string",
-                                        "minLength": 1,
-                                        "maxLength": 32
                                       }
                                     },
                                     "required": [
@@ -51781,11 +52475,6 @@
                                 "required": [
                                   "password"
                                 ]
-                              },
-                              "monthlyBudget": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 32
                               }
                             },
                             "required": [
@@ -57620,7 +58309,8 @@
                                       "spend",
                                       "tasks",
                                       "triggers",
-                                      "vault"
+                                      "vault",
+                                      "wallet"
                                     ],
                                     "type": "string"
                                   }

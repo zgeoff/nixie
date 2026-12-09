@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
+const exceptBlockSchema = z.record(z.string(), z.array(z.string()));
+const exceptBlocksSchema = z.array(exceptBlockSchema).min(1);
 
 const listedTaskSchema = z.strictObject({
   taskID: z.string(),
@@ -19,6 +21,19 @@ const startedTaskSchema = z.strictObject({
 
   // a memory the task proposes in its first turn, before its reply
   memory: z.string().min(1).optional(),
+
+  // the persona the start gives the task; absent, the start names none
+  persona: z.enum(['default', 'none']).optional(),
+
+  // the skills the start names, which the task reads in its first turn, before its reply
+  skills: skillNamesSchema.optional(),
+
+  // more skills the task reads in its first turn, after the ones its start names
+  skillReads: skillNamesSchema.optional(),
+
+  // after its skill reads, the task reports the text its read of the start's first skill
+  // returned, and the conversation's turn that the report wakes answers with `answer`
+  skillReport: z.strictObject({ answer: z.string().min(1) }).optional(),
 });
 
 const codingTaskSchema = z.strictObject({
@@ -77,6 +92,7 @@ export const callStepSchema = z.enum([
   'release',
   'propose',
   'show',
+  'ring',
   'hang-up',
   'read',
 ]);
@@ -111,12 +127,14 @@ export const controlRoutes = {
       reminder: z.strictObject({ name: z.string().min(1), note: z.string().min(1) }).optional(),
 
       // a mandate that the model proposes with the mandate tool before its reply: one allow rule for
-      // the memory tool that remembers a fact, held by a condition with its note
+      // the memory tool that remembers a fact, held by a condition with its note, and the exception
+      // blocks the rule lists, which the mandate tool checks
       ruleCondition: z
         .strictObject({
           title: z.string().min(1),
           cel: z.string().min(1),
           note: z.string().min(1),
+          except: exceptBlocksSchema.optional(),
         })
         .optional(),
 

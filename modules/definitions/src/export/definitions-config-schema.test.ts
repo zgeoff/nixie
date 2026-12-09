@@ -24,7 +24,7 @@ test('it takes the probe interval the file names', () => {
   });
 });
 
-test('it reads the export repo with the main branch and GitHub API by default', () => {
+test('it reads the export repo with the main branch and no API URL by default', () => {
   const result = definitionsConfigSchema.safeParse({
     source: { kind: 'path', path: '/etc/nixie/definitions' },
     export: { repository: 'harbour/definitions' },
@@ -36,7 +36,7 @@ test('it reads the export repo with the main branch and GitHub API by default', 
     export: {
       repository: 'harbour/definitions',
       base: 'main',
-      apiURL: 'https://api.github.com',
+      apiURL: null,
       app: null,
       title: null,
       message: null,
@@ -60,7 +60,7 @@ test('it reads the title and message templates of the export', () => {
     export: {
       repository: 'harbour/definitions',
       base: 'main',
-      apiURL: 'https://api.github.com',
+      apiURL: null,
       app: null,
       title: 'skills: {operation} {skill}',
       message: '{agent} for {owner}: approval {approval}, proposal {proposal}.\n\n{notes}',
@@ -114,6 +114,26 @@ test('it refuses an export repo that is not owner/name', () => {
   });
 
   expect(result.error?.issues).toPartiallyContain({ path: ['export', 'repository'] });
+});
+
+test('it takes the API URL the file names', () => {
+  const result = definitionsConfigSchema.safeParse({
+    source: { kind: 'path', path: '/etc/nixie/definitions' },
+    export: { repository: 'harbour/definitions', api_url: 'https://git.harbour.test/api/v3' },
+  });
+
+  expect(result.data).toStrictEqual({
+    source: { kind: 'path', path: '/etc/nixie/definitions' },
+    probeIntervalMs: 300_000,
+    export: {
+      repository: 'harbour/definitions',
+      base: 'main',
+      apiURL: 'https://git.harbour.test/api/v3',
+      app: null,
+      title: null,
+      message: null,
+    },
+  });
 });
 
 test('it refuses an export API that is not https', () => {

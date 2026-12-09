@@ -10,7 +10,12 @@ async function setupTest(secrets: Record<string, string>) {
 
   const build = (reference: string) =>
     buildServerSpeech({
-      voice: { provider: 'gpt-live', credential: reference },
+      voice: {
+        provider: 'gpt-live',
+        credential: reference,
+        ring_in_quiet_hours: false,
+        ring_seconds: 45,
+      },
       credentials,
       clock: createFakeClock(),
       logEvent: (event, fields) => {

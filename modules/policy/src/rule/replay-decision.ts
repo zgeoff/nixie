@@ -29,7 +29,8 @@ export function replayDecision(
 ): Promise<PolicyDecision | null> {
   const inputs = record.decision.inputs;
 
-  if (inputs === undefined) {
+  // today's rules hold no lift, so a decision that one allowed has no replay
+  if (inputs === undefined || record.decision.lift !== undefined) {
     return Promise.resolve(null);
   }
 
@@ -52,8 +53,6 @@ export function replayDecision(
     sources: inputs.sources,
     ...(inputs.entryGroup === undefined ? {} : { entryGroup: inputs.entryGroup }),
     ...(inputs.alwaysAsk === true ? { alwaysAsk: true } : {}),
-    ...(inputs.canLift === false ? { canLift: false } : {}),
-    ...(inputs.liftBudget === undefined ? {} : { liftBudget: inputs.liftBudget }),
     at: record.at,
     ...(inputs.effects === undefined ? {} : { effects: inputs.effects.filter(isEffect) }),
     turnMessageSequence: inputs.turnMessageSequence,

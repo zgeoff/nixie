@@ -9,12 +9,14 @@ import { flushHeardSlices } from './flush-heard-slices';
 import { flushTalkSlices } from './flush-talk-slices';
 import type { GPTLiveEvent } from './gpt-live-event-schema';
 import { joinSlices } from './join-slices';
+import { raiseAnswersPlayed } from './raise-answers-played';
+import { raiseLastSpeech } from './raise-last-speech';
 import { scheduleSessionEnding } from './schedule-session-ending';
 import { startCut } from './start-cut';
 
-// Takes one event of the sideband into the session: the user's speech becomes `heard` events and
-// hand-offs, the speech layer's own speech becomes `spoke` events, and a user who starts talking
-// while an answer plays becomes a cut. Every other event is ignored.
+// Takes one event of the sideband into the session: speech becomes `heard`, hand-offs and `spoke`,
+// talk over an answer becomes a cut, and an answer gone quiet becomes `answer_played`. Every other
+// event is ignored.
 export function runGPTLiveEvent(
   options: GPTLiveOptions,
   session: GPTLiveSession,
@@ -54,6 +56,8 @@ export function runGPTLiveEvent(
       runAppended(options, session, appended.client_event_id, appended.start_ms);
     })
     .with({ type: 'session.closed' }, () => {
+      raiseLastSpeech(session);
+
       if (!session.isClosing) {
         raiseSpeechEvent(session, { kind: 'dropped' });
       }
@@ -99,6 +103,8 @@ function runOutputSlice(options: GPTLiveOptions, session: GPTLiveSession, slice:
   if (line === undefined) {
     session.talkSlices.push(slice);
   } else {
+    line.firstSpokenAtMs ??= session.lastOutputAtMs;
+
     line.spoken.push(slice);
   }
 
@@ -112,6 +118,7 @@ function startOutputQuietTimer(options: GPTLiveOptions, session: GPTLiveSession)
       line.isPlaying = false;
     }
 
+    raiseAnswersPlayed(session);
     flushTalkSlices(session);
   });
 }
@@ -190,9 +197,16 @@ function runProviderError(
     session.pendingEventIDs.delete(clientEventID);
   }
 
+  if (line !== undefined) {
+    line.isCutOffByLayer = true;
+  }
+
   if (line !== undefined && line.startMs === null) {
     session.lines = session.lines.filter((candidate) => candidate !== line);
   }
+
+  // the refused part may have been the last one an answer that went quiet waited on
+  raiseAnswersPlayed(session);
 
   options.logEvent(
     'calls.speech_provider_error',

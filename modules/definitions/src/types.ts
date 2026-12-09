@@ -1,6 +1,6 @@
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { JSONObject } from '@heynixie/log/records';
-import type { BudgetCounts, BudgetPeriod } from '@heynixie/policy/budget';
+import type { BudgetCounts, BudgetFileWarning, BudgetPeriod } from '@heynixie/policy/budget';
 import type { PlaceFileEntry } from '@heynixie/policy/place';
 import type {
   EffectOverride,
@@ -123,6 +123,7 @@ export interface ParsedDefinitions {
   readonly rules: readonly RuleFileEntry[];
   readonly budgets: readonly DefinitionBudget[];
   readonly ruleWarnings: readonly RuleFileWarning[];
+  readonly budgetWarnings: readonly BudgetFileWarning[];
   readonly toolRenames: readonly ToolRenameWarning[];
   readonly effects: ReadonlyMap<string, EffectOverride>;
 

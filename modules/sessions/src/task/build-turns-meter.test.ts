@@ -5,7 +5,7 @@ import { claimTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestTasks } from '../test-utils/start-test-tasks';
-import { workerTurnEndedCodec } from '../worker/worker-turn-ended-codec';
+import { workerTurnEndedCodec } from '../worker-records/worker-turn-ended-codec';
 import { buildTurnsMeter } from './build-turns-meter';
 
 async function setupTest() {

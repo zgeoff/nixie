@@ -1,18 +1,14 @@
+import type { JSONObject } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
-import type { Rule, RuleCheck, RuleForm } from '../types';
+import type { Rule, RuleCheck, RuleExceptBlock, RuleForm } from '../types';
+import { toCanonicalText } from '../utils/to-canonical-text';
 
 export function toRuleForm(rule: Rule): RuleForm {
   return {
     id: rule.id,
     outcome: rule.outcome,
-    ...(rule.tools === undefined ? {} : { tools: toSortedText(rule.tools) }),
-    ...(rule.effects === undefined ? {} : { effects: toSortedSet(rule.effects) }),
-    ...(rule.contexts === undefined ? {} : { contexts: toSortedSet(rule.contexts) }),
-    ...(rule.definitions === undefined ? {} : { definitions: toSortedText(rule.definitions) }),
-    ...(rule.checks === undefined ? {} : { checks: toSortedChecks(rule.checks) }),
-    ...(rule.destinations === undefined ? {} : { destinations: toSortedText(rule.destinations) }),
-    ...(rule.sources === undefined ? {} : { sources: toSortedSet(rule.sources) }),
-    ...(rule.vaultGroups === undefined ? {} : { vaultGroups: toSortedText(rule.vaultGroups) }),
+    ...toMatchFieldsForm(rule),
+    ...(rule.except === undefined ? {} : { except: toSortedBlocks(rule.except) }),
     ...(rule.expires === undefined ? {} : { expires: new Date(rule.expires).toISOString() }),
     ...(rule.mandate === undefined ? {} : { mandate: rule.mandate }),
     ...(rule.lift === undefined
@@ -20,6 +16,26 @@ export function toRuleForm(rule: Rule): RuleForm {
       : { lift: { perAction: rule.lift.perAction, budget: rule.lift.budget } }),
     ...(rule.cel === undefined ? {} : { cel: rule.cel.normalize('NFC') }),
     ...(rule.note === undefined ? {} : { note: rule.note.normalize('NFC') }),
+  };
+}
+
+type BlockForm = {
+  [Key in keyof RuleExceptBlock]?: Exclude<RuleExceptBlock[Key], undefined>;
+} & JSONObject;
+
+// The match fields of a rule or of one except block, each list sorted with its duplicates dropped.
+function toMatchFieldsForm(fields: RuleExceptBlock): BlockForm {
+  return {
+    ...(fields.tools === undefined ? {} : { tools: toSortedText(fields.tools) }),
+    ...(fields.effects === undefined ? {} : { effects: toSortedSet(fields.effects) }),
+    ...(fields.contexts === undefined ? {} : { contexts: toSortedSet(fields.contexts) }),
+    ...(fields.tasks === undefined ? {} : { tasks: toSortedText(fields.tasks) }),
+    ...(fields.checks === undefined ? {} : { checks: toSortedChecks(fields.checks) }),
+    ...(fields.destinations === undefined
+      ? {}
+      : { destinations: toSortedText(fields.destinations) }),
+    ...(fields.sources === undefined ? {} : { sources: toSortedSet(fields.sources) }),
+    ...(fields.vaultGroups === undefined ? {} : { vaultGroups: toSortedText(fields.vaultGroups) }),
   };
 }
 
@@ -67,4 +83,18 @@ function toCheckForm(check: RuleCheck): RuleCheck {
 
 function toScalarForm(value: string | number | boolean): string | number | boolean {
   return typeof value === 'string' ? value.normalize('NFC') : value;
+}
+
+function toSortedBlocks(blocks: readonly RuleExceptBlock[]): BlockForm[] {
+  const unique = new Map(
+    blocks.map((block) => {
+      const form = toMatchFieldsForm(block);
+
+      return [toCanonicalText(form), form] as const;
+    }),
+  );
+
+  return [...unique.entries()]
+    .toSorted(([left], [right]) => (left < right ? -1 : 1))
+    .map(([, block]) => block);
 }

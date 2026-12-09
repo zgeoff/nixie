@@ -73,7 +73,26 @@ test('it records each slice of speech as a dictated owner message on the call th
   });
 });
 
-test('it writes the small talk since the last hand-off, then the hand-off, once each', async () => {
+test('it writes a line of small talk on the call thread as the speech layer says it, with no hand-off after it', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.emit(ctx.sessionID, { kind: 'spoke', text: 'Morning!', heardChars: 8 });
+
+  const spoke = await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(1);
+
+    return thread[0];
+  });
+
+  expect({ kind: spoke?.kind, erasable: spoke?.erasable }).toStrictEqual({
+    kind: 'call.spoke',
+    erasable: { status: 'readable', fields: { text: 'Morning!' } },
+  });
+});
+
+test('it writes the small talk, then the hand-off after it, once each', async () => {
   const ctx = await setupTest();
 
   ctx.speech.emit(ctx.sessionID, { kind: 'spoke', text: 'Morning!', heardChars: 8 });
@@ -84,6 +103,35 @@ test('it writes the small talk since the last hand-off, then the hand-off, once 
     request: 'what is on today',
   });
 
+  ctx.speech.emit(ctx.sessionID, { kind: 'hand_off', handOffID: 'h2', request: 'and tomorrow' });
+
+  const kinds = await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(3);
+
+    return thread.map((record) => record.kind);
+  });
+
+  expect(kinds).toStrictEqual(['call.spoke', 'call.handed_off', 'call.handed_off']);
+});
+
+test('it writes the small talk that the speech layer says while a hang-up closes its session', async () => {
+  const ctx = await setupTest();
+
+  const release = ctx.speech.holdNextClose();
+  const ending = endCall(ctx.context, ctx.callID, 'you');
+
+  await waitFor(() => {
+    expect(ctx.speech.calls.at(-1)).toStrictEqual({ method: 'close', sessionID: ctx.sessionID });
+  });
+
+  ctx.speech.emit(ctx.sessionID, { kind: 'spoke', text: 'Bye for now!', heardChars: 12 });
+
+  release();
+
+  await ending;
+
   const kinds = await waitFor(async () => {
     const thread = await ctx.readThread();
 
@@ -92,18 +140,175 @@ test('it writes the small talk since the last hand-off, then the hand-off, once 
     return thread.map((record) => record.kind);
   });
 
-  ctx.speech.emit(ctx.sessionID, { kind: 'hand_off', handOffID: 'h2', request: 'and tomorrow' });
+  expect(kinds).toStrictEqual(['call.closing', 'call.spoke']);
+});
 
-  const after = await waitFor(async () => {
+test('it takes no hand-off from a session that a hang-up is closing', async () => {
+  const ctx = await setupTest();
+
+  const release = ctx.speech.holdNextClose();
+  const ending = endCall(ctx.context, ctx.callID, 'you');
+
+  await waitFor(() => {
+    expect(ctx.speech.calls.at(-1)).toStrictEqual({ method: 'close', sessionID: ctx.sessionID });
+  });
+
+  ctx.speech.emit(ctx.sessionID, { kind: 'hand_off', handOffID: 'h1', request: 'one more thing' });
+  ctx.speech.emit(ctx.sessionID, { kind: 'spoke', text: 'Bye for now!', heardChars: 12 });
+
+  release();
+
+  await ending;
+
+  const kinds = await waitFor(async () => {
     const thread = await ctx.readThread();
 
-    expect(thread).toHaveLength(3);
+    expect(thread).toHaveLength(2);
 
     return thread.map((record) => record.kind);
   });
 
-  expect(kinds).toStrictEqual(['call.spoke', 'call.handed_off']);
-  expect(after).toStrictEqual(['call.spoke', 'call.handed_off', 'call.handed_off']);
+  expect(kinds).toStrictEqual(['call.closing', 'call.spoke']);
+});
+
+test('it times an answer that the speech layer finishes playing while a hang-up closes its session', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.emit(ctx.sessionID, { kind: 'hand_off', handOffID: 'h1', request: 'what is on' });
+
+  await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(1);
+  });
+
+  ctx.clock.advance(900);
+
+  await sendTurnAnswer(ctx.context, {
+    callID: ctx.callID,
+    taskID: ctx.taskID,
+    handOffID: 'h1',
+    replies: ['You have two things today.'],
+    replyRecordID: '12',
+    outcome: 'answered',
+  });
+
+  const release = ctx.speech.holdNextClose();
+  const ending = endCall(ctx.context, ctx.callID, 'you');
+
+  await waitFor(() => {
+    expect(ctx.speech.calls.at(-1)).toStrictEqual({ method: 'close', sessionID: ctx.sessionID });
+  });
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'answer_played',
+    handOffID: 'h1',
+    firstAudioMs: 700,
+    isCutOffByLayer: false,
+    isInterruptedByYou: false,
+  });
+
+  release();
+
+  await ending;
+
+  const timed = await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    const found = thread.filter((record) => record.kind === 'call.turn_timed');
+
+    expect(found).toHaveLength(1);
+
+    return found.map((record) => record.payload);
+  });
+
+  expect(timed).toStrictEqual([
+    {
+      callID: ctx.callID,
+      handOffID: 'h1',
+      firstAudioMs: 700,
+      handOffWaitMs: 900,
+      cutOffByLayer: false,
+      interruptedByYou: false,
+    },
+  ]);
+});
+
+test('it times an answer of the old session that finishes playing while a reconnect closes that session', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.emit(ctx.sessionID, { kind: 'hand_off', handOffID: 'h1', request: 'what is on' });
+
+  await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(1);
+  });
+
+  ctx.clock.advance(1100);
+
+  await sendTurnAnswer(ctx.context, {
+    callID: ctx.callID,
+    taskID: ctx.taskID,
+    handOffID: 'h1',
+    replies: ['You have two things today.'],
+    replyRecordID: '12',
+    outcome: 'answered',
+  });
+
+  ctx.speech.emit(ctx.sessionID, { kind: 'session_ending' });
+
+  await waitFor(async () => {
+    const waiting = await readCallView(ctx.context, ctx.callID);
+
+    expect(waiting?.reconnect).toBe('session_limit');
+  });
+
+  const release = ctx.speech.holdNextClose();
+
+  const reconnecting = connectCall(ctx.context, {
+    callID: ctx.callID,
+    session: 'identity-1',
+    sdpOffer: 'offer-2',
+    probeCaller: probeStubbedCaller,
+  });
+
+  await waitFor(() => {
+    expect(ctx.speech.calls.at(-1)).toStrictEqual({ method: 'close', sessionID: ctx.sessionID });
+  });
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'answer_played',
+    handOffID: 'h1',
+    firstAudioMs: 650,
+    isCutOffByLayer: true,
+    isInterruptedByYou: false,
+  });
+
+  release();
+
+  await reconnecting;
+
+  const timed = await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    const found = thread.filter((record) => record.kind === 'call.turn_timed');
+
+    expect(found).toHaveLength(1);
+
+    return found.map((record) => record.payload);
+  });
+
+  expect(timed).toStrictEqual([
+    {
+      callID: ctx.callID,
+      handOffID: 'h1',
+      firstAudioMs: 650,
+      handOffWaitMs: 1100,
+      cutOffByLayer: true,
+      interruptedByYou: false,
+    },
+  ]);
 });
 
 test('it says the holding line when no answer has started by hold_after_ms after a hand-off', async () => {
@@ -247,6 +452,97 @@ test.each([
     text: row.text,
     final: true,
   });
+});
+
+test('it times the turn of a played answer on the call thread, with timings and flags and no text', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'hand_off',
+    handOffID: 'h1',
+    request: 'what is on today',
+  });
+
+  await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(1);
+  });
+
+  ctx.clock.advance(2400);
+
+  await sendTurnAnswer(ctx.context, {
+    callID: ctx.callID,
+    taskID: ctx.taskID,
+    handOffID: 'h1',
+    replies: ['You have two things today.'],
+    replyRecordID: '12',
+    outcome: 'answered',
+  });
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'answer_played',
+    handOffID: 'h1',
+    firstAudioMs: 850,
+    isCutOffByLayer: false,
+    isInterruptedByYou: true,
+  });
+
+  const timed = await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(2);
+
+    return thread[1];
+  });
+
+  expect({
+    kind: timed?.kind,
+    thread: timed?.thread,
+    payload: timed?.payload,
+    erasable: timed?.erasable,
+  }).toStrictEqual({
+    kind: 'call.turn_timed',
+    thread: ctx.taskID,
+    payload: {
+      callID: ctx.callID,
+      handOffID: 'h1',
+      firstAudioMs: 850,
+      handOffWaitMs: 2400,
+      cutOffByLayer: false,
+      interruptedByYou: true,
+    },
+    erasable: { status: 'none' },
+  });
+});
+
+test('it writes no turn timing for a played answer that this process never sent', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'answer_played',
+    handOffID: 'h-before-restart',
+    firstAudioMs: 900,
+    isCutOffByLayer: true,
+    isInterruptedByYou: false,
+  });
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'heard',
+    text: 'hello?',
+    startedAtMs: 0,
+    endedAtMs: 500,
+  });
+
+  const kinds = await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(1);
+
+    return thread.map((record) => record.kind);
+  });
+
+  expect(kinds).toStrictEqual(['owner_message']);
 });
 
 test('it marks the reply with how much the user heard when they talk over an answered hand-off', async () => {

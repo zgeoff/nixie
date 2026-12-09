@@ -80,6 +80,7 @@ export function buildTasksListTool(
 ): ToolDefinition {
   return defineTool({
     name: 'task.list',
+    loaded: true,
     description:
       'Lists the other tasks you can message, the most recently active first, each with its ' +
       'ID, name, state, model, the first line of its brief, its last activity, the task it ' +

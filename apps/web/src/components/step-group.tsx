@@ -18,7 +18,6 @@ import { StepMemories } from './step-memories';
 import { StepSection } from './step-section';
 import { SummaryMarker } from './summary-marker';
 import { WholeValueControl } from './whole-value-control';
-import { WorkerLine } from './worker-line';
 
 export interface StepGroupProps {
   readonly step: StepActivity;
@@ -46,9 +45,6 @@ export function StepGroup(props: StepGroupProps): ReactNode {
           <StepSection title={`Tools ${step.calls.length}`}>
             {step.calls.map((call) => (
               <ToolCallDetail call={call} key={call.callID} />
-            ))}
-            {step.workers?.map((worker) => (
-              <WorkerLine key={worker.workerRunID} worker={worker} />
             ))}
           </StepSection>
           {step.error === undefined && step.cause === undefined ? null : (

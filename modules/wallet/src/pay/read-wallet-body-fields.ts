@@ -9,13 +9,12 @@ const windowSchema = z.object({
   account: z.string(),
   origin: z.string(),
   total: z.string().nullable(),
-  charged: z.string(),
-  cardCharge: z.string().optional(),
+  charged: z.string().nullable().optional(),
 });
 
 // The card of a purchase shows the card, the merchant, the declared amount, the total the guest read
-// or "no total found", the cost in dollars with the card's currency beside it, and whether it
-// repeats. A total that differs from the declared amount shows both. The card number is never on it.
+// or "no total found", the cost in dollars and whether it repeats. A total that differs from the
+// declared amount shows both. The card number is never on it.
 export async function readWalletBodyFields(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   request: BodyFieldsRequest,
@@ -34,11 +33,7 @@ export async function readWalletBodyFields(
   const declared = `${args.data.amount.value} ${args.data.amount.currency}`;
   const total = window.data.total;
   const pageTotal = describeTotal(total, { declared, amount: args.data.amount });
-
-  const charged =
-    window.data.cardCharge === undefined
-      ? window.data.charged
-      : `${window.data.charged} (${window.data.cardCharge} on the card)`;
+  const charged = window.data.charged ?? 'no exchange rate found';
 
   return {
     status: 'fields',

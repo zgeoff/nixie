@@ -10,6 +10,7 @@ test('it plans a child start with the pins of the starter for the tools the chil
       memory: 'none',
       persona: 'default',
       log: 'own',
+      skills: [],
       connectionPins: { 'gmail.search': ['k3x9m2p7qa'], 'time.now': ['p8d2v6n4rc'] },
     },
     buildMockTaskStartBounds(),

@@ -15,6 +15,7 @@ test.each([
     sentence: 'stop',
     text: 'Model spending stopped, and every task is paused. 1 thing waits for you.',
   },
+  { count: 0, sentence: 'ring', text: 'nixie is calling' },
 ] as const)('it renders the $sentence sentence with a count of $count', (row) => {
   expect(renderNoticeText({ count: row.count, sentence: row.sentence })).toBe(row.text);
 });

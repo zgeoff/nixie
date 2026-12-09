@@ -9,7 +9,7 @@ export interface ComputerHandlers {
 // One guest answers for the whole computer: the page requests go to the browser, and a command and
 // the files go to the terminal.
 export function makeComputerHandler(handlers: ComputerHandlers): ComputerHandler {
-  return (request, askScan, askScanText) => {
+  return (request, askScan, askScanText, askCardFramesPicked) => {
     const handler = match(request.op)
       .with('run', 'readFile', 'writeFile', () => handlers.shell)
       .with(
@@ -40,6 +40,6 @@ export function makeComputerHandler(handlers: ComputerHandlers): ComputerHandler
       )
       .exhaustive();
 
-    return handler(request, askScan, askScanText);
+    return handler(request, askScan, askScanText, askCardFramesPicked);
   };
 }

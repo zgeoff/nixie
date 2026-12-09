@@ -1,8 +1,9 @@
 import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
-// A card's monthly limit, set when the card is added and each time its limit changes. The newest
-// record of a budget holds its limit.
+// A card's monthly limit, which an older release wrote when a card was added and each time its limit
+// changed. The bank's limit on the card replaced it, so nothing reads the record now, and the kind
+// stays so that the log still replays.
 export const walletBudgetSetCodec = defineRecordCodec(
   'wallet.budget_set',
   z.object({

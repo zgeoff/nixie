@@ -4,7 +4,6 @@ import { readProposal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { collectConditionFaults } from '../utils/collect-condition-faults';
-import { collectLiftFaults } from '../utils/collect-lift-faults';
 import { readProposalRecords } from '../utils/read-proposal-records';
 import { ruleProposedCodec } from './rule-proposed-codec';
 import { withdrawRuleProposal } from './withdraw-rule-proposal';
@@ -57,10 +56,16 @@ export async function writeProposedRuleEdit(
     return { status: 'invalid', faults: ['outcome: an edited rule stays an allow rule'] };
   }
 
-  const conditionFaults = [
-    ...collectConditionFaults([parsed.data]),
-    ...collectLiftFaults([parsed.data]),
-  ].map((fault) => fault.replace(/^rules\.1\./u, ''));
+  if (parsed.data.lift !== undefined) {
+    return {
+      status: 'invalid',
+      faults: ['lift: a lift no longer lets a purchase through, so an edited rule holds none'],
+    };
+  }
+
+  const conditionFaults = collectConditionFaults([parsed.data]).map((fault) =>
+    fault.replace(/^rules\.1\./u, ''),
+  );
 
   if (conditionFaults.length > 0) {
     return { status: 'invalid', faults: conditionFaults };

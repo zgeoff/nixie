@@ -116,6 +116,30 @@ test('it scans the headers and body of an HTTPS request that passes', async () =
   expect(ctx.scannedTexts).toSatisfyAny((text: string) => text.endsWith('\n\nplain body'));
 });
 
+test('it scans a request that a hidden frame of the page sends with the origin header of that frame', async () => {
+  const ctx = await setupTest();
+
+  await ctx.page.evaluate(`(async () => {
+    const frame = document.createElement('iframe');
+
+    frame.style.display = 'none';
+    frame.setAttribute('src', '/');
+    document.body.append(frame);
+
+    await new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+    await frame.contentWindow.fetch('/up', { method: 'POST', body: 'from the hidden frame' });
+  })()`);
+
+  const origin = new URL(ctx.page.url()).origin;
+
+  expect(ctx.scannedTexts).toSatisfyAny(
+    (text: string) =>
+      text.startsWith('POST ') &&
+      text.includes(`origin: ${origin}`) &&
+      text.endsWith('\n\nfrom the hidden frame'),
+  );
+});
+
 test('it stops a request that is not a navigation when its address carries a secret', async () => {
   const ctx = await setupTest();
 

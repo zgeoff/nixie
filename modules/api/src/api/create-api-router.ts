@@ -29,6 +29,7 @@ import { createMcpOffProcedures } from '../session/create-mcp-off-procedures';
 import { createSessionProcedures } from '../session/create-session-procedures';
 import { createSpendOffProcedures } from '../session/create-spend-off-procedures';
 import { createVaultOffProcedures } from '../session/create-vault-off-procedures';
+import { createWalletOffProcedures } from '../session/create-wallet-off-procedures';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
 import { createBackupProcedures } from './create-backup-procedures';
@@ -66,6 +67,7 @@ export function createAPIRouter(
     notebook: createNotebookProcedures(context),
     spend: (context.readFeatureProcedures?.().spend ?? createSpendOffProcedures)(context),
     vault: (context.readFeatureProcedures?.().vault ?? createVaultOffProcedures)(context),
+    wallet: (context.readFeatureProcedures?.().wallet ?? createWalletOffProcedures)(context),
     live: createLiveProcedures(context),
     records: createRecordProcedures(context),
     passkeys: createPasskeyProcedures(context),

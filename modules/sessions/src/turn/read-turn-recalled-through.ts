@@ -91,8 +91,8 @@ function collectHeld(walk: HeldWalk, record: LogRecord): HeldWalk {
     : { ...walk, awaiting: [...walk.awaiting, record.sequence] };
 }
 
-// A worker's tool calls sit on the caller's thread under the worker run's UUID, and they belong to
-// no recall of the session.
+// The tool calls of a worker run from an earlier release sit on the caller's thread under the
+// worker run's UUID, and they belong to no recall of the session.
 function isSessionRecord(record: LogRecord, taskID: string): boolean {
   const runID = record.payload['runID'];
 

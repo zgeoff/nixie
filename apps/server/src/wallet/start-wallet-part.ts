@@ -3,20 +3,11 @@ import type { APIContext } from '@heynixie/api';
 import type { ComputerTools } from '@heynixie/connectors/computer';
 import { takeoverGuardedTools } from '@heynixie/connectors/computer';
 import type { ActionConnector } from '@heynixie/connectors/connector';
-import { featureBudgets } from '@heynixie/policy/budget';
-import { freshTapChecks } from '@heynixie/proposals';
 import { buildFrankfurterRates } from '@heynixie/rates-frankfurter';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { VaultService } from '@heynixie/vault';
-import {
-  buildPurchaseSettler,
-  buildVaultCardHooks,
-  buildWalletTools,
-  createCardBudgets,
-  createPayFreshTapCheck,
-  walletToolNames,
-} from '@heynixie/wallet';
-import invariant from 'tiny-invariant';
+import type { WalletProcedureInputs } from '@heynixie/wallet';
+import { buildPurchaseSettler, buildWalletTools, walletToolNames } from '@heynixie/wallet';
 import type { Cleanup } from '../types';
 
 const payGuardedPrefixes = [walletToolNames.pay] as const;
@@ -26,6 +17,9 @@ export interface WalletPart {
 
   // runs the approved calls of wallet.pay
   readonly connector: ActionConnector | null;
+
+  // what the wallet's procedures read: its own records and the vault's entries
+  readonly procedures: WalletProcedureInputs;
 }
 
 const defaultRatesURL = 'https://api.frankfurter.dev/v1';
@@ -35,6 +29,7 @@ interface WalletPartInputs {
     VaultService,
     | 'bindCards'
     | 'readEntries'
+    | 'readHeldKey'
     | 'readEntryFacts'
     | 'fillEntry'
     | 'guard'
@@ -51,26 +46,13 @@ interface WalletPartInputs {
   readonly ratesURL: string | null;
 }
 
-// The wallet over the vault: it gives the vault what a card entry needs, lists each card's budget
-// for the rule parser and the ledger, and offers the tools that read and mark purchases. The part
-// exists only while the config sets a `wallet` section.
+// The wallet over the vault: it switches the vault's card entries on, and offers the tools that pay,
+// and read and mark purchases. The part exists only while the config sets a `wallet` section.
 export async function startWalletPart(
   inputs: WalletPartInputs,
-  context: Pick<APIContext, 'log' | 'clock' | 'definitions' | 'budgets'>,
+  context: Pick<APIContext, 'log' | 'clock' | 'definitions'>,
 ): Promise<WalletPart> {
-  invariant(context.budgets, 'the wallet needs the budgets of the server');
-
-  const budgets = createCardBudgets(context.log.writer.db);
-
-  await budgets.refresh();
-
-  featureBudgets.add('wallet', budgets.source);
-  inputs.vault.bindCards(buildVaultCardHooks(context, budgets.refresh));
-
-  // a purchase that repeats takes a fresh tap, which this check holds for the action's attempt
-  const freshTap = createPayFreshTapCheck(context);
-
-  freshTapChecks.add('wallet', freshTap);
+  inputs.vault.bindCards(true);
 
   // an attempt of wallet.pay that a crash cut short is settled by what it wrote before the click
   const settler = buildPurchaseSettler(context);
@@ -83,17 +65,16 @@ export async function startWalletPart(
   // The lists outlive the server in their process, and the wallet reads through this server's
   // database, which closes at stop. A later server may have added its own, so keep that one.
   await inputs.cleanup.defer(() => {
-    featureBudgets.remove('wallet', budgets.source);
-    inputs.vault.bindCards(null);
+    inputs.vault.bindCards(false);
     takeoverGuardedTools.remove('wallet', payGuardedPrefixes);
-    freshTapChecks.remove('wallet', freshTap);
     actionSettlers.remove('wallet', settler);
   });
 
-  return buildWalletTools({
+  const readEntries = () => inputs.vault.readEntries();
+
+  const tools = buildWalletTools({
     context,
-    budgets: context.budgets,
-    readEntries: () => inputs.vault.readEntries(),
+    readEntries,
     pay: {
       service: inputs.vault,
       computer: inputs.computer.toolOptions,
@@ -104,4 +85,6 @@ export async function startWalletPart(
       conversionMargin: inputs.conversionMargin,
     },
   });
+
+  return { ...tools, procedures: { context, readEntries } };
 }

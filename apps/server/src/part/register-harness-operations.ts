@@ -4,6 +4,7 @@ import { runActionProposalAnswer, runMandateProposalAnswer } from '@heynixie/api
 import type { CallsContext } from '@heynixie/calls';
 import { connectCall, startCall } from '@heynixie/calls';
 import { seedRingingCall } from '@heynixie/calls/test-utils';
+import { buildNoticePayload, writePushSubscription } from '@heynixie/channels';
 import { readDevicePackages } from '@heynixie/devices';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { MemoryMailHost } from '@heynixie/mail/memory-host';
@@ -27,6 +28,7 @@ import { waitForCondition } from '@heynixie/testing';
 import type { VaultService } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildNixieOperationSchemas } from './build-nixie-operation-schemas';
+import { harnessPush } from './harness-push';
 import { harnessSpeech } from './harness-speech';
 
 export interface HarnessParts {
@@ -171,11 +173,8 @@ export function registerHarnessOperations(
 
     const added = await parts.vault.addCard({
       label: card.label,
-      currency: null,
       secret: { number: card.number, expiry: card.expiry, code: card.code },
-      frameOrigins: [],
       group: undefined,
-      monthlyBudget: undefined,
       guard: () => Promise.resolve(true),
     });
 
@@ -355,6 +354,30 @@ function registerCallOperations(link: HarnessLink, calls: CallsContext | undefin
 
     return ringing.callID;
   });
+
+  link.registerOperation('subscribeHarnessPush', schemas.subscribeHarnessPush, async () => {
+    invariant(calls !== undefined, 'the test build holds no calls');
+
+    await withWriteTransaction(calls.log.writer, (tx) =>
+      writePushSubscription(tx, {
+        endpoint: 'https://push.nixie.test/send/harness-browser',
+        p256dh: 'harness-key',
+        auth: 'harness-secret',
+        identityID: 'harness-browser',
+        nowMs: calls.clock.now(),
+      }),
+    );
+
+    return null;
+  });
+
+  link.registerOperation('readHarnessPushes', schemas.readHarnessPushes, () =>
+    (harnessPush?.sent ?? []).map((push) => ({
+      sentence: push.notice.sentence,
+      link: push.notice.link,
+      payload: buildNoticePayload(push.notice),
+    })),
+  );
 
   link.registerOperation('emitSpeech', schemas.emitSpeech, (emit) => {
     harnessSpeech?.emit(emit.sessionID, emit.event);

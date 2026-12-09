@@ -96,7 +96,7 @@ function createGatewayStepMeter(deps: GatewayMeterDeps, facts: StepMeterFacts): 
     });
 
   // The count that the gateway holds for the sandbox, or null when it did not answer
-  const readCount = async (sandboxID: string, reason: TaskMeterReadReason | 'worker_start') => {
+  const readCount = async (sandboxID: string, reason: TaskMeterReadReason) => {
     const read = await deps.gateway.readSandbox(sandboxID);
 
     if (read.kind !== 'ok') {
@@ -113,7 +113,8 @@ function createGatewayStepMeter(deps: GatewayMeterDeps, facts: StepMeterFacts): 
   };
 
   // The dollars that the records of a task run from before the meter reads hold, which the task
-  // run's own count under the task's ID carries on. Its worker runs' dollars count apart.
+  // run's own count under the task's ID carries on. The dollars of the worker runs of an earlier
+  // release count apart.
   const writeLegacyDollars = async () => {
     const usage = await readRunUsage(deps.context, taskRun);
     const workerDollars = await readWorkerDollars(deps.context, taskRun);
@@ -153,41 +154,17 @@ function createGatewayStepMeter(deps: GatewayMeterDeps, facts: StepMeterFacts): 
         return { kind: 'limit', used: usage.used };
       }
 
-      const setLeftDollars = (left: number) =>
-        patchSandboxLimit(
-          deps.gateway,
-          sandboxID,
-          pickSandboxLimit({ startMicros, leftDollars: left }),
-        );
+      const isTaken = await patchSandboxLimit(
+        deps.gateway,
+        sandboxID,
+        pickSandboxLimit({ startMicros, leftDollars }),
+      );
 
-      if (!(await setLeftDollars(leftDollars))) {
+      if (!isTaken) {
         return { kind: 'held' };
       }
 
-      const readWorkerEnd = async () => {
-        const read = await readCount(sandboxID, 'worker_end');
-
-        if (read !== null) {
-          await write(sandboxID, 'worker_end', toMicrosUp(read.dollars));
-        }
-      };
-
-      const readCountMicros = async () => {
-        const read = await readCount(sandboxID, 'worker_start');
-
-        return read === null ? null : toMicrosUp(read.dollars);
-      };
-
-      return {
-        kind: 'ready',
-        budget: createGatewayBudget({
-          leftDollars,
-          startMicros,
-          readCountMicros,
-          setLeftDollars,
-          readWorkerEnd,
-        }),
-      };
+      return { kind: 'ready', budget: createGatewayBudget() };
     },
     end: async (sandboxID, startedAtMs) => {
       const count = await readCount(sandboxID, 'step_end');
@@ -279,44 +256,7 @@ function createRecordsStepMeter(
 
       budget = called;
 
-      // The dollars that running worker runs planned and have not yet spent. A worker run takes its
-      // grant from what remains after them, in one synchronous step, so two runs that start
-      // together never hold the same dollars.
-      let reservedDollars = 0;
-      let runningSpentDollars = 0;
-
-      const getAvailableDollars = () =>
-        Math.max(0, called.getLeftDollars() - Math.max(0, reservedDollars - runningSpentDollars));
-
-      return {
-        kind: 'ready',
-        budget: {
-          ...called,
-          getLeftDollars: getAvailableDollars,
-          onSpend: (dollars) => {
-            runningSpentDollars += dollars;
-
-            called.onSpend(dollars);
-          },
-          onWorkerStart: (requestedDollars) => {
-            const grantedDollars = Math.min(requestedDollars, getAvailableDollars());
-
-            if (grantedDollars <= 0) {
-              return Promise.resolve(0);
-            }
-
-            reservedDollars += grantedDollars;
-
-            return Promise.resolve(grantedDollars);
-          },
-          onWorkerEnd: (worker) => {
-            reservedDollars -= worker.plannedDollars;
-            runningSpentDollars -= worker.chargedDollars;
-
-            return write('worker_end', readTallyMicros());
-          },
-        },
-      };
+      return { kind: 'ready', budget: called };
     },
     end: async (_sandboxID, _startedAtMs, summarizedDollars) => {
       invariant(budget !== undefined, 'a step ends after it began');

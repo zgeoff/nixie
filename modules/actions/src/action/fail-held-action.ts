@@ -2,7 +2,6 @@ import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { ActionsTables } from '../types';
 import type { ApprovedActionContext } from './create-approved-action';
-import { creditFailedActions } from './credit-failed-actions';
 
 export interface HeldClose {
   readonly proposalID: string;
@@ -43,5 +42,4 @@ export async function failHeldAction(
   ];
 
   await writeRecordsInTransaction(tx, context.log, records);
-  await creditFailedActions(tx, context.budgets, records);
 }

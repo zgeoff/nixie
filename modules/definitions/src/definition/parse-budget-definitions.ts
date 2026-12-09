@@ -1,4 +1,4 @@
-import type { BudgetFileEntry } from '@heynixie/policy/budget';
+import type { BudgetFileEntry, BudgetFileWarning } from '@heynixie/policy/budget';
 import { parseBudgetFiles } from '@heynixie/policy/budget';
 import type { ToolRenameWarning } from '../types';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
@@ -7,6 +7,7 @@ import { renameBudgetTools } from './rename-budget-tools';
 export interface BudgetDefinitions {
   readonly budgets: readonly BudgetFileEntry[];
   readonly paths: ReadonlySet<string>;
+  readonly warnings: readonly BudgetFileWarning[];
   readonly toolRenames: readonly ToolRenameWarning[];
 }
 
@@ -29,5 +30,10 @@ export function parseBudgetDefinitions(
 
   const renamed = renameBudgetTools(parsed.budgets);
 
-  return { budgets: renamed.budgets, paths: new Set(files.keys()), toolRenames: renamed.warnings };
+  return {
+    budgets: renamed.budgets,
+    paths: new Set(files.keys()),
+    warnings: parsed.warnings,
+    toolRenames: renamed.warnings,
+  };
 }

@@ -13,10 +13,8 @@ export function buildPhoneSendTool(): ToolDefinition {
     name: phoneToolNames.send,
     description:
       'Sends a text from your own phone number to one number. Use it when ' +
-      '{{ owner.name }} asks you to text someone, or to answer a text. It waits for ' +
-      "{{ owner.name }}'s review unless an allow rule covers the number, and an approval " +
-      "for one number never covers another. The result holds the sent text's ID when it " +
-      "finishes within a few seconds, and the action's ID otherwise.",
+      '{{ owner.name }} asks you to text someone, or to answer a text. The result ' +
+      "holds the sent text's ID when it finishes within a few seconds, and the action's ID otherwise.",
     input: z.strictObject({
       to: z.string().describe('The number to text, in E.164 form, such as +61400000000.'),
       body: z

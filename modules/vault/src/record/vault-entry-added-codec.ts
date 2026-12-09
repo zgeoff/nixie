@@ -22,8 +22,8 @@ export const vaultEntryAddedCodec = defineRecordCodec(
     labelKeyID: z.string(),
     secretKeyID: z.string(),
 
-    // a card entry's fields: the HMAC of its number, its payment frames, its billing currency and
-    // the name of its spend budget
+    // a card entry's HMAC of its number. An older record also holds the card's payment frames, its
+    // billing currency and the name of its spend budget, which nothing reads now.
     fingerprint: z.string().exactOptional(),
     frameOrigins: originsSchema.exactOptional(),
     currency: z.string().nullable().exactOptional(),

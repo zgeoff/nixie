@@ -27,6 +27,10 @@ export interface FakeSpeechLayer extends SpeechLayer {
 
   // makes the next open answer with the refusal
   readonly refuseNextOpen: (error: SpeechRefused['error']) => void;
+
+  // Keeps the next close open, as the speech layer finishing its line does, until the returned
+  // function lets it end. Events emitted meanwhile still reach the stream.
+  readonly holdNextClose: () => () => void;
 }
 
 interface Session {
@@ -43,6 +47,7 @@ export function buildFakeSpeechLayer(): FakeSpeechLayer {
   const sessions = new Map<string, Session>();
 
   const refusals: SpeechRefused['error'][] = [];
+  const closeHolds: Promise<void>[] = [];
 
   return {
     model: 'fake-speech-1',
@@ -64,6 +69,15 @@ export function buildFakeSpeechLayer(): FakeSpeechLayer {
     },
     refuseNextOpen: (error) => {
       refusals.push(error);
+    },
+    holdNextClose: () => {
+      const hold = Promise.withResolvers<void>();
+
+      closeHolds.push(hold.promise);
+
+      return () => {
+        hold.resolve();
+      };
     },
     open: (input) => {
       const error = refusals.shift();
@@ -96,8 +110,15 @@ export function buildFakeSpeechLayer(): FakeSpeechLayer {
 
       return Promise.resolve();
     },
-    close: (sessionID) => {
+    close: async (sessionID) => {
       calls.push({ method: 'close', sessionID });
+
+      const hold = closeHolds.shift();
+
+      // an unheld close ends the stream at once, as the tests that hold none expect
+      if (hold !== undefined) {
+        await hold;
+      }
 
       const session = sessions.get(sessionID);
 
@@ -108,8 +129,6 @@ export function buildFakeSpeechLayer(): FakeSpeechLayer {
           waiter(null);
         }
       }
-
-      return Promise.resolve();
     },
     events: (sessionID) => streamEvents(sessions.get(sessionID)),
   };

@@ -34,8 +34,7 @@ export function buildFoldTool(memory: Pick<ModelWriteStore, 'writes'>): ToolDefi
     description:
       'Sets which 3 items a folded row of the memory index shows for a topic: the newest, which ' +
       'is the default, or the oldest. Use oldest for a topic whose first items are its ' +
-      'foundations. The setting covers the topic and its sub-topics until you set it again. It ' +
-      'applies at once with no review, because it changes no item.',
+      'foundations. The setting covers the topic and its sub-topics until you set it again.',
     input: foldInput,
     output: foldOutput,
     declaration: {

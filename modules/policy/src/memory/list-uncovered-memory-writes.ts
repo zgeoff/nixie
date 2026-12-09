@@ -177,12 +177,17 @@ function isKindCovered(rule: Omit<Rule, 'id'>, kind: WriteKind, place: Place): b
     checks: checks.filter((check) => isKeptCheck(check, kind)),
   };
 
+  // each task the rule lists, since an except block can leave out some of them
+  const tasks = place.context === 'task' ? (rule.tasks ?? ['task']) : [null];
+
   // a condition reads the real call, which this list never has, so it counts as an error
   const isMatched =
     rule.cel === undefined &&
     kind.subjects.some((subject) =>
       kind.sources.some((sources) =>
-        isRuleMatch(narrowed, buildBestCall(rule, kind, place, { subject, sources })),
+        tasks.some((task) =>
+          isRuleMatch(narrowed, buildBestCall(kind, place, { subject, sources, task })),
+        ),
       ),
     );
 
@@ -198,21 +203,17 @@ function isKeptCheck(check: RuleCheck, kind: WriteKind): boolean {
 interface Variant {
   readonly subject: WriteSubject;
   readonly sources: readonly RuleSource[];
+  readonly task: string | null;
 }
 
 // The time sits before any expiry, so a rule that expires still counts while it lasts.
-function buildBestCall(
-  rule: Omit<Rule, 'id'>,
-  kind: WriteKind,
-  place: Place,
-  variant: Variant,
-): RuleCall {
+function buildBestCall(kind: WriteKind, place: Place, variant: Variant): RuleCall {
   return {
     tool: kind.tool,
     effects: ['memory_write'],
     context: place.context,
     contentArgs: [],
-    task: place.context === 'task' ? (rule.definitions?.[0] ?? 'definition') : null,
+    task: variant.task,
     args: {
       subject: variant.subject,
       ...(kind.hasImage ? { image: { eventID: '1', number: 1 } } : {}),

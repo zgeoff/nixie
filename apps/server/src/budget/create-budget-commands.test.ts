@@ -16,7 +16,7 @@ async function setupTest() {
 
       await writeFile(
         join(definitions, 'budgets', 'start.yaml'),
-        'groceries:\n  counts: spend\n  limit: 80\n  period: week\n',
+        'groceries:\n  counts: tool:shop.lookup\n  limit: 80\n  period: week\n',
       );
     },
   });
@@ -56,7 +56,7 @@ test('it lists each budget in force, built-in ones too, with its limit, period, 
       },
       {
         budgetID: 'groceries',
-        counts: 'spend',
+        counts: 'tool:shop.lookup',
         limitMicros: 80_000_000,
         period: 'week',
         spentMicros: 0,

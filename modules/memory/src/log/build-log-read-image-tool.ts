@@ -32,8 +32,7 @@ export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>
     description:
       'Shows you one image {{ owner.name }} attached to a message in this conversation. Use it ' +
       'when a <dropped-image> line in log.read, a moment.read record or a memory.recall item ' +
-      'points at an image and seeing it would change your answer, because each image takes ' +
-      'room this session has little of. To keep a photo, so you can edit it or draw from it, ' +
+      'points at an image. To keep a photo, so you can edit it or draw from it, ' +
       'use image.import. It returns image unavailable when the message was forgotten or holds ' +
       'no such image, or when this session holds as many images as it can take.',
     input: logReadImageInput,

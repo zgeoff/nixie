@@ -17,9 +17,6 @@ export interface EntryFacts {
 
   // a card's own fields; null or empty for a password entry
   readonly fingerprint: string | null;
-  readonly frameOrigins: readonly string[];
-  readonly currency: string | null;
-  readonly budget: string | null;
 
   // the group's short ID, which a rule names, and its name, which a card shows
   readonly groupShortID: string;
@@ -60,9 +57,6 @@ export async function readEntryFacts(
     isLocked: row.is_locked === 1,
     placeID: row.place_id,
     fingerprint: row.fingerprint,
-    frameOrigins: parseOrigins(row.frame_origins),
-    currency: row.currency,
-    budget: row.budget,
     groupShortID: group?.short_id ?? '',
     groupName: group?.name ?? '',
   };

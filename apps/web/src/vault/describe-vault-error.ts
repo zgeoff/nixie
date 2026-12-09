@@ -23,7 +23,6 @@ const words: Readonly<Record<string, string>> = {
   ALREADY_LOCKED: 'This entry is locked already.',
   NOT_LOCKED: 'This entry is not locked.',
   WALLET_OFF: 'Card entries need the wallet, which is off in this nixie.',
-  BAD_BUDGET: 'The monthly budget must be an amount above 0 in US dollars, such as 65.00.',
   WRONG_KIND: 'That change does not fit this kind of entry, so nothing changed.',
 };
 

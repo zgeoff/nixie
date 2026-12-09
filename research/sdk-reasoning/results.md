@@ -111,10 +111,10 @@ systems flag the reasoning, and an invented timetable question gives them nothin
 The summary came to 0.8 to 1.3 bytes per thinking token, and thinking made up 60 to 85% of a turn's
 output tokens. The Opus conversation turns in [token use per turn](../turn-tokens/README.md)
 averaged 409 output tokens, so a summary of about 300 thinking tokens takes about 250 bytes, close
-to the size of a short reply. The [erasable fields](../../docs/architecture/core/erasable-fields.md)
-of a record are one JSON object under one key and one IV, so a summary in the reply's erasable
-fields adds its own bytes and a field name, and no key. At 50 conversation turns a day, the
-summaries add about 12 KB a day and 5 MB a year. A turn that thinks for 5,000 tokens adds 4 to 7 KB.
+to the size of a short reply. The [erasable fields](../../docs/architecture/core/forgetting.md) of a
+record are one JSON object under one key and one IV, so a summary in the reply's erasable fields
+adds its own bytes and a field name, and no key. At 50 conversation turns a day, the summaries add
+about 12 KB a day and 5 MB a year. A turn that thinks for 5,000 tokens adds 4 to 7 KB.
 
 Recording the signature instead would cost 1.2 to 2.3 KB a turn for bytes nixie cannot read, and the
 CLI's transcript keeps it for the session's next call.

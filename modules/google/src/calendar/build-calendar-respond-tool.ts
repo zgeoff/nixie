@@ -26,9 +26,7 @@ export function buildCalendarRespondTool(deps: GoogleDeps): ToolDefinition {
       'Answers an invitation to an event that someone else organizes, as a connected Google ' +
       'account, and Google emails the organizer the answer. Use it when {{ owner.name }} ' +
       'accepts or declines an invitation. It refuses an event the account is not invited ' +
-      "to. It waits for {{ owner.name }}'s review unless an allow rule covers the " +
-      'organizer, and an answer to the person who invited usually counts as one you may ' +
-      'send. The result holds the event ID when it finishes within a few seconds, and the ' +
+      'to. The result holds the event ID when it finishes within a few seconds, and the ' +
       "action's ID otherwise.",
     input: z.strictObject({
       event: eventInput,

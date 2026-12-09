@@ -3,8 +3,8 @@
 - **Status:** draft
 - **Work items:** [the calendar polls](https://linear.app/zgeoff/issue/GEO-2945). They build on
   [the schedule source and the trigger core](https://linear.app/zgeoff/issue/GEO-1835).
-- **Mail:** the [mailbox](../../architecture/core/mailbox.md) and the
-  [Gmail tools](../../architecture/connectors/gmail-tools.md) cover mail, so this design covers the
+- **Mail:** the [mailbox](../../architecture/connectors/mailbox.md) and the
+  [Gmail tools](../../architecture/connectors/google.md) cover mail, so this design covers the
   calendar alone.
 
 Every 5 minutes, nixie asks Google Calendar what changed for each Google connection that may be
@@ -12,34 +12,33 @@ polled. Each newly delivered change becomes one record. That record meets each o
 event. Each [task definition](../../architecture/core/definitions.md#task-definitions) whose `poll`
 trigger matches one or more changes of a batch fires once for that batch, unless the fire skips. The
 records, the met waits, the fires and the service's cursor commit in one write transaction of the
-[trigger core](../../architecture/core/triggers.md). A batch that fails to commit leaves the cursor
-where it was, so the next poll asks for the same changes again, and the dedupe keys repeat none.
-When Calendar refuses the cursor, the poll resyncs, and the [resync](#the-first-poll-and-a-resync)
-can miss a change. A task waits on one calendar event through a tool, and the wait also sees a
-change that arrived before it opened.
+trigger core. A batch that fails to commit leaves the cursor where it was, so the next poll asks for
+the same changes again, and the dedupe keys repeat none. When Calendar refuses the cursor, the poll
+resyncs, and the [resync](#the-first-poll-and-a-resync) can miss a change. A task waits on one
+calendar event through a tool, and the wait also sees a change that arrived before it opened.
 
 A builder builds the poll source, the changes to the triggers and tasks modules, and `events.wait`
 from this design. The owner settles the [open questions](#open-questions).
 
 This design uses the terms below. The linked docs define each one in full.
 
-| Term             | Meaning                                                                                                                                                              |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| poll             | one pass over every page of Calendar's changes for one connection                                                                                                    |
-| polled event     | one change to one calendar event                                                                                                                                     |
-| event wait       | a task's wait on one calendar event, opened by `events.wait`                                                                                                         |
-| open wait        | an event wait, or a [message wait](../../architecture/core/task-messages.md), that nothing has answered or released yet                                              |
-| armed            | a definition that has a trigger, is enabled, and is in the last accepted seed ([trigger core terms](../../architecture/core/triggers.md#which-definitions-can-fire)) |
-| fire             | one event of a definition's trigger, recorded as `trigger.fired` or `trigger.skipped` ([fire records](../../architecture/core/triggers.md#one-deliver-call))         |
-| fire answer      | the tasks module's answer to a fire: take it, or skip it ([the fire answer](../../architecture/core/definitions.md#what-opens-a-task-run))                           |
-| dedupe key       | the text that identifies one polled event or one fire; a record claims it, and `trigger_keys` holds each claimed key                                                 |
-| erasure key      | the encryption key of one record alone, which encrypts that record's free text ([erasable fields](../../architecture/core/erasable-fields.md))                       |
-| seed             | the load of the definitions repo into nixie ([the seed](../../architecture/core/definitions.md#seeding))                                                             |
-| inbox record     | a record that lands in a task's inbox and wakes it ([the inbox](../../architecture/core/tasks.md#the-inbox))                                                         |
-| the core         | `deliverTriggerBatch`, which each source reaches through `deliver` ([the port](../../architecture/core/triggers.md#what-a-source-hands-over))                        |
-| met record       | `task.event_wait_met`: the inbox record that tells a task its event wait matched                                                                                     |
-| the conversation | the task that holds your chat with nixie ([tasks](../../architecture/core/tasks.md))                                                                                 |
-| effect           | what a tool may do, which policy rules match on ([effects](../../architecture/policy/decision-point.md#effects-and-declarations))                                    |
+| Term             | Meaning                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| poll             | one pass over every page of Calendar's changes for one connection                                                                                           |
+| polled event     | one change to one calendar event                                                                                                                            |
+| event wait       | a task's wait on one calendar event, opened by `events.wait`                                                                                                |
+| open wait        | an event wait, or a [message wait](../../architecture/connectors/tool-calls.md), that nothing has answered or released yet                                  |
+| armed            | a definition that has a trigger, is enabled, and is in the last accepted seed ([the seed](../../architecture/core/definitions.md#seeding))                  |
+| fire             | one event of a definition's trigger, recorded as `trigger.fired` or `trigger.skipped` ([task runs](../../architecture/core/tasks.md#task-runs-and-reports)) |
+| fire answer      | the tasks module's answer to a fire: take it, or skip it ([the fire answer](../../architecture/core/tasks.md#task-runs-and-reports))                        |
+| dedupe key       | the text that identifies one polled event or one fire; a record claims it, and `trigger_keys` holds each claimed key                                        |
+| erasure key      | the encryption key of one record alone, which encrypts that record's free text ([forgetting](../../architecture/core/forgetting.md))                        |
+| seed             | the load of the definitions repo into nixie ([the seed](../../architecture/core/definitions.md#seeding))                                                    |
+| inbox record     | a record that lands in a task's inbox and wakes it ([the inbox](../../architecture/core/tasks.md))                                                          |
+| the core         | `deliverTriggerBatch`, which each source reaches through `deliver`                                                                                          |
+| met record       | `task.event_wait_met`: the inbox record that tells a task its event wait matched                                                                            |
+| the conversation | the task that holds your chat with nixie ([tasks](../../architecture/core/tasks.md))                                                                        |
+| effect           | what a tool may do, which policy rules match on ([effects](../../architecture/policy/decision-point.md#call-scope))                                         |
 
 ## Shape
 
@@ -266,10 +265,9 @@ interface TriggerResynced {
 }
 ```
 
-For a poll, `trigger.fired`, one of
-[the 2 fire records](../../architecture/core/triggers.md#one-deliver-call), holds `kind: 'poll'` and
-`polled`, the sequences of its `trigger.polled` records, oldest first. `trigger.skipped` holds no
-field of its own for a poll.
+For a poll, `trigger.fired`, one of the 2 fire records, holds `kind: 'poll'` and `polled`, the
+sequences of its `trigger.polled` records, oldest first. `trigger.skipped` holds no field of its own
+for a poll.
 
 ```text
 2 projections, one appended migration:
@@ -324,9 +322,8 @@ task_event_waits   tasks module. key wait_id. short_id, task_id, source_id, conn
 
 ### One `deliver` call of a poll batch
 
-The core runs these steps inside the transaction of
-[one `deliver` call](../../architecture/core/triggers.md#one-deliver-call). Steps 1 to 3 run for
-each poll event, in batch order. Step 4 runs once, after the last event.
+The core runs these steps inside the transaction of one `deliver` call. Steps 1 to 3 run for each
+poll event, in batch order. Step 4 runs once, after the last event.
 
 1. For an event whose dedupe key is partial, the core first completes the key with the sequence of
    the event's newest `trigger_polled` row that has a whole key. A replay finds the same row, and a
@@ -337,21 +334,20 @@ each poll event, in batch order. Step 4 runs once, after the last event.
 3. For each open event wait of the source and the connection whose `match` equals the event ID or
    the recurring event ID, oldest first, the core calls `writeEventWaitMetInTransaction`.
 4. For each armed definition of the source that one or more new events of the batch match, by
-   definition ID, the core decides once, by the rows after the dedupe check in
-   [the core's table](../../architecture/core/triggers.md#one-deliver-call): it writes nothing for a
-   definition that is withdrawn, `trigger.skipped` when the fire answer is `still_running` or
-   `held`, and `trigger.fired` otherwise. The fire takes `definitionHash` from the armed row. Its
-   dedupe key is `<definitionID>|<the dedupe key of its first matching event>`, and its `polled`
-   holds the sequence of each matching event.
+   definition ID, the core decides once, by the rows after the dedupe check in the core's table: it
+   writes nothing for a definition that is withdrawn, `trigger.skipped` when the fire answer is
+   `still_running` or `held`, and `trigger.fired` otherwise. The fire takes `definitionHash` from
+   the armed row. Its dedupe key is `<definitionID>|<the dedupe key of its first matching event>`,
+   and its `polled` holds the sequence of each matching event.
 
 - The core stores the cursor of a poll batch whether or not its events were new.
-- While nixie is [paused](../../architecture/core/pause.md), the core delivers poll events as on any
-  other day. Their fires and met waits stay in the inbox, and no task takes a step until the resume.
+- While nixie is [paused](../../architecture/platform/releases.md), the core delivers poll events as
+  on any other day. Their fires and met waits stay in the inbox, and no task takes a step until the
+  resume.
 - Every event of a batch shares one `occurredAt`, the start of its poll. A poll fire sets
   `scheduledFor` to it, `skipped` (the missed slots) to `[]` and `skippedCount` to 0. A poll skip
   sets `scheduledFor` to `[occurredAt]`, and `count` to the number of its matching events.
-- A poll event never moves a definition's
-  [watermark](../../architecture/core/triggers.md#which-definitions-can-fire).
+- A poll event never moves a definition's watermark.
 - A change that matches a definition while its task run is open or pending skips with
   `still_running`, so that change never opens a task run.
 - A `cancelled: true` filter matches only `status: cancelled`.
@@ -362,10 +358,10 @@ each poll event, in batch order. Step 4 runs once, after the last event.
   runs. In the same transaction, it reads the `trigger_polled` rows of the source and the connection
   whose `polled_at` is at or after `since`. When one matches, the tool writes `task.event_wait_met`
   for the oldest.
-- nixie has [one writer](../../architecture/core/database.md#the-single-writer), so each
-  `events.wait` transaction commits either before or after each `deliver` transaction. An event that
-  commits first is in `trigger_polled` when the wait looks back. A wait that commits first is open
-  when `deliver` runs.
+- nixie has [one writer](../../architecture/core/event-log.md#the-writer), so each `events.wait`
+  transaction commits either before or after each `deliver` transaction. An event that commits first
+  is in `trigger_polled` when the wait looks back. A wait that commits first is open when `deliver`
+  runs.
 - A wait is met at most once. Its met record and its change of state commit in one transaction.
 - When the task already holds an open wait with the same `on`, the tool returns that wait and writes
   nothing.
@@ -376,7 +372,7 @@ each poll event, in batch order. Step 4 runs once, after the last event.
   open event wait is therefore waiting on a reply: a fire of its definition skips with
   `still_running`, and the step that the met record wakes runs inside that task run.
 - A met wait and a poll fire wake their task with the cause `event`, so the next step runs at hop 0
-  of [task messages](../../architecture/core/task-messages.md). A met record that the look back
+  of [task messages](../../architecture/connectors/tool-calls.md). A met record that the look back
   writes does the same: the change came from outside, whichever path found it.
 - The conversation never opens an event wait. It starts a task that waits instead.
 - A wait on a forgotten connection stays open until the tasks module releases it, because no poll of
@@ -391,14 +387,14 @@ each poll event, in batch order. Step 4 runs once, after the last event.
 - A polled event's free text sits in the erasable fields of its `trigger.polled` record, under that
   record's erasure key.
 - A Forget of the connection keeps every `trigger.polled` record and its erasure key, as the Forget
-  of [google connections](../../architecture/connectors/google-connections.md) keeps every other
-  record that names the account.
+  of [google connections](../../architecture/connectors/connections.md#forget-and-revocation) keeps
+  every other record that names the account.
 - A `trigger.polled` record is on no thread, so you erase it through the record on a task's thread
   that names it: a `task.event_wait_met` or a poll `trigger.fired`. `conversation.forget` on that
   record, by its thread and sequence as
-  [forgetting a record](../../architecture/channels/api.md#forgetting-a-record) sets, also deletes
-  the erasure key of each `trigger.polled` record it names. The forget runs the session cleanup of
-  every task whose met wait or poll fire names one of those records.
+  [forgetting a record](../../architecture/core/forgetting.md#what-a-forget-reaches) sets, also
+  deletes the erasure key of each `trigger.polled` record it names. The forget runs the session
+  cleanup of every task whose met wait or poll fire names one of those records.
 - `task.event_wait_met` and `trigger.fired` join `forgettableKinds`, and `trigger.polled` joins its
   exceptions.
 - A polled event that met no wait and fired nothing sits on no task's thread, and has no forget. No
@@ -431,11 +427,11 @@ it never runs, and logs a warning that names the definition and the field. It dr
 from a definition's `tools` with a warning, and keeps the rest of that definition.
 
 Keep the definitions format number unchanged, so the release a rollback returns to still reads the
-manifest ([the folder and the keys](../../architecture/core/definitions.md#the-definitions-format)).
+manifest ([the folder and the keys](../../architecture/core/definitions.md#the-definitions-source)).
 
 ## Changes to the trigger core and the baseline
 
-This design extends [the trigger core](../../architecture/core/triggers.md) in these places:
+This design extends the trigger core in these places:
 
 - `TriggerSource.kind` takes `'poll'`, and `TriggerEvent` becomes the union of its schedule member
   and `PollEvent`.
@@ -456,9 +452,8 @@ It replaces these parts of
 - In place of job filters in `deliver`, the core matches the `poll` filters of definitions and the
   event waits.
 
-A pause holds schedule fires, as
-[what a pause stops](../../architecture/core/pause.md#what-a-pause-stops) covers. A poll fire lands
-while paused, and its task run opens after the resume.
+A pause holds schedule fires, as [what a pause stops](../../architecture/platform/releases.md)
+covers. A poll fire lands while paused, and its task run opens after the resume.
 
 ## Decisions
 
@@ -497,11 +492,11 @@ while paused, and its task run opens after the resume.
   ([the trigger source](../platform/channels/trigger-source.md#webhooks-and-streams)).
 - Calendars other than `primary`.
 - A `poll` trigger from chat: `task.define` takes `schedule` and `at`
-  ([definitions from chat](../../architecture/core/definitions.md#changes-from-the-conversation)).
+  ([definitions from chat](../../architecture/core/definitions.md#task-changes-from-the-conversation)).
 - A view of source health and of `trigger.resynced` records.
 - Pruning `trigger_polled`.
 - The Calendar tools, which are built:
-  [Calendar and Drive tools](../../architecture/connectors/calendar-drive-tools.md).
+  [Calendar and Drive tools](../../architecture/connectors/connections.md).
 
 ## Open questions
 

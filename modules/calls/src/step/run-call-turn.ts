@@ -8,7 +8,8 @@ import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { TurnAnswer } from '../hand-off/send-turn-answer';
 import { callHandedOffCodec } from '../record/call-handed-off-codec';
-import type { TurnOutcome } from '../types';
+import type { Call, TurnOutcome } from '../types';
+import { readCall } from '../utils/read-call';
 import { renderNoSummaryReport } from '../utils/render-no-summary-report';
 import type { TurnReplies } from './read-turn-replies';
 import { readTurnReplies } from './read-turn-replies';
@@ -25,11 +26,25 @@ export interface CallTurnHooks {
   readonly endTurn: (callID: string) => Promise<void>;
 }
 
-// Reads the call that the task holds, then runs its turn.
+// Reads the call that the task holds, then runs its turn. A step of a ring that no device answered,
+// whether it still rings or has ended, runs no turn and starts no sandbox, so a ring that nobody
+// answers costs nothing.
 export async function runCallStep(step: CallStep, hooks: CallTurnHooks): Promise<StepResult> {
   const call = await readCallTask(step.context, step.input.taskID);
 
   invariant(call !== null, `the task ${step.input.taskID} is no call's`);
+
+  const state = await readCall(step.context.log.writer.db, call.callID);
+
+  if (state !== null && isUnansweredRing(state)) {
+    return {
+      next: 'wait',
+      records: [],
+      acknowledged: [],
+      run: { activity: 'none' },
+      sessionBoundary: step.input.sessionBoundary,
+    };
+  }
 
   return runCallTurn({
     context: step.context,
@@ -287,4 +302,9 @@ function pickTurnOutcome(facts: TurnOutcomeFacts): TurnOutcome {
   }
 
   return facts.isProposed ? 'proposed' : 'answered';
+}
+
+// A call the user started is answered as it starts, so only a ring can lack an answer.
+function isUnansweredRing(call: Pick<Call, 'startedBy' | 'answeredAtMs'>): boolean {
+  return call.startedBy === 'nixie' && call.answeredAtMs === null;
 }

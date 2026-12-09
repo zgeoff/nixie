@@ -2,6 +2,7 @@ import type { OpenSpeech, OpenedSpeech, SpeechRefused } from '@heynixie/calls';
 import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { acknowledgementDelayMs, sidebandOpenLimitMs } from '../constants';
 import { gptLiveEventSchema } from '../event/gpt-live-event-schema';
+import { raiseLastSpeech } from '../event/raise-last-speech';
 import { runGPTLiveEvent } from '../event/run-gpt-live-event';
 import { scheduleSessionEnding } from '../event/schedule-session-ending';
 import { buildGPTLiveSession } from '../session/build-gpt-live-session';
@@ -160,6 +161,8 @@ async function readSideband(options: GPTLiveOptions, session: GPTLiveSession): P
       'warn',
     );
   }
+
+  raiseLastSpeech(session);
 
   if (!session.isClosing) {
     raiseSpeechEvent(session, { kind: 'dropped' });

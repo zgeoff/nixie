@@ -4,7 +4,6 @@ export { buildQueryUtils } from './contract/build-query-utils';
 export { buildSpanState } from './span/build-span-state';
 export { clientHeaderName } from './contract/client-header-name';
 export { forgettableKinds } from './contract/forgettable-kinds';
-export { approvalChainKinds } from './contract/approval-contract';
 export { forgetBackupSchema } from './contract/forget-backup-schema';
 export type { PRFUnlock } from './contract/prf-unlock-schema';
 export { prfUnlockSchema } from './contract/prf-unlock-schema';

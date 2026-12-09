@@ -33,6 +33,7 @@ const outputSchema = z.strictObject({
 export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolDefinition {
   return defineTool({
     name: 'notebook.read',
+    loaded: true,
     description:
       'Opens a note from your notebook, where you keep thinking that is too long or too ' +
       'unsettled for memory. It returns the title, tags, body and version, with the links to ' +

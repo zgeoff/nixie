@@ -337,10 +337,15 @@ async function setupTest() {
         cause: 'always_ask',
         input: { amount: 6 },
         destinations: [],
-        ...(budgetReached === undefined ? {} : { budgetReached }),
       });
 
-      const [written] = await writeRecords(started.log, [proposed.record]);
+      // a record written before lifts went holds the sentence, which no code writes now
+      const record =
+        budgetReached === undefined
+          ? proposed.record
+          : { ...proposed.record, payload: { ...proposed.record.payload, budgetReached } };
+
+      const [written] = await writeRecords(started.log, [record]);
 
       const row = buildMockSharedProposal({
         id: proposed.proposalID,

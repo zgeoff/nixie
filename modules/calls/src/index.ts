@@ -6,6 +6,7 @@ export type {
   CreateCallTask,
   OpenSpeech,
   OpenedSpeech,
+  RingPush,
   SpeechEvent,
   SpeechLayer,
   SpeechRefused,
@@ -15,6 +16,7 @@ export type {
 
 export type { CallRecordKind } from './record/call-record-kind';
 export { callRecordTopics } from './record/call-record-topics';
+export { callMessageKinds } from './record/call-message-kinds';
 export { callsProjection } from './projection/calls-projection';
 export { doNotDisturbProjection } from './do-not-disturb/do-not-disturb-projection';
 export { readDoNotDisturb } from './do-not-disturb/read-do-not-disturb';
@@ -32,7 +34,7 @@ export { callHeardCutCodec } from './record/call-heard-cut-codec';
 export { buildCallRuntime } from './utils/build-call-runtime';
 export type { TurnAnswer } from './hand-off/send-turn-answer';
 export { sendTurnAnswer } from './hand-off/send-turn-answer';
-export type { CallRuntime, HandOff, SmallTalkLine } from './types';
+export type { CallRuntime, HandOff } from './types';
 export { defaultVoicePrompt } from './voice/default-voice-prompt';
 export { callTurnPrompt } from './voice/call-turn-prompt';
 export { readRunningCall } from './utils/read-call';
@@ -59,6 +61,8 @@ export { reconnectLimitMs } from './meter/pick-call-moves';
 export { callInboxKinds } from './inbox/call-inbox-kinds';
 export { buildCallStepHooks } from './step/build-call-step-hooks';
 export { buildHangUpTool, hangUpToolName } from './tool/build-hang-up-tool';
+export { buildRingTool, ringToolName } from './tool/build-ring-tool';
+export { callToolGroup } from './tool/call-tool-group';
 export { readVoiceDefinitions, voiceDefinitionSection } from './voice/voice-definition-section';
 export { createCallsProcedures } from './api/create-calls-procedures';
 export { buildCallSessionHook } from './session/build-call-session-hook';

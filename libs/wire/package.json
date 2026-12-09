@@ -9,6 +9,7 @@
     "./fetch": "./src/entries/fetch/index.ts",
     "./gateway": "./src/entries/gateway/index.ts",
     "./guest": "./src/entries/guest/index.ts",
+    "./loop": "./src/entries/loop/index.ts",
     "./render": "./src/entries/render/index.ts",
     "./text": "./src/entries/text/index.ts",
     "./test-utils": "./src/test-utils/index.ts"

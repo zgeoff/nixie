@@ -1,5 +1,4 @@
 import type { BudgetDefinition } from '@heynixie/policy/budget';
-import { featureBudgets } from '@heynixie/policy/budget';
 import type { PlaceFileEntry } from '@heynixie/policy/place';
 import { parsePlaceFile } from '@heynixie/policy/place';
 import type { EffectOverride } from '@heynixie/policy/rules';
@@ -51,19 +50,11 @@ export function parseDefinitions(
   const budgets =
     formatVersion >= definitionsFormats.budgets
       ? parseBudgetDefinitions(texts, overrides.partFiles)
-      : { budgets: [], paths: new Set<string>(), toolRenames: [] };
+      : { budgets: [], paths: new Set<string>(), warnings: [], toolRenames: [] };
 
   const rules =
     formatVersion >= definitionsFormats.rules
-      ? parseRuleDefinitions(
-          texts,
-          overrides.partFiles,
-          new Map(
-            [...featureBudgets.list(), ...budgets.budgets.map((entry) => entry.budget)].map(
-              (budget) => [budget.id, budget],
-            ),
-          ),
-        )
+      ? parseRuleDefinitions(texts, overrides.partFiles)
       : { rules: [], paths: new Set<string>(), warnings: [], toolRenames: [] };
 
   const effects =
@@ -151,6 +142,7 @@ export function parseDefinitions(
     rules: rules.rules,
     budgets: budgets.budgets.map((entry) => toDefinitionBudget(entry.budget)),
     ruleWarnings: rules.warnings,
+    budgetWarnings: budgets.warnings,
     toolRenames: [...budgets.toolRenames, ...rules.toolRenames, ...effects.toolRenames],
     retiredPromptKeys: manifest.retiredPromptKeys,
     effects: effects.effects,

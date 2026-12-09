@@ -30,15 +30,13 @@ export function buildCalendarCancelTool(deps: GoogleDeps, withGuests: boolean): 
       ? 'Cancels an event with guests that the connected Google account organizes, and ' +
         'Google emails each guest the cancellation. Use it when {{ owner.name }} calls off a ' +
         'meeting they set up. For an event with no guests, use calendar.cancel_event. To ' +
-        'decline an event that someone else organizes, use calendar.respond. It waits for ' +
-        "{{ owner.name }}'s review unless an allow rule covers each guest. The result holds " +
+        'decline an event that someone else organizes, use calendar.respond. The result holds ' +
         "the event ID when it finishes within a few seconds, and the action's ID otherwise."
       : 'Cancels an event with no guests that the connected Google account organizes, and ' +
         'emails no one. Use it to remove an entry from ' +
         "{{ owner.name }}'s calendar. For an event with guests, use " +
         'calendar.cancel_event_with_guests, and to decline an event that someone else ' +
-        "organizes, use calendar.respond. It waits for {{ owner.name }}'s review unless an " +
-        'allow rule covers it. The result holds the event ID when it finishes within a few ' +
+        'organizes, use calendar.respond. The result holds the event ID when it finishes within a few ' +
         "seconds, and the action's ID otherwise.",
     input: z.strictObject({ event: eventInput, connection: connectionInput.exactOptional() }),
     output: z.strictObject({ event: z.string() }),

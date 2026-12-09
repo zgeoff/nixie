@@ -41,11 +41,10 @@ import { buildStubMemory } from '../test-utils/build-stub-memory';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { readRecordsByKind } from '../test-utils/read-records-by-kind';
 import { runNextStep } from '../test-utils/run-next-step';
+import { seedWorkerRun } from '../test-utils/seed-worker-run';
 import { startTestSessionHost } from '../test-utils/start-test-session-host';
 import type { InStepActions } from '../types';
 import type { StepCaptureInput } from '../utils/open-step-capture';
-import { workerRunStartedCodec } from '../worker/worker-run-started-codec';
-import { workerTurnEndedCodec } from '../worker/worker-turn-ended-codec';
 import { buildRunSettings } from './build-run-settings';
 import { readRunUsage } from './read-run-usage';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
@@ -2846,7 +2845,7 @@ test('it counts once the spend of a task turn at its dollar limit whose commit l
   expect(usage.used).toStrictEqual({ turns: 0, dollars: 0.03 });
 });
 
-test("it counts once the spend of a worker that the turn started, in the turn's dollars left and in the task run's dollars", async () => {
+test("it counts in the task run's dollars what an earlier release's worker run spent in the open task run", async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
 
@@ -2863,6 +2862,8 @@ test("it counts once the spend of a worker that the turn started, in the turn's 
   });
 
   const runner = await ctx.startRunner();
+
+  const workerRunIDs: string[] = [];
 
   ctx.guest.addKindReplies(
     'worker',
@@ -2881,51 +2882,17 @@ test("it counts once the spend of a worker that the turn started, in the turn's 
         const step = ctx.steps.at(-1);
 
         invariant(run !== null, 'the claim opened a task run');
-        invariant(step?.session?.step, 'the task turn gave its step a hold');
+        invariant(step?.stepRunID !== undefined, 'the task turn opened a step');
 
-        const workerRunID = crypto.randomUUID();
-        const callID = crypto.randomUUID();
+        const seeded = await seedWorkerRun(ctx.context, {
+          thread: taskID,
+          taskRunID: run.runID,
+          text: 'Found 3 cafes.',
+          turnDollars: 0.01,
+          gatewayDollars: 0.005,
+        });
 
-        await writeRecords(ctx.context.log, [
-          {
-            kind: workerRunStartedCodec.kind,
-            definitions: ctx.context.definitions(),
-            thread: taskID,
-            payload: workerRunStartedCodec.encode({
-              workerRunID,
-              shortID: 'w3k8',
-              callID,
-              stepRunID: step.stepRunID,
-              taskRunID: run.runID,
-              model: 'claude-test-worker',
-              profile: 'worker',
-              tools: [],
-              limits: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
-              isTaskLimit: false,
-            }),
-          },
-          {
-            kind: workerTurnEndedCodec.kind,
-            definitions: ctx.context.definitions(),
-            thread: taskID,
-            payload: workerTurnEndedCodec.encode({
-              workerRunID,
-              callID,
-              taskRunID: run.runID,
-              model: 'claude-test-worker',
-              profile: 'worker',
-              turn: 1,
-              inputTokens: 100,
-              outputTokens: 10,
-              cacheReadTokens: 0,
-              cacheWriteTokens: 0,
-              dollars: 0.01,
-            }),
-            erasable: { text: 'Found 3 cafes.' },
-          },
-        ]);
-
-        step.session.step.onSpend(0.01);
+        workerRunIDs.push(seeded.workerRunID);
 
         await ctx.writeMessage(taskID, 'And the evening tide?');
 
@@ -2953,13 +2920,26 @@ test("it counts once the spend of a worker that the turn started, in the turn's 
   invariant(run !== null, 'the task run is still open');
 
   const usage = await readRunUsage(ctx.context, run);
+  const ledger = await readLedger(ctx.context.log.writer.db);
 
-  const hold = ctx.steps.at(-1)?.session?.step;
+  expect(usage.used.dollars).toBeWithin(0.035, 0.036);
 
-  invariant(hold, 'the task turn gave its step a hold');
-
-  expect(hold.readLeftDollars()).toBeCloseTo(0.04 - 2 * 0.010002 - 0.01, 6);
-  expect(usage.used.dollars).toBeWithin(0.03, 0.031);
+  expect(ledger.filter((row) => row.counter.startsWith('worker_run:'))).toStrictEqual([
+    {
+      counter: `worker_run:${workerRunIDs[0] ?? 'none'}`,
+      unit: 'micros:USD',
+      periodKind: 'none',
+      periodStart: '',
+      amount: 15_000,
+    },
+    {
+      counter: `worker_run:${workerRunIDs[0] ?? 'none'}`,
+      unit: 'tokens',
+      periodKind: 'none',
+      periodStart: '',
+      amount: 1500,
+    },
+  ]);
 });
 
 test('it caps each task turn at 100 model calls', async () => {
@@ -3239,6 +3219,85 @@ test('it gives a definition task that lists no skill no skill tool, no catalog a
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-no-skills');
+
+  const runner = await ctx.startRunner({
+    skills: {
+      join: (input) => {
+        joined.push(input);
+
+        return Promise.resolve();
+      },
+      readCatalog: () => Promise.resolve('<skills>unexpected</skills>'),
+    },
+  });
+
+  await ctx.runNextStep(runner);
+
+  expect(ctx.runs.map((run) => ({ tools: run.tools, skills: run.skills }))).toStrictEqual([
+    { tools: ['task.list', 'turn.end_silently', 'task.report'], skills: [] },
+  ]);
+
+  expect(joined).toStrictEqual([]);
+  expect(ctx.guest.turns[0]?.systemPrompt).not.toInclude('<skills>');
+});
+
+test('it gives a started task whose start named a skill the skill tools that read, its list, a pin of the list and the catalog', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const joined: { thread: string; list: readonly string[] }[] = [];
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Fresh reader',
+    brief: 'Read the tide-tables skill and report what it tells you to do.',
+    options: { persona: 'none', memory: 'none', tools: ['task.list'], skills: ['tide-tables'] },
+  });
+
+  const runner = await ctx.startRunner({
+    skills: {
+      join: (input) => {
+        joined.push(input);
+
+        return Promise.resolve();
+      },
+      readCatalog: (input) => Promise.resolve(`<skills>${input.list.join(', ')}</skills>`),
+    },
+  });
+
+  await ctx.runNextStep(runner);
+
+  expect(ctx.runs.map((run) => ({ tools: run.tools, skills: run.skills }))).toStrictEqual([
+    {
+      tools: [
+        'task.list',
+        'skill.read',
+        'skill.reload',
+        'skill.reload_all',
+        'code.run',
+        'turn.end_silently',
+        'task.report',
+      ],
+      skills: ['tide-tables'],
+    },
+  ]);
+
+  expect(joined).toStrictEqual([{ thread: taskID, list: ['tide-tables'] }]);
+  expect(ctx.guest.turns[0]?.systemPrompt).toInclude('<skills>tide-tables</skills>');
+});
+
+test('it gives a started task whose start named no skill no skill tool, no pin and no catalog', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const joined: unknown[] = [];
+
+  await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+    options: { tools: ['task.list'] },
+  });
 
   const runner = await ctx.startRunner({
     skills: {

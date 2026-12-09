@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.149.0](https://github.com/zgeoff/nixie/compare/v0.148.0...v0.149.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **wallet:** vault.add of a card and vault.update no longer take currency, frameOrigins or monthlyBudget, and the BAD_BUDGET error is gone. A request that still sends one is refused. A migration drops the card limits and the wallet budgets.
+
+### Features
+
+* **wallet:** spend inside the limits the user sets ([#1883](https://github.com/zgeoff/nixie/issues/1883)) ([28baa8b](https://github.com/zgeoff/nixie/commit/28baa8bf72fbba18bd5879a3f6f768a9d6bfb6c5))
+
+## [0.148.0](https://github.com/zgeoff/nixie/compare/v0.147.0...v0.148.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **approvals:** a chain step in the approvals contract has a required label, and its kind is a plain string with no fixed list.
+
+### Features
+
+* **approvals:** send a label with each approval chain step ([#1880](https://github.com/zgeoff/nixie/issues/1880)) ([29acf2b](https://github.com/zgeoff/nixie/commit/29acf2bfc5697f46155a54a137ddad555ddd35cb))
+
+## [0.147.0](https://github.com/zgeoff/nixie/compare/v0.146.0...v0.147.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **calls:** ring the user with the call.ring tool ([#1873](https://github.com/zgeoff/nixie/issues/1873))
+* **calls:** answer or decline a ring, and set do not disturb ([#1868](https://github.com/zgeoff/nixie/issues/1868))
+
+### Features
+
+* **calls:** answer or decline a ring, and set do not disturb ([#1868](https://github.com/zgeoff/nixie/issues/1868)) ([c1c363a](https://github.com/zgeoff/nixie/commit/c1c363a46f3adc3bc167b661b6840098cc057b29))
+* **calls:** ring the user with the call.ring tool ([#1873](https://github.com/zgeoff/nixie/issues/1873)) ([842d3a1](https://github.com/zgeoff/nixie/commit/842d3a133b8043bd272ca686249a3d06f8d18384))
+* **calls:** show captions on the call screen and time each turn ([#1875](https://github.com/zgeoff/nixie/issues/1875)) ([dc77833](https://github.com/zgeoff/nixie/commit/dc77833e64fd3f31a209388ed644fdc3a4bfe7ef))
+
+
+### Bug Fixes
+
+* **tools:** cut cost, review and caution wording from tool text ([#1863](https://github.com/zgeoff/nixie/issues/1863)) ([3764f36](https://github.com/zgeoff/nixie/commit/3764f364f13a281ab1f89c9f7c2d1086c66554b8))
+
 ## [0.146.0](https://github.com/zgeoff/nixie/compare/v0.145.0...v0.146.0) (2026-12-07)
 
 

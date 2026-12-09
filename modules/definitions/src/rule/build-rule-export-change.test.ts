@@ -188,7 +188,7 @@ test('it adds a new rule at the end of the rules file nixie writes to', () => {
   );
 });
 
-test('it writes a rule with the new names definitions and task', () => {
+test('it writes a rule with tasks and except blocks in the field order of a rules file', () => {
   const change = buildRuleExportChange({
     changes: [
       {
@@ -200,7 +200,12 @@ test('it writes a rule with the new names definitions and task', () => {
             id: 'ask-triage',
             outcome: 'ask',
             contexts: ['task'],
-            definitions: ['inbox-triage'],
+            tasks: ['inbox-triage'],
+            except: [
+              { tools: ['mail.send'], destinations: ['sam@example.org'] },
+              { checks: [{ arg: 'to', op: 'eq', value: 'kim@example.org' }] },
+            ],
+            note: 'Triage sends.',
           },
         },
         base: null,
@@ -214,7 +219,10 @@ test('it writes a rule with the new names definitions and task', () => {
   });
 
   expect(change.files.get('rules/triage.yaml')).toBe(
-    'ask-triage:\n  outcome: "ask"\n  contexts: ["task"]\n  definitions: ["inbox-triage"]\n',
+    'ask-triage:\n  outcome: "ask"\n  contexts: ["task"]\n  tasks: ["inbox-triage"]\n' +
+      '  except:\n    - tools: ["mail.send"]\n      destinations: ["sam@example.org"]\n' +
+      '    - checks:\n        - arg: "to"\n          op: "eq"\n          value: "kim@example.org"\n' +
+      '  note: "Triage sends."\n',
   );
 });
 

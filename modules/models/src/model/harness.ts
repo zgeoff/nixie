@@ -43,7 +43,7 @@ export interface Harness {
   readonly imageKey: SandboxImageKey;
 
   // the size row of each role's sandbox: conversation is null on a harness that serves no
-  // conversation, and systemTask serves a system task and a worker
+  // conversation, and systemTask serves a system task
   readonly sizeRows: {
     readonly conversation: SandboxSizeRow | null;
     readonly systemTask: SandboxSizeRow;

@@ -16,14 +16,14 @@ import { writeInputAction } from './write-input-action';
 const maxTextLength = 32_000;
 
 const actionNote =
-  'The result says done when it went through within a few seconds, pending when it waits ' +
-  "for {{ owner.name }}'s review or has not finished yet, failed with a reason, cancelled " +
-  'when the task stopped first, or unknown when nixie cannot tell whether it went through.';
+  'The result says done when it went through within a few seconds, pending when it has not ' +
+  'gone through yet, failed with a reason, cancelled when the task stopped first, or unknown ' +
+  'when nixie cannot tell whether it went through.';
 
 const descriptions: Readonly<Record<CodingInputKind, string>> = {
   steer: [
-    "Tells a coding task's session what to work on next, as if typed into it, which cannot " +
-      'be taken back. Use it to change course, add a step, or answer a session that waits ' +
+    "Tells a coding task's session what to work on next. Use it to change course, add a " +
+      'step, or answer a session that waits ' +
       'for input. To ask something without changing its work, use coding.message.',
     actionNote,
   ].join(' '),

@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import type { BudgetDefinition } from '../budget/parse-budget-files';
 import { parseRuleFiles } from './parse-rule-files';
 
 test('it parses each rule with the file that holds it, sorted by ID', () => {
@@ -102,10 +101,12 @@ test.each([
   ],
   ['a mandate rule without an expiry', 'allow-x:\n  outcome: allow\n  mandate: invites-today\n'],
   ['a pattern with a space', 'allow-x:\n  outcome: allow\n  destinations: ["pat @example.com"]\n'],
-  [
-    'a rule that holds both jobs and definitions',
-    'allow-x:\n  outcome: allow\n  jobs: [a]\n  definitions: [b]\n',
-  ],
+  ['an empty except block', 'ask-x:\n  outcome: ask\n  except:\n    - {}\n'],
+  ['an empty except list', 'ask-x:\n  outcome: ask\n  except: []\n'],
+  ...['cel', 'note', 'outcome', 'expires', 'mandate', 'except'].map((field) => [
+    `an except block that holds ${field}`,
+    `ask-x:\n  outcome: ask\n  except:\n    - { tools: [files.delete], ${field}: x }\n`,
+  ]),
   ['a file that is a list', '- outcome: allow\n'],
 ])('it refuses %s with the file at fault', (_label, text) => {
   const parsed = parseRuleFiles(new Map([['rules/broken.yaml', text]]));
@@ -116,26 +117,46 @@ test.each([
   });
 });
 
-test('it names both fields when a rule holds jobs and definitions', () => {
-  const parsed = parseRuleFiles(
-    new Map([['rules/x.yaml', 'allow-x:\n  outcome: allow\n  jobs: [a]\n  definitions: [b]\n']]),
-  );
+test.each([
+  [
+    'definitions',
+    'ask-x:\n  outcome: ask\n  definitions: [morning]\n',
+    'ask-x.definitions: rule_name_retired: rename definitions to tasks',
+  ],
+  [
+    'jobs',
+    'deny-x:\n  outcome: deny\n  jobs: [morning]\n',
+    'deny-x.jobs: rule_name_retired: rename jobs to tasks',
+  ],
+  [
+    'the context job',
+    'allow-x:\n  outcome: allow\n  contexts: [job]\n',
+    'allow-x.contexts: rule_name_retired: rename the context job to task',
+  ],
+  [
+    'definitions in an except block',
+    'ask-x:\n  outcome: ask\n  except:\n    - { definitions: [morning] }\n',
+    'ask-x.except.0.definitions: rule_name_retired: rename definitions to tasks',
+  ],
+  [
+    'a condition that reads definition',
+    'ask-x:\n  outcome: ask\n  cel: definition == "morning"\n  note: Only the morning task.\n',
+    'ask-x.cel: condition_retired_name: the condition variable definition is now task',
+  ],
+])('it refuses a rule that holds the retired name %s, with the rename', (_label, text, reason) => {
+  const parsed = parseRuleFiles(new Map([['rules/x.yaml', text]]));
 
-  expect(parsed).toStrictEqual({
-    status: 'refused',
-    problems: [
-      {
-        path: 'rules/x.yaml',
-        reason: 'allow-x.definitions: a rule holds definitions or its old name jobs, never both',
-      },
-    ],
-  });
+  expect(parsed).toStrictEqual({ status: 'refused', problems: [{ path: 'rules/x.yaml', reason }] });
 });
 
-test('it reads the old names jobs and job as definitions and task', () => {
+test('it reads tasks and except blocks into the rule', () => {
   const parsed = parseRuleFiles(
     new Map([
-      ['rules/x.yaml', 'ask-x:\n  outcome: ask\n  contexts: [job, task]\n  jobs: [morning]\n'],
+      [
+        'rules/x.yaml',
+        'ask-deletes:\n  outcome: ask\n  effects: [delete]\n  tasks: [tidy-downloads, morning]\n' +
+          '  except:\n    - { tasks: [tidy-downloads], tools: [files.delete] }\n',
+      ],
     ]),
   );
 
@@ -144,7 +165,13 @@ test('it reads the old names jobs and job as definitions and task', () => {
     rules: [
       {
         path: 'rules/x.yaml',
-        rule: { id: 'ask-x', outcome: 'ask', contexts: ['task'], definitions: ['morning'] },
+        rule: {
+          id: 'ask-deletes',
+          outcome: 'ask',
+          effects: ['delete'],
+          tasks: ['morning', 'tidy-downloads'],
+          except: [{ tools: ['files.delete'], tasks: ['tidy-downloads'] }],
+        },
       },
     ],
     warnings: [],
@@ -205,7 +232,7 @@ test.each(['ask', 'deny'])(
   },
 );
 
-test('it parses a lift on an allow rule whose budget counts spend', () => {
+test('it skips an allow rule that holds a lift, so it matches nothing', () => {
   const parsed = parseRuleFiles(
     new Map([
       [
@@ -213,10 +240,23 @@ test('it parses a lift on an allow rule whose budget counts spend', () => {
         'allow-groceries:\n  outcome: allow\n  tools: [shop.order]\n  lift: { perAction: 20, budget: shopping-month }\n',
       ],
     ]),
+  );
+
+  expect(parsed).toStrictEqual({
+    status: 'parsed',
+    rules: [],
+    warnings: [
+      { path: 'rules/shop.yaml', ruleID: 'allow-groceries', field: 'lift', action: 'skipped' },
+    ],
+  });
+});
+
+test.each(['ask', 'deny'])('it drops a lift from a %s rule and keeps the rest', (outcome) => {
+  const parsed = parseRuleFiles(
     new Map([
       [
-        'shopping-month',
-        { id: 'shopping-month', counts: 'spend', limitMicros: 100_000_000, period: 'month' },
+        'rules/shop.yaml',
+        `${outcome}-x:\n  outcome: ${outcome}\n  tools: [shop.order]\n  lift: { perAction: 20, budget: shopping-month }\n`,
       ],
     ]),
   );
@@ -226,60 +266,13 @@ test('it parses a lift on an allow rule whose budget counts spend', () => {
     rules: [
       {
         path: 'rules/shop.yaml',
-        rule: {
-          id: 'allow-groceries',
-          outcome: 'allow',
-          tools: ['shop.order'],
-          lift: { perAction: 20, budget: 'shopping-month' },
-        },
+        rule: { id: `${outcome}-x`, outcome, tools: ['shop.order'] },
       },
     ],
-    warnings: [],
+    warnings: [
+      { path: 'rules/shop.yaml', ruleID: `${outcome}-x`, field: 'lift', action: 'dropped' },
+    ],
   });
-});
-
-test.each([
-  [
-    'a lift on an ask rule',
-    'ask-x:\n  outcome: ask\n  lift: { perAction: 20, budget: shopping-month }\n',
-    'ask-x.lift: a lift is valid only on an allow rule',
-  ],
-  [
-    'a lift with no budget',
-    'allow-x:\n  outcome: allow\n  lift: { perAction: 20 }\n',
-    'allow-x.lift.budget: Invalid input: expected string, received undefined',
-  ],
-  [
-    'a lift with no cap per action',
-    'allow-x:\n  outcome: allow\n  lift: { budget: shopping-month }\n',
-    'allow-x.lift.perAction: Invalid input: expected number, received undefined',
-  ],
-  [
-    'a lift of a budget the definitions lack',
-    'allow-x:\n  outcome: allow\n  lift: { perAction: 20, budget: pet-month }\n',
-    'allow-x.lift.budget: the definitions have no budget pet-month',
-  ],
-  [
-    'a lift of a budget that counts a tool',
-    'allow-x:\n  outcome: allow\n  lift: { perAction: 20, budget: search-day }\n',
-    'allow-x.lift.budget: the budget search-day counts tool:search, and a lift needs a budget that counts spend',
-  ],
-])('it refuses %s', (_label, text, reason) => {
-  const parsed = parseRuleFiles(
-    new Map([['rules/x.yaml', text]]),
-    new Map<string, BudgetDefinition>([
-      [
-        'shopping-month',
-        { id: 'shopping-month', counts: 'spend', limitMicros: 100_000_000, period: 'month' },
-      ],
-      [
-        'search-day',
-        { id: 'search-day', counts: 'tool:search', limitMicros: 5_000_000, period: 'day' },
-      ],
-    ]),
-  );
-
-  expect(parsed).toStrictEqual({ status: 'refused', problems: [{ path: 'rules/x.yaml', reason }] });
 });
 
 test('it skips an allow rule with a field it does not know, as the release before does with lift', () => {

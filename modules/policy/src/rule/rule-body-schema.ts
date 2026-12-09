@@ -44,19 +44,19 @@ const checkSchema = z
   ])
   .describe('One check on an argument of the call, which the rule needs to pass.');
 
-export const definitionIDsSchema = z.array(z.string().min(1)).min(1);
+const taskIDsSchema = z.array(z.string().min(1)).min(1);
 
+// A lift no longer lets a purchase through. A rule that an older release stored may still hold one,
+// and an allow rule that does matches nothing.
 const liftSchema = z
   .strictObject({
-    perAction: z.number().positive().describe('The most one call may cost, in dollars'),
-    budget: z.string().regex(budgetIDPattern).describe('The ID of a budget that counts spend'),
+    perAction: z.number().positive(),
+    budget: z.string().regex(budgetIDPattern),
   })
-  .describe('Lets a purchase through without asking, within one call cap and a budget');
+  .meta({ deprecated: true, description: 'A field that no longer takes effect' });
 
-export const ruleObjectSchema = z.strictObject({
-  outcome: z
-    .enum(['allow', 'ask', 'deny'])
-    .describe('allow lets a matching call through, ask asks first, and deny refuses it.'),
+// The fields that say which calls a rule matches. An except block holds only these.
+const matchFields = {
   tools: z
     .array(destinationPatternSchema)
     .min(1)
@@ -82,7 +82,7 @@ export const ruleObjectSchema = z.strictObject({
         'definition, or another context a feature adds, such as coding. Leave it out to match ' +
         'any context.',
     ),
-  definitions: definitionIDsSchema
+  tasks: taskIDsSchema
     .optional()
     .describe(
       'Task definition IDs, such as garden-plan, so the rule matches a task run of one of them. ' +
@@ -123,6 +123,38 @@ export const ruleObjectSchema = z.strictObject({
         'one of them. A mandate names each group by its name, and nixie stores its short ID. ' +
         'Leave it out to match any entry.',
     ),
+};
+
+// The fields of an except block, before the check that it holds one. A mandate extends it to name
+// vault groups by name.
+export const ruleExceptFieldsSchema = z.strictObject(matchFields);
+
+export const ruleExceptBlockSchema = ruleExceptFieldsSchema
+  .refine((block) => isBlockHeld(block), {
+    message: 'an except block needs at least one field, or it would skip every call',
+  })
+  .meta({ minProperties: 1 })
+  .describe(
+    'Calls the rule skips. A block matches a call when all its fields match. On an ask or a ' +
+      'deny rule, a block skips a call only when it covers the call whole, the way an allow ' +
+      'rule would; on an allow rule, a block skips a call that it catches in part, the way an ' +
+      'ask rule would.',
+  );
+
+export const ruleObjectSchema = z.strictObject({
+  outcome: z
+    .enum(['allow', 'ask', 'deny'])
+    .describe('allow lets a matching call through, ask asks first, and deny refuses it.'),
+  ...matchFields,
+  except: z
+    .array(ruleExceptBlockSchema)
+    .min(1)
+    .optional()
+    .describe(
+      "Blocks of calls the rule skips, each in the rule's own match fields, such as " +
+        '[{"tasks": ["tidy-downloads"], "tools": ["files.delete"]}]. The rule matches no call ' +
+        'that one of its blocks matches. Leave it out to skip none.',
+    ),
   expires: z.iso.datetime({ offset: true }).optional(),
   mandate: z.string().regex(ruleIDPattern).optional(),
   lift: liftSchema.optional(),
@@ -132,7 +164,7 @@ export const ruleObjectSchema = z.strictObject({
     .optional()
     .describe(
       'A CEL condition the call must meet, which needs a note. It reads tool, effects, ' +
-        'context, definition, args (the call input, without each argument the tool declares ' +
+        'context, task (the task definition ID of a task run, or "" outside one), args (the call input, without each argument the tool declares ' +
         'as content), ' +
         'destinations, sources and now. It may use comparisons, && || !, in, size, has, ' +
         'startsWith, endsWith, contains, lowerAscii, exists and all on a list, and getHours, ' +
@@ -156,8 +188,9 @@ export const ruleBodySchema = ruleObjectSchema
     message: 'a mandate rule needs expires',
     path: ['expires'],
   })
-  .refine((rule) => rule.lift === undefined || rule.outcome === 'allow', {
-    message: 'a lift is valid only on an allow rule',
-    path: ['lift'],
-  })
   .meta({ dependentRequired: { mandate: ['expires'] } });
+
+// True when an except block holds at least one field.
+export function isBlockHeld(block: Readonly<Record<string, unknown>>): boolean {
+  return Object.values(block).some((value) => value !== undefined);
+}

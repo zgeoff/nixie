@@ -4,5 +4,5 @@ import type { BuildSchema } from '../types';
 
 export const nixieSchema: BuildSchema = {
   migrations: buildMigrations(migrationFiles),
-  oldestReader: 119,
+  oldestReader: 123,
 };

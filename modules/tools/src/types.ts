@@ -21,8 +21,6 @@ export type {
   ToolRun,
   ToolRunModel,
   ToolSession,
-  ToolStepHold,
-  WorkerEnded,
 } from './session/types';
 
 export type { CallCapCheck, PaidCallCap, PaidCallCapCall } from './cap/types';
@@ -170,6 +168,11 @@ interface ToolFields {
   // they reach the model fenced as untrusted text.
   readonly outsideErrors?: true;
 
+  // True for a tool that every session holds in full. The model sees any other tool by its name
+  // until it loads the tool with a search, so a tool is loaded only when most turns need it, or the
+  // assistant must call it at once.
+  readonly loaded?: boolean;
+
   // A direct tool that calls a provider. The endpoint holds each of its calls to one time budget,
   // retries a failure that can clear, turns a throw into a failure, and reports it as a connector
   // error code.
@@ -293,16 +296,8 @@ export interface Prepared {
   // the group of the vault entry the call names, which a rule that lists vault groups matches
   readonly entryGroup?: string | null;
 
-  // true for a call that asks whatever a rule says, which no lift covers: a call that needs its
-  // owner's fresh tap
+  // true for a call that asks whatever a rule says: a call that needs its owner's fresh tap
   readonly alwaysAsk?: boolean;
-
-  // false for a call that no lift may pass, so a spend that a lift covers asks instead; core reads
-  // it for any spend
-  readonly canLift?: boolean;
-
-  // the only budget a lift may name for the call
-  readonly liftBudget?: string;
 
   // the URL the call expects its page to hold when its action runs; the action hash covers it
   readonly expectURL?: string;
@@ -453,13 +448,11 @@ export interface QueuedAction {
   readonly expectWindow?: JSONObject;
 }
 
-// What the queue did with an allowed call: it queued an action, or it asked the owner instead.
-export type Enqueued =
-  | { readonly status: 'queued'; readonly actionID: string }
-  | { readonly status: 'asked'; readonly shortID: string; readonly budgetReached?: string }
-
-  // the owner declined this same action earlier in the task run, so nothing is queued or asked
-  | { readonly status: 'declined'; readonly shortID: string };
+// What the queue did with an allowed call: it queued an action.
+export interface Enqueued {
+  readonly status: 'queued';
+  readonly actionID: string;
+}
 
 export type ActionOutcome =
   | {
@@ -542,9 +535,6 @@ export interface GuestToolRun extends ToolRun {
   // the MCP _meta key that carries the model's tool-use ID on each call, or null when the guest
   // sends none
   readonly toolUseMetaKey: string | null;
-
-  // the sequence that each tool_called of this tool run takes as its parent
-  readonly parent?: number;
 }
 
 export interface ToolEndpoint {

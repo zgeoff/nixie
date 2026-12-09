@@ -65,7 +65,6 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
             { role: 'current_password' as const, value: secret },
             { role: 'new_password' as const, value: next },
           ],
-          frameOrigins: [],
           submit: { element: input.submit, expectTotal: null },
         },
       }),

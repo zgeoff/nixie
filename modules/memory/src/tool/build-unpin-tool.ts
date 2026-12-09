@@ -27,8 +27,7 @@ export function buildUnpinTool(memory: ModelWriteStore & ItemIDStore): ToolDefin
     description:
       'Takes a memory item out of your core, so it stops opening every session. The item stays ' +
       'in memory, and memory.recall still finds it. Use it when a pinned fact no longer needs to ' +
-      'be in every conversation. The unpin applies at once with no review, because nothing is ' +
-      'lost.',
+      'be in every conversation.',
     input: unpinInput,
     output: unpinOutput,
     declaration: {

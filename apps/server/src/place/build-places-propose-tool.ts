@@ -57,8 +57,8 @@ export function buildPlacesProposeTool(readContext: () => PlaceContext): ToolDef
       'handle, at a level, and returns which ones are now trusted. Use it when work keeps ' +
       'needing a place that nixie does not trust yet. For one contact to send to, use ' +
       'contact.mark_known, and to allow a kind of action for a while, use ' +
-      "rule.propose_mandate. It always waits for {{ owner.name }}'s review, and " +
-      '{{ owner.name }} may approve only some of the places. One place that cannot be ' +
+      'rule.propose_mandate. {{ owner.nameAtSentenceStart }} may approve only some of the ' +
+      'places. One place that cannot be ' +
       'trusted refuses the whole list.',
     input: inputSchema,
     output: outputSchema,
