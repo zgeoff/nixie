@@ -87,6 +87,19 @@ test('it refuses a payload that breaks a rule between its fields', () => {
   expect(() => codec.parse({ noteID: 'empty', words: 3 })).toThrow(/words/u);
 });
 
+test('it rejects a payload that breaks a rule between its fields before a writer appends it', () => {
+  const codec = defineRecordCodec(
+    'note_written',
+    z
+      .object({ noteID: z.string(), words: z.number().exactOptional() })
+      .refine((payload) => payload.noteID !== 'empty' || payload.words === undefined, {
+        path: ['words'],
+      }),
+  );
+
+  expect(() => codec.encode({ noteID: 'empty', words: 3 })).toThrow(/words/u);
+});
+
 test('it reads the fields of a payload whose schema has a rule between its fields in part', () => {
   const codec = defineRecordCodec(
     'note_written',
