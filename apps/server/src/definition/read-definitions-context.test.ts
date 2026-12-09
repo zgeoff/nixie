@@ -147,6 +147,7 @@ test('it puts a definition in force from chat, writes its notice record and fire
         rendered: 'every Friday at 08:00 (UTC)',
         next: 'Fri 12 Mar',
         changeID: expect.any(String),
+        ruleProposal: expect.any(String),
       },
     },
     records: 1,

@@ -14,6 +14,7 @@ import type { SeedResult } from '../rule/run-seed';
 import { buildTaskSeedRecords } from '../runtime-task/build-task-seed-records';
 import { readTaskSeedInput } from '../runtime-task/read-task-seed-input';
 import { writeAdoptedSkills } from '../skill/write-adopted-skills';
+import { readTaskRuleChangeIDs } from '../task-rules/read-task-rule-change-ids';
 import type { TaskHooksContext } from '../task/write-task-hooks';
 import { writeTaskHooks } from '../task/write-task-hooks';
 import type { SnapshotPolicy } from '../types';
@@ -73,6 +74,7 @@ export async function runInForceSeedInTransaction(
     definitions: store.definitions,
     seeded: store.seeded,
     runtime: store.runtime,
+    retirable: await readTaskRuleChangeIDs(tx),
   });
 
   const repoBudgets = await readRepoBudgets(tx, inForce);
@@ -137,6 +139,7 @@ export async function runInForceSeedInTransaction(
   if (
     overlay.adopted.length === 0 &&
     rules.adopted.length === 0 &&
+    rules.retired.length === 0 &&
     budgets.applied.length === 0 &&
     pending.length === 0 &&
     taskPlan.adopted.length === 0 &&

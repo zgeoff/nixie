@@ -121,6 +121,13 @@ export const mockRuleProcedures = {
     return { ruleID };
   }),
 
+  // The mock store holds no job's rule changes, so each undo finds nothing of its own to reverse.
+  undoTaskRules: rules.undoTaskRules.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    return { undone: [], left: [] };
+  }),
+
   editRule: rules.editRule.handler(async (options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 

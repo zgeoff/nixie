@@ -636,6 +636,32 @@ test('it runs a queued command in a bash login shell and returns its output', as
   });
 });
 
+test('it cuts a vault secret from the result of a queued command before the action stores it', async () => {
+  const guard: SecretGuard = {
+    readScrubber: () =>
+      Promise.resolve((text) => text.replaceAll('hunter22', '[vault password removed: A3]')),
+    readURLRefusal: () => Promise.resolve(null),
+  };
+
+  const ctx = await setupTest({
+    guard,
+    answer: (replies) => () =>
+      Promise.resolve({
+        ...replies.run,
+        run: { ...replies.run.run, stdout: { text: 'pw hunter22\n', isCut: false } },
+      }),
+  });
+
+  await ctx.prepare('computer.run', { command: 'cat notes' });
+
+  const response = await ctx.attempt('computer.run', { command: 'cat notes' });
+
+  expect(response).toMatchObject({
+    kind: 'success',
+    result: { stdout: 'pw [vault password removed: A3]\n' },
+  });
+});
+
 test('it refuses a waiting command after a file was written to the disk', async () => {
   const ctx = await setupTest({
     answer: (replies) => (request) => {
@@ -939,6 +965,24 @@ test.each(['computer.browser_click', 'computer.browser_fill'])(
     expect(prepared).toMatchObject({ result: { refused: { code: 'COMPUTER_MOVING' } } });
   },
 );
+
+test('it keeps a move refusal retryable when a vault secret equals its code', async () => {
+  const guard: SecretGuard = {
+    readScrubber: () =>
+      Promise.resolve((text) => text.replaceAll('COMPUTER_MOVING', '[vault password removed: A3]')),
+    readURLRefusal: () => Promise.resolve(null),
+  };
+
+  const ctx = await setupTest({ guard, answer: (replies) => () => Promise.resolve(replies.run) });
+
+  await ctx.createOldBrowserSandbox();
+
+  ctx.copy.isBlocked = true;
+
+  const outcome = await ctx.attempt('computer.run', { command: 'ls' });
+
+  expect(outcome).toMatchObject({ kind: 'refused_retryable' });
+});
 
 test('it settles a queued command as retryable while the move has not succeeded', async () => {
   const ctx = await setupTest({ answer: (replies) => () => Promise.resolve(replies.run) });
@@ -1983,26 +2027,10 @@ test('it requires a destination of a click and of typing on the desktop, and of 
   ]);
 });
 
-test('it dots out a vault secret that a page echoes in the result of an open', async () => {
+test('it keeps a vault secret that the address of a page carries out of the stored page', async () => {
   const guard: SecretGuard = {
-    redactResult: (result) =>
-      Promise.resolve(JSON.parse(JSON.stringify(result).replaceAll('[E1', '\u2022\u2022'))),
-    readURLRefusal: () => Promise.resolve(null),
-  };
-
-  const ctx = await setupTest({ guard, answer: (replies) => () => Promise.resolve(replies.page) });
-  const outcome = await ctx.call('computer.browser_open', { url: 'https://site.test/form' });
-
-  expect(outcome).toMatchObject({
-    status: 'ok',
-    result: { text: 'Name \u2022\u2022 textbox "Name"]' },
-  });
-});
-
-test('it dots out a vault secret that the address of a page carries before it stores the page', async () => {
-  const guard: SecretGuard = {
-    redactResult: (result) =>
-      Promise.resolve(JSON.parse(JSON.stringify(result).replaceAll('hunter22', '\u2022\u2022'))),
+    readScrubber: () =>
+      Promise.resolve((text) => text.replaceAll('hunter22', '[vault password removed: A3]')),
     readURLRefusal: () => Promise.resolve(null),
   };
 
@@ -2014,6 +2042,7 @@ test('it dots out a vault secret that the address of a page carries before it st
         page: {
           ...replies.page.page,
           url: 'https://site.test/form?key=hunter22',
+          text: 'Key hunter22 here',
           links: ['https://site.test/next?key=hunter22'],
         },
       }),
@@ -2023,12 +2052,18 @@ test('it dots out a vault secret that the address of a page carries before it st
     url: 'https://site.test/form?key=hunter22',
   });
 
-  expect(JSON.stringify(outcome)).not.toContain('hunter22');
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: {
+      url: 'https://site.test/form?key=[vault password removed: A3]',
+      text: 'Key [vault password removed: A3] here',
+    },
+  });
 });
 
 test('it refuses a request whose URL the vault guard refuses', async () => {
   const guard: SecretGuard = {
-    redactResult: (result) => Promise.resolve(result),
+    readScrubber: () => Promise.resolve((text) => text),
     readURLRefusal: () => Promise.resolve('the URL carries a secret of the vault'),
   };
 

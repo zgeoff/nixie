@@ -1,5 +1,6 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
 import type { makeActionScans } from '@heynixie/connectors/computer';
+import type { GuardedValue } from '@heynixie/vault';
 import type { ComputerReply, PageDump } from '@heynixie/wire/computer';
 import type { PayToolOptions } from './types';
 
@@ -9,7 +10,7 @@ export interface PayFailure {
   readonly scans: ReturnType<typeof makeActionScans>;
 
   // the card's number and code, which the record and the dump leave out
-  readonly heldSecrets: readonly string[];
+  readonly heldSecrets: readonly GuardedValue[];
 }
 
 type FillReply = Extract<ComputerReply, { kind: 'filled' | 'fill-refused' }>;

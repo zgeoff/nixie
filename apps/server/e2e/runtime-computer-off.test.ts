@@ -34,8 +34,9 @@ test('it starts with no computer and no code image, and offers the model no comp
 
   expect({
     hasConversationTool: tools.includes('mcp__nixie__task_start'),
-    offered: tools.filter((name) => /computer|code_run|file_send/u.test(name)),
-  }).toStrictEqual({ hasConversationTool: true, offered: [] });
+    hasFileSend: tools.includes('mcp__nixie__file_send'),
+    offered: tools.filter((name) => /computer|code_run/u.test(name)),
+  }).toStrictEqual({ hasConversationTool: true, hasFileSend: true, offered: [] });
 });
 
 test('it reports neither the computer nor the code tool as a feature that is on', async () => {

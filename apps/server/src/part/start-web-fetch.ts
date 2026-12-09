@@ -54,7 +54,7 @@ export interface WebFetchOptions {
     callSequence: number,
   ) => (url: string) => Promise<string | null>;
 
-  // keeps a vault secret out of a stored page that a later call reads
+  // keeps a vault secret out of a page before it is split into parts
   readonly readGuard?: () => SecretGuard;
 
   // whether the devices feature is on, which alone gets a fetch sandbox for the pages of devices

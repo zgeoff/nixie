@@ -1,8 +1,8 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { scrubJSONObject } from '@heynixie/tools/definition';
 import type { FillReport, PageDump } from '@heynixie/wire/computer';
 import { fillFailedCodec, fillFailedFieldsSchema } from '../record/fill-failed-codec';
 import type { VaultContext } from '../types';
-import { redactWithGuard } from './redact-with-guard';
 import type { DumpSecrets } from './types';
 import { writeFillDump } from './write-fill-dump';
 
@@ -23,8 +23,9 @@ export async function writeFillFailure(
   failure: FillFailure,
   secrets: DumpSecrets,
 ): Promise<void> {
-  const payload = await redactWithGuard(
-    secrets,
+  const scrub = await secrets.guard.readScrubber(secrets.extra);
+
+  const payload = scrubJSONObject(
     fillFailedCodec.encode({
       tool: failure.tool,
       account: failure.account,
@@ -40,12 +41,16 @@ export async function writeFillFailure(
             },
       hasDump: failure.dump !== null,
     }),
+    scrub,
   );
 
-  const erasable = await redactWithGuard(secrets, {
-    url: failure.report?.url ?? '',
-    labels: failure.report?.fields.map((field) => field.label) ?? [],
-  });
+  const erasable = scrubJSONObject(
+    {
+      url: failure.report?.url ?? '',
+      labels: failure.report?.fields.map((field) => field.label) ?? [],
+    },
+    scrub,
+  );
 
   const [written] = await withWriteTransaction(context.log.writer, (tx) =>
     writeRecordsInTransaction(tx, context.log, [

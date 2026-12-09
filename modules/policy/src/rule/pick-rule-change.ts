@@ -1,4 +1,5 @@
 import type { Rule, RuleChange, RuleOutcome } from '../types';
+import { grantingTools } from '../utils/granting-tools';
 import { isRuleMatchInside } from './is-rule-match-inside';
 import { toRuleForm } from './to-rule-form';
 
@@ -87,10 +88,6 @@ function pickGrantChange(before: Rule, after: Rule): RuleChange {
 
   return granted.some((grant) => !granting.includes(grant)) ? 'narrowing' : 'unchanged';
 }
-
-// An allow rule that lists one of these tools by its exact name lets the tool do more than a match
-// on its effect does, so a list that narrows the match can still widen what the rule grants.
-const grantingTools: ReadonlySet<string> = new Set(['skill.write']);
 
 // An allow rule grants destination permission to an email address only when it lists the address
 // exactly, never through a pattern, so listing a new exact address widens what the rule grants even

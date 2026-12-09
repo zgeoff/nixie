@@ -99,6 +99,13 @@ const listedEntrySchema = z.object({
   origins: z.array(z.string()),
   username: z.string().nullable(),
   state: z.enum(['pending', 'ready', 'forgotten']),
+
+  // false for a password shorter than the length that nixie can redact; absent for any other entry,
+  // including a locked one, whose password nothing opens without a tap
+  isGuarded: z.boolean().optional(),
+
+  // what to tell the user when `isGuarded` is false
+  warning: z.string().optional(),
 });
 
 const listedGroupSchema = z.object({
@@ -119,7 +126,18 @@ export const vaultContract = {
       },
     })
     .input(vaultAddFieldsSchema.and(z.object({ passkey: passkeySchema })))
-    .output(z.object({ account: z.string() })),
+    .output(
+      z.object({
+        account: z.string(),
+
+        // false for a password shorter than the length that nixie can redact, which nixie saves
+        // all the same; a client from before this field ignores it
+        isGuarded: z.boolean().optional(),
+
+        // what to tell the user when `isGuarded` is false
+        warning: z.string().optional(),
+      }),
+    ),
 
   update: vaultWrite
     .errors({
@@ -131,7 +149,7 @@ export const vaultContract = {
     .errors({ NO_PRF: lockedErrors.NO_PRF, PRF_MISMATCH: lockedErrors.PRF_MISMATCH })
     .errors({ NO_COPY: lockedErrors.NO_COPY, KEY_MISMATCH: keyMismatch })
     .input(updateInputSchema)
-    .output(z.object({})),
+    .output(z.object({ isGuarded: z.boolean().optional(), warning: z.string().optional() })),
 
   // A locked entry takes a fresh tap bound to it, which no passkey window covers
   forget: vaultWrite

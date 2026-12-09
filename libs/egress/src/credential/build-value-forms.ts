@@ -1,51 +1,76 @@
 // A form a scrub cuts: a literal text, or a pattern over the bytes read as latin1.
 export type ValueForm = string | RegExp;
 
-// The forms a value takes in a header, a body or an error: as it is, URL-encoded in each way a
-// sender writes it, and as base64 at each of the 3 alignments it can take inside a longer base64
-// text, standard and URL-safe alike.
-export function buildValueForms(value: string): readonly ValueForm[] {
+// What a guarded value is: a text, which any run of text can hold; a card's number, which is a text
+// that the minimum length never leaves out, because its digits are always worth cutting; or a card's
+// code, whose 3 or 4 digits sit in many other numbers.
+export type GuardedKind = 'text' | 'card_number' | 'card_code';
+
+// The forms a value takes in a header, a body, a page or an error: as written, URL-encoded in each
+// way a sender writes it, escaped for HTML and JSON, and as base64 at each of its 3 alignments. A
+// card's code takes only the forms with no digit beside them.
+export function buildValueForms(value: string, kind: GuardedKind = 'text'): readonly ValueForm[] {
   if (value === '') {
     return [];
   }
 
-  return [value, buildPercentPattern(value), ...buildBase64Patterns(value)];
+  if (kind === 'card_code') {
+    return [buildCardCodePattern(value)];
+  }
+
+  const escaped = [escapeHTML(value), JSON.stringify(value).slice(1, -1)].filter(
+    (form) => form !== value,
+  );
+
+  return [value, ...escaped, buildPercentPattern(value), ...buildBase64Patterns(value)];
 }
 
-// encodeURIComponent writes upper-case hex and leaves !'()* bare. Another sender writes lower-case
-// or mixed-case hex, escapes those 5 characters, or writes a space as a plus.
+// A digit that no escape such as `%22` makes part of, so the 2 of `%22` is no digit here
+const plainDigit = String.raw`(?<!%)(?<!%[0-9A-Fa-f])\d`;
+
+// Each digit as it is or percent-encoded, with no digit, plain or encoded, before or after it
+function buildCardCodePattern(code: string): RegExp {
+  const digits = Array.from(code, (digit) =>
+    /^\d$/u.test(digit) ? `(?:%3${digit}|${digit})` : escapePattern(digit),
+  ).join('');
+
+  return new RegExp(String.raw`(?<!${plainDigit}|%3\d)${digits}(?!\d|%3\d)`, 'gu');
+}
+
+function escapePattern(text: string): string {
+  return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
+}
+
+function escapeHTML(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+// Each character as it is or percent-encoded, with the hex in either case, so a sender that encodes
+// every character, only some, or only the reserved ones is matched. A space is also a plus. A bare
+// character is written as its UTF-8 bytes read as latin1, the text every scrub matches against.
 function buildPercentPattern(value: string): RegExp {
-  const parts = encodeURIComponent(value).split(/(?<piece>%[\dA-F]{2}|[!'()*])/u);
+  const source = Array.from(value, (char) => {
+    const bytes = Buffer.from(char, 'utf8');
 
-  const source = parts
-    .map((part) => {
-      if (part === '%20') {
-        return String.raw`(?:%20|\+)`;
-      }
+    const encoded = [...bytes]
+      .map((byte) => `%${buildHexClasses(byte.toString(16).padStart(2, '0'))}`)
+      .join('');
 
-      if (part.startsWith('%')) {
-        return `%${buildHexClasses(part.slice(1))}`;
-      }
+    const bare = escapePattern(bytes.toString('latin1'));
 
-      if (/^[!'()*]$/u.test(part)) {
-        const hex = (part.codePointAt(0) ?? 0).toString(16);
-
-        return `(?:${escapePattern(part)}|%${buildHexClasses(hex)})`;
-      }
-
-      return escapePattern(part);
-    })
-    .join('');
+    return char === ' ' ? `(?:${encoded}|\\+| )` : `(?:${bare}|${encoded})`;
+  }).join('');
 
   return new RegExp(source, 'gu');
 }
 
 function buildHexClasses(hex: string): string {
   return hex.replaceAll(/[\da-f]/giu, (digit) => `[${digit.toLowerCase()}${digit.toUpperCase()}]`);
-}
-
-function escapePattern(text: string): string {
-  return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
 }
 
 const leadingBytes = [0, 1, 2] as const;

@@ -7,8 +7,8 @@ model answers in place of the real one. It opens the harness's `/login` page in 
 browser, then calls `account.sign_in` on the entry `library card`. nixie holds the call and shows a
 card with the entry's account ID, label, group, username and origin. The user approves it, and nixie
 fills the page's email and password fields and presses the submit button, without the model seeing
-the password. The page after the sign-in prints the password back, and the model's result shows dots
-in its place.
+the password. The page after the sign-in prints the password back, and the model's result shows the
+vault marker in its place, such as `[vault password removed: A3]`.
 
 Run this journey on `local` only, on an `up` of its own:
 
@@ -65,12 +65,12 @@ action, so a second run on the same `up` fails. When a step fails, act on it as 
    ```
 
 5. Read the call's result in the model's next input. The page signed in and printed the password,
-   and the result holds dots where the password was:
+   and the result holds the vault marker where the password was:
 
    ```bash
    T=$(bun verify model input --contains 'signed_in' --wait-ms 25000 --get text)
    [[ $T == *'\"status\":\"signed_in\"'* ]]
-   [[ $T == *'Your password is ••••••••'* ]]
+   [[ $T == *'Your password is [vault password removed: '* ]]
    [[ $T != *'fern-and-moss-12'* ]]
    ```
 
@@ -87,5 +87,5 @@ action, so a second run on the same `up` fails. When a step fails, act on it as 
 - Step 3: the card showed the account, label, group `household`, username and the page's origin, and
   no password.
 - Step 5: the model's result said `signed_in` for the tab `t1`, and the page's echo of the password
-  showed as dots.
+  showed as the vault marker.
 - Step 6: no record holds the password, and the action settled as `done`.

@@ -130,8 +130,8 @@ export interface WebFetchToolOptions {
   // whether the exemption of a typed URL covers its redirects
   readonly secretTypedURLCovers: 'named_url' | 'redirects';
 
-  // keeps a stored secret out of a stored page that a later call reads; read at each use, because
-  // the feature that binds it starts after this tool
+  // keeps a stored secret out of a page before it is split into parts, so no part ends where a
+  // secret begins; read at each use, because the feature that binds it starts after this tool
   readonly readGuard?: () => SecretGuard;
 
   // starts the finder of one call, by its sequence: it finds the short ID of the place that the call's
@@ -146,6 +146,7 @@ export function buildWebFetchTool(
   options: WebFetchToolOptions,
 ): ToolDefinition {
   const log = options.log;
+  const readGuard = options.readGuard;
 
   const limits: PageLimits = {
     textBytes: options.textBytes,
@@ -207,6 +208,7 @@ export function buildWebFetchTool(
           ...(options.makeBlockedPlaceFinder === undefined
             ? {}
             : { findBlockedPlace: options.makeBlockedPlaceFinder(context.callSequence) }),
+          ...(readGuard === undefined ? {} : { readScrubber: () => readGuard().readScrubber() }),
           secretScan: {
             findSecret: options.findSecret,
             isOwnerTyped: options.isOwnerTyped,
@@ -226,7 +228,7 @@ export function buildWebFetchTool(
         request,
       );
 
-      return request.kind === 'page' ? redactStoredPage(options.readGuard, outcome) : outcome;
+      return outcome;
     },
   });
 }
@@ -309,17 +311,4 @@ async function runLinkFetch(
           'page or search showed it, so fetch that page again by its url.',
       }
     : runPageFetch(fetching, url, view, fresh);
-}
-
-// A page that a computer tab stored may hold a secret that the guard learned of after the page was
-// stored, so each read of a stored page passes the guard again.
-async function redactStoredPage(
-  readGuard: WebFetchToolOptions['readGuard'],
-  outcome: ToolOutcome,
-): Promise<ToolOutcome> {
-  if (readGuard === undefined || outcome.status !== 'ok') {
-    return outcome;
-  }
-
-  return { ...outcome, result: await readGuard().redactResult(outcome.result) };
 }

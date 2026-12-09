@@ -82,6 +82,9 @@ export function VaultAddForm(): ReactNode {
       </button>
       {add.isError ? <p role="alert">{describeVaultError(add.error)}</p> : null}
       {add.isSuccess ? <p role="status">The entry is added.</p> : null}
+      {add.data?.warning === undefined ? null : (
+        <p role="alert">{`Warning: ${add.data.warning}`}</p>
+      )}
     </form>
   );
 }

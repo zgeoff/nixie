@@ -262,7 +262,7 @@ test('it declares the schedule effect and runs direct', async () => {
   ]);
 });
 
-test('it defines a task and returns its ID, words, next fire and short change ID', async () => {
+test('it defines a task and returns its ID, words, next fire, short change ID and rule card', async () => {
   const ctx = await setupTest();
 
   await ctx.seed();
@@ -276,6 +276,7 @@ test('it defines a task and returns its ID, words, next fire and short change ID
       rendered: 'every Friday at 08:00 (Europe/Paris)',
       next: expect.any(String),
       changeID: expect.any(String),
+      ruleProposal: expect.any(String),
     },
   });
 });
@@ -594,6 +595,7 @@ test('it defines a task that fires hourly in the hours of weekdays', async () =>
       rendered: 'every hour, on weekdays between 09:00 and 17:00 (Europe/Paris)',
       next: expect.any(String),
       changeID: expect.any(String),
+      ruleProposal: expect.any(String),
     },
   });
 });

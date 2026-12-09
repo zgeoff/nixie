@@ -27,11 +27,19 @@ function setupTest(
       secret,
       origins: ['https://library.example.org'],
       isCardCode: false,
+      part: 'password' as const,
+      marker: '[vault password removed: A3]',
     })),
-    ...(facts.heldCodes ?? []).map((secret) => ({ secret, origins: [], isCardCode: true })),
+    ...(facts.heldCodes ?? []).map((secret) => ({
+      secret,
+      origins: [],
+      isCardCode: true,
+      part: 'card code' as const,
+      marker: '[vault card code removed: B7]',
+    })),
   ];
 
-  const guard = createVaultGuard({ read: () => Promise.resolve(holders) });
+  const guard = createVaultGuard({ read: () => Promise.resolve(holders) }, 8);
 
   return {
     seen,
@@ -102,11 +110,21 @@ test('it refuses a request whose body holds the code of another card of the vaul
   expect(verdict).toMatchObject({ kind: 'refuse' });
 });
 
-test('it refuses a request whose path holds a password of digits', async () => {
+test('it passes a request whose path holds a password shorter than the minimum', async () => {
   const ctx = setupTest({ held: ['4821'] });
 
   const verdict = await ctx.scans.scanText(
     'GET https://cdn.example.net/img/4821.png\nhost: cdn.example.net',
+  );
+
+  expect(verdict).toStrictEqual({ kind: 'pass' });
+});
+
+test('it refuses a request whose path holds a password of digits that meets the minimum', async () => {
+  const ctx = setupTest({ held: ['48213344'] });
+
+  const verdict = await ctx.scans.scanText(
+    'GET https://cdn.example.net/img/48213344.png\nhost: cdn.example.net',
   );
 
   expect(verdict).toMatchObject({ kind: 'refuse' });

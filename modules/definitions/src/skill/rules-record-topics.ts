@@ -18,4 +18,7 @@ export const rulesRecordTopics = {
   'rules.mandate_declined': ['approvals'],
   'rules.mandate_lapsed': ['approvals'],
   'rules.mandate_ended': ['approvals'],
+  'rules.task_rules_proposed': ['approvals'],
+  'rules.task_rules_answered': ['approvals'],
+  'rules.task_rules_taken_back': ['approvals', 'rules'],
 } as const satisfies Record<RulesRecordKind, readonly LiveTopic[]>;

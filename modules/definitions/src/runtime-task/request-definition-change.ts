@@ -3,6 +3,12 @@ import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import type { SeedResult } from '../rule/run-seed';
+import { buildAuthorityHash } from '../task-rules/build-authority-hash';
+import { pickTaskRulesMove } from '../task-rules/pick-task-rules-move';
+import { readAuthorityHash } from '../task-rules/read-authority-hash';
+import { withdrawTaskRulesProposal } from '../task-rules/withdraw-task-rules-proposal';
+import { writeTaskRulesProposal } from '../task-rules/write-task-rules-proposal';
+import { writeTaskRulesTakeBack } from '../task-rules/write-task-rules-take-back';
 import type { DefinitionsTables } from '../types';
 import type { TaskDefineInput } from './build-define-version';
 import { buildDefineVersion } from './build-define-version';
@@ -24,6 +30,7 @@ interface WrittenChange {
   readonly changeID: string;
   readonly shortID: string;
   readonly seed: SeedResult;
+  readonly ruleProposal: string | null;
 }
 
 // Only the 2 write tools call it, so its caller is always the conversation.
@@ -40,6 +47,9 @@ export async function requestDefinitionChange(
   if (target.status === 'refused') {
     return target;
   }
+
+  const readAccounts = context.readConnectionAccounts;
+  const accounts = readAccounts === undefined ? new Map<string, string>() : await readAccounts();
 
   const written = await withWriteTransaction(
     context.log.writer,
@@ -69,13 +79,38 @@ export async function requestDefinitionChange(
         return decision;
       }
 
+      const taskInForce = inForce.tasks.find((task) => task.id === target.definitionID);
+
+      const taskRules = pickTaskRulesMove({
+        kind: request.kind,
+        before: taskInForce === undefined ? null : await readAuthorityHash(tx, taskInForce.hash),
+        after: target.version === null ? null : buildAuthorityHash(target.version),
+      });
+
+      if (taskRules.takeBack !== null) {
+        await writeTaskRulesTakeBack(tx, context.log, {
+          taskID: target.definitionID,
+          cause: taskRules.takeBack,
+        });
+
+        await withdrawTaskRulesProposal(tx, context.log, target.definitionID);
+      }
+
       const change = await writeDefinitionChange(tx, context, {
         inForce,
         move: decision,
         version: target.version,
       });
 
-      return { ...change, definitionID: target.definitionID };
+      const ruleProposal =
+        taskRules.isProposing && target.version !== null
+          ? await writeTaskRulesProposal(tx, context, {
+              definitionHash: target.version.hash,
+              accounts,
+            })
+          : null;
+
+      return { ...change, definitionID: target.definitionID, ruleProposal };
     },
   );
 
@@ -91,6 +126,7 @@ export async function requestDefinitionChange(
     definitionID: written.definitionID,
     changeID: written.changeID,
     shortID: written.shortID,
+    ...(written.ruleProposal === null ? {} : { ruleProposal: written.ruleProposal }),
   };
 }
 

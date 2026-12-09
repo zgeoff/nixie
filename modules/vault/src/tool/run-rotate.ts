@@ -1,13 +1,14 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
 import type { DirectResult } from '@heynixie/tools/definition';
 import { z } from 'zod';
+import { buildPasswordHeldValue } from '../guard/build-password-held-value';
+import { redactHeldResult } from '../guard/redact-held-result';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { buildLockedMessage } from './build-locked-message';
 import { createPassword } from './create-password';
 import { passwordRulesSchema } from './password-rules';
 import { pickFillResult } from './pick-fill-result';
-import { redactHeldSecrets } from './redact-held-secrets';
 import { refuseAccount } from './refuse-account';
 import { writeFillFailureRecord } from './write-fill-failure-record';
 
@@ -86,11 +87,15 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  const held = [filled.result.secret, next];
+  const held = [
+    buildPasswordHeldValue(input.account, filled.result.secret),
+    buildPasswordHeldValue(input.account, next),
+  ];
+
   const sorted = sortCallResult(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    return redactHeldSecrets(sorted.result, held);
+    return redactHeldResult(run.options.service.guard, sorted.result, held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -107,19 +112,22 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     heldSecrets: held,
   });
 
-  const result = redactHeldSecrets(
-    pickFillResult(sorted.reply, {
-      tool: 'account.rotate',
-      tab: input.tab,
-      account: input.account,
-      isAssistantOwned: true,
-      isMailOn: run.options.isMailOn,
-      ownerName: run.options.ownerName,
-    }),
-    held,
-  );
+  const picked = pickFillResult(sorted.reply, {
+    tool: 'account.rotate',
+    tab: input.tab,
+    account: input.account,
+    isAssistantOwned: true,
+    isMailOn: run.options.isMailOn,
+    ownerName: run.options.ownerName,
+  });
 
-  if (result.result['status'] !== 'changed') {
+  // read from the result as the fill made it, because a scrub could cut a status word that another
+  // entry's password happens to equal
+  const isChanged = picked.result['status'] === 'changed';
+
+  const result = await redactHeldResult(run.options.service.guard, picked, held);
+
+  if (!isChanged) {
     return { ...result, result: { ...result.result, account: input.account } };
   }
 

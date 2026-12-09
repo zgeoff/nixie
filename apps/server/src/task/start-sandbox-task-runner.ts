@@ -1,6 +1,5 @@
 import { buildCallStepHooks } from '@heynixie/calls';
 import type { Connections } from '@heynixie/connections/runtime';
-import { codeRunToolName } from '@heynixie/connectors/code';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import { startSandboxRunner } from '@heynixie/sessions/runner';
@@ -14,6 +13,7 @@ import { readSkillCatalog } from '../skill/read-skill-catalog';
 import type { ServerParts } from '../types';
 import { buildTaskMessaging } from '../utils/build-task-messaging';
 import { toSessionDefinitions } from '../utils/to-session-definitions';
+import { buildRunToolOptions } from './build-run-tool-options';
 
 export async function startSandboxTaskRunner(
   parts: ServerParts,
@@ -22,7 +22,6 @@ export async function startSandboxTaskRunner(
   connections: Connections | null,
 ): Promise<SandboxRunner> {
   const toolNames = parts.tools.definitions.map((definition) => definition.name);
-  const isCodeOn = toolNames.includes(codeRunToolName);
 
   const runner = await startSandboxRunner({
     context: parts.context,
@@ -38,9 +37,7 @@ export async function startSandboxTaskRunner(
       ownerName: parts.config.owner.name,
       agentNames: parts.config.agent.names,
     },
-    memoryReadTools: parts.tools.taskBounds.memoryTools.read,
-    skillMountTools: isCodeOn ? [codeRunToolName] : [],
-    skillMountToolsOff: isCodeOn ? [] : [codeRunToolName],
+    ...buildRunToolOptions(parts),
     compaction: parts.config.compaction,
     defaultZone: parts.config.time.default_zone,
     ...(connections === null

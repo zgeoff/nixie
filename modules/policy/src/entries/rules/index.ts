@@ -115,4 +115,15 @@ export type {
 } from '../../condition/types';
 
 export { matchRule } from '../../rule/is-rule-match';
+export { grantingTools } from '../../utils/granting-tools';
+export { collectTaskRuleChanges } from '../../rule/collect-task-rule-changes';
+
+export type {
+  TaskRuleAsk,
+  TaskRuleAskReason,
+  TaskRuleChange,
+  TaskRuleChanges,
+  TaskTool,
+} from '../../rule/collect-task-rule-changes';
+
 export type { RuleMatch } from '../../rule/is-rule-match';

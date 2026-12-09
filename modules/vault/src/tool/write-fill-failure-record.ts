@@ -1,4 +1,5 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
+import type { GuardedValue } from '@heynixie/egress/credential';
 import type { FillReply, PageDump } from '@heynixie/wire/computer';
 import type { AttemptRun } from './attempt-run';
 
@@ -9,7 +10,7 @@ export interface FillFailureFacts {
 
   // every password the fill held, as read when it began, which the record and the dump leave out
   // even when the vault no longer holds it
-  readonly heldSecrets: readonly string[];
+  readonly heldSecrets: readonly GuardedValue[];
 }
 
 // Writes the `account.fill_failed` record of a fill that refused with a report or left the page

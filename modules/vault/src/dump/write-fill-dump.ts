@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import type { PageDump } from '@heynixie/wire/computer';
 import type { VaultContext } from '../types';
 import { getFillDumpFolder } from './get-fill-dump-folder';
-import { redactWithGuard } from './redact-with-guard';
 import type { DumpRequest, DumpSecrets } from './types';
 
 // Writes the guest's page dump as a zstd-compressed tar named `<name>.tar.zst`, and returns the file
@@ -39,9 +38,9 @@ export async function writeFillDump(
 }
 
 async function redactText(secrets: DumpSecrets, text: string): Promise<string> {
-  const redacted = await redactWithGuard(secrets, { text });
+  const scrub = await secrets.guard.readScrubber(secrets.extra);
 
-  return typeof redacted['text'] === 'string' ? redacted['text'] : text;
+  return scrub(text);
 }
 
 async function removeOldDumps(context: VaultContext): Promise<void> {

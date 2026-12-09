@@ -20,6 +20,7 @@ const causes: Readonly<Record<string, string>> = {
   mcp_config: 'your config adds an MCP server or widens what one may do.',
   mcp_allow: 'an MCP server changed a tool so that it takes input it did not take before.',
   rule_widening: 'the change lets a rule through that it did not before.',
+  task_rules: 'a new job would ask at each run, so nixie asks once now.',
 };
 
 // The plain words for why a proposal waits. A cause this client does not know reads as a generic

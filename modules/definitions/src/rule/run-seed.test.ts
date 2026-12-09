@@ -1679,6 +1679,7 @@ test('it applies a rule edit that narrows and records it in the seed record', as
     revisions: [{ ruleID: 'ask-mail', revision: 2, hash: expect.any(String) }],
     applied: [{ ruleID: 'ask-mail', change: 'narrowing' }],
     adopted: [],
+    retired: [],
     conflicts: [],
   });
 });
@@ -1932,6 +1933,7 @@ test('it records a rule edit that widens as applied in the seed record, with no 
         revisions: [{ ruleID: 'deny-mail', revision: 2, hash: expect.any(String) }],
         applied: [{ ruleID: 'deny-mail', change: 'widening' }],
         adopted: [],
+        retired: [],
         conflicts: [],
       },
     ],
@@ -1978,6 +1980,7 @@ test('it applies every rule of a first seed, its allows with its denies and asks
       { ruleID: 'deny-shell', change: 'narrowing' },
     ],
     adopted: [],
+    retired: [],
     conflicts: [],
   });
 });

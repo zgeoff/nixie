@@ -1,10 +1,10 @@
-import type { JSONObject } from '@heynixie/log/records';
-
 // What keeps a stored secret out of a model's reach. The composition root binds the feature that
-// holds the secrets, and the computer and the web fetch tool call it without knowing that feature.
+// holds the secrets, and the computer calls it without knowing that feature.
 export interface SecretGuard {
-  // The result with each stored secret that its text holds replaced by dots
-  readonly redactResult: (result: JSONObject) => Promise<JSONObject>;
+  // A function that replaces each stored secret that a text holds with the marker that names it. It
+  // reads the secrets once, so a caller that scrubs many texts, such as the fields of a record,
+  // reads once.
+  readonly readScrubber: () => Promise<(text: string) => string>;
 
   // The reason a request to this URL is refused, or null: a URL that carries a stored secret to a
   // host outside the origins of the entry that holds it
@@ -12,6 +12,6 @@ export interface SecretGuard {
 }
 
 export const noSecretGuard: SecretGuard = {
-  redactResult: (result) => Promise.resolve(result),
+  readScrubber: () => Promise.resolve((text) => text),
   readURLRefusal: () => Promise.resolve(null),
 };

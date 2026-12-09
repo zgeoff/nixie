@@ -8,7 +8,8 @@ of the real one. It opens the harness's `/join` page in the assistant's browser,
 label, the username, the vault group and the page's origin. The user approves it, and nixie makes a
 password, fills the page's email field and both password fields with it, and presses the submit
 button, without the model seeing the password. The page after the sign-up prints the password back,
-and the model's result shows dots in its place. The vault page then lists the new entry as ready.
+and the model's result shows the vault marker in its place. The vault page then lists the new entry
+as ready.
 
 Run this journey on `local` only, on an `up` of its own:
 
@@ -61,12 +62,12 @@ second run on the same `up` fails. When a step fails, act on it as step 5 of the
    ```
 
 5. Read the call's result in the model's next input. The page took the made password and printed it
-   back, and the result holds dots where the password was:
+   back, and the result holds the vault marker where the password was:
 
    ```bash
    T=$(bun verify model input --contains 'signed_in' --wait-ms 25000 --get text)
    [[ $T == *'\"status\":\"signed_in\"'* && $T == *'\"state\":\"ready\"'* ]]
-   [[ $T == *'Your password is ••••••••'* ]]
+   [[ $T == *'Your password is [vault password removed: '* ]]
    ```
 
 6. Check that the vault page lists the new entry as ready, and that the action settled:
@@ -85,6 +86,6 @@ second run on the same `up` fails. When a step fails, act on it as step 5 of the
 - Step 3: the card showed the label, username, group `household` and the page's origin, and no
   password.
 - Step 5: the model's result said `signed_in` with a `ready` entry, and the page's echo of the made
-  password showed as dots.
+  password showed as the vault marker.
 - Step 6: the vault page lists `garden forum` with no pending note, and the action settled as
   `done`.

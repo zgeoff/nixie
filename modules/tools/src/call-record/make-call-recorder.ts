@@ -1,3 +1,4 @@
+import { buildGuardedForms } from '@heynixie/egress/credential';
 import type {
   ContentSource,
   Decision,
@@ -21,7 +22,7 @@ import type { PaidGate, PaidPlan } from '../paid/types';
 import { isMemoryRuleAsk } from '../policy-call/build-memory-verdict';
 import { toStepKey } from '../policy-call/to-step-key';
 import { buildMessage } from '../settle/build-message';
-import { removeOwnValues } from '../settle/remove-own-values';
+import { removeGuardedValues } from '../settle/remove-guarded-values';
 import type { Settled } from '../settle/types';
 import { toolCalledCodec } from '../tool-called-codec';
 import { toolResultCodec } from '../tool-result-codec';
@@ -189,6 +190,7 @@ export function makeCallRecorder(
 
   return {
     writeCall: async (decided, settle) => {
+      const guarded = settle === undefined ? [] : await readGuardedValues(options);
       const proposed: { shortID: string | null } = { shortID: null };
 
       const writeCallRecord = async (tx: WriteTransaction): Promise<CalledRecord> => {
@@ -390,7 +392,7 @@ export function makeCallRecorder(
           'a result written with its call writes nothing beside it',
         );
 
-        const clean = removeOwnValues(settled, options.readOwnValues?.() ?? []);
+        const clean = removeGuardedValues(settled, guarded);
 
         const sequence = await writeResultInTransaction(tx, called.sequence, clean);
 
@@ -408,8 +410,9 @@ export function makeCallRecorder(
       return result;
     },
     writeSettled: async (callSequence, raw) => {
-      const ownValues = options.readOwnValues?.() ?? [];
-      const settled = removeOwnValues(raw, ownValues);
+      const guarded = await readGuardedValues(options);
+
+      const settled = removeGuardedValues(raw, guarded);
 
       // only the tool's own writeBeside refuses its result; a refusal the hook throws fails the call
       const toolRefusal: { error: ToolResultRefusedError | null } = { error: null };
@@ -446,12 +449,12 @@ export function makeCallRecorder(
           throw error;
         }
 
-        const refused: Settled = removeOwnValues(
+        const refused: Settled = removeGuardedValues(
           {
             ...buildMessage('error', refusal.message, { source: 'untrusted' }),
             ...(settled.writeCharge === undefined ? {} : { writeCharge: settled.writeCharge }),
           },
-          ownValues,
+          guarded,
         );
 
         return { sequence: await writeSettled(refused), settled: refused };
@@ -464,6 +467,18 @@ const trustOrder: readonly ContentSource[] = ['untrusted', 'owner_data', 'owner'
 
 function pickLeastTrusted(sources: readonly ContentSource[]): ContentSource | null {
   return trustOrder.find((source) => sources.includes(source)) ?? null;
+}
+
+// The forms of every guarded value, read before the write transaction opens: a transaction holds
+// the one writer, and the vault reads through it
+async function readGuardedValues(options: Pick<ToolCallOptions, 'guarded'>) {
+  if (options.guarded === undefined) {
+    return [];
+  }
+
+  const values = await options.guarded.readValues();
+
+  return buildGuardedForms(values, options.guarded.minChars);
 }
 
 function isAllowedOrAsked(decided: CallPolicy | null): decided is CallPolicy {

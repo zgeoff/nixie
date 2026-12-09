@@ -18,6 +18,8 @@ import type { SelfPlacesReader } from '../seed/read-seed-policy';
 import { readSeedPolicy } from '../seed/read-seed-policy';
 import { writeSeed } from '../seed/write-seed';
 import { writeAdoptedSkills } from '../skill/write-adopted-skills';
+import { readTaskRuleChangeIDs } from '../task-rules/read-task-rule-change-ids';
+import { writeTaskRulesFollow } from '../task-rules/write-task-rules-follow';
 import type { TaskDefinitionWarning, TaskSeedContext } from '../task/types';
 import type { TaskHooksContext } from '../task/write-task-hooks';
 import { writeTaskHooks } from '../task/write-task-hooks';
@@ -142,6 +144,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
       definitions,
       seeded: store.seeded,
       runtime: store.runtime,
+      retirable: await readTaskRuleChangeIDs(tx),
     });
 
     const budgets = buildBudgetSeedPlan({
@@ -212,6 +215,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
       inForce !== null &&
       overlay.adopted.length === 0 &&
       rules.adopted.length === 0 &&
+      rules.retired.length === 0 &&
       budgets.applied.length === 0 &&
       pending.length === 0 &&
       taskPlan.adopted.length === 0 &&
@@ -253,7 +257,11 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
       previous: inForce,
     });
 
-    return { status: 'seeded', ...written };
+    return writeTaskRulesFollow(tx, options, {
+      before: inForce?.tasks ?? [],
+      seed: { status: 'seeded', ...written },
+      kind: 'repo_version',
+    });
   });
 }
 

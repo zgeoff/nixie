@@ -1,4 +1,5 @@
 import type { BudgetsContext } from '@heynixie/budgets';
+import type { GuardedValue } from '@heynixie/egress/credential';
 import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
@@ -50,9 +51,13 @@ export interface ToolCallOptions {
   // what a paid tool charges; a deployment with a paid tool sets it
   readonly budgets?: BudgetsContext;
 
-  // the values nixie holds as its own, read when each result settles, so no result reaches the
-  // model or the log with one of them in it
-  readonly readOwnValues?: () => readonly string[];
+  // the values that no result may carry to the model or the log, such as the values nixie holds as
+  // its own and the secrets of the vault, each with the marker that stands where it was cut. They
+  // are read when each result settles, and a text value shorter than `minChars` is never matched.
+  readonly guarded?: {
+    readonly readValues: () => Promise<readonly GuardedValue[]>;
+    readonly minChars: number;
+  };
 
   // What the connections allow, read once for each list and each call, so a conversation follows a
   // consent that changes it. Without it, no tool is held back and a pin never hides a tool.

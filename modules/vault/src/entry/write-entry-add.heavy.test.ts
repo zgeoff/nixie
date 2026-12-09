@@ -89,8 +89,8 @@ test('it gives a second entry another account when the first short ID is taken',
   const second = await writeEntryAdd(context, ctx.request);
 
   expect({ first, second }).toStrictEqual({
-    first: { kind: 'added', account: 'takenaccount' },
-    second: { kind: 'added', account: 'freeaccount' },
+    first: { kind: 'added', account: 'takenaccount', isGuarded: true },
+    second: { kind: 'added', account: 'freeaccount', isGuarded: true },
   });
 });
 
@@ -131,4 +131,15 @@ test('it keeps no place on an entry whose first origin has none', async () => {
   const facts = await ctx.api.vault.readEntryFacts(added.account);
 
   expect(facts?.placeID).toBeNull();
+});
+
+test('it saves a password shorter than the minimum and says nixie cannot redact it', async () => {
+  const ctx = await setupTest();
+  const result = await writeEntryAdd(ctx.context, { ...ctx.request, password: 'e' });
+
+  expect(result).toStrictEqual({
+    kind: 'added',
+    account: expect.any(String),
+    isGuarded: false,
+  });
 });

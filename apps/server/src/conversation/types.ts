@@ -5,6 +5,7 @@ import type { SearchProvider } from '@heynixie/connectors/search';
 import type { RenderSandbox } from '@heynixie/connectors/web';
 import type { DefinitionsContext, DefinitionsInForce } from '@heynixie/definitions';
 import type { DeviceStreams } from '@heynixie/devices';
+import type { GuardedValue } from '@heynixie/egress/credential';
 import type { Mcp } from '@heynixie/mcp';
 import type { ConversationMemoryStore, LogIndex } from '@heynixie/memory';
 import type { NotebookToolStore } from '@heynixie/notebook';
@@ -87,8 +88,12 @@ export interface ConversationEndpointTools {
   // the MCP proxy, which `mcp.list_servers` reads once it starts
   readonly readMcp: () => Mcp | null;
 
-  // the values nixie holds as its own, which every tool result is scanned for
-  readonly readOwnValues: () => readonly string[];
+  // the values that no tool result may carry, which every result is scrubbed of: the values nixie
+  // holds as its own and the vault's secrets
+  readonly guarded: {
+    readonly readValues: () => Promise<readonly GuardedValue[]>;
+    readonly minChars: number;
+  };
 
   readonly queue: ActionQueue;
   readonly makeDecide: DecisionPointFactory;

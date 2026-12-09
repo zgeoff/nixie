@@ -178,6 +178,9 @@ async function runControl(context: APIContext, control: TaskControl, options: Co
   return toControlledTask(result, options.errors);
 }
 
+const authorityMovedMessage =
+  'This run started under a version of the job that your approval of its rules does not cover, so start the job fresh instead.';
+
 function toControlledTask(result: CheckedTaskControlResult, errors: ControlOptions['errors']) {
   return match(result)
     .with({ status: 'controlled' }, (controlled) => ({
@@ -191,6 +194,12 @@ function toControlledTask(result: CheckedTaskControlResult, errors: ControlOptio
         .with({ reason: 'unknown_task' }, () => errors.TASK_NOT_FOUND())
         .with({ reason: 'not_allowed' }, { reason: 'at_limit' }, (refusal) =>
           errors.TASK_STATE_REFUSED({
+            data: { isPauseRequested: refusal.isPauseRequested, state: refusal.state },
+          }),
+        )
+        .with({ reason: 'authority_moved' }, (refusal) =>
+          errors.TASK_STATE_REFUSED({
+            message: authorityMovedMessage,
             data: { isPauseRequested: refusal.isPauseRequested, state: refusal.state },
           }),
         )

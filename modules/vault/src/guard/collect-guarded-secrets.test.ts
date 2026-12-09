@@ -5,13 +5,13 @@ test('#collectGuardedSecrets returns the number and the code of a card, marking 
   const sealed = JSON.stringify({ number: '4929111122223333', expiry: '12/31', code: '581' });
 
   expect(collectGuardedSecrets('card', sealed)).toStrictEqual([
-    { secret: '4929111122223333', isCardCode: false },
-    { secret: '581', isCardCode: true },
+    { secret: '4929111122223333', isCardCode: false, part: 'card number' },
+    { secret: '581', isCardCode: true, part: 'card code' },
   ]);
 });
 
 test('#collectGuardedSecrets returns a password of digits as it is, as no card code', () => {
   expect(collectGuardedSecrets('password', '4821')).toStrictEqual([
-    { secret: '4821', isCardCode: false },
+    { secret: '4821', isCardCode: false, part: 'password' },
   ]);
 });

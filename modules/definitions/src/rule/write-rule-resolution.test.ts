@@ -98,6 +98,7 @@ test('it keeps a runtime change in force when the repo changes its rule, and lis
     applied: [],
     adopted: [],
     conflicts: ['ask-mail'],
+    retired: [],
   });
 
   expect(

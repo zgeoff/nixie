@@ -218,6 +218,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
   });
 
+  const warning = save.data?.warning ?? entry.warning;
   const error = reveal.error ?? forget.error ?? save.error ?? lock.error ?? unlock.error;
 
   return (
@@ -334,6 +335,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
           </button>
         </form>
       )}
+      {warning === undefined ? null : <p role="alert">{`Warning: ${warning}`}</p>}
       {recoveryCode === null ? null : (
         <RecoveryCodeNotice
           code={recoveryCode}

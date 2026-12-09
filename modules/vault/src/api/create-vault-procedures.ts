@@ -10,6 +10,8 @@ import {
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { removedSecretText } from '@heynixie/credentials';
 import { cardSecretSchema } from '../card/card-secret-schema';
+import type { ListedEntry } from '../entry/read-entries';
+import { buildUnguardedWarning } from '../tool/build-unguarded-warning';
 import type { VaultService } from '../vault-service';
 import { checkOpeningPasskey } from './check-opening-passkey';
 import { checkUpdatePasskey } from './check-update-passkey';
@@ -89,7 +91,11 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         throw options.errors.UNKNOWN_GROUP();
       }
 
-      return { account: result.account };
+      return {
+        account: result.account,
+        isGuarded: result.isGuarded,
+        ...(result.isGuarded ? {} : { warning: buildUnguardedWarning(service.guard.minChars) }),
+      };
     }),
 
     update: vault.update.handler(async (options) => {
@@ -166,7 +172,12 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         throw options.errors.NO_COPY();
       }
 
-      return {};
+      return result.kind === 'updated' && result.isGuarded !== undefined
+        ? {
+            isGuarded: result.isGuarded,
+            ...(result.isGuarded ? {} : { warning: buildUnguardedWarning(service.guard.minChars) }),
+          }
+        : {};
     }),
 
     forget: vault.forget.handler(async (options) => {
@@ -224,17 +235,7 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       return {
         backup: destroyed === null ? null : await readBackup(context, destroyed),
-        entries: entries.map((entry) => ({
-          account: entry.account,
-          kind: entry.kind,
-          label: entry.label,
-          group: entry.group,
-          isLocked: entry.isLocked,
-          isAssistantOwned: entry.isAssistantOwned,
-          origins: [...entry.origins],
-          username: entry.username,
-          state: entry.state,
-        })),
+        entries: entries.map((entry) => toListedEntry(entry, service.guard.minChars)),
       };
     }),
 
@@ -517,4 +518,20 @@ function readBackup(context: APIContext, sequence: number) {
   return readForgetBackupState(context, { stage: 'forgotten', sequence }).catch(
     () => ({ state: 'unknown' }) as const,
   );
+}
+
+function toListedEntry(entry: ListedEntry, minChars: number) {
+  return {
+    account: entry.account,
+    kind: entry.kind,
+    label: entry.label,
+    group: entry.group,
+    isLocked: entry.isLocked,
+    isAssistantOwned: entry.isAssistantOwned,
+    origins: [...entry.origins],
+    username: entry.username,
+    state: entry.state,
+    ...(entry.isGuarded === null ? {} : { isGuarded: entry.isGuarded }),
+    ...(entry.isGuarded === false ? { warning: buildUnguardedWarning(minChars) } : {}),
+  };
 }
