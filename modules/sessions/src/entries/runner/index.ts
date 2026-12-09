@@ -26,6 +26,8 @@ export { buildRunSettings } from '../../task/build-run-settings';
 export { buildGuestCommand } from '../../task/build-guest-command';
 export { getHarnessImage } from '../../task/get-harness-image';
 export { readCleanedTaskIDs } from '../../task/read-cleaned-task-ids';
+export type { RunToolOptions } from '../../task/pick-run-tools';
+export { pickRunTools } from '../../task/pick-run-tools';
 
 export type {
   RefusedStep,

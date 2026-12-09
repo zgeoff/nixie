@@ -45,6 +45,7 @@ test('it puts a defined definition in force at once and wakes the export', async
     definitionID: 'water-the-tomatoes',
     changeID: expect.any(String),
     shortID: expect.any(String),
+    ruleProposal: expect.any(String),
   });
 
   invariant(result.status === 'changed');

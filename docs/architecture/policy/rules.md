@@ -102,6 +102,37 @@ proposal, nixie checks the proposal's hash and replaces it in the same transacti
 references and requires approval of the replacement. Nixie keeps the proposed rule in erasable
 fields and refuses approval if it can no longer read the rule.
 
+## A job's rule changes
+
+When `task.define` creates a job, or changes what the job may do, nixie checks whether the job's
+tools would ask at every job run, and proposes the rule changes that stop it, as one `rule_change`
+card with the cause `task_rules`.
+[Decision 0061](../../decisions/0061-a-jobs-yes-is-a-rule-change.md) gives the reason.
+
+- On each ask rule that a job run's call always meets, matched on tools, effects, contexts, tasks or
+  expiry only, the card adds an `except` block that names the job.
+- For each tool that no allow rule covers, the card adds an allow rule `task-<short ID>` for the
+  job, the tool and its effects.
+- The card never names `skill.write`, or another tool that grants more, in an allow rule, and never
+  excepts it from an ask rule. It lists each tool whose calls may still ask, and why.
+- The card never changes a deny rule, or a rule whose match depends on arguments, destinations,
+  sources or a condition.
+
+The yes writes each change as a runtime rule change by the user, and seeds in the same transaction.
+The approval refuses with `CONFLICT` when a changed rule, an added rule ID, the job's authority, or
+the authority that an open job run or an unread fire pinned moved since the card opened. The
+authority is a hash of the job's version without its name, trigger and on or off switch.
+
+nixie takes a job's rule changes back, always as narrowings, when the job's authority leaves force:
+on an undefine, on a define or an undo that changes the authority, on a create under a reused ID,
+and when the repo's version of the job with another authority goes in force. The same change
+withdraws the job's open card. **Undo** on the approved card reverses only what that yes wrote, rule
+by rule, while each rule is still at the revision the yes left, and names each rule changed since.
+
+A seed retires a job's rule change once the repo moves its rule, and the repo's version applies.
+nixie refuses to restart, or raise the limit of, a job run pinned to an authority that the job's
+newest yes doesn't cover.
+
 ## Mandates
 
 The assistant can propose a mandate through `rule.propose_mandate`, and the user can propose one

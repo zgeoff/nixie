@@ -50,6 +50,7 @@ function setupTest() {
     'proposals.settled': ['reason', 'sentence'],
     'rules.mandate_proposed': ['title', 'rules'],
     'rules.rule_proposed': ['rule'],
+    'rules.task_rules_proposed': ['body'],
     'session.enrolled': ['label'],
     'session.labelled': ['label'],
     session_kept: ['label'],

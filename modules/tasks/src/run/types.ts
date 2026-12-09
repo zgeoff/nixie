@@ -1,3 +1,4 @@
+import type { Kysely } from 'kysely';
 import type { TaskReport, TasksContext } from '../types';
 import type { taskRunEndedCodec } from './task-run-ended-codec';
 import type { taskRunOpenedCodec } from './task-run-opened-codec';
@@ -9,6 +10,14 @@ export type TaskRunEnded = ReturnType<typeof taskRunEndedCodec.decode>;
 export type RunLimits = TaskRunOpened['limits'];
 
 export type RunMeterName = 'turns' | 'dollars';
+
+// Whether the job's yes to its rule changes covers another authority than the version a run
+// pinned. The definitions module builds it, and without it a restart and a raise never ask.
+export type ProbeAuthorityMoved = (
+  db: Kysely<unknown>,
+  definitionID: string,
+  definitionHash: string,
+) => Promise<boolean>;
 
 // One row of the task_runs projection, folded from the 3 task run records and no other.
 export interface TaskRun {

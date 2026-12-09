@@ -1,6 +1,6 @@
 import type { ProposalBody, ProposalKindHandler, SharedProposal } from '@heynixie/proposals';
 
-type RuleChangeCause = 'rule_widening' | 'proposed_rule' | 'mandate';
+type RuleChangeCause = 'rule_widening' | 'proposed_rule' | 'mandate' | 'task_rules';
 
 export type RuleChangeHandlers = Readonly<Record<RuleChangeCause, ProposalKindHandler>>;
 
@@ -38,5 +38,10 @@ export function makeRuleChangeHandler(handlers: RuleChangeHandlers): ProposalKin
 }
 
 function isRuleChangeCause(cause: string): cause is RuleChangeCause {
-  return cause === 'rule_widening' || cause === 'proposed_rule' || cause === 'mandate';
+  return (
+    cause === 'rule_widening' ||
+    cause === 'proposed_rule' ||
+    cause === 'mandate' ||
+    cause === 'task_rules'
+  );
 }

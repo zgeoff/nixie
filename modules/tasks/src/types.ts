@@ -15,7 +15,7 @@ import type { HarnessCapability } from '@heynixie/wire/guest';
 import type { Expression, Kysely, RawBuilder, Transaction } from 'kysely';
 import type { z } from 'zod';
 import type { ReportShape } from './report/types';
-import type { RunLimits, RunSettings, TaskRun } from './run/types';
+import type { ProbeAuthorityMoved, RunLimits, RunSettings, TaskRun } from './run/types';
 import type { RunnerAction, TaskRunnerRegistry } from './runner/types';
 import type { TaskMessageRequest } from './task/message/plan-task-message';
 
@@ -34,6 +34,7 @@ export interface TasksContext {
   // Withdraws the open proposals that a task made, in the transaction that stops it. The server
   // builds it, because tasks depends on no proposals family; absent, a stop withdraws none.
   readonly withdrawTaskProposals?: (tx: Transaction<unknown>, taskID: string) => Promise<void>;
+  readonly probeAuthorityMoved?: ProbeAuthorityMoved;
 
   // the runner of each task: the definitions, built once before any part starts
   readonly runners: TaskRunnerRegistry;

@@ -1,7 +1,7 @@
 # 0060: nixie runs one model harness, a thin loop on the event log
 
 - Date: 2026-12-08
-- Decided by: the owner
+- Decided by: the user
 - Status: decided
 
 ## Decision

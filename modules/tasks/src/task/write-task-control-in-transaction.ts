@@ -9,6 +9,7 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { readLimitRecords } from '../limit/read-limit-records';
 import { taskPauseRequestedCodec } from '../pause/task-pause-requested-codec';
+import { probeRunAuthorityMoved } from '../run/probe-run-authority-moved';
 import { toTransactionContext } from '../run/to-transaction-context';
 import { writeRunEndInTransaction } from '../run/write-run-end-in-transaction';
 import { pickResolvedControls } from '../runner/pick-resolved-controls';
@@ -32,6 +33,13 @@ export interface TaskControlRequest {
   readonly control: TaskControl;
 }
 
+// a restart of a run whose version the job's yes to its rule changes no longer covers
+export interface AuthorityMovedRefusal {
+  readonly reason: 'authority_moved';
+  readonly state: TaskState;
+  readonly isPauseRequested: boolean;
+}
+
 export type TaskControlOutcome =
   | {
       readonly status: 'controlled';
@@ -39,7 +47,10 @@ export type TaskControlOutcome =
       readonly isPauseRequested: boolean;
       readonly sequence: number;
     }
-  | { readonly status: 'refused'; readonly refusal: TaskControlRefusal };
+  | {
+      readonly status: 'refused';
+      readonly refusal: TaskControlRefusal | AuthorityMovedRefusal;
+    };
 
 // The caller must hold the writer's write transaction, so the check of the task's state and the
 // record that moves it commit together.
@@ -47,7 +58,13 @@ export async function writeTaskControlInTransaction(
   tx: Transaction<unknown>,
   context: Pick<
     TasksContext,
-    'log' | 'definitions' | 'runSettings' | 'runners' | 'budgets' | 'withdrawTaskProposals'
+    | 'log'
+    | 'definitions'
+    | 'runSettings'
+    | 'runners'
+    | 'budgets'
+    | 'withdrawTaskProposals'
+    | 'probeAuthorityMoved'
   >,
   request: TaskControlRequest,
 ): Promise<TaskControlOutcome> {
@@ -79,6 +96,20 @@ export async function writeTaskControlInTransaction(
 
   if ('reason' in plan) {
     return { status: 'refused', refusal: plan };
+  }
+
+  const isRestart = plan.kind === 'task.restarted';
+  const isMoved = isRestart ? await probeRunAuthorityMoved(tx, context, task.task_id) : false;
+
+  if (isMoved) {
+    return {
+      status: 'refused',
+      refusal: {
+        reason: 'authority_moved',
+        state: task.state,
+        isPauseRequested: task.pause_requested === 1,
+      },
+    };
   }
 
   if (plan.kind === 'task.closed') {

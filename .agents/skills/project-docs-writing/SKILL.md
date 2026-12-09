@@ -38,6 +38,8 @@ metadata:
   2 ways".
 - Never call that person "the owner". In the glossary, `owner` is a value of a memory item's
   subject.
+- In a decision record, write "Decided by: the user". This replaces the design-docs template's "the
+  owner".
 
 ## The owner of a design
 

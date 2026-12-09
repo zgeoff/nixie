@@ -25,6 +25,7 @@ test('it applies a definitions edit that narrows and seeds the new version', () 
       },
     ],
     adopted: [],
+    retired: [],
     overlaid: [],
     inForce: [
       {
@@ -59,6 +60,7 @@ test('it applies a definitions edit that widens and seeds the new version', () =
       },
     ],
     adopted: [],
+    retired: [],
     overlaid: [],
     inForce: [
       {
@@ -148,6 +150,77 @@ test('it adopts a runtime change once the definitions hold its version', () => {
     applied: [['mail', 'unchanged']],
     inForce: [['h-allow', null]],
   });
+});
+
+test("it retires a job's rule change once the repo moves its rule, and applies the repo's rule", () => {
+  const plan = buildRuleSeedPlan({
+    definitions: [
+      {
+        hash: 'h-deny',
+        rule: { id: 'deletes', outcome: 'deny', effects: ['delete'] },
+        path: 'rules/deletes.yaml',
+      },
+    ],
+    seeded: [{ hash: 'h-ask', rule: { id: 'deletes', outcome: 'ask', effects: ['delete'] } }],
+    runtime: [
+      {
+        changeID: 'change-1',
+        ruleID: 'deletes',
+        rule: {
+          hash: 'h-excepted',
+          rule: {
+            id: 'deletes',
+            outcome: 'ask',
+            effects: ['delete'],
+            except: [{ tasks: ['tidy-downloads'] }, { tasks: ['clear-trash'] }],
+          },
+        },
+        base: { hash: 'h-ask', rule: { id: 'deletes', outcome: 'ask', effects: ['delete'] } },
+        beneath: { hash: 'h-ask', rule: { id: 'deletes', outcome: 'ask', effects: ['delete'] } },
+        changedBy: 'owner',
+        reason: 'Approved for the task clear-trash',
+        changedAt: 1,
+      },
+    ],
+    retirable: new Set(['change-1']),
+  });
+
+  expect({
+    retired: plan.retired.map((change) => change.changeID),
+    overlaid: plan.overlaid,
+    inForce: plan.inForce.map((entry) => [entry.rule.hash, entry.changeID]),
+  }).toStrictEqual({ retired: ['change-1'], overlaid: [], inForce: [['h-deny', null]] });
+});
+
+test('it keeps an owner change in force as a conflict when the repo moves its rule', () => {
+  const plan = buildRuleSeedPlan({
+    definitions: [
+      {
+        hash: 'h-deny',
+        rule: { id: 'deletes', outcome: 'deny', effects: ['delete'] },
+        path: 'rules/deletes.yaml',
+      },
+    ],
+    seeded: [{ hash: 'h-ask', rule: { id: 'deletes', outcome: 'ask', effects: ['delete'] } }],
+    runtime: [
+      {
+        changeID: 'change-1',
+        ruleID: 'deletes',
+        rule: { hash: 'h-allow', rule: { id: 'deletes', outcome: 'allow', effects: ['delete'] } },
+        base: { hash: 'h-ask', rule: { id: 'deletes', outcome: 'ask', effects: ['delete'] } },
+        beneath: { hash: 'h-ask', rule: { id: 'deletes', outcome: 'ask', effects: ['delete'] } },
+        changedBy: 'owner',
+        reason: 'Deletes are fine.',
+        changedAt: 1,
+      },
+    ],
+    retirable: new Set(['change-2']),
+  });
+
+  expect({
+    retired: plan.retired,
+    inForce: plan.inForce.map((entry) => [entry.rule.hash, entry.changeID]),
+  }).toStrictEqual({ retired: [], inForce: [['h-allow', 'change-1']] });
 });
 
 test('it leaves out a rule that a runtime change removed', () => {

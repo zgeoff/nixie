@@ -261,6 +261,10 @@ async function writeSeedRecord(
             ruleID: change.ruleID,
             changeID: change.changeID,
           })),
+          retired: plan.rules.plan.retired.map((change) => ({
+            ruleID: change.ruleID,
+            changeID: change.changeID,
+          })),
           conflicts: plan.rules.plan.overlaid.flatMap((overlaid) =>
             (overlaid.beneath?.hash ?? null) === (overlaid.change.base?.hash ?? null)
               ? []

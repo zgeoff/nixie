@@ -47,7 +47,7 @@ export function createAPIRouter(
 
   return apiImplementer.router({
     admin: createAdminProcedures(context),
-    approvals: createApprovalProcedures(context, parts),
+    approvals: createApprovalProcedures(context, { ...parts, readDefinitions }),
     backups: createBackupProcedures(context),
     calls: (context.readFeatureProcedures?.().calls ?? createCallsOffProcedures)(context),
     computer: createComputerProcedures(context),

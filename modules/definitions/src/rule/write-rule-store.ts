@@ -46,6 +46,10 @@ export async function writeRuleStore(
     await writeRuntimeRuleState(tx, { changeID: change.changeID, to: 'adopted', at: write.at });
   }
 
+  for (const change of plan.retired) {
+    await writeRuntimeRuleState(tx, { changeID: change.changeID, to: 'retired', at: write.at });
+  }
+
   for (const overlaid of plan.overlaid) {
     await tx
       .$extendTables<DefinitionsTables>()

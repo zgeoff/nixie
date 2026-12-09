@@ -38,6 +38,11 @@ when known. When the handler is available, read closed cards by ID for any answe
 Leave lapsed proposals and proposals with unreadable details out of the server's list. If a thread
 card has no body, show that the details are gone and hide the standard answer controls.
 
+A rule change card has one of 4 causes: an Always allow, a suggested rule, a widening of a rule, or
+`task_rules`, the rule changes a new job needs, which
+[A job's rule changes](rules.md#a-jobs-rule-changes) describes. A `task_rules` card is always
+`always_ask` or `lifting`, so its approval takes the passkey, and the approved card offers **Undo**.
+
 When the user defers, mark the existing proposal as deferred. Allow quiet hours to delay the card's
 return. Keep the lapse time at or before the action's deadline. Return a card only for the latest
 defer of a proposal that is still deferred and has time left. When a caller withdraws from a shared

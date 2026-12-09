@@ -354,7 +354,11 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           readVaultGroupShortIDs: (tx, names) =>
             parts.find('vault')?.service.readGroupShortIDs(tx, names) ?? Promise.resolve(new Map()),
           readDefinitions: () =>
-            readDefinitionsContext(parts.find('server_parts'), parts.find('definitions_exports')),
+            readDefinitionsContext(
+              parts.find('server_parts'),
+              parts.find('definitions_exports'),
+              parts.find('connections') ?? null,
+            ),
           vendor:
             definitionsExport === null
               ? null

@@ -69,6 +69,11 @@ read their current state from the API even when the assistant says the action is
 dismissal in the browser and use the API's state for the digest. See
 [Approvals](../policy/approvals.md) for what the user authorizes.
 
+The jobs page lists each job's tools beside what created it, so the user can judge a job's rule
+change card against the job. An approved card for a job's rule changes offers **Undo**, which calls
+`rules.undoTaskRules` as a checked action and shows each rule that the undo left because it changed
+since.
+
 Request clipped payloads on page reads and on the stream. When the user expands a clipped result,
 make a separate authorized read. If the read fails, keep the clipped value. Apply forgetting, expiry
 and reply cancellation to records on screen so a live update can clear text or mark a reply void

@@ -3,6 +3,7 @@ import type { DefinitionsContext } from '@heynixie/definitions';
 import { pickNoteAuthor, readCurrentRule, readMandateAuthors } from '@heynixie/definitions';
 import { describeCondition, renderRule } from '@heynixie/policy/rules';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
@@ -11,6 +12,7 @@ import { toConditionField } from '../utils/to-condition-field';
 import type { RuleChange, RuleChangeRun } from './run-rule-change';
 import { runRuleChange } from './run-rule-change';
 import { runRuleResolution } from './run-rule-resolution';
+import { runTaskRulesUndo } from './run-task-rules-undo';
 
 type RuleProcedureContext = APIContext & { readonly runInForceSeed: () => Promise<unknown> };
 
@@ -99,6 +101,38 @@ export function createRuleProcedures(
       toChangeError(run, options.errors);
 
       return { ruleID };
+    }),
+
+    undoTaskRules: rules.undoTaskRules.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      const definitions = readDefinitions();
+
+      if (definitions === null) {
+        throw options.errors.NOT_STARTED();
+      }
+
+      const run = await runTaskRulesUndo(context, definitions, caller, {
+        clientActionID: options.input.clientActionID,
+        proposalID: options.input.proposalID,
+      });
+
+      return match(run)
+        .with({ status: 'unauthorized' }, () => {
+          throw options.errors.UNAUTHORIZED();
+        })
+        .with({ status: 'reused' }, () => {
+          throw options.errors.CLIENT_ACTION_ID_REUSED();
+        })
+        .with({ status: 'not_found' }, () => {
+          throw options.errors.NOT_FOUND();
+        })
+        .with({ status: 'done' }, (done) => ({ undone: [...done.undone], left: [...done.left] }))
+        .exhaustive();
     }),
 
     editRule: rules.editRule.handler(async (options) => {

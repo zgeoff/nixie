@@ -33,6 +33,7 @@ export const leakExceptions: LeakExceptions = {
       'modules/credentials/src/vault/create-vault-credentials.ts',
       'modules/credentials/src/vault/create-vault-section.ts',
       'modules/credentials/src/vault/types.ts',
+      'modules/policy/src/rule/collect-task-rule-changes.ts',
       'modules/policy/src/rule/is-rule-match-inside.ts',
       'modules/policy/src/rule/is-rule-match.ts',
       'modules/policy/src/rule/render-rule.ts',
