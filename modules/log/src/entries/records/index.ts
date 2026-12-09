@@ -13,6 +13,8 @@ export { readThreadNewestFirst } from '../../thread/read-thread-newest-first';
 export { readRecordAttachments } from '../../record/read-record-attachments';
 export { removeRecordKey } from '../../record/remove-record-key';
 export { removeRecordKeyFamily } from '../../record/remove-record-key-family';
+export type { ThreadKindKeys } from '../../record/remove-thread-kind-keys';
+export { removeThreadKindKeys } from '../../record/remove-thread-kind-keys';
 export { removeThreadKeys } from '../../record/remove-thread-keys';
 export { recoveryStartedCodec } from '../../record/recovery-started-codec';
 export { runProjectionRebuild } from '../../record/run-projection-rebuild';

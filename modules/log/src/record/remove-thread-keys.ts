@@ -1,8 +1,6 @@
-import { writeKeyStoreCheckpoint } from '../key/write-key-store-checkpoint';
-import type { KeyStoreTables, Log, LogTables } from '../types';
+import { removeKeyIDs } from '../key/remove-key-ids';
+import type { Log, LogTables } from '../types';
 import { withWriteTransaction } from './with-write-transaction';
-
-const chunkSize = 500;
 
 export async function removeThreadKeys(log: Pick<Log, 'writer'>, thread: string): Promise<number> {
   await withWriteTransaction(log.writer, () => Promise.resolve());
@@ -16,21 +14,8 @@ export async function removeThreadKeys(log: Pick<Log, 'writer'>, thread: string)
     .where('key_id', 'is not', null)
     .execute();
 
-  const keyIDs = rows.flatMap((row) => (row.key_id === null ? [] : [row.key_id]));
-  const removed = { keys: 0 };
-
-  // SQLite caps the parameters of one statement, and a long conversation holds more keys than that.
-  for (let start = 0; start < keyIDs.length; start += chunkSize) {
-    const deleted = await log.writer.keys
-      .$extendTables<KeyStoreTables>()
-      .deleteFrom('record_keys')
-      .where('key_id', 'in', keyIDs.slice(start, start + chunkSize))
-      .executeTakeFirst();
-
-    removed.keys += Number(deleted.numDeletedRows);
-  }
-
-  await writeKeyStoreCheckpoint(log, null);
-
-  return removed.keys;
+  return removeKeyIDs(
+    log,
+    rows.flatMap((row) => (row.key_id === null ? [] : [row.key_id])),
+  );
 }

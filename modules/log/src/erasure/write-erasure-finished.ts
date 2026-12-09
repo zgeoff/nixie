@@ -1,8 +1,8 @@
 import { sql } from 'kysely';
-import { writeKeyStoreCheckpoint } from '../key/write-key-store-checkpoint';
+import { removeKeyIDs } from '../key/remove-key-ids';
 import { withWriteTransaction } from '../record/with-write-transaction';
 import { writeRecordsInTransaction } from '../record/write-records-in-transaction';
-import type { KeyStoreTables, Log, LogTables } from '../types';
+import type { LogTables } from '../types';
 import type { ErasureEffects } from './erasure-effects';
 import { erasureFinishedCodec } from './erasure-finished-codec';
 import type { OpenErasure } from './read-open-erasures';
@@ -37,7 +37,9 @@ export function writeErasureFinished(
       started.capture,
     );
 
-    await removeKeyIDs(context.log, late);
+    if (late.length > 0) {
+      await removeKeyIDs(context.log, late);
+    }
 
     await writeRecordsInTransaction(tx, context.log, [
       {
@@ -62,23 +64,4 @@ export function writeErasureFinished(
 
     await context.effects.writeBackupFloor(tx);
   });
-}
-
-const chunkSize = 500;
-
-async function removeKeyIDs(log: Pick<Log, 'writer'>, keyIDs: readonly string[]): Promise<void> {
-  if (keyIDs.length === 0) {
-    return;
-  }
-
-  const keys = log.writer.keys.$extendTables<KeyStoreTables>();
-
-  for (let start = 0; start < keyIDs.length; start += chunkSize) {
-    await keys
-      .deleteFrom('record_keys')
-      .where('key_id', 'in', keyIDs.slice(start, start + chunkSize))
-      .execute();
-  }
-
-  await writeKeyStoreCheckpoint(log, null);
 }
