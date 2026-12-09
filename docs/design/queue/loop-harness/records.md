@@ -334,7 +334,7 @@ Forgetting and expiry:
 - The sweep removes an ended task's keys before its sandbox, because it finds ended tasks through
   their sandboxes. A restart can remove that sandbox first, so the server also runs the removal for
   every ended task at start, before its restart sweep removes sandboxes. A thread whose keys are
-  gone costs one read.
+  gone costs a read of the thread and one of the key store, and no write.
 - The cleanup writes `model.session_invalidated` before it removes a key, and the next step opens a
   new transcript. A live transcript therefore never holds a record without its key.
 - A thread's first step after the expiry age opens a new transcript, so no request sends the copy of

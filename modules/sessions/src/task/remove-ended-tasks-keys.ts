@@ -4,7 +4,7 @@ import { removeEndedTaskKeys } from './remove-ended-task-keys';
 
 // Removes the transcript keys of every ended task. The sweep of ended tasks finds a task through its
 // sandbox, so a restart that removes the sandbox first would leave the keys. The server runs this
-// at start, before the restart sweep. A task whose keys are gone costs one read of its thread.
+// at start, before the restart sweep. A task whose keys are gone costs reads and no write.
 export async function removeEndedTasksKeys(
   context: Pick<TasksContext, 'log' | 'definitions'>,
 ): Promise<void> {
