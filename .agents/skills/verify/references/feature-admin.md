@@ -12,10 +12,11 @@ its state.
   state.
 - model-keys: the region "Model keys" lists each model profile that names a stored key, or says
   there is none.
-- connections: the region "Connections" lists each connected account with its state and the button
-  "Turn off <account>", or says there is none.
-- correct-in-place: the region "Pages that correct state in place" links "Spending", "Proposals" and
-  "Mandates".
+- connections: when the Google feature is on, the region "Connections" lists each connected account
+  with its state and the button "Turn off <account>", or "Turn on <account>" for one that is off, or
+  says there is none.
+- correct-in-place: the region "Pages that correct state in place" links "Proposals" and "Mandates",
+  and "Spending" too when the spend feature is on.
 - passkey: with no passkey set up, a control shows an alert that asks for the first passkey, and the
   state stays.
 
@@ -46,5 +47,7 @@ bun verify db query "select binding, status, turned_off_at is null as is_on from
 
 - A change needs a passkey tap, which `bun verify` can't give. Say in `--not-reached` of `done`
   which changes you couldn't drive.
-- The local test build has no model gateway and no backup, so the health rows show their idle
-  states.
+- The local test build has no backup, and no model gateway unless the run started with
+  `NIXIE_VERIFY_SPEND=1`, so those health rows show their idle states.
+- On `local`, the "Spending" link shows only on a run started with `NIXIE_VERIFY_SPEND=1`, and the
+  "Connections" region is gone on a run started with `NIXIE_VERIFY_NO_GOOGLE=1`.
