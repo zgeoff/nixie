@@ -132,6 +132,7 @@ export async function startTestSessionHost(
     definitions: context.definitions,
     queue: {
       enqueue: () => Promise.reject(new Error('the host serves no tool, so nothing is queued')),
+      readRepeat: () => Promise.resolve(null),
       readOpenRepeat: () => Promise.resolve(null),
       readOpenAsk: () => Promise.resolve(null),
       waitForOutcome: () => Promise.resolve(null),

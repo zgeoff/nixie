@@ -338,3 +338,53 @@ test('it hides an open action from the first repeat reads that the option names,
   expect(first).toBeNull();
   expect(second).toStrictEqual({ actionID, runsInStep: false });
 });
+
+test('it reads an action with no outcome yet as the pending repeat of an equal call', async () => {
+  const stub = buildStubActionQueue();
+
+  const actionID = await stub.enqueueAction({
+    call: { callID: 'call-1', tool: 'test.send', input: { to: 'a' }, toolUseID: null },
+    run: {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['test.send'],
+      model: { model: 'm', profile: 'p' },
+    },
+    decision: { outcome: 'allow', stage: 3, rule: null },
+    callSequence: 1,
+    actionHash: 'hash-1',
+    deadlineAt: null,
+    effects: ['send'],
+  });
+
+  const earlier = await stub.queue.readRepeat({ taskID: 'task-1', actionHash: 'hash-1' });
+
+  expect(earlier).toStrictEqual({ actionID, status: 'pending' });
+});
+
+test('it reads no repeat for an action whose outcome was written', async () => {
+  const stub = buildStubActionQueue();
+
+  const actionID = await stub.enqueueAction({
+    call: { callID: 'call-1', tool: 'test.send', input: { to: 'a' }, toolUseID: null },
+    run: {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['test.send'],
+      model: { model: 'm', profile: 'p' },
+    },
+    decision: { outcome: 'allow', stage: 3, rule: null },
+    callSequence: 1,
+    actionHash: 'hash-1',
+    deadlineAt: null,
+    effects: ['send'],
+  });
+
+  stub.writeOutcome(actionID, { outcome: 'done', result: { sent: true } });
+
+  const earlier = await stub.queue.readRepeat({ taskID: 'task-1', actionHash: 'hash-1' });
+
+  expect(earlier).toBeNull();
+});

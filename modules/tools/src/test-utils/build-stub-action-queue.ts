@@ -2,6 +2,7 @@ import invariant from 'tiny-invariant';
 import type {
   ActionOutcome,
   ActionQueue,
+  EarlierAction,
   OpenAsk,
   OpenRepeat,
   QueuedAction,
@@ -94,6 +95,21 @@ export function buildStubActionQueue(options: StubActionQueueOptions = {}): Stub
       actions.push({ actionID, action });
 
       return Promise.resolve({ status: 'queued', actionID });
+    },
+
+    // The stub keeps no step keys, so only an action with no outcome yet counts, as pending.
+    readRepeat: (lookup) => {
+      const earlier = actions.findLast(
+        (entry) =>
+          entry.action.run.thread === lookup.taskID &&
+          entry.action.actionHash === lookup.actionHash &&
+          !outcomes.hasOutcome(entry.actionID),
+      );
+
+      const repeat: EarlierAction | null =
+        earlier === undefined ? null : { actionID: earlier.actionID, status: 'pending' };
+
+      return Promise.resolve(repeat);
     },
     readOpenRepeat: (query) => {
       if (reads.missed < (options.missedRepeatReads ?? 0)) {

@@ -65,6 +65,7 @@ export async function seedCodeRunFiles(
       definitions: () => ({ snapshotHash: 'sha256:test' }),
       queue: {
         enqueue: () => Promise.reject(new Error('code.run runs direct')),
+        readRepeat: () => Promise.resolve(null),
         readOpenRepeat: () => Promise.resolve(null),
         readOpenAsk: () => Promise.resolve(null),
         waitForOutcome: () => Promise.resolve(null),

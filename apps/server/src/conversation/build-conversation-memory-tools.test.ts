@@ -81,6 +81,7 @@ async function setupTest(config: SetupConfig = {}) {
           definitions: () => ({ snapshotHash: 'sha256:test' }),
           queue: {
             enqueue: () => Promise.reject(new Error('every memory tool runs direct')),
+            readRepeat: () => Promise.resolve(null),
             readOpenRepeat: () => Promise.resolve(null),
             readOpenAsk: () => Promise.resolve(null),
             waitForOutcome: () => Promise.resolve(null),

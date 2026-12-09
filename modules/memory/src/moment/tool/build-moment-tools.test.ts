@@ -53,6 +53,7 @@ async function setupTest() {
 
       queue: {
         enqueue: () => Promise.reject(new Error('no moment tool runs queued')),
+        readRepeat: () => Promise.resolve(null),
         readOpenRepeat: () => Promise.resolve(null),
         readOpenAsk: () => Promise.resolve(null),
         waitForOutcome: () => Promise.resolve(null),

@@ -355,3 +355,56 @@ test('it queues nothing for the rerun of a step whose action holds the hash from
   expect(rerun).toStrictEqual({ actionID: first.actionID, status: 'pending', isRepeat: true });
   expect(actions).toHaveLength(1);
 });
+
+test('it returns the action that an earlier step of the turn settled, when the call names the steps of its turn', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  const first = await queueTestAction(ctx.context, {
+    step,
+    tool: 'test.send',
+    actionHash: 'sha256:send-1',
+    arguments: { to: 'team', body: 'the weekly summary' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  await ctx.db.updateTable('actions').set({ status: 'done' }).execute();
+
+  const repeat = await queueTestAction(ctx.context, {
+    step: { ...step, stepKey: `${step.lease.workID}:3` },
+    tool: 'test.send',
+    actionHash: 'sha256:send-1',
+    arguments: { to: 'team', body: 'the weekly summary' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+    turnStepKeys: [step.stepKey, `${step.lease.workID}:2`, `${step.lease.workID}:3`],
+  });
+
+  expect(repeat).toStrictEqual({ actionID: first.actionID, status: 'done', isRepeat: true });
+});
+
+test('it queues a new action when the settled one came from a step outside the turn', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  const first = await queueTestAction(ctx.context, {
+    step,
+    tool: 'test.send',
+    actionHash: 'sha256:send-1',
+    arguments: { to: 'team', body: 'the weekly summary' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  await ctx.db.updateTable('actions').set({ status: 'done' }).execute();
+
+  const next = await queueTestAction(ctx.context, {
+    step: { ...step, stepKey: `${step.lease.workID}:3` },
+    tool: 'test.send',
+    actionHash: 'sha256:send-1',
+    arguments: { to: 'team', body: 'the weekly summary' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+    turnStepKeys: [`${step.lease.workID}:2`, `${step.lease.workID}:3`],
+  });
+
+  expect(next.isRepeat).toBeFalse();
+  expect(next.actionID).not.toBe(first.actionID);
+});
