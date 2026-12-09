@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildMockLogRecord } from '../test-utils/build-mock-log-record';
 import { buildActivity } from './build-activity';
 
-test('it gives a worker run one line in the step of its call, and leaves its tool calls out of the step', () => {
+test("it keeps an earlier release's worker run on the step of its call as its records, with the worker's own calls among the step's calls", () => {
   const started = buildMockLogRecord({
     kind: 'task.step_started',
     sequence: 1,
@@ -77,88 +77,22 @@ test('it gives a worker run one line in the step of its call, and leaves its too
   const step = items.find((item) => item.kind === 'step');
 
   expect({
-    calls: step?.calls.map((candidate) => candidate.callID),
-    workers: step?.workers?.map((worker) => [
-      worker.workerRunID,
-      worker.shortID,
-      worker.call.callID,
-      worker.calls.map((source) => source.callID),
-      worker.turns.map((candidate) => candidate.text),
-    ]),
+    calls: step?.calls.map((candidate) => [candidate.callID, candidate.tool]),
+    records: step?.records.map((record) => record.kind),
   }).toStrictEqual({
-    calls: ['call-1'],
-    workers: [['w1', 'w7k2m9qa4x', 'call-1', ['call-2'], ['The peas came.']]],
+    calls: [
+      ['call-1', 'worker.run'],
+      ['call-2', 'web.fetch'],
+    ],
+    records: [
+      'task.step_started',
+      'tool_called',
+      'worker.run_started',
+      'tool_called',
+      'tool_result',
+      'worker.turn_ended',
+    ],
   });
-});
-
-test('it gives each worker run of a step its own line', () => {
-  const records = ['call-1', 'call-2'].flatMap((callID, index) => [
-    buildMockLogRecord({
-      kind: 'tool_called',
-      sequence: 10 + index * 3,
-      toolCall: { callID, input: { question: 'Q' }, tool: 'worker.run' },
-    }),
-    buildMockLogRecord({
-      kind: 'worker.run_started',
-      sequence: 11 + index * 3,
-      worker: {
-        phase: 'started',
-        workerRunID: `w${index}`,
-        shortID: `short${index}`,
-        callID,
-        model: 'test-model',
-        tools: [],
-        limits: { minutes: 5, turns: 8, tokens: 100_000, dollars: 0.5 },
-        isTaskLimit: false,
-      },
-    }),
-    buildMockLogRecord({
-      kind: 'worker.run_ended',
-      sequence: 12 + index * 3,
-      worker: {
-        phase: 'ended',
-        workerRunID: `w${index}`,
-        callID,
-        outcome: 'answered',
-        used: { minutes: 1, turns: 1, tokens: 10, dollars: 0.01 },
-      },
-    }),
-  ]);
-
-  const step = buildActivity([
-    buildMockLogRecord({ kind: 'task.step_started', sequence: 1 }),
-    ...records,
-  ]).find((item) => item.kind === 'step');
-
-  expect(step?.workers?.map((worker) => worker.end?.outcome)).toStrictEqual([
-    'answered',
-    'answered',
-  ]);
-});
-
-test('it keeps a worker record on the step by its kind when its worker.run call is not on the page', () => {
-  const step = buildActivity([
-    buildMockLogRecord({ kind: 'task.step_started', sequence: 1 }),
-    buildMockLogRecord({
-      kind: 'worker.turn_ended',
-      sequence: 2,
-      worker: {
-        phase: 'turn',
-        workerRunID: 'w1',
-        callID: 'call-gone',
-        turn: 1,
-        tokens: 5,
-        dollars: 0,
-      },
-    }),
-  ]).find((item) => item.kind === 'step');
-
-  expect(step?.workers).toBeUndefined();
-
-  expect(step?.records.map((record) => record.kind)).toStrictEqual([
-    'task.step_started',
-    'worker.turn_ended',
-  ]);
 });
 
 test('it marks a call whose input the server cut, with the record that holds it', () => {
