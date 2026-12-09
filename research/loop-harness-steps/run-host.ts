@@ -11,6 +11,7 @@ import { systemPromptText, toolDeclarations } from './tool-declarations.ts';
 import type {
   AnswerMessage,
   FrameInput,
+  ImageMarker,
   InputBlock,
   InputMessage,
   JSONObject,
@@ -44,8 +45,6 @@ export interface HostOptions {
   // which earlier actions the queue's duplicate check matches: the turn's steps, or the step alone
   readonly repeatScope?: 'turn' | 'step';
   readonly imageLimit?: { count: number; bytes: number };
-  // the guest holds the model's key itself, for a live row that has no broker
-  readonly guestHoldsKey?: boolean;
 }
 
 class StepError extends Error {
@@ -343,7 +342,9 @@ function collectTurnStepKeys(records: readonly LogRecord[], stepKey: string): st
 
 interface ImageCut {
   readonly from: number;
-  readonly markers: string[];
+  readonly markers: ImageMarker[];
+  // the images of the newest record alone pass a limit, so no cut makes the request fit
+  readonly isOver: boolean;
 }
 
 // Picks where images stop when the input's images pass a limit: the oldest record from which the
@@ -385,15 +386,24 @@ function pickImageCut(transcript: readonly LogRecord[], input: ModelInput, limit
   }
 
   const earlier = transcript.findLast((record) => record.payload.source === 'images');
-  const kept = (earlier?.erasable.markers as string[] | undefined) ?? [];
-  const left = holders.filter((holder) => holder.seq < from).reduce((sum, holder) => sum + holder.blocks.length, 0);
-  const markers = [...kept];
+  const kept = (earlier?.erasable.markers as ImageMarker[] | undefined) ?? [];
+  // A marker that the model has read keeps its text. A newly left-out image takes the next number.
+  const markers = holders
+    .filter((holder) => holder.seq < from)
+    .flatMap((holder) => holder.blocks.map((_block, image) => ({ record: holder.seq, image })))
+    .map(
+      ({ record, image }, index): ImageMarker =>
+        kept.find((entry) => entry.record === record && entry.image === image) ?? {
+          record,
+          image,
+          text: `<dropped-image id="${randomUUID().slice(0, 8)}" n="${index + 1}"/>`,
+        },
+    );
+  const newest = holders.filter((holder) => holder.seq >= from);
+  const newestBytes = newest.flatMap((holder) => holder.blocks).reduce((sum, block) => sum + (sizes.get(block.sha256) ?? 0), 0);
+  const newestCount = newest.reduce((sum, holder) => sum + holder.blocks.length, 0);
 
-  for (let ordinal = kept.length + 1; ordinal <= left; ordinal += 1) {
-    markers.push(`<dropped-image id="${randomUUID().slice(0, 8)}" n="${ordinal}"/>`);
-  }
-
-  return { from, markers };
+  return { from, markers, isOver: newestCount > limit.count || newestBytes > limit.bytes };
 }
 
 function toFrameInput(transcript: readonly LogRecord[], input: ModelInput): FrameInput {
@@ -448,15 +458,11 @@ async function sendRequest(frame: LoopHostFrame & { type: 'request' }, beforeSen
   const guestOptions: GuestOptions = {
     socketPath,
     ...(options.payloadFile === undefined ? {} : { payloadFile: options.payloadFile }),
-    killAfterStream: willKillAfterStream,
+    ...(willKillAfterStream ? { killAfterStreamFile: options.clientFile } : {}),
   };
-  const { MODEL_API_KEY: modelKey, HOST_OPTIONS: _hostOptions, ...environment } = process.env;
+  const { HOST_OPTIONS: _hostOptions, ...environment } = process.env;
   guest = Bun.spawn(['bun', join(import.meta.dir, 'run-guest.ts')], {
-    env: {
-      ...environment,
-      GUEST_OPTIONS: JSON.stringify(guestOptions),
-      ...(options.guestHoldsKey === true && modelKey !== undefined ? { MODEL_API_KEY: modelKey } : {}),
-    },
+    env: { ...environment, GUEST_OPTIONS: JSON.stringify(guestOptions) },
     stdout: 'inherit',
     stderr: 'inherit',
   });
@@ -464,7 +470,6 @@ async function sendRequest(frame: LoopHostFrame & { type: 'request' }, beforeSen
 
   if (willKillAfterStream) {
     killsLeft -= 1;
-    tellClient({ type: 'kill', point: 'K4', target: 'G' });
   }
 
   const socket = await connected.promise;
@@ -586,6 +591,12 @@ async function runStep(stepKey: string): Promise<void> {
   if (built.status === 'ready' && options.imageLimit !== undefined) {
     const cut = pickImageCut(transcript, built.input, options.imageLimit);
 
+    // The design ends such a request as an overflow, which compacts once. The spike builds no
+    // compaction, so the turn waits for the user here, with no request sent.
+    if (cut?.isOver === true) {
+      throw new StepError('overflow', true);
+    }
+
     if (cut !== null) {
       await log.write((tx) =>
         tx.append({
@@ -623,7 +634,7 @@ async function runStep(stepKey: string): Promise<void> {
   const started = await log.write((tx) =>
     tx.append({
       kind: 'model.request_started',
-      payload: { purpose: 'turn', stepKey, inputHash: sha256(bytes), inputBytes: bytes.length },
+      payload: { purpose: 'turn', stepKey, inputHash: sha256(bytes), inputBytes: Buffer.byteLength(bytes) },
     }),
   );
   const reply = await sendRequest(
@@ -636,7 +647,7 @@ async function runStep(stepKey: string): Promise<void> {
   if (reply === null || reply.type === 'failed') {
     const error = reply === null ? 'guest' : reply.error;
     const usage = reply?.usage ?? {
-      input: estimateInput(records, bytes.length),
+      input: estimateInput(records, Buffer.byteLength(bytes)),
       output: 0,
       cacheRead: 0,
       cacheWrite: 0,

@@ -77,6 +77,14 @@ export interface LogRecord {
   readonly atMs: number;
 }
 
+// The marker of one image that an `images` record leaves out: the record that holds the image, the
+// image's place among that record's images, and the text the model reads in its place.
+export interface ImageMarker {
+  record: number;
+  image: number;
+  text: string;
+}
+
 export interface StepCall {
   callKey: string;
   intent: number | null;

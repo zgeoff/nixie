@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,22 +57,34 @@ const variants: Record<string, Variant> = {
 const effects = startScriptedModel();
 const seen: { status: number; path: string; sentStandIn: boolean; hadAPIKeyHeader: boolean; error?: string }[] = [];
 
-// Stands in for the credential broker: it sets the plan token in the bearer header, whatever the
-// guest sent there, and passes everything else through.
+// Stands in for the credential broker: it puts the plan token in the bearer header of a request
+// that carries the stand-in, on a path only this process and its guests know. It refuses every
+// other request, so no other local program can spend the plan through it.
+const brokerPath = `/${randomUUID()}`;
+// `LIVE_UPSTREAM=scripted` sends the rows to the scripted model, which checks the stand-in broker
+// with no live request.
+const upstreamOrigin = process.env.LIVE_UPSTREAM === 'scripted' ? effects.url : 'https://api.anthropic.com';
+
 async function forwardRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const headers = new Headers(request.headers);
+  const path = url.pathname.slice(brokerPath.length);
   const entry = {
     status: 0,
-    path: url.pathname,
+    path,
     sentStandIn: headers.get('authorization') === 'Bearer sk-ant-oat-broker-placeholder',
     hadAPIKeyHeader: headers.has('x-api-key'),
   };
+
+  if (!url.pathname.startsWith(`${brokerPath}/`) || !entry.sentStandIn) {
+    return new Response('refused', { status: 403 });
+  }
+
   headers.set('authorization', `Bearer ${token}`);
   headers.delete('host');
   headers.delete('content-length');
   headers.delete('accept-encoding');
-  const upstream = await fetch(`https://api.anthropic.com${url.pathname}${url.search}`, {
+  const upstream = await fetch(`${upstreamOrigin}${path}${url.search}`, {
     method: request.method,
     headers,
     body: await request.arrayBuffer(),
@@ -90,6 +103,12 @@ async function forwardRequest(request: Request): Promise<Response> {
   seen.push({ ...entry, status: upstream.status });
 
   return new Response(upstream.body, { status: upstream.status, headers: answerHeaders });
+}
+
+function countKills(clientFile: string): number {
+  return readFileSync(clientFile, 'utf8')
+    .split('\n')
+    .filter((line) => line.includes('"type":"kill"')).length;
 }
 
 const broker = Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: forwardRequest });
@@ -134,7 +153,7 @@ for (const name of process.argv.slice(2)) {
         harness: 'loop',
         api: 'anthropic-messages',
         model: 'claude-haiku-5-5',
-        baseURL: broker.url.origin,
+        baseURL: `${broker.url.origin}${brokerPath}`,
         effort: variant.effort ?? 'low',
         cacheLifetime: 'short',
         credential: { kind: 'claude_plan' },
@@ -155,13 +174,29 @@ for (const name of process.argv.slice(2)) {
       stdout: 'pipe',
       stderr: 'inherit',
     });
-    const timer = setTimeout(() => host.kill('SIGKILL'), 240_000);
+    const killsBefore = countKills(clientFile);
+    let isTimedOut = false;
+    const timer = setTimeout(() => {
+      isTimedOut = true;
+      host.kill('SIGKILL');
+    }, 240_000);
     const output = await new Response(host.stdout).text();
     await host.exited;
     clearTimeout(timer);
     hasKilled = hasKilled || variant.kill !== undefined;
 
+    if (isTimedOut) {
+      outcome = 'failed: the watchdog stopped a host that ran 240 s';
+      break;
+    }
+
     if (host.signalCode === 'SIGKILL') {
+      // only a kill that the row asked for, and that the host logged, starts the host again
+      if (countKills(clientFile) === killsBefore) {
+        outcome = 'failed: the host died with no kill of this row';
+        break;
+      }
+
       continue;
     }
 

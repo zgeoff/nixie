@@ -16,6 +16,15 @@ code, and `[guess]` for the rest. The spike's rows ran on 2026-12-09 against `@e
   transcript kinds, `tool_called` and `tool_result` with a call key, and stand-ins for an inbox
   record, the step commit, the step error and the restart sweep's interruption record. `[measured]`
 - Every write of a step is one transaction that first checks a lease generation. `[measured]`
+- The spike stands in for 5 parts of the design with less than the design asks for. `[measured]`
+  - `settleOpenCall` looks a call up in the action queue only. It never finds an open proposal, and
+    stores "outcome unknown" where the design would return the proposal.
+  - The lease check compares the generation alone, and not the started step key or the lease's
+    expiry.
+  - A request that the model API refuses for its credential is a step error like any other. The
+    design holds such a turn for you.
+  - `model.turn_ended` holds the outcome and the read cursor, and no sum of the turn's usage.
+  - The transcript records hold no model ID and no profile ID.
 - `lookup_a` and `lookup_c` are direct tools. `lookup_b` and `write_note` are queued: their call
   stores an action hash and queues an action in a table that stands in for the action queue. An
   action that was running when its holder died becomes `unknown` and never runs again. `[measured]`
@@ -29,11 +38,23 @@ driver or the host waited for that state and used no timer. K2 kills when the sc
 streamed 3 pieces of text and stalled. K6 kills when all 3 intents are stored and all 3 side effects
 are running. K7 kills when all 3 side effects have returned and no result is stored. K8 kills when
 the result of `lookup_a` is stored and the other 2 side effects are running. K9 kills after every
-result is stored and before the step commit, and K9b kills after the step commit.
+result is stored and before the step commit, and K9b kills after the step commit. K4-G kills the
+guest only after a stream that ended with a whole answer, and the guest writes the kill to the row's
+events as it happens.
 
-In every row the request kind was `full`, and each request's prompt started with the one before it,
-once the provider package's empty last message is left out. The client saw no partial text in any
-row, because the design sends a reply when its message is stored.
+The driver stops a host that runs 30 s. A row whose host the driver stopped, or whose host died with
+no kill of the row in its events, ends as `failed` and never counts as a kill. No row here ended
+that way.
+
+"Requests repeated" counts each send of a body that an earlier request had already sent. "Repeated
+tokens" counts the tokens of each request whose answer never reached the log, so a K11 row counts 2
+repeated requests and the tokens of all 3.
+
+In every row the request kind was `full`. Each request's prompt started with the one before it once
+2 things are left out: the provider package's empty last message, and its `cache_control` marks. The
+package puts a mark on the newest block of each request and takes it off the block that held it in
+the request before, so the bytes of that one block differ between 2 requests. The client saw no
+partial text in any row, because the design sends a reply when its message is stored.
 
 | Point | Killed   | Tool runs (a/b/c/note) | Requests sent | Requests repeated | Repeated tokens in/out | Client saw | Usage recorded and paid          | Outcome                                                                                                                                 |
 | ----- | -------- | ---------------------- | ------------- | ----------------- | ---------------------- | ---------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,8 +80,8 @@ row, because the design sends a reply when its message is stored.
 | K9b-H | host     | 1/1/1/1                | 3             | 0                 | 0/0                    | 3 messages | 1876/62 and 1876/62              | resumed, nothing repeated                                                                                                               |
 | K10-G |          |                        |               |                   |                        |            |                                  | no such point: no guest runs during a retry delay                                                                                       |
 | K10-H | host     | 1/1/1/1                | 4             | 1                 | 0/0                    | 3 messages | 1876/62 and 1876/62              | resumed; the refused request went out again after the delay                                                                             |
-| K11-G | guest x3 | 0/0/0/0                | 3             | 3                 | 1398/15                | 0 messages | 894/0 and 1398/15, 3 estimated   | failed: the third step error                                                                                                            |
-| K11-H | host x3  | 0/0/0/0                | 3             | 3                 | 1398/15                | 0 messages | 894/0 and 1398/15, 3 estimated   | held for you: 3 requests in a row with no answer                                                                                        |
+| K11-G | guest x3 | 0/0/0/0                | 3             | 2                 | 1398/15                | 0 messages | 894/0 and 1398/15, 3 estimated   | failed: the third step error                                                                                                            |
+| K11-H | host x3  | 0/0/0/0                | 3             | 2                 | 1398/15                | 0 messages | 894/0 and 1398/15, 3 estimated   | held for you: 3 requests in a row with no answer                                                                                        |
 
 What the log held in each row is in the row's file in `runs/`. A row with one kill of the host holds
 one `task.step_interrupted` record, except K9b-H and K10-H, where no step was running. A row that
@@ -104,16 +125,20 @@ the request the first had sent. `[measured]`
 
 On the live model, the guest hashes the body it hands to `fetch`. In the `kill-K4-G` row, the first
 guest died after its stream ended, and the second guest's body hashed the same: `8348f6de74be` both
-times. The second request read 8,046 tokens from the cache that the first had written. Each request
-carried the transcript's cache key as the package's session ID. `[measured]`
+times. The second request read 8,046 tokens from the cache and wrote none. Each request carried the
+transcript's cache key as the package's session ID. `[measured]` The first request most likely wrote
+that cache entry: the log holds only an estimate for a request whose answer was lost, so no count
+shows who wrote it. `[guess]`
 
 ## Live rows on a Claude plan login
 
 Every live row ran `claude-haiku-5-5` through a local stand-in for the credential broker. The
-stand-in is a proxy in the driver's process. It replaces the bearer header with the plan token and
-passes the rest through. The guest held `sk-ant-oat-broker-placeholder`, sent it in the bearer
-header on every request, and sent no `x-api-key` header. The rows used 19 live requests, 3 of them
-refused. `[measured]`
+stand-in is a proxy in the driver's process, on a path that the driver makes at random for each
+start. It puts the plan token in the bearer header of a request that carries the stand-in, and
+refuses every other request. The guest held `sk-ant-oat-broker-placeholder`, sent it in the bearer
+header on every request, and sent no `x-api-key` header. The saved rows hold 18 live requests, 3 of
+them refused. One more request, the spike's 19th, went out in a try whose row was not saved.
+`[measured]`
 
 | Row                           | Requests | Tool runs (a/b/c/note) | Cache read per answered request | Cache write per answered request | Outcome                                   |
 | ----------------------------- | -------- | ---------------------- | ------------------------------- | -------------------------------- | ----------------------------------------- |
@@ -122,10 +147,10 @@ refused. `[measured]`
 | `kill-K4-G`                   | 4        | 1/1/1/1                | 8,046, 8,046, 8,338             | 0, 292, 95                       | done; the first request's answer was lost |
 | `images`                      | 4        | none                   | 671, 8,006, 7,910, 8,112        | 7,335, 36, 202, 29               | done                                      |
 | `too-many-images`, 101 images | 1        | none                   | 671                             | 8,026                            | done                                      |
-| the same with 256 images      | 1        | none                   | 671                             | 9,111                            | done                                      |
 | the same with 601 images      | 3        | none                   |                                 |                                  | failed: HTTP 400 on each of 3 tries       |
 
-- The prompt cache holds with a new guest process for each step. `[measured]`
+- The prompt cache holds with a new guest process for each step, with both processes on one machine
+  and no sandbox. `[measured]`
 - A signed reasoning block went back in the next request, from a record and through a new process,
   and the model API accepted it in each of the 9 requests that carried one. No answer held a signed
   text block. `[measured]`
@@ -178,15 +203,22 @@ The live row `images` ran 4 turns on a profile limit of 2 images. `[measured]`
 | 3    | 1 more swatch           | 1           | 2            | 7,910      | named a deep raspberry pink          |
 | 4    | "How many can you see?" | 1           | 2            | 8,112      | "I can still see all three swatches" |
 
-- The request that follows a batch reads the system prompt and the tools from the cache, and writes
-  everything after them again. Here that was 202 tokens. In a long transcript it is every message
-  after the first marker. `[measured]`
+- The request that held the markers read 7,910 tokens from the cache and wrote 202. `[measured]` The
+  counts do not say which part of the prompt was read. The system prompt and the tools come before
+  the first marker, so they are most likely what was read, and in a long transcript every message
+  after the first marker would be written again. `[guess]`
 - The model said it could still see 2 images that the request no longer held. The marker
   `<dropped-image id="…" n="1"/>` did not tell it that the picture is gone. `[measured]`
 
 ### Too many images
 
-- `claude-haiku-5-5` took 101 images and 256 images in one request. `[measured]`
+- `claude-haiku-5-5` took 101 images in one request. `[measured]`
+- A first try at 601 images sent 256, because the spike keyed a record's attachments by digest and
+  the generated images held only 256 distinct ones. The model API answered it, and the row was not
+  saved, so 256 images is no result of this spike. `[guess]`
+- The scripted row `IMG-OVER` put 3 images in one message on a profile limit of 2. The step sent no
+  request, and the turn waited for you with the reason `overflow`. The design ends such a request as
+  an overflow, which compacts once. The spike builds no compaction. `[measured]`
 - With 601 images the model API answered HTTP 400 with `invalid_request_error` and the message "too
   many images and documents: 601 + 0 > 600". `[measured]`
 - The provider package reported that as a plain API error. Its overflow check did not match it.
@@ -196,86 +228,109 @@ The live row `images` ran 4 turns on a profile limit of 2 images. `[measured]`
 
 ## The questions of the issue
 
+Each answer opens with its mark: measured in this spike, read in code, or not measured.
+
 1. **Does the guest behave the same inside a real sandbox, at K2, K6 and K9?** Not measured. No row
    ran in a sandbox, because the spike's host imports nixie's writer by path and needs the whole
-   checkout. On this shape the guest holds nothing at K6 and K9, so a sandbox can change only K2 and
-   K4: how the host learns that the sandbox's channel closed.
+   checkout.
 2. **What does the provider package send when the guest holds a stand-in and a broker adds the real
-   credential?** Measured for a Claude plan login, with a local stand-in for the broker. The package
-   reads the prefix `sk-ant-oat` as the mark of a plan token, and sends the plan's request shape
-   with the stand-in in the bearer header. No row used nixie's own broker.
+   credential?** Measured for a Claude plan login, with a local stand-in for the broker and not
+   nixie's own. The package sends the plan's request shape with the stand-in in the bearer header.
+   That it picks the shape from the prefix `sk-ant-oat` is read in code.
 3. **Is a stored assistant message with a signed text block accepted after a JSON round trip?** Not
    measured: no Claude answer held a signed text block. A signed reasoning block was accepted in 9
-   requests.
+   requests, which is measured.
 4. **What does the cache read after an erasure and after a compaction?** Not measured. The spike
-   opens one transcript for each log and builds no forget and no compaction. The `images` row shows
-   what a change in the middle of a transcript costs: the cache read falls to the system prompt and
-   the tools.
-5. **Does the model gateway's count include a cut request's tokens?** Yes `[code]`. The gateway
-   charges a stream that broke or was cancelled by an estimate, and marks its count as lost when the
-   reply gives no bound (`apps/model-gateway/src/proxy/pick-reply-charge.ts`). No row ran the
-   gateway.
+   opens one transcript for each log and builds no forget and no compaction. The live `images` row
+   measured one change in the middle of a transcript: the cache read fell from 8,006 to 7,910
+   tokens.
+5. **Does the model gateway's count include a cut request's tokens?** Read in code, and not
+   measured: no row ran the gateway. `pickReplyCharge` in
+   `apps/model-gateway/src/proxy/pick-reply-charge.ts` has 3 answers for a reply that is not whole.
+   It charges nothing when the gateway marks the reply as not spent. It charges an estimate when the
+   reply has one with a bound. It marks the count as lost when the reply has no estimate, or an
+   estimate with no bound.
 6. **Do the kill points hold on one step for each request, with a new guest process for each step?**
-   Yes, as the kill-point table shows.
-7. **Does the prompt cache hold with a new guest process for each step?** Yes on `claude-haiku-5-5`,
-   with the 2 processes on one machine and no sandbox.
-8. **Does a whole turn with tools work on a Claude plan token behind the broker?** Yes behind the
-   local stand-in: 3 requests, 4 tool calls, one answer.
+   Measured on a scripted model, with both processes on one machine: yes, as the kill-point table
+   shows.
+7. **Does the prompt cache hold with a new guest process for each step, in a real sandbox?**
+   Measured with a new guest process for each step, on `claude-haiku-5-5`: yes. Not measured in a
+   sandbox.
+8. **Does a whole turn with tools work on a Claude plan token behind the broker?** Measured behind
+   the local stand-in, and not behind nixie's broker: yes, with 3 requests, 4 tool calls and one
+   answer.
 9. **Does one action exist when a queued tool is killed between its intent and its result, and the
-   model then makes an equal call?** Yes with the design's duplicate check, in 3 rows. No with
-   today's check, in 1 row.
+   model then makes an equal call?** Measured against the spike's stand-in for the action queue: yes
+   with the design's duplicate check, in 3 rows, and no with a check over one step, in 1 row.
 10. **Are the request bodies equal when 2 guest processes send one input, with the cache key set?**
-    Yes, on the scripted model and on the live model.
+    Measured: yes, by the hash of the raw bytes, in 7 rows on the scripted model and 1 row on the
+    live model.
 11. **Does a request with images work through the guest, and what does the cache read after a batch
-    of old images becomes markers?** Yes. The cache read fell from 8,006 to 7,910 tokens on the
-    request that held the markers, and rose to 8,112 on the next.
+    of old images becomes markers?** Measured: the model named each image's colour, and the cache
+    read was 8,006 tokens before the markers, 7,910 on the request that held them, and 8,112 on the
+    next.
 12. **What does each provider answer to too many images, and does the provider package report it as
-    an overflow?** The Claude API refuses 601 images with HTTP 400, and the package does not report
-    an overflow. Too many image bytes, and every ChatGPT plan row, are not measured.
+    an overflow?** Measured for the Claude API: it refuses 601 images with HTTP 400, and the package
+    does not report an overflow. Not measured: too many image bytes, and any ChatGPT plan row.
 
 ## Where the design could not be built as written
 
 Each item is a place where the spike had to guess, or where a rule of the design gave a result the
-design does not name.
+design does not name. Each ends with its evidence.
 
 - **The 2 stop rules meet.** The design says a task fails at the fourth interruption of one step,
-  and that 3 unanswered requests hold the turn. K11 shows that 3 guest deaths fail the task first,
-  and that 3 host kills hold the turn at the third. The design also does not say whether the
-  `requests_unanswered` step error counts toward the limit of 3 step errors.
+  and that 3 unanswered requests hold the turn. 3 guest deaths fail the task first, and 3 host kills
+  hold the turn at the third. The design also does not say whether the `requests_unanswered` step
+  error counts toward the limit of step errors. Evidence: K11-G ended `failed step_errors:guest` and
+  K11-H ended `held requests_unanswered`, each after 3 requests.
+- **The step-error limit is 3.** The design's "fourth interruption" needs a limit of 4. Evidence:
+  `DEFAULT_MAX_STEP_ERRORS` in `modules/tasks/src/step/default-max-step-errors.ts` is 3. `[code]`
 - **A request that never left is counted.** A kill between `model.request_started` and the frame
   leaves an open request, and the next step charges it an estimate. The design counts every started
-  request on purpose, and the estimate here is for tokens nobody paid.
+  request on purpose, and the estimate here is for tokens nobody paid. Evidence: K1-G and K1-H
+  recorded 2174 input tokens where the scripted model counted 1876.
 - **The estimate has no good source for a first request.** 1 token for each 4 bytes of the
-  serialized input was 36% under the live count, because the provider package adds text and tools of
-  its own.
+  serialized input is 36% under the count, because the provider package adds text and tools of its
+  own. Evidence: 298 against 466 on the scripted model, and 5,106 against 8,050 on the live model.
 - **A refused request is retried as any step error is.** The design names the refusals that wait for
-  you, and an `invalid_request_error` is not among them. The step sent a request that can never pass
-  3 times.
+  you, and an `invalid_request_error` is not among them. Evidence: the live row with 601 images sent
+  one request 3 times, and each got HTTP 400.
 - **Too many images is not an overflow.** The design ends a request whose newest record alone passes
   the image limit "as one that failed with `overflow` does". The provider package reports the model
-  API's refusal as a plain error, so an adapter has to name it.
+  API's refusal as a plain error, so an adapter has to name it. Evidence: the same row's
+  `model.request_ended` records hold the error `api_error`.
 - **`ModelAnswer` has no `invalid_request` error, and the provider package has no refusal stop.**
-  The adapter read the package's raw stop reason to tell a refusal from an end, and matched error
-  text to pick an error kind.
+  Evidence: the adapter in `run-guest.ts` reads the package's raw stop reason to tell a refusal from
+  an end, and matches error text to pick an error kind. `[code]`
 - **`AnswerBlock` drops fields the package reads on replay.** The package keeps a reasoning block
-  only when the assistant message names the same provider, API and model as the request. The adapter
-  filled those 3 from the frame's profile. A call block has no place for the signature that the
-  package keeps on a call for some providers.
-- **The package's messages need a timestamp.** The design says an adapter adds no time. The adapter
-  set each to 0, and the request bodies were equal.
-- **Marker order in `buildInput`.** The design stores markers "oldest first". The spike's builder
-  hands them out in the order it renders messages, which is the sequence order only while no result
-  is stored after a later input record.
-- **Identical images.** The spike keyed a record's attachments by digest, so 2 equal images in one
-  message became one. A record needs a list of attachments in block order, as the design's comment
-  says.
-- **The marker does not tell the model the image is gone.** The live model said it could still see
-  the images.
+  only when the assistant message names the same provider, API and model as the request. A call
+  block has no place for the signature that the package keeps on a call for some providers.
+  Evidence: the adapter fills those 3 from the frame's profile, and the 9 requests that carried a
+  signed reasoning block were accepted.
+- **The package's messages need a timestamp.** The design says an adapter adds no time. Evidence:
+  the adapter sets each to 0, and the request bodies were equal in 8 rows.
+- **A marker needs to name its image.** The design stores markers as a list, "oldest first", and a
+  builder that hands them out in the order it renders gives a result's image the wrong marker when
+  the results of one round are stored out of call order. Evidence: the spike's first builder did so.
+  Its markers now hold the record and the place of the image each stands for.
+- **`serializeInput` cannot build a sorted object.** An object lists a key that reads as a whole
+  number before every other key, whatever order it was built in. Evidence: the spike's first
+  serializer gave `{"2":"a","10":"b"}`, and the one that writes each object itself gives
+  `{"10":"b","2":"a"}`.
+- **`inputBytes` must count bytes.** A string's length is its count of UTF-16 units. Evidence: "é"
+  in JSON has a length of 3 and holds 4 bytes.
+- **Identical images.** A record's attachments keyed by digest make 2 equal images in one message
+  into one. A record needs a list of attachments in block order, as the design's comment says.
+  Evidence: the first try at 601 images sent 256.
+- **The marker does not tell the model the image is gone.** Evidence: in turn 4 of the live `images`
+  row the model said "I can still see all three swatches" when the request held 1.
 - **The queue stand-in.** The spike guessed that a queued call's intent and its action are 2
-  transactions, and that an action left running becomes `unknown`. Q9a-H depends on the first guess.
+  transactions, and that an action left running becomes `unknown`. Evidence: Q9a-H depends on the
+  first guess, and K6-H on the second.
 - **`pickStepState` takes "the records after the last step commit".** A turn that ends writes
   `model.turn_ended` in the commit's transaction, so the host's loop needs its own rule for "the
-  turn is over", which the design leaves to the task's next state.
+  turn is over", which the design leaves to the task's next state. Evidence: `runTask` in
+  `run-host.ts` holds that rule. `[code]`
 
 ## Untested
 

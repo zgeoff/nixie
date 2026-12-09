@@ -22,8 +22,10 @@ export interface GuestOptions {
   readonly socketPath: string;
   // where the guest writes each request it sends, with its secret headers redacted, for the checks
   readonly payloadFile?: string;
-  // the guest kills itself after the stream ends and before it answers
-  readonly killAfterStream?: boolean;
+  // The guest kills itself after a stream that ended with a whole answer, and before it sends the
+  // answer frame. It writes the kill to this file first, so the row counts a kill only when one
+  // happened in that state.
+  readonly killAfterStreamFile?: string;
 }
 
 const options = JSON.parse(process.env.GUEST_OPTIONS ?? '{}') as GuestOptions;
@@ -48,7 +50,8 @@ socket.on(
     void requestAnthropic(frame.input, frame.profile, abort.signal)
       .catch((error: unknown): ModelAnswer => ({ type: 'failed', error: 'guest', detail: String(error) }))
       .then((answer) => {
-        if (options.killAfterStream === true) {
+        if (options.killAfterStreamFile !== undefined && answer.type === 'answer') {
+          appendFileSync(options.killAfterStreamFile, `${JSON.stringify({ type: 'kill', point: 'K4', target: 'G' })}\n`);
           process.kill(process.pid, 'SIGKILL');
         }
 
@@ -135,7 +138,7 @@ async function requestAnthropic(input: FrameInput, profile: LoopTurnProfile, sig
     tools: input.tools.map((tool) => ({ name: tool.name, description: tool.description, parameters: tool.inputSchema })),
   };
   const stream = models.streamSimple(model, context, {
-    apiKey: process.env.MODEL_API_KEY ?? standIn,
+    apiKey: standIn,
     maxRetries: 0,
     cacheRetention: profile.cacheLifetime,
     sessionId: input.cacheKey,

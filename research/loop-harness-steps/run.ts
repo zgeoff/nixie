@@ -88,12 +88,31 @@ async function runRow(plan: RowPlan): Promise<Record<string, unknown>> {
       stderr: 'inherit',
     });
     const running = host;
-    const timer = setTimeout(() => running.kill('SIGKILL'), 30_000);
+    const killsBefore = readEvents(clientFile).filter((event) => event.type === 'kill').length;
+    let isTimedOut = false;
+    const timer = setTimeout(() => {
+      isTimedOut = true;
+      running.kill('SIGKILL');
+    }, 30_000);
     const output = await new Response(running.stdout).text();
     await running.exited;
     clearTimeout(timer);
 
+    // A host that the watchdog stopped, or that died with no kill of this row logged, fails the
+    // row. Only a kill that the row asked for, at the state it names, starts the host again.
+    if (isTimedOut) {
+      outcome = 'failed: the watchdog stopped a host that ran 30 s';
+      break;
+    }
+
     if (running.signalCode === 'SIGKILL') {
+      const killsNow = readEvents(clientFile).filter((event) => event.type === 'kill').length;
+
+      if (plan.kill?.target !== 'H' || killsNow === killsBefore) {
+        outcome = 'failed: the host died with no kill of this row';
+        break;
+      }
+
       continue;
     }
 
@@ -172,11 +191,13 @@ function buildRowResult(plan: RowPlan, folder: string, clientFile: string, outco
   const events = readEvents(clientFile);
   const count = (kind: string) => records.filter((record) => record.kind === kind).length;
   const answered = count('model.message');
-  // A repeated request is one the model was sent whose answer never reached the log. The log
-  // cannot say which request that is, because a started request may never have left the host. A
-  // request whose body the next request sends again is one, and so is a last request with no answer.
+  // An unused request is one the model was sent whose answer never reached the log. The log cannot
+  // say which request that is, because a started request may never have left the host. A request
+  // whose body the next request sends again is one, and so is a last request with no answer.
   const resent = requests.filter((request, index) => requests[index + 1]?.bodySha256 === request.bodySha256);
   const unused = requests.length - answered > resent.length ? [...resent, ...requests.slice(-1)] : resent;
+  // A repeated request is a send of a body that an earlier request already sent.
+  const repeated = requests.length - new Set(requests.map((request) => request.bodySha256)).size;
   const usageOf = (record: LogRecord) => {
     const usage = record.payload.usage as ModelCallUsage | undefined;
 
@@ -194,12 +215,16 @@ function buildRowResult(plan: RowPlan, folder: string, clientFile: string, outco
   );
   const estimates = records.filter((record) => record.payload.isEstimated === true).length;
   const messages = events.filter((event) => event.type === 'message').map((event) => event.text);
+  // The client got a message twice when it got more messages than the log holds reply records.
+  // Equal text in 2 turns is 2 replies.
+  const replies = new Set(records.filter((record) => record.kind === 'model.reply').map((record) => record.payload.message)).size;
+  const deliveredTwice = Math.max(0, messages.length - replies);
   const runs = model.toolRuns;
   const names = ['lookup_a', 'lookup_b', 'lookup_c', 'write_note'];
   const settled = events.filter((event) => event.type === 'call_settled').map((event) => `${event.tool} as ${event.as}`);
   const again = requests.filter((request) => request.stage.endsWith('-again')).length;
   const parts = [
-    ...(unused.length > 0 ? [`${unused.length} model request${unused.length > 1 ? 's' : ''}`] : []),
+    ...(repeated > 0 ? [`${repeated} model request${repeated > 1 ? 's' : ''}`] : []),
     ...names.filter((name) => (runs[name] ?? 0) > 1),
   ];
   let finalOutcome = outcome;
@@ -237,11 +262,11 @@ function buildRowResult(plan: RowPlan, folder: string, clientFile: string, outco
         : `${plan.kill.target === 'G' ? 'guest' : 'host'} x${events.filter((event) => event.type === 'kill').length}`,
     toolRuns: names.map((name) => runs[name] ?? 0).join('/'),
     requestsSent: requests.length,
-    requestsRepeated: unused.length,
+    requestsRepeated: repeated,
     repeatedTokens: `${unused.reduce((sum, request) => sum + request.inputTokens, 0)}/${unused.reduce((sum, request) => sum + request.outputTokens, 0)}`,
     startsWithPrior: checkPrefixes(requests),
     requestKind: [...new Set(requests.map((request) => (request.body.system !== undefined && request.body.tools !== undefined ? 'full' : 'continuation')))].join(', '),
-    clientSaw: `no partial; ${messages.length} message${messages.length === 1 ? '' : 's'}${messages.length > new Set(messages).size ? `, ${messages.length - new Set(messages).size} twice` : ''}`,
+    clientSaw: `no partial; ${messages.length} message${messages.length === 1 ? '' : 's'}${deliveredTwice > 0 ? `, ${deliveredTwice} twice` : ''}`,
     logHolds: kinds
       .filter((kind) => count(kind) > 0)
       .map((kind) => `${kind.replace('model.', '').replace('task.', '')} ${count(kind)}`)
@@ -303,6 +328,12 @@ const rows: RowPlan[] = [
   // again with equal input: once with the duplicate check over the turn's steps, once over one step
   { name: 'Q9-turn', script: { repeatsLookupB: true }, kill: { point: 'K7', target: 'H', times: 1 } },
   { name: 'Q9-step', script: { repeatsLookupB: true }, kill: { point: 'K7', target: 'H', times: 1 }, host: { repeatScope: 'step' } },
+  // one message with 3 images, on a profile whose limit is 2 images in one request
+  {
+    name: 'IMG-OVER',
+    host: { imageLimit: { count: 2, bytes: 1_000_000 } },
+    turns: [{ key: 'turn-1', text: 'Here are 3 charts.', images: [1, 2, 3] }],
+  },
   // 3 turns with images, on a profile whose limit is 4 images in one request
   {
     name: 'IMG',

@@ -1,4 +1,13 @@
-import type { AnswerMessage, InputBlock, InputMessage, LogRecord, ModelInput, StepCall, StepState } from './types.ts';
+import type {
+  AnswerMessage,
+  ImageMarker,
+  InputBlock,
+  InputMessage,
+  LogRecord,
+  ModelInput,
+  StepCall,
+  StepState,
+} from './types.ts';
 
 export type BuiltInput =
   | { status: 'ready'; input: ModelInput }
@@ -20,8 +29,10 @@ export function buildInput(records: readonly LogRecord[]): BuiltInput {
   );
   const cut = later.findLast((record) => record.payload.source === 'images');
   const cutFrom = cut === undefined ? 0 : (cut.payload.from as number);
-  const markers = [...((cut?.erasable.markers as string[] | undefined) ?? [])];
+  const markers = (cut?.erasable.markers as ImageMarker[] | undefined) ?? [];
 
+  // A marker names the image it stands for by its record and its place among that record's images.
+  // The order in which the builder reaches the records therefore changes no marker.
   function renderMessages(record: LogRecord): InputMessage[] {
     const messages = (record.erasable.messages as InputMessage[] | undefined) ?? [];
 
@@ -29,11 +40,20 @@ export function buildInput(records: readonly LogRecord[]): BuiltInput {
       return messages;
     }
 
+    let place = 0;
+
     return messages.map((message) => ({
       ...message,
-      content: message.content.map(
-        (block): InputBlock => (block.type === 'image' ? { type: 'text', text: markers.shift() ?? '' } : block),
-      ),
+      content: message.content.map((block): InputBlock => {
+        if (block.type !== 'image') {
+          return block;
+        }
+
+        const marker = markers.find((entry) => entry.record === record.seq && entry.image === place);
+        place += 1;
+
+        return { type: 'text', text: marker?.text ?? '' };
+      }),
     }));
   }
 
@@ -72,15 +92,23 @@ export function buildInput(records: readonly LogRecord[]): BuiltInput {
   };
 }
 
-// Gives JSON text with each object's keys sorted, so equal inputs give equal bytes.
+// Gives JSON text with each object's keys sorted, so equal inputs give equal bytes. It writes each
+// object itself, because an object built with sorted keys still lists a key that reads as a whole
+// number before every other key.
 export function serializeInput(input: unknown): string {
-  return JSON.stringify(input, (_key, value: unknown) => {
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-      return value;
-    }
+  if (Array.isArray(input)) {
+    return `[${input.map((item: unknown) => (item === undefined ? 'null' : serializeInput(item))).join(',')}]`;
+  }
 
-    return Object.fromEntries(Object.entries(value).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)));
-  });
+  if (input === null || typeof input !== 'object') {
+    return JSON.stringify(input);
+  }
+
+  return `{${Object.entries(input)
+    .filter(([, value]) => value !== undefined)
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([key, value]) => `${JSON.stringify(key)}:${serializeInput(value)}`)
+    .join(',')}}`;
 }
 
 // Says what a step does first, from the thread's records after the last step commit.
