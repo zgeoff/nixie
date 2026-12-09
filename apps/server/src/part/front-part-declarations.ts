@@ -218,6 +218,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       'device_streams',
       'vault',
       'wallet',
+      'connections',
     ],
     start: async (parts) => {
       const options = parts.get('inputs').options;
@@ -250,7 +251,11 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         runInForceSeed: () =>
           runInForceSeedAndWake(parts.find('server_parts'), parts.find('definitions_exports')),
         readDefinitions: () =>
-          readDefinitionsContext(parts.find('server_parts'), parts.find('definitions_exports')),
+          readDefinitionsContext(
+            parts.find('server_parts'),
+            parts.find('definitions_exports'),
+            parts.find('connections') ?? null,
+          ),
         readPlaces: () =>
           readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
         findPrompts: () => ({
@@ -328,7 +333,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
   {
     name: 'host_commands',
     needs: ['inputs', 'context', 'decisions', 'reset', 'api_gate', 'turn_inputs'],
-    uses: ['memory', 'backups', 'server_parts', 'definitions_exports'],
+    uses: ['memory', 'backups', 'server_parts', 'definitions_exports', 'connections'],
     start: (parts) => {
       const options = parts.get('inputs').options;
 
@@ -342,7 +347,11 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           runInForceSeed: () =>
             runInForceSeedAndWake(parts.find('server_parts'), parts.find('definitions_exports')),
           readDefinitions: () =>
-            readDefinitionsContext(parts.find('server_parts'), parts.find('definitions_exports')),
+            readDefinitionsContext(
+              parts.find('server_parts'),
+              parts.find('definitions_exports'),
+              parts.find('connections') ?? null,
+            ),
           readPlaces: () =>
             readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
           readInForce: parts.get('context').inForce.read,

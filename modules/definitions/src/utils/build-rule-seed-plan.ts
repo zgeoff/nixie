@@ -24,6 +24,7 @@ export interface RuleSeedPlan {
   readonly seeded: readonly StoredRule[];
   readonly applied: readonly RuleEdit[];
   readonly adopted: readonly RuntimeRule[];
+  readonly retired: readonly RuntimeRule[];
   readonly overlaid: readonly OverlaidRule[];
   readonly inForce: readonly PlannedRule[];
 }
@@ -32,15 +33,29 @@ export interface RuleSeedInput {
   readonly definitions: readonly DefinitionRule[];
   readonly seeded: readonly StoredRule[];
   readonly runtime: readonly RuntimeRule[];
+
+  // the runtime changes that a job's rule changes wrote, which leave force once the repo moves
+  // their rule
+  readonly retirable?: ReadonlySet<string>;
 }
 
-// The definitions' rules apply over the ones seeded before, a widening as at once as a narrowing,
-// because you wrote the repo. Every runtime change stays over both until the definitions hold its
-// version.
+// The repo's rules apply at once, because you wrote the repo. A runtime change stays over them
+// until the repo holds its version, except a job's rule change, which retires once the repo moves
+// its rule, so a job's exception never keeps a later repo edit, such as a deny, out of force.
 export function buildRuleSeedPlan(input: RuleSeedInput): RuleSeedPlan {
+  const repoHashes = new Map(input.definitions.map((rule) => [rule.rule.id, rule.hash]));
+
+  const retired = input.runtime.filter(
+    (change) =>
+      input.retirable?.has(change.changeID) === true &&
+      (repoHashes.get(change.ruleID) ?? null) !== (change.base?.hash ?? null),
+  );
+
+  const runtime = input.runtime.filter((change) => !retired.includes(change));
+
   const overlay = buildRuntimeOverlay({
     seeded: input.definitions.map((rule) => ({ key: rule.rule.id, hash: rule.hash, value: rule })),
-    changes: input.runtime.map((change) => ({
+    changes: runtime.map((change) => ({
       key: change.ruleID,
       hash: change.rule?.hash ?? null,
       value: change,
@@ -79,6 +94,7 @@ export function buildRuleSeedPlan(input: RuleSeedInput): RuleSeedPlan {
     seeded: [...seeded.values()].toSorted(byRuleID),
     applied,
     adopted: overlay.adopted,
+    retired,
     overlaid: overlay.inForce,
     inForce: collectInForce(seeded, overlay.inForce),
   };

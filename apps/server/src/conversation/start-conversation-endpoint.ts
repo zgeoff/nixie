@@ -401,7 +401,7 @@ export async function startConversationEndpoint(
     logger: options.log,
     definitions: options.context.definitions,
     queue: tools.queue,
-    readOwnValues: tools.readOwnValues,
+    guarded: tools.guarded,
     readConnectionScope: tools.readConnectionScope,
     proposalConfig: buildProposalConfig(options.config),
     requireStepHeld: (tx, run) => requireStepHeld(tx, run, options.context.clock.now()),

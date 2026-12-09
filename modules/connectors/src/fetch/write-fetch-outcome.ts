@@ -126,9 +126,19 @@ async function runPageResult(
     };
   }
 
+  const readScrubber = fetching.readScrubber ?? (() => Promise.resolve((text: string) => text));
+
+  const scrub = await readScrubber();
+
   const stored = await writeWebFetchPage(
     fetching.log,
-    { ...reply, fetchURL: sentURL, text: reply.text },
+    {
+      ...reply,
+      url: scrub(reply.url),
+      fetchURL: sentURL,
+      text: scrub(reply.text),
+      links: reply.links.map((link) => scrub(link)),
+    },
     fetching.session,
     fetching.limits,
   );

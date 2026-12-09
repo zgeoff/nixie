@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actionsProjection } from '@heynixie/actions';
-import type { MandateInput } from '@heynixie/definitions';
+import type { DefinitionsContext, MandateInput } from '@heynixie/definitions';
 import {
   createPathSource,
   readDefinitionsInForce,
@@ -15,7 +15,7 @@ import {
   writeMandateProposal,
   writeProposedRuleEdit,
 } from '@heynixie/definitions';
-import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
+import { buildTestTaskSeed, definitionTaskProjections } from '@heynixie/definitions/test-utils';
 import type { JSONObject, Log } from '@heynixie/log/records';
 import { logProjections, removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
@@ -82,6 +82,7 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
     projections: [
       ...logProjections,
       ...tasksProjections,
+      ...definitionTaskProjections,
       actionsProjection,
       ...apiProjections,
       ...memoryProjections,
@@ -113,21 +114,32 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
   await writeFile(join(root, 'nixie.yaml'), 'format: 3\n');
   await writeFile(join(root, 'persona.md'), '# Persona\n');
 
-  await runSeed({
-    tasks: buildTestTaskSeed(),
-    log,
-    source: createPathSource({ directory: root }),
-    buildPolicy: () => ({ rules: [], tools: [] }),
-  });
+  const taskSeed = buildTestTaskSeed();
+  const inForceSeed = { log, buildPolicy: () => ({ rules: [], tools: [] }) };
 
-  const runSeedInForce = () =>
-    runInForceSeed({ log, buildPolicy: () => ({ rules: [], tools: [] }) });
+  const seedRepo = () =>
+    runSeed({ ...inForceSeed, tasks: taskSeed, source: createPathSource({ directory: root }) });
 
+  await seedRepo();
+
+  const runSeedInForce = () => runInForceSeed(inForceSeed);
   const rulesContext = { ...context, runInForceSeed: runSeedInForce };
+
+  // the definitions context that a define and a job's rule changes take, on the same log
+  const definitions: DefinitionsContext = {
+    log,
+    checkTaskStart: taskSeed.checkTaskStart,
+    toolNames: taskSeed.toolNames,
+    runSeed: seedRepo,
+    inForceSeed,
+    onSeeded: () => {},
+    wakeExport: () => {},
+  };
 
   const deps = buildProposalCoreDeps(context, {
     readMemory: () => null,
     runInForceSeed: runSeedInForce,
+    readDefinitions: () => definitions,
   });
 
   const pointOptions = {
@@ -173,7 +185,16 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
     clock,
     context,
     deps,
+    definitions,
     runInForceSeed: runSeedInForce,
+
+    // puts a rule file in the definitions repo, and seeds it
+    writeRepoRule: async (ruleID: string, yaml: string) => {
+      await mkdir(join(root, 'rules'), { recursive: true });
+      await writeFile(join(root, 'rules', `${ruleID}.yaml`), yaml);
+
+      return seedRepo();
+    },
 
     // Writes the action proposal that an ask with no matching rule leaves, and returns its row ID.
     ask: async (facts: AskFacts): Promise<string> => {
@@ -264,6 +285,13 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
       const policyCall = await readCall(call);
 
       return decide(policyCall);
+    },
+
+    // decides a call with no input that a task run of the definition makes
+    decideTaskCall: async (definitionID: string, tool: string) => {
+      const policyCall = await readCall({ tool, args: {}, destinations: [] });
+
+      return decide({ ...policyCall, context: 'task', definitionID, sources: [] });
     },
 
     // Decides a call, and returns a replay of that decision from the snapshot it ran under.

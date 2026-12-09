@@ -99,7 +99,7 @@ test('it refuses a locked entry with TAP_REQUIRED and fills nothing when the att
   }).toStrictEqual({ result: expect.stringContaining('TAP_REQUIRED'), fills: [] });
 });
 
-test('it stores a page that echoed the locked secret with dots in its place', async () => {
+test('it stores a page that echoed the locked secret with a marker in its place', async () => {
   const ctx = await setupTest();
   const entry = await ctx.createLockedEntry();
 
@@ -137,5 +137,5 @@ test('it stores a page that echoed the locked secret with dots in its place', as
 
   const html = await files.get('frame-0.html')?.text();
 
-  expect(html).toBe('Wrong password ••••••••');
+  expect(html).toBe(`Wrong password [vault password removed: ${entry.input.account}]`);
 });

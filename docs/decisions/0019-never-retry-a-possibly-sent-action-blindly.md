@@ -1,37 +1,37 @@
-# 0019: nixie never retries a possibly-sent action blindly
+# 0019: nixie limits retries when an action has no recorded result
 
 - Date: 2026-11-22
+- Updated: 2026-12-08
+- Decided by: the user
 - Status: decided
 
 ## Decision
 
-An action is a call whose effects reach outside nixie, such as an email, a write or a payment, and
-its provider is the outside service that carries it out. When an attempt to send an action ends with
-no recorded result, as after a crash, the provider may have acted. nixie then gives the action the
-status `unknown`, and never sends it again unless one of these holds:
+When an external action has no recorded result, nixie retries automatically only if the service
+still deduplicates requests with the original idempotency key or a reliable check shows the action
+didn't happen. If the check confirms the action happened, nixie closes the action as done. You can
+request a retry if nixie asks you to settle the outcome and offers a retry.
 
-- the retry carries the first attempt's idempotency key, which the provider uses to ignore a
-  duplicate;
-- a check with the provider finds that the action did not happen;
-- the user, asked about the action, chooses to retry it. The user can instead say it happened, or
-  drop it.
+If the wallet may have submitted a payment but can't confirm the payment during checkout, the wallet
+records an unconfirmed purchase and closes the action without asking you. If nixie restarts with the
+wallet enabled and the wallet logged that it may have submitted an interrupted payment, nixie closes
+the payment. In that case, nixie also adds an unconfirmed purchase for the payment if none exists.
+If the wallet didn't log that it may have submitted the payment, nixie marks the interrupted payment
+as failed. The wallet refuses to retry an unresolved payment if it logged that it may have submitted
+the payment.
 
-[Actions](../architecture/core/actions.md#outcomes) covers each status an action can reach.
+See
+[retry limits and settlement choices](../architecture/core/actions.md#settling-an-unknown-outcome).
 
 ## Why
 
-- nixie cannot take back a second email or a second payment.
-- After a crash between an attempt and its result, nixie has no record of whether the provider
-  acted.
+- An outside service can act before nixie records the result.
+- nixie cannot undo some duplicate actions, such as sending a second email.
 
 ## Rejected alternatives
 
-| Option                                  | Why not                                                              |
-| --------------------------------------- | -------------------------------------------------------------------- |
-| send every attempt with no result again | A crash after the provider acted sends the action a second time.     |
-| drop every attempt with no result       | nixie loses an action the provider never received, and tells no one. |
-
-## Consequences
-
-- After a crash, nixie asks the user about an action whose provider takes no idempotency key and
-  offers no check.
+| Option                                                                | Why not                                                                             |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Retry every attempt with no recorded result                           | The service could carry out the same action twice.                                  |
+| Drop every attempt with no recorded result                            | nixie could lose work without telling you if the service never received it.         |
+| Mark every missing result as unknown and ask about unresolved actions | nixie can mark an unsent payment as failed or log a possible charge without asking. |

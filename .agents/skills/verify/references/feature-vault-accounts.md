@@ -4,7 +4,8 @@ The assistant uses the vault in its own browser: it signs in to an account the v
 for a new one, and pays with a card. nixie holds a sign-in or a sign-up on a card, and once the user
 approves, nixie fills the page's fields itself. A purchase that an allow rule covers runs with no
 card. The model never sees a password or a card number. The page after a sign-in prints the password
-back, and the model's result shows dots in its place.
+back, and the model's result shows the vault marker in its place, such as
+`[vault password removed: A3]`.
 
 ## Sub-features
 
@@ -44,7 +45,7 @@ bun verify browser goto /proposals
 ```
 
 Expand the entry, and press "Sign in". Then read what the model got, which shows the sign-in with
-dots in place of the password, the action, and that the password reached no record:
+the vault marker in place of the password, the action, and that the password reached no record:
 
 ```wringer
 bun verify model input

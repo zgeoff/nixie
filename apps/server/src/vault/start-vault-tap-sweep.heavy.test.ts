@@ -260,23 +260,25 @@ test('it ends the access of a running attempt when its entry is forgotten', asyn
   expect(keys).toStrictEqual({ isHeldBefore: true, isHeldAfter: null });
 });
 
-test('it dots out a locked secret only while an attempt holds its key', async () => {
+test('it cuts out a locked secret only while an attempt holds its key', async () => {
   const ctx = await setupTest();
   const action = await ctx.createLockedAction();
 
   await action.openTap();
 
-  const result = { text: `Your password is ${ctx.password}.` };
+  const text = `Your password is ${ctx.password}.`;
 
-  const waiting = await ctx.api.vault.guard.redactResult(result);
+  const scrubWaiting = await ctx.api.vault.guard.readScrubber();
 
-  const running = await ctx.api.vault.holdTap(action.actionID, () =>
-    ctx.api.vault.guard.redactResult(result),
-  );
+  const running = await ctx.api.vault.holdTap(action.actionID, async () => {
+    const scrub = await ctx.api.vault.guard.readScrubber();
 
-  expect({ waiting, running }).toStrictEqual({
-    waiting: result,
-    running: { text: 'Your password is ••••••••.' },
+    return scrub(text);
+  });
+
+  expect({ waiting: scrubWaiting(text), running }).toStrictEqual({
+    waiting: text,
+    running: `Your password is [vault password removed: ${action.account}].`,
   });
 });
 

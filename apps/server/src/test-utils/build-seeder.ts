@@ -4,6 +4,7 @@ import { systemClock } from '@heynixie/clock';
 import { buildConnectorSeeder } from '@heynixie/connectors/test-utils';
 import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { readTestRecordRows } from '@heynixie/log/test-utils';
+import { seedTranscriptRecords } from '@heynixie/models/test-utils';
 import { writeCallTask } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
@@ -94,6 +95,24 @@ export function buildBootSeeder(files: BootSeederFiles) {
       }),
     goneHolderLease: (taskID: string) =>
       runInDataLog(files, (context) => buildTaskSeeder({ context }).goneHolderLease(taskID)),
+
+    // a closed task whose thread holds a transcript and no sandbox; returns the task's ID
+    endedTaskTranscript: () =>
+      runInDataLog(files, async (context) => {
+        const seed = buildTaskSeeder({ context });
+
+        const starter = await seed.conversationStep();
+
+        const taskID = await seed.closedTask({
+          starter: starter.claim,
+          name: 'Tide tables',
+          brief: 'Find the high tides for Saturday.',
+        });
+
+        await seedTranscriptRecords(context, taskID);
+
+        return taskID;
+      }),
   };
 }
 

@@ -17,6 +17,7 @@ import invariant from 'tiny-invariant';
 import { makeBlockedPlaceFinder } from '../place/make-blocked-place-finder';
 import { getSandboxImage } from '../sandbox/get-sandbox-image';
 import type { ServerPartsOptions } from '../server/start-server';
+import { makePageGuard } from './make-page-guard';
 
 export interface ComputerPartInputs {
   readonly options: Pick<
@@ -57,11 +58,13 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     ...(publicEgress?.egressDeny ?? []),
   ];
 
-  const findSecret = makeSecretFinder(() =>
-    options.secrets.ownValues.read({
-      entries: webFetch.secretOwnValues,
-      minChars: webFetch.secretOwnValueMinChars,
-    }),
+  const findSecret = makeSecretFinder(
+    () =>
+      options.secrets.ownValues.read({
+        entries: webFetch.secretOwnValues,
+        minChars: webFetch.secretOwnValueMinChars,
+      }),
+    webFetch.secretOwnValueMinChars,
   );
 
   const isTest = isTestSandbox(inputs.adapter);
@@ -99,6 +102,11 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     deniedRanges,
     fetch: webFetch,
     makeBlockedPlaceFinder: makeBlockedPlaceFinder(inputs.log),
-    readGuard: () => options.vaultSlot.readGuard(),
+    readGuard: () =>
+      makePageGuard(
+        options.secrets.ownValues,
+        () => options.vaultSlot.readGuard(),
+        webFetch.secretOwnValueMinChars,
+      ),
   });
 }

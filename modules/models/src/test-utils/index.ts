@@ -5,6 +5,7 @@ export { buildMockModelProfile } from './build-mock-model-profile';
 export { buildMockModelsConfig } from './build-mock-models-config';
 export { buildMockPeriodStatus } from './build-mock-period-status';
 export { buildMockTranscriptOpenedRecord } from './build-mock-transcript-opened-record';
+export { seedTranscriptRecords } from './seed-transcript-records';
 export { buildProviderTrippedGatewayStatus } from './build-provider-tripped-gateway-status';
 
 export {

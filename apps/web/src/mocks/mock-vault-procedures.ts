@@ -58,7 +58,7 @@ export const mockVaultProcedures = {
       password: input.secret.password,
     });
 
-    return { account };
+    return { account, ...buildGuardedFields(input.secret.password) };
   }),
 
   update: vault.update.handler(async (options) => {
@@ -101,7 +101,7 @@ export const mockVaultProcedures = {
       },
     });
 
-    return {};
+    return input.secret === undefined ? {} : buildGuardedFields(input.secret.password);
   }),
 
   forget: vault.forget.handler(async (options) => {
@@ -437,6 +437,18 @@ function findGroupByName(name: string) {
 
 function buildAccount(): string {
   return crypto.randomUUID().replaceAll('-', '').slice(0, 10);
+}
+
+// the length under which the server's default setting leaves a password unredacted
+const redactMinChars = 8;
+
+function buildGuardedFields(password: string) {
+  return password.length >= redactMinChars
+    ? { isGuarded: true }
+    : {
+        isGuarded: false,
+        warning: `its password is shorter than ${redactMinChars} characters, so nixie can't redact it`,
+      };
 }
 
 function findEntry(account: string) {

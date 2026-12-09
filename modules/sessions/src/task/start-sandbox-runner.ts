@@ -1,5 +1,3 @@
-import { removeSummaryKeys } from '@heynixie/compaction';
-import { removeWebFetchThread } from '@heynixie/connectors/web';
 import { subscribeToRecordCommits, writeRecords } from '@heynixie/log/records';
 import { toErrorFields } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
@@ -33,6 +31,7 @@ import type { SessionCleanupCause } from '../types';
 import { createWorkerSandbox } from '../utils/create-worker-sandbox';
 import type { SessionGuard } from '../utils/make-session-guard';
 import { makeSessionGuard } from '../utils/make-session-guard';
+import { removeSessionCopies } from '../utils/remove-session-copies';
 import { resolveModelGrant } from '../utils/resolve-model-grant';
 import type { ModelGrantHolder } from '../utils/resolve-model-grant';
 import { runGuestPurge } from '../utils/run-guest-purge';
@@ -54,6 +53,7 @@ import { readRunUsage } from './read-run-usage';
 import type { StartedRun } from './read-started-run';
 import { readStartedRun } from './read-started-run';
 import { releaseTaskImp } from './release-task-imp';
+import { removeEndedTaskKeys } from './remove-ended-task-keys';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
 
@@ -203,6 +203,9 @@ async function removeEndedTasks(runner: TaskRunner): Promise<void> {
 }
 
 async function removeEndedTask(runner: TaskRunner, taskID: string): Promise<void> {
+  // before the sandboxes, which the sweep finds an ended task through
+  await removeEndedTaskKeys(runner.options.context, taskID);
+
   const imp = resolveTaskImp(runner, taskID);
   const removed = Promise.withResolvers<number>();
 
@@ -570,8 +573,7 @@ async function cleanTaskSession(
     },
   ]);
 
-  await removeSummaryKeys(context.log, taskID);
-  await removeWebFetchThread(context.log, taskID);
+  await removeSessionCopies(context.log, taskID);
 
   const sandboxes = await runner.options.sandboxes.list(taskID);
 

@@ -1,46 +1,31 @@
-# 0003: Every model loop runs in an imp, and assistant work holds only nixie's tools
+# 0003: Parse model provider responses in a sandbox
 
 - Date: 2026-10-07
-- Updated: 2026-10-09
+- Updated: 2026-12-08
+- Decided by: the user
 - Status: decided
 
 ## Decision
 
-Every model loop runs in an imp, and nixie's tools run on the host. No assistant work runs on the
-host. The SDK holds only nixie's tools for assistant work: `tools: []` removes every built-in tool
-from the conversation and from workers, and nixie's tools reach the model through nixie's MCP
-endpoint on the host. Running code is one of nixie's tools.
+For each model harness, read the provider's response stream in a sandbox. Give the guest a stand-in
+credential and keep the real credential behind the broker. Accept a model reply on the host only if
+its frame passes schema validation. Run nixie's tools on the host and check each call under
+[nixie's tool policy](0059-the-rules-are-the-consent.md).
 
-An imp that runs a model loop holds the model API's credential through the broker, and the guest
-sees only a placeholder.
+Run the Agent SDK and Codex model loops in sandboxes. When the
+[thin model harness](0060-one-harness-a-thin-loop-on-the-event-log.md) first serves a role, run its
+loop on the host and keep the transcript in the event log. Use a sandbox guest to send each model
+request and return the answer. The guest keeps no turn state between requests.
 
 ## Why
 
-- With only nixie's tools, every action the model takes passes through nixie's policy decision
-  point. In the
-  [placement spike](https://github.com/zgeoff/nixie/tree/e232631a587680970a5c8804455415e7f97140bc/docs/design/platform/spikes/sdk-placement/),
-  the model finished a multi-step task with 3 nixie tools, and used `run_code` when asked for
-  built-in tools.
-- Anything that runs a model loop over untrusted content gets a sandbox. Workers read outside
-  content, and the conversation is always untrusted under [0005](0005-untrusted-conversation.md), so
-  both run in an imp, behind a microVM boundary as well as behind nixie's policy.
-- A warm imp costs nothing a person notices. In a spike, a turn in a warm imp reached its first text
-  in about 0.8 s, as fast as the same turn on the host.
-- A new worker is affordable: in the [imp worker spike](../../research/imp-worker-start/), creating
-  an imp took 472 ms and a fresh worker reached first text in about 2.5 to 3 s.
-- The broker keeps the model credential out of the guest, which held only a placeholder in the
-  spike.
+- If a guest crashes, the host can resume the thin harness's interrupted turn from the event log.
+- Parse provider responses in a sandbox to isolate the parser from the host.
 
 ## Rejected alternatives
 
-| Option                                                   | Why not                                                                                                                                                                                                           |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| built-in tools for all work                              | Actions would bypass nixie's tools and its policy.                                                                                                                                                                |
-| assistant work on the host, with only its code in an imp | It needs no route from the imp back to nixie's tools. It leaves the model process that reads untrusted content outside the sandbox, for the conversation and for workers alike. Policy still covers every action. |
-| no model credential in any imp                           | The model loop would have to run on the host, outside the sandbox.                                                                                                                                                |
-
-## Changes
-
-- 2026-10-09: every model loop runs in an imp, with the model API's credential as its one grant. The
-  first version ran assistant work on the host with an in-process MCP server, and put only code runs
-  and coding sessions in an imp.
+| Option                                                         | Why not                                                              |
+| -------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Require every model loop to run in a sandbox                   | If the guest crashes, it can lose any turn state it hasn't reported. |
+| Run the whole loop on the host and sandbox only code execution | The host would parse provider replies for the loop.                  |
+| Let built-in tools act for the assistant                       | Built-in tools could act outside nixie's policy checks.              |

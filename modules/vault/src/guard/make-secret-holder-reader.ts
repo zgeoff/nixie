@@ -2,11 +2,14 @@ import type { Log } from '@heynixie/log/records';
 import { parseOrigins } from '../entry/parse-origins';
 import { readSealedValue } from '../seal/read-sealed-value';
 import type { VaultTables } from '../types';
-import { collectGuardedSecrets } from './collect-guarded-secrets';
 import type { GuardedSecret } from './collect-guarded-secrets';
+import { collectSecretHolders } from './collect-secret-holders';
 
 export interface SecretHolder extends GuardedSecret {
   readonly origins: readonly string[];
+
+  // what stands where a scrub hid the secret
+  readonly marker: string;
 }
 
 // Each entry that holds a secret, opened, with the origins that may carry it. A key ID names one
@@ -26,7 +29,7 @@ export function makeSecretHolderReader(
       const rows = await log.writer.db
         .$extendTables<VaultTables>()
         .selectFrom('vault_entries')
-        .select(['secret_key_id', 'origins', 'kind'])
+        .select(['account', 'secret_key_id', 'origins', 'kind'])
         .where('state', '!=', 'forgotten')
         .where('is_locked', '=', 0)
         .execute();
@@ -55,11 +58,7 @@ export function makeSecretHolderReader(
 
           const origins = parseOrigins(row.origins);
 
-          return collectGuardedSecrets(row.kind, secret).map((guarded) => ({
-            secret: guarded.secret,
-            isCardCode: guarded.isCardCode,
-            origins,
-          }));
+          return collectSecretHolders(row, secret, origins);
         }),
       );
 

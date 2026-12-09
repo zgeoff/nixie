@@ -6,7 +6,12 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 
 const idSchema = z.object({ proposalID: z.string() });
-const bodyKinds = ['rules.rule_proposed', 'rules.mandate_proposed'] as const;
+
+const bodyKinds = [
+  'rules.rule_proposed',
+  'rules.mandate_proposed',
+  'rules.task_rules_proposed',
+] as const;
 
 // The record that holds each row's body, keyed by the row's created sequence. The body record
 // follows the one that created the row, and names the row's ID.

@@ -1,3 +1,4 @@
+import { buildGuardedForms } from '@heynixie/egress/credential';
 import type {
   ContentSource,
   Decision,
@@ -21,12 +22,13 @@ import type { PaidGate, PaidPlan } from '../paid/types';
 import { isMemoryRuleAsk } from '../policy-call/build-memory-verdict';
 import { toStepKey } from '../policy-call/to-step-key';
 import { buildMessage } from '../settle/build-message';
-import { removeOwnValues } from '../settle/remove-own-values';
+import { removeGuardedValues } from '../settle/remove-guarded-values';
 import type { Settled } from '../settle/types';
 import { toolCalledCodec } from '../tool-called-codec';
 import { toolResultCodec } from '../tool-result-codec';
 import { ToolResultRefusedError } from '../types';
 import type { OpenRepeat, ToolCall, ToolRun } from '../types';
+import type { WrittenResult } from './types';
 
 interface CallPolicy {
   readonly policy: PolicyDecision;
@@ -89,13 +91,6 @@ export interface CalledRecord {
   readonly gate: PaidGate | null;
 }
 
-interface WrittenResult {
-  readonly sequence: number;
-
-  // what the record holds: the result, or the error that replaced it when the write was refused
-  readonly settled: Settled;
-}
-
 interface WrittenCall extends CalledRecord {
   // the result written in the call's own transaction, and null when the call settles later
   readonly result: WrittenResult | null;
@@ -120,6 +115,9 @@ export interface CallRecordFields {
 
   // the snapshot that supplied the declaration the call loaded, when one did
   readonly definitionsHash?: string | undefined;
+
+  // the key that finds the call after a crash, when a step records it under one
+  readonly callKey?: string | undefined;
 }
 
 export function makeCallRecorder(
@@ -139,6 +137,26 @@ export function makeCallRecorder(
   };
 
   const recordInput = options.registry.findTool(call.tool)?.definition.recordInput;
+  const callKey = fields.callKey;
+  const requireStepHeld = options.requireStepHeld;
+
+  invariant(
+    callKey === undefined || requireStepHeld !== undefined,
+    'a call with a call key needs requireStepHeld, which checks its step lease in each write',
+  );
+
+  // A call with a call key writes nothing once its step has lost the lease.
+  const requireKeyedStepHeld = async (tx: WriteTransaction): Promise<void> => {
+    if (callKey !== undefined) {
+      await requireStepHeld?.(tx, run);
+    }
+  };
+
+  const writeKeyedBeside = async (tx: WriteTransaction, written: WrittenResult): Promise<void> => {
+    if (callKey !== undefined) {
+      await options.writeBesideResult?.(tx, callKey, written);
+    }
+  };
 
   const writeResultInTransaction = async (
     tx: WriteTransaction,
@@ -172,6 +190,7 @@ export function makeCallRecorder(
 
   return {
     writeCall: async (decided, settle) => {
+      const guarded = settle === undefined ? [] : await readGuardedValues(options);
       const proposed: { shortID: string | null } = { shortID: null };
 
       const writeCallRecord = async (tx: WriteTransaction): Promise<CalledRecord> => {
@@ -197,9 +216,15 @@ export function makeCallRecorder(
               ...(decided === null || decided.deadlineAt === null
                 ? {}
                 : { deadlineAt: decided.deadlineAt }),
+              ...(callKey === undefined ? {} : { callKey }),
             }),
             erasable: {
               input,
+
+              // a plain hash of the arguments, so it goes when their key goes
+              ...(callKey === undefined || !isAllowedOrAsked(decided)
+                ? {}
+                : { actionHash: decided.actionHash }),
               ...(destinations.length === 0
                 ? {}
                 : {
@@ -352,6 +377,8 @@ export function makeCallRecorder(
       };
 
       const result = await withWriteTransaction(options.log.writer, async (tx) => {
+        await requireKeyedStepHeld(tx);
+
         const called = await writeCallRecord(tx);
 
         // A call that writes a new ask commits before its result, so a crash between the two
@@ -367,11 +394,15 @@ export function makeCallRecorder(
           'a result written with its call writes nothing beside it',
         );
 
-        const clean = removeOwnValues(settled, options.readOwnValues?.() ?? []);
+        const clean = removeGuardedValues(settled, guarded);
 
         const sequence = await writeResultInTransaction(tx, called.sequence, clean);
 
-        return { ...called, result: { sequence, settled: clean } };
+        const written = { sequence, settled: clean };
+
+        await writeKeyedBeside(tx, written);
+
+        return { ...called, result: written };
       });
 
       if (NIXIE_TEST_BUILD && proposed.shortID !== null) {
@@ -381,14 +412,32 @@ export function makeCallRecorder(
       return result;
     },
     writeSettled: async (callSequence, raw) => {
-      const settled = removeOwnValues(raw, options.readOwnValues?.() ?? []);
+      const guarded = await readGuardedValues(options);
+
+      const settled = removeGuardedValues(raw, guarded);
+
+      // only the tool's own writeBeside refuses its result; a refusal the hook throws fails the call
+      const toolRefusal: { error: ToolResultRefusedError | null } = { error: null };
 
       const writeSettled = (toWrite: Settled): Promise<number> =>
         withWriteTransaction(options.log.writer, async (tx) => {
+          await requireKeyedStepHeld(tx);
+
           const sequence = await writeResultInTransaction(tx, callSequence, toWrite);
 
-          await toWrite.writeBeside?.(tx, sequence);
+          try {
+            await toWrite.writeBeside?.(tx, sequence);
+          } catch (error) {
+            if (error instanceof ToolResultRefusedError) {
+              toolRefusal.error = error;
+            }
+
+            throw error;
+          }
+
           await toWrite.writeCharge?.(tx);
+
+          await writeKeyedBeside(tx, { sequence, settled: toWrite });
 
           return sequence;
         });
@@ -396,14 +445,19 @@ export function makeCallRecorder(
       try {
         return { sequence: await writeSettled(settled), settled };
       } catch (error) {
-        if (!(error instanceof ToolResultRefusedError)) {
+        const refusal = toolRefusal.error;
+
+        if (refusal === null || error !== refusal) {
           throw error;
         }
 
-        const refused: Settled = {
-          ...buildMessage('error', error.message, { source: 'untrusted' }),
-          ...(settled.writeCharge === undefined ? {} : { writeCharge: settled.writeCharge }),
-        };
+        const refused: Settled = removeGuardedValues(
+          {
+            ...buildMessage('error', refusal.message, { source: 'untrusted' }),
+            ...(settled.writeCharge === undefined ? {} : { writeCharge: settled.writeCharge }),
+          },
+          guarded,
+        );
 
         return { sequence: await writeSettled(refused), settled: refused };
       }
@@ -415,4 +469,20 @@ const trustOrder: readonly ContentSource[] = ['untrusted', 'owner_data', 'owner'
 
 function pickLeastTrusted(sources: readonly ContentSource[]): ContentSource | null {
   return trustOrder.find((source) => sources.includes(source)) ?? null;
+}
+
+// The forms of every guarded value, read before the write transaction opens: a transaction holds
+// the one writer, and the vault reads through it
+async function readGuardedValues(options: Pick<ToolCallOptions, 'guarded'>) {
+  if (options.guarded === undefined) {
+    return [];
+  }
+
+  const values = await options.guarded.readValues();
+
+  return buildGuardedForms(values, options.guarded.minChars);
+}
+
+function isAllowedOrAsked(decided: CallPolicy | null): decided is CallPolicy {
+  return decided?.policy.decision.outcome === 'allow' || decided?.policy.decision.outcome === 'ask';
 }

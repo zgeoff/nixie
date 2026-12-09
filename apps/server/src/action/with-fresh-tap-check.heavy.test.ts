@@ -739,7 +739,7 @@ test('it gives a running attempt its key until the attempt ends, past 2 minutes 
   expect(seen).toStrictEqual([true]);
 });
 
-test('it dots a locked secret out for the guard while its attempt runs past 2 minutes, and no longer once the attempt ends', async () => {
+test('it cuts a locked secret out for the guard while its attempt runs past 2 minutes, and no longer once the attempt ends', async () => {
   const ctx = await setupTest();
   const action = await ctx.seed.sealedAction();
 
@@ -749,22 +749,25 @@ test('it dots a locked secret out for the guard while its attempt runs past 2 mi
 
   await action.answerHold(tap);
 
-  const result = { text: 'Your password is Qv8-plain-password-32.' };
-  const seen: unknown[] = [];
+  const text = 'Your password is Qv8-plain-password-32.';
+  const seen: string[] = [];
 
   ctx.attempt.during = async () => {
     ctx.clock.advance(120_000);
 
-    const late = await ctx.api.vault.guard.redactResult(result);
+    const scrub = await ctx.api.vault.guard.readScrubber();
 
-    seen.push(late);
+    seen.push(scrub(text));
   };
 
   await ctx.runNext();
 
-  const after = await ctx.api.vault.guard.redactResult(result);
+  const scrubAfter = await ctx.api.vault.guard.readScrubber();
 
-  expect([...seen, after]).toStrictEqual([{ text: 'Your password is ••••••••.' }, result]);
+  expect([...seen, scrubAfter(text)]).toStrictEqual([
+    `Your password is [vault password removed: ${action.account}].`,
+    text,
+  ]);
 });
 
 test('it saves a new password that an attempt seals with its key after running past 2 minutes', async () => {
@@ -777,7 +780,7 @@ test('it saves a new password that an attempt seals with its key after running p
 
   await action.answerHold(tap);
 
-  const result = { text: 'Your new password is Qv8-fresh-password-34.' };
+  const text = 'Your new password is Qv8-fresh-password-34.';
   const seen: unknown[] = [];
 
   ctx.attempt.during = async () => {
@@ -795,12 +798,15 @@ test('it saves a new password that an attempt seals with its key after running p
       guard: () => Promise.resolve(true),
     });
 
-    const dotted = await ctx.api.vault.guard.redactResult(result);
+    const scrub = await ctx.api.vault.guard.readScrubber();
 
-    seen.push(updated, dotted);
+    seen.push(updated, scrub(text));
   };
 
   await ctx.runNext();
 
-  expect(seen).toStrictEqual([{ kind: 'updated' }, { text: 'Your new password is ••••••••.' }]);
+  expect(seen).toStrictEqual([
+    { kind: 'updated', isGuarded: true },
+    `Your new password is [vault password removed: ${action.account}].`,
+  ]);
 });

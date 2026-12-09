@@ -1,9 +1,8 @@
-import { removeSummaryKeys } from '@heynixie/compaction';
-import { removeWebFetchThread } from '@heynixie/connectors/web';
 import { writeRecords } from '@heynixie/log/records';
 import { modelSessionCleanupCompletedCodec } from '@heynixie/models';
 import { conversationTaskID, readRunningStep, waitForStepEnd } from '@heynixie/tasks/task';
 import type { ConversationRun, SessionCleanupCause } from '../types';
+import { removeSessionCopies } from '../utils/remove-session-copies';
 import { runGuestPurge } from '../utils/run-guest-purge';
 import { writeSessionInvalidated } from './write-session-invalidated';
 
@@ -27,8 +26,7 @@ export function runSessionCleanup(run: CleanupRun, cause: SessionCleanupCause): 
     run.clearFetchPauses();
 
     await writeSessionInvalidated(run.context, cause);
-    await removeSummaryKeys(run.context.log, conversationTaskID);
-    await removeWebFetchThread(run.context.log, conversationTaskID);
+    await removeSessionCopies(run.context.log, conversationTaskID);
 
     if (run.sandbox !== null) {
       await runGuestPurge({ harness: run.harness, sandbox: run.sandbox, command: run.command });

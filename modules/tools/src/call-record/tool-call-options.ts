@@ -1,10 +1,12 @@
 import type { BudgetsContext } from '@heynixie/budgets';
-import type { Definitions, Log } from '@heynixie/log/records';
+import type { GuardedValue } from '@heynixie/egress/credential';
+import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import type { ToolGroupContext } from '../deferral/types';
 import type { ActionQueue, ToolRegistry, ToolRun } from '../types';
+import type { WrittenResult } from './types';
 
 export interface WrittenAsk {
   readonly thread: string;
@@ -32,17 +34,30 @@ export interface ToolCallOptions {
   // can hold the process there. The release build never sets it.
   readonly afterProposalCommit?: (ask: WrittenAsk) => Promise<void>;
 
-  // Runs in the transaction that writes a new ask, and throws when the run's step no longer holds
-  // its lease, so no ask opens after the stop that withdrew the task's asks. Absent, no step is
-  // checked.
+  // Throws when the run's step no longer holds its lease. It runs in the transaction of a new ask,
+  // and for a call with a call key first in each transaction that writes the call or its result.
+  // Absent, no step is checked, and a call with a call key is refused before it writes anything.
   readonly requireStepHeld?: (tx: Transaction<unknown>, run: ToolRun) => Promise<void>;
+
+  // Runs for a call with a call key in each transaction that writes its result, after the result,
+  // so what it writes commits or rolls back with the result. It gets the result as the record holds
+  // it.
+  readonly writeBesideResult?: (
+    tx: WriteTransaction,
+    callKey: string,
+    written: WrittenResult,
+  ) => Promise<void>;
 
   // what a paid tool charges; a deployment with a paid tool sets it
   readonly budgets?: BudgetsContext;
 
-  // the values nixie holds as its own, read when each result settles, so no result reaches the
-  // model or the log with one of them in it
-  readonly readOwnValues?: () => readonly string[];
+  // the values that no result may carry to the model or the log, such as the values nixie holds as
+  // its own and the secrets of the vault, each with the marker that stands where it was cut. They
+  // are read when each result settles, and a text value shorter than `minChars` is never matched.
+  readonly guarded?: {
+    readonly readValues: () => Promise<readonly GuardedValue[]>;
+    readonly minChars: number;
+  };
 
   // What the connections allow, read once for each list and each call, so a conversation follows a
   // consent that changes it. Without it, no tool is held back and a pin never hides a tool.

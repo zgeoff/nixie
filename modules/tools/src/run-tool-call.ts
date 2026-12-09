@@ -65,6 +65,10 @@ export interface ToolCallRequest {
 
   // the record that the call's tool_called takes as its parent
   readonly parent?: number;
+
+  // `${sequence of the model message}:${the call's place in it}`, which finds the call after a
+  // crash; a call with one checks its step's lease in each write and runs writeBesideResult
+  readonly callKey?: string;
 }
 
 export async function runToolCall(
@@ -72,7 +76,7 @@ export async function runToolCall(
   run: ToolRun,
   options: ToolCallOptions,
 ): Promise<CallToolResult> {
-  const { parent, ...fields } = request;
+  const { parent, callKey, ...fields } = request;
   const requested: ToolCall = { ...fields, callID: crypto.randomUUID() };
   const definitions = options.definitions();
   const found = options.registry.findTool(requested.tool);
@@ -83,6 +87,7 @@ export async function runToolCall(
     parent,
     pinHash,
     definitionsHash: found?.definition.definitionsHash,
+    callKey,
   };
 
   const requestRecorder = makeCallRecorder(requested, run, options, recordedFields);

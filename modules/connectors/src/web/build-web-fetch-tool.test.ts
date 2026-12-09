@@ -460,6 +460,94 @@ test('it fetches the page a link ID names, and returns the URL the fetch ended a
   });
 });
 
+test('it stores a link with a vault secret cut from its target, so no stored link holds the secret', async () => {
+  const ctx = await setupTest();
+
+  const pages: Readonly<Record<string, PageReply>> = {
+    'https://bakery.test/news': {
+      kind: 'page',
+      retryAfterMs: null,
+      isGated: true,
+      url: 'https://bakery.test/news',
+      status: 200,
+      contentType: 'text/html',
+      text: 'Reset it \u{E000}0\u{E001} here.',
+      links: ['https://mill.test/reset/violet-harbour'],
+      isTruncated: false,
+      blocked: null,
+    },
+    'https://mill.test/reset/violet-harbour': {
+      kind: 'page',
+      retryAfterMs: null,
+      isGated: true,
+      url: 'https://mill.test/reset/done',
+      status: 200,
+      contentType: 'text/html',
+      text: 'Reset.',
+      links: [],
+      isTruncated: false,
+      blocked: null,
+    },
+  };
+
+  const readPage = mock((url: string) =>
+    Promise.resolve(
+      pages[url] ?? { kind: 'failed' as const, reason: 'no such page', isGated: true },
+    ),
+  );
+
+  const tool = buildWebFetchTool(readPage, {
+    log: ctx.log,
+    textBytes: 20_000,
+    linkPathChars: 40,
+    pageStoreBytes: 20_971_520,
+    imageLongEdge: 1568,
+    backoff: ctx.backoff,
+    backoffWaitMs: 5000,
+    cacheMs: 0,
+    findSecret: () => null,
+    isOwnerTyped: () => Promise.resolve(false),
+    logger: () => {},
+    secretTypedURLCovers: 'redirects',
+    clock: ctx.clock,
+    readGuard: () => ({
+      readScrubber: () => Promise.resolve((text) => text.replaceAll('violet-harbour', 'CUT')),
+      readURLRefusal: () => Promise.resolve(null),
+    }),
+  });
+
+  const run = {
+    runID: 'conversation',
+    thread: 'conversation',
+    logThread: 'conversation',
+    tools: ['web.fetch'],
+    model: { model: 'model-a', profile: 'chat-direct' },
+    session: { key: 'session-a', invalidatedThrough: 0 },
+  };
+
+  const shown = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'web.fetch',
+      input: { url: 'https://bakery.test/news' },
+      toolUseID: null,
+    },
+    { callSequence: 1, run },
+  );
+
+  await tool.run(
+    { callID: 'call-2', tool: 'web.fetch', input: { link: 'L1' }, toolUseID: null },
+    { callSequence: 1, run },
+  );
+
+  expect({ shown, followed: readPage.mock.lastCall?.[0] }).toStrictEqual({
+    shown: expect.objectContaining({
+      result: expect.objectContaining({ text: 'Reset it [L1 · mill.test/reset/CUT] here.' }),
+    }),
+    followed: 'https://mill.test/reset/CUT',
+  });
+});
+
 test("it fetches the URL of a search hit by the hit's link ID", async () => {
   const ctx = await setupTest();
 
@@ -1116,6 +1204,90 @@ test('it refuses a link that does not read as a link ID', async () => {
     status: 'error',
     message: 'https://bakery.test/ is not a link ID; an ID reads like L12',
   });
+});
+
+test('it cuts a stored secret that a page holds across the end of one part and the start of the next', async () => {
+  const ctx = await setupTest();
+
+  const secret = 'violet-harbour-passphrase';
+
+  const reply: PageReply = {
+    kind: 'page',
+    retryAfterMs: null,
+    isGated: true,
+    url: 'https://lighthouse.test/keeper',
+    status: 200,
+    contentType: 'text/html',
+    text: `${'a'.repeat(20)}${secret}${'b'.repeat(10)}`,
+    links: [],
+    isTruncated: false,
+    blocked: null,
+  };
+
+  const tool = buildWebFetchTool(() => Promise.resolve(reply), {
+    log: ctx.log,
+    textBytes: 30,
+    linkPathChars: 24,
+    pageStoreBytes: 20_971_520,
+    imageLongEdge: 1568,
+    backoff: ctx.backoff,
+    backoffWaitMs: 5000,
+    cacheMs: 0,
+    findSecret: () => null,
+    isOwnerTyped: () => Promise.resolve(false),
+    logger: () => {},
+    secretTypedURLCovers: 'redirects',
+    clock: ctx.clock,
+    readGuard: () => ({
+      readScrubber: () => Promise.resolve((text) => text.replaceAll(secret, '[cut]')),
+      readURLRefusal: () => Promise.resolve(null),
+    }),
+  });
+
+  const run = {
+    callSequence: 1,
+    run: {
+      runID: 'conversation',
+      thread: 'conversation',
+      logThread: 'conversation',
+      tools: ['web.fetch'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+      session: { key: 'session-a', invalidatedThrough: 0 },
+    },
+  };
+
+  const first = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'web.fetch',
+      input: { url: 'https://lighthouse.test/keeper' },
+      toolUseID: null,
+    },
+    run,
+  );
+
+  invariant(first.status === 'ok' && typeof first.result['page'] === 'string');
+
+  const second = await tool.run(
+    {
+      callID: 'call-2',
+      tool: 'web.fetch',
+      input: { page: first.result['page'], part: 2 },
+      toolUseID: null,
+    },
+    run,
+  );
+
+  invariant(second.status === 'ok');
+
+  const texts = [first.result['text'], second.result['text']];
+
+  invariant(
+    texts.every((text) => typeof text === 'string'),
+    'each part holds text',
+  );
+
+  expect(texts.join('')).toBe(`${'a'.repeat(20)}[cut]${'b'.repeat(10)}`);
 });
 
 test('it cuts the link text of a long page full of links from about 42,000 characters to under 10,000', async () => {

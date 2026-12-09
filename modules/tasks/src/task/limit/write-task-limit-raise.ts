@@ -1,5 +1,6 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import { readLimitRecords } from '../../limit/read-limit-records';
+import { probeRunAuthorityMoved } from '../../run/probe-run-authority-moved';
 import type { TaskLimits, TaskState, TasksContext, TasksTables } from '../../types';
 import { writeTaskControlInTransaction } from '../write-task-control-in-transaction';
 import type { AskedLimits, TaskLimitRaiseRefusal } from './plan-task-limit-raise';
@@ -29,7 +30,10 @@ export type TaskLimitRaiseOutcome =
 // The raise commits first. The caller sets the sandbox's limit after the commit, because a limit set
 // before it would let the sandbox spend past a raise that failed.
 export async function writeTaskLimitRaise(
-  context: Pick<TasksContext, 'definitions' | 'log' | 'runSettings' | 'runners'>,
+  context: Pick<
+    TasksContext,
+    'definitions' | 'log' | 'runSettings' | 'runners' | 'probeAuthorityMoved'
+  >,
   raise: TaskLimitRaise,
 ): Promise<TaskLimitRaiseOutcome> {
   const outcome = await writeRaise(context, raise);
@@ -46,7 +50,10 @@ type RaisedOutcome =
   | Extract<TaskLimitRaiseOutcome, { status: 'refused' }>;
 
 function writeRaise(
-  context: Pick<TasksContext, 'definitions' | 'log' | 'runSettings' | 'runners'>,
+  context: Pick<
+    TasksContext,
+    'definitions' | 'log' | 'runSettings' | 'runners' | 'probeAuthorityMoved'
+  >,
   raise: TaskLimitRaise,
 ): Promise<RaisedOutcome> {
   return withWriteTransaction(context.log.writer, async (tx) => {
@@ -66,6 +73,12 @@ function writeRaise(
 
     if (plan.status === 'refused') {
       return plan;
+    }
+
+    const isMoved = await probeRunAuthorityMoved(tx, context, raise.taskID);
+
+    if (isMoved) {
+      return { status: 'refused', reason: 'authority_moved' };
     }
 
     await writeTaskLimitHoldInTransaction(tx, context, raise.taskID, {

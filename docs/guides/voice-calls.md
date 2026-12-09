@@ -10,8 +10,7 @@ a call from the call screen in the app. For how a call runs, read the
 - An OpenAI API key with access to GPT-Live. A host outside the US and the EU can run calls: test
   sessions from a host in Australia worked. When OpenAI refuses your host's session request, the
   call ends before it connects.
-- Your audio goes to OpenAI. OpenAI keeps each call for 30 days for abuse monitoring, as
-  [decision 0014](../decisions/0014-voice-pipeline.md#consequences) says.
+- Your audio goes to OpenAI. OpenAI keeps each call for 30 days for abuse monitoring.
 - A checkout of your definitions repo whose `nixie.yaml` holds `format: 5`.
 
 ## Add the key

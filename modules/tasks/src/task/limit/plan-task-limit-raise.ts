@@ -10,7 +10,7 @@ export interface AskedLimits {
   readonly dollars?: number | undefined;
 }
 
-export type TaskLimitRaiseRefusal = 'unknown_task' | 'not_held' | 'not_raised';
+export type TaskLimitRaiseRefusal = 'unknown_task' | 'not_held' | 'not_raised' | 'authority_moved';
 
 export type TaskLimitRaisePlan =
   | { readonly status: 'planned'; readonly limits: TaskLimits }

@@ -146,7 +146,7 @@ test('it signs up on the page, and the made password reaches no model request, r
     signUp: {
       status: 'signed_in',
       state: 'ready',
-      text: 'Welcome\n\nYour account is ready. Your password is ••••••••.',
+      text: `Welcome\n\nYour account is ready. Your password is [vault password removed: ${entries.entries[0]?.account}].`,
     },
     passwordLength: 24,
     entries: [['garden forum', 'ready', true]],

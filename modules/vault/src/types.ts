@@ -1,6 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { SecretGuard } from '@heynixie/connectors/computer';
 import type { CheckedTables } from '@heynixie/db/migration';
+import type { GuardedValue } from '@heynixie/egress/credential';
 import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { VaultConfig } from './config/vault-config-schema';
 
@@ -127,6 +128,9 @@ export interface VaultSettings {
   readonly defaultGroup: string;
   readonly pendingNoticeAfterMs: number;
   readonly dumpsKept: number;
+
+  // the length under which nixie can't redact a password, so a shorter one saves with a warning
+  readonly redactMinChars: number;
 }
 
 export interface VaultContext {
@@ -142,8 +146,9 @@ export interface VaultContext {
   readonly createShortID: () => string;
 }
 
-export function toVaultSettings(config: VaultConfig): VaultSettings {
+export function toVaultSettings(config: VaultConfig, redactMinChars: number): VaultSettings {
   return {
+    redactMinChars,
     defaultGroup: config.default_group,
     pendingNoticeAfterMs: config.pending_notice_after,
     dumpsKept: config.dumps_kept,
@@ -162,6 +167,17 @@ interface HeldSecretScan {
 }
 
 export interface VaultGuard extends SecretGuard {
+  // the length under which a text secret is never matched
+  readonly minChars: number;
+
+  // Each secret of the vault that it holds open, with the marker that stands where a scrub cuts it,
+  // before the minimum length leaves any out. The recorder scrubs every tool result with them.
+  readonly readGuardedValues: () => Promise<readonly GuardedValue[]>;
+
+  // The scrubber of the vault's secrets and these extra values, such as a password that a fill
+  // typed and that no entry holds. A value shorter than the minimum is left in.
+  readonly readScrubber: (extra?: readonly GuardedValue[]) => Promise<(text: string) => string>;
+
   // Whether a request holds a vault secret: any secret but a card's code in its text, or a card's
   // code in its code text, because a path or a header may hold a code's few digits by chance
   readonly probeSecretHeld: (scan: HeldSecretScan) => Promise<boolean>;

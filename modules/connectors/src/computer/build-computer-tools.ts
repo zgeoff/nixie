@@ -1,3 +1,5 @@
+import type { JSONObject } from '@heynixie/log/records';
+import { scrubJSONObject } from '@heynixie/tools/definition';
 import type { DirectResult, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ActionConnector, ProviderResponse } from '../types';
@@ -13,7 +15,6 @@ import { buildHandoverTools } from './handover/build-handover-tools';
 import { refuseComputer, refuseUntilMoved } from './run-computer-call';
 import type { Computer } from './start-computer';
 import type { ComputerAttempt } from './types';
-import { redactComputerResult, withSecretRedaction } from './with-secret-redaction';
 
 export interface ComputerTools {
   readonly tools: readonly ToolDefinition[];
@@ -59,9 +60,7 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
       ...buildScreenTools(options, state),
       ...buildShellTools(options, state),
       ...buildHandoverTools(options),
-    ].map((tool) =>
-      withSecretRedaction(options, withTakeoverGate(options, withMoveGate(options, tool))),
-    ),
+    ].map((tool) => withTakeoverGate(options, withMoveGate(options, tool))),
     connector: {
       reconcile: { kind: 'none' },
       run: (attempt) =>
@@ -71,17 +70,23 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
             const moving = await refuseUntilMoved(options);
             const ran = await (moving ?? runQueued(options, state, attempt));
 
-            const result = { ...ran, result: await redactComputerResult(options, ran.result) };
-            const refused = refusedSchema.safeParse(result.result['refused']);
+            // the refusal's code is read before the scrub, so a secret that equals a code can't
+            // turn a retryable refusal into a final one
+            const refused = refusedSchema.safeParse(ran.result['refused']);
+
+            const result = await scrubQueuedResult(options, ran.result);
+
+            const scrubbed = refusedSchema.safeParse(result['refused']);
+            const message = scrubbed.success ? scrubbed.data.message : '';
 
             return refused.success
-              ? toRefusal(refused.data)
+              ? toRefusal(refused.data.code, message)
               : {
                   kind: 'success',
-                  result: result.result,
-                  ...(result.images === undefined || result.images.length === 0
+                  result,
+                  ...(ran.images === undefined || ran.images.length === 0
                     ? {}
-                    : { images: result.images }),
+                    : { images: ran.images }),
                 };
           },
           { kind: 'refused_retryable', reason: takenOverMessage },
@@ -197,10 +202,25 @@ function runQueued(
   return runBrowserAct(options, state, attempt);
 }
 
-function toRefusal(refused: z.infer<typeof refusedSchema>): ProviderResponse {
-  return refused.code === 'BUSY' || refused.code === 'COMPUTER_MOVING'
-    ? { kind: 'refused_retryable', reason: refused.message }
-    : { kind: 'refused', reason: refused.message };
+// A queued tool's result is written to the action's outcome before the recorder reads it, so the
+// stored secrets are cut from it here, as the recorder cuts them from the copy that the model reads.
+async function scrubQueuedResult(
+  options: Pick<ComputerToolOptions, 'readGuard'>,
+  result: JSONObject,
+): Promise<JSONObject> {
+  if (options.readGuard === undefined) {
+    return result;
+  }
+
+  const scrub = await options.readGuard().readScrubber();
+
+  return scrubJSONObject(result, scrub);
+}
+
+function toRefusal(code: string, message: string): ProviderResponse {
+  return code === 'BUSY' || code === 'COMPUTER_MOVING'
+    ? { kind: 'refused_retryable', reason: message }
+    : { kind: 'refused', reason: message };
 }
 
 export const computerToolNames = [

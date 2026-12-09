@@ -15,7 +15,11 @@ import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credent
 import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { modelSessionSummarizedCodec, resolveRoleProfile } from '@heynixie/models';
-import { buildMockModelsConfig, buildStubModelMeter } from '@heynixie/models/test-utils';
+import {
+  buildMockModelsConfig,
+  buildStubModelMeter,
+  seedTranscriptRecords,
+} from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { inboxKinds, waitNoticeCodec, writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
@@ -2215,6 +2219,65 @@ test('it invalidates the session, removes the guest session state and records th
   ]);
 
   expect(completed.at(0)?.sequence).toBeGreaterThan(invalidated.at(0)?.sequence ?? Infinity);
+});
+
+test("it removes the keys of the conversation's transcript records on a forget, and keeps a task's", async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner({
+    models: buildMockModelsConfig(),
+    credential: buildMockCredentialRef(),
+    toolNames: ['notes_read'],
+  });
+
+  await seedTranscriptRecords(ctx.context, 'conversation');
+  await seedTranscriptRecords(ctx.context, 'task-tides');
+
+  await runner.cleanupSessions({ itemID: '0b4f4c8e-3d0a-4c39-9a51-6f1f1f2b8c01' });
+
+  const openings = await ctx.readKinds('model.transcript_opened');
+  const messages = await ctx.readKinds('model.message');
+
+  expect(
+    [...openings, ...messages].map((record) => [
+      record.kind,
+      record.thread,
+      record.erasable.status,
+    ]),
+  ).toStrictEqual([
+    ['model.transcript_opened', 'conversation', 'shredded'],
+    ['model.transcript_opened', 'task-tides', 'readable'],
+    ['model.message', 'conversation', 'shredded'],
+    ['model.message', 'task-tides', 'readable'],
+  ]);
+});
+
+test('it keeps the keys of the transcript records on a forget whose invalidation fails to write', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner({
+    models: buildMockModelsConfig(),
+    credential: buildMockCredentialRef(),
+    toolNames: ['notes_read'],
+  });
+
+  await seedTranscriptRecords(ctx.context, 'conversation');
+
+  // a record sequence that is no whole number fails the invalidation record's schema
+  const settled = await Promise.allSettled([runner.cleanupSessions({ recordSequence: 1.5 })]);
+  const invalidated = await ctx.readKinds('model.session_invalidated');
+  const messages = await ctx.readKinds('model.message');
+
+  expect(settled).toMatchObject([{ status: 'rejected' }]);
+
+  expect([invalidated, messages.map((record) => record.erasable.status)]).toStrictEqual([
+    [],
+    ['readable'],
+  ]);
 });
 
 test('it names the forgotten record in the cleanup records of a record forget', async () => {

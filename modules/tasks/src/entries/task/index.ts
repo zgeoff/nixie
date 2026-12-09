@@ -122,6 +122,7 @@ export { writeDefinitionTasksInTransaction } from '../../definition/write-defini
 export type { DefinitionFire } from '../../definition/pick-definition-fire';
 export type { DefinitionHold } from '../../definition/pick-definition-hold';
 export { readDefinitionHold } from '../../definition/read-definition-hold';
+export { readDefinitionPinnedHashes } from '../../run/read-definition-pinned-hashes';
 export type { DefinitionTaskAnswer } from '../../definition/read-definition-task-in-transaction';
 export { readDefinitionTaskInTransaction } from '../../definition/read-definition-task-in-transaction';
 export { writeDefinitionTaskRevivalInTransaction } from '../../definition/write-definition-task-revival-in-transaction';
@@ -190,6 +191,7 @@ export type {
 } from '../../task/write-task-control-in-transaction';
 
 export { runControlEnded } from '../../task/write-task-control';
+export type { AuthorityMovedRefusal } from '../../task/write-task-control-in-transaction';
 export { writeTaskControlInTransaction } from '../../task/write-task-control-in-transaction';
 export type { TaskResumeRequest } from '../../task/resume/write-task-resume-in-transaction';
 export { writeTaskResumeInTransaction } from '../../task/resume/write-task-resume-in-transaction';

@@ -32,8 +32,10 @@ export interface EntryUpdateRequest {
   readonly guard: WriteGuard;
 }
 
+// An update that saves a new password shorter than the minimum says `isGuarded: false`, because
+// nixie can't redact it. An update that changes no password leaves `isGuarded` out.
 export type EntryUpdateResult =
-  | { readonly kind: 'updated' }
+  | { readonly kind: 'updated'; readonly isGuarded?: boolean }
   | { readonly kind: 'not_found' }
   | { readonly kind: 'forgotten' }
   | { readonly kind: 'unknown_group' }
@@ -99,7 +101,9 @@ export async function writeEntryUpdate(
     await writeLegacyMove(context, sealed.opened).catch(() => null);
   }
 
-  return { kind: 'updated' };
+  return request.password === undefined
+    ? { kind: 'updated' }
+    : { kind: 'updated', isGuarded: request.password.length >= context.settings.redactMinChars };
 }
 
 interface SealedSecret {

@@ -86,6 +86,14 @@ const invalid = {
 
 const destinationsSchema = z.array(z.string().regex(/^\S+$/u)).max(100);
 
+// a rule that an undo left as it was, because someone changed it after the approval
+const leftRuleSchema = z.object({ ruleID: z.string(), reason: z.literal('edited') });
+
+const undoneTaskRulesSchema = z.object({
+  undone: z.array(z.string()),
+  left: z.array(leftRuleSchema),
+});
+
 export const ruleContract = {
   readRule: signedIn
     .errors(notFound)
@@ -124,6 +132,15 @@ export const ruleContract = {
       }),
     )
     .output(z.object({ ruleID: z.string(), revision: revisionSchema })),
+
+  undoTaskRules: signedIn
+    .errors(reusedIDErrors)
+    .errors({
+      NOT_FOUND: { message: "No approval of a job's rules has this ID", status: 404 },
+      NOT_STARTED: { message: 'Rule definitions are not ready yet', status: 503 },
+    })
+    .input(z.object({ proposalID: proposalIDSchema, clientActionID: z.uuid() }))
+    .output(undoneTaskRulesSchema),
 
   editProposedRule: signedIn
     .errors(reusedIDErrors)

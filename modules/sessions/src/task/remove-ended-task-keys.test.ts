@@ -1,0 +1,72 @@
+import { expect, test } from 'bun:test';
+import { readRecords } from '@heynixie/log/records';
+import { seedTranscriptRecords } from '@heynixie/models/test-utils';
+import { seedDefinitionTask } from '@heynixie/tasks/test-utils';
+import { startTestTasks } from '../test-utils/start-test-tasks';
+import { removeEndedTaskKeys } from './remove-ended-task-keys';
+
+async function setupTest() {
+  const tasks = await startTestTasks();
+
+  return {
+    ...tasks,
+    readThread: async (thread: string) => {
+      const entries = await readRecords(tasks.context.log, { afterSequence: 0 });
+
+      return entries
+        .filter((entry) => entry.record.thread === thread)
+        .map((entry) => [entry.record.kind, entry.record.erasable.status]);
+    },
+  };
+}
+
+test("it invalidates an ended task's session, then removes the keys of the transcript before it", async () => {
+  const ctx = await setupTest();
+  const taskID = await seedDefinitionTask(ctx, { definitionID: 'tides', definitionHash: null });
+
+  await seedTranscriptRecords(ctx.context, taskID);
+  await removeEndedTaskKeys(ctx.context, taskID);
+
+  const thread = await ctx.readThread(taskID);
+
+  expect(thread).toStrictEqual([
+    ['task.created', 'none'],
+    ['task.definition_set', 'none'],
+    ['task.definition_set', 'none'],
+    ['model.transcript_opened', 'shredded'],
+    ['model.request_started', 'none'],
+    ['model.message', 'shredded'],
+    ['model.input_added', 'shredded'],
+    ['model.request_started', 'none'],
+    ['model.request_ended', 'shredded'],
+    ['model.session_invalidated', 'none'],
+  ]);
+});
+
+test('it removes no key and writes nothing for a task whose definition was restored after it ended', async () => {
+  const ctx = await setupTest();
+  const taskID = await seedDefinitionTask(ctx, { definitionID: 'tides', definitionHash: null });
+
+  await seedDefinitionTask(ctx, { definitionID: 'tides', definitionHash: 'tides-v2' });
+  await seedTranscriptRecords(ctx.context, taskID);
+
+  const before = await ctx.readThread(taskID);
+
+  await removeEndedTaskKeys(ctx.context, taskID);
+
+  const after = await ctx.readThread(taskID);
+
+  expect(after).toStrictEqual(before);
+});
+
+test('it writes nothing for an ended task whose thread holds no transcript', async () => {
+  const ctx = await setupTest();
+  const taskID = await seedDefinitionTask(ctx, { definitionID: 'tides', definitionHash: null });
+  const before = await ctx.readThread(taskID);
+
+  await removeEndedTaskKeys(ctx.context, taskID);
+
+  const after = await ctx.readThread(taskID);
+
+  expect(after).toStrictEqual(before);
+});
