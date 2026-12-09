@@ -6,6 +6,20 @@ import { modelFieldsShape } from './model-fields-shape';
 
 const mark = z.int().nonnegative();
 
+// The marks that rendering a turn's input sets. A transcript's inbox input record holds them too.
+export const turnMarksShape = {
+  pinnedCore: memoryRefsSchema,
+  retrieved: memoryRefsSchema,
+  retrievedMessages: z.int().positive().array().exactOptional(),
+  invalidatedThrough: mark,
+  recalledThrough: mark.exactOptional(),
+  memoryNotedThrough: mark.exactOptional(),
+
+  // the wait notices past the turn's batch that its opening told, so no later turn tells them
+  // again
+  waitNoticesTold: mark.array().exactOptional(),
+};
+
 export const modelTurnEndedCodec = defineRecordCodec(
   'model.turn_ended',
   z.object({
@@ -27,18 +41,9 @@ export const modelTurnEndedCodec = defineRecordCodec(
     cutCalls: z.int().positive().exactOptional(),
     contextSize: z.int().nonnegative().exactOptional(),
     contextWindow: z.int().positive().exactOptional(),
-    pinnedCore: memoryRefsSchema,
-    retrieved: memoryRefsSchema,
-    retrievedMessages: z.int().positive().array().exactOptional(),
-    invalidatedThrough: mark,
+    ...turnMarksShape,
     sessionImageBytes: mark,
     sessionImageCount: mark,
-    recalledThrough: mark.exactOptional(),
-    memoryNotedThrough: mark.exactOptional(),
-
-    // the wait notices past the turn's batch that its opening told, so no later turn tells them
-    // again
-    waitNoticesTold: mark.array().exactOptional(),
     isSilent: z.literal(true).exactOptional(),
     isInterrupted: z.literal(true).exactOptional(),
   }),

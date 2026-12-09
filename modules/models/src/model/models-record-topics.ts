@@ -13,4 +13,9 @@ export const modelsRecordTopics = {
   'model.session_invalidated': [],
   'model.session_summarized': [],
   'model.session_cleanup_completed': [],
+  'model.transcript_opened': [],
+  'model.input_added': [],
+  'model.request_started': [],
+  'model.message': [],
+  'model.request_ended': [],
 } as const satisfies Record<ModelsRecordKind, readonly LiveTopic[]>;
