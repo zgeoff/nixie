@@ -1,3 +1,5 @@
+import type { ParseResult } from '@marcbachmann/cel-js';
+
 // The condition types of the policy module. The library's tree changes shape between major
 // versions, so nothing outside the module reads it: callers read these types alone.
 
@@ -78,4 +80,11 @@ export type ConditionResult =
 export interface ConditionSource {
   readonly cel: string;
   readonly note?: string | undefined;
+}
+
+export interface CompiledCondition {
+  readonly check: ConditionCheck;
+
+  // null when the check refused the condition
+  readonly run: ParseResult | null;
 }
