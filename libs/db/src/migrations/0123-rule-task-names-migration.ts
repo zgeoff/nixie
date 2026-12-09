@@ -254,6 +254,20 @@ async function rewriteHashFields(
   }
 }
 
+function moveHashFields(value: unknown, hashes: HashMap): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => moveHashFields(item, hashes));
+  }
+
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, moveHashField(key, item, hashes)]),
+    );
+  }
+
+  return value;
+}
+
 // The keys that hold a rule or proposal hash in a record payload or a projection row. Only a value
 // under one of these keys is rewritten, so a hash quoted in free text, such as a reason, stays.
 const hashKeys = new Set([
@@ -267,23 +281,19 @@ const hashKeys = new Set([
   'action_hash',
 ]);
 
-function moveHashFields(value: unknown, hashes: HashMap): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) => moveHashFields(item, hashes));
+// The keys that hold a list of rule hashes, such as the rules of a mandate.
+const hashListKeys = new Set(['ruleHashes']);
+
+function moveHashField(key: string, item: unknown, hashes: HashMap): unknown {
+  if (hashKeys.has(key) && typeof item === 'string') {
+    return hashes.get(item) ?? item;
   }
 
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        hashKeys.has(key) && typeof item === 'string'
-          ? (hashes.get(item) ?? item)
-          : moveHashFields(item, hashes),
-      ]),
-    );
+  if (hashListKeys.has(key) && Array.isArray(item)) {
+    return item.map((entry) => (typeof entry === 'string' ? (hashes.get(entry) ?? entry) : entry));
   }
 
-  return value;
+  return moveHashFields(item, hashes);
 }
 
 async function rewriteSnapshotForms(tx: Transaction<unknown>): Promise<void> {

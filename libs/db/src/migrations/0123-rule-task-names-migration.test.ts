@@ -283,6 +283,51 @@ test('it rewrites the rule hash of each record payload and the hash of a rule pr
   expect(closed.rows).toStrictEqual([{ proposal_hash: newProposal }]);
 });
 
+test('it rewrites the rule hashes of a mandate record and keeps its action hash', async () => {
+  const ctx = await setupTest();
+
+  const old = 'a'.repeat(64);
+  const other = 'd'.repeat(64);
+
+  await ctx.writeVersion(old, { id: 'r', outcome: 'allow', definitions: ['x'] });
+
+  await ctx.writeRecord(
+    'rules.mandate_proposed',
+    {
+      proposalID: 'p',
+      shortID: 's',
+      mandateID: 'm',
+      ruleHashes: [old, other],
+      actionHash: 'e'.repeat(64),
+      riskClass: 'always_ask',
+      expires: 9,
+      proposedBy: 'nixie',
+    },
+    'e'.repeat(64),
+  );
+
+  await ctx.runMigration();
+
+  const [version] = await ctx.readVersions();
+  const rows = await sql`select payload, action_hash from records`.execute(ctx.db);
+
+  expect(rows.rows).toStrictEqual([
+    {
+      payload: JSON.stringify({
+        proposalID: 'p',
+        shortID: 's',
+        mandateID: 'm',
+        ruleHashes: [version?.rule_hash, other],
+        actionHash: 'e'.repeat(64),
+        riskClass: 'always_ask',
+        expires: 9,
+        proposedBy: 'nixie',
+      }),
+      action_hash: 'e'.repeat(64),
+    },
+  ]);
+});
+
 test('it rewrites each rule of a snapshot form and keeps its hashes', async () => {
   const ctx = await setupTest();
 
