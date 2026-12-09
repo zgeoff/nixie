@@ -47,45 +47,30 @@ test('it gives equal bytes when it builds the same records twice', () => {
   expect(serializeInput(buildInput(records))).toBe(serializeInput(buildInput(records)));
 });
 
-test('it gives equal bytes for the same records read in a different order', () => {
-  const opening = buildMockTranscriptOpenedRecord({ sequence: 1 });
+test('it gives the bytes of sequence order for records read in another order', () => {
+  const older = buildMockTranscriptOpenedRecord({ sequence: 1, system: 'The old prompt.' });
+  const opening = buildMockTranscriptOpenedRecord({ sequence: 2, system: 'The new prompt.' });
 
-  const message = buildMockMessageRecord({
+  const question = buildMockInputAddedRecord({
     sequence: 3,
-    content: [
-      { type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } },
-      { type: 'call', id: 'toolu_02', name: 'beds.read', input: { bed: '4' } },
-    ],
+    source: { kind: 'notice' },
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'How is bed 3?' }] }],
   });
 
-  const second = buildMockInputAddedRecord({
+  const followUp = buildMockInputAddedRecord({
     sequence: 4,
-    source: { kind: 'tool', callKey: '3:1', result: 40 },
-    messages: [
-      {
-        role: 'result',
-        call: 1,
-        isError: false,
-        content: [{ type: 'text', text: 'Bed 4: beans.' }],
-      },
-    ],
+    source: { kind: 'notice' },
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'And bed 4?' }] }],
   });
 
-  const first = buildMockInputAddedRecord({
-    sequence: 5,
-    source: { kind: 'tool', callKey: '3:0', result: 41 },
-    messages: [
-      {
-        role: 'result',
-        call: 0,
-        isError: false,
-        content: [{ type: 'text', text: 'Bed 3: kale.' }],
-      },
-    ],
-  });
-
-  expect(serializeInput(buildInput([first, message, opening, second]))).toBe(
-    serializeInput(buildInput([opening, message, second, first])),
+  expect(serializeInput(buildInput([followUp, opening, question, older]))).toBe(
+    '{"input":{"cacheKey":"00000000-0000-4000-8000-000000000001","messages":[' +
+      '{"content":[{"text":"The garden log so far.","type":"text"}],"role":"user"},' +
+      '{"content":[{"text":"How is bed 3?","type":"text"}],"role":"user"},' +
+      '{"content":[{"text":"And bed 4?","type":"text"}],"role":"user"}],' +
+      '"system":"The new prompt.",' +
+      '"tools":[{"description":"Reads one bed.","inputSchema":{"type":"object"},"name":"beds.read"}]},' +
+      '"status":"ready"}',
   );
 });
 
