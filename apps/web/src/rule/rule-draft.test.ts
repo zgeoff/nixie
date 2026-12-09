@@ -7,7 +7,8 @@ test('it turns a rule into a draft and back to the same rule', () => {
     outcome: 'allow',
     tools: ['mail.send'],
     contexts: ['task'],
-    definitions: ['weekly-report'],
+    tasks: ['weekly-report'],
+    except: [{ destinations: ['*@example.net'] }],
     destinations: ['sam@example.org', '*@example.net'],
     sources: ['own_data'],
     checks: [

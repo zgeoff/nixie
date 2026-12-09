@@ -941,6 +941,23 @@ test('it reads a rule that lists tools by their old names as the rule with the n
   ]);
 });
 
+test('it moves an old tool name in an except block to its current name, with a warning', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'rules/web.yaml':
+      'ask-sends:\n  outcome: ask\n  effects: [send]\n  except:\n    - { tools: [web_fetch, mail.send] }\n',
+  });
+
+  expect(parsed.rules).toMatchObject([
+    { rule: { id: 'ask-sends', except: [{ tools: ['mail.send', 'web.fetch'] }] } },
+  ]);
+
+  expect(parsed.toolRenames).toStrictEqual([
+    { kind: 'tool_renamed', path: 'rules/web.yaml', from: 'web_fetch', to: 'web.fetch' },
+  ]);
+});
+
 test('it gives a rule with old tool names the form, and so the hash, of the same rule with the new names', () => {
   const ctx = setupTest();
 

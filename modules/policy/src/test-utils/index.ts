@@ -1,5 +1,7 @@
 export { buildAllowingDecisionPoint } from './build-allowing-decision-point';
 export { buildBalancedCondition } from './build-balanced-condition';
+export { evaluateRetiredCondition } from './evaluate-retired-condition';
+export { buildRuleCall } from './build-rule-call';
 export { buildTestDecisionPoint } from './build-test-decision-point';
 export { buildPolicyCall } from './build-policy-call';
 export { readStarterDecisionPoint } from './read-starter-decision-point';

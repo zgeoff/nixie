@@ -3,8 +3,8 @@ import { buildOldRuleRow } from './build-old-rule-row';
 
 test.each([
   {
-    title: 'a task context with definitions',
-    form: { id: 'r', outcome: 'ask', contexts: ['task'], definitions: ['d'] },
+    title: 'a task context with tasks',
+    form: { id: 'r', outcome: 'ask', contexts: ['task'], tasks: ['d'] },
     old: { id: 'r', outcome: 'ask', contexts: ['job'], jobs: ['d'] },
   },
   {
@@ -13,8 +13,8 @@ test.each([
     old: { id: 'r', outcome: 'ask', contexts: ['job', 'task'] },
   },
   {
-    title: 'definitions alone',
-    form: { id: 'r', outcome: 'ask', definitions: ['d'] },
+    title: 'tasks alone',
+    form: { id: 'r', outcome: 'ask', tasks: ['d'] },
     old: { id: 'r', outcome: 'ask', jobs: ['d'] },
   },
 ])('it writes $title in the old names', (row) => {

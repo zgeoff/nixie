@@ -1,8 +1,9 @@
 import type { JSONObject } from '@heynixie/log/records';
-import { describeCondition, parseRule, renderRule } from '@heynixie/policy/rules';
-import type { RuleCondition, RuleGroupNames } from '@heynixie/policy/rules';
+import { describeCondition, renderRule } from '@heynixie/policy/rules';
+import type { Rule, RuleCondition, RuleGroupNames } from '@heynixie/policy/rules';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { findSealedMandateRules } from './find-sealed-mandate-rules';
 
 export type MandateState = 'pending' | 'active' | 'rejected' | 'lapsed' | 'ended' | 'expired';
 
@@ -81,7 +82,9 @@ function buildProposedMandate(
   event: Extract<MandateEvent, { type: 'proposed' }>,
   groupNames?: RuleGroupNames,
 ): ListedMandate {
-  const parsed = event.fields === null ? null : proposedFieldsSchema.parse(event.fields);
+  const fields = event.fields === null ? null : proposedFieldsSchema.parse(event.fields);
+  const rules = fields === null ? null : findSealedMandateRules(fields.rules);
+  const parsed = fields === null || rules === null ? null : { title: fields.title, rules };
   const noteBy = event.proposed.proposedBy === 'nixie' ? 'nixie' : 'you';
 
   return {
@@ -90,17 +93,17 @@ function buildProposedMandate(
     title: parsed?.title ?? null,
     state: 'pending',
     expires: event.proposed.expires,
-    sentences: parsed?.rules.map((rule) => renderRule(parseRule(rule), groupNames)) ?? [],
+    sentences: parsed?.rules.map((rule) => renderRule(rule, groupNames)) ?? [],
     conditions: collectConditions(parsed?.rules ?? [], noteBy),
   };
 }
 
 function collectConditions(
-  rules: readonly unknown[],
+  rules: readonly Rule[],
   noteBy: 'you' | 'nixie',
 ): readonly (RuleCondition & { readonly rule: number })[] {
   return rules.flatMap((rule, index) => {
-    const condition = describeCondition(parseRule(rule), noteBy);
+    const condition = describeCondition(rule, noteBy);
 
     return condition === undefined ? [] : [{ ...condition, rule: index + 1 }];
   });

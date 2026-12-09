@@ -44,3 +44,21 @@ test('it turns free text into NFC and the expiry into UTC', () => {
     note: 'Caf\u00E9 bookings.',
   });
 });
+
+test('it sorts except blocks by their canonical JSON, keys sorted, and drops a duplicate', () => {
+  const form = toRuleForm({
+    id: 'ask-sends',
+    outcome: 'ask',
+    except: [
+      { tasks: ['sort-inbox'] },
+      { tools: ['mail.send'], effects: ['send'] },
+      { tasks: ['sort-inbox'] },
+    ],
+  });
+
+  expect(form).toStrictEqual({
+    id: 'ask-sends',
+    outcome: 'ask',
+    except: [{ tools: ['mail.send'], effects: ['send'] }, { tasks: ['sort-inbox'] }],
+  });
+});

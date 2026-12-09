@@ -20,7 +20,7 @@ const checkRow = css({ display: 'flex', flexWrap: 'wrap', gap: '2' });
 export function RuleForm(props: RuleFormProps): ReactNode {
   const draft = props.draft;
 
-  const setText = (key: 'tools' | 'effects' | 'definitions' | 'destinations', value: string) => {
+  const setText = (key: 'tools' | 'effects' | 'tasks' | 'destinations', value: string) => {
     props.onDraft({ ...draft, [key]: value });
   };
 
@@ -77,10 +77,10 @@ export function RuleForm(props: RuleFormProps): ReactNode {
         Task definitions (one to a line)
         <textarea
           onChange={(event) => {
-            setText('definitions', event.target.value);
+            setText('tasks', event.target.value);
           }}
           rows={2}
-          value={draft.definitions}
+          value={draft.tasks}
         />
       </label>
       <label className={field}>

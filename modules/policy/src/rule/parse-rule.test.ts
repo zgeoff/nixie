@@ -15,26 +15,31 @@ test('it refuses a stored rule without an ID', () => {
   expect(() => parseRule({ outcome: 'allow' })).toThrow();
 });
 
-test('it refuses a stored rule in the old names', () => {
-  expect(() => parseRule({ id: 'ask-triage', outcome: 'ask', jobs: ['inbox-triage'] })).toThrow();
+test.each([
+  ['jobs', { jobs: ['inbox-triage'] }],
+  ['definitions', { definitions: ['inbox-triage'] }],
+])('it refuses a stored rule with the retired field %s', (_title, fields) => {
+  expect(() => parseRule({ id: 'ask-triage', outcome: 'ask', ...fields })).toThrow();
 });
 
 test('it refuses a stored rule with the old context job', () => {
   expect(() => parseRule({ id: 'ask-triage', outcome: 'ask', contexts: ['job'] })).toThrow();
 });
 
-test('it reads a stored rule in the new names', () => {
+test('it reads a stored rule with tasks and except blocks into the canonical form', () => {
   const rule = parseRule({
     id: 'ask-triage',
     outcome: 'ask',
     contexts: ['task'],
-    definitions: ['inbox-triage'],
+    tasks: ['inbox-triage'],
+    except: [{ tools: ['mail.send'] }, { effects: ['send', 'read'] }, { tools: ['mail.send'] }],
   });
 
   expect(rule).toStrictEqual({
     id: 'ask-triage',
     outcome: 'ask',
     contexts: ['task'],
-    definitions: ['inbox-triage'],
+    tasks: ['inbox-triage'],
+    except: [{ effects: ['read', 'send'] }, { tools: ['mail.send'] }],
   });
 });

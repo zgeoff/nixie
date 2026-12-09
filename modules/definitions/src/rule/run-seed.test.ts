@@ -1683,7 +1683,7 @@ test('it applies a rule edit that narrows and records it in the seed record', as
   });
 });
 
-test('it stores a rule in the new names definitions and task', async () => {
+test('it stores a rule with tasks from the repo', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 3\n');
@@ -1692,7 +1692,7 @@ test('it stores a rule in the new names definitions and task', async () => {
 
   await writeFile(
     join(ctx.root, 'rules', 'triage.yaml'),
-    'ask-triage:\n  outcome: ask\n  contexts: [task]\n  definitions: [inbox-triage]\n',
+    'ask-triage:\n  outcome: ask\n  contexts: [task]\n  tasks: [inbox-triage]\n',
   );
 
   await runSeed({
@@ -1712,10 +1712,10 @@ test('it stores a rule in the new names definitions and task', async () => {
           id: 'ask-triage',
           outcome: 'ask',
           contexts: ['task'],
-          definitions: ['inbox-triage'],
+          tasks: ['inbox-triage'],
         }),
       ),
-      rule: '{"id":"ask-triage","outcome":"ask","contexts":["task"],"definitions":["inbox-triage"]}',
+      rule: '{"id":"ask-triage","outcome":"ask","contexts":["task"],"tasks":["inbox-triage"]}',
     },
   ]);
 });

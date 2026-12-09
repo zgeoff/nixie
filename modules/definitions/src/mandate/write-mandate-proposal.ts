@@ -57,7 +57,13 @@ export async function writeMandateProposal(
     return { status: 'refused', reason: 'invalid_condition', faults };
   }
 
-  const groupNames = [...new Set(proposal.input.rules.flatMap((rule) => rule.vaultGroups ?? []))];
+  const groupNames = [
+    ...new Set(
+      proposal.input.rules.flatMap((rule) =>
+        [rule, ...(rule.except ?? [])].flatMap((fields) => fields.vaultGroups ?? []),
+      ),
+    ),
+  ];
 
   const shortIDs = await options.readVaultGroupShortIDs(tx, groupNames);
 

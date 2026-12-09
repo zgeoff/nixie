@@ -114,6 +114,19 @@ test('#listUncoveredMemoryWrites names the place that a rule for the conversatio
   expect(uncovered).not.toContain('a new fact from the conversation');
 });
 
+test('#listUncoveredMemoryWrites covers a write from a task that the rule lists and no except block names', () => {
+  const rule: Rule = {
+    id: 'weekly-only',
+    outcome: 'allow',
+    effects: ['memory_write'],
+    contexts: ['task'],
+    tasks: ['inbox', 'weekly'],
+    except: [{ tasks: ['inbox'] }],
+  };
+
+  expect(listUncoveredMemoryWrites(rule)).toContain('a new fact from the conversation');
+});
+
 test('#listUncoveredMemoryWrites lists a pin for a rule that needs an owner source', () => {
   const rule: Rule = {
     id: 'owner-words',

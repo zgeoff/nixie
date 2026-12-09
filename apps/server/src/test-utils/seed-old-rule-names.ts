@@ -2,13 +2,18 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { buildOldRuleRow, toCanonical } from './build-old-rule-row';
+import type { OldRuleRow } from './build-old-rule-row';
+import { toCanonical } from './build-old-rule-row';
 
 const recordSchema = z.record(z.string(), z.unknown());
 
-// Puts every stored rule back in the form of the release before the new rule names: each rule version
-// and each snapshot holds the old form, and each table that names a rule holds its old hash.
-export async function seedOldRuleNames(writer: Writer): Promise<void> {
+// Puts every stored rule back in the form an earlier release wrote, which the row builder gives: each
+// rule version and each snapshot holds the old form, and each table that names a rule holds its
+// old hash.
+export async function seedOldRuleNames(
+  writer: Writer,
+  buildOldRow: (form: Record<string, unknown>) => OldRuleRow | null,
+): Promise<void> {
   await withWriteTransaction(writer, async (tx) => {
     await sql`pragma defer_foreign_keys = on`.execute(tx);
 
@@ -20,7 +25,7 @@ export async function seedOldRuleNames(writer: Writer): Promise<void> {
       .parse(versionResult.rows);
 
     for (const version of versions) {
-      const old = buildOldRuleRow(recordSchema.parse(JSON.parse(version.rule)));
+      const old = buildOldRow(recordSchema.parse(JSON.parse(version.rule)));
 
       if (old === null) {
         continue;
@@ -65,7 +70,7 @@ export async function seedOldRuleNames(writer: Writer): Promise<void> {
       const rules = form.policy.rules.map((entry) => {
         const rule = recordSchema.parse(entry['rule']);
 
-        return { ...entry, rule: buildOldRuleRow(rule)?.form ?? rule };
+        return { ...entry, rule: buildOldRow(rule)?.form ?? rule };
       });
 
       const text = toCanonical({ ...form, policy: { ...form.policy, rules } });

@@ -24,6 +24,8 @@ export type RuleOutcome = Rule['outcome'];
 
 export type RuleCheck = NonNullable<Rule['checks']>[number];
 
+export type RuleExceptBlock = NonNullable<Rule['except']>[number];
+
 export type RuleContext = string;
 
 export type RuleSource = (typeof ruleSources)[number];
@@ -33,7 +35,7 @@ export interface RuleCall {
   readonly effects: readonly Effect[];
   readonly context: RuleContext;
 
-  // the definition ID of the task run, or null
+  // the task definition ID of the task run, or null
   readonly task: string | null;
   readonly args: Readonly<Record<string, unknown>>;
 

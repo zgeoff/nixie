@@ -37,6 +37,7 @@ export type {
 } from '../../rule/parse-rule-files';
 
 export { parseRuleFiles } from '../../rule/parse-rule-files';
+export { parseSealedRule } from '../../rule/parse-sealed-rule';
 export type { PolicyRecordKind } from '../../policy/policy-record-kind';
 export { pickRuleChange } from '../../rule/pick-rule-change';
 export type { RuleVerdict } from '../../rule/pick-rule-outcome';
@@ -73,6 +74,7 @@ export type {
   RuleCheck,
   RuleContext,
   RuleEntry,
+  RuleExceptBlock,
   RuleForm,
   RuleOutcome,
   RuleSource,
@@ -84,7 +86,14 @@ export { buildAlwaysAllowRule } from '../../rule/build-always-allow-rule';
 export { alwaysAskEffects } from '../../effect/always-ask-effects';
 export { destinationPatternSchema } from '../../rule/destination-pattern-schema';
 export { ruleBodySchema } from '../../rule/rule-body-schema';
-export { ruleObjectSchema } from '../../rule/rule-body-schema';
+
+export {
+  isBlockHeld,
+  ruleExceptBlockSchema,
+  ruleExceptFieldsSchema,
+  ruleObjectSchema,
+} from '../../rule/rule-body-schema';
+
 export { isRuleMatch } from '../../rule/is-rule-match';
 export type { RuleNeed } from '../../memory/is-need-met';
 export { isNeedMet } from '../../memory/is-need-met';
