@@ -1,9 +1,9 @@
 # Tasks
 
 A task keeps its work and context between steps. A runner claims a step under a lease, works outside
-the write transaction, then uses the lease to prove it can still commit. If the runner disappears,
-another runner can retry from the last committed position. The user can pause a task at a step
-boundary, interrupt work in progress, or stop the task by revoking its lease.
+the write transaction, and checks the lease at commit. If the runner disappears, another runner can
+retry from the last commit. The user can pause between steps. The runner keeps its lease when the
+user interrupts a step. Nixie revokes the lease when the user stops the task.
 
 ```mermaid
 flowchart TD
@@ -12,9 +12,12 @@ flowchart TD
     Step -->|Record error| Error["Ready, waiting, paused or failed"]
     Step -->|Runner returns a held step| Held["Ready or paused"]
     Step -->|Lease expires and task stays eligible| Eligible
-    Step -->|User revokes lease| Ended["Stopped or closed"]
+    Step -->|Stop or close revokes lease| Ended["Stopped or closed"]
     Result -->|Wake makes the task eligible| Eligible
 ```
+
+When you change task code, trace the affected step in the diagram and code. Check each write against
+the rules below.
 
 A lease gives a runner temporary authority to write for a claim. The generation counts claims of the
 same task. The step key names the next commit, and the step run ID combines the key and generation
@@ -36,19 +39,18 @@ recovery.
 The server gives started tasks and enabled calls their own pools, so their steps leave capacity for
 the conversation. A pool considers ready tasks and running tasks whose lease has expired or been
 released. It waits out the retry delay and leaves work for excluded runners alone. Record commits
-prompt another claim, while polling covers time passing without a record. Recheck eligibility inside
-the claim transaction, since another runner can win between selection and claim. Share the task gate
-rules between the filter and the recheck. A candidate barred by the gate is refused, and the test
-build throws so a query that skipped the filter fails visibly.
+prompt another claim, while polling covers time passing without a record. Recheck eligibility in the
+claim transaction because the task can change after selection. Use the same gate rules for selection
+and recheck. Nixie refuses barred candidates. The test build throws if the filter admits one.
 
 When a claim starts a step, the lease and start commit together. Renewal extends the deadline for
 the current unexpired holder and generation. A claim after expiry or release increments the
-generation, even when the holder name is reused. The step key advances on commit, so a retry can
-reuse the key. Use the generation with the key to identify the attempt. Check holder, generation,
-and expiry inside the transaction that writes step results, so reclaim and commit cannot race.
-Direct step writes such as sending a message or requesting a report check the active step key,
-generation, and deadline in their own transaction. These writes can survive an interrupted attempt.
-An abort can arrive late, so keep the checks at the write boundary.
+generation, even when the runner uses the same holder name. Use the step key and generation to
+identify an attempt because retries reuse the key until a commit advances it. Check the holder,
+generation, and expiry in the transaction that writes step results so a stale runner cannot publish
+after reclaim. Direct step writes such as sending a message or requesting a report check the active
+step key, generation, and deadline in their own transaction. These writes can survive an interrupted
+attempt. An abort can arrive late, so keep the checks at the write boundary.
 
 If a runner reclaims an expired step, it records the old attempt as interrupted before starting the
 next one. A pending pause can take effect there and release the lease without starting a step.
@@ -69,11 +71,11 @@ writer refuses unknown tasks and tasks that are done, failed, or closed. Paused 
 can still collect input for a resume or restart. A waking input to the conversation also clears its
 claim delay.
 
-A runner can read unread input and return the sequences it acknowledged. The commit rereads the
-inbox in the write transaction and advances the cursor across the contiguous acknowledged prefix, so
-an earlier gap cannot hide later input. Unread input can keep a disposable task from closing even if
-it did not wake the task. Timers become durable with the commit and the timer loop rechecks that
-they are pending before firing, so a concurrent stop or close can withdraw them.
+The runner returns the sequence numbers it acknowledged. Reread the inbox in the commit transaction
+and stop the cursor before the first unacknowledged entry so later acknowledgments cannot skip
+earlier unread input. Unread input can keep a disposable task from closing even if it did not wake
+the task. Timers become durable with the commit and the timer loop rechecks that they are pending
+before firing, so a concurrent stop or close can withdraw them.
 
 A proposal can settle on another thread or before the raising step commits its wait. The task
 projection wakes a waiting task when a settlement closes a waking wait. During commit, the runner
@@ -93,13 +95,12 @@ that any references to the user name messages the user wrote.
 
 ## Step endings
 
-A commit publishes the step's records, action requests, waits, messages, timers, cursor, session
-boundary, and any task run ending in one transaction with lease release. A refused outgoing message
-becomes a record on the sender's thread. A result with a step key on one of its records or a timer
-without a finite due time is invalid. The commit owns the unique step key, so a second commit for
-that key cannot publish a second result. A runner that resolves a result inside the commit can read
-current state under the lease check. Keep that work inside the transaction, which can roll back and
-retry.
+Publish the step's records, action requests, waits, messages, timers, cursor, session boundary, and
+any task run ending in the transaction that releases the lease, so a retry never sees a partial
+result. Reserve the unique step key for the commit record so a second commit for that key fails. The
+writer rejects result records with a step key and timers without a finite due time. Record outgoing
+message refusals on the sender's thread. Resolve results that depend on current state in the
+lease-checked transaction, which can roll back and retry.
 
 | How the step ends                                                                | What the task keeps                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -136,15 +137,15 @@ still running, or restore a paused task to its saved state. Unread waking input 
 interrupt signals the current step and leaves its lease in place, so the runner can still commit.
 The sandbox task runner can mark a turn cut by the user and continue it on a later step.
 
-Stop and close free the lease and withdraw pending timers with the control record, so even a runner
-that misses the abort cannot commit afterward. Both end the open task run and release waits the task
-opened. Close also releases message waits on the task. Stop leaves those waits open because the task
-can take more input and restart. Stop can withdraw proposals and cancels pending actions that have
-yet to start an attempt. Restart from stopped or failed clears errors and retry delay and takes
-account of unread waking work. The user's close control refuses the conversation and tasks from
-definitions. A closed task keeps its records. The assistant's close tool requires a live step and
-another started task that is neither ready nor running. Closing an already closed task through that
-tool succeeds without writing a second close.
+Revoke the lease when writing stop or close so a runner that misses the abort cannot commit.
+Withdraw pending timers in the same transaction so they cannot fire afterward. Both controls end the
+open task run and release waits the task opened. Close also releases message waits on the task. Stop
+leaves those waits open because the task can take more input and restart. Stop can withdraw
+proposals and cancels pending actions that have yet to start an attempt. Restart from stopped or
+failed clears errors and retry delay and takes account of unread waking work. The user's close
+control refuses the conversation and tasks from definitions. A closed task keeps its records. The
+assistant's close tool requires a live step and another started task that is neither ready nor
+running. Closing an already closed task through that tool succeeds without writing a second close.
 
 A pause of nixie is a gate on new claims. It leaves task rows and leases in place, so ready work can
 accumulate while claims are held. Resuming a task under that pause can exempt it without changing
