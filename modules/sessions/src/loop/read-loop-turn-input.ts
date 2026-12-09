@@ -38,6 +38,9 @@ export interface LoopTurnInput {
   readonly marks: LoopTurnMarks;
 }
 
+// The loop step drops each image, so no image budget may leave a message's text for a later turn.
+const unlimitedImages = { bytes: Number.POSITIVE_INFINITY, count: Number.POSITIVE_INFINITY };
+
 // The state block, the preamble, the turn note, the told wait notices and the held messages join
 // the first message, as in the older step. Images stay out until the loop step counts them.
 export async function readLoopTurnInput(
@@ -60,7 +63,7 @@ export async function readLoopTurnInput(
   const batch = await readTurnBatch(run.context, unread, {
     times,
     view,
-    imageBudget: run.imageBudget,
+    imageBudget: unlimitedImages,
     toldWaitNotices: step.toldWaitNotices,
   });
 

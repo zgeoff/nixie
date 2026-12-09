@@ -17,7 +17,7 @@ import type { ScriptedReply } from '../test-utils/build-scripted-loop-guest';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { runNextStep } from '../test-utils/run-next-step';
-import type { InStepActions } from '../types';
+import type { ImageTally, InStepActions } from '../types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
@@ -81,10 +81,11 @@ async function setupTest() {
     ...tasks,
     tools,
     approval,
-    startRunner: async (replies: readonly ScriptedReply[]) => {
+    startRunner: async (replies: readonly ScriptedReply[], imageBudget?: ImageTally) => {
       const scripted = buildScriptedLoopGuest(replies);
 
       const runner = await startConversationRunner({
+        ...(imageBudget === undefined ? {} : { imageBudget }),
         context: tasks.context,
         profile: { profile: buildMockModelProfile(), credential: buildMockCredentialRef() },
         store: credentials.store,
@@ -424,4 +425,38 @@ test('it removes the keys before the newest opening when a kill cut the step tha
   const [first] = await ctx.readKinds(['model.message']);
 
   expect(first?.erasable.status).toBe('shredded');
+});
+
+test('it sends the text of every unread message, however many images they hold', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Both plans fit the bed.') }],
+    { bytes: 1_000_000, count: 1 },
+  );
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { images: [{ mediaType: 'image/png' }] },
+      erasable: { text: 'The first plan.' },
+      attachments: [new Uint8Array(6).fill(1)],
+    },
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { images: [{ mediaType: 'image/png' }] },
+      erasable: { text: 'The second plan.' },
+      attachments: [new Uint8Array(6).fill(2)],
+    },
+  ]);
+
+  await ctx.runNextStep(started.runner);
+
+  const sent = JSON.stringify(started.scripted.sent.at(0));
+
+  expect(sent).toIncludeMultiple(['The first plan.', 'The second plan.']);
 });
