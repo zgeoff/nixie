@@ -25,7 +25,7 @@ database on start.
    that folder needs this. A rule that arrives through a proposal carries its own note. See
    [rule conditions](../architecture/policy/rules.md#conditions) for what a condition reads.
 5. When the release notes say the release refuses the retired rule names, rename each one in the
-   same pull request that moves the pins. The release before does not know the new names. It skips
+   same pull request that moves the pins. The previous release does not know the new names. It skips
    an allow rule that holds `tasks`, drops `tasks` from an ask or deny rule, and refuses a condition
    that reads `task`. Rename the fields `definitions` and `jobs` to `tasks`, the context `job` to
    `task`, and the condition variable `definition` to `task`. Expect: the next seed reports each
