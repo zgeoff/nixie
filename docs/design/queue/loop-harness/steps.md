@@ -99,8 +99,8 @@ Records inside a step:
     today;
   - a `model.message` with text and its `model.reply`;
   - an `images` record and its notice;
-  - an opening record and the `model.session_opened` that [records](records.md#constraints) asks
-    for;
+  - an opening record and the `model.session_opened` that goes with it, as
+    [records](records.md#constraints) says;
   - a compaction's `model.message`, its `model.session_summarized` and its opening record.
 - The host stores `model.request_started` before it sends the request frame, and stores
   `model.message` before it runs any call of that message.
@@ -243,7 +243,7 @@ The restart rule and the step-error limit:
   of the conversation's turn each ended as `interrupted`, or as `failed` with the error `guest`, the
   step sends no request and throws a step error with the reason `requests_unanswered` that waits for
   you. A request that is still open when the step starts counts as unanswered, because the step can
-  only end it as `interrupted`, and the step stores that end before it throws. The count starts
+  end it only as `interrupted`, and the step stores that end before it throws. The count starts
   again after that step error. The 3 is a default in the models config.
 
 Request limits and spend:
@@ -410,4 +410,4 @@ Compaction and overflow:
   design moves those 3 to the end of the turn, in
   [Linear](https://linear.app/zgeoff/issue/GEO-2986), and the swap waits for it.
 - The swap, which removes `isKept` from the contract and the client's "not sent" marking with it.
-  From then on no harness throws a reply away.
+  From then on, a harness never throws a reply away.

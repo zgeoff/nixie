@@ -351,8 +351,8 @@ Forgetting and expiry:
   on a thread that the record never woke, and nixie keeps no list of which thread read which record.
 - The session cleanup runs for the same causes as today, and it alone removes a thread's summaries
   and web fetch links. `cleanErasure` in the log's erasure tree then calls a second effect,
-  `invalidateTranscripts`, for every forget, the cause `sessions: 'none'` and a cause with no wake
-  included.
+  `invalidateTranscripts`, for every forget, including the cause `sessions: 'none'` and a cause with
+  no wake.
 - `invalidateTranscripts` visits the conversation and every open task whose thread still holds a
   transcript key, which `probeTranscriptKeys` reads. On each it waits for the step in flight, as the
   session cleanup does. It then writes `model.session_invalidated` with `scope: 'transcript'` and no
@@ -394,10 +394,10 @@ What the client shows:
   check of the opening's age then covers every record after it. Adding the kinds to the sweep was
   the other option. It needed a rule for a transcript with a gap, and a time on each opening for the
   oldest text its summary holds.
-- **The notice reads the invalidation's scope, and the opening's reasons stay 6.** A forget's
-  invalidation can hold an empty cause today, so only a mark on the ended task's own record tells
-  the 2 apart. A seventh opening reason was the other option, and the step would still need that
-  mark to pick it.
+- **The step decides on the notice from the invalidation's scope, and the opening keeps its 6
+  reasons.** A forget's invalidation can hold an empty cause today, so only a mark on the ended
+  task's own record tells the 2 apart. A seventh opening reason was the other option, and the step
+  would still need that mark to pick it.
 - **No transcript record takes a short ID.** The rule on
   [short IDs](../../../architecture/core/database.md#short-ids) covers a record that the model names
   by an ID, and the model names a call by the provider's call ID inside one request.

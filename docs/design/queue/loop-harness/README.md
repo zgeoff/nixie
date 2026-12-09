@@ -72,7 +72,7 @@ Build the parts in this order. Each ships on its own, and no role uses the harne
 | 5. Tool search               | the search tool, a result that loads tools, and what each adapter sends for it                            | a live request on each API            |
 | 6. Roles and the client      | `conversation` and `task` on a profile, the checker, `isKept`, the notice and the log view's switch       | the crash tests of each kill point    |
 
-Each page's first lines name the parts it holds. Part 6 has no page of its own: the roles and the
+Find the parts each page holds in its first lines. Part 6 has no page of its own: the roles and the
 checker are in [the guest](guest.md#constraints), `isKept` is in [steps](steps.md#constraints), and
 the notice and the log view's switch are in [records](records.md#constraints).
 
@@ -127,18 +127,18 @@ or in how nixie counts spend.
 - **Both plan logins reach their provider through the provider package.** The guest holds a
   stand-in, and the real login stays with the credential broker or the model gateway.
 - **The provider package is `@earendil-works/pi-ai`, pinned at 1.8.0, and only `guests/loop` imports
-  it.** An import zone holds that rule. [The guest](guest.md#constraints) lists what the package
-  costs.
+  it.** An import zone enforces that rule. For what the package costs, see
+  [the guest](guest.md#constraints).
 - **The names stay.** They are `loop`, the 5 `model.` record kinds, `guests/loop`,
   `@heynixie/wire/loop` and the `plan_login` key.
 - **The swap removes the `harness` key from a profile.** A config that still holds the key then
   fails to load with an error that says to delete it, because one harness needs no name.
 - **The client's rebuild notice shows after a forget and after a failed compaction only.** A new
-  transcript for any other reason tells the client nothing, the one a task opens after its end
-  removed its keys included. [Records](records.md#constraints) holds the rule.
+  transcript for any other reason shows no notice, including the one a task opens after its end
+  removed its keys. [Records](records.md#constraints) holds the rule.
 - **The log view hides the 5 transcript kinds behind one switch.** The API returns them as before.
 - **A reply in the published contract gains `isKept`.** The swap removes that field and the client's
-  "not sent" marking together, because no harness then throws a reply away.
+  "not sent" marking together, because a harness then never throws a reply away.
 - **Deferred tools stay, and the model loads one with a search.** The tool list at the front of a
   request never changes inside a transcript, so a load keeps the prompt cache.
   [The guest](guest.md#constraints) holds the rules.
