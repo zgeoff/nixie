@@ -67,3 +67,20 @@ test('it stores the call count a test gives in place of the count of the content
     },
   });
 });
+
+test('it stores the stop a test gives in place of the stop of the content', () => {
+  expect(buildMockMessageRecord({ stop: 'output_cap' }).payload).toStrictEqual({
+    model: 'claude-test-1',
+    profile: 'chat-direct',
+    request: 2,
+    stop: 'output_cap',
+    calls: 0,
+    usage: {
+      uncachedInputTokens: 120,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 40,
+    },
+  });
+});

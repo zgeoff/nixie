@@ -8,6 +8,7 @@ interface MessageOverrides {
   readonly request?: number;
   readonly content?: AnswerBlock[];
   readonly calls?: number;
+  readonly stop?: 'end' | 'calls' | 'output_cap' | 'refusal';
 }
 
 export function buildMockMessageRecord(overrides: MessageOverrides = {}): LogRecord {
@@ -21,7 +22,7 @@ export function buildMockMessageRecord(overrides: MessageOverrides = {}): LogRec
       model: 'claude-test-1',
       profile: 'chat-direct',
       request: overrides.request ?? 2,
-      stop: content.some((block) => block.type === 'call') ? 'calls' : 'end',
+      stop: overrides.stop ?? (content.some((block) => block.type === 'call') ? 'calls' : 'end'),
       calls: overrides.calls ?? content.filter((block) => block.type === 'call').length,
       usage: {
         uncachedInputTokens: 120,
