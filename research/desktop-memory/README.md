@@ -1,18 +1,18 @@
 # Spike: the memory and CPU of a small virtual desktop
 
-nixie's browser sandbox runs headless Chromium. We measured what it costs to turn that sandbox into
-a small virtual desktop that a user can watch, with a virtual display, a window manager, headed
-Chromium, a terminal and a VNC server.
+nixie's browser sandbox runs headless Chromium. This spike measures what it costs to turn that
+sandbox into a small virtual desktop that a user can watch: a virtual display, a window manager,
+headed Chromium, a terminal and a VNC server.
 
 ## Question
 
 How much memory and CPU does the desktop add over headless Chromium, what does watching it cost, and
-what is the smallest imp that can run it?
+what is the smallest imp size that holds it?
 
 ## Answer
 
-We took the median of 3 measurements in an Ubuntu 24.04 imp with 2 vCPUs and 1024 MiB. "Used"
-includes about 165 MiB for the guest OS alone.
+Each figure is the median of 3 repeats in an Ubuntu 24.04 imp with 2 vCPUs and 1024 MiB. "Used"
+includes about 165 MiB of bare guest.
 
 | Scenario                                                  | Used MiB | Chromium CPU | Machine CPU |
 | --------------------------------------------------------- | -------- | ------------ | ----------- |
@@ -21,15 +21,14 @@ includes about 165 MiB for the guest OS alone.
 | Desktop, a page scrolling, a VNC viewer connected         | 653      | 24%          | 24%         |
 | Desktop, a page scrolling, a screencast consumer in place | 654      | 57%          | 31%         |
 
-- The desktop adds about 110 MiB over idle headless shell. Xvfb uses 17 MiB, openbox 11 MiB, xterm 4
-  MiB and x11vnc 14 MiB of proportional memory. Full Chromium also uses more memory than headless
-  shell.
+- The desktop adds about 110 MiB over idle headless shell: Xvfb 17 MiB, openbox 11 MiB, xterm 4 MiB
+  and x11vnc 14 MiB of proportional memory, plus the memory of full Chromium over headless shell.
 - Watching a scrolling page costs about 80 MiB more and up to 24% of the machine's CPU. The Xvfb,
   x11vnc and Chromium processes use most of it.
-- The watched desktop completed all 3 measurements at 704 MiB, the smallest size where it did so. At
-  640 MiB, the harness crashed on 1 of 3 attempts and the kernel recorded no out-of-memory kill.
-- We ran Chromium as root with `--no-sandbox`. In nixie's guest, Chromium runs with its sandbox on,
-  so the measured memory use of the browser processes is a lower bound.
+- The smallest size that held the watched desktop in all 3 runs was 704 MiB. At 640 MiB, 1 of 3 runs
+  crashed the harness, with no kernel out-of-memory kill.
+- Chromium ran as root with `--no-sandbox`, unlike nixie's guest, so these figures are a floor for
+  the memory of the browser processes.
 
 ## Run it
 
@@ -51,9 +50,10 @@ Run the commands from the repo root.
 
 ## Results
 
-See the [results](results.md) for every figure, the versions, the setup and the method.
+The [results](results.md) hold every figure, the versions, the setup and the method.
 
 ## Untested
 
-We did not test Chromium with its sandbox on, test sizes above 1024 MiB or compare VNC and the
-screencast at the same frame rate. See the [full list of untested cases](results.md#untested).
+The spike never ran Chromium with its sandbox on, never tested sizes above 1024 MiB, and never
+compared VNC and the screencast at one frame rate. The [untested list](results.md#untested) gives
+the rest.

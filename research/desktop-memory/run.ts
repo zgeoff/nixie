@@ -1,5 +1,5 @@
-// Use bun run.ts <scenario> to print one JSON line of measurements.
-// Choose headless-shell, headless-full, desktop-idle, desktop-scroll, desktop-vnc or desktop-cdp.
+// Usage: bun run.ts <scenario> ; prints one JSON line of measurements.
+// scenarios: headless-shell | headless-full | desktop-idle | desktop-scroll | desktop-vnc | desktop-cdp
 import { chromium } from "playwright-core";
 import { readFileSync, readdirSync, rmSync, mkdirSync } from "node:fs";
 
@@ -45,7 +45,7 @@ if (scenario === "desktop-cdp") {
 if (scenario === "desktop-vnc") {
   sh(["x11vnc", "-display", ":1", "-forever", "-shared", "-nopw", "-localhost", "-rfbport", "5900", "-quiet"]);
   await sleep(1500);
-  // Run the VNC viewer on display :2 to measure its cost separately.
+  // client on its own display :2, so its cost is separable
   sh(["Xvfb", ":2", "-screen", "0", "1280x800x24", "-nolisten", "tcp"]);
   await sleep(1000);
   sh(["vncviewer", "-FullScreen=0", "localhost:5900"], { ...env, DISPLAY: ":2" });
