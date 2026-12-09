@@ -57,6 +57,8 @@ because no record holds the text as the model read it.
 const built = buildInput(records); // the thread's transcript records, from the newest opening on
 // → { status: 'ready', input: { cacheKey, system, tools, messages } }
 //   or { status: 'open_round', message: 4812 } when a call of that message has no input record
+//   or { status: 'no_marker', record: 4790, image: 0 } when an images record cuts that image and
+//     holds no marker for it
 //   or { status: 'no_opening' } when the thread has no opening record
 
 const bytes = serializeInput(input);
@@ -267,6 +269,8 @@ Images:
   mints no ID, so equal records still give equal bytes.
 - A later `images` record keeps the markers of the one before it and adds its own, so a marker the
   model has read never changes.
+- When an `images` record cuts an image and holds no marker for it, `buildInput` answers `no_marker`
+  and throws nothing. The step sends no request and throws a step error that waits for you.
 - Old images therefore go in one batch, and the prompt cache misses once for each batch. No request
   drops one image at a time.
 - When the images of the newest record alone pass a limit, the step sends no request and throws the
