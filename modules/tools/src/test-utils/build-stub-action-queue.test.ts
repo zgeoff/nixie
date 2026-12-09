@@ -388,3 +388,72 @@ test('it reads no repeat for an action whose outcome was written', async () => {
 
   expect(earlier).toBeNull();
 });
+
+test.each([
+  ['done', { outcome: 'done', result: { sent: true } }, 'done'],
+  ['failed', { outcome: 'failed', reason: 'the provider refused it' }, 'failed'],
+  ['cancelled', { outcome: 'cancelled', reason: 'the task stopped' }, 'pending'],
+] as const)(
+  'it reads a %s action of a step the lookup names with the status the queue keeps',
+  async (_title, outcome, status) => {
+    const stub = buildStubActionQueue();
+
+    const actionID = await stub.enqueueAction({
+      call: { callID: 'call-1', tool: 'test.send', input: { to: 'a' }, toolUseID: null },
+      run: {
+        runID: 'run-1',
+        thread: 'task-1',
+        logThread: 'task-1',
+        tools: ['test.send'],
+        model: { model: 'm', profile: 'p' },
+        stepRunID: 'task-1:2@1',
+      },
+      decision: { outcome: 'allow', stage: 3, rule: null },
+      callSequence: 1,
+      actionHash: 'hash-1',
+      deadlineAt: null,
+      effects: ['send'],
+    });
+
+    stub.writeOutcome(actionID, outcome);
+
+    const earlier = await stub.queue.readRepeat({
+      taskID: 'task-1',
+      actionHash: 'hash-1',
+      stepKeys: ['task-1:2', 'task-1:3'],
+    });
+
+    expect(earlier).toStrictEqual({ actionID, status });
+  },
+);
+
+test('it reads an action of unknown outcome whatever step queued it', async () => {
+  const stub = buildStubActionQueue();
+
+  const actionID = await stub.enqueueAction({
+    call: { callID: 'call-1', tool: 'test.send', input: { to: 'a' }, toolUseID: null },
+    run: {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['test.send'],
+      model: { model: 'm', profile: 'p' },
+      stepRunID: 'task-1:2@1',
+    },
+    decision: { outcome: 'allow', stage: 3, rule: null },
+    callSequence: 1,
+    actionHash: 'hash-1',
+    deadlineAt: null,
+    effects: ['send'],
+  });
+
+  stub.writeOutcome(actionID, { outcome: 'unknown', reason: 'the connection dropped' });
+
+  const earlier = await stub.queue.readRepeat({
+    taskID: 'task-1',
+    actionHash: 'hash-1',
+    stepKeys: ['task-1:5'],
+  });
+
+  expect(earlier).toStrictEqual({ actionID, status: 'unknown' });
+});
