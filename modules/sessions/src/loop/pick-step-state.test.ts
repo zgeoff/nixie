@@ -321,3 +321,47 @@ test('it still lists the calls of a message whose key a forget removed', () => {
     calls: [{ callKey: '11:0', intent: null, result: null }],
   });
 });
+
+test('it keeps a call open when its input record holds the result of another call', () => {
+  const records = [
+    buildMockRequestStartedRecord({ sequence: 2 }),
+    buildMockMessageRecord({
+      sequence: 3,
+      request: 2,
+      content: [{ type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } }],
+    }),
+    buildMockInputAddedRecord({
+      sequence: 5,
+      payload: { source: 'tool', callKey: '3:0', result: 4 },
+      messages: [
+        {
+          role: 'result',
+          call: 1,
+          isError: false,
+          content: [{ type: 'text', text: 'Bed 4 holds leeks.' }],
+        },
+      ],
+    }),
+  ];
+
+  expect(pickStepState(records)).toStrictEqual({
+    kind: 'open_round',
+    message: 3,
+    calls: [{ callKey: '3:0', intent: null, result: null }],
+  });
+});
+
+test('it counts a call answered by an input record whose key a forget removed', () => {
+  const input = buildMockInputAddedRecord({
+    sequence: 13,
+    payload: { source: 'tool', callKey: '11:0', result: 12 },
+  });
+
+  const records = [
+    buildMockRequestStartedRecord({ sequence: 10 }),
+    buildMockMessageRecord({ sequence: 11, request: 10, calls: 1 }),
+    { ...input, erasable: { status: 'shredded' } } satisfies LogRecord,
+  ];
+
+  expect(pickStepState(records)).toStrictEqual({ kind: 'needs_commit', message: 11 });
+});
