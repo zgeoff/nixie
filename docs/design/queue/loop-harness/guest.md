@@ -5,7 +5,7 @@
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
 This part is for the builder of the guest and its profile, and of tool search, parts 3 and 5 of the
-[build order](README.md#readiness).
+[build order](README.md#readiness). It also holds the roles and the checker, of part 6.
 
 The guest takes one model input in a frame, sends it to the model API through the provider package,
 and answers with the model's message. It stores nothing, calls no tool and retries nothing. Pick the
@@ -356,10 +356,11 @@ The `checker` role:
   the front. Using that was the other option, and it ties tool search to a beta and to the package's
   table of models, and changes the cached prefix on the Responses API.
 - **Assumes each API takes these shapes from the package and keeps the cache.** No spike sent one.
-  Before building part 5, the builder sends one search that loads a tool on each API and on each
-  plan login. The builder then sends the next request from a new guest process and reads its cached
-  tokens, and builds the stored input again to check that both requests hold equal bytes. When an
-  API refuses a shape or misses the cache, the builder stops and reports it.
+  The measurement in [Open questions](#open-questions) settles it, and part 5 starts when it passes:
+  one search that loads a tool on each API and on each plan login, then the next request from a new
+  guest process. It reads that request's cached tokens, and builds the stored input again to check
+  that both requests hold equal bytes. When an API refuses a shape or misses the cache, part 5 stays
+  unbuilt and the result goes to the owner.
 - **The model reads each tool by the name it reads on the Agent SDK guest today.** The prompts and
   skills that name a tool then stay true, and the tools module holds both directions of the mapping.
   A shorter name with no `mcp__nixie__` prefix was the other option, and it is a second mapping to
@@ -408,8 +409,8 @@ The `checker` role:
 
 - **For a measurement: what does a tool load cost the prompt cache, on each API and each plan
   login?** The docs of both APIs say a load keeps the cache, and no spike sent one. The measurement
-  reads the cached tokens of the request after a search that loads a tool. Until then the builder
-  builds parts 1 to 4 with every tool sent as loaded, and part 5 waits.
+  is the one that [Designer's calls and assumptions](#designers-calls-and-assumptions) describes.
+  Until it passes, the builder builds parts 1 to 4 with every tool sent as loaded, and part 5 waits.
   [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
 - **For a measurement: does the guest behave the same in a real sandbox, with a Claude plan token
   behind a stand-in?** Each spike ran the guest and the host as 2 processes on one machine, with no

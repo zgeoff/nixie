@@ -40,8 +40,8 @@ flowchart LR
 - A **round** is the tool calls of one assistant message, each with its result.
 - A **step** is a task step, as [tasks](../../../architecture/core/tasks.md#claims-and-leases)
   describes. On this harness a step sends at most one turn request that a model answers, and
-  finishes that answer's round. Before that request it sends at most one compaction request. A step
-  that starts after a kill sometimes only finishes an open round and sends nothing.
+  finishes that answer's round. It also sends at most one compaction request. A step that starts
+  after a kill sometimes only finishes an open round and sends nothing.
 - A **turn** is the steps from the first unread inbox record to the step that writes
   `model.turn_ended`. That step holds an assistant message that calls no tool, a tool result that
   ends the turn, the request limit, or a stop of the task.
@@ -72,27 +72,34 @@ Build the parts in this order. Each ships on its own, and no role uses the harne
 | 5. Tool search               | the search tool, a result that loads tools, and what each adapter sends for it                            | a live request on each API            |
 | 6. Roles and the client      | `conversation` and `task` on a profile, the checker, `isKept`, the notice and the log view's switch       | the crash tests of each kill point    |
 
+Each page's first lines name the parts it holds. Part 6 has no page of its own: the roles and the
+checker are in [the guest](guest.md#constraints), `isKept` is in [steps](steps.md#constraints), and
+the notice and the log view's switch are in [records](records.md#constraints).
+
 ## Constraints
 
-The harness calls the core as it stands, with these 14 changes. Each one's rule is in the part
+The harness calls the core as it stands, with these 17 changes. Each one's rule is in the part
 named.
 
-| Part of the core         | What changes, and why                                                                           | Rule in                           |
-| ------------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------- |
-| the tool call recorder   | a lease check in each transaction and a hook beside each result, so a stale step stores nothing | [records](records.md#constraints) |
-| the `tool_called` record | it gains `callKey` and `actionHash`, so a step after a kill finds a call and its action         | [records](records.md#contracts)   |
-| the tools list           | one function builds it for the `tools/list` handler and the step, so both send the same list    | [records](records.md#constraints) |
-| the action queue         | the duplicate check matches every step of the turn, because a turn now spans steps              | [steps](steps.md#constraints)     |
-| the session cleanup      | it removes transcript keys where it sends a purge frame today, because no guest holds a file    | [records](records.md#constraints) |
-| the ended-task sweep     | it removes the task's transcript keys, so a later forget finds no copy on an ended task         | [records](records.md#constraints) |
-| a step error             | it gains `isFinal`, so a request the model API refuses fails a task at once                     | [steps](steps.md#constraints)     |
-| the harness record       | it gains `roles`, which the config's load and a task's start check for this harness             | [the guest](guest.md#constraints) |
-| the log                  | it exports the chunked key delete of its erasure runner, so one checkpoint covers a transcript  | [records](records.md#constraints) |
-| a tool's image room      | it never fills on a thread of this harness, because the host picks each request's images        | [records](records.md#constraints) |
-| a forget's cleanup       | it invalidates every live transcript, because a tool can copy a record's text to any thread     | [records](records.md#constraints) |
-| a reply in the API       | it gains `isKept`, so the client marks no reply voided that the turn went on from               | [steps](steps.md#constraints)     |
-| the log view             | it hides the 5 transcript kinds behind one switch, because each copies text another row shows   | [records](records.md#constraints) |
-| the import zones         | one more zone keeps the provider package inside `guests/loop`                                   | [the guest](guest.md#constraints) |
+| Part of the core          | What changes, and why                                                                             | Rule in                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------- |
+| the tool call recorder    | a lease check in each transaction and a hook beside each result, so a stale step stores nothing   | [records](records.md#constraints) |
+| the `tool_called` record  | it gains `callKey` and `actionHash`, so a step after a kill finds a call and its action           | [records](records.md#contracts)   |
+| the tools list            | one function builds it for the `tools/list` handler and the step, so both send the same list      | [records](records.md#constraints) |
+| the action queue          | the duplicate check matches every step of the turn, because a turn now spans steps                | [steps](steps.md#constraints)     |
+| the session cleanup       | it removes transcript keys where it sends a purge frame today, because no guest holds a file      | [records](records.md#constraints) |
+| the ended-task sweep      | it removes the task's transcript keys, so a later forget finds no copy on an ended task           | [records](records.md#constraints) |
+| a step error              | it gains `isFinal`, so a request the model API refuses fails a task at once                       | [steps](steps.md#constraints)     |
+| the harness record        | it gains `roles`, which the config's load and a task's start check for this harness               | [the guest](guest.md#constraints) |
+| the log                   | it exports the chunked key delete of its erasure runner, so one checkpoint covers a transcript    | [records](records.md#constraints) |
+| a tool's image room       | it never fills on a thread of this harness, because the host picks each request's images          | [records](records.md#constraints) |
+| a forget's cleanup        | it invalidates every live transcript, because a tool can copy a record's text to any thread       | [records](records.md#constraints) |
+| a reply in the API        | it gains `isKept`, so the client marks no reply voided that the turn went on from                 | [steps](steps.md#constraints)     |
+| the reply void writer     | it writes no void for a reply with `isKept`, so a rebuilt history keeps the reply after a crash   | [steps](steps.md#constraints)     |
+| the erasable descriptor   | the 4 transcript kinds with erasable fields join its `unforgettable` list, so no forget names one | [records](records.md#constraints) |
+| the client's summary rule | it counts a transcript's opening as an opening, so a summary written after a forget still shows   | [records](records.md#constraints) |
+| the log view              | it hides the 5 transcript kinds behind one switch, because each copies text another row shows     | [records](records.md#constraints) |
+| the import zones          | one more zone keeps the provider package inside `guests/loop`                                     | [the guest](guest.md#constraints) |
 
 The harness adds no table, no column and no migration, and it changes nothing in the model gateway
 or in how nixie counts spend.
@@ -127,8 +134,8 @@ or in how nixie counts spend.
 - **The swap removes the `harness` key from a profile.** A config that still holds the key then
   fails to load with an error that says to delete it, because one harness needs no name.
 - **The client's rebuild notice shows after a forget and after a failed compaction only.** A new
-  transcript for any other reason tells the client nothing. [Records](records.md#constraints) holds
-  the rule.
+  transcript for any other reason tells the client nothing, the one a task opens after its end
+  removed its keys included. [Records](records.md#constraints) holds the rule.
 - **The log view hides the 5 transcript kinds behind one switch.** The API returns them as before.
 - **A reply in the published contract gains `isKept`.** The swap removes that field and the client's
   "not sent" marking together, because no harness then throws a reply away.

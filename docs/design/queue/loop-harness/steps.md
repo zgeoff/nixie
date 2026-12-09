@@ -5,13 +5,13 @@
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
 This part is for the builder of a task step and its recovery, parts 2 and 4 of the
-[build order](README.md#readiness).
+[build order](README.md#readiness). It also holds `isKept`, of part 6.
 
 A task step on this harness sends at most one turn request that a model answers, and runs the tool
-calls of that answer. Before it, the step sends at most one compaction request. The step stores each
-record as it happens, under its lease. Its commit stores no part of the round: it moves the read
-cursor, and it ends the turn when the turn is over. A step that starts after a kill reads the thread
-and goes on from the last stored record, before it starts any guest.
+calls of that answer. It also sends at most one compaction request. The step stores each record as
+it happens, under its lease. Its commit stores no part of the round: it moves the read cursor, and
+it ends the turn when the turn is over. A step that starts after a kill reads the thread and goes on
+from the last stored record, before it starts any guest.
 
 ## Shape
 
@@ -93,8 +93,15 @@ Records inside a step:
 - A step commits each of these in a transaction of its own, which first checks the step's lease with
   `readLeasedStepHop`, as [records](records.md#constraints) describes: the input it adds, the start
   of a request, the end of a request, each `tool_called`, and each `tool_result` with its input
-  record. A call that the recorder refuses, caps or denies is the one exception: its `tool_called`
-  and its `tool_result` share one transaction, as today.
+  record.
+- These records share one transaction, and no others do:
+  - the `tool_called` and the `tool_result` of a call that the recorder refuses, caps or denies, as
+    today;
+  - a `model.message` with text and its `model.reply`;
+  - an `images` record and its notice;
+  - an opening record and the `model.session_opened` that [records](records.md#constraints) asks
+    for;
+  - a compaction's `model.message`, its `model.session_summarized` and its opening record.
 - The host stores `model.request_started` before it sends the request frame, and stores
   `model.message` before it runs any call of that message.
 - The transaction that stores a `model.message` with text writes its `model.reply` too, with
@@ -224,7 +231,8 @@ The restart rule and the step-error limit:
 
 - Every error a step throws on this harness is a step error, which
   [step endings](../../../architecture/core/tasks.md#step-endings) describes. A task fails at its
-  third step error, the default limit of the tasks module, and the conversation never fails.
+  third step error, the default limit of the tasks module, and the conversation never fails. A step
+  error with `isFinal` is the one exception: it fails a task at once, under the retry rules.
 - A step counts the `task.step_interrupted` records that name its step key. The first costs nothing.
   From the second on, when the newest of those records is newer than every `task.step_errored` of
   the step key, the step throws a step error with the reason `interrupted` before it does anything
@@ -315,11 +323,12 @@ Compaction and overflow:
   inside blocks, then the compaction instruction.
 - The step stores the compaction's `model.message`, its `model.session_summarized` and a
   `model.transcript_opened` with the reason `compaction` in one transaction.
-- A request that fails with `overflow` is never sent again. The step compacts once, inside the turn,
-  and sends the request on the new transcript. That compaction's input holds the whole transcript,
-  with each result of its newest assistant message cut to 2,000 characters.
-- A second overflow in one step, the compaction's own included, throws a step error with the reason
-  `overflow_after_compaction`, which waits for you.
+- A step sends at most one compaction request, at the threshold or for an overflow.
+- A request that fails with `overflow` is never sent again. A step that has not compacted compacts,
+  inside the turn, and sends the request on the new transcript. That compaction's input holds the
+  whole transcript, with each result of its newest assistant message cut to 2,000 characters.
+- An overflow in a step that has already compacted, and an overflow of the compaction request
+  itself, each throw a step error with the reason `overflow_after_compaction`, which waits for you.
 - A compaction request that fails writes `model.compaction_failed`, as a failed compaction does
   today, and the client's notice reads that record.
 
@@ -364,6 +373,9 @@ Compaction and overflow:
 - **A new guest process per step keeps the prompt cache.** The spike read 0, 8,046 and 8,338 cached
   tokens on the 3 requests of one turn, outside a sandbox. The builder checks the same in a real
   sandbox, and keeps one guest for the steps of a turn when the cache misses.
+- **A step compacts once.** A turn request that overflows on a transcript the step has just summed
+  up holds an inbox too large for the window, which a second summary would not shrink. Compacting
+  again was the other option.
 - **A refused request fails a task at once.** The retry plan honours a wait for you on the
   conversation only, so a task would run the same refusal to its step-error limit. A hold on the
   task for you was the other option, and it needed a new task state.

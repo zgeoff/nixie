@@ -4,12 +4,14 @@
 - **Work item:** [the design of the thin-loop harness](https://linear.app/zgeoff/issue/GEO-2978)
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
-This part is for the builder of the records, part 1 of the [build order](README.md#readiness).
+This part is for the builder of the records, part 1 of the [build order](README.md#readiness). It
+also holds the image rules of part 4, and the notice and the log view's switch of part 6.
 
-The harness stores every message it sends a model, and every message a model answers with, as a
-record on the task's thread. The input builder reads only those records, so 2 builds from the same
-records give the same bytes. A tool call keeps the 2 records it has today, and gains a key that
-finds it again after a crash.
+The harness stores every message of a turn request, sent or answered, as a record on the task's
+thread. The input builder reads only those records, so 2 builds from the same records give the same
+bytes. A tool call keeps the 2 records it has today, and gains a key that finds it again after a
+crash. The input of a compaction request and of a check is built from other records and is never
+stored, as [steps](steps.md#constraints) and [the guest](guest.md#constraints) say.
 
 ## Shape
 
@@ -334,9 +336,9 @@ Forgetting and expiry:
 - The function deletes the keys in chunks with one checkpoint. The log's `removeRecordKey` costs a
   transaction and a checkpoint for each key.
 - The removal of an ended task's keys checks in one write transaction that the task is still ended,
-  and writes `model.session_invalidated` there. It then removes the keys of the records before that
-  invalidation. A definition that is withdrawn and restored keeps its task ID, so a task that is
-  open again loses no key.
+  and writes `model.session_invalidated` there, with `scope: 'task_end'`. It then removes the keys
+  of the records before that invalidation. A definition that is withdrawn and restored keeps its
+  task ID, so a task that is open again loses no key.
 - The sweep removes an ended task's keys before its sandbox, because it finds ended tasks through
   their sandboxes. A restart can remove that sandbox first, so the server also runs the removal for
   every ended task at start, before its restart sweep removes sandboxes. A thread whose keys are
@@ -360,13 +362,16 @@ Forgetting and expiry:
 What the client shows:
 
 - The step writes `model.session_opened` in the transaction of an opening record only when the
-  opening's reason is `forget`. That record holds the kind `rebuild` and the reason `forget`, which
-  the API's `toRebuild` turns into the client's notice. An opening for any other reason writes no
-  `model.session_opened`.
+  opening's reason is `forget` and a forget wrote the invalidation it answers. The removal of an
+  ended task's keys writes its invalidation with `scope: 'task_end'`, and no forget writes that
+  scope. A task that opens again after that removal therefore gets a new transcript with the reason
+  `forget` and no notice.
+- That `model.session_opened` holds the kind `rebuild` and the reason `forget`, which the API's
+  `toRebuild` turns into the client's notice. An opening for any other reason writes none.
 - The client marks a summary as erased when a `model.session_invalidated` record is newer than the
   opening before that summary. It counts a `model.transcript_opened` record as an opening there, as
-  it counts `model.session_opened`, and it skips an invalidation with `scope: 'transcript'`, which
-  removes no summary.
+  it counts `model.session_opened`, and it skips an invalidation with a `scope`, which removes no
+  summary.
 - The client's notice of a failed compaction reads `model.compaction_failed`, which
   [steps](steps.md#constraints) writes.
 - The log view leaves the 5 transcript kinds out unless its one switch for them is on. The switch is
@@ -389,6 +394,10 @@ What the client shows:
   check of the opening's age then covers every record after it. Adding the kinds to the sweep was
   the other option. It needed a rule for a transcript with a gap, and a time on each opening for the
   oldest text its summary holds.
+- **The notice reads the invalidation's scope, and the opening's reasons stay 6.** A forget's
+  invalidation can hold an empty cause today, so only a mark on the ended task's own record tells
+  the 2 apart. A seventh opening reason was the other option, and the step would still need that
+  mark to pick it.
 - **No transcript record takes a short ID.** The rule on
   [short IDs](../../../architecture/core/database.md#short-ids) covers a record that the model names
   by an ID, and the model names a call by the provider's call ID inside one request.
