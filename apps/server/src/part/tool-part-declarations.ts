@@ -1,4 +1,5 @@
 import { buildHangUpTool, buildRingTool } from '@heynixie/calls';
+import { buildFileSendTool } from '@heynixie/connectors/code';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
 import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
 import { addCodingConnectors } from '../coding/add-coding-connectors';
@@ -319,7 +320,10 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
 
           buildCodingStart: buildServerCodingStart(parts.get('context')),
           codeRun: parts.find('code_run')?.tool ?? null,
-          fileSend: parts.find('code_run')?.sendTool ?? null,
+
+          // a drawn image, an exported file and a saved attachment each need it, so it comes
+          // with no one feature
+          fileSend: buildFileSendTool({ log: parts.get('context').apiContext.log }),
           forget: parts.get('actions').forget.tool,
           readErasure: makeReadErasureStuckPort(() => parts.find('erasure'), {
             nowMs: () => parts.get('context').apiContext.clock.now(),

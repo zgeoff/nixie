@@ -324,7 +324,7 @@ export async function startConversationEndpoint(
       {
         webFetch: tools.webFetch,
         ...(tools.codeRun === null ? {} : { codeRun: tools.codeRun }),
-        ...(tools.fileSend === null ? {} : { fileSend: tools.fileSend }),
+        fileSend: tools.fileSend,
         forget: tools.forget,
         time,
         logReaders,

@@ -1,4 +1,4 @@
-import { buildCodeRunTool, buildFileSendTool } from '@heynixie/connectors/code';
+import { buildCodeRunTool } from '@heynixie/connectors/code';
 import type { DefinitionsInForce } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log/records';
 import { buildNoteBodies } from '@heynixie/notebook';
@@ -17,7 +17,6 @@ export interface CodeRunPartInputs {
 
 export interface CodeRunPart {
   readonly tool: ToolDefinition;
-  readonly sendTool: ToolDefinition;
 }
 
 export function startCodeRunPart(inputs: CodeRunPartInputs): Promise<CodeRunPart> {
@@ -37,6 +36,5 @@ export function startCodeRunPart(inputs: CodeRunPartInputs): Promise<CodeRunPart
       notes: buildNoteBodies(inputs.log),
       readSkills: (run, names) => readRunSkills(inputs.log, inputs.readInForce(), run, names),
     }),
-    sendTool: buildFileSendTool({ log: inputs.log }),
   });
 }
