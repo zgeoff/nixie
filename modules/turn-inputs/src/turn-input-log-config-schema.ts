@@ -25,9 +25,11 @@ const refusedRoles = {
 } as const;
 
 // One enum, not a union of the kept and the refused roles: the config loader prints only each
-// top-level issue, and a union would hide the refusal's sentence behind "Invalid input".
+// top-level issue, and a union would hide the refusal's sentence behind "Invalid input". The
+// published JSON schema lists only the kept roles, so an editor refuses a refused role too.
 const roleSchema = z
   .enum([...turnInputRoles, 'checker', 'worker'])
+  .meta({ enum: [...turnInputRoles] })
   .transform((role, issues): TurnInputRole => {
     if (role === 'checker' || role === 'worker') {
       issues.addIssue({ code: 'custom', message: refusedRoles[role] });

@@ -2014,9 +2014,7 @@
             "enum": [
               "conversation",
               "task",
-              "call",
-              "checker",
-              "worker"
+              "call"
             ]
           }
         },
