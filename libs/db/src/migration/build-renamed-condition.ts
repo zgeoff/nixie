@@ -140,10 +140,7 @@ function findBoundName(tokens: readonly Token[], openIndex: number): string | nu
     return null;
   }
 
-  const variable = findNonSpace(tokens, openIndex, 1);
-  const comma = variable === null ? null : findNonSpace(tokens, variable.index, 1);
-
-  return variable?.token.kind === 'name' && comma?.token.text === ',' ? variable.token.text : null;
+  return findFirstArgumentName(tokens, openIndex);
 }
 
 function findNonSpace(
@@ -160,4 +157,32 @@ function findNonSpace(
   }
 
   return null;
+}
+
+// The name that is the whole first argument, inside any number of parentheses, as in
+// `list.exists((x), x > 1)`.
+function findFirstArgumentName(tokens: readonly Token[], openIndex: number): string | null {
+  let depth = 0;
+  let variable = findNonSpace(tokens, openIndex, 1);
+
+  while (variable?.token.kind === 'open') {
+    depth += 1;
+    variable = findNonSpace(tokens, variable.index, 1);
+  }
+
+  if (variable?.token.kind !== 'name') {
+    return null;
+  }
+
+  let next = findNonSpace(tokens, variable.index, 1);
+
+  for (let closed = 0; closed < depth; closed += 1) {
+    if (next?.token.kind !== 'close') {
+      return null;
+    }
+
+    next = findNonSpace(tokens, next.index, 1);
+  }
+
+  return next?.token.text === ',' ? variable.token.text : null;
 }

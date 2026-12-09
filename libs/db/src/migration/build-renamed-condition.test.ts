@@ -42,6 +42,7 @@ test.each([
   ['a field after a comment', 'args. // the field\n definition == "a"'],
   ['the bound variable of exists', 'effects.exists(definition, definition == "send")'],
   ['the bound variable of all', 'effects.all(definition, definition != "send")'],
+  ['a bound variable in parentheses', 'effects.exists(( ( definition ) ), definition == "read")'],
   [
     'the bound variable of a macro with a comment',
     'effects.exists( // the effect\n definition, definition == "send")',
