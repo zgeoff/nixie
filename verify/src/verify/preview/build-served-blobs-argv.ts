@@ -1,7 +1,7 @@
 import { match } from 'ts-pattern';
 import { previewCheckout } from './preview-checkout';
 
-// The folders `preview/write-source-blobs.ts` lists, which hold the sources a journey runs.
+// The folders `preview/write-source-blobs.ts` lists, which hold the sources a check runs.
 export const servedSourceFolders = ['apps', 'libs', 'modules', 'guests', 'adapters', 'preview'];
 
 export type ServedContainer = 'nixie' | 'web';

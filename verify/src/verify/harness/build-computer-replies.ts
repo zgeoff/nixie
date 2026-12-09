@@ -14,7 +14,7 @@ export interface ComputerSessionInput {
   readonly text: string;
 }
 
-// A journey needs a fixed turn for each kind, because the CLI cannot make the model choose. Each
+// A check needs a fixed turn for each kind, because the CLI cannot make the model choose. Each
 // reply answers only the conversation's turn: the consent checker asks the same model about a call
 // that waits for approval, and would take the turn's next reply.
 export function buildComputerReplies(

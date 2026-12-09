@@ -400,43 +400,59 @@ test('it sends the reply text to the speech layer as one final answer', async ()
 });
 
 test.each([
-  ['a turn that failed', ['half an answer'], 'failed'],
-  ['a turn that wrote no text', [' '], 'answered'],
-] as const)(
-  'it sends the line that it could not finish for %s',
-  async (_name, replies, outcome) => {
-    const ctx = await setupTest();
-
-    ctx.speech.emit(ctx.sessionID, {
-      kind: 'hand_off',
-      handOffID: 'h1',
-      request: 'what is on today',
-    });
-
-    await waitFor(async () => {
-      const thread = await ctx.readThread();
-
-      expect(thread).toHaveLength(1);
-    });
-
-    await sendTurnAnswer(ctx.context, {
-      callID: ctx.callID,
-      taskID: ctx.taskID,
-      handOffID: 'h1',
-      replies,
-      replyRecordID: null,
-      outcome,
-    });
-
-    expect(ctx.speech.calls.at(-1)).toStrictEqual({
-      method: 'answer',
-      sessionID: ctx.sessionID,
-      handOffID: 'h1',
-      text: "I couldn't finish that one.",
-      final: true,
-    });
+  {
+    line: 'the line that it could not finish',
+    turn: 'a turn that failed',
+    replies: ['half an answer'],
+    outcome: 'failed',
+    text: "I couldn't finish that one.",
   },
-);
+  {
+    line: 'the line that it could not finish',
+    turn: 'a turn that wrote no text',
+    replies: [' '],
+    outcome: 'answered',
+    text: "I couldn't finish that one.",
+  },
+  {
+    line: 'the line that it needs approval',
+    turn: 'a turn that ended on a proposal',
+    replies: ['I drafted it.'],
+    outcome: 'proposed',
+    text: "That needs your approval. I've put it on your screen.",
+  },
+] as const)('it sends $line for $turn', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.speech.emit(ctx.sessionID, {
+    kind: 'hand_off',
+    handOffID: 'h1',
+    request: 'what is on today',
+  });
+
+  await waitFor(async () => {
+    const thread = await ctx.readThread();
+
+    expect(thread).toHaveLength(1);
+  });
+
+  await sendTurnAnswer(ctx.context, {
+    callID: ctx.callID,
+    taskID: ctx.taskID,
+    handOffID: 'h1',
+    replies: row.replies,
+    replyRecordID: null,
+    outcome: row.outcome,
+  });
+
+  expect(ctx.speech.calls.at(-1)).toStrictEqual({
+    method: 'answer',
+    sessionID: ctx.sessionID,
+    handOffID: 'h1',
+    text: row.text,
+    final: true,
+  });
+});
 
 test('it times the turn of a played answer on the call thread, with timings and flags and no text', async () => {
   const ctx = await setupTest();

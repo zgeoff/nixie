@@ -24,7 +24,7 @@ export type LayoutStep =
   | 'install'
   | 'package';
 
-// The calls of each step of the device-layout journey. Each call names the device by the ID that
+// The calls of each step of the device-layout action. Each call names the device by the ID that
 // the list result gave the model.
 export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
   const listing: LayoutReply = { toolUse: { name: 'mcp__nixie__device_list', input: {} } };

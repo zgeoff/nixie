@@ -12,8 +12,8 @@ const bluePNG = Buffer.from(
   'base64',
 );
 
-// The provider of a test build, in place of each real one, so a journey draws without a key, a
-// network or a charge. A new image comes back red and an edit blue, so a journey tells them apart.
+// The provider of a test build, in place of each real one, so a check draws without a key, a
+// network or a charge. A new image comes back red and an edit blue, so a check tells them apart.
 export function buildStubImageProvider(): ImageProvider {
   return {
     takes: { source: true, references: true },

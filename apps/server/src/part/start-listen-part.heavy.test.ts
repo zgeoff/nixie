@@ -379,7 +379,7 @@ test('it credits the whole charge and calls no Gemini API when the credential st
   expect([reply.isError, ctx.asked, spentMicros]).toStrictEqual([true, [], 0]);
 });
 
-test('it answers with the stand-in listener under a harness, so a journey needs no key', async () => {
+test('it answers with the stand-in listener under a harness, so a check needs no key', async () => {
   const part = await startListenPart({
     isHarnessed: true,
     listenSettings: {

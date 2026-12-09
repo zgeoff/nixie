@@ -113,7 +113,7 @@ export async function runVerifyHarness(): Promise<void> {
     stack.defer(() => mcp.stop());
   }
 
-  // the test build reaches Google's endpoints at this site, so no journey reaches Google
+  // the test build reaches Google's endpoints at this site, so no check reaches Google
   const google = await startFakeGoogleSite();
 
   stack.defer(() => google.stop());
@@ -318,7 +318,7 @@ export async function runVerifyHarness(): Promise<void> {
   stack.defer(() => front.stop(true));
 
   // the page the assistant's browser opens; its .test host resolves to this loopback server only in
-  // the test build's browser, so no journey reaches the internet
+  // the test build's browser, so no check reaches the internet
   const site = startHarnessSite();
 
   stack.defer(() => site.stop(true));
@@ -353,7 +353,7 @@ export async function runVerifyHarness(): Promise<void> {
     showOnDevice: (show) => runDeviceShow(api.client, nixie.model, show),
     listenToAudio: (listen) => Promise.resolve(runListenToAudio(nixie.model, listen)),
     layoutOnDevice: (layout) => {
-      // the owner's answers, which the journey's browser holds a device session too narrow to give
+      // the owner's answers, which the browser that `bun verify` drives holds a device session too narrow to give
       if (layout.step === 'approve') {
         return approveHeldRegion(api.client);
       }

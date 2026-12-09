@@ -2,22 +2,24 @@ import { expect, test } from 'bun:test';
 import type { StreamClient } from '@wringer/stream';
 import { readConversationTurn } from './read-conversation-turn';
 
-function setupTest() {
+function setupTest(lines: string[]) {
   const client: Pick<StreamClient, 'read'> = {
-    read: () => Promise.resolve({ name: 'app', records: [], more: false, cursor: 0 }),
+    read: () =>
+      Promise.resolve({
+        name: 'app',
+        records: lines.map((line) => ({ at: '2026-01-01T00:00:00.000Z', line })),
+        more: false,
+        cursor: 0,
+      }),
   };
 
   return { client };
 }
 
-test('it fails with check-failed once the wait set by waitMs passes with no records', () => {
-  const ctx = setupTest();
+test('it returns no records when the stream printed none since `use`', async () => {
+  const ctx = setupTest([]);
 
-  const outcome = readConversationTurn(ctx.client, {
-    message: 'Hello.',
-    reply: 'Hi.',
-    waitMs: 1,
-  });
+  const read = await readConversationTurn(ctx.client);
 
-  expect(outcome).rejects.toMatchObject({ code: 'check-failed' });
+  expect(read).toStrictEqual({ records: [] });
 });

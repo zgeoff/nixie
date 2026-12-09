@@ -9,24 +9,19 @@ import { terminal } from '@wringer/terminal';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { accountSummaries } from './account-summaries';
-import { buildFeatureFiles, ignoredPaths } from './build-feature-files';
 import { buildHostCLIArgv } from './build-host-cli-argv';
 import { calendarWrittenCommand } from './calendar-written-command';
-import { callFeatures, callStepSummary } from './call-features';
+import { callStepSummary } from './call-step-summary';
 import { checkHarness } from './check-harness';
-import { codingFeatures } from './coding-features';
 import { conversationRecordSchema } from './collect-conversation-records';
-import { computerFeatures } from './computer-features';
 import { prodReadPaths, refusalHint, taskListSchema } from './constants';
 import { driveFilesCommand } from './drive-files-command';
 import { enrolCodeCommand } from './enrol-code-command';
 import { gmailRequestsCommand } from './gmail-requests-command';
 import { gmailSentCommand } from './gmail-sent-command';
 import { controlRoutes } from './harness/control-routes';
-import { lastFeatures } from './last-features';
 import { liveOpensCommand } from './live-opens-command';
 import { modelInputCommand } from './model-input-command';
-import { pageFeatures } from './page-features';
 import { postControl } from './post-control';
 import { checkPreviewCommit } from './preview/check-preview-commit';
 import { createPreviewHost } from './preview/create-preview-host';
@@ -42,16 +37,14 @@ import { readProdVersion } from './prod/read-prod-version';
 import { readConversationTurn } from './read-conversation-turn';
 import { readHarnessReady } from './read-harness-ready';
 import { readModelReceived } from './read-model-received';
-import { readSessionCheck } from './read-session-check';
 import { refuseHarnessless } from './refuse-harnessless';
 import { refuseOffProd } from './refuse-off-prod';
 import { runHostCLI } from './run-host-cli';
 import { runPauseFromHost } from './run-pause-from-host';
 import { sessionsSchema } from './sessions-schema';
 import { signInCommand } from './sign-in-command';
-import { startFeatures } from './start-features';
 import { taskCommand } from './task-command';
-import { waitForProposals } from './wait-for-proposals';
+import { verifyFeatures } from './verify-features';
 
 const conversationTurnSchema = z.strictObject({ records: z.array(conversationRecordSchema) });
 const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
@@ -249,7 +242,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'approve-held-mcp',
       summary:
-        'Approve the pending MCP cards that carry the label --label, Add the server, as the owner would, which a journey browser cannot because the answer takes a passkey. Needs a start with NIXIE_VERIFY_MCP=1',
+        'Approve each pending MCP card, whose button reads Add the server, as the owner would. The browser that `bun verify` drives cannot, because the answer takes a passkey. Needs a start with NIXIE_VERIFY_MCP=1',
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.approveHeldMcp.input,
@@ -350,31 +343,31 @@ export function createVerifyRegistry(): Wringer {
     })
     .command({
       path: ['sessions'],
-      summary: 'Check with `nixie sessions` that a signed-in session has the device name --device',
+      summary: 'List the signed-in sessions with `nixie sessions`, with each device name',
       effect: 'read',
-      args: z.strictObject({ device: z.string().min(1) }),
+      args: z.strictObject({}),
       data: z.strictObject({ sessions: sessionsSchema }),
-      run: (args, ctx) => readSessionCheck(ctx, args.device),
+      run: async (_args, ctx) => {
+        const printed = await runHostCLI(ctx, ['sessions']);
+
+        return { sessions: sessionsSchema.parse(JSON.parse(printed)) };
+      },
     })
     .command({
       path: ['conversation', 'turn'],
       summary:
-        'Check that the records since `use` hold the owner message --message, then the reply --reply, waiting up to --wait-ms (10000 by default)',
+        'List the conversation records since `use`, with each owner message, reply, tool call and its outcome',
       effect: 'read',
-      args: z.strictObject({
-        message: z.string().min(1),
-        reply: z.string().min(1),
-        waitMs: z.int().positive().optional(),
-      }),
+      args: z.strictObject({}),
       data: conversationTurnSchema,
-      run: (args, ctx) => readConversationTurn(ctx.drivers.stream, args),
+      run: (_args, ctx) => readConversationTurn(ctx.drivers.stream),
     })
     .command(taskCommand)
     .command(signInCommand)
     .command(enrolCodeCommand)
     .command({
       path: ['model', 'received'],
-      summary: 'Check that a request of the scripted model holds --text, waiting up to 10 seconds',
+      summary: 'Count the requests of the scripted model that hold --text',
       effect: 'read',
       args: z.strictObject({ text: z.string().min(1) }),
       data: controlRoutes.modelReceived.output,
@@ -382,22 +375,18 @@ export function createVerifyRegistry(): Wringer {
     })
     .command({
       path: ['proposals'],
-      summary:
-        'Check that one call of the tool --tool waits for your answer (--waiting pending), or none does (--waiting none), waiting up to --wait-ms (no wait by default)',
+      summary: 'List the calls that wait for your answer, of the tool --tool when given',
       effect: 'read',
-      args: z.strictObject({
-        tool: z.string().min(1),
-        waiting: z.enum(['pending', 'none']),
-        waitMs: z.int().positive().optional(),
-      }),
+      args: z.strictObject({ tool: z.string().min(1).optional() }),
       data: controlRoutes.actionProposals.output,
-      run: (args, ctx) => {
+      run: async (args, ctx) => {
         refuseHarnessless(ctx.target, 'proposals');
 
-        return waitForProposals(
-          () => postControl(ctx.drivers.http, controlRoutes.actionProposals, {}),
-          args,
-        );
+        const listed = await postControl(ctx.drivers.http, controlRoutes.actionProposals, {});
+
+        return args.tool === undefined
+          ? listed
+          : { ...listed, proposals: listed.proposals.filter((call) => call.tool === args.tool) };
       },
     })
     .command(modelInputCommand)
@@ -409,7 +398,7 @@ export function createVerifyRegistry(): Wringer {
     .command({
       path: ['prod', 'conversation'],
       summary:
-        "Check that prod's conversation answers a read with the read-only token, and count the records it returned",
+        "Read prod's conversation a read with the read-only token, and count the records it returned",
       effect: 'read',
       args: z.strictObject({}),
       data: z.strictObject({ recordCount: z.int().nonnegative() }),
@@ -428,8 +417,7 @@ export function createVerifyRegistry(): Wringer {
     })
     .command({
       path: ['prod', 'tasks'],
-      summary:
-        "Check that prod's task list answers a read with the read-only token, and count its tasks",
+      summary: "Read prod's task list a read with the read-only token, and count its tasks",
       effect: 'read',
       args: z.strictObject({}),
       data: z.strictObject({ taskCount: z.int().nonnegative() }),
@@ -445,7 +433,7 @@ export function createVerifyRegistry(): Wringer {
     })
     .command({
       path: ['prod', 'health'],
-      summary: "Check that prod's nixie reports itself ready",
+      summary: "Read whether prod's nixie reports itself ready",
       effect: 'read',
       args: z.strictObject({}),
       data: z.strictObject({ status: z.string() }),
@@ -492,24 +480,6 @@ export function createVerifyRegistry(): Wringer {
           .with('preview', () => checkPreviewCommit(previewHost))
           .otherwise(() => checkHarness(ctx.drivers.http)),
     })
-    .feature(
-      ...startFeatures,
-      {
-        name: 'task-control',
-        summary: 'Pause and resume a task',
-        ...buildFeatureFiles('task-control'),
-      },
-      {
-        name: 'coding-session',
-        summary: 'Start a coding session from chat',
-        ...buildFeatureFiles('coding-session'),
-      },
-      ...codingFeatures,
-      ...callFeatures,
-      ...pageFeatures,
-      ...computerFeatures,
-      ...lastFeatures,
-    )
-    .ignore(...ignoredPaths)
+    .feature(...verifyFeatures)
     .build();
 }
