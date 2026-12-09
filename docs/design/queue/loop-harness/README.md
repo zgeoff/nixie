@@ -50,12 +50,11 @@ flowchart LR
 
 ## Readiness
 
-The design waits for the owner's answers to its open questions, and a builder can start on the
-records.
+The owner still has to answer the open questions, and a builder can start on the records.
 
-- [A spike](../../../../research/loop-harness-steps/README.md) built this shape, with a task step
+- This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
-  or the host at each of 11 points, and the design holds each fix the spike asked for.
+  or the host at each of 11 points, and the design holds a fix for each fault the spike found.
 - A builder has read each part cold once, and the design holds an answer to each contract question
   they asked. No builder has read the answers.
 - Nothing has run in a real sandbox, behind nixie's credential broker or on a ChatGPT plan. Those
@@ -126,8 +125,8 @@ or in how nixie counts spend.
   in [Linear](https://linear.app/zgeoff/issue/GEO-2985).
 - Workers. A worker stays on an older harness until nixie removes workers, in
   [Linear](https://linear.app/zgeoff/issue/GEO-2980), and the swap waits for that removal.
-- The `call` role, which [steps](steps.md#out-of-scope) leaves on an older harness. The swap waits
-  for its design.
+- The `call` role, which stays on an older harness for the reason in [steps](steps.md#out-of-scope).
+  The swap waits for its design.
 - Text that streams to the client while a request runs. The client gets each reply when its message
   is stored, as today.
 - A change to the decision point, leases or the restart sweep. The harness calls each as it stands.

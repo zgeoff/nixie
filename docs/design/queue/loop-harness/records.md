@@ -210,7 +210,7 @@ Building the input:
   record, no clock, no config and no state in memory, and it makes no ID.
 - A `model.message` joins the input only when every call in it has a `model.input_added` record with
   its call key. Otherwise `buildInput` answers `open_round`, and the step settles the round first,
-  as [steps](steps.md#constraints) says.
+  as in [steps](steps.md#constraints).
 - Results follow their message in the order of its calls, whatever order they were stored in.
 - No `model.request_ended` record and no text of a request that ended that way reaches an input.
 - The host renders each message once, when it writes the record that holds it, and that record holds
@@ -237,7 +237,7 @@ Opening records:
   | the opening is older than the expiry age                                                | `age`         |
   | at a turn's first step, the prompt or the tool list hashes to a value the opening lacks | `definitions` |
   | at a turn's first step, the profile or the model differs from the opening's             | `profile`     |
-  | a compaction ends, as [steps](steps.md#constraints) says                                | `compaction`  |
+  | a compaction ends, as in [steps](steps.md#constraints)                                  | `compaction`  |
 
 Images:
 
@@ -270,7 +270,7 @@ Images:
 - Old images therefore go in one batch, and the prompt cache misses once for each batch. No request
   drops one image at a time.
 - When the images of the newest record alone pass a limit, the step sends no request and throws the
-  step error `images_over_limit`, as [steps](steps.md#constraints) says. It never compacts for it.
+  step error `images_over_limit`, as in [steps](steps.md#constraints). It never compacts for it.
 - On a thread of this harness, the image room that a tool reserves from never fills, and
   `toResultMessage` leaves `isShown` and `roomLeft` out of what the model reads. No step opens a new
   transcript for images.
@@ -284,8 +284,8 @@ Tool calls:
   and its expiry, and no holder. The step passes its `stepRunID` in the `ToolRun`. On this harness
   the conversation's step passes one too, where today it passes none and the check lets every call
   through.
-- A check that fails after the tool ran stores no result. The next holder settles the call as
-  [steps](steps.md#constraints) says.
+- A check that fails after the tool ran stores no result. The next holder settles the call as in
+  [steps](steps.md#constraints).
 - The call recorder calls `writeBesideResult` from `writeResultInTransaction`, which every write of
   a result goes through: the result written with its call, the result written after the tool ran,
   and the error that replaces a refused result. The sessions module passes the hook, and writes the
@@ -331,8 +331,8 @@ Forgetting and expiry:
 ## Designer's calls and assumptions
 
 - **The transcript copies text, and `buildInput` reads no source record.** Reading `tool_result`,
-  the inbox records and `model.reply` in place was the other option. The table above shows why it
-  fails: the inbox renderer reads the clock, the config and the memory index, and a phone read
+  the inbox records and `model.reply` in place was the other option. It fails for the reasons in the
+  table above: the inbox renderer reads the clock, the config and the memory index, and a phone read
   records less than it returns, on purpose. Storing the missing text in the source records would
   have put a phone text in a `tool_result`, where a forget of that text does not reach.
   [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md) states the trade.
@@ -340,7 +340,7 @@ Forgetting and expiry:
   model's own words, and nixie cannot tell which records hold it without reading each. This is the
   rule the session cleanup follows today. Erasing one record in place was the other option:
   [the spike](../../../../research/thin-loop-on-the-log/results.md) showed the bytes change once and
-  the place holds, and it misses every copy outside that record.
+  the place holds, but an erase in place misses every copy outside that record.
 - **A transcript opens again at the expiry age, and the sweep takes no transcript record.** One
   check of the opening's age then covers every record after it. Adding the kinds to the sweep was
   the other option. It needed a rule for a transcript with a gap, and a time on each opening for the

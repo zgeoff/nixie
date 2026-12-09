@@ -128,7 +128,7 @@ Where a step meets the records and results that exist:
   | the 4 token sums, `dollars`              | the usage of each `model.message` and `model.request_ended` of the turn    |
   | `contextSize`, `contextWindow`           | the context of the turn's last `model.message`, and the profile's window   |
   | `sessionImageBytes`, `sessionImageCount` | 0, because no session holds images                                         |
-  | the memory and notice marks              | the `marks` of the turn's inbox input records, as the inbox rules say      |
+  | the memory and notice marks              | the `marks` of the turn's inbox input records, under the inbox rules       |
 
 - A result that ends the turn, such as the one `turn.end_silently` returns, has `endsTurn` in its
   input record's payload, so a step that starts after a kill still ends the turn.
@@ -136,19 +136,19 @@ Where a step meets the records and results that exist:
 Before a request, a step does these in order:
 
 1. It applies the restart rule.
-2. It ends an open request as `interrupted`, or settles an open round, as the rules after a kill
-   say. A step that settles a round commits and sends no request, so a result never lands after an
+2. It ends an open request as `interrupted`, or settles an open round, under the rules after a kill.
+   A step that settles a round commits and sends no request, so a result never lands after an
    opening record that is newer than its message.
 3. It reads the unread inbox. When the images of its newest record alone pass the profile's limit,
    it throws `images_over_limit` and sends nothing, a compaction request included.
-4. It throws the `invalid_request` step error when the input it would send matches a refused one, as
-   the retry rules say.
+4. It throws the `invalid_request` step error when the input it would send matches a refused one,
+   under the retry rules.
 5. It writes an opening record when a case in [records](records.md#constraints) asks for one, and it
    compacts when the threshold asks for it. It then removes the keys of the transcript records
    before the newest opening.
 6. It stores the inbox as input.
 7. It writes an `images` record and its notice when the input's images pass the profile's limit, as
-   [records](records.md#constraints) says.
+   in [records](records.md#constraints).
 8. It builds the input, stores `model.request_started` and sends the request frame.
 
 The step applies the request limits before every `model.request_started` it stores: a turn's, a
@@ -260,7 +260,7 @@ Retries, held by the host:
 
 - The guest retries nothing. A request that the model API fails gives `model.request_ended` with the
   outcome `failed`, and the step throws a step error. The one exception is the error `overflow`,
-  which the step answers with a compaction, as the overflow rules say. The step error's delay is the
+  which the step answers with a compaction, under the overflow rules. The step error's delay is the
   only retry clock, whatever retry time the model API names, and it survives a restart.
 - A refused credential, a quota, a billing or account refusal and a missing model are step errors
   that wait for you on the conversation, as

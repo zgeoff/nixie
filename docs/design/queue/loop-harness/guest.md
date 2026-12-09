@@ -8,8 +8,8 @@ This part is for the builder of the guest and its profile, part 3 of the
 [build order](README.md#readiness), and for the owner, who settles its 2 open questions.
 
 The guest takes one model input in a frame, sends it to the model API through the provider package,
-and answers with the model's message. It stores nothing, calls no tool and retries nothing. A model
-profile picks the harness by name, beside the 2 harnesses that exist.
+and answers with the model's message. It stores nothing, calls no tool and retries nothing. Pick the
+harness by name in a model profile, as for the 2 harnesses that exist.
 
 ## Shape
 
@@ -203,7 +203,7 @@ Credentials:
 The model gateway:
 
 - The harness changes nothing in the gateway. The host sends one request at a time on a thread, as
-  [steps](steps.md#constraints) says, and each adapter sends `store: false`.
+  in [steps](steps.md#constraints), and each adapter sends `store: false`.
 
 Selecting the harness:
 
@@ -214,8 +214,8 @@ Selecting the harness:
   harness does: the step reads `contextWindow` and `roles` from the harness record.
 - The harness record's `session` is null. Its `roles` are `conversation`, `task` and `checker`. It
   never holds `worker`, which goes with
-  [the removal of workers](https://linear.app/zgeoff/issue/GEO-2980), or `call`, which
-  [steps](steps.md#out-of-scope) leaves out.
+  [the removal of workers](https://linear.app/zgeoff/issue/GEO-2980), or `call`, which is out of
+  scope in [steps](steps.md#out-of-scope).
 - The config's load and a task's start call `checkHarnessFit` with the role, and name the role when
   it is missing.
 - A role's runner takes the loop step when the harness record's `roles` is not null, and never
@@ -313,7 +313,7 @@ The `checker` role:
 - A check of the request the provider gets against the input the host built. A guest that outside
   text takes over can send a request the host did not build, ask the provider to store it, or send 2
   at once past one spend check, as each older guest can today. You would notice none of these, so
-  the design accepts no such risk and leaves the fix to a relay that holds the host's input, in
+  they cannot be accepted risks. The fix is a relay that holds the host's input, in
   [Linear](https://linear.app/zgeoff/issue/GEO-2981).
 
 ## Open questions
