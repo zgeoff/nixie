@@ -250,7 +250,11 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         runInForceSeed: () =>
           runInForceSeedAndWake(parts.find('server_parts'), parts.find('definitions_exports')),
         readDefinitions: () =>
-          readDefinitionsContext(parts.find('server_parts'), parts.find('definitions_exports')),
+          readDefinitionsContext(
+            parts.find('server_parts'),
+            parts.find('definitions_exports'),
+            parts.find('connections') ?? null,
+          ),
         readPlaces: () =>
           readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
         findPrompts: () => ({
@@ -342,7 +346,11 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           runInForceSeed: () =>
             runInForceSeedAndWake(parts.find('server_parts'), parts.find('definitions_exports')),
           readDefinitions: () =>
-            readDefinitionsContext(parts.find('server_parts'), parts.find('definitions_exports')),
+            readDefinitionsContext(
+              parts.find('server_parts'),
+              parts.find('definitions_exports'),
+              parts.find('connections') ?? null,
+            ),
           readPlaces: () =>
             readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
           readInForce: parts.get('context').inForce.read,

@@ -4,6 +4,7 @@ import type { Kysely, Transaction } from 'kysely';
 import { z } from 'zod';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import type { SeedResult } from '../rule/run-seed';
+import { writeTaskRulesFollow } from '../task-rules/write-task-rules-follow';
 import type { DefinitionsTables } from '../types';
 import type { DefinitionChangeView } from './pick-definition-move';
 import { pickDefinitionMove } from './pick-definition-move';
@@ -95,11 +96,19 @@ export async function undoDefinitionChange<Stop = never>(
       return { status: 'refused', result: decision };
     }
 
-    const change = await writeDefinitionChange(tx, context, {
+    const written = await writeDefinitionChange(tx, context, {
       inForce,
       move: decision,
       version: null,
     });
+
+    const seed = await writeTaskRulesFollow(tx, context.inForceSeed, {
+      before: inForce.tasks,
+      seed: written.seed,
+      kind: 'define',
+    });
+
+    const change = { ...written, seed };
 
     await hooks?.after(tx, {
       definitionID: decision.definitionID,

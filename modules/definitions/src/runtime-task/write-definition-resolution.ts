@@ -2,6 +2,7 @@ import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/r
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import type { SeedResult } from '../rule/run-seed';
 import { runInForceSeedInTransaction } from '../seed/run-in-force-seed';
+import { writeTaskRulesFollow } from '../task-rules/write-task-rules-follow';
 import type { DefinitionsTables } from '../types';
 import { definitionConflictResolvedCodec } from './definition-conflict-resolved-codec';
 import type { DefinitionsContext } from './types';
@@ -67,11 +68,17 @@ export async function writeDefinitionResolution(
         },
       ]);
 
-      const seed = await runInForceSeedInTransaction(tx, context.inForceSeed);
+      const resolved = await runInForceSeedInTransaction(tx, context.inForceSeed);
 
-      if (seed.status === 'refused') {
-        throw seed.error;
+      if (resolved.status === 'refused') {
+        throw resolved.error;
       }
+
+      const seed = await writeTaskRulesFollow(tx, context.inForceSeed, {
+        before: inForce.tasks,
+        seed: resolved,
+        kind: 'repo_version',
+      });
 
       return { seed, changeID: change.change_id };
     },

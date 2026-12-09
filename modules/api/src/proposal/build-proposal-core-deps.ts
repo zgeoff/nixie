@@ -5,10 +5,12 @@ import {
   makeProposedRuleHandler,
   makeRuleChangeHandler,
   makeRuleProposalHandler,
+  makeTaskRulesHandler,
   runSuggestedRuleCheck,
   writeRuntimeRuleInTransaction,
   writeSuggestedRuleWithdrawal,
 } from '@heynixie/definitions';
+import type { DefinitionsContext } from '@heynixie/definitions';
 import type { RecordInput } from '@heynixie/log/records';
 import { makeMemoryProposalHandler } from '@heynixie/memory';
 import { makeActionProposalHandler } from '@heynixie/policy/action';
@@ -45,6 +47,10 @@ export interface ProposalParts {
     | undefined;
 
   readonly runInForceSeed: () => Promise<unknown>;
+
+  // the definitions' seed, which a job's rule changes run in their answer's transaction; null
+  // before the definitions start, and absent where none run, where such an answer is refused
+  readonly readDefinitions?: (() => DefinitionsContext | null) | undefined;
 
   // The directory's write context, which a trust answer and an approved place.propose write to;
   // null before the server parts start, and absent where no directory runs
@@ -145,6 +151,10 @@ export function buildProposalCoreDeps(
         clock: context.clock,
         definitions: context.definitions,
         runInForceSeed: parts.runInForceSeed,
+      }),
+      task_rules: makeTaskRulesHandler({
+        log: context.log,
+        readSeed: () => parts.readDefinitions?.() ?? null,
       }),
     }),
   ];

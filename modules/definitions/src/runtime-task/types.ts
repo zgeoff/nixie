@@ -2,7 +2,7 @@ import type { Log } from '@heynixie/log/records';
 import type { SeedResult } from '../rule/run-seed';
 import type { InForceSeedOptions } from '../seed/run-in-force-seed';
 import type { CheckTaskStart } from '../task/types';
-import type { DefinitionOperation } from '../types';
+import type { DefinitionOperation, DefinitionVersion } from '../types';
 
 export type OutOfForce = 'disabled' | 'spent' | 'removed' | 'unreadable';
 
@@ -37,6 +37,10 @@ export type DefinitionChangeResult =
 
       // set when an undo put the repo's version in force
       readonly restored?: 'repo';
+
+      // the short ID of the rule change proposal that lets the job run without asking, set when
+      // the change opened one
+      readonly ruleProposal?: string;
     }
   | { readonly status: 'refused'; readonly refusal: DefinitionRefusal };
 
@@ -57,4 +61,11 @@ export interface DefinitionsContext {
 
   // wakes the export, which the caller does not wait for
   readonly wakeExport: () => void;
+
+  // the tools a task run of a version gets, its memory and skills included; without it, the tools
+  // the version lists
+  readonly collectTaskTools?: ((version: DefinitionVersion) => readonly string[]) | undefined;
+
+  // the account of each connection, by its short ID, which a job's rule change card names
+  readonly readConnectionAccounts?: (() => Promise<ReadonlyMap<string, string>>) | undefined;
 }

@@ -42,6 +42,7 @@ export const recordErasableDescriptor = {
       'proposals.settled',
       'rules.mandate_proposed',
       'rules.rule_proposed',
+      'rules.task_rules_proposed',
       'session.enrolled',
       'session.labelled',
       'session_kept',

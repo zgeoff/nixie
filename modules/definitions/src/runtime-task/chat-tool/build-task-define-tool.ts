@@ -27,7 +27,9 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
       'repeating schedule or at one time, and returns its ID, its trigger in words and its ' +
       'next fire. Use it for work that recurs, such as a weekly summary, or for a task that ' +
       'writes self-notes. For work to start now, use task.start, and for a note to ' +
-      '{{ owner.name }} at a time, use reminder.set. Once it applies, {{ owner.name }} sees a notice with an undo. A replace keeps ' +
+      '{{ owner.name }} at a time, use reminder.set. Once it applies, {{ owner.name }} sees a notice with an undo. When the ' +
+      "task's tools would ask at each run, nixie also opens a card that lets it run without asking, and " +
+      'ruleProposal names it, so tell {{ owner.name }} to answer it before the first run. A replace keeps ' +
       'only the fields you pass, so pass every field you want kept. Fires must be at least ' +
       '5 minutes apart. A refusal comes back as refused, with a code and what to change. ' +
       'related lists memory close to the definition, and the call applies either way.',
@@ -38,6 +40,10 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
       rendered: z.string().exactOptional().describe('the trigger in words'),
       next: z.string().nullable().exactOptional().describe('the date of the next fire'),
       changeID: z.string().exactOptional().describe('the ID of the change'),
+      ruleProposal: z
+        .string()
+        .exactOptional()
+        .describe('the ID of the rule change card that lets the task run without asking'),
       refused: z
         .looseObject({})
         .exactOptional()
@@ -54,6 +60,7 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
         rendered: 'owner_data',
         next: 'owner_data',
         changeID: 'owner_data',
+        ruleProposal: 'owner_data',
         refused: 'owner_data',
         related: 'untrusted',
       },
@@ -145,6 +152,7 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
             rendered,
             next: notice.next,
             changeID: result.shortID,
+            ...(result.ruleProposal === undefined ? {} : { ruleProposal: result.ruleProposal }),
           },
         },
         options.relatedMemory,

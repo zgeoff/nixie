@@ -1,3 +1,4 @@
+import type { Connections } from '@heynixie/connections/runtime';
 import type { DefinitionsContext, DefinitionsExportSweep } from '@heynixie/definitions';
 import type { ServerParts } from '../types';
 import { buildDefinitionsContext } from './build-definitions-context';
@@ -6,6 +7,7 @@ import { buildDefinitionsContext } from './build-definitions-context';
 export function readDefinitionsContext(
   parts: ServerParts | null,
   exports: DefinitionsExportSweep | null,
+  connections: Pick<Connections, 'list'> | null = null,
 ): DefinitionsContext | null {
-  return parts === null ? null : buildDefinitionsContext(parts, exports);
+  return parts === null ? null : buildDefinitionsContext(parts, exports, connections);
 }

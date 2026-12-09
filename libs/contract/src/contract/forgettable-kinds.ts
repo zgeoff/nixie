@@ -37,6 +37,7 @@ export const forgettableKinds = [
   'purchase.recorded',
   'rules.mandate_proposed',
   'rules.rule_proposed',
+  'rules.task_rules_proposed',
   'session.enrolled',
   'session.labelled',
   'session_kept',
