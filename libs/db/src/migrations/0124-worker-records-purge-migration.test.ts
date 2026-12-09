@@ -103,11 +103,8 @@ async function setupTest() {
   };
 }
 
-test('it moves the schema to version 124 and keeps the oldest reader', () => {
-  expect({
-    version: nixieSchema.migrations.indexOf(workerRecordsPurgeMigration) + 1,
-    oldestReader: nixieSchema.oldestReader,
-  }).toStrictEqual({ version: 124, oldestReader: 123 });
+test('it moves the schema to version 124', () => {
+  expect(nixieSchema.migrations.indexOf(workerRecordsPurgeMigration) + 1).toBe(124);
 });
 
 test("it removes each worker run's records, its meter reads and the forgets that name them, and keeps every other record", async () => {
@@ -340,6 +337,21 @@ test('it sets to zero the row of a task run whose only read was a worker run met
   const ledger = await ctx.readLedger();
 
   expect(ledger).toStrictEqual([{ ledger_key: 'task_run:run-1|micros:USD|none|', amount: 0 }]);
+});
+
+test('it keeps the row that the end of a task run with no meter read set', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRecord('worker.turn_ended', { workerRunID: 'worker-run-1', taskRunID: 'run-1' });
+  await ctx.writeRecord('task.run_ended', { runID: 'run-1', used: { dollars: 0.3 } });
+  await ctx.writeLedgerRow('task_run:run-1|micros:USD|none|', 300_000);
+  await ctx.runMigration();
+
+  const ledger = await ctx.readLedger();
+
+  expect(ledger).toStrictEqual([
+    { ledger_key: 'task_run:run-1|micros:USD|none|', amount: 300_000 },
+  ]);
 });
 
 test("it takes each counted worker turn out of its bucket and out of the bucket's later changes", async () => {

@@ -88,11 +88,11 @@ test('it deletes each listed key from the key store and empties the list', async
   });
 });
 
-test('it deletes nothing and leaves the key store as it was when the list is empty', async () => {
+test('it deletes nothing and skips the checkpoint when the list is empty', async () => {
   const ctx = await setupTest();
   const kept = await ctx.writeKeyedRecord('The bins go out on Tuesday.');
 
-  await ctx.removePurgedRecordKeys();
+  await ctx.holdKeyStoreRead();
 
   const removed = await ctx.removePurgedRecordKeys();
 
