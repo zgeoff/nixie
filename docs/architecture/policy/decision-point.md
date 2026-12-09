@@ -52,9 +52,9 @@ changed while the decision was pending.
 
 The evaluator denies the call before any ask or allow if a deny rule matches or a place is blocked.
 The evaluator denies it even if a more specific place is trusted. A tool can require an ask. The
-evaluator also requires an ask for effects that widen policy, raise a budget or add a vault origin.
-A device package install is not one of them: a rule allows it, and without one it asks. See
-[spending](spending.md) for the budget charge.
+evaluator also requires an ask for the always-ask set, the effects that widen policy, raise a budget
+or add a vault origin. A device package install sits outside that set, so a rule can allow it, and
+without one it asks. See [spending](spending.md) for the budget charge.
 
 Check permission for each destination before deciding whether the call can act. The evaluator can
 cover a destination through a directory entry, a reply target set by the host, or a pattern from the

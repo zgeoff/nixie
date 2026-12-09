@@ -102,7 +102,7 @@ the socket on revocation or idle expiry. See [the assistant's computer](../conne
 
 When the devices feature is on, the API serves frames and their images by ticket before the RPC
 header check. The server returns HTTP 404 for an unknown or replaced ticket. On the same routes, a
-client can fetch files from approved public packages without credentials. The server serves files
+client can fetch files from installed public packages without credentials. The server serves files
 from the stored list for the named package version. A package reaches that list through
 `device.add_package`, which installs one exact version, never a range or a tag, and stores the files
 only when the tarball matches the integrity hash that the registry lists. A rule allows the install,
