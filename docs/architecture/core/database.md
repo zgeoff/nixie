@@ -65,9 +65,9 @@ minimum reader version to restore when the pause clears.
 Keep the key store out of the migration runner. An upgrade copy of the key store would keep keys
 that nixie later erases. When a migration removes records, list the key of each in
 `purged_record_keys`. At each start, after the migrations and before any work that reads a record,
-the server deletes the listed keys and then their rows, so a start that stops between the two
-finishes them at the next start. Commit a sealed record's key first so readers can resolve the key
-as soon as the record appears. nixie commits to the two files separately, so a failed log
+the server deletes the listed keys and then their rows. When the server stops between the two
+deletes, the next start finishes them. Commit a sealed record's key first so readers can resolve the
+key as soon as the record appears. nixie commits to the two files separately, so a failed log
 transaction can leave an unused key behind. Readers report a sealed payload as shredded when the key
 is gone and unreadable when unwrapping the key or decrypting the payload fails.
 

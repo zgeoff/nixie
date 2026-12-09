@@ -44,10 +44,10 @@ with that key.
 Keep the codec of a record kind that nixie no longer writes, because an older log still holds it. To
 drop such a codec, remove its records in a migration first. When that migration removes the newest
 record, write a `record.purged` record at its sequence, on no thread. SQLite gives a new record the
-sequence after the highest one left, so without it the next record would take the removed sequence,
-and a reader that had read past that sequence would skip the record. No reader decodes a
-`record.purged` record, so the kind needs no codec. The API serves a record on no thread only when
-its kind is a place kind, and `record.purged` is none of them.
+sequence after the highest one left. Without the `record.purged` record, the next record would take
+the removed sequence, and a reader that had already read past that sequence would skip the new
+record. No reader decodes a `record.purged` record, so the kind needs no codec. The API serves a
+record on no thread only when its kind is a place kind, and `record.purged` is not a place kind.
 
 ## The writer
 
