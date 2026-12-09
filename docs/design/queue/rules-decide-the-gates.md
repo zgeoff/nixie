@@ -8,11 +8,12 @@
   [0008](../../decisions/0008-memory-write-review.md)
 
 Several gates make you, or the assistant, prove something before nixie acts: a model judges whether
-you asked for a call, a memory waits for review unless a quote of your typed words backs it, a
-passkey tap guards vault writes that give nixie nothing, and a package install always asks. This
-design removes each gate that [0059](../../decisions/0059-the-rules-are-the-consent.md) gives no
-reason for. Your rules decide every action, places become a directory of facts that rules read, and
-nixie keeps outsiders out on its own: a memory names the events it came from, and code labels it
+you asked for a call, a destination needs a permission from a ladder you never wrote, a memory waits
+for review unless a quote of your typed words backs it, a passkey tap guards vault writes that give
+nixie nothing, and a package install always asks. This design removes each gate that
+[0059](../../decisions/0059-the-rules-are-the-consent.md) gives no reason for. Your rules decide
+every action and every destination, the places directory becomes a list of facts that rules name,
+and nixie keeps outsiders out on its own: a memory names the events it came from, and code labels it
 from those events.
 
 ## Shape
@@ -22,16 +23,16 @@ flowchart LR
   call[tool call] --> deny[deny rules, stage 3]
   deny -->|match| refuse[refuse]
   deny --> ask4[always-ask effects, stage 4]
-  ask4 -->|"policy_widen, budget_raise, account_origin"| ask9
-  ask4 --> dest[destination permission, stage 5]
-  dest --> rules[ask and allow rules, stages 6 and 7]
-  rules -->|"no allow rule, or a destination with no permission"| ask9[ask, stage 9]
-  rules -->|"allow, every destination permitted"| run[run or queue]
-  dir[(places directory: names, known, self)] --> dest
-  dir --> rules
+  ask4 -->|"policy_widen, budget_raise, account_origin"| ask9[ask, stage 9]
+  ask4 --> rules[ask and allow rules, stages 6 and 7]
+  rules -->|ask rule| ask9
+  rules -->|"no allow rule covers every destination"| ask9
+  rules -->|allow| run[run or queue]
+  dir[(places directory: names, known, self)] -->|"@known, @self"| rules
 ```
 
-Stage 8, the consent checker, is gone, and so is the memory gate that sat beside it.
+Stage 5, the destination ladder, is gone. So are stage 8, the consent checker, and the memory gate
+that sat beside it.
 
 ## Contracts
 
@@ -43,21 +44,12 @@ alwaysAskEffects; // Set { 'account_origin', 'policy_widen', 'budget_raise' }
 // install_package leaves the set.
 
 decide(call);
-// → { outcome: 'ask', stage: 9, cause: 'no_rule', unpermitted: ['stranger@example.org'] }
-//   when no allow rule covers the call, or one does and a destination has no permission.
-//   unpermitted lists those destinations, so the card can name them.
+// → { outcome: 'ask', stage: 9, cause: 'no_rule' } when no allow rule covers the call
+// → { outcome: 'allow', stage: 7, verdict } naming the allow rule that covered it
 ```
 
-```ts
-// modules/policy: the permissions stage 5 gives a destination, first that holds
-type DestinationPermission =
-  | 'known' // a directory entry marked known or self covers it; it grants no authority
-  | 'reading' // the call only reads or fetches
-  | 'reply_target'
-  | 'task'
-  | 'rule'; // an allow rule's destinations cover it; a '*' pattern covers an email address too
-// 'place' goes: no entry gives authority.
-```
+`DestinationPermission`, `pickDestinationPermissions`, the cause `outside_steering` and the
+decision's `permissions` go. An allow rule covers a call's destinations, or the call asks.
 
 ### Rule destinations
 
@@ -67,18 +59,26 @@ block-evil:
   outcome: deny
   destinations: ['evil.example'] # also catches https://www.Evil.example:8443/x
 
-place-act:
+allow-sends-within-limits:
   outcome: allow
-  destinations: ['@self', 'docs.example.org'] # '@self' is every directory entry marked self
-  effects: [read, fetch, send, write] # the upgrade lists every effect but spend, account_origin and account_create
+  effects: [send]
+  destinations: ['@known', '@self', '@task']
 ```
 
 ```ts
 // modules/policy
 isRuleDestinationMatch(denyRule, 'https://www.Evil.example:8443/x'); // → true for a deny of 'evil.example'
-isRuleDestinationMatch(allowRule, 'sam@example.org'); // → true for an allow of '*', and it grants permission
-isRuleDestinationMatch(placeActRule, 'me@example.org'); // → true when an entry marked self covers it
+isRuleDestinationMatch(allowRule, 'sam@example.org'); // → true for an allow of '*'
+isRuleDestinationMatch(knownRule, 'sam@example.org'); // → true when a directory entry marked known covers it
 ```
+
+A rule's `destinations` hold patterns and 3 keywords:
+
+| Keyword  | Covers a destination when                                                       |
+| -------- | ------------------------------------------------------------------------------- |
+| `@known` | a directory entry marked `known` covers it, by the place matcher                |
+| `@self`  | a directory entry marked `self` covers it, by the place matcher                 |
+| `@task`  | the definition of the task run that makes the call names it in its destinations |
 
 A rule's outcome decides how its patterns match:
 
@@ -87,6 +87,36 @@ A rule's outcome decides how its patterns match:
 | deny or ask                    | the rule matcher of today or the place matcher matches it          |
 | allow, other than a place rule | the rule matcher of today matches it                               |
 | `place-read` and `place-act`   | the place matcher matches it, as the place entry covered it before |
+
+### Starter rules
+
+```yaml
+# deploy/compose/definitions/rules/starter.yaml: the rules that change
+allow-reads:
+  outcome: allow
+  effects: [read, fetch] # no destinations: a read goes anywhere a deny rule doesn't block
+
+allow-service-writes:
+  outcome: allow
+  effects: [write]
+  destinations: ['@known', '@self', '@task']
+
+allow-sends-within-limits:
+  outcome: allow
+  effects: [send]
+  destinations: ['@known', '@self', '@task'] # a send to anyone else asks, a reply included
+
+allow-package-installs:
+  outcome: allow
+  tools: [device.add_package]
+  destinations: ['*']
+
+allow-memory-writes:
+  outcome: allow
+  effects: [memory_write]
+```
+
+Every other starter rule stays as it is.
 
 ### The places directory
 
@@ -124,7 +154,9 @@ await memory.remember({
 // → the result the tool returns today
 //   or { status: 'error', code: 'UNKNOWN_EVENT', eventIDs: ['99999'] }
 
-await memory.edit({ /* …existing fields */ text, eventIDs: ['4201'] }); // eventIDs required when text changes
+await memory.edit({ /* …existing fields */ text, eventIDs: ['4201'] });
+// eventIDs is optional: the new version keeps the sources of the version it edits, and eventIDs
+// adds the events of a fact the edit brings in, such as the sources of items an audit merges into it.
 // quote and eventID leave both tools. A write from a photo keeps image, and its eventIDs name the
 // photo's message too.
 ```
@@ -171,18 +203,38 @@ sentSpanSchema.source; // 'typed' | 'pasted' | 'dropped'
 - A `device.add_package` call never asks because of its effect. It installs an exact version only,
   checks the tarball against the registry's integrity hash, and refuses a range, a tag or a hash
   mismatch.
-- The starter rules gain `allow-package-installs` (`tools: [device.add_package]`,
-  `destinations: ['*']`) and `allow-memory-writes` (`effects: [memory_write]`). A deployment seeded
-  before them gets neither: the upgrade's notice names both, and an install or a memory write that
-  none of your rules allows asks at stage 9.
-- Stage 5 never asks. A destination with no permission reaches stages 6 and 7, and when no allow
-  rule covers it, stage 9 asks.
-- A `*` pattern in an allow rule gives permission to an email address, in a rule written before the
-  upgrade too. The upgrade's notice lists each such rule that now covers addresses it didn't.
+- A deployment seeded before this change gets neither `allow-package-installs` nor
+  `allow-memory-writes`. The upgrade's notice names both, and an install or a memory write that none
+  of your rules allows asks at stage 9.
+- A `*` pattern in an allow rule covers an email address, in a rule written before the upgrade too.
+  The upgrade's notice lists each such rule that now covers addresses it didn't.
 - The consent checker, its typed-words destination check and its records are gone.
 - A decision recorded before the upgrade replays from its recorded outcome.
 - A `places.acted` record and the notice of an act are gone. The decision record names the rule that
   allowed the call.
+
+### Destinations
+
+- No stage gives a destination permission. An allow rule covers a call only when each destination
+  the call declares matches one of the rule's patterns or keywords, or the rule has no
+  `destinations`.
+- An allow rule with `destinations` covers a call that declares none, except a place rule, which
+  covers only a call to the places it lists. A tool that declares `requiresDestination` and lands on
+  no destination is never allowed, as today.
+- A reply is a send. No tool marks a reply target, and a reply to a sender that no allow rule covers
+  asks.
+- `@task` covers nothing for a call made outside a task run, or by a task run whose definition names
+  no destinations. A definition's `destinations` give no permission without a rule that names
+  `@task`.
+- A keyword in a deny or ask rule catches what it covers in an allow rule.
+- A pattern starting with `@` other than the 3 keywords fails the rules file's check, with an error
+  that names the keyword.
+- When a deployment's in-force snapshot comes from before this change, the seed reads each allow
+  rule that has no `destinations` and covers an effect other than `read` and `fetch` as if it held
+  `['@known', '@self', '@task']` for a call with such an effect, and as written for a call that only
+  reads or fetches, and warns with the rule's ID. The rolling export pull request writes those
+  destinations into the repo's rules files. The seed stops reading old rules this way once every
+  such rule in the repo names its destinations, so a rule you write after that means what it says.
 
 ### Places to rules
 
@@ -191,7 +243,7 @@ sentSpanSchema.source; // 'typed' | 'pasted' | 'dropped'
   and the few that newly ask or refuse are the accepted risks below. The rolling export pull request
   carries the 3 site rules to the definitions repo.
 - An entry at `known` or `self` keeps that mark, and an entry at `read` or `act` gets the mark
-  `known`, so it keeps giving destination permission to a call that another rule allows.
+  `known`, so `@known` in the starter rules keeps covering it.
 - When a rules file already holds a place rule's ID, the rules file's rule wins, and the seed warns.
 - When a narrower entry sat at a lower level than a broader entry that covers it, such as `read` on
   `private.example.org` under `act` on `*.example.org`, the upgrade writes the narrower place into
@@ -205,12 +257,14 @@ sentSpanSchema.source; // 'typed' | 'pasted' | 'dropped'
   `isPlaceCovered`, and matches nothing for a pattern it can't read.
 - A destination change narrows an allow rule only when the new destinations lie inside the old ones,
   and narrows a deny or an ask rule only when the old lie inside the new, each judged by what the
-  matchers of that rule cover. Any change the check can't prove counts as a widening.
+  matchers of that rule cover. Adding a keyword to an allow rule widens it. Any change the check
+  can't prove counts as a widening.
 - A deny rule whose only field is `destinations` blocks its hosts at the fetch hop gate and in
   browser and desktop captures, as a blocked place does today.
 - Blocking a place, and `place.narrow`, narrow a place rule with no tap. Trusting a place to read or
-  act, unblocking it, an approval card's trust answer and an approved `place.propose` widen one
-  through the passkey check of a widening.
+  act, unblocking it, marking it known, an approval card's trust answer and an approved
+  `place.propose` each widen through the passkey check of a widening, because `@known` in a rule
+  turns a mark into authority.
 
 ### Passkey taps
 
@@ -218,9 +272,9 @@ A tap checks that you are the one at a device when you change something there. I
 an action of nixie's, so the 3 cases in which core asks, under
 [0059](../../decisions/0059-the-rules-are-the-consent.md), don't limit it.
 
-- These take a passkey tap, through the window where they do today: an approval of an always-ask
-  proposal, a widened rule or budget, a place trusted, unblocked or marked known, turning a
-  connection on, and setting a model key.
+- These take a passkey tap, through the 10-minute window as they do today: an approval of an
+  always-ask proposal, a widened rule or budget, a place trusted, unblocked or marked known, turning
+  a connection on, setting a model key, and forgetting an unlocked entry.
 - These take a fresh tap, as today: revealing a secret, unlocking an entry, a new secret on a locked
   entry, forgetting a locked entry, setting up the lock key, and registering or revoking a passkey.
 - Finishing the sign-in of a new connection takes the same tap as turning a connection on, because
@@ -230,14 +284,12 @@ an action of nixie's, so the 3 cases in which core asks, under
   group move takes none.
 - These take no tap: adding a password or a card, a new secret on an unlocked entry, adding or
   removing a group, setting the default group, turning a connection off, and blocking a place.
-- Forgetting an unlocked entry keeps its tap until the owner settles the
-  [open question](#open-questions).
 
 ### Memory
 
 - A memory write goes through the decision point like any other call, and the starter rule
-  `allow-memory-writes` (`effects: [memory_write]`) allows it. The memory gate, the checker, the
-  quote and token checks, memory proposals and their duplicate check are gone.
+  `allow-memory-writes` allows it. The memory gate, the checker, the quote and token checks, memory
+  proposals and their duplicate check are gone.
 - The rules that a self-note, a subject move or a photo write needs a rule that checks its argument
   are gone.
 - An applied write keeps its notice and its undo.
@@ -246,7 +298,8 @@ an action of nixie's, so the 3 cases in which core asks, under
 - Each cited event must be one that `log.read` can open by ID with its text, so an event already
   forgotten or expired refuses with `UNKNOWN_EVENT`. An event forgotten after the write keeps its
   source, which then shows as forgotten.
-- A label-only edit and a restore keep the sources of the version they copy.
+- An edit and a restore keep the sources of the versions they copy. An edit's `eventIDs` add to
+  those sources.
 - Code sets each `MemorySource` from the cited event's record, and a tool argument never sets one.
 - A version keeps its sources after a cited event is forgotten.
 - A version written before this change keeps its quote and reads as it does today.
@@ -280,25 +333,44 @@ an action of nixie's, so the 3 cases in which core asks, under
   version and the integrity hash itself. [0059](../../decisions/0059-the-rules-are-the-consent.md)
 - **A `*` pattern covers email addresses.** Who nixie may write to is your call, through a rule. The
   starter rules still ask before a send to a stranger.
-- **Stage 5 never asks on its own.** A destination with no permission falls through to your rules.
-- **Rules decide destinations.** A blocked place becomes a deny rule, a trusted place an allow rule,
-  and the directory grants no authority. Its `known` and `self` marks give a destination permission
-  only, as [Designer's calls](#designers-calls-and-assumptions) explains.
+- **Rules decide every destination.** Stage 5's permissions go: the place levels, a plain read, a
+  reply target, a task's destinations and a rule's destinations as a separate grant. A blocked place
+  becomes a deny rule, a trusted place an allow rule, and the directory holds facts that rules name.
+- **Every connector behaves the same.** Outside content is always marked as outside, and every send,
+  a reply or not, goes through your rules.
 - **A tap guards only what a stolen session could take or turn against you:** reveals, adding a site
   to a saved password, widening, and passkey management.
+- **Forgetting an unlocked entry keeps its tap,** because a forget destroys the entry's keys and
+  can't be undone.
+- **The 10-minute tap window stays** for widenings, model keys and new connections.
 - **The consent checker goes.** [0059](../../decisions/0059-the-rules-are-the-consent.md)
 - **A memory write your rules allow applies at once, with undo, and names its source events.** Code
   labels the memory from those events. [0008](../../decisions/0008-memory-write-review.md)
-- **The log grant goes.** Each log read defaults to the caller's thread and can name another.
+- **An edit keeps the sources of the memory it changes,** and a retire needs none.
+- **The log grant goes.** Each log read defaults to the caller's thread and can name another, in
+  both directions.
 - **The memory tools' descriptions give the assistant the reason to cite,** and no code refuses a
   write for a weak citation.
 
 ## Designer's calls and assumptions
 
-- **`known` and `self` stay as marks that give destination permission, and grant no authority.** The
-  starter rule `allow-sends-within-limits` names no destinations, so it relies on that permission to
-  send only to people you know. Moving `known` into rules would turn every send to a contact into an
-  ask on upgrade. A `@known` rule keyword was turned down for the same reason.
+- **Directory facts reach rules as keywords.** `@known` and `@self` name the directory's marks, so a
+  rule says in words who it covers, and the directory grants nothing on its own. The starter rules
+  name them, so a send to a contact runs as it does today.
+- **`@task` carries a task definition's destinations.** A definition's `destinations` list stays
+  where you wrote it, and a rule decides what it allows. A rule per definition was turned down: each
+  new definition would need a rule change, and a rule change from a definition is a widening that
+  asks.
+- **An allow rule with `destinations` covers a call that declares none.** `allow-service-writes`
+  gains destinations and must keep covering a write with no destination. The builder checks each
+  starter rule and the rule scenarios against this before building on it, and lists in the PR each
+  rule whose coverage changes.
+- **Old rules with no destinations read as `['@known', '@self', '@task']` until the repo names
+  them.** A rule file in the repo outlives the upgrade, and reading it as written would let every
+  send and write reach anyone. The seed's warning and the export pull request make the old meaning
+  visible, and the reading stops once the repo states it.
+- **Reads need no destinations.** A read changes nothing, and a deny rule still blocks a place.
+  Reads of a destination the place matcher can't parse start to run.
 - **`@self` is a rule destination keyword.** Your own addresses come and go with your connected
   accounts, so a rule can't list them.
 - **Places map onto 6 fixed rules, not one rule per place.** A call that reaches 2 places trusted to
@@ -306,8 +378,8 @@ an action of nixie's, so the 3 cases in which core asks, under
   would start to ask.
 - **Personal place rules stay out of the repo export.** The directory never writes an address, a
   phone number or a handle to `places.yaml`, and the rules keep that line.
-- **An existing allow rule with `*@<domain>` starts to give permission for that domain's
-  addresses.** That is what the pattern says, and you wrote or approved the rule.
+- **An existing allow rule with `*@<domain>` starts to cover that domain's addresses.** That is what
+  the pattern says, and you wrote or approved the rule.
 - **Turning a connection on and setting a model key keep their tap.** A stolen session that connects
   an account, or swaps in its own model key, would send your conversations somewhere new. Turning a
   connection off takes nothing.
@@ -318,8 +390,6 @@ an action of nixie's, so the 3 cases in which core asks, under
   place matcher reads a URL pattern by its host, so an allow written for one path would start to
   cover the whole site. Deny and ask rules catch a destination that either matcher matches, which
   can only make them catch more.
-- **Stage 9 keeps the cause `no_rule`, and the decision lists the destinations with no permission.**
-  The database allows a fixed set of causes, and the card names the destinations from that list.
 - **Your whole message labels as yours, pasted spans included.** Text you paste is text you chose to
   give nixie. Content nixie fetches labels as a tool result.
 - **An invisible format character refuses the write.** Stripping it would change your memory without
@@ -333,6 +403,12 @@ an action of nixie's, so the 3 cases in which core asks, under
 
 ## Accepted risks
 
+- **A reply to a sender you don't know asks,** where today it ran. It reaches you as an ask that
+  names the sender. Mark the sender known, or write a rule that covers them, and the next reply
+  runs.
+- **A read or fetch of a destination the place matcher can't parse runs,** where today it asked. A
+  read changes nothing, a fetch to any site you can name already runs, and a deny rule still blocks
+  a place. It reaches you only through the record of the call.
 - **A planted memory steers a choice inside your limits,** such as which shop nixie buys from. It
   reaches you. The memory view shows the memory and its sources, and you undo it.
 - **The assistant cites the wrong event,** so a fact from an email reads as yours. It reaches you.
@@ -346,9 +422,9 @@ an action of nixie's, so the 3 cases in which core asks, under
   such as one for `evil.example` meeting `https://www.Evil.example:8443`, refuses a call it let
   through. Each reaches you as an ask or a refusal that names the rule, and you answer it or edit
   the rule.
-- **A call that reaches both a site and an address trusted to act starts to ask,** because one place
-  rule covers sites and another covers addresses. It reaches you as an ask, and an allow rule that
-  names both ends it.
+- **A call that reaches both a site and an address trusted to act, with an effect no starter rule
+  covers, starts to ask,** because one place rule covers sites and another covers addresses. It
+  reaches you as an ask, and an allow rule that names both ends it.
 - **A rule you write with `*` lets nixie write to anyone.** It reaches the people nixie writes to
   and you, through the record of each send.
 
@@ -356,11 +432,12 @@ an action of nixie's, so the 3 cases in which core asks, under
 
 Build these in order, one pull request each. Each leaves the code working.
 
-1. **Policy:** the always-ask set, `*` for email addresses, stage 5's ask moved to stage 9, the
-   consent checker removed, and `allow-package-installs`.
-2. **Places to rules:** rule destinations through the place matcher, `@self`, the place rules and
-   their upgrade, the directory marks, `places.yaml` trust, the place tools and page, the hop gate
-   and captures, and `places.acted` removed.
+1. **Policy:** the always-ask set, `*` for email addresses, the consent checker removed, and
+   `allow-package-installs`.
+2. **Destinations and places:** stage 5 removed, the 3 keywords, the destinations rule for allow
+   rules, the reading of old rules and its export, the starter rules, rule destinations through the
+   place matcher, the place rules and their upgrade, the directory marks, `places.yaml` trust, the
+   place tools and page, the hop gate and captures, and `places.acted` removed.
 3. **Passkey taps:** the tap lists in [Passkey taps](#passkey-taps).
 4. **The log:** the `thread` argument, opening an event from any thread, and the log grant removed.
 5. **Memory and spans:** `eventIDs` and sources, the memory gate and proposals removed,
@@ -373,9 +450,10 @@ The last pull request closes out this design, and also closes out the
 
 ## Builder decides
 
-- The cause names and wording on an ask card for a destination.
+- The wording on an ask card for a destination no rule covers.
 - The labels each `MemorySource` kind shows, as long as each names its kind and its event.
-- How the upgrade stores the place rules' effect lists.
+- How the upgrade stores the place rules' effect lists, and how the seed records that old rules
+  still read with the old meaning.
 - Which architecture docs each pull request edits, and the test layout.
 
 ## Out of scope
@@ -386,18 +464,4 @@ The last pull request closes out this design, and also closes out the
 
 ## Open questions
 
-- **For the owner: does forgetting an unlocked vault entry take a tap?** A forget destroys the
-  entry's keys, and the vault page can show that no backup holds it, so a stolen session's forget
-  may not be undone. The options are to keep the window tap on a forget, or to make a forget
-  recoverable for a set time before the keys go. Until the owner decides, a forget keeps its tap.
-- **For the owner: does a widening take a fresh tap each time?** Today one tap opens a 10-minute
-  window, and a widening, a model key or a new connection in that window takes no tap of its own.
-  Someone who picks up your signed-in browser inside the window can make a lasting change. The
-  options are a fresh tap bound to each such change, which costs a tap per widening, or the window
-  as it is. Until the owner decides, the window stays.
-- **For the owner: does a task that can send keep away from your conversation?** With the log grant
-  gone, an email can steer a mail task to read your conversation and reply to the email's sender,
-  which a reply target permits, with something it read there. A sent reply can't be recalled. The
-  options are to accept it, as the conversation itself can already do the same, or to keep a task's
-  reads to its own thread unless its definition names the conversation. Until the owner decides,
-  pull request 4 waits.
+None.
