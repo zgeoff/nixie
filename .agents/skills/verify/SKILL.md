@@ -85,12 +85,11 @@ These hold for every feature, so keep them here and out of each map.
 - A run keeps what each check since `up` left: rows, queued replies, waiting cards, open tabs, and
   the fakes' writes, mails and texts. Find the item your check made, and read it before and after.
   Run `up --restart` when a map asks for a fresh run.
-- On `local`, a card on the approvals page lapses in less than a minute, so answer it soon after its
-  turn.
 - A browser that `bun verify` drives can't give a passkey. Where a map names an action that writes
   what a passkey answer writes, use it, and name the step in `--not-reached` of `done`.
-- The test build's clock starts in 1970, and only `action advance-clock` moves it. A poll, such as
-  Gmail's or the phone's, runs only when the clock moves. Pages show times in Sydney time.
+- The test build's clock starts in 1970, and only `bun verify` actions move it, such as
+  `action advance-clock`. A poll, such as Gmail's or the phone's, runs only when the clock moves.
+  Pages show times in Sydney time.
 - A command that reads what only the test build serves, such as `proposals`, a fake's list or a
   `deliver-*` action, runs on `local` only. On `preview`, judge the page alone, and wait for the
   real model's reply instead of queuing one.

@@ -40,13 +40,13 @@ drives can't give a passkey, so read the refusal, and the entries again: no "lib
 added.
 
 ```wringer
-bun verify db query "select short_id, state from vault_entries"
+bun verify db query "select entry_id, account, state from vault_entries"
 bun verify browser type --role textbox --name Label --value 'library card'
 bun verify browser type --label 'Site, such as https://forum.example.org' --value 'https://library.example.org'
 bun verify browser type --label Password --value 'fern-and-moss-12'
 bun verify browser click --role button --name 'Add entry'
 bun verify browser snapshot
-bun verify db query "select short_id, state from vault_entries"
+bun verify db query "select entry_id, account, state from vault_entries"
 ```
 
 The card form works the same way with `--label 'Card label'` and the other card fields, and the

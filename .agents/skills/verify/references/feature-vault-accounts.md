@@ -55,12 +55,15 @@ bun verify db query "select count(*) as leaked from records where cast(payload a
 `action sign-up-for-account` works the same way, with the tool `account.sign_up`. After it, read
 `select state, is_assistant_owned from vault_entries` and the vault page.
 
-`action pay-with-card` pays with no card to answer. Read the `wallet.pay` action, the newest
+`action pay-with-card` pays with no card to answer, and returns before the purchase ends. Wait for
+the closing reply on the conversation page, then read the `wallet.pay` action, the newest
 `purchase.recorded` record and the rule it names, and the wallet page. Set the page's "Month" to
 `1970-01` to read the month's totals:
 
 ```wringer
 bun verify action pay-with-card --text 'The font licence is paid.'
+bun verify browser goto /
+bun verify browser snapshot --wait-ms 30000 --until-text 'The font licence is paid.'
 bun verify db query "select tool, status from actions where tool = 'wallet.pay'"
 bun verify db query "select payload ->> '$.allowedBy.rule' as rule from records where kind = 'purchase.recorded' order by sequence desc limit 1"
 bun verify browser goto /wallet

@@ -80,12 +80,11 @@ For a hand-off with a holding line, play a call that the speech layer starts: `c
 `--step start`, then `hand-off`, `hold`, `release` and `hang-up`. Read the `call.turn_timed` record
 of the hand-off.
 
-For a ring, have nixie ring the browser, open the answer screen from the ring's call ID, and answer.
-Read the `call.rang` record, and the reason in `data.speech` and in the captions:
+For a ring, have nixie ring the browser with `action call-step --step ring --get callID`, and open
+the answer screen with `browser goto '/call?ring=<callID>'`, using the call ID it printed. Answer,
+and read the `call.rang` record, and the reason in `data.speech` and in the captions:
 
 ```wringer
-bun verify action call-step --step ring --get callID
-bun verify browser goto '/call?ring=<callID>'
 bun verify browser click --role button --name Answer
 bun verify browser snapshot --until-text 'button "Hang up"'
 bun verify action call-step --step read
@@ -94,6 +93,9 @@ bun verify action call-step --step hang-up
 
 ## Gotchas
 
+- The `ring` step reads the newest push on the test build's push service, and a second ring in the
+  same run can name the first one's call. Drive one ring per run, and run `up --restart` for the
+  next.
 - The browser call's steps act on the first call since `up`. Drive a browser call before any
   `--step start`, or run `up --restart`.
 - `--step prepare` queues replies for the conversation's turns alone. Queue the closing turn's reply

@@ -80,9 +80,11 @@ start options, its pins and its calls:
 ```wringer
 bun verify action script-reply --text 'I started a fresh reader.' --task '{"name":"Fresh reader","brief":"Read the tide-tables skill and report what it tells you to do.","reply":"I reported what the skill says.","persona":"none","skills":["tide-tables"],"skillReads":["bird-log"],"skillReport":{"answer":"The fresh reader says the tide-tables skill tells you to read the table."}}'
 bun verify task --name 'Fresh reader' --get task.taskID
-bun verify db query "select kind, json_extract(payload, '$.options') as options, json_extract(payload, '$.outcome') as outcome, payload from records where thread = '<taskID>' and kind in ('task.created', 'skills.pinned', 'tool_result') order by sequence"
 bun verify model input
 ```
+
+Then read the task's records with `bun verify db query`, using the task's ID as `<taskID>`:
+`select kind, json_extract(payload, '$.options') as options, json_extract(payload, '$.outcome') as outcome, payload from records where thread = '<taskID>' and kind in ('task.created', 'skills.pinned', 'tool_result') order by sequence`.
 
 The task closes once its report's turn ends. Its start holds no persona, no memory and only
 `tide-tables`, its pin names only `tide-tables`, the read of `bird-log` ends in an error, and the
@@ -93,6 +95,8 @@ conversation's last input holds the report with the text of the `tide-tables` sk
 - A check that ends before a task uses all its queued replies leaves them for the next turn. Start a
   run with `up --restart` before a check that depends on its own replies.
 - `task --name` reads the newest task with the name. Use a new name, or start a new run.
+- A page that shows the task's card can add a `proposals.seen` record to its thread at any time.
+  Skip it when you read the task's last record.
 - A mandate in force from the [mandates map](feature-mandates.md) can cover the task's memory, so
   the approvals page shows no card for it.
 - The job's run may take more than 10 s; read its state again before you judge it.

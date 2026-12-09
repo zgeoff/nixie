@@ -12,12 +12,13 @@ interface TaskContext {
   readonly drivers: { readonly http: HttpClient };
 }
 
-// `data.task` holds the task named --name, or null when none has it yet, so a check reads its ID
-// with `--get task.taskID`. It checks no value: an agent reads the task's state and last record.
+// `data.task` holds the newest task named --name, or null when none has it yet, so a check reads
+// its ID with `--get task.taskID`. The list puts the newest task first. It checks no value: an agent
+// reads the task's state and records.
 export const taskCommand = {
   path: ['task'],
   summary:
-    'Read the task named --name, with its state and its last record other than a card sighting, in `data.task`, or null when no task has the name',
+    'Read the newest task named --name, with its state and the kinds of its records, oldest first, in `data.task`, or null when no task has the name',
   effect: 'read',
   args: argsSchema,
   data: taskOutput.extend({ task: taskOutput.shape.tasks.element.nullable() }),
@@ -28,6 +29,6 @@ export const taskCommand = {
 
     const named = listed.tasks.filter((task) => task.name === args.name);
 
-    return { tasks: named, task: named.at(-1) ?? null };
+    return { tasks: named, task: named[0] ?? null };
   },
 } as const;

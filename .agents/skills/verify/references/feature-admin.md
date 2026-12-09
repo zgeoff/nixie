@@ -44,5 +44,7 @@ bun verify db query "select binding, status, turned_off_at is null as is_on from
 
 ## Gotchas
 
+- A change needs a passkey tap, which `bun verify` can't give. Say in `--not-reached` of `done`
+  which changes you couldn't drive.
 - The local test build has no model gateway and no backup, so the health rows show their idle
   states.

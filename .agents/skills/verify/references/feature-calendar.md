@@ -6,12 +6,14 @@ waits on a card when a guest has no permission, and Google emails the guests onc
 
 ## Sub-features
 
-- read: `calendar.list_events` and `calendar.read_event` return the events, marked as outside
-  content.
+- read: `calendar.list_events` returns the events, marked as outside content.
+- read-event: `calendar.read_event` returns one event, marked as outside content. Can't be driven:
+  no `script-reply` option makes that call.
 - held-invite: `calendar.create_event_with_guests` waits on the approvals page as an invitation
   card, with the guest, the title and the time, and writes nothing until the user answers.
 - send: "Send invitations" writes the event with its guest, and asks Google to email the guests.
 - no-guests: `calendar.create_event`, for an event with no guests, asks Google to email no one.
+  Can't be driven: no `script-reply` option makes that call.
 - change and cancel with guests: they wait on a card as the invitation does. Can't be driven: no
   `script-reply` option makes those calls.
 

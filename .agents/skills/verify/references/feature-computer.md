@@ -55,7 +55,7 @@ bun verify action use-computer --kind screen --text 'The assistant clicked the m
 bun verify action script-reply --text 'Thanks, I have your answer.'
 bun verify proposals --tool computer.screen_click
 bun verify browser goto /proposals
-bun verify db query "select kind, payload from records where kind = 'action.outcome' order by sequence desc limit 1"
+bun verify db query "select kind, payload from records where kind = 'action.outcome' and json_extract(payload, '$.tool') = 'computer.screen_click' order by sequence desc limit 1"
 ```
 
 Watch the desktop, take over and hand back. Queue a reply first: the hand-back starts a turn.
