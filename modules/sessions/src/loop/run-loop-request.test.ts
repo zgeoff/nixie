@@ -93,9 +93,12 @@ test('it stops the guest on a stop even when the abort frame never leaves', asyn
     log: () => {},
   });
 
-  await expect(request).rejects.toThrow();
+  const [settled] = await Promise.allSettled([request]);
 
-  expect(stopped.count).toBe(1);
+  expect({ status: settled?.status, stops: stopped.count }).toStrictEqual({
+    status: 'rejected',
+    stops: 1,
+  });
 });
 
 test('it stops the guest on a stop that comes while the request frame has not left', async () => {
@@ -169,9 +172,13 @@ test('it stops the guest and sends nothing when the stop came before the send', 
     log: () => {},
   });
 
-  await expect(request).rejects.toThrow();
+  const [settled] = await Promise.allSettled([request]);
 
-  expect({ sent, stops: stopped.count }).toStrictEqual({ sent: [], stops: 1 });
+  expect({ status: settled?.status, sent, stops: stopped.count }).toStrictEqual({
+    status: 'rejected',
+    sent: [],
+    stops: 1,
+  });
 });
 
 test('it stops the guest on a stop that comes while the step waits after the send', async () => {
@@ -202,9 +209,12 @@ test('it stops the guest on a stop that comes while the step waits after the sen
     log: () => {},
   });
 
-  await expect(request).rejects.toThrow();
+  const [settled] = await Promise.allSettled([request]);
 
-  expect(stopped.count).toBe(1);
+  expect({ status: settled?.status, stops: stopped.count }).toStrictEqual({
+    status: 'rejected',
+    stops: 1,
+  });
 });
 
 test('it takes the usage of the frame that ends an interrupted request though the abort frame never leaves', async () => {

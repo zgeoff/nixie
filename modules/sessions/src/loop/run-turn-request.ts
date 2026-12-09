@@ -67,7 +67,9 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
           await waitAtLoopPoint(loop, 'loop.request.sent');
         }
       },
-      log: (event, fields) => loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn'),
+      log: (event, fields) => {
+        loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
+      },
     });
 
     await runRequestEnd(loop, { request, inputBytes }, end);
