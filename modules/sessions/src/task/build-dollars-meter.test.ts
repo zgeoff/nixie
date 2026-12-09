@@ -6,14 +6,7 @@ import { claimTask, taskFailedTurnSpentCodec } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestTasks } from '../test-utils/start-test-tasks';
-import { workerGatewayChargedCodec } from '../worker-records/worker-gateway-charged-codec';
-import { workerTurnEndedCodec } from '../worker-records/worker-turn-ended-codec';
 import { buildDollarsMeter } from './build-dollars-meter';
-
-interface WorkerSpend {
-  readonly taskRunID: string;
-  readonly dollars: number;
-}
 
 async function setupTest() {
   const tasks = await startTestTasks();
@@ -68,48 +61,8 @@ async function setupTest() {
           }),
         },
       ]),
-    writeWorkerTurn: (worker: WorkerSpend) =>
-      writeRecords(tasks.context.log, [
-        {
-          kind: workerTurnEndedCodec.kind,
-          definitions: { snapshotHash: 'sha256:test' },
-          thread: taskID,
-          payload: workerTurnEndedCodec.encode({
-            workerRunID: crypto.randomUUID(),
-            callID: crypto.randomUUID(),
-            taskRunID: worker.taskRunID,
-            model: 'claude-worker-test',
-            profile: 'worker-direct',
-            turn: 1,
-            inputTokens: 5_000_000,
-            outputTokens: 0,
-            cacheReadTokens: 0,
-            cacheWriteTokens: 0,
-            dollars: worker.dollars,
-          }),
-          erasable: { text: 'Found 3 cafes.' },
-        },
-      ]),
-    writeGatewayCharge: (worker: WorkerSpend) =>
-      writeRecords(tasks.context.log, [
-        {
-          kind: workerGatewayChargedCodec.kind,
-          definitions: { snapshotHash: 'sha256:test' },
-          thread: taskID,
-          payload: workerGatewayChargedCodec.encode({
-            workerRunID: crypto.randomUUID(),
-            callID: crypto.randomUUID(),
-            taskRunID: worker.taskRunID,
-            dollars: worker.dollars,
-          }),
-        },
-      ]),
     readMeteredDollars: () => buildDollarsMeter(() => null).read(tasks.context, run),
-    writeRead: (
-      sandbox: string,
-      reason: 'run_start' | 'step_end' | 'worker_end',
-      countMicros: number,
-    ) =>
+    writeRead: (sandbox: string, reason: 'run_start' | 'step_end', countMicros: number) =>
       writeMeterRead(tasks.context, {
         taskID,
         taskRunID: run.runID,
@@ -279,60 +232,16 @@ test('it counts a limit-ending turn once, though its commit holds the turn recor
   expect(dollars).toBeCloseTo(3, 10);
 });
 
-test("it adds the stored dollars of a worker call, never its tokens priced on the task's profile", async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeTurn({ input: 1_000_000 });
-  await ctx.writeWorkerTurn({ taskRunID: ctx.run.runID, dollars: 0.06 });
-  await ctx.writeWorkerTurn({ taskRunID: ctx.run.runID, dollars: 0.04 });
-
-  const dollars = await ctx.readDollars();
-
-  expect(dollars).toBeCloseTo(3.1, 10);
-});
-
-test("it leaves out the dollars of another task run's worker call", async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeWorkerTurn({ taskRunID: 'an-earlier-run', dollars: 0.5 });
-
-  const dollars = await ctx.readDollars();
-
-  expect(dollars).toBe(0);
-});
-
-test('it adds the gateway dollars of a worker run above the priced calls of its turns', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeWorkerTurn({ taskRunID: ctx.run.runID, dollars: 0.06 });
-  await ctx.writeGatewayCharge({ taskRunID: ctx.run.runID, dollars: 0.36 });
-
-  const dollars = await ctx.readDollars();
-
-  expect(dollars).toBeCloseTo(0.42, 10);
-});
-
-test("it leaves out the gateway dollars of another task run's worker", async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeGatewayCharge({ taskRunID: 'an-earlier-run', dollars: 0.5 });
-
-  const dollars = await ctx.readDollars();
-
-  expect(dollars).toBe(0);
-});
-
-test("it counts a metered task run by its sandbox's count less the start count, and adds its worker runs", async () => {
+test("it counts a metered task run by its sandbox's count less the start count, and never prices its turns", async () => {
   const ctx = await setupTest();
 
   await ctx.writeTurn({ input: 1_000_000 });
   await ctx.writeRead('sandbox-1', 'run_start', 500_000);
   await ctx.writeRead('sandbox-1', 'step_end', 750_000);
-  await ctx.writeWorkerTurn({ taskRunID: ctx.meteredRun.runID, dollars: 0.5 });
 
   const dollars = await ctx.readMeteredDollars();
 
-  expect(dollars).toBeCloseTo(0.75, 10);
+  expect(dollars).toBeCloseTo(0.25, 10);
 });
 
 test('it renders its limit with no dollar figure, for the code-made summary of a limit end', () => {

@@ -49,7 +49,6 @@ test.each([
       './runner',
       './status',
       './turn',
-      './worker-records',
       './test-utils',
     ],
   ],

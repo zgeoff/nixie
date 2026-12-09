@@ -51,6 +51,4 @@ export const forgettableKinds = [
   'tool_result',
   'trigger.mail_woke',
   'trigger.task_input',
-  'worker.run_ended',
-  'worker.turn_ended',
 ] as const;

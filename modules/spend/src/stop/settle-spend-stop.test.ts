@@ -367,9 +367,9 @@ test('it replaces an unreachable stop with a limit trip in two records when the 
 test('it trips by turns from the count of turn records alone', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeTurn('model.turn_ended');
-  await ctx.writeTurn('worker.turn_ended');
-  await ctx.writeTurn('model.turn_ended');
+  await ctx.writeTurn();
+  await ctx.writeTurn();
+  await ctx.writeTurn();
   await ctx.settle();
 
   const spendStopRow = await readSpendStopRow(ctx.writer.db);

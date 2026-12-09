@@ -9,17 +9,13 @@ import {
 import type { RunMeter } from '@heynixie/tasks/runs';
 import { readMeterReads, readRunRecords } from '@heynixie/tasks/runs';
 import { readTaskSetup, taskFailedTurnSpentCodec } from '@heynixie/tasks/task';
-import { workerGatewayChargedCodec } from '../worker-records/worker-gateway-charged-codec';
-import { workerTurnEndedCodec } from '../worker-records/worker-turn-ended-codec';
-import { readWorkerDollars } from './read-worker-dollars';
 
 // The profile a task runs on gives the prices, and a task with no profile of its own runs on the
 // task role's.
 export type ReadRunPrices = (profile: string | null) => ModelPrices | null;
 
-// A task run that has a meter or a read counts the reads of its sandboxes and the dollars that the
-// worker runs of an earlier release spent in it. An earlier task run with no read keeps pricing its
-// records, a tally beside a turn record counting only what exceeds it.
+// A task run that has a meter or a read counts the reads of its sandboxes. An earlier task run with
+// no read keeps pricing its records, a tally beside a turn record counting only what exceeds it.
 export function buildDollarsMeter(readPrices: ReadRunPrices): RunMeter {
   return {
     name: 'dollars',
@@ -27,9 +23,7 @@ export function buildDollarsMeter(readPrices: ReadRunPrices): RunMeter {
       const reads = await readMeterReads(context, run);
 
       if (run.opened.meter !== undefined || reads.length > 0) {
-        const workerDollars = await readWorkerDollars(context, run);
-
-        return pickTaskRunMicros(reads, workerDollars) / 1_000_000;
+        return pickTaskRunMicros(reads) / 1_000_000;
       }
 
       const setup = await readTaskSetup(context, run.taskID);
@@ -41,8 +35,6 @@ export function buildDollarsMeter(readPrices: ReadRunPrices): RunMeter {
         modelTurnEndedCodec.kind,
         modelSessionSummarizedCodec.kind,
         taskFailedTurnSpentCodec.kind,
-        workerTurnEndedCodec.kind,
-        workerGatewayChargedCodec.kind,
       ]);
 
       let total = 0;
@@ -81,14 +73,6 @@ function buildRecordDollars(record: LogRecord, prices: ModelPrices | null): numb
 
   if (record.kind === taskFailedTurnSpentCodec.kind) {
     return taskFailedTurnSpentCodec.decode(record.payload).dollars;
-  }
-
-  if (record.kind === workerTurnEndedCodec.kind) {
-    return workerTurnEndedCodec.decode(record.payload).dollars;
-  }
-
-  if (record.kind === workerGatewayChargedCodec.kind) {
-    return workerGatewayChargedCodec.decode(record.payload).dollars;
   }
 
   const summarized = modelSessionSummarizedCodec.tryDecodePartial(record.payload);

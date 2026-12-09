@@ -2,9 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http, passthrough } from 'msw';
-import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildActivity } from '../conversation/build-activity';
 import { server } from '../mocks/server';
 import { store } from '../mocks/store';
 import { buildMockLogRecord } from '../test-utils/build-mock-log-record';
@@ -81,90 +79,6 @@ test('it shows each call with its input and result once its section opens', asyn
   expect(call).toHaveTextContent('"url": "https://example.com/"');
   expect(call).toHaveTextContent('Result (result)');
   expect(call).toHaveTextContent('"text": "Example Domain"');
-});
-
-test("it shows the worker.run call of an earlier release's worker run as a call, with no worker line", async () => {
-  const user = userEvent.setup();
-
-  const step = buildActivity([
-    buildMockLogRecord({
-      kind: 'task.step_started',
-      sequence: 1,
-      task: { stepKey: 'step-1', taskID: 'conversation' },
-    }),
-    buildMockLogRecord({
-      kind: 'tool_called',
-      sequence: 2,
-      toolCall: { callID: 'call-1', input: { question: 'Which seeds came?' }, tool: 'worker.run' },
-    }),
-    buildMockLogRecord({
-      kind: 'worker.run_started',
-      sequence: 3,
-      worker: {
-        phase: 'started',
-        workerRunID: 'w1',
-        shortID: 'w7k2m9qa4x',
-        callID: 'call-1',
-        model: 'test-model',
-        tools: [],
-        limits: { minutes: 5, turns: 8, tokens: 100_000, dollars: 0.5 },
-        isTaskLimit: false,
-      },
-    }),
-    buildMockLogRecord({
-      kind: 'worker.turn_ended',
-      sequence: 4,
-      worker: {
-        phase: 'turn',
-        workerRunID: 'w1',
-        callID: 'call-1',
-        turn: 1,
-        tokens: 120,
-        dollars: 0.01,
-        text: 'The peas came.',
-      },
-    }),
-    buildMockLogRecord({
-      kind: 'worker.gateway_charged',
-      sequence: 5,
-    }),
-    buildMockLogRecord({
-      kind: 'worker.run_ended',
-      sequence: 6,
-      worker: {
-        phase: 'ended',
-        workerRunID: 'w1',
-        callID: 'call-1',
-        outcome: 'answered',
-        used: { minutes: 1, turns: 1, tokens: 120, dollars: 0.01 },
-      },
-    }),
-    buildMockLogRecord({
-      kind: 'tool_result',
-      sequence: 7,
-      toolCall: {
-        callID: 'call-1',
-        content: { result: { answer: 'The peas came.' } },
-        outcome: 'result',
-      },
-    }),
-  ]).find((item) => item.kind === 'step');
-
-  invariant(step?.kind === 'step', 'the records make one step');
-
-  const rendered = render(<StepGroup step={step} />);
-  const summary = rendered.container.querySelector('summary');
-
-  invariant(summary, 'the step has a summary');
-
-  await user.click(summary);
-  await user.click(rendered.getByText('Tools 1'));
-
-  expect(rendered.getByRole('region', { name: 'worker.run' })).toHaveTextContent(
-    '"answer": "The peas came."',
-  );
-
-  expect(rendered.queryByRole('region', { name: /^Worker /u })).toBeNull();
 });
 
 test('it shows a cut result with a control that loads the whole value in its place', async () => {

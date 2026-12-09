@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.152.0](https://github.com/zgeoff/nixie/compare/v0.151.0...v0.152.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **log:** the published API contract drops the worker field of a record, the worker.text and worker.detail clipped fields, the worker payload of a record read, and the forgettable kinds worker.run_ended and worker.turn_ended.
+
+### Features
+
+* **log:** purge the worker records ([#1918](https://github.com/zgeoff/nixie/issues/1918)) ([ed21534](https://github.com/zgeoff/nixie/commit/ed21534360c559de7f484c69108eb8d6eee668f4))
+
 ## [0.151.0](https://github.com/zgeoff/nixie/compare/v0.150.0...v0.151.0) (2026-12-09)
 
 

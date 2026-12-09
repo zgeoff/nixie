@@ -122,14 +122,9 @@ interface Candidate {
   readonly keyID: string;
 }
 
-// The records whose payload is bulk that nobody rereads: what a tool returned, what a connector
-// returned for an action, and a helper's working notes. The record of the call stays.
-const expirableKinds: readonly RecordKind[] = [
-  'tool_result',
-  'action.outcome',
-  'worker.turn_ended',
-];
-
+// The records whose payload is bulk that nobody rereads: what a tool returned, and what a connector
+// returned for an action. The record of the call stays.
+const expirableKinds: readonly RecordKind[] = ['tool_result', 'action.outcome'];
 const pageSize = 500;
 
 // Old records of the expirable kinds whose key no expiry has named yet, and that no kept moment

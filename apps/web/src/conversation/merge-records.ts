@@ -91,11 +91,8 @@ function toRemovedRecord(
   record: LiveRecord,
   mark: { readonly isRemoved: true } | { readonly isExpired: true },
 ): LiveRecord {
-  const { message: _message, toolCall, task, worker, ...rest } = record;
-  const withWorker = worker === undefined ? rest : { ...rest, worker: toWorkerWithoutText(worker) };
-
-  const withTask =
-    task === undefined ? withWorker : { ...withWorker, task: toTaskWithoutError(task) };
+  const { message: _message, toolCall, task, ...rest } = record;
+  const withTask = task === undefined ? rest : { ...rest, task: toTaskWithoutError(task) };
 
   if (toolCall === undefined) {
     return { ...withTask, ...mark };
@@ -104,24 +101,6 @@ function toRemovedRecord(
   const { input: _input, content: _content, ...kept } = toolCall;
 
   return { ...withTask, toolCall: kept, ...mark };
-}
-
-function toWorkerWithoutText(
-  worker: NonNullable<LiveRecord['worker']>,
-): NonNullable<LiveRecord['worker']> {
-  if (worker.phase === 'turn') {
-    const { text: _text, ...kept } = worker;
-
-    return kept;
-  }
-
-  if (worker.phase === 'ended') {
-    const { detail: _detail, ...kept } = worker;
-
-    return kept;
-  }
-
-  return worker;
 }
 
 function toTaskWithoutError(

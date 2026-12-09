@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
+import { modelTurnEndedCodec } from '@heynixie/models';
 import { readOpenRun } from '@heynixie/tasks/runs';
 import { claimTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestTasks } from '../test-utils/start-test-tasks';
-import { workerTurnEndedCodec } from '../worker-records/worker-turn-ended-codec';
 import { buildTurnsMeter } from './build-turns-meter';
 
 async function setupTest() {
@@ -36,32 +36,33 @@ async function setupTest() {
   };
 }
 
-test('it counts no turn for a worker call of the task run', async () => {
+test('it counts each model turn of the task run', async () => {
   const ctx = await setupTest();
 
-  await writeRecords(ctx.tasks.context.log, [
-    {
-      kind: workerTurnEndedCodec.kind,
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: ctx.run.taskID,
-      payload: workerTurnEndedCodec.encode({
-        workerRunID: crypto.randomUUID(),
-        callID: crypto.randomUUID(),
-        taskRunID: ctx.run.runID,
-        model: 'claude-worker-test',
-        profile: 'worker-direct',
-        turn: 1,
-        inputTokens: 100,
-        outputTokens: 10,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-        dollars: 0.01,
-      }),
-      erasable: { text: 'Found 3 cafes.' },
-    },
-  ]);
+  const turn = {
+    kind: modelTurnEndedCodec.kind,
+    definitions: { snapshotHash: 'sha256:test' },
+    thread: ctx.run.taskID,
+    payload: modelTurnEndedCodec.encode({
+      model: 'claude-test',
+      profile: 'task-direct',
+      stopReason: 'end_turn',
+      turns: 1,
+      inputTokens: 100,
+      outputTokens: 10,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      pinnedCore: [],
+      retrieved: [],
+      invalidatedThrough: 0,
+      sessionImageBytes: 0,
+      sessionImageCount: 0,
+    }),
+  };
+
+  await writeRecords(ctx.tasks.context.log, [turn, turn]);
 
   const turns = await ctx.readTurns();
 
-  expect(turns).toBe(0);
+  expect(turns).toBe(2);
 });

@@ -41,7 +41,6 @@ import { toGap } from './to-gap';
 import { toPlaceActed } from './to-place-acted';
 import { toPlaceNarrowed } from './to-place-narrowed';
 import { toRebuild } from './to-rebuild';
-import { toWorkerView } from './to-worker-view';
 
 export interface RecordLookups {
   readonly actions: ReadonlyMap<string, ActionCall>;
@@ -124,7 +123,6 @@ export function toContractRecord(
   const removal = record.kind === 'action.outcome' ? toRemoval(record, lookups) : undefined;
   const definitionNotice = lookups.definitionNotices.get(record.sequence);
   const skillNotice = record.kind === 'skills.write_applied' ? toSkillNotice(record) : undefined;
-  const worker = toWorkerView(record);
   const handover = record.kind === 'computer.handover_asked' ? toHandover(record) : undefined;
 
   return {
@@ -152,7 +150,6 @@ export function toContractRecord(
     ...(task === undefined ? {} : { task }),
     ...(taskMessage === undefined ? {} : { taskMessage }),
     ...(toolCall === undefined ? {} : { toolCall }),
-    ...(worker === undefined ? {} : { worker }),
   };
 }
 

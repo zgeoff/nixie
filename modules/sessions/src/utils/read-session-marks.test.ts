@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
-import { readStartedTaskIDs } from '@heynixie/tasks/task';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readSessionMarks } from './read-session-marks';
 
@@ -587,44 +586,4 @@ test('it reads the marks of a session whose opening holds a brief sequence', asy
   const marks = await readSessionMarks(ctx.tasks.context, 't4m2');
 
   expect(marks.hasOpening).toBeTrue();
-});
-
-test('it reads past the worker records that a newer release wrote on a thread', async () => {
-  const ctx = await setupTest();
-
-  const definitions = { snapshotHash: 'sha256:test' };
-
-  await writeRecords(ctx.tasks.context.log, [
-    {
-      kind: 'worker.run_started',
-      definitions,
-      thread: 'conversation',
-      payload: {
-        workerRunID: crypto.randomUUID(),
-        shortID: 'w3k8',
-        callID: crypto.randomUUID(),
-        stepRunID: 'step-a',
-        model: 'claude-test-1',
-        profile: 'worker',
-        tools: [],
-        limits: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
-        isTaskLimit: false,
-      },
-    },
-    {
-      kind: 'worker.turn_ended',
-      definitions,
-      thread: 'conversation',
-      payload: { workerRunID: crypto.randomUUID(), turn: 1, dollars: 0.01 },
-      erasable: { text: 'Found 3 cafes.' },
-    },
-  ]);
-
-  const started = await readStartedTaskIDs(ctx.tasks.context, { end: 'open' });
-  const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
-
-  expect({ started, hasOpening: marks.hasOpening }).toStrictEqual({
-    started: [],
-    hasOpening: false,
-  });
 });

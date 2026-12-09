@@ -33,7 +33,7 @@ test('it trips the stop and pauses at the day limit', async () => {
 
   await ctx.writeTurn();
   await ctx.writeTurn();
-  await ctx.writeTurn('worker.turn_ended');
+  await ctx.writeTurn();
 
   const result = await ctx.check();
   const row = await readSpendStopRow(ctx.writer.db);

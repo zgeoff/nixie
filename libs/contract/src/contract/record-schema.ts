@@ -8,7 +8,6 @@ import { sequenceSchema } from './sequence-schema';
 import { taskSchema } from './task-schema';
 import { threadSchema } from './thread-schema';
 import { toolCallSchema } from './tool-call-schema';
-import { workerViewSchema } from './worker-view-schema';
 
 const imageSchema = z.object({ mediaType: z.enum(imageLimits.mediaTypes) });
 
@@ -177,5 +176,4 @@ export const recordSchema = z.object({
 
   // set on a void record, which names the reply it voids and the reason
   voidedReply: z.object({ sequence: sequenceSchema, reason: replyVoidReasonSchema }).optional(),
-  worker: workerViewSchema.optional(),
 });

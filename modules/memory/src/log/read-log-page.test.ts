@@ -686,7 +686,7 @@ test('it leaves out the outcome of an action that ran in the turn, whose tool re
       thread: 'conversation',
       payload: {
         actionID: 'b-uuid',
-        tool: 'worker.run',
+        tool: 'mail.send',
         status: 'done',
         attempt: 1,
         reason: null,

@@ -20,7 +20,7 @@ export interface TestSpend {
   readonly context: SpendContext;
 
   // writes the record of one model call that ended, at the clock's time
-  readonly writeTurn: (kind?: 'model.turn_ended' | 'worker.turn_ended') => Promise<void>;
+  readonly writeTurn: () => Promise<void>;
 }
 
 const testLimits: SpendTurnLimits = { dayTurns: 1000, dayTurnCap: 2000, monthTurns: 20_000 };
@@ -48,9 +48,11 @@ export async function startTestSpend(limits: Partial<SpendTurnLimits> = {}): Pro
       definitions: () => definitions,
       planLogins: createPlanLoginsHolder(),
     },
-    writeTurn: async (kind = 'model.turn_ended') => {
+    writeTurn: async () => {
       await withWriteTransaction(started.writer, (tx) =>
-        writeRecordsInTransaction(tx, log, [{ kind, definitions, thread: 'task-a', payload: {} }]),
+        writeRecordsInTransaction(tx, log, [
+          { kind: 'model.turn_ended', definitions, thread: 'task-a', payload: {} },
+        ]),
       );
     },
   };

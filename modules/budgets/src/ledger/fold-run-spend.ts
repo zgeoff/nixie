@@ -10,10 +10,9 @@ import { toMicrosUp } from './to-micros-up';
 
 const taskRunEndedKind = 'task.run_ended';
 const taskMeterReadKind = 'task.meter_read';
-const workerRunEndedKind = 'worker.run_ended';
 
-// Only the fields the ledger reads. The kinds belong to the tasks and sessions modules, which depend
-// on this one, so the ledger parses their payloads for itself.
+// Only the fields the ledger reads. The kinds belong to the tasks module, which depends on this one,
+// so the ledger parses their payloads for itself.
 const taskRunEndedSchema = z.object({
   runID: z.string(),
   used: z.object({ dollars: z.number() }),
@@ -21,14 +20,8 @@ const taskRunEndedSchema = z.object({
 
 const taskMeterReadSchema = z.object({ taskRunID: z.string() });
 
-const workerRunEndedSchema = z.object({
-  workerRunID: z.string(),
-  used: z.object({ dollars: z.number(), tokens: z.number() }),
-});
-
-// A record sets a task run's or a worker run's row and never adds to it: a meter read sets the task
-// run's, a worker run's end sets its own, and so does the end of a task run that has no meter read.
-// Returns the keys that it set.
+// A record sets a task run's row and never adds to it: a meter read sets it, and so does the end of a
+// task run that has no meter read. Returns the keys that it set.
 export async function foldRunSpend(
   tx: Transaction<unknown>,
   record: EnvelopeRecord,
@@ -58,16 +51,6 @@ export async function foldRunSpend(
     ];
   }
 
-  if (kind === workerRunEndedKind) {
-    const ended = workerRunEndedSchema.parse(record.payload);
-    const counter = `worker_run:${ended.workerRunID}`;
-
-    return [
-      await setRow(tx, counter, 'micros:USD', toMicrosUp(ended.used.dollars)),
-      await setRow(tx, counter, 'tokens', ended.used.tokens),
-    ];
-  }
-
   return [];
 }
 
@@ -77,8 +60,8 @@ const meterReadRowSchema = z.object({
   countMicros: z.number(),
 });
 
-// The reads of the task run up to this record, and the dollars its worker runs charged up to it, so
-// a rebuild that folds each record in order reproduces every row.
+// The reads of the task run up to this record, so a rebuild that folds each record in order
+// reproduces every row.
 async function readTaskRunMicros(
   tx: Transaction<unknown>,
   record: EnvelopeRecord,
@@ -95,17 +78,9 @@ async function readTaskRunMicros(
       and sequence <= ${record.sequence}
     order by sequence`.execute(tx);
 
-  const workers = await sql`select coalesce(sum(json_extract(payload, '$.dollars')), 0) as dollars
-    from records
-    where thread = ${record.thread}
-      and kind in ('worker.turn_ended', 'worker.gateway_charged')
-      and json_extract(payload, '$.taskRunID') = ${taskRunID}
-      and sequence <= ${record.sequence}`.execute(tx);
-
   const parsed: readonly MeterRead[] = reads.rows.map((row) => meterReadRowSchema.parse(row));
-  const dollars = z.object({ dollars: z.number() }).parse(workers.rows[0]).dollars;
 
-  return pickTaskRunMicros(parsed, dollars);
+  return pickTaskRunMicros(parsed);
 }
 
 async function setRow(

@@ -5,7 +5,6 @@ import { readExpiredSequences, readOpenErasures } from '@heynixie/log/erasure';
 import { readRecords, runProjectionRebuild } from '@heynixie/log/records';
 import { runLogExport } from '@heynixie/log/storage';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
-import { seedWorkerRun } from '@heynixie/sessions/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
@@ -97,7 +96,7 @@ async function setupTest() {
     readStatuses: async () => {
       const records = await readRecords(memory.log, {
         afterSequence: 0,
-        kinds: ['tool_result', 'owner_message', 'worker.turn_ended'],
+        kinds: ['tool_result', 'owner_message'],
         limit: 100,
       });
 
@@ -137,23 +136,6 @@ test('it expires a tool result older than the age and keeps the record of the ca
   ]);
 
   expect(calls.map((read) => read.record.erasable.status)).toStrictEqual(['readable', 'readable']);
-});
-
-test("it expires the answer of an earlier release's worker run and leaves the record of its run", async () => {
-  const ctx = await setupTest();
-
-  const seeded = await seedWorkerRun(
-    { log: ctx.memory.log, definitions: () => ({ snapshotHash: 'sha256:test' }) },
-    { thread: 'conversation', text: 'Checked the three vendors.', turnDollars: 0 },
-  );
-
-  const note = seeded.turnEnded.sequence;
-
-  await ctx.expire();
-
-  const statuses = await ctx.readStatuses();
-
-  expect(statuses).toStrictEqual([[note, 'shredded']]);
 });
 
 test('it never expires an owner message, however old', async () => {
