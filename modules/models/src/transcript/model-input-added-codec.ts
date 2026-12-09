@@ -59,10 +59,7 @@ export const modelInputAddedCodec = defineRecordCodec(
     }),
 );
 
-// The fields of an inbox or a notice record.
 export const inputAddedFieldsSchema = z.object({ messages: inputMessageSchema.array() });
-
-// A tool record holds its call's result, so a call with a record is a call with an answer.
 export const toolFieldsSchema = z.object({ messages: z.tuple([resultMessageSchema]) });
 
 // One marker for each image the record leaves out: the record that holds the image, and the

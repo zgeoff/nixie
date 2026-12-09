@@ -26,7 +26,15 @@ export { modelTurnEndedCodec } from './session/model-turn-ended-codec';
 export type { BuiltInput } from './transcript/build-input';
 export { buildInput } from './transcript/build-input';
 export { countInputBytes } from './transcript/count-input-bytes';
-export { inputAddedFieldsSchema, modelInputAddedCodec } from './transcript/model-input-added-codec';
+
+export {
+  imagesFieldsSchema,
+  inputAddedFieldsSchema,
+  inputAddedPayloadSchema,
+  modelInputAddedCodec,
+  toolFieldsSchema,
+} from './transcript/model-input-added-codec';
+
 export { messageFieldsSchema, modelMessageCodec } from './transcript/model-message-codec';
 
 export {
