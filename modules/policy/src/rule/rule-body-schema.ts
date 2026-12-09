@@ -44,7 +44,7 @@ const checkSchema = z
   ])
   .describe('One check on an argument of the call, which the rule needs to pass.');
 
-export const taskIDsSchema = z.array(z.string().min(1)).min(1);
+const taskIDsSchema = z.array(z.string().min(1)).min(1);
 
 // A lift no longer lets a purchase through. A rule that an older release stored may still hold one,
 // and an allow rule that does matches nothing.
