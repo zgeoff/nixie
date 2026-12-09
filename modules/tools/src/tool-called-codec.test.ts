@@ -21,14 +21,13 @@ test('it decodes the payload a writer encodes', () => {
   });
 });
 
-test('it decodes the call key and the action hash of a keyed call', () => {
+test('it decodes the call key of a keyed call', () => {
   const payload = toolCalledCodec.encode({
     callID: 'call-1',
     runID: 'run-1',
     toolUseID: null,
     tool: 'web.fetch',
     callKey: '14:0',
-    actionHash: 'sha256:5d1e',
   });
 
   expect(toolCalledCodec.decode(payload)).toStrictEqual({
@@ -37,8 +36,34 @@ test('it decodes the call key and the action hash of a keyed call', () => {
     toolUseID: null,
     tool: 'web.fetch',
     callKey: '14:0',
-    actionHash: 'sha256:5d1e',
   });
+});
+
+test.each(['sample text', 'toolu_01Abc', '14:0 sample', '14', ':0', '-1:0'])(
+  'it refuses the call key %p, which is no record sequence and call place',
+  (callKey) => {
+    expect(() =>
+      toolCalledCodec.encode({
+        callID: 'call-1',
+        runID: 'run-1',
+        toolUseID: null,
+        tool: 'web.fetch',
+        callKey,
+      }),
+    ).toThrow(/"path": \[\s+"callKey"\s+\]/u);
+  },
+);
+
+test('it refuses an action hash in the payload, where an erasure of the arguments never reaches', () => {
+  expect(() =>
+    toolCalledCodec.parse({
+      callID: 'call-1',
+      runID: 'run-1',
+      toolUseID: null,
+      tool: 'web.fetch',
+      actionHash: 'sha256:5d1e',
+    }),
+  ).toThrow(/actionHash/u);
 });
 
 test('it decodes a call from before nixie recorded the model and profile', () => {

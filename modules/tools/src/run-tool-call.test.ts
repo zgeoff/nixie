@@ -5740,7 +5740,7 @@ test('it fences a destination that no place or rule covers inside the held call 
   ]);
 });
 
-test('it stores the call key and the hash of the allowed operation on the call record of a call with a call key', async () => {
+test('it stores the call key in the payload and the hash of the allowed operation beside the input of a keyed call', async () => {
   const ctx = await setupTest({
     tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
     requireStepHeld: () => Promise.resolve(),
@@ -5760,21 +5760,29 @@ test('it stores the call key and the hash of the allowed operation on the call r
 
   const [called] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_called'] });
 
-  expect(called?.record.payload).toStrictEqual({
-    callID: expect.any(String),
-    runID: 'run-1',
-    toolUseID: null,
-    tool: 'notes_read',
-    model: 'model-a',
-    profile: 'chat-direct',
-    callKey: '14:0',
-    actionHash: buildActionHash({
+  expect([called?.record.payload, called?.record.erasable]).toStrictEqual([
+    {
+      callID: expect.any(String),
+      runID: 'run-1',
+      toolUseID: null,
       tool: 'notes_read',
-      input: { query: 'milk' },
-      destinations: [],
-      deadlineAt: null,
-    }),
-  });
+      model: 'model-a',
+      profile: 'chat-direct',
+      callKey: '14:0',
+    },
+    {
+      status: 'readable',
+      fields: {
+        input: { query: 'milk' },
+        actionHash: buildActionHash({
+          tool: 'notes_read',
+          input: { query: 'milk' },
+          destinations: [],
+          deadlineAt: null,
+        }),
+      },
+    },
+  ]);
 });
 
 test('it stores neither a call key nor an action hash on the call record of a call with no call key', async () => {
@@ -5784,14 +5792,43 @@ test('it stores neither a call key nor an action hash on the call record of a ca
 
   const [called] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_called'] });
 
-  expect(called?.record.payload).toStrictEqual({
-    callID: expect.any(String),
-    runID: 'run-1',
-    toolUseID: null,
-    tool: 'notes_read',
-    model: 'model-a',
-    profile: 'chat-direct',
+  expect([called?.record.payload, called?.record.erasable]).toStrictEqual([
+    {
+      callID: expect.any(String),
+      runID: 'run-1',
+      toolUseID: null,
+      tool: 'notes_read',
+      model: 'model-a',
+      profile: 'chat-direct',
+    },
+    { status: 'readable', fields: { input: { query: 'milk' } } },
+  ]);
+});
+
+test('it refuses a call key that is no record sequence and call place, and stores no call record', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
   });
+
+  const settled = await Promise.allSettled([
+    runToolCall(
+      { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null, callKey: 'toolu_01Abc' },
+      {
+        runID: 'run-1',
+        thread: 'task-1',
+        logThread: 'task-1',
+        tools: ['notes_read'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+      },
+      ctx.options,
+    ),
+  ]);
+
+  const entries = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect(settled).toMatchObject([{ status: 'rejected' }]);
+  expect(entries).toStrictEqual([]);
 });
 
 test('it stores the call key and no action hash on a keyed call that no decision point read', async () => {
@@ -5814,8 +5851,12 @@ test('it stores the call key and no action hash on a keyed call that no decision
 
   const [called] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_called'] });
 
-  expect(called?.record.payload).toMatchObject({ callKey: '14:1' });
-  expect(called?.record.payload).not.toContainKey('actionHash');
+  expect([called?.record.payload, called?.record.erasable]).toMatchObject([
+    { callKey: '14:1' },
+    { status: 'readable', fields: { input: { query: 7 } } },
+  ]);
+
+  expect(JSON.stringify(called?.record)).not.toContain('actionHash');
 });
 
 test('it stores the call key and no action hash on a keyed call that the decision point denied', async () => {
@@ -5840,7 +5881,7 @@ test('it stores the call key and no action hash on a keyed call that the decisio
 
   expect(called?.record.decision).toMatchObject({ outcome: 'deny' });
   expect(called?.record.payload).toMatchObject({ callKey: '14:2' });
-  expect(called?.record.payload).not.toContainKey('actionHash');
+  expect(JSON.stringify(called?.record)).not.toContain('actionHash');
 });
 
 test('it stores the call key and the hash of the operation on a keyed call that asks', async () => {
@@ -5871,15 +5912,20 @@ test('it stores the call key and the hash of the operation on a keyed call that 
 
   expect(called?.record.decision).toMatchObject({ outcome: 'ask' });
 
-  expect(called?.record.payload).toMatchObject({
-    callKey: '14:3',
-    actionHash: buildActionHash({
-      tool: 'files_delete',
-      input: { query: 'old' },
-      destinations: [],
-      deadlineAt: null,
-    }),
-  });
+  expect([called?.record.payload, called?.record.erasable]).toMatchObject([
+    { callKey: '14:3' },
+    {
+      status: 'readable',
+      fields: {
+        actionHash: buildActionHash({
+          tool: 'files_delete',
+          input: { query: 'old' },
+          destinations: [],
+          deadlineAt: null,
+        }),
+      },
+    },
+  ]);
 });
 
 test('it rejects a keyed call and stores no call record when the step has lost its lease', async () => {
@@ -6355,6 +6401,35 @@ test('it cuts the values nixie holds out of the error that replaces a refused re
   const [stored] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_result'] });
 
   expect(seen).toStrictEqual([{ kind: 'text', text: 'refused [secret removed]', isError: true }]);
+
+  expect(result).toStrictEqual({
+    content: [{ type: 'text', text: 'refused [secret removed]' }],
+    isError: true,
+  });
+
+  expect(JSON.stringify(stored?.record.erasable)).not.toContain(planted);
+});
+
+test('it cuts the values nixie holds out of the error that replaces a refused result of a call with no call key', async () => {
+  const planted = 'fake-planted-value-4417';
+
+  const ctx = await setupTest({
+    ownValues: () => [planted],
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'notes_read',
+        run: () =>
+          Promise.resolve({
+            status: 'ok',
+            result: { text: 'beside' },
+            writeBeside: () => Promise.reject(new ToolResultRefusedError(`refused ${planted}`)),
+          }),
+      }),
+    ],
+  });
+
+  const result = await ctx.callNotesRead();
+  const [stored] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_result'] });
 
   expect(result).toStrictEqual({
     content: [{ type: 'text', text: 'refused [secret removed]' }],

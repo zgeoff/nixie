@@ -217,12 +217,14 @@ export function makeCallRecorder(
                 ? {}
                 : { deadlineAt: decided.deadlineAt }),
               ...(callKey === undefined ? {} : { callKey }),
-              ...(callKey === undefined || !isAllowedOrAsked(decided)
-                ? {}
-                : { actionHash: decided.actionHash }),
             }),
             erasable: {
               input,
+
+              // a plain hash of the arguments, so it goes when their key goes
+              ...(callKey === undefined || !isAllowedOrAsked(decided)
+                ? {}
+                : { actionHash: decided.actionHash }),
               ...(destinations.length === 0
                 ? {}
                 : {
