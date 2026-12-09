@@ -102,8 +102,15 @@ export function withSandboxCounts(
   };
 }
 
+// An earlier release's worker run left this owner on its sandbox, which only waits for the restart
+// sweep to destroy it, so an offline gateway must not stop the sweep from listing it.
+const leftoverWorkerRunOwnerPrefix = 'worker_run:';
+
 function isCounted(spec: SandboxSpec): boolean {
-  return sandboxKinds.get(spec.kind).hasModelGrant;
+  return (
+    sandboxKinds.get(spec.kind).hasModelGrant &&
+    !spec.owner.startsWith(leftoverWorkerRunOwnerPrefix)
+  );
 }
 
 async function registerKept(

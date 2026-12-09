@@ -135,3 +135,21 @@ test('it fails the read of a kept sandbox when the gateway does not answer', asy
 
   expect(ctx.adapter.read(kept.id)).rejects.toBeInstanceOf(SandboxCountsUnreachableError);
 });
+
+test("it lists the leftover sandbox of an earlier release's worker run without asking the gateway", async () => {
+  const ctx = setupTest();
+
+  const leftover = await ctx.sandboxes.adapter.create(
+    buildMockSandboxSpec({
+      kind: 'worker',
+      owner: 'worker_run:7c2e9a4b-1d3f-4e8a-b6c0-5f9d2a1e3b7c',
+    }),
+  );
+
+  ctx.gateway.readSandbox.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
+
+  const listed = await ctx.adapter.list(leftover.spec.owner);
+
+  expect(listed.map((sandbox) => sandbox.id)).toStrictEqual([leftover.id]);
+  expect(ctx.gateway.readSandbox.mock.calls).toStrictEqual([]);
+});
