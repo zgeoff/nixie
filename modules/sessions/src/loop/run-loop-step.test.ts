@@ -7,7 +7,7 @@ import { modelSessionInvalidatedCodec } from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
-import { createConversationTask } from '@heynixie/tasks/task';
+import { createConversationTask, taskStepErroredCodec } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { startConversationRunner } from '../session/start-conversation-runner';
@@ -38,14 +38,17 @@ async function setupTest() {
 
   await createConversationTask(tasks.context);
 
-  // how many guests had stopped as each call reached the tool endpoint
+  // how many guests had stopped as each call reached the tool endpoint, and the step keys that
+  // each call's action lookup took
   const guestStops = { count: 0 };
   const stopsAtCalls: number[] = [];
+  const turnStepKeys: (readonly string[])[] = [];
 
   const tools = buildStubToolEndpoint({
     runApproved: () => Promise.resolve({ status: 'failed', resultSequence: 0 }),
-    onCall: () => {
+    onCall: (hooks) => {
       stopsAtCalls.push(guestStops.count);
+      turnStepKeys.push(hooks.turnStepKeys);
     },
   });
 
@@ -103,6 +106,7 @@ async function setupTest() {
     approval,
     insideGuard,
     stopsAtCalls,
+    turnStepKeys,
     startRunner: async (replies: readonly ScriptedReply[], options: RunnerOptions = {}) => {
       const scripted = buildScriptedLoopGuest(replies);
 
@@ -456,6 +460,40 @@ test("it stops the request's guest before the answer's first call runs", async (
   await ctx.sendMessage(started.runner, 'What time is it?');
 
   expect(ctx.stopsAtCalls).toStrictEqual([1]);
+});
+
+test("it gives a new turn's action lookup no step key of the turn before", async () => {
+  const ctx = await setupTest();
+
+  const answer = buildMockLoopAnswer('Checking the clock.');
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    {
+      kind: 'answer',
+      answer: {
+        ...answer,
+        stop: 'calls',
+        message: {
+          ...answer.message,
+          content: [{ type: 'call', id: 'call-1', name: 'time.now', input: {} }],
+        },
+      },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'What time is it?');
+
+  const [errored] = await ctx.readKinds(['task.step_errored']);
+
+  invariant(errored !== undefined, 'the call that the stub refused errored the step');
+
+  const secondStep = taskStepErroredCodec.decode(errored.payload).stepKey;
+
+  invariant(secondStep !== undefined, 'the step error names its step');
+
+  expect(ctx.turnStepKeys).toStrictEqual([[secondStep]]);
 });
 
 test("it opens a new transcript with a rebuild notice after a forget's invalidation", async () => {

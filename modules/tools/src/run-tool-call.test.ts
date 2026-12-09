@@ -5883,6 +5883,8 @@ test('it stores unknown as the tool of a keyed call that names no tool nixie kno
     { tool: 'unknown', callKey: '14:0' },
     { status: 'readable', fields: { input: {}, requestedTool: 'seed_order_for_bed_3' } },
   ]);
+
+  expect(JSON.stringify({ ...called?.record, erasable: null })).not.toContain('seed_order');
 });
 
 test('it stores the call key and no action hash on a keyed call that the decision point denied', async () => {
