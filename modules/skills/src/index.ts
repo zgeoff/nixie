@@ -23,6 +23,7 @@ export { recordSkillPin } from './skill/record-skill-pin';
 export { recordSkillReload } from './skill/record-skill-reload';
 export type { SkillCatalog } from './skill/render-skill-catalog';
 export { renderSkillCatalog } from './skill/render-skill-catalog';
+export { renderListedSkillCatalog } from './skill/render-listed-skill-catalog';
 export type { SkillsConfig } from './skill/skills-config-schema';
 export { skillsConfigSchema } from './skill/skills-config-schema';
 export { skillsPinnedCodec } from './skill/skills-pinned-codec';

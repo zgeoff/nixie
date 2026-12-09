@@ -439,6 +439,14 @@ const ownPaths = {
     'apps/server/src/skill/**',
     ...definitions,
   ],
+  'task-skills': [
+    'modules/skills/**',
+    'apps/server/src/skill/**',
+    'modules/tasks/src/task/start/**',
+    'modules/tasks/src/lease/{build-runner-start-tool,build-task-start-tool,types}.ts',
+    'modules/tasks/src/runner/{build-sandbox-start-input,sandbox-start-schema}.ts',
+    'modules/sessions/src/task/read-started-run.ts',
+  ],
   'spend-routes': [
     ...spend,
     'apps/model-gateway/**',

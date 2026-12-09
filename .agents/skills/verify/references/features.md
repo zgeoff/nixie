@@ -40,6 +40,7 @@ Write this file with `features --markdown --get markdown`. `lint` fails a hand e
 | trusted-places     | Trust a site once                                           | [feature-trusted-places.md](feature-trusted-places.md)         |
 | place-trust-card   | Trust a place from a card                                   | [feature-place-trust-card.md](feature-place-trust-card.md)     |
 | job-skills         | Give a job its skills                                       | [feature-job-skills.md](feature-job-skills.md)                 |
+| task-skills        | Start a task with a skill                                   | [feature-task-skills.md](feature-task-skills.md)               |
 | calls-off          | Turn calls off                                              | [feature-calls-off.md](feature-calls-off.md)                   |
 | devices-off        | Turn devices off                                            | [feature-devices-off.md](feature-devices-off.md)               |
 | mcp-off            | Turn MCP off                                                | [feature-mcp-off.md](feature-mcp-off.md)                       |

@@ -140,6 +140,190 @@ test('it queues the task start and the conversation reply for the conversation, 
   ]);
 });
 
+test("it starts a task with the start's persona and skills, and queues the task's skill reads before its reply", () => {
+  const replies = buildScriptedReplies({
+    text: 'I started a fresh reader.',
+    task: {
+      name: 'Fresh reader',
+      brief: 'Read the tide skill.',
+      reply: 'Read it.',
+      persona: 'none',
+      skills: ['tide-tables'],
+      skillReads: ['bird-log'],
+    },
+  });
+
+  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
+  const taskBody = { tools: [{ name: 'mcp__nixie__skill_read' }] };
+
+  expect(
+    replies.map((reply) => ({
+      reply: { ...reply, when: undefined },
+      forConversation: reply.when?.(conversation),
+      forTask: reply.when?.(taskBody),
+    })),
+  ).toStrictEqual([
+    {
+      reply: {
+        toolUse: {
+          name: 'mcp__nixie__task_start',
+          input: {
+            name: 'Fresh reader',
+            brief: 'Read the tide skill.',
+            persona: 'none',
+            skills: ['tide-tables'],
+          },
+        },
+        when: undefined,
+      },
+      forConversation: true,
+      forTask: false,
+    },
+    {
+      reply: { text: 'I started a fresh reader.', when: undefined },
+      forConversation: true,
+      forTask: false,
+    },
+    {
+      reply: {
+        toolUse: { name: 'mcp__nixie__skill_read', input: { name: 'tide-tables' } },
+        when: undefined,
+      },
+      forConversation: false,
+      forTask: true,
+    },
+    {
+      reply: {
+        toolUse: { name: 'mcp__nixie__skill_read', input: { name: 'bird-log' } },
+        when: undefined,
+      },
+      forConversation: false,
+      forTask: true,
+    },
+    { reply: { text: 'Read it.', when: undefined }, forConversation: false, forTask: true },
+  ]);
+});
+
+test("it queues the task's report of the text its skill read returned after its reads, and the conversation's answer to the report last", () => {
+  const replies = buildScriptedReplies({
+    text: 'I started a fresh reader.',
+    task: {
+      name: 'Fresh reader',
+      brief: 'Read the tide skill.',
+      reply: 'Read it.',
+      skills: ['tide-tables'],
+      skillReport: { answer: 'The fresh reader says to read the table.' },
+    },
+  });
+
+  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
+
+  const taskBody = {
+    tools: [{ name: 'mcp__nixie__skill_read' }],
+    messages: [
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_01',
+            name: 'mcp__nixie__skill_read',
+            input: { name: 'tide-tables' },
+          },
+        ],
+      },
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 'toolu_01',
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify({
+                  skill: 'tide-tables',
+                  version: 'sha256:abc',
+                  text: '# Tides\nRead the table.',
+                  files: [],
+                }),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  expect(
+    replies.map((reply) => {
+      const input = 'toolUse' in reply ? reply.toolUse?.input : undefined;
+
+      return {
+        tool: 'toolUse' in reply ? reply.toolUse?.name : undefined,
+        input: typeof input === 'function' ? input(taskBody) : input,
+        text: 'text' in reply ? reply.text : undefined,
+        forConversation: reply.when?.(conversation),
+      };
+    }),
+  ).toStrictEqual([
+    {
+      tool: 'mcp__nixie__task_start',
+      input: { name: 'Fresh reader', brief: 'Read the tide skill.', skills: ['tide-tables'] },
+      text: undefined,
+      forConversation: true,
+    },
+    {
+      tool: undefined,
+      input: undefined,
+      text: 'I started a fresh reader.',
+      forConversation: true,
+    },
+    {
+      tool: 'mcp__nixie__skill_read',
+      input: { name: 'tide-tables' },
+      text: undefined,
+      forConversation: false,
+    },
+    {
+      tool: 'mcp__nixie__task_report',
+      input: { summary: '# Tides\nRead the table.' },
+      text: undefined,
+      forConversation: false,
+    },
+    { tool: undefined, input: undefined, text: 'Read it.', forConversation: false },
+    {
+      tool: undefined,
+      input: undefined,
+      text: 'The fresh reader says to read the table.',
+      forConversation: true,
+    },
+  ]);
+});
+
+test('it fails the report of a task whose request holds no read of its skill', () => {
+  const replies = buildScriptedReplies({
+    text: 'I started a fresh reader.',
+    task: {
+      name: 'Fresh reader',
+      brief: 'Read the tide skill.',
+      reply: 'Read it.',
+      skills: ['tide-tables'],
+      skillReport: { answer: 'The fresh reader read it.' },
+    },
+  });
+
+  const report = replies.find(
+    (reply) => 'toolUse' in reply && reply.toolUse?.name === 'mcp__nixie__task_report',
+  );
+
+  const input = report !== undefined && 'toolUse' in report ? report.toolUse?.input : undefined;
+
+  expect(() =>
+    typeof input === 'function' ? input({ messages: [{ role: 'user', content: '{}' }] }) : null,
+  ).toThrow('holds no read of the skill tide-tables');
+});
+
 test('it queues a draw, an edit of the drawn picture, and a list before the reply', () => {
   const replies = buildScriptedReplies({
     text: 'Here are both pictures.',

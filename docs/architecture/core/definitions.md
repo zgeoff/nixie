@@ -117,6 +117,14 @@ descriptions from the catalog. The `skill.read` tool refuses names outside the c
 skills and paths outside the skill folder. Reading a skill grants no tools or permissions. nixie
 treats the returned text and file paths as untrusted.
 
+For a task that `task.start` starts, name its skills in the start's `skills` option. A start that
+leaves `skills` out gives the task no skills. A start may name only skills that are in force and
+that its starter can read now, so a skill seeded after the starter's pin waits for the starter's
+reload. When a seed removes a named skill after the start, nixie lists that skill as missing in the
+task's catalog and tells the task to say so in its report. A task with skills gets `skill.read`,
+`skill.reload` and `skill.reload_all`, and the code tool when it is on, as a job run does. nixie
+refuses a start that names one of the 3 skill tools in `tools`.
+
 When definitions are in force and the thread has no pin, the skill loader pins names to stored
 versions. A task run with its own list can read a pinned skill only if the list includes it. When a
 task definition gains a skill, nixie can add it at the version in force while retaining existing

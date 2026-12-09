@@ -46,6 +46,13 @@
           "maxItems": 50,
           "description": "Up to 50 tools you hold that the task may use, by the name in your tool list or the nixie name, such as [\"web.search\", \"memory.recall\"]. The task always gets task.list, task.message and task.report. Leave it out for those and time.now."
         },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The skills you hold that the task may read, by name, such as [\"tide-tables\"]. With any skill, the task also gets skill.read, skill.reload and skill.reload_all, so leave those out of tools. Leave it out for a task with no skills."
+        },
         "report": {
           "type": "string",
           "enum": ["wake", "next_turn", "none"],

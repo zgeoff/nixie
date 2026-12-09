@@ -1,8 +1,7 @@
 import type { ToolDefinition } from '@heynixie/tools/definition';
-import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { TaskStartBounds } from '../types';
 import { buildRunnerStartTool } from './build-runner-start-tool';
-import type { StartMessaging, StartToolContext } from './types';
+import type { RunnerStartSpec, StartMessaging, StartToolContext } from './types';
 
 // `task.start`, which starts the default runner's task. Every other runner that a model can start
 // has a tool of its own, from `buildRunnerStartTool`.
@@ -11,9 +10,9 @@ export function buildTaskStartTool(
   messaging: StartMessaging,
   bounds: TaskStartBounds,
 
-  // what task.start looks up in memory after it applies, for a starter that reads memory; without
-  // it, the result carries no `related`
-  relatedMemory?: RelatedMemoryLookup,
+  // what task.start looks up in memory after it applies, for a starter that reads memory, and the
+  // skills each starter holds; without a lookup, the result carries no `related`
+  starter: Pick<RunnerStartSpec, 'relatedMemory' | 'readStarterSkills'> = {},
 ): ToolDefinition {
   const runner = context.runners.defaultRunner.key;
 
@@ -29,7 +28,7 @@ export function buildTaskStartTool(
       'with memory set to read. It gets only tools you hold, and a memory read tool also ' +
       'needs memory set to read.',
     runner,
-    relatedMemory,
+    ...starter,
   });
 
   // a rule matches the default runner's start as `task.start/<runner>`

@@ -23,9 +23,10 @@ export function makeCheckTaskStart(options: CheckTaskStartOptions): CheckTaskSta
     // definition may hold it, and it holds every tool that `read` does, so the plan checks it as read.
     const planned = input.memory === 'self_notes' ? { ...input, memory: 'read' as const } : input;
 
+    // A definition names its skills outside its start, so the start that the check plans names none.
     const plan = planSandboxStart(
       planned,
-      { tools, memory: 'read', persona: 'default', log: 'conversation' },
+      { tools, memory: 'read', persona: 'default', log: 'conversation', skills: [] },
       options.bounds,
     );
 

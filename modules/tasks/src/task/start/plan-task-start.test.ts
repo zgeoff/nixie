@@ -12,6 +12,7 @@ test('it plans a start with no options as the persona, no memory, the default to
         memory: 'read',
         persona: 'default',
         log: 'own',
+        skills: [],
       },
       buildMockTaskStartBounds(),
     ),
@@ -47,6 +48,7 @@ test('it plans a stranger on a selectable model with the tools asked for and the
         memory: 'read',
         persona: 'default',
         log: 'own',
+        skills: [],
       },
       buildMockTaskStartBounds({
         models: [
@@ -77,6 +79,7 @@ test('it gives a task that reads memory the memory read tools that its starter h
       memory: 'read',
       persona: 'default',
       log: 'own',
+      skills: [],
     },
     buildMockTaskStartBounds(),
   );
@@ -99,7 +102,7 @@ test('it gives a task that reads memory the memory read tools that its starter h
 test('it leaves out each base tool that its starter lacks', () => {
   const plan = planTaskStart(
     { tools: [] },
-    { tools: ['task.message'], memory: 'read', persona: 'default', log: 'own' },
+    { tools: ['task.message'], memory: 'read', persona: 'default', log: 'own', skills: [] },
     buildMockTaskStartBounds(),
   );
 
@@ -122,7 +125,13 @@ test('it refuses a model that is not selectable', () => {
   expect(
     planTaskStart(
       { model: 'opus-high' },
-      { tools: ['task.list', 'task.message'], memory: 'read', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'read',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds({
         models: [
           { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
@@ -141,6 +150,7 @@ test('it refuses a tool list wider than its starter holds', () => {
         memory: 'read',
         persona: 'default',
         log: 'own',
+        skills: [],
       },
       buildMockTaskStartBounds(),
     ),
@@ -161,7 +171,13 @@ test.each([
   expect(
     planTaskStart(
       { limits },
-      { tools: ['task.list', 'task.message'], memory: 'read', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'read',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds(),
     ),
   ).toStrictEqual({ status: 'refused', refusal: { reason: 'over_limit', limit, max } });
@@ -171,7 +187,13 @@ test('it plans limits at the max', () => {
   expect(
     planTaskStart(
       { limits: { turns: 100, dollars: 10 } },
-      { tools: ['task.list', 'task.message'], memory: 'read', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'read',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds(),
     ),
   ).toStrictEqual({
@@ -197,7 +219,13 @@ test('it refuses a report shape that uses a keyword outside the table', () => {
           properties: { city: { type: 'string', pattern: '^[A-Z]' } },
         },
       },
-      { tools: ['task.list', 'task.message'], memory: 'none', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'none',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds(),
     ),
   ).toStrictEqual({
@@ -213,7 +241,13 @@ test('it refuses a stranger that reads memory', () => {
   expect(
     planTaskStart(
       { persona: 'none', memory: 'read' },
-      { tools: ['task.list', 'task.message'], memory: 'read', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'read',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds(),
     ),
   ).toStrictEqual({ status: 'refused', refusal: { reason: 'stranger_with_memory' } });
@@ -228,6 +262,7 @@ test('it refuses a task that reads memory for a starter that does not', () => {
         memory: 'none',
         persona: 'default',
         log: 'own',
+        skills: [],
       },
       buildMockTaskStartBounds(),
     ),
@@ -243,6 +278,7 @@ test('it refuses the persona for a task whose starter runs with none', () => {
         memory: 'none',
         persona: 'none',
         log: 'own',
+        skills: [],
       },
       buildMockTaskStartBounds(),
     ),
@@ -258,6 +294,7 @@ test("it plans a start with no persona from a starter that runs with none as the
         memory: 'none',
         persona: 'none',
         log: 'own',
+        skills: [],
       },
       buildMockTaskStartBounds(),
     ),
@@ -285,6 +322,7 @@ test('it refuses a memory tool for a task with no memory', () => {
         memory: 'read',
         persona: 'default',
         log: 'own',
+        skills: [],
       },
       buildMockTaskStartBounds(),
     ),
@@ -298,7 +336,7 @@ test('it refuses a memory tool for a task with no memory', () => {
   });
 });
 
-test('it refuses a tool that only the conversation can use, though the starter holds it', () => {
+test('it refuses a skill tool that the start names in its tools, though the starter holds it', () => {
   expect(
     planTaskStart(
       { tools: ['skill.read'] },
@@ -307,16 +345,188 @@ test('it refuses a tool that only the conversation can use, though the starter h
         memory: 'read',
         persona: 'default',
         log: 'own',
+        skills: ['tide-tables'],
       },
       buildMockTaskStartBounds(),
     ),
   ).toStrictEqual({
     status: 'refused',
     refusal: {
-      reason: 'conversation_tools',
+      reason: 'skill_tools',
       tools: ['skill.read'],
       accepted: ['task.list', 'task.message'],
     },
+  });
+});
+
+test.each(['skill.read', 'mcp__nixie__skill_read'])(
+  'it refuses %s in the start tools as a skill tool, though the starter lacks it',
+  (tool) => {
+    expect(
+      planTaskStart(
+        { tools: [tool] },
+        {
+          tools: ['task.list', 'task.message'],
+          memory: 'read',
+          persona: 'default',
+          log: 'own',
+          skills: [],
+        },
+        buildMockTaskStartBounds(),
+      ),
+    ).toStrictEqual({
+      status: 'refused',
+      refusal: {
+        reason: 'skill_tools',
+        tools: [tool],
+        accepted: ['task.list', 'task.message'],
+      },
+    });
+  },
+);
+
+test('it tells the model to name skills, not skill tools, when a start lists a skill tool', () => {
+  expect(
+    renderChoiceRefusal({
+      reason: 'skill_tools',
+      tools: ['skill.read'],
+      accepted: ['task.list'],
+    }),
+  ).toBe(
+    'a task gets skill.read with the skills you name in skills, never in tools, so nixie started nothing. This task can get task.list or mcp__nixie__task_list.',
+  );
+});
+
+test("it plans a start with a skill on its starter's list as a task with that skill", () => {
+  const plan = planTaskStart(
+    { skills: ['tide-tables'] },
+    {
+      tools: ['task.list', 'task.message', 'skill.read'],
+      memory: 'read',
+      persona: 'default',
+      log: 'own',
+      skills: ['knot-tying', 'tide-tables'],
+    },
+    buildMockTaskStartBounds(),
+  );
+
+  expect(plan).toStrictEqual({
+    status: 'planned',
+    options: {
+      model: null,
+      profile: null,
+      persona: 'default',
+      memory: 'none',
+      log: 'own',
+      tools: ['task.list', 'task.message', 'task.report'],
+      report: 'wake',
+      limits: { turns: 25, dollars: 2 },
+      skills: ['tide-tables'],
+    },
+  });
+});
+
+test('it plans the skills a start names once each, sorted by name', () => {
+  const plan = planTaskStart(
+    { skills: ['tide-tables', 'knot-tying', 'tide-tables'] },
+    {
+      tools: ['task.list', 'task.message'],
+      memory: 'read',
+      persona: 'default',
+      log: 'own',
+      skills: ['knot-tying', 'tide-tables'],
+    },
+    buildMockTaskStartBounds(),
+  );
+
+  expect(plan).toMatchObject({
+    status: 'planned',
+    options: { skills: ['knot-tying', 'tide-tables'] },
+  });
+});
+
+test("it refuses a skill off its starter's list and names the skills the starter holds", () => {
+  const plan = planTaskStart(
+    { skills: ['tide-tables', 'bread-baking'] },
+    {
+      tools: ['task.list', 'task.message'],
+      memory: 'read',
+      persona: 'default',
+      log: 'own',
+      skills: ['knot-tying', 'tide-tables'],
+    },
+    buildMockTaskStartBounds(),
+  );
+
+  expect(plan).toStrictEqual({
+    status: 'refused',
+    refusal: {
+      reason: 'wider_skills',
+      skills: ['bread-baking'],
+      accepted: ['knot-tying', 'tide-tables'],
+    },
+  });
+});
+
+test('it renders the wider skills refusal with the skills a start may name', () => {
+  expect(
+    renderChoiceRefusal({
+      reason: 'wider_skills',
+      skills: ['bread-baking'],
+      accepted: ['knot-tying', 'tide-tables'],
+    }),
+  ).toBe(
+    'a task gets only skills you hold, and you do not hold bread-baking, so nixie started nothing. A task can get the skills knot-tying, tide-tables.',
+  );
+});
+
+test.each([
+  ['no skills', undefined],
+  ['an empty skill list', []],
+] as const)('it plans a start with %s as a task with no skills', (_name, skills) => {
+  const plan = planTaskStart(
+    { skills },
+    {
+      tools: ['task.list', 'task.message'],
+      memory: 'read',
+      persona: 'default',
+      log: 'own',
+      skills: ['tide-tables'],
+    },
+    buildMockTaskStartBounds(),
+  );
+
+  expect(plan).toStrictEqual({
+    status: 'planned',
+    options: {
+      model: null,
+      profile: null,
+      persona: 'default',
+      memory: 'none',
+      log: 'own',
+      tools: ['task.list', 'task.message', 'task.report'],
+      report: 'wake',
+      limits: { turns: 25, dollars: 2 },
+    },
+  });
+});
+
+test('it plans a task with no persona and no memory that holds a skill', () => {
+  const plan = planTaskStart(
+    { persona: 'none', memory: 'none', skills: ['tide-tables'] },
+    {
+      tools: ['task.list', 'task.message'],
+      memory: 'read',
+      persona: 'default',
+      log: 'own',
+      skills: ['tide-tables'],
+    },
+    buildMockTaskStartBounds(),
+  );
+
+  expect(plan).toMatchObject({
+    status: 'planned',
+    options: { persona: 'none', memory: 'none', skills: ['tide-tables'] },
   });
 });
 
@@ -331,6 +541,7 @@ test.each(['task.define', 'task.undefine'])(
           memory: 'read',
           persona: 'default',
           log: 'own',
+          skills: [],
         },
         buildMockTaskStartBounds({ conversationTools: ['task.define', 'task.undefine'] }),
       ),
@@ -359,6 +570,7 @@ function setupTest() {
     memory: 'read',
     persona: 'default',
     log: 'own',
+    skills: [],
   } as const;
 
   const readOptions = (tools: readonly string[]) => ({
@@ -450,6 +662,7 @@ test('it refuses a memory write tool that the starter lacks, though the task rea
         memory: 'read',
         persona: 'default',
         log: 'own',
+        skills: [],
       },
       buildMockTaskStartBounds(),
     ),
@@ -532,6 +745,7 @@ test.each([
       memory: 'none',
       persona: 'default',
       log: 'conversation',
+      skills: [],
     },
     buildMockTaskStartBounds(),
   );
@@ -543,7 +757,13 @@ test('it refuses the conversation log from a starter without it', () => {
   expect(
     planTaskStart(
       { log: 'conversation' },
-      { tools: ['task.list', 'task.message'], memory: 'none', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'none',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds(),
     ),
   ).toStrictEqual({ status: 'refused', refusal: { reason: 'wider_log' } });
@@ -553,7 +773,13 @@ test('it plans the own log for a starter without the grant when the start names 
   expect(
     planTaskStart(
       {},
-      { tools: ['task.list', 'task.message'], memory: 'none', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'none',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds(),
     ),
   ).toMatchObject({ status: 'planned', options: { log: 'own' } });
@@ -571,6 +797,7 @@ test('it gives a task worker.run only when its start lists it and its starter ho
     memory: 'none',
     persona: 'default',
     log: 'own',
+    skills: [],
   } as const;
 
   const listed = planTaskStart({ tools: ['worker.run'] }, starter, buildMockTaskStartBounds());
@@ -593,6 +820,7 @@ test('it refuses worker.run for a task whose starter lacks it', () => {
       memory: 'none',
       persona: 'default',
       log: 'own',
+      skills: [],
     },
     buildMockTaskStartBounds(),
   );
@@ -605,7 +833,7 @@ test.each(['read', 'none', 'self_notes'] as const)(
   (memory) => {
     const plan = planTaskStart(
       { memory: 'self_notes' },
-      { tools: ['task.list', 'task.message'], memory, persona: 'default', log: 'own' },
+      { tools: ['task.list', 'task.message'], memory, persona: 'default', log: 'own', skills: [] },
       buildMockTaskStartBounds(),
     );
 
@@ -620,7 +848,13 @@ test('it tells the model to define the task when a start asks for self notes', (
 test('it refuses self notes for a task with no persona', () => {
   const plan = planTaskStart(
     { memory: 'self_notes', persona: 'none' },
-    { tools: ['task.list', 'task.message'], memory: 'self_notes', persona: 'default', log: 'own' },
+    {
+      tools: ['task.list', 'task.message'],
+      memory: 'self_notes',
+      persona: 'default',
+      log: 'own',
+      skills: [],
+    },
     buildMockTaskStartBounds(),
   );
 
@@ -630,7 +864,13 @@ test('it refuses self notes for a task with no persona', () => {
 test('it refuses self notes with the instruction to define the task, whatever persona a task with no persona asks for', () => {
   const plan = planTaskStart(
     { memory: 'self_notes', persona: 'default' },
-    { tools: ['task.list', 'task.message'], memory: 'none', persona: 'none', log: 'own' },
+    {
+      tools: ['task.list', 'task.message'],
+      memory: 'none',
+      persona: 'none',
+      log: 'own',
+      skills: [],
+    },
     buildMockTaskStartBounds(),
   );
 
@@ -645,6 +885,7 @@ test('it gives a task the pins of each tool it gets and none of the tools it lea
       memory: 'none',
       persona: 'default',
       log: 'own',
+      skills: [],
       connectionPins: {
         mcp__nixie__gmail_search: ['k3x9m2p7qa'],
         'gmail.read': ['p8d2v6n4rc'],
@@ -667,6 +908,7 @@ test('it gives a task no pins when its starter pins none of its tools', () => {
       memory: 'none',
       persona: 'default',
       log: 'own',
+      skills: [],
       connectionPins: { 'gmail.search': ['k3x9m2p7qa'] },
     },
     buildMockTaskStartBounds(),
@@ -679,7 +921,13 @@ test('it plans a start with no limits as a task with none when the config sets n
   expect(
     planTaskStart(
       {},
-      { tools: ['task.list', 'task.message'], memory: 'read', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'read',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds({
         limits: {
           default: { turns: null, dollars: null },
@@ -706,7 +954,13 @@ test('it plans the limits a start sets on a meter with no max, and leaves the ot
   expect(
     planTaskStart(
       { limits: { turns: 5000 } },
-      { tools: ['task.list', 'task.message'], memory: 'read', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'read',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds({
         limits: {
           default: { turns: null, dollars: null },
@@ -733,7 +987,13 @@ test('it refuses a value above the max of one meter when the other meter has no 
   expect(
     planTaskStart(
       { limits: { turns: 5000, dollars: 11 } },
-      { tools: ['task.list', 'task.message'], memory: 'read', persona: 'default', log: 'own' },
+      {
+        tools: ['task.list', 'task.message'],
+        memory: 'read',
+        persona: 'default',
+        log: 'own',
+        skills: [],
+      },
       buildMockTaskStartBounds({
         limits: {
           default: { turns: null, dollars: null },

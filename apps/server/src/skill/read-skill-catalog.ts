@@ -1,7 +1,7 @@
 import type { DefinitionsInForce } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log/records';
 import type { SkillsConfig } from '@heynixie/skills';
-import { loadOrPinTaskSkills, renderSkillCatalog } from '@heynixie/skills';
+import { loadOrPinTaskSkills, renderListedSkillCatalog } from '@heynixie/skills';
 
 export interface SkillCatalogQuery {
   readonly thread: string;
@@ -19,7 +19,8 @@ export interface SkillCatalogReader {
   readonly skills: SkillsConfig;
 }
 
-// The catalog of a run whose list is its own: the skills on the list that the thread pinned.
+// The catalog of a run whose list is its own: the skills on the list that the thread pinned, and
+// the listed skills it could not load.
 export async function readSkillCatalog(
   reader: SkillCatalogReader,
   query: SkillCatalogQuery,
@@ -36,5 +37,5 @@ export async function readSkillCatalog(
       ? Number.POSITIVE_INFINITY
       : Math.floor(query.contextWindow * reader.skills.catalogShare);
 
-  return renderSkillCatalog(skills, capTokens).text;
+  return renderListedSkillCatalog(query.list, skills, capTokens);
 }
