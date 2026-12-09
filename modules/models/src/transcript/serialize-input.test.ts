@@ -19,6 +19,14 @@ test('it writes null for a hole in an array', () => {
   expect(serializeInput(list)).toBe('[1,null,3]');
 });
 
+test('it leaves out a property whose value is undefined', () => {
+  const value: Record<string, number> = { kept: 1 };
+
+  Reflect.set(value, 'hidden', undefined);
+
+  expect(serializeInput(value)).toBe('{"kept":1}');
+});
+
 test('it writes no whitespace', () => {
   expect(serializeInput({ text: 'two words', list: [1, 2], nested: { key: 'v' } })).toBe(
     '{"list":[1,2],"nested":{"key":"v"},"text":"two words"}',

@@ -17,7 +17,9 @@ export function serializeInput(value: JSONValue): string {
     return JSON.stringify(value);
   }
 
+  // A wider value at runtime can hold an undefined property, which JSON leaves out.
   const fields = Object.entries(value)
+    .filter(([, field]: [string, JSONValue | undefined]) => field !== undefined)
     .toSorted(([left], [right]) => compareKeys(left, right))
     .map(([key, field]) => `${JSON.stringify(key)}:${serializeInput(field)}`);
 
