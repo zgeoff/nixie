@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
+import type { ModelInput } from './model-input';
 import { modelInputSchema } from './model-input';
 
 test('it reads an input with each kind of block and message', () => {
-  const input = {
+  const input: ModelInput = {
     cacheKey: '00000000-0000-4000-8000-000000000001',
     system: 'You keep the garden log.',
     tools: [
