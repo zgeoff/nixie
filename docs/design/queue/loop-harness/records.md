@@ -184,9 +184,10 @@ interface ToolCallRequest {
   // …existing fields
   callKey?: string; // `${sequence of the model.message}:${the call's place in it}`
 }
-// tool_called gains payload.callKey, and payload.actionHash for a call that the decision point
-// allowed or asked about. The log's action_hash column holds an approval's hash only.
-// tool_result is unchanged.
+// tool_called gains payload.callKey, which takes only `<digits>:<digits>`, and an erasable
+// actionHash for a call that the decision point allowed or asked about. The hash is a plain SHA-256
+// of the call's arguments, so it sits under the record's key beside them, and an erasure removes
+// both. The log's action_hash column holds an approval's hash only. tool_result is unchanged.
 
 interface ToolCallOptions {
   // …existing fields
@@ -199,7 +200,7 @@ interface ToolCallOptions {
   ) => Promise<void>;
 }
 
-const rendered = toResultMessage(settled, 0); // the call's place
+const rendered = toResultMessage(settled, 0, mintBlockID); // the call's place, the fence ID's mint
 // → { message: { role: 'result', call: 0, isError: false, content: [...] }, images: [bytes] }
 ```
 
@@ -317,17 +318,23 @@ Forgetting and expiry:
 - A transcript record loses its key in 3 places only. Each calls one function, which removes the key
   of every transcript record on a thread before a given sequence:
 
-  | Where                                                                         | Which records                  |
-  | ----------------------------------------------------------------------------- | ------------------------------ |
-  | a step, after it writes an opening record and before it sends a request       | those before the opening       |
-  | the session cleanup of a forget, where it sends the purge frame today         | all on each thread it visits   |
-  | the sandbox runner's sweep of ended tasks, where `removeEndedTask` runs today | all on the ended task's thread |
+  | Where                                                                                        | Which records                                         |
+  | -------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+  | a step, after it writes an opening record and before it sends a request                      | those before the opening                              |
+  | the session cleanup of a forget, where it sends the purge frame today                        | all on each thread it visits                          |
+  | the removal of an ended task's keys, in the sandbox runner's sweep and at the server's start | those before the invalidation that the removal writes |
 
 - The function deletes the keys in chunks with one checkpoint, as `removeKeyIDs` in the erasure
   runner does. That function is private today, so the log exports it. The log's `removeRecordKey`
   costs a transaction and a checkpoint for each key.
+- The removal of an ended task's keys checks in one write transaction that the task is still ended,
+  and writes `model.session_invalidated` there. It then removes the keys of the records before that
+  invalidation. A definition that is withdrawn and restored keeps its task ID, so a task that is
+  open again loses no key.
 - The sweep removes an ended task's keys before its sandbox, because it finds ended tasks through
-  their sandboxes.
+  their sandboxes. A restart can remove that sandbox first, so the server also runs the removal for
+  every ended task at start, before its restart sweep removes sandboxes. A thread whose keys are
+  gone costs one read.
 - The cleanup writes `model.session_invalidated` before it removes a key, and the next step opens a
   new transcript. A live transcript therefore never holds a record without its key.
 - A thread's first step after the expiry age opens a new transcript, so no request sends the copy of
