@@ -31,6 +31,17 @@ test('it refuses the checker role with a reason', () => {
   expect(turnInputLogConfigSchema.safeParse({ roles: ['checker'] }).success).toBeFalse();
 });
 
+test('it refuses the worker role, saying that nixie has no workers and to remove the role', () => {
+  const result = turnInputLogConfigSchema.safeParse({ roles: ['task', 'worker'] });
+
+  expect(result.error?.issues).toStrictEqual([
+    expect.objectContaining({
+      path: ['roles', 1],
+      message: 'nixie has no workers, and a started task does their job, so remove this role',
+    }),
+  ]);
+});
+
 test('it refuses a retention of 5 days', () => {
   expect(turnInputLogConfigSchema.safeParse({ retention: { days: 5 } }).success).toBeFalse();
 });

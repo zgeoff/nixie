@@ -2010,19 +2010,13 @@
         "roles": {
           "type": "array",
           "items": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "conversation",
-                  "task",
-                  "call"
-                ]
-              },
-              {
-                "type": "string",
-                "const": "checker"
-              }
+            "type": "string",
+            "enum": [
+              "conversation",
+              "task",
+              "call",
+              "checker",
+              "worker"
             ]
           }
         },
