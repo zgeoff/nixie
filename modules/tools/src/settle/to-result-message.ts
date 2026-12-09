@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import type { InputBlock, InputMessage } from '@heynixie/wire/loop';
+import { mintBlockID } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import type { ToolImage } from '../types';
 import { renderResultText } from './render-result-text';
@@ -17,14 +19,17 @@ export interface RenderedResult {
   readonly endsTurn: boolean;
 }
 
-// The result as the loop harness's model reads it: the text the older harnesses' model reads, or
-// the result's JSON where they send it as structured content, then its images. The room fields
-// that the older harnesses' image caps add stay out, because no image cap applies here.
-export function toResultMessage(settled: Settled, place: number): RenderedResult {
+// The text the older harnesses' model reads, or the JSON where they send structured content, then
+// the images. The room fields of their image caps stay out at any depth: no image cap applies here.
+export function toResultMessage(
+  settled: Settled,
+  place: number,
+  mint: () => string = mintBlockID,
+): RenderedResult {
   const shown = withoutRoomFields(settled);
   const reply = shown.reply;
   const images = reply.kind === 'typed' ? reply.images : [];
-  const rendered = renderResultText(shown);
+  const rendered = renderResultText(shown, mint);
   const text = rendered ?? (reply.kind === 'typed' ? JSON.stringify(reply.result) : null);
 
   invariant(text !== null, 'only a typed result reaches the older harnesses as structured content');
@@ -46,8 +51,6 @@ export function toResultMessage(settled: Settled, place: number): RenderedResult
   };
 }
 
-const roomFields = new Set(['isShown', 'roomLeft']);
-
 function withoutRoomFields(settled: Settled): Settled {
   const reply = settled.reply;
 
@@ -55,11 +58,30 @@ function withoutRoomFields(settled: Settled): Settled {
     return settled;
   }
 
-  const result = Object.fromEntries(
-    Object.entries(reply.result).filter(([key]) => !roomFields.has(key)),
-  );
+  return { ...settled, reply: { ...reply, result: pickWithoutRoomFields(reply.result) } };
+}
 
-  return { ...settled, reply: { ...reply, result } };
+const roomFields = new Set(['isShown', 'roomLeft']);
+
+// A tool can report a room field on each item it lists, such as each file a code run wrote.
+function pickWithoutRoomFields(object: JSONObject): JSONObject {
+  return Object.fromEntries(
+    Object.entries(object)
+      .filter(([key]) => !roomFields.has(key))
+      .map(([key, value]) => [key, pickValueWithoutRoomFields(value)]),
+  );
+}
+
+function pickValueWithoutRoomFields(value: JSONValue): JSONValue {
+  if (isJSONArray(value)) {
+    return value.map((item) => pickValueWithoutRoomFields(item));
+  }
+
+  return value !== null && typeof value === 'object' ? pickWithoutRoomFields(value) : value;
+}
+
+function isJSONArray(value: JSONValue): value is readonly JSONValue[] {
+  return Array.isArray(value);
 }
 
 function toImageBlock(image: ToolImage): InputBlock {

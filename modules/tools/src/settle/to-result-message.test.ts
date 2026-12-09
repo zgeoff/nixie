@@ -145,6 +145,49 @@ test('it leaves out the image room fields of a typed result', () => {
   expect(rendered.message.content).toStrictEqual([{ type: 'text', text: '{"image":"I4"}' }]);
 });
 
+test('it leaves out the image room fields inside the objects and lists of a typed result', () => {
+  const settled: Settled = {
+    outcome: 'result',
+    actionID: null,
+    sources: { files: 'owner_data' },
+    content: { files: [{ file: 'abc123', path: 'plot.png', isShown: true }] },
+    reply: {
+      kind: 'typed',
+      result: {
+        files: [{ file: 'abc123', path: 'plot.png', isShown: true }],
+        limit: { kind: 'images', roomLeft: 0 },
+      },
+      images: [],
+    },
+  };
+
+  const rendered = toResultMessage(settled, 0);
+
+  expect(rendered.message.content).toStrictEqual([
+    {
+      type: 'text',
+      text: '{"files":[{"file":"abc123","path":"plot.png"}],"limit":{"kind":"images"}}',
+    },
+  ]);
+});
+
+test('it fences an untrusted result with the fence ID the caller mints', () => {
+  const settled = buildMessage('result', 'High water at 16:02.', {
+    source: 'untrusted',
+    isError: false,
+    isOutside: true,
+  });
+
+  const rendered = toResultMessage(settled, 0, () => 'f00d');
+
+  expect(rendered.message.content).toStrictEqual([
+    {
+      type: 'text',
+      text: '<tool-result source="untrusted" fence="f00d">\nHigh water at 16:02.\n</tool-result fence="f00d">',
+    },
+  ]);
+});
+
 test('it says the result ends the turn when the settled result does', () => {
   const settled: Settled = {
     ...buildMessage('result', 'ended quietly', { isError: false }),
