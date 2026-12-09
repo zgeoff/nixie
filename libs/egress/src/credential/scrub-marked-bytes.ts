@@ -1,22 +1,10 @@
 import type { MarkedForm } from './build-guarded-forms';
 import { buildLiteralPattern } from './build-literal-pattern';
 
-interface Needle {
-  readonly pattern: RegExp;
-  readonly marker: Buffer;
-}
-
 // Replaces each occurrence of any form with its own marker. Where 2 forms start at the same place,
 // the longer match is cut whole.
 export function scrubMarkedBytes(bytes: Uint8Array, marked: readonly MarkedForm[]): Uint8Array {
-  const needles: Needle[] = marked
-    .filter((entry) => entry.form !== '')
-    .map((entry) => {
-      const pattern = typeof entry.form === 'string' ? buildLiteralPattern(entry.form) : entry.form;
-
-      return { pattern: makeGlobal(pattern), marker: Buffer.from(entry.marker, 'utf8') };
-    });
-
+  const needles = readNeedles(marked);
   const source = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
   // latin1 reads each byte as one character, so an index into the text is an index into the bytes
@@ -43,6 +31,35 @@ export function scrubMarkedBytes(bytes: Uint8Array, marked: readonly MarkedForm[
   parts.push(source.subarray(position));
 
   return Buffer.concat(parts);
+}
+
+interface Needle {
+  readonly pattern: RegExp;
+  readonly marker: Buffer;
+}
+
+// A scrub of an object calls this once per string with the same forms, so each list of forms
+// compiles its patterns once
+const compiled = new WeakMap<readonly MarkedForm[], readonly Needle[]>();
+
+function readNeedles(marked: readonly MarkedForm[]): readonly Needle[] {
+  const known = compiled.get(marked);
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  const needles = marked
+    .filter((entry) => entry.form !== '')
+    .map((entry) => {
+      const pattern = typeof entry.form === 'string' ? buildLiteralPattern(entry.form) : entry.form;
+
+      return { pattern: makeGlobal(pattern), marker: Buffer.from(entry.marker, 'utf8') };
+    });
+
+  compiled.set(marked, needles);
+
+  return needles;
 }
 
 function makeGlobal(pattern: RegExp): RegExp {
