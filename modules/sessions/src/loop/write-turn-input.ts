@@ -1,5 +1,11 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { modelInputAddedCodec, modelRequestStartedCodec, serializeInput } from '@heynixie/models';
+import {
+  modelInputAddedCodec,
+  modelRequestStartedCodec,
+  modelTranscriptOpenedCodec,
+  removeTranscriptKeys,
+  serializeInput,
+} from '@heynixie/models';
 import { collectNamedInbox } from './build-loop-result';
 import { collectTranscript } from './collect-transcript';
 import { collectTurnRecords } from './collect-turn-records';
@@ -32,6 +38,10 @@ export async function writeTurnInput(loop: LoopStep): Promise<void> {
 
   const start = reason === null ? null : await writeOpening(loop, reason, tools);
 
+  if (reason === null) {
+    await removeKeysBeforeUnsentOpening(loop);
+  }
+
   const turnInputs = collectTranscript(loop.records).filter(
     (record) => isInboxInput(record) && turn.some((entry) => entry.sequence === record.sequence),
   );
@@ -60,6 +70,31 @@ export async function writeTurnInput(loop: LoopStep): Promise<void> {
       erasable: { messages: rendered.messages },
     },
   ]);
+}
+
+// A kill between an opening's commit and the removal of the keys before it leaves those keys
+// readable. No request has gone since such an opening, so the step removes them again.
+async function removeKeysBeforeUnsentOpening(loop: LoopStep): Promise<void> {
+  const opening = pickUnsentOpening(loop.records);
+
+  if (opening !== null) {
+    await removeTranscriptKeys(loop.step.run.context.log, loop.step.input.taskID, opening);
+  }
+}
+
+// the sequence of the newest opening when no request followed it
+function pickUnsentOpening(records: readonly LogRecord[]): number | null {
+  const opening = records.findLast((record) => record.kind === modelTranscriptOpenedCodec.kind);
+
+  if (opening === undefined) {
+    return null;
+  }
+
+  const isSent = records.some(
+    (record) => record.kind === modelRequestStartedCodec.kind && record.sequence > opening.sequence,
+  );
+
+  return isSent ? null : opening.sequence;
 }
 
 function isInboxInput(record: LogRecord): boolean {

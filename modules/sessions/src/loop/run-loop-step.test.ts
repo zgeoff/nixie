@@ -9,6 +9,7 @@ import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
+import invariant from 'tiny-invariant';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { writeSessionInvalidated } from '../session/write-session-invalidated';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
@@ -392,4 +393,35 @@ test('it runs an approved call before its request, sends its outcome, and leaves
     input: expect.stringContaining('the tool is not one nixie knows'),
     state: 'waiting',
   });
+});
+
+test('it removes the keys before the newest opening when a kill cut the step that wrote it', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const [opening] = await ctx.readKinds(['model.transcript_opened']);
+
+  invariant(opening?.erasable.status === 'readable', 'the first opening is readable');
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.transcript_opened',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: opening.payload,
+      erasable: opening.erasable.fields,
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const [first] = await ctx.readKinds(['model.message']);
+
+  expect(first?.erasable.status).toBe('shredded');
 });
