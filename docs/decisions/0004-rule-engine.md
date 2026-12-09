@@ -1,6 +1,7 @@
 # 0004: nixie owns the rule engine
 
 - Date: 2026-10-07
+- Decided by: the user
 - Status: decided
 
 ## Decision

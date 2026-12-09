@@ -1,7 +1,7 @@
 # 0020: A sandbox calls tools over its own channel
 
 - Date: 2026-10-09
-- Decided by: the owner
+- Decided by: the user
 - Status: decided
 
 ## Decision

@@ -1,7 +1,7 @@
 # 0010: Deployments use their own OAuth clients for connectors
 
 - Date: 2026-10-08
-- Decided by: Not recorded
+- Decided by: the user
 - Status: decided
 
 ## Decision

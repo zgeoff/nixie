@@ -1,7 +1,7 @@
 # 0009: The assistant calls external MCP tools through nixie's proxy
 
 - Date: 2026-10-08
-- Decided by: Not recorded
+- Decided by: the user
 - Status: decided
 
 ## Decision

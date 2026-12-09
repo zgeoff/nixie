@@ -1,7 +1,7 @@
 # 0057: Opt-in switches for server features
 
 - Date: 2026-11-26
-- Decided by: the project owner
+- Decided by: the user
 - Status: decided
 
 ## Decision

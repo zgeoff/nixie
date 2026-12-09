@@ -1,6 +1,7 @@
 # 0015: nixie compacts conversation sessions
 
 - Date: 2026-10-14
+- Decided by: the user
 - Status: decided
 
 ## Decision

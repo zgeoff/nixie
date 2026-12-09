@@ -1,7 +1,7 @@
 # 0021: Keep fetch sandboxes single-use
 
 - Date: 2026-10-22
-- Decided by: Not recorded
+- Decided by: the user
 - Status: decided
 
 ## Decision

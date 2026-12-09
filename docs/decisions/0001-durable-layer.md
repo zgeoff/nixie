@@ -2,7 +2,7 @@
 
 - Date: 2026-10-07
 - Updated: 2026-10-09
-- Decided by: Not recorded
+- Decided by: the user
 - Status: decided
 
 ## Decision

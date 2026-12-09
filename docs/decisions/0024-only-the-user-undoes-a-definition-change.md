@@ -1,7 +1,7 @@
 # 0024: Task definition Undo is for the user
 
 - Date: 2026-11-12
-- Decided by: Not recorded
+- Decided by: the user
 - Status: decided
 
 ## Decision

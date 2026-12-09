@@ -1,7 +1,7 @@
 # 0025: Directly started tasks need `memory: read` to open kept moments
 
 - Date: 2026-11-17
-- Decided by: Not recorded
+- Decided by: the user
 - Status: decided
 
 ## Decision

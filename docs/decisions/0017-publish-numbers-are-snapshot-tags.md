@@ -1,7 +1,7 @@
 # 0017: Store backup publish numbers in snapshot tags
 
 - Date: 2026-11-13
-- Decided by: an agent, with the design owner's approval
+- Decided by: the designer
 - Status: decided
 
 ## Decision

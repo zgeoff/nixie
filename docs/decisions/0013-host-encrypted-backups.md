@@ -2,7 +2,7 @@
 
 - Date: 2026-10-10
 - Updated: 2026-10-29
-- Decided by: the owner
+- Decided by: the user
 - Status: decided
 
 ## Decision

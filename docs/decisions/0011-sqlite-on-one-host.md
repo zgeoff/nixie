@@ -1,7 +1,7 @@
 # 0011: SQLite for application state on one host
 
 - Date: 2026-10-09
-- Decided by: the owner
+- Decided by: the user
 - Status: decided
 
 ## Decision

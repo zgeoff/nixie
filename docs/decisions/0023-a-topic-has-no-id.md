@@ -1,7 +1,7 @@
 # 0023: A memory topic has no ID
 
 - Date: 2026-11-11
-- Decided by: the owner
+- Decided by: the user
 - Status: decided
 
 ## Decision

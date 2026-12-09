@@ -1,7 +1,7 @@
 # 0059: You give nixie standing consent through rules
 
 - Date: 2026-12-08
-- Decided by: the owner
+- Decided by: the user
 - Status: decided
 
 ## Decision
