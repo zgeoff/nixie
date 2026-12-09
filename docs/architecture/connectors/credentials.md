@@ -102,10 +102,23 @@ password. The vault can remove the entry when the refusal establishes that the c
 started the fill call or the guest filled no field.
 
 The connector sender scrubs recognised forms of the credential from responses and transport errors,
-including values split across chunks of a stream event. The tool recorder scrubs settled results
-using secret values registered with the server. The vault guard scrubs matching text in the computer
-and web fetch results it handles. It rejects scanned browser URLs that carry a known password
-outside the password's allowed origins. During a password fill, have the request scanner skip checks
-for the fill's secrets at permitted destinations and check for the password elsewhere. Keep the
-fill's own redaction on reports and dumps, because the vault guard can read a locked secret only
+including values split across chunks of a stream event. It scrubs the exact credential it sent, so
+the minimum length below does not apply to it.
+
+The tool recorder scrubs each settled result once, before the model reads it. It cuts the values
+registered with the server and the secrets of the vault, including the locked secrets that a running
+call holds open. A fresh fetch and a re-read of a stored page therefore give the same text. One
+builder makes the forms of each value: as written, percent-encoded, base64 at each alignment, and
+escaped for HTML and for JSON. A card code matches only where no digit sits beside it. A mask names
+what it hid, such as `[vault password removed: A3]`, with the entry's short ID.
+
+The `web_fetch.secret_own_value_min_chars` setting is the one minimum length. A text value shorter
+than it is never matched by a scrub or a URL check, because a letter or two would cut most of any
+text. A card code ignores the minimum. The vault saves a password shorter than the minimum, and says
+that nixie can't redact it when the user saves it and in the account list.
+
+The vault guard rejects scanned browser URLs that carry a known password outside the password's
+allowed origins. During a password fill, have the request scanner skip checks for the fill's secrets
+at permitted destinations and check for the password elsewhere. Keep the fill's own scrub on
+reports, dumps and the stored copy of a page, because the vault guard can read a locked secret only
 while a call holds its key open.

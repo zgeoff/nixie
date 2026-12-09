@@ -76,10 +76,11 @@ for how secrets reach a fill and [spending](../policy/spending.md) for payment a
 
 The connector takes destinations for tab reads and desktop screenshots from the live tab or focused
 browser window. Check the URL in the guest's reply against blocked places before exposing the result
-because the page can move after preparation. The connector redacts known vault secrets from page
-text, URLs and links before storage. The assistant can read the stored page by its page reference.
-Keep the stored page out of the URL cache so a fresh fetch cannot reuse the signed-in page. Keep the
-guest's challenge notice separate from the page text.
+because the page can move after preparation. The connector cuts known vault secrets from page text,
+URLs and links before storage, and the tool recorder scrubs the result again when the assistant
+reads the page, as [credentials](./credentials.md) says. The assistant can read the stored page by
+its page reference. Keep the stored page out of the URL cache so a fresh fetch cannot reuse the
+signed-in page. Keep the guest's challenge notice separate from the page text.
 
 Use the URL from preparation for queued browser fills and clicks. Treat a plain link click as a
 fetch and check policy for both the tab and link hosts. Add a send effect for other controls.
