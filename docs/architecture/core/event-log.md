@@ -42,7 +42,10 @@ readers parse stored decisions. When a record carries a step key, SQLite refuses
 with that key.
 
 Keep the codec of a record kind that nixie no longer writes, because an older log still holds it. To
-drop such a codec, remove its records in a migration first.
+drop such a codec, remove its records in a migration first. When that migration removes the newest
+record, write a `record.purged` record at its sequence. SQLite gives a new record the sequence after
+the highest one left, so without it the next record would take the removed sequence, and a reader
+that had read past that sequence would skip the record.
 
 ## The writer
 

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { rebuildThreads } from '../database/rebuild-threads';
 import { requireNoOrphans } from '../database/require-no-orphans';
 import { requireNoProjectionOrphans } from '../database/require-no-projection-orphans';
+import { rewriteTaskRunSpend } from '../database/rewrite-task-run-spend';
 import { toChunks } from '../database/to-chunks';
 import { withTriggersDropped } from '../database/with-triggers-dropped';
 import { readQueryRows } from '../read-query-rows';
@@ -19,18 +20,18 @@ export const workerRecordsPurgeMigration: Migration = {
       key_id text primary key
     ) strict`.execute(tx);
 
-    await withTriggersDropped(tx, async () => {
-      const workers = await readWorkerRecords(tx);
-      const meterReads = await readWorkerMeterReads(tx);
+    const workers = await readWorkerRecords(tx);
+    const meterReads = await readWorkerMeterReads(tx);
 
+    if (workers.length === 0 && meterReads.length === 0) {
+      return;
+    }
+
+    await withTriggersDropped(tx, async () => {
       const removed = [
         ...workers.map((record) => record.sequence),
         ...meterReads.map((read) => read.sequence),
       ];
-
-      if (removed.length === 0) {
-        return;
-      }
 
       const keyIDs = await readKeyIDs(tx, removed);
       const forgets = await readForgetRecords(tx, removed);
@@ -44,14 +45,22 @@ export const workerRecordsPurgeMigration: Migration = {
       await removeExpiredKeys(tx, purgedKeyIDs, removedSet);
       await requireNoOrphans(tx, removedSet);
 
-      const taskRunIDs = collectTaskRunIDs(workers, meterReads);
-      const turns = workers.filter((record) => record.kind === 'worker.turn_ended');
+      const newest = await readNewestRecord(tx);
 
       await removeRecords(tx, [...removedSet]);
-      await removeKeptKeys(tx);
+      await writeSequenceHolder(tx, newest, removedSet.size);
       await removeWorkerLedgerRows(tx);
-      await rewriteTaskRunRows(tx, taskRunIDs, new Set(meterReads.map((read) => read.task_run_id)));
-      await rewriteTurnBuckets(tx, turns);
+
+      await rewriteTaskRunSpend(tx, {
+        charges: workers,
+        readRunIDs: new Set(meterReads.map((read) => read.task_run_id)),
+      });
+
+      await rewriteTurnBuckets(
+        tx,
+        workers.filter((record) => record.kind === 'worker.turn_ended'),
+      );
+
       await requireNoProjectionOrphans(tx, removedSet);
       await rebuildThreads(tx);
     });
@@ -69,15 +78,18 @@ const workerRecordSchema = z.object({
   sequence: z.number(),
   kind: z.string(),
   recorded_at: z.number(),
+  thread: z.string().nullable(),
   task_run_id: z.string().nullable(),
+  dollars: z.number().nullable(),
 });
 
 type WorkerRecord = z.output<typeof workerRecordSchema>;
 
 function readWorkerRecords(tx: Transaction<unknown>): Promise<readonly WorkerRecord[]> {
   return readQueryRows(
-    sql`select sequence, kind, recorded_at,
-        json_extract(payload, '$.taskRunID') as task_run_id
+    sql`select sequence, kind, recorded_at, thread,
+        json_extract(payload, '$.taskRunID') as task_run_id,
+        json_extract(payload, '$.dollars') as dollars
       from records
       where kind in (${sql.join(workerKinds)})
       order by sequence`,
@@ -259,16 +271,22 @@ async function removeExpiredKeys(
   }
 }
 
-function collectTaskRunIDs(
-  workers: readonly WorkerRecord[],
-  meterReads: readonly WorkerMeterRead[],
-): string[] {
-  const ids = [
-    ...workers.flatMap((record) => (record.task_run_id === null ? [] : [record.task_run_id])),
-    ...meterReads.map((read) => read.task_run_id),
-  ];
+const newestSchema = z.object({
+  sequence: z.number(),
+  recorded_at: z.number(),
+  snapshot_hash: z.string(),
+});
 
-  return [...new Set(ids)];
+type NewestRecord = z.output<typeof newestSchema>;
+
+async function readNewestRecord(tx: Transaction<unknown>): Promise<NewestRecord | null> {
+  const rows = await readQueryRows(
+    sql`select sequence, recorded_at, snapshot_hash from records order by sequence desc limit 1`,
+    tx,
+    newestSchema,
+  );
+
+  return rows[0] ?? null;
 }
 
 async function removeRecords(tx: Transaction<unknown>, removed: readonly number[]): Promise<void> {
@@ -279,10 +297,31 @@ async function removeRecords(tx: Transaction<unknown>, removed: readonly number[
   }
 }
 
-// Every record has a key of its own, so this keeps only a key that a kept record still holds.
-async function removeKeptKeys(tx: Transaction<unknown>): Promise<void> {
-  await sql`delete from purged_record_keys
-    where key_id in (select key_id from records where key_id is not null)`.execute(tx);
+// SQLite gives a new record the sequence after the highest one left, so a purge that removed the
+// newest record would hand its sequence to the next record, and a reader that had read past it
+// would skip that record. A record in its place keeps the sequence taken.
+async function writeSequenceHolder(
+  tx: Transaction<unknown>,
+  newest: NewestRecord | null,
+  removedCount: number,
+): Promise<void> {
+  if (newest === null) {
+    return;
+  }
+
+  const held = await readQueryRows(
+    sql`select sequence from records where sequence = ${newest.sequence}`,
+    tx,
+    sequenceSchema,
+  );
+
+  if (held.length > 0) {
+    return;
+  }
+
+  await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
+    values (${newest.sequence}, ${newest.recorded_at}, 'record.purged', ${newest.snapshot_hash},
+      json_object('removedCount', ${removedCount}))`.execute(tx);
 }
 
 async function removeWorkerLedgerRows(tx: Transaction<unknown>): Promise<void> {
@@ -292,100 +331,10 @@ async function removeWorkerLedgerRows(tx: Transaction<unknown>): Promise<void> {
   await sql`delete from spend_ledger where counter like 'worker\\_run:%' escape '\\'`.execute(tx);
 }
 
-const readRowSchema = z.object({
-  sequence: z.number(),
-  sandbox: z.string(),
-  reason: z.string(),
-  count_micros: z.number(),
-});
-
 const changeSchema = z.object({ sequence: z.number(), row: z.string() });
 
 // A parse with named keys moves them ahead of the others, which would reorder a stored row.
 const rowSchema = z.record(z.string(), z.unknown());
-
-// A task run's row holds the dollars of its reads alone, and each read's change holds the dollars
-// of the reads up to it. The end of a task run with no read sets its row, which the migration keeps.
-async function rewriteTaskRunRows(
-  tx: Transaction<unknown>,
-  taskRunIDs: readonly string[],
-  readRunIDs: ReadonlySet<string>,
-): Promise<void> {
-  for (const taskRunID of taskRunIDs) {
-    const ledgerKey = `task_run:${taskRunID}|micros:USD|none|`;
-
-    const ledger = await readQueryRows(
-      sql`select amount from spend_ledger where ledger_key = ${ledgerKey}`,
-      tx,
-      z.object({ amount: z.number() }),
-    );
-
-    const reads = await readQueryRows(
-      sql`select sequence,
-          json_extract(payload, '$.sandbox') as sandbox,
-          json_extract(payload, '$.reason') as reason,
-          json_extract(payload, '$.countMicros') as count_micros
-        from records
-        where kind = 'task.meter_read' and json_extract(payload, '$.taskRunID') = ${taskRunID}
-        order by sequence`,
-      tx,
-      readRowSchema,
-    );
-
-    const changes = await readQueryRows(
-      sql`select sequence, row from projection_changes
-        where projection = 'spend_ledger' and row_key = ${ledgerKey} and row is not null`,
-      tx,
-      changeSchema,
-    );
-
-    if (ledger.length === 0 || (reads.length === 0 && !readRunIDs.has(taskRunID))) {
-      continue;
-    }
-
-    await sql`update spend_ledger set amount = ${pickReadMicros(reads, Infinity)}
-      where ledger_key = ${ledgerKey}`.execute(tx);
-
-    const readSequences = new Set(reads.map((read) => read.sequence));
-
-    for (const change of changes.filter((entry) => readSequences.has(entry.sequence))) {
-      const row = rowSchema.parse(JSON.parse(change.row));
-      const text = JSON.stringify({ ...row, amount: pickReadMicros(reads, change.sequence) });
-
-      await sql`update projection_changes set row = ${text}
-        where sequence = ${change.sequence} and projection = 'spend_ledger'
-          and row_key = ${ledgerKey}`.execute(tx);
-    }
-  }
-}
-
-type TaskRunRead = z.output<typeof readRowSchema>;
-
-// Per sandbox, the highest count less the count of its run_start read when that is its first read,
-// summed over the reads up to the sequence.
-function pickReadMicros(reads: readonly TaskRunRead[], throughSequence: number): number {
-  const sandboxes = new Map<string, { baseMicros: number; lastMicros: number }>();
-
-  for (const read of reads.filter((entry) => entry.sequence <= throughSequence)) {
-    const held = sandboxes.get(read.sandbox);
-
-    if (held === undefined) {
-      const baseMicros = read.reason === 'run_start' ? read.count_micros : 0;
-
-      sandboxes.set(read.sandbox, { baseMicros, lastMicros: read.count_micros });
-    } else {
-      held.lastMicros = Math.max(held.lastMicros, read.count_micros);
-    }
-  }
-
-  let micros = 0;
-
-  for (const held of sandboxes.values()) {
-    micros += Math.max(0, held.lastMicros - held.baseMicros);
-  }
-
-  return micros;
-}
 
 // A turn counts in its 15-minute bucket once a fold reaches it, so only the removed turns at or
 // before the folded mark leave a bucket. Each kept change of a bucket loses the removed turns
