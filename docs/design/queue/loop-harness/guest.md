@@ -4,6 +4,9 @@
 - **Work item:** [the design of the thin-loop harness](https://linear.app/zgeoff/issue/GEO-2978)
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
+This part is for the builder of the guest and its profile, part 3 of the
+[build order](README.md#readiness), and for the owner, who settles its 2 open questions.
+
 The guest takes one model input in a frame, sends it to the model API through the provider package,
 and answers with the model's message. It stores nothing, calls no tool and retries nothing. A model
 profile picks the harness by name, beside the 2 harnesses that exist.
@@ -90,7 +93,7 @@ interface ModelAdapter {
 ```ts
 // sessions module. The step and the checker runner both talk to a guest through this, and the
 // sandbox's spawn backs it. A test passes a scripted one.
-const guest = await startLoopGuest(sandbox, harness); // runs the harness record's `turn` entry
+const guest = await startLoopGuest(sandbox, harness); // runs the harness record's one entry file
 
 interface LoopGuest {
   send(frame: LoopHostFrame): Promise<void>;
@@ -137,8 +140,9 @@ interface Harness {
 
 Frames:
 
-- The host sends one `request` frame for each `model.request_started` record, and the guest answers
-  each with exactly one `answer` or `failed` frame that holds the same `request`.
+- The host sends one `request` frame for each `model.request_started` record and one for each check,
+  and the guest answers each with exactly one `answer` or `failed` frame that holds the same
+  `request`.
 - On an `abort` frame the guest aborts the request and answers `failed` with the error `aborted`.
 - The guest sends the provider package no retry count above 0.
 - A frame that fails its schema fails the step with the error `guest`.
@@ -203,7 +207,8 @@ The model gateway:
 Selecting the harness:
 
 - `loop` joins the wire library's harness IDs, and the models module holds its definition in a file
-  of its own. The profile schema is a strict object with exactly the keys of the example above.
+  of its own. The profile schema is a strict object with the keys of the example above and `prices`,
+  the key every harness's profile has.
 - The harness's row in the capability table is empty. No code reads a capability to decide what this
   harness does: the step reads `contextWindow` and `roles` from the harness record.
 - The harness record's `session` is null. Its `roles` are `conversation`, `task` and `checker`. It
@@ -214,8 +219,9 @@ Selecting the harness:
   it is missing.
 - A role's runner takes the loop step when the harness record's `roles` is not null, and never
   compares a harness ID.
-- The harness record names the guest `loop`, its entry file and its image key. The guest's image
-  holds Bun, the guest and the provider package, and no agent CLI.
+- The harness record names the guest `loop`, its entry file and its image key. Its `check` entry
+  names the same file as its `turn` entry, so the checker's startup builds its guest command as it
+  does today. The guest's image holds Bun, the guest and the provider package, and no agent CLI.
 - The harness record's `toolUseMetaKey` and `toolCallWaitMs` are null and `rewritesRequests` is
   false. Its `secretHeader` is `x-api-key` for a profile on an Anthropic API key and `bearer` for
   every other profile, and its `contextWindow` is the profile's.
@@ -232,11 +238,11 @@ The `checker` role:
 - When the profile's harness record has `roles`, the checker runner starts a guest with
   `startLoopGuest` for each check, in the sandbox it holds today, and stops it after the answer. 2
   checks at once are 2 guest processes. On an older harness the runner sends `CheckRequest` to the
-  `check` entry, as today. The loop guest has no `check` entry.
+  `check` entry, as today.
 - The runner parses the answer's text as JSON and checks it against the check's own schema. An
   answer that fails either, a `failed` frame and a guest that dies each give the runner's "unsure"
   answer.
-- The runner prices the answer's usage with the profile's prices, in place of the `costUSD` that a
+- The runner prices the answer's usage with the profile's `prices`, in place of the `costUSD` that a
   `CheckReply` carries.
 - A check writes no transcript record and takes no task step, as a check writes no session today.
 - The 2 older harnesses go only when a check passes on this harness, on each API a deployment uses.
@@ -318,7 +324,8 @@ The `checker` role:
 - **For the owner: is this design the approval of the provider package as a dependency?** The
   package is `@earendil-works/pi-ai` at 1.8.0, which both spikes ran, and it has not been through
   the check a new dependency gets. The lean is yes, at that pinned version. Until then the builder
-  adds it to no product package. [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
+  follows the lean: the package is in the workspace catalog and in `guests/loop` alone, and no
+  release build ships that guest. [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
 - **For a measurement: does the guest behave the same in a real sandbox, with a Claude plan token
   behind a stand-in?** Each spike ran the guest and the host as 2 processes on one machine, with no
   broker of nixie's, and no spike ran a ChatGPT plan on this shape. The measurement runs a whole

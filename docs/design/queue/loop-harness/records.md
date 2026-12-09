@@ -4,6 +4,9 @@
 - **Work item:** [the design of the thin-loop harness](https://linear.app/zgeoff/issue/GEO-2978)
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
+This part is for the builder of the records, part 1 of the [build order](README.md#readiness), and
+for the owner, who settles its 2 open questions.
+
 The harness stores every message it sends a model, and every message a model answers with, as a
 record on the task's thread. The input builder reads only those records, so 2 builds from the same
 records give the same bytes. A tool call keeps the 2 records it has today, and gains a key that

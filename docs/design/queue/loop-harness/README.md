@@ -10,6 +10,9 @@ records in the event log. A turn that a crash cuts therefore goes on from its la
 and no tool call whose result is stored runs again. `loop` is the working name of the harness in
 these docs, until the owner names it.
 
+The owner reads this page to check the approach and to find each open question. A builder reads it
+for the build order, then builds from the page of their part.
+
 ## Shape
 
 ```mermaid
@@ -37,9 +40,9 @@ flowchart LR
 - A **request** is one call of the model API.
 - A **round** is the tool calls of one assistant message, each with its result.
 - A **step** is a task step, as [tasks](../../../architecture/core/tasks.md#claims-and-leases)
-  describes. On this harness a step sends at most one request that a model answers, and finishes
-  that answer's round. A step that starts after a kill sometimes only finishes an open round and
-  sends nothing.
+  describes. On this harness a step sends at most one turn request that a model answers, and
+  finishes that answer's round. Before that request it sends at most one compaction request. A step
+  that starts after a kill sometimes only finishes an open round and sends nothing.
 - A **turn** is the steps from the first unread inbox record to the step that writes
   `model.turn_ended`. That step holds an assistant message that calls no tool, a tool result that
   ends the turn, the request limit, or a stop of the task.
@@ -71,18 +74,21 @@ Build the parts in this order. Each ships on its own, and no role uses the harne
 
 ## Constraints
 
-The harness calls the core as it stands, with these 8 changes. Each one's rule is in the part named.
+The harness calls the core as it stands, with these 10 changes. Each one's rule is in the part
+named.
 
-| Part of the core       | What changes, and why                                                                           | Rule in                           |
-| ---------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------- |
-| the tool call recorder | a lease check in each transaction and a hook beside each result, so a stale step stores nothing | [records](records.md#constraints) |
-| the action queue       | the duplicate check matches every step of the turn, because a turn now spans steps              | [steps](steps.md#constraints)     |
-| the session cleanup    | it removes transcript keys where it sends a purge frame today, because no guest holds a file    | [records](records.md#constraints) |
-| the ended-task sweep   | it removes the task's transcript keys, so a later forget finds no copy on an ended task         | [records](records.md#constraints) |
-| a step error           | it gains `isFinal`, so a request the model API refuses fails a task at once                     | [steps](steps.md#constraints)     |
-| the harness record     | it gains `roles`, which the config's load and a task's start check for this harness             | [the guest](guest.md#constraints) |
-| the log                | it exports the chunked key delete of its erasure runner, so one checkpoint covers a transcript  | [records](records.md#constraints) |
-| a tool's image room    | it never fills on a thread of this harness, because the host picks each request's images        | [records](records.md#constraints) |
+| Part of the core         | What changes, and why                                                                           | Rule in                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------- |
+| the tool call recorder   | a lease check in each transaction and a hook beside each result, so a stale step stores nothing | [records](records.md#constraints) |
+| the `tool_called` record | it gains `callKey` and `actionHash`, so a step after a kill finds a call and its action         | [records](records.md#contracts)   |
+| the tools list           | one function builds it for the `tools/list` handler and the step, so both send the same list    | [records](records.md#constraints) |
+| the action queue         | the duplicate check matches every step of the turn, because a turn now spans steps              | [steps](steps.md#constraints)     |
+| the session cleanup      | it removes transcript keys where it sends a purge frame today, because no guest holds a file    | [records](records.md#constraints) |
+| the ended-task sweep     | it removes the task's transcript keys, so a later forget finds no copy on an ended task         | [records](records.md#constraints) |
+| a step error             | it gains `isFinal`, so a request the model API refuses fails a task at once                     | [steps](steps.md#constraints)     |
+| the harness record       | it gains `roles`, which the config's load and a task's start check for this harness             | [the guest](guest.md#constraints) |
+| the log                  | it exports the chunked key delete of its erasure runner, so one checkpoint covers a transcript  | [records](records.md#constraints) |
+| a tool's image room      | it never fills on a thread of this harness, because the host picks each request's images        | [records](records.md#constraints) |
 
 The harness adds no table, no column and no migration, and it changes nothing in the model gateway
 or in how nixie counts spend.
