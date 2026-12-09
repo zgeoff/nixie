@@ -1374,11 +1374,11 @@ test('it starts a task with one copy of a skill that the start names twice, thro
     },
   );
 
-  invariant(!result.isError, 'the start was planned');
+  invariant(result.isError !== true, 'the start was planned');
 
   const [taskID] = await readStartedTaskIDs(ctx.context, { end: 'open' });
 
-  invariant(taskID);
+  invariant(taskID !== undefined);
 
   const setup = await readTaskSetup(ctx.context, taskID);
 
