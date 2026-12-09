@@ -1,30 +1,27 @@
-# 0001: nixie owns its durable layer on its own event log
+# 0001: nixie owns durable task execution
 
 - Date: 2026-10-07
+- Updated: 2026-10-09
+- Decided by: Not recorded
 - Status: decided
 
 ## Decision
 
-nixie builds its own durable layer on its own event log, and adopts no durable execution engine.
-Each long task is an explicit state machine, stored as rows in nixie's database, and a process that
-holds a lease runs one step at a time. The designs of Absurd, OpenWorkflow and DBOS serve as
-reference, and nixie borrows their semantics without depending on them.
+nixie runs and recovers its own tasks. It uses the event log as the authoritative record of task
+progress, approvals, and action outcomes. nixie keeps a copy of current task state that it can
+rebuild from the log.
 
 ## Why
 
-- The policy decision point, the approval record and the task state share one database and change in
-  one transaction.
-- nixie's record stays the only log of record.
-- A parked task survives any deploy, because no code replays.
-- The layer is built from small primitives that nixie owns, and leaving it costs nothing.
+- nixie can recover a task and check its approvals and action outcomes in the same database.
+- If current task state drifts, nixie can recover it from the recorded events.
+- nixie can find tasks ready to run without reading their history.
 
 ## Rejected alternatives
 
-| Option  | Why not                                                                                                                                                                                                                                                                                                                                               |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Restate | It suspends a waiting task without holding a process, and its CI tests Bun. It adds a second system and a second log of record, and a handler that waits on an old deployment keeps that deployment running ([Restate versioning](https://docs.restate.dev/services/versioning.md)). Its server licence is BSL 1.1 until each release is 4 years old. |
-| DBOS    | It is an MIT library on Postgres with no extra server. It does not support Bun: its `engines` field requires `node >=20`. A waiting task keeps a process polling, and its versions need managing by hand after each deploy.                                                                                                                           |
-
-## Consequences
-
-- nixie owns leases, durable timers, retries, wake-ups and a run viewer, with crash tests for each.
+| Option                                        | Why not                                                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Restate                                       | nixie would have to reconcile its event log with the Restate server's journal.                       |
+| DBOS for TypeScript                           | nixie would have to keep workflow state in Postgres alongside its SQLite database (checked 2026-12). |
+| Store task state only in task rows            | nixie could not rebuild task state from the log.                                                     |
+| Rebuild task state from the log on every read | nixie would reread the task's history for every claim.                                               |

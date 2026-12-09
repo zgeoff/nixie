@@ -1,46 +1,32 @@
-# 0007: Forget is crypto-shredding
+# 0007: Forget a memory item by destroying its keys
 
 - Date: 2026-10-08
 - Updated: 2026-11-22
+- Decided by: Not recorded
 - Status: decided
 
 ## Decision
 
-Forgetting is crypto-shredding. nixie encrypts each memory item with its own family of keys, and
-forgetting the item deletes every key in the family. The
-[evidence purge](../architecture/core/memory.md#forgetting-an-item) deletes only the keys of an
-item's older versions and its quotes of a forgotten record, so the item's current text stays
-readable. A forget stays pending until local cleanup finishes and every registered backup drops its
-copies of the keys. It reports completion only when the item is unreadable across that scope. A
-model provider that already received the text in a turn sits outside that scope.
+nixie forgets a memory item by destroying its entire family of encryption keys. When nixie purges
+evidence from a forgotten source, it can keep the memory item's current text readable. nixie reports
+local erasure and erasure from its configured backups separately. Model providers control any copies
+they retain.
 
 ## Why
 
-- Crypto-shredding makes a forget reach backups.
-- A backup copied before a forget still holds the item's keys, so the forget is complete only once
-  nixie can delete every copy of them.
+- nixie can make forgotten content unreadable in older backups without discarding the rest of the
+  backed-up data.
+- A restore can recover forgotten text while a backup still holds its keys. nixie reports backup
+  erasure complete only after removing those keys from its configured backups.
+- With separate keys, nixie can erase older versions and evidence while keeping current text
+  readable.
 
 ## Rejected alternatives
 
-| Option                                                                                  | Why not                                                                       |
-| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| deleting the row to forget                                                              | Older backups keep the item until they rotate out.                            |
-| key backups on storage with immutable retention, or with versions nixie does not manage | nixie cannot delete a past copy of a key, so a forgotten item stays readable. |
-
-## Consequences
-
-- nixie manages a family of keys per memory item, and a replay shows a gap where a forgotten item
-  was.
-- The same crypto-shredding can cover other erasable fields in the event log, such as a contact's
-  details.
-- The storage that holds key backups must let nixie delete every past copy, so it cannot use object
-  lock, immutable retention or versioning that nixie does not manage
-  ([a forget and the key backups](../architecture/core/forgetting.md#forgetting-and-backups)).
-
-## Changes
-
-- 2026-10-10: a forget stays pending until every registered backup drops its copies of the key. The
-  first version reported an item unreadable everywhere once its key was deleted.
-- 2026-11-13: each memory item has a family of keys, and the evidence purge deletes part of the
-  family. The first version gave each item one key.
-- 2026-11-22: the storage for key backups must let nixie delete every past copy.
+| Option                                                   | Why not                                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Delete the memory row                                    | Older backups keep the item readable until they expire.                       |
+| Use one key per item                                     | Deleting that key would also erase the current text during an evidence purge. |
+| Report one completion state for local and backup erasure | The single state hides local completion while backup erasure is pending.      |
+| Report all erasure complete when local erasure finishes  | A restore can still recover the item from older backups.                      |
+| Keep immutable or unmanaged versions of key backups      | nixie cannot remove every recoverable copy of a deleted key.                  |

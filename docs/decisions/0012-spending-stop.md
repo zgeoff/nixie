@@ -1,30 +1,26 @@
-# 0012: A model gateway on the host is the hard spending stop
+# 0012: Model providers enforce spending limits where they can
 
 - Date: 2026-10-09
+- Updated: 2026-12-08
+- Decided by: Not recorded
 - Status: decided
 
 ## Decision
 
-Every model request passes through a model gateway on nixie's host that counts the cost and refuses
-requests once a deployment budget is spent, and fails closed. A spend limit set with the model
-provider, where one exists, backs it up.
+When a provider can enforce a [spending limit](./0059-the-rules-are-the-consent.md), nixie relies on
+that limit. Otherwise, nixie enforces the limit through its model gateway on the host. The gateway
+refuses requests when it cannot account for spending.
 
 ## Why
 
-- The SDK's own budget cap runs inside the imp, next to code that reads untrusted content, and the
-  runner's checks between steps let a looping turn overshoot.
-- A model gateway on the host enforces budgets mid-turn, and the provider's limit catches a fault in
-  the gateway.
+- A provider can enforce its limit even on charges the gateway never sees.
+- Keep the gateway on the host because the assistant reads untrusted content inside the sandbox.
 
 ## Rejected alternatives
 
-| Option                     | Why not                                                            |
-| -------------------------- | ------------------------------------------------------------------ |
-| the SDK's own budget cap   | It runs inside the imp, next to code that reads untrusted content. |
-| the runner's checks alone  | They overshoot by a turn.                                          |
-| the provider's limit alone | It sits off your host and depends on the provider.                 |
-
-## Consequences
-
-- The gateway needs imp's broker to forward model requests through it, which a spike on an imp host
-  checks before the first build relies on it.
+| Option                                                                             | Why not                                                                       |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Require a gateway limit for all model spending and use provider limits as a backup | A second limit can drift from the one the provider enforces.                  |
+| Rely only on provider limits                                                       | Spending goes uncapped where a provider cannot enforce a limit.               |
+| Rely on the model SDK's budget cap                                                 | The SDK runs in the same sandbox where the assistant reads untrusted content. |
+| Check spending only between steps                                                  | A single turn can keep making model requests after reaching the limit.        |

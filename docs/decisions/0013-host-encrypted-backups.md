@@ -1,29 +1,27 @@
-# 0013: Backups leave the host only as host-encrypted ciphertext, shipped by a separate job
+# 0013: Encrypt offsite backups on the host
 
 - Date: 2026-10-10
+- Updated: 2026-10-29
+- Decided by: the owner
 - Status: decided
 
 ## Decision
 
-Offsite copies sit on provider storage only as ciphertext that the host encrypted. Readable personal
-data stays on the host.
-
-nixie's backup tools run in their own container, the backup job, which mounts only the backup
-staging folder of nixie's data volume. The backup credentials live only in the job's secret, and the
-deployment key lives only in nixie's.
+The built-in backup job encrypts offsite backups on the host before upload. The job runs separately
+from nixie and holds the publishing credentials. nixie keeps the deployment key in its own process.
 
 ## Why
 
-- Litestream, which replicates the database offsite, has no client-side encryption, and nixie's item
-  encryption leaves database pages readable, so the offsite replica needs encryption on the host
-  ([replica encryption spike](../../research/replica-encryption/)).
-- A backup credential never enters nixie's process, so a fault in nixie cannot reach the backups.
-- The job never holds the deployment key, so it can read none of the backups it ships.
+- Encrypting individual records leaves parts of the database readable. Encrypting the whole backup
+  keeps those parts private from the storage provider.
+- Keeping the publishing credentials out of nixie prevents direct changes to offsite copies from
+  nixie's process.
+- Someone who can retrieve a backup still needs the deployment key to read its encrypted records.
 
 ## Rejected alternatives
 
-| Option                                               | Why not                                                                                                                                             |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| server-side encryption by the provider               | It would hand the provider readable pages.                                                                                                          |
-| every tool in the nixie image, with one secrets file | One container, with the backup credentials in nixie's process and the backup tools in the trusted core's image.                                     |
-| the backup tools in a sidecar in nixie's pod         | The sidecar runs for as long as nixie does, and a backup credential then sits in nixie's pod, where a scheduled job holds it only for each job run. |
+| Option                                          | Why not                                                 |
+| ----------------------------------------------- | ------------------------------------------------------- |
+| Encrypt backups at the storage provider         | The provider receives readable database pages.          |
+| Publish backups from nixie using shared secrets | nixie would hold the publishing credentials.            |
+| Publish backups from a sidecar in nixie's pod   | The credentials would stay for the life of nixie's pod. |

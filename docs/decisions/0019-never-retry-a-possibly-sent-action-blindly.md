@@ -1,37 +1,28 @@
-# 0019: nixie never retries a possibly-sent action blindly
+# 0019: nixie limits retries when an action has no recorded result
 
 - Date: 2026-11-22
+- Updated: 2026-12-08
+- Decided by: Unrecorded
 - Status: decided
 
 ## Decision
 
-An action is a call whose effects reach outside nixie, such as an email, a write or a payment, and
-its provider is the outside service that carries it out. When an attempt to send an action ends with
-no recorded result, as after a crash, the provider may have acted. nixie then gives the action the
-status `unknown`, and never sends it again unless one of these holds:
+When nixie has no recorded result for an attempt, it retries automatically only if the outside
+service will ignore a duplicate or a check with the service shows the action did not happen. If
+nixie cannot resolve the outcome of an action outside the wallet, you can decide whether to retry.
 
-- the retry carries the first attempt's idempotency key, which the provider uses to ignore a
-  duplicate;
-- a check with the provider finds that the action did not happen;
-- the user, asked about the action, chooses to retry it. The user can instead say it happened, or
-  drop it.
-
-[Actions](../architecture/core/actions.md#outcomes) covers each status an action can reach.
+The wallet refuses to retry a payment that may have gone through. After a restart, nixie records
+such a payment as unconfirmed without asking you to settle it.
 
 ## Why
 
-- nixie cannot take back a second email or a second payment.
-- After a crash between an attempt and its result, nixie has no record of whether the provider
-  acted.
+- An outside service can act before nixie records the result.
+- nixie cannot undo some duplicate actions, such as sending a second email.
 
 ## Rejected alternatives
 
-| Option                                  | Why not                                                              |
-| --------------------------------------- | -------------------------------------------------------------------- |
-| send every attempt with no result again | A crash after the provider acted sends the action a second time.     |
-| drop every attempt with no result       | nixie loses an action the provider never received, and tells no one. |
-
-## Consequences
-
-- After a crash, nixie asks the user about an action whose provider takes no idempotency key and
-  offers no check.
+| Option                                               | Why not                                                                    |
+| ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| Retry every attempt with no recorded result          | The service could carry out the same action twice.                         |
+| Drop every attempt with no recorded result           | nixie could silently lose work the service never received.                 |
+| Ask you to settle every outcome nixie cannot confirm | nixie can report an unconfirmed payment without keeping the purchase open. |

@@ -1,31 +1,22 @@
 # 0023: A memory topic has no ID
 
 - Date: 2026-11-22
+- Decided by: Not recorded
 - Status: decided
 
 ## Decision
 
-Each memory item has labels, and one of them is a topic, a short name that groups it with other
-items. nixie stores the labels only encrypted, under a key that belongs to that item alone, and
-never stores a topic ID or a hash of a topic in any record or table.
-[Labels and the revision](../architecture/core/memory.md#versions-and-revisions) covers the labels.
+Nixie groups memory items by the topic names in their labels. It stores the names encrypted and
+keeps topic IDs and topic lookup hashes out of stored memory.
 
 ## Why
 
-- A topic ID would let nixie group items without decrypting them. nixie gives that up, because it
-  forgets an item by deleting its key, which leaves its text and labels unreadable on disk. A topic
-  ID or hash stored beside the item would stay readable after the key is gone, and would tell anyone
-  with the disk which topic the forgotten item had.
+- A forgotten item's topic must become as unreadable as its text when nixie
+  [destroys the item's keys](0007-crypto-shredding.md).
 
 ## Rejected alternatives
 
-| Option                                    | Why not                                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
-| a topics table that items point at by ID  | The forgotten item's row keeps its topic ID after nixie deletes the key.                   |
-| a hash of the topic text beside each item | The hash stays after nixie deletes the key, and anyone can hash likely topics to match it. |
-
-## Consequences
-
-- To group items by topic, nixie decrypts every item's labels. The memory store keeps the current
-  labels of every item in the server's RAM for this, and drops an item's entry when a forget deletes
-  its key.
+| Option                                                | Why not                                                                                |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Store topics in a table and give each item a topic ID | The ID still links a forgotten item to its topic after nixie destroys the item's keys. |
+| Store a hash of the topic name beside each item       | Someone with the stored hash can compare it with hashes of likely topic names.         |
