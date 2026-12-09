@@ -41,7 +41,7 @@ const end = pickTurnEnd(state, records); // called before a step commits
 // → null while the turn goes on, or what model.turn_ended holds for the end:
 //   { outcome: 'finished' } for a message that calls no tool,
 //   { outcome: 'finished', isSilent: true } for a result whose input record holds endsTurn,
-//   { outcome: 'limit' } at the request limit, { outcome: 'interrupted' } for a stop of the task
+//   { outcome: 'limit' } at the request limit, { outcome: 'interrupted' } for an interrupt of the step
 ```
 
 ```ts
@@ -129,9 +129,9 @@ Where a step meets the records and results that exist:
   waits. A message that arrives during a turn's last round therefore starts the next turn.
 - `pickStepState` reads no further back than the last step commit, so it never ends a turn. A step
   learns whether its commit ends the turn from `pickTurnEnd` alone.
-- When `pickTurnEnd` gives an end, a stop of the task included, the step's result holds one
-  `model.turn_ended` record. No step writes that record in a transaction of its own. The record is
-  filled as `buildStepResult` fills it today, with these values from the turn's records:
+- When `pickTurnEnd` gives an end, the step's result holds one `model.turn_ended` record. No step
+  writes that record in a transaction of its own. The record is filled as `buildStepResult` fills it
+  today, with these values from the turn's records:
 
   | Field                                    | What it holds on this harness                                              |
   | ---------------------------------------- | -------------------------------------------------------------------------- |
@@ -299,17 +299,21 @@ Messages that arrive while a step works:
 
 - An inbox record that arrives during a step waits for the step's commit. The next step stores it as
   input before its request, so the model reads it between 2 rounds.
-- A record that today cuts a model call aborts `StepInput.interrupt`, under the rule in
-  `isStepTurnCut`, and the host then sends the `abort` frame. The host waits up to 5 seconds for the
-  frame that ends the request, then stores `model.request_ended` with the outcome `aborted`, with
-  the usage that frame holds or an estimate. An `answer` frame that arrives after the abort ends the
-  request the same way, and its message is dropped.
-- When no frame ends the request within the 5 seconds, the host stops the guest and starts a new one
-  for the next request, so no request of the old guest is still in flight.
-- After the abort, the step stores the record as input, applies the request limits, and sends a new
-  request in the same step.
-- A stop of the task aborts `StepInput.signal`. The step aborts the request the same way, and
-  returns a result whose `model.turn_ended` holds the outcome `interrupted`.
+- An interrupt of the step aborts `StepInput.interrupt`, and the step keeps its lease. The host then
+  sends the `abort` frame. The host waits up to 5 seconds for the frame that ends the request, then
+  stores `model.request_ended` with the outcome `aborted`, with the usage that frame holds or an
+  estimate. An `answer` frame that arrives after the abort ends the request the same way, and its
+  message is dropped.
+- When no frame ends the request within the 5 seconds, the host stops the guest, so no request of
+  the old guest is still in flight.
+- After the abort the step sends no request, and its result holds a `model.turn_ended` with the
+  outcome `interrupted`. An interrupt during a tool round lets the round finish first. A turn whose
+  stored message already ends it stays `finished`. On a task thread the step's result keeps the task
+  ready with `isInterrupted` on the turn's record, as `buildCutResult` does today, so the next step
+  sends a new request. On the conversation the task waits.
+- A stop of the task aborts `StepInput.signal` and frees the step's lease in the transaction that
+  writes `task.stopped`. The step sends the `abort` frame, stops its guest and stores nothing more.
+  The step that runs after a restart recovers the turn under the rules after a kill.
 
 Compaction and overflow:
 
@@ -352,15 +356,19 @@ Compaction and overflow:
 - **The first interruption of a step is free, and each later one is a step error.** A deploy that
   lands mid-turn then delays nothing, and the step-error limit stops a step that kills its process.
   A count of its own for interrupted requests was the other option.
+- **A stop is a kill of the step.** A stop frees the step's lease in the transaction that writes
+  `task.stopped`, so a step that ignores its abort still stores nothing, and the rules after a kill
+  already settle what it left. Writing the request's end and the turn's end in the stop's
+  transaction was one other option, and it puts model records in the tasks module. A stop that keeps
+  the lease until the step commits was the other, and it lets a stopped step write.
 - **Only the conversation stops at 3 unanswered requests.** Every other task already stops at the
   step-error limit, and in the spike the 2 rules met at a task's third request.
 - **No spend count changes.** A turn's `model.turn_ended` holds its sum, and a step error holds what
   the turn spent so far, in the 2 records the dollars meter already reads. A mark on each request
   was the other option, and it changed 2 readers.
-- **Assumes a step error can carry `task.failed_turn_spent` in its records, and that a stop's commit
-  takes the records of the step's result.** Before building either rule, the builder reads where
-  that record is written today and how `runTaskStep` commits after a stop. When a stop's commit
-  drops the result's records, the builder stops and reports it.
+- **Assumes a step error can carry `task.failed_turn_spent` in its records.** `StepFailedError`
+  holds records, and the step failure plan writes them with the `task.step_errored`. Before building
+  the rule, the builder reads that path, and stops and reports when a step error drops its records.
 - **The action queue's duplicate check has to match every step of the turn.**
   [The spike](../../../../research/loop-harness-steps/results.md) kept a queued call to one action
   with that check, and queued a second 2 steps later with the check of one step that

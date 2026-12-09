@@ -14,11 +14,13 @@ import { pickTurnEnd } from './pick-turn-end';
 import type { LoopStep, StepState } from './types';
 
 // The step's result: `continue` while the turn goes on, and `wait` with one model.turn_ended when
-// it ends. It acknowledges the step's inbox records that the turn's input records name.
+// it ends. An interrupt of a task keeps the task ready, with the mark on its turn's record, so the
+// next step sends a new request. It acknowledges the inbox records that the turn's input names.
 export function buildLoopResult(loop: LoopStep, state: StepState, facts: TurnFacts): StepResult {
   const run = loop.step.run;
   const turn = collectTurnRecords(loop.records);
   const end = pickTurnEnd(state, turn, facts);
+  const isCut = end?.outcome === 'interrupted' && run.frame.kind === 'task';
 
   const turnEnded =
     end === null
@@ -27,10 +29,13 @@ export function buildLoopResult(loop: LoopStep, state: StepState, facts: TurnFac
           buildModelEventRecord(
             { definitions: run.context.definitions, model: run.model },
             modelTurnEndedCodec,
-            collectTurnEnded(turn, end, {
-              prices: run.profile.profile.prices,
-              contextWindow: pickContextWindow(run.profile.profile),
-            }),
+            {
+              ...collectTurnEnded(turn, end, {
+                prices: run.profile.profile.prices,
+                contextWindow: pickContextWindow(run.profile.profile),
+              }),
+              ...(isCut ? { isInterrupted: true as const } : {}),
+            },
           ),
         ];
 
@@ -39,7 +44,7 @@ export function buildLoopResult(loop: LoopStep, state: StepState, facts: TurnFac
   const named = collectNamedInbox(turn);
 
   return {
-    next: end === null ? 'continue' : 'wait',
+    next: end === null || isCut ? 'continue' : 'wait',
     records: turnEnded,
     acknowledged: loop.step.input.inbox
       .map((record) => record.sequence)
