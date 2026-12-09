@@ -45,10 +45,10 @@ allow rings during quiet hours in voice settings. The user can start a call with
 during quiet hours or do not disturb.
 
 Commit the call before sending its push, so the link opens a call that exists. Before sending,
-recheck do not disturb, whether the call is still ringing and how much time remains. Base the push
-lifetime on the time left and skip retries because the user cannot answer a late notification. Send
-fixed text in the push. On the first connection, nixie tries to speak the reason for the ring if
-nixie can still read it.
+recheck whether do not disturb is on, whether the call is still ringing and how much time remains.
+Set the push lifetime based on the time left and skip retries because the user cannot answer a late
+notification. Send fixed text in the push. When the call first connects, nixie tries to speak the
+reason it rang if nixie can still read that reason.
 
 The first device session to answer before expiry carries the call. A retry from that session while
 connecting preserves its claim. If the sender withholds the push or no push service accepts it, mark
@@ -76,18 +76,18 @@ reconnect window.
 
 The call state and minute count come from the [event log](../core/event-log.md). The speech session,
 its pending hand-off state and the time allowed for reconnection stay in the server process. The
-carrying device can send a fresh offer if the provider closes the session or warns that it is about
-to expire, or if the server restarts and loses the session. Reconnecting keeps the call thread and
-the original billing clock. Keep pending answers tied to the speech session where the user made the
-request, so a turn that finishes after reconnection cannot speak into the new session. The sweep
+carrying device can send a fresh offer if the provider closes the session or warns that the session
+is about to expire, or if a server restart clears the session. Keep the call thread and original
+billing clock when reconnecting. Keep pending answers tied to the speech session where the user made
+the request, so a turn that finishes after reconnection cannot speak into the new session. The sweep
 drops a call that stays connecting past its limit or waits too long with no speech session.
 
 ## Call turns
 
 The call task can open with the conversation's summary and recent turns. Use the task's creation
-sequence to limit the recent turns it reads. The assistant can send the task a briefing from the
-conversation. Instruct the speech layer to handle greetings and thanks and pass factual questions
-and requests to the assistant, which can use its memory and tools.
+sequence to limit which recent turns the task reads. The assistant can send the task a briefing from
+the conversation. Instruct the speech layer to handle greetings and thanks and pass factual
+questions and requests to the assistant, which can use its memory and tools.
 
 Use the hand-off's speech timestamp to group the user's transcript fragments into requests. Leave
 fragments that start after that timestamp for the next request. Dictated messages and small talk do
@@ -96,17 +96,17 @@ erasable fields and quote requests and small talk when rendering them for the as
 [Forgetting](../core/forgetting.md) for how nixie erases those fields.
 
 If you send a completed turn's whole reply to several hand-offs, send it to each in order, starting
-with the oldest. Try the fixed holding line when a request waits too long for an answer. When
-answering for a failed or limited turn, use the line that the assistant could not finish. Use the
-approval line when answering for a turn that finishes within its limits with a new proposal awaiting
-approval. If the user agrees aloud, keep the proposal pending for [approval](../policy/approvals.md)
-in the client. Instruct the assistant to speak briefly and use device tools for longer material.
-During a live call, mark the carrying session if it appears in the device list. The call runner
-skips routine compaction so a spoken answer need not wait on a summary.
+with the oldest. Try the fixed holding line when a request waits too long for an answer. If a turn
+fails or hits a limit, use the line for a turn the assistant could not finish. If a turn finishes
+within its limits and leaves a new proposal pending, use the approval line. If the user agrees
+aloud, keep the proposal pending for [approval](../policy/approvals.md) in the client. Instruct the
+assistant to speak briefly and use device tools for longer material. During a live call, mark the
+carrying session if it appears in the device list. The call runner skips routine compaction so a
+spoken answer need not wait on a summary.
 
 When the speech layer reports a cut for an unanswered hand-off, cancel the holding line and
 interrupt the turn. When the interrupted turn returns a result, close the acknowledged hand-offs
-that were in its inbox when it started. Leave any hand-offs the turn took after it started unread so
+that were in the inbox when the turn started. Leave hand-offs picked up during the turn unread so
 the next turn can answer them. Cancel the planned hang-up when releasing the hand-offs from the
 interrupted turn. If the user speaks over a reply, the adapter uses transcript timing to estimate
 how much of the reply the user heard. Link that estimate to the reply.

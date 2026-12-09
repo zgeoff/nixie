@@ -27,30 +27,28 @@ flowchart LR
     Packages --> Publish[npm publish]
 ```
 
-CI publishes images, the gateway binary and npm tarballs built in the same run. The publisher
-refuses to tag an image if the version tag points to a different digest. It tags the sandbox images
-before the server so a tool watching the server tag can find the matching guests. The server
+CI publishes images, the gateway binary and npm tarballs that it builds in one CI run. The publisher
+refuses to tag an image if the version tag points to a different digest. Tag the sandbox images
+before the server image so a tool watching the server tag can find the matching guests. The server
 includes a manifest with the guests' image digests. The release build rejects a server bundle that
 contains a known test-build identifier.
 
-On the tagged commit, CI attaches the deployment config schema, definitions manifest and rules
-schemas, and Linux x64 model gateway binary to the GitHub release. It verifies the downloaded binary
-against the build job's checksum. It uploads the release manifest after tagging the images and
-attaching the schemas. In the release manifest, the publisher records the version tag and digest of
-the server, web, backup and sandbox images from the tested commit. The release manifest includes the
-migration and config summaries.
+For the tagged commit, attach the deployment config schema, definitions manifest and rules schemas,
+and Linux x64 model gateway binary to the GitHub release. Verify the downloaded binary against the
+build job's checksum. After tagging the images and attaching the schemas, upload the release
+manifest. Record the migration and config summaries and the version tag and digest of each server,
+web, backup and sandbox image from the tested commit in the manifest.
 
 CI publishes the API contract and Pulumi Kubernetes component to npm when the version tag points to
-the packed commit. The component defaults to the backup image that CI pins when it packs the
-component.
+the packed commit. Pin the component's default backup image when packing the component in CI.
 
 ## Database upgrades and rollback
 
 The writer takes a local copy of the main database before upgrading an existing schema. It commits
 the schema version and reader gate with the migration, so a failed migration leaves the database at
 its last committed version. A build skips migrations if it writes the stored schema version or an
-earlier one. A build below the reader gate refuses to start and uses local copy filenames to suggest
-the highest version at or below its own. If the build finds no such copy, it directs the user to
+earlier one. If the build is below the reader gate, refuse to start. Use local copy filenames to
+suggest the highest version at or below the build's version. If no copy fits, tell the user to
 restore a backup.
 
 Keep released migrations in order and intact. The release check uses the previous release tag when
@@ -58,9 +56,9 @@ comparing migration names and schema. If the previous release meets the build's 
 minimum, the check applies an allowlist to new migration statements. A required column without a
 default or a unique index over an existing column can break an older writer even if its reads work.
 Raise `oldestReader` in the build schema when a change breaks how an older build reads or writes the
-data. The pull request check requires a breaking-change marker if the diff removes a line from the
-migration checksums or from the API contract after the check strips its documentation. The database
-checks the stored gate when no migrations are pending.
+data. Add the breaking-change marker that the pull request check requires when the diff drops a
+migration checksum line or removes a line from the API contract after the check strips its
+documentation. Check the stored reader gate when no migrations are pending.
 
 The end-to-end rollback check starts a build of the previous release tag on data written by the
 current build. To pass the check by starting the server, the build must also open the database and
@@ -68,19 +66,19 @@ report it ready. The check accepts a schema refusal that reports the current bui
 version and a lower write version. When the previous release can read the schema, the rollback tests
 check startup with seeded memory versions and budget entries.
 
-While paused, nixie keeps out releases that cannot honor the pause. A spending pause requires a
-build that supports the spending stop tables. Keep the raised gate in force through migrations while
-nixie is paused. When nixie resumes, restore the minimum reader version that the migrations set.
-After migrations, the log writer adjusts the gate to match the stored pause. If a log reset cleared
-the pause, the writer can reopen the gate on startup.
+While nixie is paused, refuse to start releases that cannot honor the pause. During a spending
+pause, allow only builds that support the spending stop tables. Keep the raised gate in force
+through migrations while nixie is paused. When nixie resumes, restore the minimum reader version
+that the migrations set. After migrations, the log writer adjusts the gate to match the stored
+pause. If a log reset cleared the pause, the writer can reopen the gate on startup.
 
 ## Configuration and shared formats
 
 The server can warn about unknown deployment config keys and start after dropping them from the
 parsed config. The server refuses to start if the YAML is invalid or a known key has an invalid
 value. For editor validation, use the strict published config schema. Put `!` in the pull request
-title when the comparison with the base config schema finds a break, such as a newly required key or
-a value the schema no longer accepts. When you roll back, use a sandbox manifest with image keys the
+title if the config schema breaks compatibility with the base, such as by requiring a new key or
+rejecting a previously valid value. When you roll back, use a sandbox manifest with image keys the
 older release recognizes and image references pinned by digest.
 
 When the log decodes an object payload, it can discard extra fields. Keep the fields and types that

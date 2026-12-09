@@ -30,11 +30,11 @@ happens when you turn off a feature in [feature switches](./platform/feature-swi
 ## Packages
 
 In product packages, import another workspace package by a name in its `exports` map. Bun loads the
-exported TypeScript source directly. Import `@heynixie/tools/registry` to reach the registry and its
-dependencies. If the package covers one area, you can keep `.`. The type checker refuses subpaths
-excluded by the package's `exports` map, and Turbo refuses string-literal relative `import`s that
-leave a checked workspace package. For selected packages with several areas, tests check the
-subpaths and their entry files.
+exported TypeScript source directly. Import the registry and its dependencies through
+`@heynixie/tools/registry`. If the package covers one area, you can keep `.`. The type checker
+refuses subpaths excluded by the package's `exports` map, and Turbo refuses string-literal relative
+`import`s that leave a checked workspace package. Tests check the subpaths and entry files of
+selected packages with several areas.
 
 Name product packages `@heynixie/<folder>`. Use `workspace:*` for internal dependencies and
 `catalog:` for external dependencies. Pin external versions in the workspace catalog. In the Pulumi
@@ -71,10 +71,10 @@ reaches modules in tests that seed real data.
 
 Keep feature and provider names out of core module and API contract code covered by the name-leak
 check. List exceptions to the name-leak check in the server. The server's name-leak tests reject
-feature modules in a core module's dependencies or dev dependencies. Turbo lets a module tagged
-`leaking` depend on feature modules subject to a deny list. The tests reject that tag when the
-module depends on neither a feature nor another leaking module. Turbo keeps the memory package from
-depending on the notebook package.
+feature modules in a core module's dependencies or dev dependencies. Turbo permits feature
+dependencies for modules tagged `leaking`, subject to a deny list. Use the tag only if the module
+depends on a feature module or another module with the tag. The tests reject the tag otherwise.
+Turbo keeps the memory package from depending on the notebook package.
 
 ## Import zones
 
@@ -104,17 +104,17 @@ separate lint check.
 The server loads deployment inputs and starts the log writer before it builds the startup graph. A
 part is a named unit of startup that returns a value other parts can use. The server skips startup
 parts for features that are off and the image requirements those parts declare. Declare a required
-dependency on another feature in `requires`. The planner rejects a planned part's `requires` entry
-for an off feature and a core part's `needs` entry for a feature part.
+dependency on another feature in `requires`. For parts that will start, the planner rejects a
+`requires` entry for a disabled feature and a core part's `needs` entry for a feature part.
 
 Use `needs` for a value that must exist during startup and `uses` for a dependency that need not
 start first. For planned parts, the graph rejects undeclared dependency names and cycles in `needs`.
 Declare each part you read. The part reader rejects undeclared reads and synchronous required reads
-before the requested parts finish starting. Use an optional read when a part can be absent or still
-waiting to start. When starting a part, never wait for a later part because the server starts parts
-one at a time and the wait blocks both. Give the sandbox adapter a callback to read the tool
-endpoint on demand so the endpoint can depend on services backed by the adapter without a startup
-cycle.
+before the requested parts finish starting. Use an optional read when the requested part can be
+absent or still waiting to start. During startup, wait only for earlier parts because the server
+starts parts one at a time and waiting for a later part blocks both. Give the sandbox adapter a
+callback to read the tool endpoint on demand so the endpoint can depend on services backed by the
+adapter without a startup cycle.
 
 Use the graph's completion signal when a caller needs startup to finish. The server can bind HTTP
 while parts are still starting. If a part throws or rejects during startup, the graph rejects

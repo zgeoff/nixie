@@ -51,13 +51,13 @@ advertised JSON Schema from the Zod schema.
 
 ## Deferred tools
 
-The endpoint marks listed tools outside nixie's preloaded set for deferral, including tools from
-connected MCP servers. For Agent SDK profiles without request rewriting, the conversation can list
-groups with deferred tools in scope. The endpoint can use group text or an MCP server description as
-a search hint for deferred tools. Claude Code's `ToolSearch` loads selected schemas in the guest for
-later model requests. For profiles outside Claude that use the request rewriter, the guest strips
-Claude's placeholder and deferral field from the model requests it forwards. The host applies the
-same call checks whether or not the assistant found the tool through search.
+Mark listed tools for deferral at the endpoint if they are outside nixie's preloaded set, including
+tools from connected MCP servers. For Agent SDK profiles without request rewriting, the conversation
+can list groups with deferred tools in scope. For deferred tools, the endpoint can use group text or
+an MCP server description as a search hint. Claude Code's `ToolSearch` loads selected schemas in the
+guest for later model requests. For profiles outside Claude that use the request rewriter, the guest
+strips Claude's placeholder and deferral field from the model requests it forwards. Apply the same
+call checks on the host regardless of how the assistant found the tool.
 
 ## The call's scope and result
 
@@ -68,7 +68,7 @@ endpoint open. On each list or call request, the endpoint resolves the tool list
 registry and connection scope. A server wildcard can match tools that the server exposes after work
 starts. A tool can become unavailable after the guest lists it.
 
-Skip validation against the tool's schema for calls outside that list so errors cannot reveal the
+For calls outside that list, skip validation against the tool's schema so errors cannot reveal the
 schema. For a listed tool, the host can end the call before checking policy if the input is invalid
 or the tool refuses the call.
 

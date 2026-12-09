@@ -4,7 +4,7 @@ The user sets standing limits on what the assistant can do. Nixie matches calls 
 including restrictions on effects such as sending a message. A matching deny takes priority over an
 ask for approval, and an ask takes priority over an allow. Nixie applies proposed rules with the
 user's approval and accepts rule edits directly from the user's repo. The user can end a mandate to
-retire its in-force rule changes together before its rules expire.
+retire all of its rule changes that are still in force before the mandate's rules expire.
 
 Before changing policy rule code, trace the affected call or rule update and check that the path
 preserves these constraints.
@@ -49,8 +49,8 @@ newer version. Refuse empty destination lists and changes that widen authority, 
 ask rule.
 
 Compare the authority of both versions before calling a change a narrowing. When the outcome stays
-the same, count a proven restriction on which calls match toward less authority under an allow rule
-and more authority under an ask or deny rule. Treat a change to the CEL expression of an existing
+the same, count a proven restriction on which calls match as reducing authority under an allow rule
+and increasing it under an ask or deny rule. Treat a change to the CEL expression of an existing
 rule as a widening because nixie cannot prove that one expression implies another. Check whether an
 exact tool name grants extra authority.
 
@@ -68,20 +68,21 @@ change was based on. Nixie keeps the change in force so a repo edit cannot silen
 
 If the user keeps nixie's version, nixie uses the current repo version as the new base for its
 change. If the user keeps the repo's version, nixie retires its change and applies the repo version
-or removal without a widening check. Nixie checks the versions the device saw and commits the choice
-with the resulting policy snapshot so a stale choice or a failed seed cannot settle the conflict.
+or removal without a widening check. Check the versions the device saw so a stale choice cannot
+settle the conflict. Commit the choice with the resulting policy snapshot so a failed seed cannot
+settle the conflict.
 
 ## Proposed rules
 
-When nixie accepts the user's **Always allow** choice on an action proposal, it creates a rule and
-approves the action. Nixie can separately suggest a standing allow rule after enough recent one-time
+Create a rule and approve the action when nixie accepts the user's **Always allow** choice on an
+action proposal. Nixie can separately suggest a standing allow rule after enough recent one-time
 approvals of calls recorded with the ask reason `no_rule`. Nixie groups those calls by tool name and
 variant, call context, and destination set, so approvals for one set of recipients do not count for
 another. Within each group, nixie skips a new suggestion if the user declined a call in the window,
-a suggestion is still open, or the waiting period after a declined or lapsed suggestion is still in
-effect. If the user later declines a call in the group, nixie withdraws the group's open suggestion.
-Nixie skips forgotten examples and uses shared scalar arguments as checks, leaving out lists and
-declared free text.
+a suggestion is still open, or the wait after a declined or lapsed suggestion has yet to end. If the
+user later declines a call in the group, nixie withdraws the group's open suggestion. Nixie skips
+forgotten examples and uses shared scalar arguments as checks, leaving out lists and declared free
+text.
 
 Keep references to the approved examples with a suggestion. When a user edits a pending or deferred
 proposal, nixie checks the proposal's hash and replaces it in the same transaction. Nixie keeps the

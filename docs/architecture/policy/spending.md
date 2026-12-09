@@ -18,8 +18,8 @@ binds the user's approval to a call.
 
 ## Deployment caps
 
-With the spending stop enabled, the gateway can refuse model requests inside a turn. With the stop
-enabled, the server rejects local model credentials and profile URL paths because they can bypass
+When the spending stop is enabled, the gateway can refuse model requests inside a turn. In that
+mode, reject local model credentials and profile URL paths on the server because they can bypass
 gateway accounting or obscure the sandbox name. Use the server's configured time zone for the
 gateway. Start each period on its first local day. The gateway checks recorded spend at admission,
 so requests already in flight can take the count past the limit. The server holds tasks that try to
@@ -52,20 +52,20 @@ meter sets the sandbox's limit from its count and the remaining dollars. Hold th
 runner cannot read the count or confirm the limit. If a step throws after the sandbox refuses a
 request at its dollar limit, the runner can end the step as a spending stop. Use only refusals
 recorded at or after the step began. With the records meter, the runner prices reported calls and
-interrupts the turn when the allowance runs out. When the user raises the allowance, subtract what
-the task has spent on that work from the new total. Restore the full allowance when the user
-restarts the task run.
+interrupts the turn when the allowance runs out. If the user raises the allowance, subtract the
+amount spent on that work from the new total. Restore the full allowance when the user restarts the
+task run.
 
 ## Charging a turn
 
 Keep the task run's dollar accounting independent of the turn's result. Once the runner starts the
 conversation step, read the meter when the step returns or throws, including after an interrupt or a
-limit exit. Write a successful gateway reading regardless of whether the step still holds its lease.
-For a task run pinned to the records meter, save the priced tally plus compaction spend reported in
-the step result. The gateway meter can pick up calls absent from the guest's reports. If an
-end-of-step read goes unanswered, the last count stands. A gateway-metered task run waits for final
-reads of the sandboxes it metered before it can end. If the gateway reports that a sandbox is gone,
-keep its last count.
+limit exit. If the gateway read succeeds, write the reading even if the step lost its lease. For a
+task run pinned to the records meter, save the priced tally plus compaction spend reported in the
+step result. The gateway meter can pick up calls absent from the guest's reports. If an end-of-step
+read goes unanswered, keep the last count. For a gateway-metered task run, wait for final reads of
+its metered sandboxes before ending the run. If the gateway reports that a sandbox is gone, keep its
+last count.
 
 For each sandbox, subtract its count at the start of the task run from its highest count. Use zero
 if there is no starting count. Add worker spend separately. Replace the total on a meter read so a
@@ -88,8 +88,8 @@ requests.
 The budget ledger counts millionths of a US dollar by budget ID, period kind and local period start.
 Record which budget row each new charge changed so a credit restores room to that period even after
 a reset or budget change. For charges that require room, check and charge the whole amount across
-the caller's budgets in one write transaction. For a charge that requires room, refuse the full
-amount if any budget is undefined or lacks room. A charge can fill a budget exactly.
+the caller's budgets in one write transaction, refusing the full charge if any budget is undefined
+or lacks room. A charge can fill a budget exactly.
 
 The user's paid tool budget definitions take effect when nixie loads them, including raises and
 period changes. Use the user's definition when it has the same ID as a built-in budget. Charge paid
@@ -99,8 +99,9 @@ Charge before making a direct paid tool call, and credit the charge when recordi
 refusal without reported billing. Keep the charge when a throw leaves billing uncertain. For an
 approved paid tool call, recheck room before making the call and record billable spend with the
 result. Allow the charge to overdraw a budget that filled during the call because the provider may
-already have billed. Live phone calls with a price charge their budgets per started minute and stop
-when the next minute cannot fit. See [phone calls](../channels/calls.md).
+have already billed. For live phone calls with a price, charge the budgets for each minute started
+and end the call if the budgets cannot cover the next minute. See
+[phone calls](../channels/calls.md).
 
 ## Lifts
 
@@ -114,9 +115,9 @@ The wallet requires the vault for card secrets and the computer for checkout. Re
 from purchase records. When the user forgets a purchase, erase the item text and keep the amounts.
 
 The wallet prepares a payment from the live browser tab and binds the page address, origin, observed
-total and card version to the call. It refuses an unusable amount or an unresolved card or tab.
-Apply a conversion margin when converting a purchase to US dollars. Require a fresh passkey tap to
-approve a purchase with a locked card.
+total and card version to the call. Refuse the payment if the amount is unusable or the wallet
+cannot resolve the card or tab. Apply a conversion margin when converting a purchase to US dollars.
+Require a fresh passkey tap to approve a purchase with a locked card.
 
 The broker passes card values from the vault to the browser without exposing them to the assistant.
 Before filling, the browser refuses a changed page, unsuitable card fields or a form action outside
@@ -126,10 +127,10 @@ and loses the prepared checkout.
 
 Record that submission may happen before sending the fill to the browser. The wallet refuses to
 retry an unknown attempt with a submission record because the merchant may have charged the card
-before a crash or despite an unclear result. For an unknown attempt with a submission record, write
-the missing purchase when the user says it went through or drops the attempt. Skip the purchase
-record if the user says the payment did not go through. See [actions](../core/actions.md) for how
-the queue settles an unknown outcome.
+before a crash or despite an unclear result. If the outcome is unknown and submission was recorded,
+write any missing purchase record when the user confirms that payment went through or drops the
+attempt. Skip the purchase record if the user confirms that the payment did not go through. See
+[actions](../core/actions.md) for how the queue settles an unknown outcome.
 
 The user cancels a repeating purchase at the merchant before marking it cancelled in the wallet. The
 wallet refuses to mark an unknown or one-time purchase cancelled.

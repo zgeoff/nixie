@@ -54,17 +54,17 @@ hold its lease when it records an attempt's start or result. If the worker loses
 the call, the attempt stays open for recovery.
 
 When nixie can replay a call, use the queued arguments, including any saved edits, to recheck
-current policy. Reuse the stored context, destinations and consent answer so a retry does not ask
-the consent checker to judge the same message again. For a runner action, use its declared effects
-and treat the task as the caller. If an action came from outside the runner and has no stored call
-to recheck, let it pass the attempt check. Require readable queued arguments before sending.
+current policy. Reuse the stored context, destinations and consent answer so the consent checker
+does not judge the same message again on retry. For a runner action, use its declared effects and
+treat the task as the caller. If an action came from outside the runner and has no stored call to
+recheck, let it pass the attempt check. Require readable queued arguments before sending.
 
-Block the attempt on a denial even if the user approved the action. You can reuse the approval if
-the check returns an ordinary ask. If the check returns an always-ask verdict and the user gave a
-routine approval, ask again. A change to a versioned tool can trigger that verdict. Preserve the
-tool version from the call or latest question and the first attempt's definitions snapshot on later
-connector attempts. If a connector action needs a fresh passkey tap, it can wait for one even after
-approval.
+Block the attempt if policy denies the call, even if the user approved the action. If the check
+returns an ordinary ask, you can reuse the approval. If the check returns an always-ask verdict and
+the user gave a routine approval, ask again. A change to a versioned tool can trigger that verdict.
+Preserve the tool version from the call or latest question and the first attempt's definitions
+snapshot on later connector attempts. If a connector action needs a fresh passkey tap, it can wait
+for one even after approval.
 
 Recheck the deadline and holds when recording the start, because either can change during policy
 evaluation. When a task stops, cancel its pending actions that have yet to start. When a task pauses
@@ -84,8 +84,8 @@ queued arguments.
 After a retryable refusal, honor the retry schedule and any later retry time from the provider. Fail
 the action if the refusal is final or no retries remain. If the connector throws, treat the outcome
 as unknown and keep any budget charge because the provider may have acted. While automatic recovery
-is pending, the caller can see work in progress. When nixie needs the user to settle the outcome,
-nixie records it as unknown and delivers it to the task's inbox.
+is pending, show the caller that work is in progress. If the user needs to settle the outcome,
+record the outcome as unknown and send it to the task's inbox.
 
 ## Idempotency keys
 
@@ -98,19 +98,19 @@ again before rechecking policy, because it can expire while the retry waits.
 
 ## Settling an unknown outcome
 
-Schedule a read-only provider check late enough to trust a result that finds no effect. If the check
-finds the effect, complete the action. If it finds no effect, retry by default while retries remain.
-Ask the user if the check cannot tell whether the change happened. Ask also when the connector
-offers neither a usable key nor a check, the retry schedule runs out, or the action reaches its
-third consecutive unknown outcome.
+Schedule a read-only provider check late enough that a result finding no effect is reliable. If the
+check finds the effect, complete the action. If it finds no effect, retry by default while retries
+remain. Ask the user if the check cannot tell whether the change happened. Ask also when the
+connector offers neither a usable key nor a check, the retry schedule runs out, or the action
+reaches its third consecutive unknown outcome.
 
 Accept an answer while the action is waiting for the user. If the user chooses to retry, return the
 same action to pending and run the attempt checks again. Keep the key and reset the count of
 consecutive unknown outcomes. The user can choose to retry after the automatic retry window expires.
 The answer endpoint can still refuse a retry based on a feature's records or require a passkey. The
-user can confirm the effect or drop the action. If the user says the effect did not happen, fail the
-action. If the user drops the action, close it as failed and keep the charge because the provider
-may already have acted.
+user can confirm the effect or drop the action. If the user confirms that the effect did not happen,
+fail the action. If the user drops the action, close it as failed and keep the charge because the
+provider may have acted.
 
 ## Restart sweep
 

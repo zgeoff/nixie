@@ -1,10 +1,10 @@
 # Credentials
 
 The assistant can use a connected service or sign in to a website without reading the credential.
-Connectors can send requests with bound credentials through the credential store, the sandbox broker
-authenticates model requests, and the vault supplies passwords and card details to checked browser
-fills. The connector sender scrubs credentials it recognises in responses because a service can
-repeat what it received.
+Connectors can send requests with bound credentials through the credential store. The sandbox broker
+authenticates model requests. The vault supplies passwords and card details for browser fills that
+pass the checks. The connector sender scrubs credentials it recognises in responses because a
+service can repeat what it received.
 
 ```mermaid
 flowchart LR
@@ -49,18 +49,19 @@ handshake and refuses redirects.
 
 An OAuth binding carries the credential's removal counter. Keep the final counter check and the
 OAuth API request handoff under the same lock, so a removal during address lookup prevents the send.
-When the user removes a credential, the store aborts tracked calls and prevents an earlier refresh
-from saving tokens to the reconnected account. After a crash, the store requires consent again for a
-refresh with no result if a token remains and any recorded counter matches the current one, because
-the provider may have replaced the token nixie saved.
+When the user removes a credential, abort tracked calls and prevent an earlier refresh from saving
+tokens to the reconnected account. After a crash, require consent again for a refresh with no result
+if a token remains and any recorded counter matches the current one, because the provider may have
+replaced the token nixie saved.
 
 ## Model credentials
 
 The server registers broker credentials it reads from the secrets file or an encrypted database
 entry. If the model section of the secrets file lacks a referenced deployment credential, the broker
-must already hold it. If the database lacks a referenced credential, nixie refuses the grant. The
-guest uses a placeholder, so its configuration can name the permitted route without carrying the
-value. The broker attaches the value for that route. [Model gateway](../policy/model-gateway.md)
+must already hold that credential. If the database lacks a referenced credential, nixie refuses the
+grant. In the guest configuration, use a placeholder so the guest can name the permitted route
+without holding the credential value. The broker attaches the value for that route.
+[Model gateway](../policy/model-gateway.md)
 
 ## Vault entries
 
@@ -90,10 +91,10 @@ after approving other vault writes. [Forgetting](../core/forgetting.md)
 
 For a password fill, the vault uses the tab's origin and address as reported by the browser. When
 preparing a fill from an existing password entry, the vault checks the tab's origin against the
-entry and checks the approved version at handoff. The page can change after approval, so the browser
-guest checks the live page and refuses stale controls and cross-origin password form actions before
-filling. A card fill can use payment frames. Keep plaintext in the private fill call. The credential
-store refuses vault bindings for HTTP fetches.
+entry and checks the approved version at handoff. Before filling, check the live page in the browser
+guest and refuse stale controls and cross-origin password form actions because the page can change
+after approval. A card fill can use payment frames. Keep plaintext in the private fill call. The
+credential store refuses vault bindings for HTTP fetches.
 
 For sign-up, save the generated password in a pending entry before filling the form. If the browser
 stops answering after the fill starts, keep the entry because the site may already have taken the
@@ -104,7 +105,7 @@ The connector sender scrubs recognised forms of the credential from responses an
 including values split across chunks of a stream event. The tool recorder scrubs settled results
 using secret values registered with the server. The vault guard scrubs matching text in the computer
 and web fetch results it handles. It rejects scanned browser URLs that carry a known password
-outside its allowed origins. During a password fill, the request scanner skips checking for the
-fill's secrets at permitted destinations and checks for the password elsewhere. Keep the fill's own
-redaction on reports and dumps, because the vault guard can read a locked secret only while a call
-holds its key open.
+outside the password's allowed origins. During a password fill, have the request scanner skip checks
+for the fill's secrets at permitted destinations and check for the password elsewhere. Keep the
+fill's own redaction on reports and dumps, because the vault guard can read a locked secret only
+while a call holds its key open.
