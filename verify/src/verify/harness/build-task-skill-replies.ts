@@ -50,12 +50,44 @@ export function buildTaskSkillReplies(
   ];
 }
 
+const skillReadUseSchema = z.looseObject({
+  type: z.literal('tool_use'),
+  id: z.string(),
+  name: z.literal('mcp__nixie__skill_read'),
+  input: z.looseObject({ name: z.string() }),
+});
+
+const toolResultBlockSchema = z.looseObject({
+  type: z.literal('tool_result'),
+  tool_use_id: z.string(),
+  content: z.unknown(),
+});
+
 const skillReadSchema = z.looseObject({ skill: z.string(), text: z.string() });
 
+// Only the result block of the task's own skill.read call counts, matched by the call's ID, so a
+// message that quotes the same skill can't stand in for the read.
 function readSkillText(body: ScriptedBody, name: string): string {
-  const read = collectBodyMatches(body, skillReadSchema).find((result) => result.skill === name);
+  const blocks = (body.messages ?? []).flatMap(
+    (message) => z.array(z.unknown()).safeParse(message.content).data ?? [],
+  );
+
+  const read = blocks
+    .map((block) => skillReadUseSchema.safeParse(block).data)
+    .findLast((use) => use?.input.name === name);
 
   invariant(read !== undefined, `the request holds no read of the skill ${name}`);
 
-  return read.text;
+  const result = blocks
+    .map((block) => toolResultBlockSchema.safeParse(block).data)
+    .find((block) => block?.tool_use_id === read.id);
+
+  const skill = collectBodyMatches(
+    { messages: [{ role: 'user', content: result?.content }] },
+    skillReadSchema,
+  ).find((match) => match.skill === name);
+
+  invariant(skill !== undefined, `the read of the skill ${name} returned no skill text`);
+
+  return skill.text;
 }

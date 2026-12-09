@@ -222,6 +222,17 @@ test("it queues the task's report of the text its skill read returned after its 
     tools: [{ name: 'mcp__nixie__skill_read' }],
     messages: [
       {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_01',
+            name: 'mcp__nixie__skill_read',
+            input: { name: 'tide-tables' },
+          },
+        ],
+      },
+      {
         role: 'user',
         content: [
           {
