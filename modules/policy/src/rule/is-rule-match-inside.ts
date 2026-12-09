@@ -5,8 +5,11 @@ import { isPatternInside } from './is-pattern-inside';
 import { isPatternMatch } from './is-pattern-match';
 import { toRuleForm } from './to-rule-form';
 
+// An allow rule reads its lists and its blocks the opposite way to an ask or a deny rule, so a rule
+// lies inside another only when both read them the same way.
 export function isRuleMatchInside(inner: Rule, outer: Rule): boolean {
   return (
+    (inner.outcome === 'allow') === (outer.outcome === 'allow') &&
     inner.cel === outer.cel &&
     isSooner(inner.expires, outer.expires) &&
     isPatternListInside(inner.tools, outer.tools, isToolPatternInside) &&
