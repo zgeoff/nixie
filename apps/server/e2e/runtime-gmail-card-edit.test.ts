@@ -77,6 +77,10 @@ async function setupTest() {
       throw new Error('the call left no card');
     }
 
+    // The turn that raised the card ends before the test answers it. A crash after the answer
+    // would otherwise rerun that turn, and the rerun would take the reply scripted for the next.
+    await nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
+
     return { process, api, item, connection: connected.connection };
   };
 
