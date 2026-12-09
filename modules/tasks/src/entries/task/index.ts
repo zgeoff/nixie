@@ -191,6 +191,7 @@ export type {
 } from '../../task/write-task-control-in-transaction';
 
 export { runControlEnded } from '../../task/write-task-control';
+export type { AuthorityMovedRefusal } from '../../task/write-task-control-in-transaction';
 export { writeTaskControlInTransaction } from '../../task/write-task-control-in-transaction';
 export type { TaskResumeRequest } from '../../task/resume/write-task-resume-in-transaction';
 export { writeTaskResumeInTransaction } from '../../task/resume/write-task-resume-in-transaction';

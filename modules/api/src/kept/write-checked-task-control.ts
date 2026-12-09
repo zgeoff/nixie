@@ -1,7 +1,12 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { withRunEndSettled } from '@heynixie/tasks/runs';
-import type { TaskControl, TaskControlRefusal, TaskState } from '@heynixie/tasks/task';
+import type {
+  AuthorityMovedRefusal,
+  TaskControl,
+  TaskControlRefusal,
+  TaskState,
+} from '@heynixie/tasks/task';
 import {
   runControlEnded,
   taskStateSchema,
@@ -30,7 +35,10 @@ export type CheckedTaskControlResult =
       readonly isPauseRequested: boolean;
       readonly controlledAt: number;
     }
-  | { readonly status: 'refused'; readonly refusal: TaskControlRefusal }
+  | {
+      readonly status: 'refused';
+      readonly refusal: TaskControlRefusal | AuthorityMovedRefusal;
+    }
   | { readonly status: 'reused' }
   | { readonly status: 'unauthorized' };
 

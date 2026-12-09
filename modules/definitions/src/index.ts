@@ -177,6 +177,7 @@ export { readMandateList } from './mandate/read-mandate-list';
 export { makeMandateHandler } from './mandate/make-mandate-handler';
 export type { TaskRulesContext } from './task-rules/make-task-rules-handler';
 export { makeTaskRulesHandler } from './task-rules/make-task-rules-handler';
+export { probeTaskAuthorityMoved } from './task-rules/probe-task-authority-moved';
 export type { TaskRulesUndo } from './task-rules/write-task-rules-undo';
 export { writeTaskRulesUndo } from './task-rules/write-task-rules-undo';
 export { mapMandateRecord } from './mandate/map-mandate-record';

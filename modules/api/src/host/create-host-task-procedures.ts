@@ -53,6 +53,9 @@ export function createHostTaskProcedures(context: APIContext) {
         .with({ reason: 'not_raised' }, () => {
           throw options.errors.LIMIT_NOT_RAISED();
         })
+        .with({ reason: 'authority_moved' }, () => {
+          throw options.errors.LIMIT_NOT_RAISED({ message: authorityMovedMessage(taskID) });
+        })
         .exhaustive();
     }),
 
@@ -115,6 +118,9 @@ function toHostControlled(
         message: `task ${taskID} reached its limit, and only a raise of the limit resumes it`,
       }),
     )
+    .with({ reason: 'authority_moved' }, () =>
+      errors.TASK_STATE_REFUSED({ message: authorityMovedMessage(taskID) }),
+    )
     .with({ reason: 'runner_lacks_control' }, () =>
       errors.RUNNER_LACKS_CONTROL({
         message: `the runner of task ${taskID} does not take this control`,
@@ -128,6 +134,10 @@ function toHostControlled(
       },
     )
     .exhaustive();
+}
+
+function authorityMovedMessage(taskID: string): string {
+  return `task ${taskID} ran under a version of its job that the approval of the job's rules does not cover, so start the job fresh instead`;
 }
 
 // The raise has committed. Each hook of a feature that is on follows it, off the call that raised.

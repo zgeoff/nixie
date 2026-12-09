@@ -13,6 +13,7 @@ import type { FeatureID } from '@heynixie/contract';
 import {
   checkPromptProposal,
   makeReadDefinitionRunPolicy,
+  probeTaskAuthorityMoved,
   readDefinitionNotices,
   readDefinitionVersion,
   readDefinitionsInForce,
@@ -145,6 +146,7 @@ export async function createServerContext(
       await withdrawTaskProposalsInTransaction(deps, tx, taskID);
       await withdrawOpenProposalsInTransaction(deps, tx, taskID, { skipFamilies: ['memory'] });
     },
+    probeAuthorityMoved: probeTaskAuthorityMoved,
   };
 
   return { inForce, spendContext, apiContext };
