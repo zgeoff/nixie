@@ -127,7 +127,7 @@ test('it moves the schema to version 124', () => {
   expect(nixieSchema.migrations.indexOf(workerRecordsPurgeMigration) + 1).toBe(124);
 });
 
-test("it removes each worker run's records, its meter reads and the forgets that name them, and keeps every other record", async () => {
+test("it removes each worker run's records and the forgets that name them, and keeps every other record", async () => {
   const ctx = await setupTest();
   const call = await ctx.writeRecord('tool_called', { tool: 'worker.run' });
 
@@ -201,7 +201,13 @@ test("it removes each worker run's records, its meter reads and the forgets that
 
   const kinds = await ctx.readKinds();
 
-  expect(kinds).toStrictEqual(['tool_called', 'task.meter_read', 'tool_result', 'record.purged']);
+  expect(kinds).toStrictEqual([
+    'tool_called',
+    'task.meter_read',
+    'task.meter_read',
+    'tool_result',
+    'record.purged',
+  ]);
 });
 
 test("it lists each removed record's key, and removes only the expired keys that a removed record held", async () => {
@@ -333,6 +339,11 @@ test("it drops each worker run's ledger rows and the changes of its removed reco
     changes: [
       { sequence: start, row_key: runKey, row: JSON.stringify({ ledger_key: runKey, amount: 0 }) },
       {
+        sequence: workerRead,
+        row_key: runKey,
+        row: JSON.stringify({ ledger_key: runKey, amount: 800_000 }),
+      },
+      {
         sequence: stepEnd,
         row_key: runKey,
         row: JSON.stringify({ ledger_key: runKey, amount: 803_000 }),
@@ -341,7 +352,59 @@ test("it drops each worker run's ledger rows and the changes of its removed reco
   });
 });
 
-test('it leaves the ledger row, the saved end, the meter reads and the task run row of a task run that had a worker run as they were', async () => {
+test.each([
+  ['worker_start', 'step_start'],
+  ['worker_end', 'step_end'],
+])(
+  'it keeps a read with the reason %s as an ordinary read with the reason %s',
+  async (workerReason, keptReason) => {
+    const ctx = await setupTest();
+
+    const start = await ctx.writeRecord('task.meter_read', {
+      taskRunID: 'run-1',
+      sandbox: 'task-1',
+      reason: 'run_start',
+      countMicros: 0,
+    });
+
+    const workerRead = await ctx.writeRecord(
+      'task.meter_read',
+      { taskRunID: 'run-1', sandbox: 'task-1', reason: workerReason, countMicros: 300_000 },
+      { keyID: 'key-read' },
+    );
+
+    await ctx.runMigration();
+
+    expect({
+      reads: await ctx.readPayloads('task.meter_read'),
+      purged: await ctx.readPurgedKeys(),
+    }).toStrictEqual({
+      reads: [
+        {
+          sequence: start,
+          payload: JSON.stringify({
+            taskRunID: 'run-1',
+            sandbox: 'task-1',
+            reason: 'run_start',
+            countMicros: 0,
+          }),
+        },
+        {
+          sequence: workerRead,
+          payload: JSON.stringify({
+            taskRunID: 'run-1',
+            sandbox: 'task-1',
+            reason: keptReason,
+            countMicros: 300_000,
+          }),
+        },
+      ],
+      purged: [],
+    });
+  },
+);
+
+test('it leaves the ledger row, the saved end, the counts of the meter reads and the task run row of a task run that had a worker run as they were', async () => {
   const ctx = await setupTest();
 
   const metered = await ctx.writeRecord('task.run_opened', {
@@ -365,7 +428,7 @@ test('it leaves the ledger row, the saved end, the meter reads and the task run 
     dollars: 0.3,
   });
 
-  await ctx.writeRecord('task.meter_read', {
+  const workerRead = await ctx.writeRecord('task.meter_read', {
     taskRunID: 'run-1',
     sandbox: 'task-1',
     reason: 'worker_end',
@@ -476,6 +539,15 @@ test('it leaves the ledger row, the saved end, the meter reads and the task run 
           sandbox: 'task-1',
           reason: 'run_start',
           countMicros: 0,
+        }),
+      },
+      {
+        sequence: workerRead,
+        payload: JSON.stringify({
+          taskRunID: 'run-1',
+          sandbox: 'task-1',
+          reason: 'step_end',
+          countMicros: 300_000,
         }),
       },
       {
@@ -679,4 +751,121 @@ test('it leaves every record in place when it stops', async () => {
   const kinds = await ctx.readKinds();
 
   expect(kinds).toStrictEqual(['worker.run_started', 'moment.kept']);
+});
+
+test("it stops and names a pending erasure started by a worker record's forget that targets a kept record", async () => {
+  const ctx = await setupTest();
+
+  const message = await ctx.writeRecord(
+    'owner_message',
+    { text: 'kept' },
+    { keyID: 'key-message' },
+  );
+
+  const turn = await ctx.writeRecord(
+    'worker.turn_ended',
+    { workerRunID: 'worker-run-1' },
+    { keyID: 'key-turn' },
+  );
+
+  await ctx.writeRecord('erasure.started', {
+    erasureID: 'erasure-root',
+    kind: 'record',
+    targetID: String(turn),
+    parentID: null,
+    capture: { keys: { ids: ['key-turn'] }, sessionCause: { recordSequence: turn } },
+  });
+
+  const child = await ctx.writeRecord('erasure.started', {
+    erasureID: 'erasure-child',
+    kind: 'record',
+    targetID: String(message),
+    parentID: 'erasure-root',
+    capture: { keys: { ids: ['key-message'] }, sessionCause: { recordSequence: message } },
+  });
+
+  const [migrated] = await Promise.allSettled([ctx.runMigration()]);
+
+  const named = new RegExp(`^erasure record ${String(child)} `, 'u');
+
+  const kinds = await ctx.readKinds();
+
+  expect(migrated).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringMatching(named) },
+  });
+
+  expect(kinds).toStrictEqual([
+    'owner_message',
+    'worker.turn_ended',
+    'erasure.started',
+    'erasure.started',
+  ]);
+});
+
+test("it removes an erasure started by a worker record's forget that reaches only removed records", async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRecord('owner_message', { text: 'kept' });
+
+  const turn = await ctx.writeRecord(
+    'worker.turn_ended',
+    { workerRunID: 'worker-run-1' },
+    { keyID: 'key-turn' },
+  );
+
+  const ended = await ctx.writeRecord(
+    'worker.run_ended',
+    { workerRunID: 'worker-run-1' },
+    { keyID: 'key-ended' },
+  );
+
+  await ctx.writeRecord('erasure.started', {
+    erasureID: 'erasure-root',
+    kind: 'record',
+    targetID: String(turn),
+    parentID: null,
+    capture: { keys: { ids: ['key-turn'] }, sessionCause: { recordSequence: turn } },
+  });
+
+  await ctx.writeRecord('erasure.started', {
+    erasureID: 'erasure-child',
+    kind: 'record',
+    targetID: String(ended),
+    parentID: 'erasure-root',
+    capture: { keys: { ids: ['key-ended'] }, sessionCause: { recordSequence: ended } },
+  });
+
+  await ctx.writeRecord('erasure.finished', {
+    erasureID: 'erasure-child',
+    kind: 'record',
+    targetID: String(ended),
+  });
+
+  await ctx.writeRecord('owner_message', { text: 'newest' });
+  await ctx.runMigration();
+
+  const kinds = await ctx.readKinds();
+
+  expect(kinds).toStrictEqual(['owner_message', 'owner_message']);
+});
+
+test("it stops and names a worker record's forget that reaches a kept start call", async () => {
+  const ctx = await setupTest();
+  const call = await ctx.writeRecord('tool_called', { tool: 'task.start' });
+  const turn = await ctx.writeRecord('worker.turn_ended', { workerRunID: 'worker-run-1' });
+
+  const forget = await ctx.writeRecord('record.forget_started', {
+    recordSequence: turn,
+    startCallSequences: [call],
+  });
+
+  const [migrated] = await Promise.allSettled([ctx.runMigration()]);
+
+  const named = new RegExp(`^record ${String(forget)} forgets`, 'u');
+
+  expect(migrated).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringMatching(named) },
+  });
 });

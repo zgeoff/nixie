@@ -27,14 +27,13 @@ export const workerRecordsPurgeMigration: Migration = {
     }
 
     await withTriggersDropped(tx, async () => {
-      const removed = [
-        ...workers.map((record) => record.sequence),
-        ...meterReads.map((read) => read.sequence),
-      ];
+      await rewriteWorkerMeterReads(tx);
+
+      const removed = workers.map((record) => record.sequence);
 
       const keyIDs = await readKeyIDs(tx, removed);
-      const forgets = await readForgetRecords(tx, removed);
-      const erasures = await readErasureRecords(tx, removed, keyIDs);
+      const forgets = await readForgetRecords(tx, removed, keyIDs);
+      const erasures = await readErasureRecords(tx, [...removed, ...forgets], keyIDs);
 
       const removedSet = new Set([...removed, ...forgets, ...erasures]);
 
@@ -89,7 +88,8 @@ function readWorkerRecords(tx: Transaction<unknown>): Promise<readonly WorkerRec
 
 const sequenceSchema = z.object({ sequence: z.number() });
 
-// The reads that a worker run's meter wrote at its start and its end.
+// The reads that a worker run's meter wrote at its start and its end. Each holds the count of its
+// task run's own sandbox, so it stays as an ordinary read of that sandbox.
 function readWorkerMeterReads(
   tx: Transaction<unknown>,
 ): Promise<readonly z.output<typeof sequenceSchema>[]> {
@@ -102,6 +102,15 @@ function readWorkerMeterReads(
     tx,
     sequenceSchema,
   );
+}
+
+// The 2 reasons that count a sandbox like any read after its first, as a worker run's read did.
+async function rewriteWorkerMeterReads(tx: Transaction<unknown>): Promise<void> {
+  await sql`update records
+    set payload = json_set(payload, '$.reason',
+      iif(json_extract(payload, '$.reason') = 'worker_start', 'step_start', 'step_end'))
+    where kind = 'task.meter_read'
+      and json_extract(payload, '$.reason') in ('worker_start', 'worker_end')`.execute(tx);
 }
 
 async function readKeyIDs(
@@ -124,60 +133,132 @@ async function readKeyIDs(
   return found;
 }
 
-// A forget of a removed record means nothing once the record is gone.
+const payloadRowSchema = z.object({ sequence: z.number(), payload: z.string() });
+
+const forgetSchema = z.object({
+  recordSequence: z.number(),
+  startCallSequences: z.array(z.number()).default([]),
+  cascadeKeyIDs: z.array(z.string()).default([]),
+});
+
+// A forget of a removed record means nothing once the record is gone. One that also reaches a kept
+// record or key still has work there, so the migration stops.
 async function readForgetRecords(
   tx: Transaction<unknown>,
   removed: readonly number[],
+  removedKeyIDs: readonly string[],
 ): Promise<number[]> {
-  const found: number[] = [];
+  const forgets: { sequence: number; forget: z.output<typeof forgetSchema> }[] = [];
 
   for (const chunk of toChunks(removed)) {
     const rows = await readQueryRows(
-      sql`select sequence from records
+      sql`select sequence, payload from records
         where kind in ('record.forget_started', 'record.forgotten')
           and json_extract(payload, '$.recordSequence') in (${sql.join(chunk)})`,
       tx,
-      sequenceSchema,
+      payloadRowSchema,
     );
 
-    found.push(...rows.map((row) => row.sequence));
+    forgets.push(
+      ...rows.map((row) => ({
+        sequence: row.sequence,
+        forget: forgetSchema.parse(JSON.parse(row.payload)),
+      })),
+    );
   }
 
-  return found;
+  const sequences = new Set(removed);
+  const keys = new Set(removedKeyIDs);
+
+  const reaching = forgets.find(
+    (entry) =>
+      !entry.forget.startCallSequences.every((sequence) => sequences.has(sequence)) ||
+      !entry.forget.cascadeKeyIDs.every((keyID) => keys.has(keyID)),
+  );
+
+  if (reaching !== undefined) {
+    throw new Error(
+      `record ${String(reaching.sequence)} forgets a removed record and reaches a record or key that the migration keeps, so the migration stops`,
+    );
+  }
+
+  return forgets.map((entry) => entry.sequence);
 }
 
-const erasureStartSchema = z.object({
-  erasure_id: z.string(),
-  kind: z.string(),
-  target_id: z.string(),
-  parent_id: z.string().nullable(),
-  key_ids: z.string().nullable(),
+// Only the fields that name what an erasure reaches. A field that names something no migration can
+// tell is removed, such as a key family or a note, parses as absent and so reaches kept data.
+const keySelectionSchema = z.object({ ids: z.array(z.string()).optional() });
+const purgeSchema = z.object({ recordSequence: z.number(), itemIDs: z.array(z.string()) });
+const callSequencesSchema = z.array(z.number()).default([]);
+
+const sessionCauseSchema = z
+  .object({
+    recordSequence: z.number().optional(),
+    callSequences: callSequencesSchema,
+    sessions: z.string().optional(),
+  })
+  .default({ callSequences: [], sessions: 'none' });
+
+const threadsSchema = z.union([z.array(z.string()), z.string()]);
+const turnInputsSchema = z.object({ threads: threadsSchema }).default({ threads: 'none' });
+
+const captureSchema = z.object({
+  keys: keySelectionSchema,
+  cleanupKeys: z.array(z.string()).default([]),
+  sandboxCallIDs: z.array(z.string()).default([]),
+  purges: z.array(purgeSchema).default([]),
+  sessionCause: sessionCauseSchema,
+  turnInputs: turnInputsSchema,
+  placeID: z.string().optional(),
 });
 
-// The erasures that name only removed records: a record forget of one, with each erasure it
-// started, and an expiry whose every key is a removed record's. Both records of each go.
+const erasureStartSchema = z.object({
+  erasureID: z.string(),
+  kind: z.string(),
+  targetID: z.string(),
+  parentID: z.string().nullable(),
+  capture: captureSchema,
+});
+
+// The erasures that name only removed records: a record forget of one, an expiry whose every key
+// is a removed record's, and each erasure either started. Both records of each go. When one of them
+// reaches a kept record or key, its work there would be lost, so the migration stops.
 async function readErasureRecords(
   tx: Transaction<unknown>,
   removed: readonly number[],
   removedKeyIDs: readonly string[],
 ): Promise<number[]> {
-  const starts = await readQueryRows(
-    sql`select json_extract(payload, '$.erasureID') as erasure_id,
-        json_extract(payload, '$.kind') as kind,
-        json_extract(payload, '$.targetID') as target_id,
-        json_extract(payload, '$.parentID') as parent_id,
-        json_extract(payload, '$.capture.keys.ids') as key_ids
-      from records
-      where kind = 'erasure.started'`,
+  const rows = await readQueryRows(
+    sql`select sequence, payload from records where kind = 'erasure.started'`,
     tx,
-    erasureStartSchema,
+    payloadRowSchema,
   );
 
-  const erasureIDs = collectRemovedErasureIDs(starts, removed, removedKeyIDs);
+  const starts = rows.map((row) => ({
+    sequence: row.sequence,
+    start: erasureStartSchema.parse(JSON.parse(row.payload)),
+  }));
+
+  const sequences = new Set(removed);
+  const keys = new Set(removedKeyIDs);
+
+  const erasureIDs = collectRemovedErasureIDs(starts, sequences, keys);
+
+  const reaching = starts.find(
+    (entry) =>
+      erasureIDs.has(entry.start.erasureID) && !isErasureContained(entry.start, sequences, keys),
+  );
+
+  if (reaching !== undefined) {
+    throw new Error(
+      `erasure record ${String(reaching.sequence)} reaches a record or key that the migration keeps, so the migration stops`,
+    );
+  }
+
   const found: number[] = [];
 
   for (const chunk of toChunks([...erasureIDs])) {
-    const rows = await readQueryRows(
+    const erasureRows = await readQueryRows(
       sql`select sequence from records
         where kind in ('erasure.started', 'erasure.finished')
           and json_extract(payload, '$.erasureID') in (${sql.join(chunk)})`,
@@ -185,36 +266,38 @@ async function readErasureRecords(
       sequenceSchema,
     );
 
-    found.push(...rows.map((row) => row.sequence));
+    found.push(...erasureRows.map((row) => row.sequence));
   }
 
   return found;
 }
 
-function collectRemovedErasureIDs(
-  starts: readonly z.output<typeof erasureStartSchema>[],
-  removed: readonly number[],
-  removedKeyIDs: readonly string[],
-): Set<string> {
-  const targets = new Set(removed.map(String));
-  const keys = new Set(removedKeyIDs);
+type ErasureStart = z.output<typeof erasureStartSchema>;
 
-  const erasureIDs = new Set(
-    starts
-      .filter((start) =>
-        start.kind === 'expiry'
-          ? isEveryKeyRemoved(start.key_ids, keys)
-          : start.kind === 'record' && targets.has(start.target_id),
-      )
-      .map((start) => start.erasure_id),
+interface StoredErasureStart {
+  readonly sequence: number;
+  readonly start: ErasureStart;
+}
+
+function collectRemovedErasureIDs(
+  starts: readonly StoredErasureStart[],
+  removed: ReadonlySet<number>,
+  removedKeyIDs: ReadonlySet<string>,
+): Set<string> {
+  const roots = starts.filter((entry) =>
+    entry.start.kind === 'expiry'
+      ? isEveryKeyRemoved(entry.start.capture.keys.ids, removedKeyIDs)
+      : entry.start.kind === 'record' && removed.has(Number(entry.start.targetID)),
   );
+
+  const erasureIDs = new Set(roots.map((entry) => entry.start.erasureID));
 
   for (let size = -1; size !== erasureIDs.size;) {
     size = erasureIDs.size;
 
-    for (const start of starts) {
-      if (start.parent_id !== null && erasureIDs.has(start.parent_id)) {
-        erasureIDs.add(start.erasure_id);
+    for (const entry of starts) {
+      if (entry.start.parentID !== null && erasureIDs.has(entry.start.parentID)) {
+        erasureIDs.add(entry.start.erasureID);
       }
     }
   }
@@ -222,16 +305,41 @@ function collectRemovedErasureIDs(
   return erasureIDs;
 }
 
-const keyIDsSchema = z.array(z.string());
+function isEveryKeyRemoved(
+  keyIDs: readonly string[] | undefined,
+  removed: ReadonlySet<string>,
+): boolean {
+  return keyIDs !== undefined && keyIDs.length > 0 && keyIDs.every((id) => removed.has(id));
+}
 
-function isEveryKeyRemoved(keyIDs: string | null, removed: ReadonlySet<string>): boolean {
-  if (keyIDs === null) {
-    return false;
-  }
+// An expiry's target is the position its scan reached, which names no record.
+function isErasureContained(
+  start: ErasureStart,
+  removed: ReadonlySet<number>,
+  removedKeyIDs: ReadonlySet<string>,
+): boolean {
+  const capture = start.capture;
+  const isRemoved = (sequence: number | string) => removed.has(Number(sequence));
+  const isKeyRemoved = (keyID: string) => removedKeyIDs.has(keyID);
+  const cause = capture.sessionCause;
+  const threads = capture.turnInputs.threads;
 
-  const ids = keyIDsSchema.parse(JSON.parse(keyIDs));
-
-  return ids.length > 0 && ids.every((id) => removed.has(id));
+  return (
+    (start.kind === 'expiry' || (start.kind === 'record' && isRemoved(start.targetID))) &&
+    capture.keys.ids !== undefined &&
+    capture.keys.ids.every(isKeyRemoved) &&
+    capture.cleanupKeys.every(isKeyRemoved) &&
+    capture.sandboxCallIDs.every(isRemoved) &&
+    capture.purges.every(
+      (purge) => isRemoved(purge.recordSequence) && purge.itemIDs.length === 0,
+    ) &&
+    (cause.sessions === 'none' ||
+      (cause.recordSequence !== undefined &&
+        isRemoved(cause.recordSequence) &&
+        cause.callSequences.every(isRemoved))) &&
+    (threads === 'none' || (Array.isArray(threads) && threads.length === 0)) &&
+    capture.placeID === undefined
+  );
 }
 
 async function writePurgedKeys(tx: Transaction<unknown>, keyIDs: readonly string[]): Promise<void> {

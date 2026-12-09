@@ -32,6 +32,18 @@ test('it keeps the largest count when a read lands out of order', () => {
   expect(micros).toBe(900_000);
 });
 
+test.each(['worker_start', 'worker_end', 'step_start', 'step_end'])(
+  'it counts a read with the reason %s after the start of the task run by its count',
+  (reason) => {
+    const micros = pickTaskRunMicros([
+      { sandbox: 's1', reason: 'run_start', countMicros: 0 },
+      { sandbox: 's1', reason, countMicros: 300_000 },
+    ]);
+
+    expect(micros).toBe(300_000);
+  },
+);
+
 test('it counts nothing for a task run with no read', () => {
   expect(pickTaskRunMicros([])).toBe(0);
 });
