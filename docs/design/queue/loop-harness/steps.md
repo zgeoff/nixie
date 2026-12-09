@@ -166,9 +166,8 @@ The inbox:
   how far recall and memory notes reached, and the wait notices told.
 - A `model.turn_ended` takes `pinnedCore` from the turn's first inbox input, the highest of each
   mark, and every retrieved memory and told notice of the turn's inbox inputs.
-- A step that runs again after a kill therefore adds no message twice. A transcript that opens
-  inside a turn gets the turn's messages once, word for word, whether or not a step commit has moved
-  the cursor past them.
+- A step that runs again after a kill therefore adds no message twice, and a transcript that opens
+  inside a turn gets the turn's messages once, word for word.
 - A step builds an opening record as of that same cursor, so the opening's recent turns hold none of
   those messages.
 
@@ -180,9 +179,7 @@ One request at a time:
 - The host takes an `answer` or a `failed` frame only when its `request` is the request that the
   running step sent. It drops any other frame and writes a log line.
 - The transaction that stores a request's end checks the running step's lease, then that the request
-  is still open. A request therefore ends once. The request's own step key and generation play no
-  part, because a reclaim raises the lease's generation and the new holder has to end the old
-  request.
+  is still open. A request therefore ends once, whichever step and lease generation started it.
 - The host reads frames only from the guest process that the running step started, so a guest that
   outlives its step reaches no record.
 
@@ -191,9 +188,8 @@ After a kill of the guest or the host:
 - A step reads the thread and calls `pickStepState` before it starts a guest.
 - When the guest's channel closes with no answer to a request, the step stores `model.request_ended`
   with the outcome `failed` and the error `guest`, and throws a step error.
-- For `needs_commit`, the step commits and sends no request.
-- For `open_round`, the step settles each call that has no result, in call order, and then commits.
-  It sends no request.
+- For `needs_commit`, the step commits. For `open_round`, it settles each call that has no result,
+  in call order, and then commits. Neither sends a request.
 - A call with no intent runs through the tool call steps as a new call. When its message has lost
   its key, as after a forget, the step drops the call, because nothing ran for it.
 - A call with an intent and no result goes to `settleOpenCall`, which stores the first result that
@@ -208,11 +204,8 @@ After a kill of the guest or the host:
 - The host renders the "outcome unknown" result as it renders every message it writes: in a labelled
   block with an ID from `mintBlockID`, stored once in the record. A request that ended as
   `interrupted` or `aborted` adds no notice, because no part of it reached the transcript.
-- nixie therefore never runs a call again by its own choice.
 - For `needs_request` with an open request, the step stores `model.request_ended` with the outcome
-  `interrupted` and an estimate of its usage, then goes on to a new request. It does so whichever
-  step, holder and lease generation started the request, so a reclaimed step never waits on a
-  request that no guest will answer.
+  `interrupted` and an estimate of its usage, then goes on to a new request.
 
 Queued actions across a turn:
 
@@ -252,9 +245,8 @@ Request limits and spend:
   and its result's `run.limit` names the `turns` meter, as today.
 - A `model.request_ended` whose guest reported no usage holds an estimate, marked `isEstimated`: the
   input tokens of the transcript's last answered request, or 2 tokens for each 5 of `inputBytes`
-  when it has none, and no output tokens. The provider package adds text and tools of its own, so 1
-  token for each 4 bytes read 36% low on both of the spike's samples. A request whose frame never
-  left holds the estimate too, because the host cannot tell it from one that a kill cut.
+  when it has none, and no output tokens. A request whose frame never left holds the estimate too,
+  because the host cannot tell it from one that a kill cut.
 - nixie counts spend in 4 places, and the harness changes none of them:
 
   | Count                                | What it reads                                                            | On this harness                                                  |
@@ -335,15 +327,16 @@ Compaction and overflow:
 - **A task step is at most one answered turn request and its round.** The claim, the step key, the
   read cursor, the step error, the retry delay and the restart sweep then cover each round with no
   new machinery, and a message that arrives mid-turn reaches the model at the next round. One task
-  step per turn, with a commit of its own for each round, was the other option. It needed a second
-  step key and a second retry clock inside the first.
+  step per turn was the other option, and it needed a second step key and retry clock inside the
+  first.
 - **A call reaches the tools in process.** The host holds the answer, so it calls the tool call
   steps itself, and the guest needs no tool route and no step token.
-- **Recovery looks a call up and never runs it.** The call recorder stores a refused, capped or
-  denied call's result with its intent, so an intent with no result is a new ask, an allowed direct
-  call or an allowed queued call. The action hash on the intent finds the first and the third.
-  Running a read-only tool again from a stored decision was the other option, and it needed the
-  prepared facts of each call on the intent.
+- **Recovery looks a call up and never runs it.** An intent with no result is a new ask, an allowed
+  direct call or an allowed queued call, and the action hash on the intent finds the first and the
+  third. Running a read-only tool again was the other option, and it needed the prepared facts of
+  each call on the intent.
+- **The estimate is 2 tokens for each 5 bytes.** The provider package adds text and tools of its
+  own, so 1 token for each 4 bytes read 36% low on both of the spike's samples.
 - **The first interruption of a step is free, and each later one is a step error.** A deploy that
   lands mid-turn then delays nothing, and the step-error limit stops a step that kills its process.
   A count of its own for interrupted requests was the other option.
@@ -363,15 +356,13 @@ Compaction and overflow:
   queue. Before building `settleOpenCall`, the builder kills a step between a queued call's
   `tool_called` and its `tool_result` on the real queue, and checks that one action exists after an
   equal call 2 steps later. When a second action appears, the builder stops and reports it.
-- **The kill points hold with the rounds walked by task steps.** The spike resumed after a kill of
-  the guest or the host at each of 11 points, with a new guest process for each step, on a log table
-  of its own and with no second holder. Before any role uses the harness, the builder runs the same
-  points as crash tests on the real step, and one test with a stale holder. When one repeats a tool
-  by nixie's own choice, the builder stops and reports it.
+- **The kill points hold with the rounds walked by task steps.** The spike resumed at each of 11
+  points, on a log table of its own and with no second holder. Before any role uses the harness, the
+  builder runs the same points as crash tests on the real step, and one test with a stale holder.
+  When one repeats a tool by nixie's own choice, the builder stops and reports it.
 - **A new guest process per step keeps the prompt cache.** The spike read 0, 8,046 and 8,338 cached
-  tokens on the 3 requests of one turn, outside a sandbox. The builder checks the same on the first
-  turn in a real sandbox. When the cache misses, the builder keeps one guest for the steps of a
-  turn.
+  tokens on the 3 requests of one turn, outside a sandbox. The builder checks the same in a real
+  sandbox, and keeps one guest for the steps of a turn when the cache misses.
 - **A refused request fails a task at once.** The retry plan honours a wait for you on the
   conversation only, so a task would run the same refusal to its step-error limit. A hold on the
   task for you was the other option, and it needed a new task state.
@@ -379,10 +370,10 @@ Compaction and overflow:
 ## Accepted risks
 
 - **A direct tool finishes, the host dies before its result is stored, and the model reads that the
-  outcome is unknown.** It reaches the model, which may write a second note or memory, or search
-  again on a paid tool, as the scripted model did in the spike. You see 2 copies and can forget one,
-  and the budget shows a second charge. The action queue's unknown outcome covers every tool with an
-  effect outside nixie.
+  outcome is unknown.** nixie never runs the call again by its own choice. The model may, and then
+  writes a second note or searches again on a paid tool, as the scripted model did in the spike. You
+  see 2 copies and can forget one, and the budget shows a second charge. The action queue's unknown
+  outcome covers every tool with an effect outside nixie.
 - **A request that a kill cuts is counted by an estimate, and so is one whose frame never left.** It
   reaches the spend count of a deployment with no gateway, which can read above the bill by one
   request, or below it by part of one. With a gateway, the gateway counts it.
@@ -400,9 +391,9 @@ Compaction and overflow:
 ## Out of scope
 
 - The `call` role. The call runner answers the speech layer, collects replies and hangs up at the
-  end of each task step, and a turn here spans steps. Those 3 move to the end of the turn in a
-  design of their own, and a call stays on an older harness until then. The swap waits for it.
-  [GEO-2978](https://linear.app/zgeoff/issue/GEO-2978)
+  end of each task step, and a turn here spans steps. A call stays on an older harness until a
+  design moves those 3 to the end of the turn, in
+  [Linear](https://linear.app/zgeoff/issue/GEO-2986), and the swap waits for it.
 - A change to the compaction instruction, the threshold or the summary record.
 
 ## Open questions
