@@ -57,6 +57,8 @@ because no record holds the text as the model read it.
 const built = buildInput(records); // the thread's transcript records, from the newest opening on
 // → { status: 'ready', input: { cacheKey, system, tools, messages } }
 //   or { status: 'open_round', message: 4812 } when a call of that message has no input record
+//   or { status: 'no_marker', record: 4790, image: 0 } when an images record cuts that image and
+//     holds no marker for it
 //   or { status: 'no_opening' } when the thread has no opening record
 
 const bytes = serializeInput(input);
@@ -267,6 +269,8 @@ Images:
   mints no ID, so equal records still give equal bytes.
 - A later `images` record keeps the markers of the one before it and adds its own, so a marker the
   model has read never changes.
+- When an `images` record cuts an image and holds no marker for it, `buildInput` answers `no_marker`
+  and throws nothing. The step sends no request and throws a step error that waits for you.
 - Old images therefore go in one batch, and the prompt cache misses once for each batch. No request
   drops one image at a time.
 - When the images of the newest record alone pass a limit, the step sends no request and throws the
@@ -288,8 +292,9 @@ Tool calls:
   [steps](steps.md#constraints).
 - The call recorder calls `writeBesideResult` from `writeResultInTransaction`, which every write of
   a result goes through: the result written with its call, the result written after the tool ran,
-  and the error that replaces a refused result. The sessions module passes the hook, and writes the
-  result's `model.input_added` there.
+  and the error that replaces a result whose tool refused its own write, as a code run does when its
+  session has ended. A result that the lease check refuses is not written at all. The sessions
+  module passes the hook, and writes the result's `model.input_added` there.
 - `toResultMessage` gives the text that `toCallToolResult` gives the 2 older harnesses. Where that
   function returns structured content with no text, `toResultMessage` gives the result as JSON text.
 - 2 calls of one message never share a call key, even when the provider gives both one ID.
@@ -382,7 +387,8 @@ Forgetting and expiry:
 ## Builder decides
 
 - The codec file and the test layout of each record kind.
-- Whether `buildInput` reads the thread once per step or keeps a cursor inside one step.
+- Whether the step reads the thread's records once and passes them to `buildInput`, or keeps a
+  cursor inside one step.
 - How the step finds an image's bytes from its digest.
 - How the key removal finds the transcript records that still hold a key.
 
