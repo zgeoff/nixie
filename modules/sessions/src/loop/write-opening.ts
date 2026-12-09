@@ -97,7 +97,7 @@ function pickOpeningStart(loop: LoopStep, reason: OpeningReason): SessionStart {
       reason: 'forget',
       lostSessionID: null,
     }))
-    .with('definitions', 'profile', (): SessionStart => ({
+    .with('age', 'definitions', 'profile', (): SessionStart => ({
       kind: 'rebuild',
       reason: 'lost',
       lostSessionID: null,

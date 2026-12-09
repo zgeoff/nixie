@@ -70,6 +70,28 @@ test.each<[string, LogRecord[], Partial<OpeningFacts>, OpeningReason | null]>([
     { model: 'claude-test-2' },
     { reason: 'profile', isNotice: false },
   ],
+  [
+    'an opening older than the expiry age inside a turn',
+    [
+      buildMockTranscriptOpenedRecord({
+        sequence: 1,
+        recordedAt: new Date('2026-01-01T00:00:00Z'),
+      }),
+    ],
+    { nowMs: Date.parse('2026-02-01T00:00:00Z'), isTurnStart: false },
+    { reason: 'age', isNotice: false },
+  ],
+  [
+    'an opening younger than the expiry age',
+    [
+      buildMockTranscriptOpenedRecord({
+        sequence: 1,
+        recordedAt: new Date('2026-01-01T00:00:00Z'),
+      }),
+    ],
+    { nowMs: Date.parse('2026-01-30T00:00:00Z') },
+    null,
+  ],
 ])('it gives the opening reason for %s', (_title, records, facts, expected) => {
   const reason = pickOpeningReason(records, {
     isTurnStart: true,
@@ -77,6 +99,8 @@ test.each<[string, LogRecord[], Partial<OpeningFacts>, OpeningReason | null]>([
     toolsHash: 'cd'.repeat(32),
     model: 'claude-test-1',
     profile: 'chat-direct',
+    nowMs: Date.now(),
+    expireAfterMs: 30 * 86_400_000,
     ...facts,
   });
 

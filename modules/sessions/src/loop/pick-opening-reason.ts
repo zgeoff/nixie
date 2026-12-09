@@ -8,18 +8,22 @@ export interface OpeningFacts {
   readonly toolsHash: string;
   readonly model: string;
   readonly profile: string;
+  readonly nowMs: number;
+
+  // the age past which the expiry sweep takes a result, which a transcript may hold a copy of
+  readonly expireAfterMs: number;
 }
 
 export interface OpeningReason {
-  readonly reason: 'first' | 'forget' | 'definitions' | 'profile';
+  readonly reason: 'first' | 'forget' | 'age' | 'definitions' | 'profile';
 
   // true when a forget wrote the invalidation the opening answers, so a rebuild notice goes with it
   readonly isNotice: boolean;
 }
 
-// Takes the thread's records back to its newest opening, in sequence order, and gives the reason
-// for a new opening, or null when the newest one stands. An invalidation that the removal of an
-// ended task's keys wrote opens a transcript with no notice; one with no scope came from a forget.
+// Takes the thread's records back to its newest opening, in sequence order. Only a forget's
+// invalidation, never the removal of an ended task's keys, asks for a notice. An opening past the
+// expiry age gives way at any step, so no request sends a copy of a result the sweep took.
 export function pickOpeningReason(
   records: readonly LogRecord[],
   facts: OpeningFacts,
@@ -39,6 +43,10 @@ export function pickOpeningReason(
     const scope = modelSessionInvalidatedCodec.decode(invalidation.payload).scope;
 
     return { reason: 'forget', isNotice: scope !== 'task_end' };
+  }
+
+  if (facts.nowMs - opening.recordedAt.getTime() > facts.expireAfterMs) {
+    return { reason: 'age', isNotice: false };
   }
 
   if (!facts.isTurnStart) {

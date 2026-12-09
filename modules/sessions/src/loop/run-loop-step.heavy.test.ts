@@ -82,6 +82,7 @@ async function setupTest() {
             credential: { kind: 'api_key' },
           },
           unansweredLimit: 3,
+          expireAfterMs: 365 * 86_400_000,
         },
       });
 

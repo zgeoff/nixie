@@ -46,10 +46,10 @@ export const restartSweepPartDeclarations: readonly AnyPartDeclaration<ServerPar
     uses: ['memory', 'connections'],
     start: makeRetriedStart('conversation_imp', (parts, reader) => {
       const loop = NIXIE_TEST_BUILD
-        ? buildTestLoopHarness(
-            reader.get('inputs').options.harness,
-            parts.config.models.limits.unansweredRequests,
-          )
+        ? buildTestLoopHarness(reader.get('inputs').options.harness, {
+            unansweredLimit: parts.config.models.limits.unansweredRequests,
+            expireAfterMs: parts.config.erasure.expireAfterMs,
+          })
         : undefined;
 
       return startConversationImp(

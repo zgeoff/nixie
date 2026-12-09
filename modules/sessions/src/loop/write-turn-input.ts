@@ -26,6 +26,8 @@ export async function writeTurnInput(loop: LoopStep): Promise<void> {
     toolsHash: hashText(serializeInput(tools)),
     model: run.model.model,
     profile: run.model.profile,
+    nowMs: run.context.clock.now(),
+    expireAfterMs: loop.loop.expireAfterMs,
   });
 
   const start = reason === null ? null : await writeOpening(loop, reason, tools);

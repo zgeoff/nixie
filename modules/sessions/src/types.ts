@@ -243,6 +243,9 @@ export interface LoopHarness {
 
   // how many unanswered requests in a row stop the conversation's turn
   readonly unansweredLimit: number;
+
+  // the age past which the expiry sweep takes a result, and a transcript opens again
+  readonly expireAfterMs: number;
 }
 
 export interface ConversationRun {

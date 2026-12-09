@@ -5,6 +5,7 @@ import { modelTranscriptOpenedCodec } from '../transcript/model-transcript-opene
 
 interface TranscriptOpenedOverrides {
   readonly sequence?: number;
+  readonly recordedAt?: Date;
   readonly cacheKey?: string;
   readonly system?: string;
   readonly tools?: ToolDeclaration[];
@@ -16,6 +17,7 @@ export function buildMockTranscriptOpenedRecord(
 ): LogRecord {
   return buildMockLogRecord({
     sequence: overrides.sequence ?? 1,
+    ...(overrides.recordedAt === undefined ? {} : { recordedAt: overrides.recordedAt }),
     kind: 'model.transcript_opened',
     thread: 'conversation',
     payload: modelTranscriptOpenedCodec.encode({

@@ -37,3 +37,11 @@ test('it builds a readable opening record, and lets a test override its system p
     },
   });
 });
+
+test('it builds an opening record at the time a test gives', () => {
+  const record = buildMockTranscriptOpenedRecord({
+    recordedAt: new Date('2026-03-01T08:00:00Z'),
+  });
+
+  expect(record.recordedAt).toStrictEqual(new Date('2026-03-01T08:00:00Z'));
+});
