@@ -27,25 +27,25 @@ one person a nixie deployment works for, and the architecture docs call that per
 
 ## Policy
 
-| Term            | Meaning                                                                                            |
-| --------------- | -------------------------------------------------------------------------------------------------- |
-| tool            | Anything the model can call. Every action goes through one                                         |
-| effect          | What a tool declares it does, such as read, send or spend                                          |
-| action          | A tool call with side effects outside nixie, which runs on the action queue                        |
-| action queue    | The durable queue that runs actions and records each outcome: done, failed or unknown              |
-| rule            | An allow, ask or deny, matched on the tool, its effects and the context                            |
-| always-ask set  | Spending money, widening rules or approvals, and raising a budget                                  |
-| lift            | A bounded rule that lifts the always-ask set                                                       |
-| mandate         | Rules that share an expiry, such as "full authority to ship until 6 pm", ended as one              |
-| consent checker | A checker model that confirms your own message asked for an action                                 |
-| prompt cause    | Why a prompt reached you, recorded with every prompt                                               |
-| proposal        | An action that waits for your answer                                                               |
-| approval        | Your yes to one proposal, bound to that exact action and used once                                 |
-| card            | A proposal shown in its thread, with Approve, Always allow, Defer and Decline                      |
-| defer           | Your answer "not now": the proposal stays pending and returns at the time you pick                 |
-| approval digest | Everything that waits on your answer, gathered in one place                                        |
-| notice          | A quiet line in a thread that says what nixie did, such as a memory write or a new task definition |
-| untrusted       | Content that did not come from your own words or your own data                                     |
+| Term            | Meaning                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| tool            | Anything the model can call. Every action goes through one                                                                                                                   |
+| effect          | What a tool declares it does, such as read, send or spend                                                                                                                    |
+| action          | A tool call with side effects outside nixie, which runs on the action queue                                                                                                  |
+| action queue    | The durable queue that runs actions and records each outcome: done, failed or unknown                                                                                        |
+| rule            | An allow, ask or deny, matched on the tool, its effects and the context                                                                                                      |
+| always-ask set  | The 5 effects that always ask: spending money, widening a rule or a place's trust, raising a budget, adding an origin to a vault entry, and installing a package on a device |
+| lift            | A field of an allow rule that lets a purchase skip the ask for spend, up to a cost per purchase within one budget                                                            |
+| mandate         | Rules that share an expiry, such as "full authority to ship until 6 pm", ended as one                                                                                        |
+| consent checker | A checker model that confirms your own message asked for an action                                                                                                           |
+| prompt cause    | Why a prompt reached you, recorded with every prompt                                                                                                                         |
+| proposal        | An action that waits for your answer                                                                                                                                         |
+| approval        | Your yes to one proposal, bound to that exact action and used once                                                                                                           |
+| card            | A proposal shown in its thread, with Approve, Always allow, Defer and Decline                                                                                                |
+| defer           | Your answer "not now": the proposal stays pending and returns at the time you pick                                                                                           |
+| approval digest | Everything that waits on your answer, gathered in one place                                                                                                                  |
+| notice          | A quiet line in a thread that says what nixie did, such as a memory write or a new task definition                                                                           |
+| untrusted       | Content that did not come from your own words or your own data                                                                                                               |
 
 ## Memory and definitions
 
@@ -63,7 +63,7 @@ one person a nixie deployment works for, and the architecture docs call that per
 | moment             | A range of records in one thread that nixie keeps whole, with a title, note and reflections  |
 | reflection         | A model's reading of a moment, labelled with its model ID and date                           |
 | definitions        | Your persona, task definitions, skills and policy seed                                       |
-| definitions source | Where nixie reads the definitions from, such as a git repo, a local path or bucket storage   |
+| definitions source | The local directory nixie reads the definitions from, such as a git-sync checkout            |
 | skill              | A procedure in your definitions: instructions, references and scripts, which grants nothing  |
 | skill catalog      | The name and description of each skill a caller may load, in its system prompt               |
 | vendored skill     | A third-party skill copied into your definitions at a pinned upstream commit                 |
@@ -86,7 +86,7 @@ one person a nixie deployment works for, and the architecture docs call that per
 | sandbox manifest | The file in the nixie image that maps each image key to its image ref, pinned by digest                                                                   |
 | grant            | A credential that imp's broker injects into one imp, so the guest sees only a placeholder                                                                 |
 | binding          | The link between a connector and the credential it uses                                                                                                   |
-| disconnect       | Stop nixie's use of a credential it cannot delete at its source                                                                                           |
+| disconnected     | The status of a connection you turned off: its calls stop, and it keeps its grant, so turning it on again needs no new consent                            |
 
 ## Views and records
 
@@ -100,26 +100,25 @@ one person a nixie deployment works for, and the architecture docs call that per
 
 ## Operations
 
-| Term           | Meaning                                                                                                                                                                                  |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| backup job     | The separate container that ships each backup set to the restic repositories                                                                                                             |
-| backup set     | One `nixie.db` copy and one `keys.db` copy that nixie stages in one folder of the staging folder                                                                                         |
-| publish number | The positive integer that one publish gives to both the data snapshot and the key snapshot it writes, planned in [GEO-2570](https://linear.app/zgeoff/issue/GEO-2570)                    |
-| backup pair    | The key snapshot and the data snapshot that the fetch picks to restore from, planned in [GEO-2562](https://linear.app/zgeoff/issue/GEO-2562)                                             |
-| recovery       | One restore, under one recovery ID, planned in [GEO-2564](https://linear.app/zgeoff/issue/GEO-2564)                                                                                      |
-| restart sweep  | The start part that runs before any runner and puts the work a crash left in flight back into a state a runner can claim                                                                 |
-| restore marker | The file `restore-incomplete` in the data directory, which a restore writes first and ends by renaming a `holding` marker over, once both databases are in place                         |
-| reader gate    | The stored `oldest_reader` value, raised while nixie is paused so that a release without the pause refuses the database, planned in [GEO-2566](https://linear.app/zgeoff/issue/GEO-2566) |
-| test seed      | A function in a module's test utils that puts one record into one state, which is not the definitions seed                                                                               |
-| seeder         | An object whose members are test seeds, bound to a test's dependencies. Each module that owns records a test needs has one                                                               |
+| Term           | Meaning                                                                                                                                                          |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| backup job     | The separate container that ships each backup set to the restic repositories                                                                                     |
+| backup set     | One `nixie.db` copy and one `keys.db` copy that nixie stages in one folder of the staging folder                                                                 |
+| publish number | The positive integer that one publish gives to both the data snapshot and the key snapshot it writes                                                             |
+| backup pair    | The key snapshot and the data snapshot that the fetch picks to restore from                                                                                      |
+| recovery       | One restore, under one recovery ID                                                                                                                               |
+| restart sweep  | The start part that runs before any runner and puts the work a crash left in flight back into a state a runner can claim                                         |
+| restore marker | The file `restore-incomplete` in the data directory, which a restore writes first and ends by renaming a `holding` marker over, once both databases are in place |
+| reader gate    | The stored `oldest_reader` value, raised while nixie is paused so that a release without the pause refuses the database                                          |
+| test seed      | A function in a module's test utils that puts one record into one state, which is not the definitions seed                                                       |
+| seeder         | An object whose members are test seeds, bound to a test's dependencies. Each module that owns records a test needs has one                                       |
 
 ## Code
 
-| Term     | Meaning                                                                                                                                                               |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| port     | An interface that one module owns and that has a second real provider in sight, as [the ports doc](architecture/ports.md) defines                                     |
-| provider | One implementation of an interface: a real one does the work in a release, and a fake stands in for it in a test, as [the ports doc](architecture/ports.md) describes |
-| adapter  | A provider that reaches a system outside nixie, as a package of its own, as [the ports doc](architecture/ports.md) describes                                          |
+| Term     | Meaning                                                                                                                                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| provider | One implementation of a module's interface: the server picks the real one at start, and a test passes a fake in its place, as [the composition root](architecture/code-layout.md#the-composition-root) describes |
+| adapter  | A package that implements a module's interface on one system the module doesn't hold, such as imp or ONNX Runtime, as [the code layout](architecture/code-layout.md#dependency-boundaries) describes             |
 
 ## Harnesses
 

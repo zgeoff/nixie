@@ -157,7 +157,7 @@ Give a unit test file that starts a server, spawns a process, runs Docker or dri
   [`define-test-build.ts`](../../../libs/testing/src/define-test-build.ts), a preload in the root
   `bunfig.toml`, sets it to `true` for every `bun test` from the repo root, and nixie's test bundle
   sets it at build time. Its release bundle sets it to `false`, so the bundler drops the guarded
-  code. [Crash tests](../../../docs/architecture/core/crash-tests.md) lists that code.
+  code.
 - Leave code that only test files import without the guard.
 
 ## Where e2e code lives

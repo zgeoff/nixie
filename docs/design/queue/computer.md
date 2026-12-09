@@ -6,9 +6,7 @@
   [its own email and accounts](https://linear.app/zgeoff/issue/GEO-2731), which sign in through its
   browser
 
-The assistant's browser and shell are built, as
-[the computer](../../architecture/connectors/computer.md) describes. This design holds what is still
-open.
+The assistant's browser and shell are built. This design holds what is still open.
 
 ## Contracts
 
@@ -42,8 +40,7 @@ open.
   broker.
 - A shell session that persists between `computer.run` calls. The desktop's terminal window is the
   owner's, and `computer.run` never uses it.
-- The desktop and take-over, which [the computer](../../architecture/connectors/computer.md)
-  describes.
+- The desktop and take-over.
 
 ## Open questions
 

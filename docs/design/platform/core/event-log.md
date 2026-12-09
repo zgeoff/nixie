@@ -67,8 +67,8 @@ and replay need it without a decryption per row.
 The keys live in a key store apart from the database, each one wrapped by a deployment key. **Why:**
 a key kept in the database would come back with any restore of a backup taken before its deletion,
 so database backups hold only ciphertext. Forget completes only once every recoverable key copy is
-gone, under [memory](../../../architecture/memory/store.md) and
-[backups](../../../architecture/deployment/backups.md). A restore takes the database backup, the
+gone, under [forgetting](../../../architecture/core/forgetting.md#forgetting-and-backups) and
+[backups](../../../architecture/platform/backups.md). A restore takes the database backup, the
 current key store backup and the deployment key.
 
 The database's full-text index covers only the envelope. A persisted index would keep the words of
@@ -115,8 +115,8 @@ database's WAL file, with polling as the fallback.
 ## The single writer
 
 One nixie process writes the database at a time, through the writer lock and the writer epoch that
-[the database and the single writer](../../../architecture/core/database.md#the-single-writer)
-covers. Every lease records the epoch it was claimed under.
+[the writer](../../../architecture/core/event-log.md#the-writer) covers. Every lease records the
+epoch it was claimed under.
 
 The restore and rollback commands run only while nixie is stopped. Each takes the same lock before
 it replaces the database, and refuses to run when it cannot, because SQLite gives no safe way to
@@ -133,9 +133,8 @@ record that names the memory item and its new version, and the record, the histo
 approval commit in one transaction. The log holds why a memory changed, and the history table holds
 what it changed to.
 
-Retrieval over past conversation searches the log. Today `log.read` scans a bounded span, as
-[reading the log](../../../architecture/memory/context.md#reading-the-log) covers, and the index
-below is planned under [GEO-2893](https://linear.app/zgeoff/issue/GEO-2893). nixie builds the
+Retrieval over past conversation searches the log. Today `log.read` scans a bounded span, and the
+index below is planned under [GEO-2893](https://linear.app/zgeoff/issue/GEO-2893). nixie builds the
 free-text search index in memory at start, from the payloads it can still decrypt, and updates it on
 each append. Forgetting a record removes its entries. **Why:** the index never reaches a backup.
 
@@ -144,12 +143,12 @@ each append. Forgetting a record removes its entries. **Why:** the index never r
 Retention expires content by shredding keys, so the log stays append-only. Only the payloads of tool
 results and of helpers' working notes expire, after one age that a single setting holds. Every other
 record kind is kept for the deployment's life, and definition snapshots stay while a record points
-at one. For how expiry works, read [the event log](../../../architecture/core/event-log.md#expiry).
+at one. For how expiry works, read
+[forgetting](../../../architecture/core/forgetting.md#what-a-forget-reaches).
 
 **Why:** tool results and working notes are the bulk of the log, and nobody rereads them after a
 year. Your messages and the model's text stay because retrieval over past conversation reads them.
 
 An expired payload reads as expired in the live view and in an export, next to its envelope. The SDK
 transcript is a live cache, not part of the log, as
-[forgetting and the live session](../../../architecture/memory/context.md#forgetting-and-the-live-session)
-covers.
+[a session cleanup](../../../architecture/core/conversation-turns.md) covers.

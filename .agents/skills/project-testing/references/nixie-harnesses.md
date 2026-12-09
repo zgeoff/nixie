@@ -54,7 +54,6 @@ first start. To run one file, run `bun x rig e2e <path>`.
   outside service that a connector's tool reaches.
 - A fault point is a named place in the server. An action or a step that reaches an armed fault
   point reports its arrival and waits there until the test releases it or kills nixie.
-  [Crash tests](../../../../docs/architecture/core/crash-tests.md) lists the fault points.
 - Each start of nixie runs one action of its own, on the `queue-check` thread, to check its action
   queue. That action stops at every armed action fault point. Arm a fault point only after the queue
   check ends, or the fault point traps the queue check's action in place of yours.

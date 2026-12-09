@@ -3,8 +3,9 @@
 - **Status:** draft
 - **Work item:** [the ChatGPT plan login](https://linear.app/zgeoff/issue/GEO-2238)
 
-The turn-input log is built, as [the turn-input log](../../architecture/policy/turn-input-log.md)
-describes. One part remains: a Codex step has no capture, and its pick of the capture plan records a
+The turn-input log is built, as
+[the turn-input log](../../architecture/core/conversation-turns.md#turn-input-capture) describes.
+One part remains: a Codex step has no capture, and its pick of the capture plan records a
 `no_capture_point` miss.
 
 ## Contracts

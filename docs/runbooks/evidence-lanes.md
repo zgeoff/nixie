@@ -36,11 +36,11 @@ add the files you mean to check, or set `RIG_ALLOW_WIDE_RUN=1` when you mean to 
 
 A read path reads a production deployment and sends it no turn. Most host commands run inside
 nixie's container and ask the running server over its control socket, as
-[the host commands](../architecture/deployment/host-commands.md) describe. `nixie health` asks the
-server's health endpoint, and `nixie sandbox-manifest` reads a file. The side effect column comes
-from reading each command's handler down to the host procedure and the module function it calls. The
-word "none" means the trace reached the database query and found no write. The words "none known"
-mean the trace stopped before it reached the bottom.
+[the host commands](../architecture/channels/api.md) describe. `nixie health` asks the server's
+health endpoint, and `nixie sandbox-manifest` reads a file. The side effect column comes from
+reading each command's handler down to the host procedure and the module function it calls. The word
+"none" means the trace reached the database query and found no write. The words "none known" mean
+the trace stopped before it reached the bottom.
 
 | Read path                           | Command                                             | What it reads                                                             | Side effect                                                                                                                                                      |
 | ----------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

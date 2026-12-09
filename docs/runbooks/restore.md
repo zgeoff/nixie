@@ -2,8 +2,8 @@
 
 These steps take you from a lost host to a restored nixie that you have checked and resumed, with
 backups running again. They cover Compose, Kubernetes with the reference manifests, and Kubernetes
-with the Pulumi component. [Backups](../architecture/deployment/backups.md) describes the backup
-job, and [the backup pair](../architecture/deployment/backup-pair.md) gives how the fetch picks the
+with the Pulumi component. [Backups](../architecture/platform/backups.md) describes the backup job,
+and [restores](../architecture/platform/backups.md#backup-pairs) gives how the fetch picks the
 copies it restores.
 
 ## Before you start
@@ -195,10 +195,9 @@ backup that the key store backup holds every key for, after the words `name data
 
 - An item that you forgot after that backup stays unreadable after the restore, because the key
   store never gets a removed key back.
-- An item whose evidence nixie
-  [purged](../architecture/deployment/backups.md#an-older-data-copy-and-a-purge) after that backup
-  loses its text, unless its current version had a version key of its own and stayed current until
-  the purge.
+- An item whose evidence nixie [purged](../architecture/core/memory.md#forgetting-an-item) after
+  that backup loses its text, unless its current version had a version key of its own and stayed
+  current until the purge.
 
 **Warning: a key store backup with no publish number.** `nixie-backup snapshots` prints one line of
 JSON for each backup, in the backup image, as the fetch runs. When the line of the newest key store

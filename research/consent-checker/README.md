@@ -4,7 +4,8 @@ This spike runs a consent checker over one deployment's own conversation turns. 
 call that needs consent with the messages that started its turn, asks the checker whether those
 messages asked for the call, and scores each verdict against a label for the pair. The checker is
 nixie's check guest with a draft prompt, on the deployment's `checker` profile, and the
-[decision point](../../docs/architecture/policy/decision-point.md#consent) defines the check.
+[decision point](../../docs/architecture/policy/decision-point.md#permission-to-act) defines the
+check.
 
 ## Question
 

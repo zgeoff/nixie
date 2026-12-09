@@ -2,7 +2,7 @@
 
 This spike runs the Claude Agent SDK under the options of nixie's model loops and checks which
 skills and slash commands reach the model. Its finding sets the skill options in
-[the skills doc](../../docs/architecture/core/skills.md).
+[the skills doc](../../docs/architecture/core/definitions.md#skills).
 
 ## Question
 

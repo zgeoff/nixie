@@ -24,8 +24,7 @@ A widening that starts inside nixie still asks for the user's approval:
 - a [mandate](../architecture/policy/rules.md#mandates).
 
 The device calls `rules.removeRule` and `rules.editRule` refuse a widening, as
-[narrowing a rule from the client](../architecture/policy/rules.md#narrowing-a-rule-from-the-client)
-describes.
+[narrowing a rule from the client](../architecture/policy/rules.md#rules-in-force) describes.
 
 ## Terms
 
@@ -33,19 +32,17 @@ describes.
   persona, the task definitions, the skills, the rules, the tool effects and the budgets.
 - **Seed:** the step that reads the definitions and puts them in force, as
   [seeding](../architecture/core/definitions.md#seeding) describes.
-- **Widening and narrowing:**
-  [the widening check](../architecture/policy/rules.md#the-widening-check) classifies each edit. A
-  widening lets a call through with fewer asks, and a narrowing asks more or denies more.
+- **Widening and narrowing:** [the widening check](../architecture/policy/rules.md#rules-in-force)
+  classifies each edit. A widening lets a call through with fewer asks, and a narrowing asks more or
+  denies more.
 - **Effect:** what a tool declares it does, such as `send` or `spend`. Rules match a tool by its
   effects, so an effect that leaves a tool takes the tool out of the rules that match that effect,
-  as [effects and declarations](../architecture/policy/decision-point.md#effects-and-declarations)
-  describes.
+  as [effects and declarations](../architecture/policy/decision-point.md#call-scope) describes.
 - **Lift:** the field of an allow rule that let nixie make purchases without an ask, each up to a
   cost per purchase and all within one budget. No rule holds one now, as
-  [the wallet](../architecture/connectors/wallet.md#the-rules-are-the-consent) says.
+  [the wallet](../architecture/policy/spending.md#wallet-and-purchases) says.
 - **Rule change proposal:** a proposal that holds a seed's widenings until the user answers it. The
-  [commands](../architecture/policy/rules.md#commands-and-the-proposals-screen) still answer the
-  ones that the log holds.
+  [commands](../architecture/policy/rules.md) still answer the ones that the log holds.
 
 ## Why
 
@@ -65,10 +62,10 @@ describes.
 ## Consequences
 
 - A budget raise from the repo goes in force with no
-  [passkey check](../architecture/policy/passkeys.md#which-answers-take-the-passkey), because the
-  seed writes no proposal for the user to answer. Inside nixie, the user still answers it with the
-  passkey, in the `always_ask` risk class. A lift followed the same path while rules held lifts,
-  with the `lifting` risk class, which now goes to a rule that lets an always-ask effect through.
+  [passkey check](../architecture/policy/approvals.md#passkey-taps), because the seed writes no
+  proposal for the user to answer. Inside nixie, the user still answers it with the passkey, in the
+  `always_ask` risk class. A lift followed the same path while rules held lifts, with the `lifting`
+  risk class, which now goes to a rule that lets an always-ask effect through.
 - The app can never keep out a widening that the repo holds. To keep a widening out, remove it from
   the repo.
 - A nixie release can drop an effect from a tool's declaration. The next seed applies the drop with

@@ -3,7 +3,7 @@
 This spike times a fresh worker on the worker image, which adds Node.js, Python and a toolbox to the
 conversation image, and a fresh fetch sandbox. It checks the 2.5 to 3 s to first text in decision
 [0003](../../docs/decisions/0003-sdk-placement.md) against the images in the
-[sandboxes doc](../../docs/architecture/connectors/sandboxes.md#kinds-of-work).
+[sandboxes doc](../../docs/architecture/connectors/sandboxes.md).
 
 ## Question
 

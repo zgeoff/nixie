@@ -76,11 +76,11 @@ conversation.
 Rules in nixie's own format allow, ask or deny each tool call, in a fixed pipeline where a call that
 no rule, place or consent settles asks, and a memory write goes to the memory gate
 ([0004](decisions/0004-rule-engine.md),
-[the policy decision point](architecture/policy/decision-point.md#the-stages)). Every tool declares
-its effects, and 5 effects always ask: spending money, widening rules or approvals, raising a
-budget, installing a package, and adding an origin to a vault entry. A bounded rule can lift a
-spend, and creating one always asks ([budgets](architecture/policy/budgets.md)). The target is 0
-prompts, and every policy prompt records its cause.
+[the policy decision point](architecture/policy/decision-point.md)). Every tool declares its
+effects, and 5 effects always ask: spending money, widening rules or approvals, raising a budget,
+installing a package, and adding an origin to a vault entry. A bounded rule can lift a spend, and
+creating one always asks ([lifts](architecture/policy/spending.md#lifts)). The target is 0 prompts,
+and every policy prompt records its cause.
 
 The conversation counts as untrusted, because it reads outside content within minutes. A send to a
 destination that no place, reply, task definition, rule or consent of yours covers asks first. Task
@@ -98,27 +98,25 @@ set. A model gateway on the host enforces a hard spending stop
 that can allow a call, and auto-mode, which would answer other asks that no rule settles, stays off
 until [a spike](https://linear.app/zgeoff/issue/GEO-251) shows it meets nixie's bar. An approval in
 the client for the always-ask set takes a passkey check
-([passkeys](architecture/policy/passkeys.md)).
+([passkey taps](architecture/policy/approvals.md#passkey-taps)).
 
 ## Memory
 
 Memory is rows in nixie's database, each item with its own key, a history and provenance the model
 cannot write. You manage it in the client and export it whole, and forgetting destroys the item's
-key ([the memory store](architecture/memory/store.md),
-[memory export](architecture/memory/export.md), [0007](decisions/0007-crypto-shredding.md)).
+key ([memory](architecture/core/memory.md), [0007](decisions/0007-crypto-shredding.md)).
 
 A memory applies at once, with a notice and undo, only when a quote you typed backs it and a checker
 confirms you asserted it. Every other write is a proposal
 ([0008](decisions/0008-memory-write-review.md)). The conversation writes memory during chat. "Forget
 that" in chat retires an item with undo, and only a checked action in the client destroys one
-([the memory store](architecture/memory/store.md)).
+([memory](architecture/core/memory.md)).
 
 The conversation runs on the SDK's session, and nixie compacts it itself
 ([0015](decisions/0015-own-compaction.md)). Retrieval uses local embeddings and keyword search over
-memory, and a compaction summary never becomes memory
-([the memory store](architecture/memory/store.md), [compaction](architecture/core/compaction.md)).
-Every record carries a hash of the definitions in force
-([the definitions](architecture/core/definitions.md)).
+memory, and a compaction summary never becomes memory ([memory](architecture/core/memory.md),
+[compaction](architecture/core/conversation-turns.md#compaction)). Every record carries a hash of
+the definitions in force ([the definitions](architecture/core/definitions.md)).
 
 ## Channels
 
@@ -127,8 +125,7 @@ runs as its own server and forwards your device session to nixie's API, and an A
 with Expo. The web client and the API share one host name, and a reverse proxy splits them by path.
 Both share one oRPC contract served through Elysia, with a live stream over server-sent events. The
 installed web app carries a content-free web push ([0006](decisions/0006-own-client.md),
-[the notices](architecture/channels/notices.md), [the client](architecture/channels/client.md),
-[the API](architecture/channels/api.md)).
+[the web client](architecture/channels/web-client.md), [the API](architecture/channels/api.md)).
 
 A proposal shows as a card in its thread and in the approval digest, with Approve, Always allow,
 Defer and Decline. A push buzzes only for items that need your judgement. Voice is essential but not
@@ -147,7 +144,7 @@ offers Node.js, Python and the common Linux tools
 ([sandboxes](architecture/connectors/sandboxes.md),
 [the connector design](design/platform/connectors/connector.md)). You register your own OAuth
 clients ([0010](decisions/0010-oauth-clients.md)), and search runs on Kagi
-([search](architecture/connectors/search.md)).
+([search](architecture/connectors/outbound-requests.md#web-search)).
 
 nixie is not a coding agent. It runs code for general work in a disposable imp with no grants, and
 it steers coding agents through a coding adapter, atc first
@@ -162,7 +159,8 @@ Your definitions seed the database from a definitions source, and a seed applies
 and effect change in them at once ([0016](decisions/0016-trust-the-definitions-repo.md)). Kubernetes
 and Docker Compose are both supported from the first build, with Compose as the recipe for local use
 and any single host ([the definitions](architecture/core/definitions.md),
-[the Compose recipe](guides/compose.md), [Kubernetes](architecture/deployment/kubernetes.md)).
+[the Compose recipe](guides/compose.md),
+[deployment](architecture/platform/deployment.md#compose-and-kubernetes)).
 
 Restic snapshots the data and key stores. Litestream replicates the database to S3-compatible
 storage through an rclone crypt gateway on the host, so the provider holds only ciphertext, and the

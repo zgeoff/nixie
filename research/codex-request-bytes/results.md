@@ -210,9 +210,8 @@ No setting names it. Any answer other than a success leaves it out
 (`ext/git-attribution/src/policy.rs:87`) [read in the code], as the stub's 404 in
 `production-plan-backend` showed [measured]. In production, the broker refuses every ChatGPT path
 that Codex calls other than the step's own route
-([the model gateway](../../docs/architecture/policy/model-gateway.md#the-path-of-a-plan-request))
-[from a record], so the settings request fails and the message stays out. The capture below checks
-that.
+([the model gateway](../../docs/architecture/policy/model-gateway.md#model-routes)) [from a record],
+so the settings request fails and the message stays out. The capture below checks that.
 
 The guest could also keep it out without the broker: in `attribution-closed-backend`,
 `chatgpt_base_url` at a closed loopback port left the message out, and the CLI sent no request but
@@ -244,9 +243,9 @@ request's prompt, tools or history.
 
 ### A proposed capture of one plan request
 
-The [turn-input log](../../docs/architecture/policy/turn-input-log.md) already copies each model
-request at the gateway, after the broker and before the upstream. A capture of one task step on a
-plan profile settles each item above:
+The [turn-input log](../../docs/architecture/core/conversation-turns.md#turn-input-capture) already
+copies each model request at the gateway, after the broker and before the upstream. A capture of one
+task step on a plan profile settles each item above:
 
 1. Turn the log on for one hour with `nixie turn-input on --for 1h`, on a deployment whose
    `turn_input_log` lists the plan gateway as a source.

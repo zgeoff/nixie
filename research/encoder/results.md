@@ -1,14 +1,14 @@
 # Spike results: the local encoder
 
 This spike compares small local embedding models, each run by one library under Bun, for the memory
-search in [the memory store](../../docs/architecture/memory/store.md#the-indexes). It measures
-retrieval quality, CPU time, peak memory and what each one takes to ship in the nixie image. It is
-the evidence for [GEO-303](https://linear.app/zgeoff/issue/GEO-303).
+search in [the memory store](../../docs/architecture/core/memory.md). It measures retrieval quality,
+CPU time, peak memory and what each one takes to ship in the nixie image. It is the evidence for
+[GEO-303](https://linear.app/zgeoff/issue/GEO-303).
 
 The encoder serves retrieval only. Per-turn retrieval and the recall tools search with it, and the
 memory writer meets it through the items retrieval hands it when it looks for a near-duplicate. The
-[quote check](../../docs/architecture/memory/writes.md#the-quote-check) compares text exactly and
-never uses the encoder.
+[quote check](../../docs/architecture/core/memory.md#the-write-gate) compares text exactly and never
+uses the encoder.
 
 ## Question
 
