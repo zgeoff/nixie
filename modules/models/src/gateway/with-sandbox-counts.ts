@@ -103,7 +103,8 @@ export function withSandboxCounts(
 }
 
 // An earlier release's worker run left this owner on its sandbox, which only waits for the restart
-// sweep to destroy it, so an offline gateway must not stop the sweep from listing it.
+// sweep to destroy it. Registering it would lift its limit while it can still run, and an offline
+// gateway would stop the sweep, so the sandbox goes uncounted until its destroy removes the count.
 const leftoverWorkerRunOwnerPrefix = 'worker_run:';
 
 function isCounted(spec: SandboxSpec): boolean {

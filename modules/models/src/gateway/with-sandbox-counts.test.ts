@@ -136,7 +136,7 @@ test('it fails the read of a kept sandbox when the gateway does not answer', asy
   expect(ctx.adapter.read(kept.id)).rejects.toBeInstanceOf(SandboxCountsUnreachableError);
 });
 
-test("it lists the leftover sandbox of an earlier release's worker run without asking the gateway", async () => {
+test("it destroys the leftover sandbox of an earlier release's worker run, then removes its count, and never lifts its limit", async () => {
   const ctx = setupTest();
 
   const leftover = await ctx.sandboxes.adapter.create(
@@ -146,10 +146,60 @@ test("it lists the leftover sandbox of an earlier release's worker run without a
     }),
   );
 
+  const destroyedAtRemoval: string[][] = [];
+
+  ctx.gateway.removeSandbox.mockImplementation(() => {
+    destroyedAtRemoval.push([...ctx.sandboxes.destroyed]);
+
+    return Promise.resolve({ kind: 'ok' });
+  });
+
+  const listed = await ctx.adapter.list(leftover.spec.owner);
+
+  await Promise.all(listed.map((sandbox) => sandbox.destroy()));
+
+  expect({
+    read: ctx.gateway.readSandbox.mock.calls,
+    patched: ctx.gateway.patchSandbox.mock.calls,
+    put: ctx.gateway.putSandbox.mock.calls,
+    destroyedAtRemoval,
+  }).toStrictEqual({ read: [], patched: [], put: [], destroyedAtRemoval: [[leftover.id]] });
+});
+
+test("it destroys the leftover sandbox of an earlier release's worker run when the gateway read fails", async () => {
+  const ctx = setupTest();
+
+  const leftover = await ctx.sandboxes.adapter.create(
+    buildMockSandboxSpec({
+      kind: 'worker',
+      owner: 'worker_run:3a8f1c6e-9b2d-4f7a-a1e5-6c0d8b4f2e9a',
+    }),
+  );
+
   ctx.gateway.readSandbox.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
   const listed = await ctx.adapter.list(leftover.spec.owner);
 
-  expect(listed.map((sandbox) => sandbox.id)).toStrictEqual([leftover.id]);
-  expect(ctx.gateway.readSandbox.mock.calls).toStrictEqual([]);
+  await Promise.all(listed.map((sandbox) => sandbox.destroy()));
+
+  expect(ctx.sandboxes.destroyed).toStrictEqual([leftover.id]);
+});
+
+test("it creates no count for the leftover sandbox of an earlier release's worker run that the gateway does not hold", async () => {
+  const ctx = setupTest();
+
+  const leftover = await ctx.sandboxes.adapter.create(
+    buildMockSandboxSpec({
+      kind: 'worker',
+      owner: 'worker_run:5d2b9e7f-4c1a-4a6e-b8d3-2f7e0a9c1b5d',
+    }),
+  );
+
+  ctx.gateway.readSandbox.mockResolvedValue({ kind: 'not_found' });
+
+  const listed = await ctx.adapter.list(leftover.spec.owner);
+
+  await Promise.all(listed.map((sandbox) => sandbox.destroy()));
+
+  expect(ctx.gateway.putSandbox.mock.calls).toStrictEqual([]);
 });
