@@ -74,6 +74,29 @@ test('it refuses an error kind outside the list', () => {
   ).toThrow(/error/u);
 });
 
+test.each([
+  { outcome: 'failed', fields: {} },
+  { outcome: 'aborted', fields: { error: 'auth' } },
+  { outcome: 'interrupted', fields: { error: 'overflow' } },
+])('it refuses an error that does not fit the $outcome outcome', (row) => {
+  expect(() =>
+    modelRequestEndedCodec.parse({
+      model: 'claude-test-1',
+      profile: 'chat-direct',
+      request: 61,
+      outcome: row.outcome,
+      usage: {
+        uncachedInputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
+        outputTokens: 0,
+      },
+      ...row.fields,
+    }),
+  ).toThrow(/error/u);
+});
+
 test('it reads the detail in the erasable fields', () => {
   expect(requestEndedFieldsSchema.parse({ detail: 'the guest exited with code 1' })).toStrictEqual({
     detail: 'the guest exited with code 1',

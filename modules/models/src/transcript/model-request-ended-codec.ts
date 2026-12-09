@@ -12,18 +12,21 @@ const errorSchema = z.union([
 // A request that ended with no message. No text of it reaches a later input.
 export const modelRequestEndedCodec = defineRecordCodec(
   'model.request_ended',
-  z.object({
-    ...modelFieldsShape,
-    request: z.int().nonnegative(),
-    outcome: z.enum(['interrupted', 'failed', 'aborted']),
+  z
+    .object({
+      ...modelFieldsShape,
+      request: z.int().nonnegative(),
+      outcome: z.enum(['interrupted', 'failed', 'aborted']),
+      error: errorSchema.exactOptional(),
+      usage: storedCallUsageSchema,
 
-    // set when the outcome is failed
-    error: errorSchema.exactOptional(),
-    usage: storedCallUsageSchema,
-
-    // set when the guest reported no usage
-    isEstimated: z.literal(true).exactOptional(),
-  }),
+      // set when the guest reported no usage
+      isEstimated: z.literal(true).exactOptional(),
+    })
+    .refine((payload) => (payload.outcome === 'failed') === (payload.error !== undefined), {
+      path: ['error'],
+      message: 'error is set when the outcome is failed, and only then',
+    }),
 );
 
 // The detail of a failure is the guest's own text.
