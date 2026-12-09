@@ -25,16 +25,16 @@ interrupted attempts and the user's decision about an unknown outcome.
 
 ## The phone
 
-The server wires the phone in `apps/server/src/phone/`. The `phone` section enables the tools, the
-send connector and the poller together. The server registers the phone as a text source before
-opening the log. With the phone off, the trigger core holds pending text matches for live targets.
-The server still installs the phone's projections and registers its erasure handler, so an
-interrupted forget can finish with the phone off.
+The server uses the `phone` section to enable the tools, the send connector and the poller together.
+The server registers the phone as a text source before opening the log. With the phone off, the
+trigger core holds pending text matches for live targets. The server still installs the phone's
+projections and registers its erasure handler, so an interrupted forget can finish with the phone
+off.
 
 The server validates the phone number and Twilio identifiers at startup, including values read
-through settings references. The Twilio adapter in `adapters/phone-twilio/` uses a fetch function
-bound to the configured HTTPS origin. For Twilio, the server requires a connector credential and
-keeps its secret on the host through [credentials](./credentials.md).
+through settings references. The Twilio adapter uses a request function bound to the configured
+HTTPS origin. For Twilio, the server requires a connector credential and keeps its secret on the
+host through [credentials](./credentials.md).
 
 ## Received texts
 
@@ -52,10 +52,10 @@ provider read backs off and leaves the poll position in place, so a retry can re
 pages. After an outage, texts older than an hour can still enter the inbox, but the poller leaves
 them out of wake delivery.
 
-The phone module in `modules/phone/` keeps sender and body in erasable fields, so the inbox can
-filter by sender without indexing the sender in clear text. The assistant uses short IDs to open
-received texts. Treat sender and body as untrusted in tool results and wakes. Keep those fields out
-of list, read and wake setup call records so forgetting the text leaves fewer copies to erase.
+The phone keeps sender and body in erasable fields, so the inbox can filter by sender without
+indexing the sender in clear text. The assistant uses short IDs to open received texts. Treat sender
+and body as untrusted in tool results and wakes. Keep those fields out of list, read and wake setup
+call records so forgetting the text leaves fewer copies to erase.
 
 ## Text wakes
 

@@ -26,9 +26,9 @@ text. [Memory](./memory.md) owns the rules for keeping a memory item after its e
 ## Sealed content
 
 Put content a forget must reach in erasable fields or attachments. The log seals both with AES-GCM
-under one fresh record key in `modules/log/src/record/`, so deleting that key opens a gap for both.
-The seal binds ciphertext to the key ID and attachments to their position. The deployment key
-unwraps stored keys and cannot recreate a deleted key.
+under one fresh record key, so deleting that key opens a gap for both. The seal binds ciphertext to
+the key ID and attachments to their position. The deployment key unwraps stored keys and cannot
+recreate a deleted key.
 
 Keep the distinction between a missing key and unreadable content. The record reader reports a
 missing key as shredded and a failed unwrap or decryption as unreadable. Copies a model provider
@@ -36,12 +36,11 @@ already received, and readable exports made before erasure, are outside its reac
 
 ## The erasure runner
 
-Stores declare what a target owns and which copies a forget must follow. The runner in
-`modules/log/src/erasure/` owns the durable start and finish, and the server wires in cleanup across
-stores in `apps/server/src/erasure/`. Capture the scope while the target still reads, so a retry can
-find copies after the key goes. The store's start, the caller's transactional write and the start
-record commit together, so a refusal rolls back the caller's write. The store can hide the target as
-soon as the start commits, while the erasure is still open.
+Stores declare what a target owns and which copies a forget must follow. The runner owns the durable
+start and finish, and the server wires in cleanup across stores. Capture the scope while the target
+still reads, so a retry can find copies after the key goes. The store's start, the caller's
+transactional write and the start record commit together, so a refusal rolls back the caller's
+write. The store can hide the target as soon as the start commits, while the erasure is still open.
 
 Revoke credentials while the runner still has the keys needed to open them. In each batch, destroy
 the identified code sandboxes before deleting that batch's keys, because a sandbox can still hold

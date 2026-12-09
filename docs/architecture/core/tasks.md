@@ -29,10 +29,9 @@ transaction.
 
 ## Claims and leases
 
-Start in `modules/tasks/src/task/projection/` for claims and task state, `modules/tasks/src/lease/`
-for lease ownership and recovery, and `apps/server/src/part/` for the claim pools. The task
-projection rebuilds progress and control state from the log. Live ownership stays in the lease row,
-so rebuilding task state grants no lease. See [event log](./event-log.md) for projection recovery.
+The task projection rebuilds progress and control state from the log. Live ownership stays in the
+lease row, so rebuilding task state grants no lease. See [event log](./event-log.md) for projection
+recovery.
 
 The server gives started tasks and enabled calls their own pools, so their steps leave capacity for
 the conversation. A pool considers ready tasks and running tasks whose lease has expired or been
@@ -94,13 +93,13 @@ that any references to the user name messages the user wrote.
 
 ## Step endings
 
-Find the step endings in `modules/tasks/src/step/` and `modules/tasks/src/task/`. A commit publishes
-the step's records, action requests, waits, messages, timers, cursor, session boundary, and any task
-run ending in one transaction with lease release. A refused outgoing message becomes a record on the
-sender's thread. A result with a step key on one of its records or a timer without a finite due time
-is invalid. The commit owns the unique step key, so a second commit for that key cannot publish a
-second result. A runner that resolves a result inside the commit can read current state under the
-lease check. Keep that work inside the transaction, which can roll back and retry.
+A commit publishes the step's records, action requests, waits, messages, timers, cursor, session
+boundary, and any task run ending in one transaction with lease release. A refused outgoing message
+becomes a record on the sender's thread. A result with a step key on one of its records or a timer
+without a finite due time is invalid. The commit owns the unique step key, so a second commit for
+that key cannot publish a second result. A runner that resolves a result inside the commit can read
+current state under the lease check. Keep that work inside the transaction, which can roll back and
+retry.
 
 | How the step ends                                                                | What the task keeps                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,9 +124,9 @@ the work for the next claim while settlement is pending. The
 
 ## Controls and holds
 
-Apply the plan from `libs/task-control/src/` inside the write transaction that reads the task. This
-keeps a competing commit from moving the task between validation and control. An unknown task,
-unsupported control, or control that is invalid for the current state writes no control record.
+Apply the control plan in the same write transaction that reads the task. This keeps a competing
+commit from moving the task between validation and control. An unknown task, unsupported control, or
+control that is invalid for the current state writes no control record.
 
 A ready or waiting task pauses immediately. A running task records a pause request and keeps its
 lease so it can finish the step. Keep the resulting ready or waiting state for resume, and let a

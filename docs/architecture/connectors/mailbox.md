@@ -29,11 +29,9 @@ covers the user's connected Gmail accounts.
 
 ## Mail host
 
-The server connects the mailbox module in `modules/mail` to the Fastmail adapter in
-`adapters/mailhost-fastmail`. Find that wiring in `apps/server/src/mail`. If the deployment omits
-`mail`, the server exposes neither tools nor a poller for the mailbox, and triggers refuse arrivals
-for it. The local mailbox index still belongs to the log. See
-[feature switches](../platform/feature-switches.md).
+The server connects the mailbox to the Fastmail adapter. If the deployment omits `mail`, the server
+exposes neither tools nor a poller for the mailbox, and triggers refuse arrivals for it. The local
+mailbox index still belongs to the log. See [feature switches](../platform/feature-switches.md).
 
 A regular build with mail enabled requires Fastmail. A test build can use a local host that keeps
 its state across restarts. The server refuses to configure Fastmail without a credential or with a

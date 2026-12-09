@@ -17,10 +17,8 @@ owns wake delivery.
 
 ## Account selection and scopes
 
-Find the tools and poll in `modules/google/src`, the Google adapter and its scope probes in
-`adapters/connector-google/src`, and the server wiring in `apps/server/src/part`. The server wires
-the tools and poll when the config has a Google section. With Google off, the action queue holds
-pending Google work so it can resume when the handlers return.
+The server wires the tools and poll when the config has a Google section. With Google off, the
+action queue holds pending Google work so it can resume when the handlers return.
 
 Resolve the connection from a reference or an explicit choice, or infer it when one live connection
 is in reach. Gmail message IDs, Calendar event references, Drive file IDs and page tokens carry the

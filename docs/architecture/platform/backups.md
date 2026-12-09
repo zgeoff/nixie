@@ -28,10 +28,10 @@ The [database](../core/database.md) describes what the two files hold.
 
 ## Database copies
 
-Local and staged backups share the copy rule in `modules/log/src/data/`. Copy the data before the
-keys and retry the pair if the key store changes across the copies. The order matters because nixie
-creates keys before committing records that use them and commits the start of a forget before
-deleting its keys. If the key store keeps changing, fail the backup.
+Local and staged backups share a copy rule. Copy the data before the keys and retry the pair if the
+key store changes across the copies. The order matters because nixie creates keys before committing
+records that use them and commits the start of a forget before deleting its keys. If the key store
+keeps changing, fail the backup.
 
 `nixie backup` can copy from a running server. It claims a new output directory and leaves an
 unfinished marker until both copies are in place, so a restore refuses an interrupted copy. Keep the
@@ -39,11 +39,10 @@ local copy lock shared among backups and exclusive for restore.
 
 ## Staged sets and receipts
 
-The server's schedule in `modules/backup` reconciles the set rows in SQLite with the shared staging
-directory. The job can pick up a set as soon as it sees the completion marker, even if the server
-stops before it records the set as staged. Write the marker after the copies and their manifest
-reach disk. At startup the schedule reconciles waiting rows against the markers and abandons rows
-without one.
+The server's schedule reconciles the set rows in SQLite with the shared staging directory. The job
+can pick up a set as soon as it sees the completion marker, even if the server stops before it
+records the set as staged. Write the marker after the copies and their manifest reach disk. At
+startup the schedule reconciles waiting rows against the markers and abandons rows without one.
 
 Periodic staging waits while a set is staged so an unavailable job cannot fill staging one set per
 interval. A finished forget can bring a set forward before a waiting set ships. The host command
@@ -59,9 +58,8 @@ notices for earlier failed or overdue sets.
 
 ## Data and key repositories
 
-The backup job in `apps/backup-job` mounts staging and holds the repository credentials. Restic
-encrypts copies on the host before upload. Keep the deployment key in nixie so the backup job cannot
-unwrap record keys.
+The backup job mounts staging and holds the repository credentials. Restic encrypts copies on the
+host before upload. Keep the deployment key in nixie so the backup job cannot unwrap record keys.
 
 Use separate repositories to keep a history of data snapshots while replacing the key snapshot. A
 successful receipt requires key pruning and a repository check. Removing a snapshot entry can leave
@@ -105,7 +103,7 @@ fails to parse, and copies that fail SQLite integrity or lack required tables. I
 on the target filesystem before replacing either and removes the old SQLite side files so an old
 write-ahead log cannot replay against the restored files.
 
-Keep `restore-incomplete` on disk from before the first replacement until nixie clears the old sets
+Keep the restore marker on disk from before the first replacement until nixie clears the old sets
 under the staging lock. A busy job can stop a restore after replacement, so the replacing marker
 still blocks startup and lets a retry finish. Once replacement and staging cleanup finish, the
 marker holds the recovery ID and the time of the newest record in the backup, when present.

@@ -22,8 +22,7 @@ A task is a piece of work the server keeps across restarts. Its inbox holds mess
 the runner. A turn is one invocation of the assistant on a thread, such as the ongoing conversation.
 The event log is the server's ordered record of what happened.
 
-Start in `apps/server/src/part/` to see where the server joins the parts.
-[Code layout](./code-layout.md) describes the package boundaries.
+Start with the server's wiring. [Code layout](./code-layout.md) describes the package boundaries.
 
 ## From a message to a reply
 
@@ -75,12 +74,12 @@ conversation guest cannot stand in for a change to either.
 
 ## Records, keys, and definitions
 
-The server keeps the [event log](./core/event-log.md) in `nixie.db`. Messages, task and action
-state, approvals, and account metadata share the writer. A projection is a table derived from
+The server keeps the [event log](./core/event-log.md) in its main database. Messages, task and
+action state, approvals, and account metadata share the writer. A projection is a table derived from
 records. For projections maintained on append, keep the record and the projection update in the same
 transaction so readers see one committed change. See [the database](./core/database.md).
 
-The server can leave ciphertext in the log when it deletes the key from `keys.db`. When changing
+The server can leave ciphertext in the log when it deletes the key from the key store. When changing
 where the assistant's context is stored, account for that copy in
 [forgetting](./core/forgetting.md). A sandbox can hold session state. The
 [backup job](./platform/backups.md) publishes eligible staged snapshots of both databases to

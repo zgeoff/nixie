@@ -24,12 +24,10 @@ destinations and effects that the connector prepares.
 
 ## The desktop and its disk
 
-The server wires the computer in `apps/server/src/part/`. The connector in
-`modules/connectors/src/computer/` owns the sandbox lifecycle, tab references and tool preparations.
-The guest in `guests/computer/` runs Chromium on the display the user watches and the assistant
-captures. The wire in `libs/wire/src/computer/` separates scan requests and desktop streams from
-tool replies. The connector serializes tool exchanges and assigns replies and scan refusals to the
-active call.
+The server wires the computer. The connector owns the sandbox lifecycle, tab references and tool
+preparations. The guest runs Chromium on the display the user watches and the assistant captures.
+The wire separates scan requests and desktop streams from tool replies. The connector serializes
+tool exchanges and assigns replies and scan refusals to the active call.
 
 A watch or tool can start the guest on demand. Watches, take-overs and time-limited holds for
 prepared browser or screen acts keep the sandbox awake. With memory suspension, idle sleep stops the
@@ -49,12 +47,12 @@ their data before Chromium starts writing to the profile.
 ## The browser and terminal
 
 The desktop image runs Chromium, the terminal and the display under separate accounts. The terminal
-account owns `~/files`. The profile's permissions keep the terminal account from reading it, and the
-parent directory keeps that account from replacing it. Commands and the interactive shell share a
-memory limit and run in network namespaces that cannot reach the display socket. File tools check
-for paths that escape `~/files` and perform reads and writes as the terminal account. Keep downloads
-crossing through the connector, which copies the browser's bytes into `~/files` without sharing the
-directory with Chromium.
+account owns the directory for working files. The profile's permissions keep the terminal account
+from reading it, and the parent directory keeps that account from replacing it. Commands and the
+interactive shell share a memory limit and run in network namespaces that cannot reach the display
+socket. File tools check for paths that escape the working files directory and perform reads and
+writes as the terminal account. Keep downloads crossing through the connector, which copies the
+browser's bytes into the working files directory without sharing it with Chromium.
 
 Keep Chromium's request interception alongside its address-checking proxy. The server needs the
 intercepted URL, headers and body because the proxy cannot read them inside an encrypted tunnel.
@@ -99,19 +97,19 @@ download clicks, because the page can send a request after the click returns.
 
 ## The watch stream
 
-The API in `modules/api/src/computer/` issues a short-lived, single-use watch ticket to a signed-in
-session with full access. An upgrade spends a valid ticket before checking that the cookie belongs
-to the same live session, so a ticket alone wakes nothing. A retry of the same ticket request mints
-a fresh one because nixie keeps the ticket out of the stored action result. The API tracks session
-liveness from the start of the watch and closes the socket on revocation or expiry.
+The API issues a short-lived, single-use watch ticket to a signed-in session with full access. An
+upgrade spends a valid ticket before checking that the cookie belongs to the same live session, so a
+ticket alone wakes nothing. A retry of the same ticket request mints a fresh one because nixie keeps
+the ticket out of the stored action result. The API tracks session liveness from the start of the
+watch and closes the socket on revocation or expiry.
 
-The web client in `apps/web/src/computer/` uses noVNC to view the stream relayed from the guest's
-private Unix socket. Keep both directions of the stream filtered on the server. The relay passes key
-and pointer input for the holding session and drops viewer clipboard messages, so the client sends a
-plain-text paste as keystrokes. For clipboard text from the desktop, the relay checks control when
-the header is complete and forwards the bounded message only once it is whole and the session still
-holds control. Keep encoding negotiation within what the relay can parse. If framing fails, the
-relay closes the stream because unknown bytes could contain clipboard text.
+The web client uses noVNC to view the stream relayed from the guest's private Unix socket. Keep both
+directions of the stream filtered on the server. The relay passes key and pointer input for the
+holding session and drops viewer clipboard messages, so the client sends a plain-text paste as
+keystrokes. For clipboard text from the desktop, the relay checks control when the header is
+complete and forwards the bounded message only once it is whole and the session still holds control.
+Keep encoding negotiation within what the relay can parse. If framing fails, the relay closes the
+stream because unknown bytes could contain clipboard text.
 
 ## Take-over and handover
 

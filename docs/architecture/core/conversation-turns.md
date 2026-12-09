@@ -27,19 +27,19 @@ budget.
 
 ## The inbox and the turn
 
-The conversation uses a fixed task that task controls refuse to close. The send path in
-`modules/api/src/kept` commits the message and the result for its client message ID together, so a
-retry can return the original sequence. A new send needs a live identity, an existing thread whose
-task is still open, and valid attachments. The API refuses audio when the listen feature is off. For
-a matching identity and operation, compare the retry with the original thread, attachment counts and
-any text and attachment bytes still readable. A fingerprint would outlive a forget of that text.
+The conversation uses a fixed task that task controls refuse to close. The API commits the message
+and the result for its client message ID together, so a retry can return the original sequence. A
+new send needs a live identity, an existing thread whose task is still open, and valid attachments.
+The API refuses audio when the listen feature is off. For a matching identity and operation, compare
+the retry with the original thread, attachment counts and any text and attachment bytes still
+readable. A fingerprint would outlive a forget of that text.
 
-The server wires the runner in `apps/server/src/conversation`. The runner in `modules/sessions/src`
-builds the system prompt for the current turn, even on resume. It can add events and memory to the
-inbox input. [Memory](./memory.md) owns what the runner can retrieve. Nixie can include pinned
-context when opening a session. On resume, the runner can send changes to pinned memory and suppress
-items the session already holds. When the turn has an inbox message, the preamble rides on the first
-one so its acknowledgement covers the opening notices it carries.
+The server wires the runner. The runner builds the system prompt for the current turn, even on
+resume. It can add events and memory to the inbox input. [Memory](./memory.md) owns what the runner
+can retrieve. Nixie can include pinned context when opening a session. On resume, the runner can
+send changes to pinned memory and suppress items the session already holds. When the turn has an
+inbox message, the preamble rides on the first one so its acknowledgement covers the opening notices
+it carries.
 
 If the guest supports live messages and the opening batch leaves no backlog, the runner can pass
 later arrivals into the turn. The Agent SDK guest can cut a streaming reply for a new user message
@@ -66,13 +66,12 @@ wait only for a ready or waiting conversation with a recorded step error.
 
 ## Session openings
 
-The host owns the committed point. The Agent SDK guest in `guests/conversation/src/turn` forks the
-transcript at the committed point, leaving uncommitted output behind. On resume, the guest reports a
-lost session if it detects a missing point or compaction past it. The host also opens a new session
-after a forget invalidates it, when the current persona differs from the one recorded at opening, or
-when the first visible message would exceed the remaining image budget of a session that already
-holds images. A policy change alone permits resume because the next tool call uses the current
-policy.
+The host owns the committed point. The Agent SDK guest forks the transcript at the committed point,
+leaving uncommitted output behind. On resume, the guest reports a lost session if it detects a
+missing point or compaction past it. The host also opens a new session after a forget invalidates
+it, when the current persona differs from the one recorded at opening, or when the first visible
+message would exceed the remaining image budget of a session that already holds images. A policy
+change alone permits resume because the next tool call uses the current policy.
 
 The event log lets the host rebuild even when the selected harness cannot resume the stored point.
 Replay a bounded slice of recent history after the readable summary's coverage, if there is one.
@@ -88,22 +87,22 @@ context reaches the threshold, even without another message. A resumed turn that
 compact from the point before the attempt, void its replies and leave its inbox input for the next
 turn. An opening turn that overflows fails the step.
 
-The compactor in `modules/compaction/src` asks the guest for a summary without tools. The size
-target can prompt one more call to shorten the summary. A successful compaction commits erasable
-summary text with the point it summarizes and its log coverage, and clears the point used for
-resume. Commit those changes together so a restart opens on the summary only after it stands in the
-log. After a failed threshold summary, nixie can still try a turn on the old session. If the old
-session then overflows, nixie keeps the compaction failure and fails the step. A failed overflow
-summary likewise leaves a failure record and the inbox work unread.
+The compactor asks the guest to summarize without using tools. The size target can prompt one more
+call to shorten the summary. A successful compaction commits erasable summary text with the point it
+summarizes and its log coverage, and clears the point used for resume. Commit those changes together
+so a restart opens on the summary only after it stands in the log. After a failed threshold summary,
+nixie can still try a turn on the old session. If the old session then overflows, nixie keeps the
+compaction failure and fails the step. A failed overflow summary likewise leaves a failure record
+and the inbox work unread.
 
 ## Turn input capture
 
 Turn input capture records model request bodies at the gateway, after any guest rewrite. The capture
 belongs to the step, so a turn, a rebuild attempt and summary calls in that step can share it. For a
-role with logging on, `modules/turn-inputs/src` needs a configured source that matches the profile
-URL. The gateway must confirm access to the spool, and the harness must preserve the capture tag. If
-nixie finds no usable point when planning capture, it tries to record a miss and sends requests
-without the tag.
+role with logging on, turn input capture needs a configured source that matches the profile URL. The
+gateway must confirm access to the spool, and the harness must preserve the capture tag. If nixie
+finds no usable point when planning capture, it tries to record a miss and sends requests without
+the tag.
 
 The host tags the gateway URL with a capture ID and a public key. The gateway strips the tag and
 uses the key to seal captured bytes in the spool, the folder intake reads. Intake can accept valid

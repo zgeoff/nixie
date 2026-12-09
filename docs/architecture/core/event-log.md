@@ -39,11 +39,11 @@ stored decisions. When a record carries a step key, SQLite refuses a second reco
 
 ## The writer
 
-Find writer startup in `modules/log/src/writer/`. The writer refuses known network filesystem types
-because the locks protect processes on one host. A second process cannot claim a data directory
-while the holder has the lock. Lock the directory to keep the writer lock separate from SQLite's
-locks on the database file. The writer refuses an interrupted restore and requires callers to opt in
-to opening a finished restore. See [Backups and restores](../platform/backups.md).
+The writer refuses known network filesystem types because the locks protect processes on one host. A
+second process cannot claim a data directory while the holder has the lock. Lock the directory to
+keep the writer lock separate from SQLite's locks on the database file. The writer refuses an
+interrupted restore and requires callers to opt in to opening a finished restore. See
+[Backups and restores](../platform/backups.md).
 
 The writer raises the epoch, a number stored in the main database, before migrations start. SQLite
 takes the write lock when the transaction opens, so the epoch claim waits behind writes already in
@@ -64,16 +64,14 @@ Use the write helper's transaction to queue commit hooks and mark topics whose r
 refresh. Both operations refuse a transaction from another source, and rollback discards both. The
 log refuses a second registration of topics for a record kind on the same writer. The writer sends
 the commit event even if a hook fails after the write commits. Treat a record wake-up as a prompt to
-read from the last sequence, since it can arrive without a new record. The write and subscription
-code lives in `modules/log/src/record/`. Readers in another process can watch the write-ahead log
-and poll for changes with the code in `modules/log/src/wal/`.
+read from the last sequence, since it can arrive without a new record. Readers in another process
+can watch the write-ahead log and poll for changes.
 
 ## Projections
 
-Keep folds deterministic. The server assembles the module folds in `apps/server/src/server/`,
-including folds for features that are off. Appending and replay use the same folds without opening
-sealed fields. Return the keys to include in projection changes, which capture each row after the
-fold or mark it missing.
+Keep folds deterministic. The server assembles module folds even for features that are off.
+Appending and replay use the same folds without opening sealed fields. Return the keys to include in
+projection changes, which capture each row after the fold or mark it missing.
 
 Use records to change state that a fold rebuilds. The rebuild clears the registered tables in
 reverse order so dependent tables clear first. It replays records in sequence order and regenerates

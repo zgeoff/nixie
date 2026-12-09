@@ -25,11 +25,10 @@ view current, see [the web client](./web-client.md).
 
 ## The shared contract
 
-Clients call oRPC under `/rpc` using types from `@heynixie/contract`. Change the shared oRPC
-contract and Zod schemas in `libs/contract` when a call's shape changes. The router in
-`modules/api/src/api` implements that contract, and a test checks that the committed OpenAPI
-document matches it. CI treats changes to the generated shape as breaking, including added
-procedures. The server mounts the router from `apps/server/src/server`.
+Clients call oRPC under `/rpc` using types from the shared contract package. When a call's shape
+changes, update the package's oRPC contract and Zod schemas. The server mounts the router that
+implements the contract. A test checks that the committed OpenAPI document matches the contract. CI
+treats changes to the generated API shape as breaking, including added procedures.
 
 Declaring `UNAUTHORIZED` tells the client what failure to handle. Check the caller's credential in
 each handler that requires one. Keep a procedure in the contract when a feature switch replaces its

@@ -27,11 +27,10 @@ explains how an approved call runs and how nixie settles its outcome.
 
 ## The proposal and its card
 
-The proposal module in `modules/proposals` owns the state and lapse time recorded in the event log.
-The feature that asks owns the details and applies approvals. Build the thread card and the approval
-digest, which gathers open proposals, from the same server records so an assistant reply cannot
-stand in for the details of the operation. Find that join in `modules/api/src/approval` and the card
-in `apps/web/src/approval`.
+The proposal module owns the state and lapse time recorded in the event log. The feature that asks
+owns the details and applies approvals. Build the thread card and the approval digest, which gathers
+open proposals, from the same server records so an assistant reply cannot stand in for the details
+of the operation. The server joins the records, and the web client renders the card.
 
 On an action card with a body, show what the tool would do and details that distinguish this action,
 such as the draft mail or the picture and point of a screen click. On a card with details, show why
@@ -47,13 +46,13 @@ its claim on the proposal. The card stays open while another proposer still has 
 
 ## The action hash
 
-The action hash ties an answer to the recorded operation. To hash a new tool call,
-`modules/policy/src/action` takes the SHA-256 of canonical JSON containing the tool name, arguments
-and resolved destinations. It includes the deadline and expected page URL or window when supplied.
-Keep these inputs tied to the recorded call. To queue a new action on approval, the handler needs
-readable arguments and must rebuild the hash from the stored details. A stored hash beside changed
-arguments cannot make them approvable. For a reopened action, check that the queue still holds that
-action for this proposal with the same hash and arguments.
+The action hash ties an answer to the recorded operation. For a new tool call, nixie takes the
+SHA-256 of canonical JSON containing the tool name, arguments and resolved destinations. It includes
+the deadline and expected page URL or window when supplied. Keep these inputs tied to the recorded
+call. To queue a new action on approval, the handler needs readable arguments and must rebuild the
+hash from the stored details. A stored hash beside changed arguments cannot make them approvable.
+For a reopened action, check that the queue still holds that action for this proposal with the same
+hash and arguments.
 
 The browser answers with the proposal ID and the hash from the card. If the feature reports that the
 operation has changed, refuse the stale answer and let the user review the refreshed card. For
@@ -87,9 +86,9 @@ another card's approval.
 
 A browser approval for an always-ask proposal or one that lifts an always-ask restriction needs a
 passkey check. Trusting a place to act needs one even on a routine card. Decline and defer leave
-that gate alone. For ordinary checks, bind the assertion in `modules/api/src/passkey` to the
-session's short-lived challenge for the proposal, action hash and choice, including the supplied
-rule or place selection. Retry with a new challenge after verification consumes one.
+that gate alone. For ordinary checks, bind the assertion to the session's short-lived challenge for
+the proposal, action hash and choice, including any supplied rule or place selection. Retry with a
+new challenge after verification consumes one.
 
 Open the session's in-memory window after the verified use commits, so a rollback leaves the window
 as it was. The window covers later ordinary checks in that session until it expires or the passkey

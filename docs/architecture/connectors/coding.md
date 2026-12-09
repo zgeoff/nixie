@@ -25,10 +25,10 @@ covers attempts and reconciliation. [Triggers](../core/triggers.md) covers deliv
 
 ## The session binding
 
-The server connects the runner in `modules/coding/` to the atc gateway through
-`adapters/coding-atc/` using a deployment credential. Without coding configuration, the server omits
-the tools, event source and cleanup sweep, and leaves existing coding tasks unclaimed. See
-[credentials](credentials.md) and [feature switches](../platform/feature-switches.md).
+The server connects the coding runner to atc's gateway through the coding adapter using a deployment
+credential. Without coding configuration, the server omits the tools, event source and cleanup
+sweep, and leaves existing coding tasks unclaimed. See [credentials](credentials.md) and
+[feature switches](../platform/feature-switches.md).
 
 `coding.start` returns a task ID. A new session needs a Git repository at an HTTPS or SSH address
 and runs on a configured target, which names where on an atc daemon it runs. Put the context the

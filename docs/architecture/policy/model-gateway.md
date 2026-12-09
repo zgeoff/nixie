@@ -27,13 +27,12 @@ how the user approves a raise and how nixie charges a turn.
 
 ## Model routes
 
-The session runners in `modules/sessions/src/` put the sandbox name and profile ID at the front of
-the request path when the spending stop is on. On sandbox creation, the imp adapter in
-`adapters/sandbox-imp/` checks the grant's host and, with the gateway enabled, its upstream. It
-scopes the grant to the sandbox and route together, so a guest cannot use that grant to pick another
-sandbox's count or another route's prices. The imp adapter retires kept sandboxes whose grants fail
-the route scope or upstream check. With the spending stop off, the runners add no sandbox or profile
-prefix.
+With the spending stop on, the session runners start the request path with the sandbox name and
+profile ID. When creating a sandbox, the imp adapter checks the grant's host and checks its upstream
+if the gateway is enabled. It scopes the grant to the sandbox and route together, so a guest cannot
+use that grant to pick another sandbox's count or another route's prices. The imp adapter retires
+kept sandboxes whose grants fail the route scope or upstream check. With the spending stop off, the
+runners add no sandbox or profile prefix.
 
 With the spending stop on, keep the profile URL at the origin so the gateway can read the sandbox
 name first. The server rejects profile paths, profile prices and model credentials in its secrets
@@ -42,12 +41,12 @@ with sandbox counting off expects the route in the first path segment. The serve
 name first, so its routed model calls need sandbox counting and a registered count.
 
 Keep the proxy's method and path allowlist tied to what the gateway can price, including supported
-helpers such as counting tokens on a Messages route. The proxy in `apps/model-gateway/src/proxy/`
-refuses unknown routes and calls outside the selected API. It also rejects background responses,
-model substitutions, fallback routing, premium tiers and provider-run entries in the tool list,
-because these can spend outside the route's prices or reply usage. If the caller supplies a provider
-selection, require the route's configured pin with fallbacks disabled. Reject duplicate JSON keys so
-the upstream parser reads the same values the gateway checked in the forwarded body.
+helpers such as counting tokens on a Messages route. The proxy refuses unknown routes and calls
+outside the selected API. It also rejects background responses, model substitutions, fallback
+routing, premium tiers and provider-run entries in the tool list, because these can spend outside
+the route's prices or reply usage. If the caller supplies a provider selection, require the route's
+configured pin with fallbacks disabled. Reject duplicate JSON keys so the upstream parser reads the
+same values the gateway checked in the forwarded body.
 
 ## Billing account
 
@@ -66,13 +65,13 @@ if its last login read lacks an active login with an account ID and plan type. T
 for a usable token again when the call arrives. The guest gets the account ID and plan type. The
 login tokens stay on the host.
 
-The gateway's login code in `apps/model-gateway/src/login/` keeps the refresh token in the route's
-login file and holds the access token in memory. Plan admission waits for a refresh in flight after
-finding an active login. Save a rotated refresh token before using its access token, and check that
-the same login still owns the file before saving, so a late refresh cannot undo a sign-in or
-sign-out. A login marked refused requires sign-in. The gateway refuses calls for a login marked as
-failing and keeps trying to refresh it. The gateway can refresh after an upstream authentication
-refusal, but it returns that refusal to the caller and leaves the retry to the caller.
+The gateway keeps the refresh token in the route's login file and holds the access token in memory.
+Plan admission waits for a refresh in flight after finding an active login. Save a rotated refresh
+token before using its access token, and check that the same login still owns the file before
+saving, so a late refresh cannot undo a sign-in or sign-out. A login marked refused requires
+sign-in. The gateway refuses calls for a login marked as failing and keeps trying to refresh it. The
+gateway can refresh after an upstream authentication refusal, but it returns that refusal to the
+caller and leaves the retry to the caller.
 
 ## Reply charges
 
@@ -114,11 +113,10 @@ charges without reserving spend for calls under way, so concurrent requests can 
 the scope of a limit refusal in the response and try to record it against the registered sandbox so
 the server can tell what stopped the step.
 
-The server uses `adapters/spend-model-gateway/` to read status and make changes on a separate
-control listener that requires its own bearer token. A day raise applies to one route or provider
-with a configured limit. The gateway keeps the larger of competing raises and enforces the cap on
-control requests. A host override for the current day takes precedence. A count correction replaces
-one named period without changing its limit or the other counts. Reject changes for ended periods so
-delayed requests cannot change a fresh count. Pass the sandbox limit revision when patching from a
-read so a delayed patch cannot overwrite a newer limit or change a sandbox registered again under
-the same name.
+The server uses its gateway client to read status and make changes on a separate control listener
+that requires its own bearer token. A day raise applies to one route or provider with a configured
+limit. The gateway keeps the larger of competing raises and enforces the cap on control requests. A
+host override for the current day takes precedence. A count correction replaces one named period
+without changing its limit or the other counts. Reject changes for ended periods so delayed requests
+cannot change a fresh count. Pass the sandbox limit revision when patching from a read so a delayed
+patch cannot overwrite a newer limit or change a sandbox registered again under the same name.

@@ -28,11 +28,11 @@ derived from them.
 ## Page reads and live updates
 
 Keep rendered pages out of HTTP caches because their HTML can contain conversation data. The
-renderer in `apps/web/src/client` uses the page request's session cookie as a bearer token, so its
-API reads have the browser's authority. Once the page loads, the browser calls the same API at the
-same-origin `/rpc` path with its session cookie. If the API refuses the session during a server
-render, check again in the browser before showing enrolment. A launch can omit the cookie from the
-first navigation even when the browser holds a valid session.
+renderer uses the page request's session cookie as a bearer token, so its API reads have the
+browser's authority. Once the page loads, the browser calls the same API at the same-origin `/rpc`
+path with its session cookie. If the API refuses the session during a server render, check again in
+the browser before showing enrolment. A launch can omit the cookie from the first navigation even
+when the browser holds a valid session.
 
 A thread page pairs its records with the log sequence it read at. Follow from that sequence, even
 for an empty page, so records committed between the read and the live connection still arrive. The
@@ -88,11 +88,11 @@ unconfigured, the API returns no public key and refuses subscription writes. It 
 endpoints and checks the session again inside the write transaction, so a concurrent revocation
 cannot leave a new row behind. Revoking a session deletes its subscriptions in the same transaction.
 
-The notifier in `modules/channels` batches changes and counts what still waits at send time, so a
-proposal settled during the wait can drop out of the notice. The notifier counts proposals due for
-review in the digest, unknown action outcomes, an open computer handover and pending vault entries
-flagged as overdue. A standing spending stop changes the text. The notifier starts at the log head
-and keeps its pending batch and any active notice in memory, so a restart clears both.
+The notifier batches changes and counts what still waits at send time, so a proposal settled during
+the wait can drop out of the notice. The notifier counts proposals due for review in the digest,
+unknown action outcomes, an open computer handover and pending vault entries flagged as overdue. A
+standing spending stop changes the text. The notifier starts at the log head and keeps its pending
+batch and any active notice in memory, so a restart clears both.
 
 Use recent heartbeats from visible signed-in pages for presence, since a background stream can stay
 connected after the user leaves. Presence can delay a new notice while a quiet update can still
@@ -101,11 +101,11 @@ notices unless an unknown action outcome or a spending stop triggered the batch.
 push sender and use a separate notification tag and a link to the call. [Calls](./calls.md) covers
 ringing and call state.
 
-The adapter in `adapters/push-webpush` signs and encrypts the notice. Keep the payload to short
-status text, a link and an alert flag because the browser can show it outside the signed-in app.
-Send through the checked outbound proxy because the endpoint comes from the browser. If the push
-service says a subscription is gone, delete it by endpoint and registration version, so a late
-response cannot remove a newer registration. Before a retry, reread subscriptions and what still
-waits. The service worker replaces ordinary notices under one tag. When the user taps an ordinary
-notice, the browser opens the proposals page and reads details from nixie.
-[Outbound requests](../connectors/outbound-requests.md) covers address checks.
+The push sender signs and encrypts the notice. Keep the payload to short status text, a link and an
+alert flag because the browser can show it outside the signed-in app. Send through the checked
+outbound proxy because the endpoint comes from the browser. If the push service says a subscription
+is gone, delete it by endpoint and registration version, so a late response cannot remove a newer
+registration. Before a retry, reread subscriptions and what still waits. The service worker replaces
+ordinary notices under one tag. When the user taps an ordinary notice, the browser opens the
+proposals page and reads details from nixie. [Outbound requests](../connectors/outbound-requests.md)
+covers address checks.

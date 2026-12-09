@@ -28,12 +28,12 @@ session is live. The user can issue more codes over the local host socket or fro
 session. The API stores the scope with the code, so the caller who issues it decides the new
 session's access.
 
-Keep code use and session creation in one write transaction in `modules/api/src/enrolment/`, so
-concurrent claims can create at most one session. The API stores hashes of codes and session tokens,
-so retrying a lost response means replacing the returned secret. An enrolment retry needs the same
-client action ID and matching code, device name and token delivery. Before the code expires, that
-retry replaces the previous token for the same unrevoked session. The issuing session can retry
-issuance to replace an unused, unexpired code and keep its scope and expiry.
+Claim the code and create the session in one write transaction so concurrent claims can create at
+most one session. The API stores hashes of codes and session tokens, so retrying a lost response
+means replacing the returned secret. An enrolment retry needs the same client action ID and matching
+code, device name and token delivery. Before the code expires, that retry replaces the previous
+token for the same unrevoked session. The issuing session can retry issuance to replace an unused,
+unexpired code and keep its scope and expiry.
 
 ## Client sessions and screens
 
@@ -42,13 +42,13 @@ idle session even if the browser still has its cookie. Ordinary authenticated ca
 at a limited rate. A screen stream refreshes last use for a device session with a live token while
 the screen listens. Holding a screen stream open does not refresh a full session's last use.
 
-The device module in `modules/devices/src/` owns the screen record and its short ID. With devices
-enabled, fresh enrolment creates the record in the same transaction as the session, and session
-relabelling and revocation update or remove existing records in their own transactions. When devices
-are off, the client API refuses code requests with device scope, and fresh device claims fail even
-for codes issued on the host. When devices return, startup removes records for revoked sessions and
-refreshes stale labels on existing records. A full session that enrolled while devices were off can
-register its screen later under the same identity.
+The device subsystem owns the screen record and its short ID. With devices enabled, fresh enrolment
+creates the record in the same transaction as the session, and session relabelling and revocation
+update or remove existing records in their own transactions. When devices are off, the client API
+refuses code requests with device scope, and fresh device claims fail even for codes issued on the
+host. When devices return, startup removes records for revoked sessions and refreshes stale labels
+on existing records. A full session that enrolled while devices were off can register its screen
+later under the same identity.
 
 Keep session-authenticated screen access tied to the session identity. Device sessions can make only
 named RPCs, and the shared live feed admits them only on its screen branch. Handlers that require a
@@ -56,17 +56,16 @@ screen resolve it from the caller's identity, so the caller cannot select anothe
 client with no screen record must register before using those handlers.
 
 Signing out revokes the session on the server and clears the cookie for a cookie caller. The user
-can revoke another client session from a full session. Keep the caller's liveness check inside the
-write transactions for client code issuance and `sessions.revoke`, so a revocation that commits
-after request authentication can still stop the write. An open client feed watches for the caller's
+can revoke another client session from a full session. When a client requests a code or revokes a
+session by ID, check inside the write transaction that the caller's session is live so a revocation
+that commits after authentication can stop the write. An open client feed watches for the caller's
 revocation in the log. An open screen feed ends when revocation removes its screen.
 
 ## Passkey registration
 
-Passkey registration in `modules/api/src/passkey/` requires an HTTPS origin with a domain name. Live
-credentials pin registration to that origin. Passkeys share a WebAuthn user handle, the identifier
-for the user at that site, so a credential registered from one full session can answer a challenge
-from another.
+Register passkeys only from an HTTPS origin with a domain name. Live credentials pin registration to
+that origin. Passkeys share a WebAuthn user handle, the identifier for the user at that site, so a
+credential registered from one full session can answer a challenge from another.
 
 The host's one-use registration code and an assertion from a live passkey are separate ways to
 authorize a registration. Issuing registration options without a live passkey requires the host
@@ -85,12 +84,12 @@ copy. [Credentials](../connectors/credentials.md)
 
 ## Passkey checks and revocation
 
-The browser in `apps/web/src/passkey/` asks the authenticator for an assertion, its signed response
-to a challenge. The API binds the challenge to the asking session and the operation's passkey check.
-The verifier consumes a matching session challenge even if verification fails or the write rolls
-back. Verification requires a live credential, a valid signature, user verification, and a match for
-the stored origin and its hostname, the relying party ID. If either the stored or reported signature
-counter is nonzero, the reported counter must exceed the stored one.
+The browser asks the authenticator for an assertion, a signed response to a challenge. The API binds
+the challenge to the requesting session and the operation's passkey check. The verifier consumes a
+matching session challenge even if verification fails or the write rolls back. Verification requires
+a live credential, a valid signature, user verification, and a match for the stored origin and its
+hostname, the relying party ID. If either the stored or reported signature counter is nonzero, the
+reported counter must exceed the stored one.
 
 The shared check records a passed assertion in the write transaction and opens a short window for
 that session after commit, so a rollback leaves neither the record nor a new window. An eligible

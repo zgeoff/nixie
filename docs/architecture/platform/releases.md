@@ -24,16 +24,16 @@ flowchart LR
     Packages --> Publish[npm publish]
 ```
 
-Each publishing job in `.github/workflows/` and `scripts/release/` reuses artifacts built by its CI
-run. Before tagging images, the publisher refuses any version tag that points to a different digest.
-It tags the sandbox images before the server so a tool watching the server tag can find the matching
-guests. The server carries their digest-pinned manifest, and the release build refuses a server
-bundle that carries a known test-build identifier.
+Each publishing job reuses artifacts that its CI run built. Before tagging images, the publisher
+refuses any version tag that points to a different digest. It tags the sandbox images before the
+server so a tool watching the server tag can find the matching guests. The server carries their
+digest-pinned manifest, and the release build refuses a server bundle that carries a known
+test-build identifier.
 
 The publisher attaches the deployment config schema, the definitions manifest and rules schemas, and
 the Linux x64 model gateway binary to the GitHub release. It verifies the downloaded binary against
-the build job's checksum. It uploads `release.json` once the images are tagged and the schemas are
-attached. The manifest ties the server, web, backup and sandbox images to the tested commit by
+the build job's checksum. It uploads the release manifest after tagging the images and attaching the
+schemas. The manifest ties the server, web, backup and sandbox images to the tested commit by
 version tag and digest, and carries the migration and config summaries from the release notes.
 
 CI publishes the API contract and the Pulumi Kubernetes component to npm at their packed versions.
@@ -41,12 +41,12 @@ The component defaults to the backup image pinned when CI packs it.
 
 ## Database upgrades and rollback
 
-The writer takes a local copy of the main database before upgrading an existing schema. In
-`libs/db/src/migration/`, the schema version and reader gate commit with the migration, so a failed
-migration leaves the database at the last version that committed. A build that writes the stored
-schema version or an earlier one runs no migrations. If it falls below the gate, it refuses startup
-and points to the local copy named for the highest schema version at or below what the build writes.
-If it cannot find such a copy, it directs the user to restore a backup.
+The writer takes a local copy of the main database before upgrading an existing schema. The schema
+version and reader gate commit with the migration, so a failed migration leaves the database at its
+last committed version. A build that writes the stored schema version or an earlier one runs no
+migrations. If it falls below the gate, it refuses startup and points to the local copy named for
+the highest schema version at or below what the build writes. If it cannot find such a copy, it
+directs the user to restore a backup.
 
 Keep released migrations in order and intact. The release check uses the previous release tag when
 comparing migration names and schema. When the build still declares the schema readable by the
@@ -78,9 +78,9 @@ back with a sandbox manifest the older release accepts, because its parser refus
 keys and requires digest pins.
 
 The log's object payload codecs can discard extra fields on decode, but still need the fields and
-types their readers expect. Backup manifests and receipts in `libs/wire/` use strict versioned
-schemas, so adding a field to an existing format can break a reader even when the database is
-readable. Keep the backup and turn-input fixtures in the form their writers produced, so tests
+types their readers expect. Adding a field to an existing backup manifest or receipt format can
+break a reader even when the database is readable, because those formats have strict versioned
+schemas. Keep the backup and turn-input fixtures in the form their writers produced, so tests
 exercise the bytes that cross a release boundary. The model gateway has its own versioned spend
 file. It converts the older shapes it recognizes on startup and refuses an unsupported shape
 independently of the server's database gate.

@@ -24,13 +24,12 @@ covers matching and conflicts. [Approvals](approvals.md) covers how the user ans
 
 ## Call scope
 
-The dispatcher in `modules/tools/src/` builds the call for the evaluator in
-`modules/policy/src/rule/`. The host supplies the tool list, connection limits and where the
-caller's content came from. The call's snapshot supplies rules, places and tool declarations. Prefer
-its declaration over the one in code so the decision uses the effects in force for the call.
-Preparation can replace destinations with what the tool actually reaches and add effects to the
-declaration. A call prepared as a send still faces the send checks when its declaration starts with
-a read.
+The dispatcher builds the call for the evaluator. The host supplies the tool list, connection limits
+and where the caller's content came from. The call's snapshot supplies rules, places and tool
+declarations. Prefer its declaration over the one in code so the decision uses the effects in force
+for the call. Preparation can replace destinations with what the tool actually reaches and add
+effects to the declaration. A call prepared as a send still faces the send checks when its
+declaration starts with a read.
 
 The evaluator denies calls without a tool declaration or with no effects. A variant can use its base
 tool's place on the caller's list while facing rules specific to the variant. The evaluator denies
@@ -98,12 +97,12 @@ revision, destination permissions or consent result. When the record has replay 
 helper uses its snapshot, time and consent result to judge the recorded call without asking the
 checker again.
 
-The attempt check in `apps/server/src/action/` uses current policy and time with the recorded scope,
-destinations and consent. It evaluates the queued arguments, including edits made during approval,
-and can reuse the recorded lift amount. A denial stops even an approved action. A new ask holds an
-action queued without approval. An existing approval answers an ordinary ask, but a routine approval
-cannot answer an always-ask verdict. A change to a pinned tool's form or declaration can turn an
-allow into that verdict.
+The attempt check uses current policy and time with the recorded scope, destinations and consent. It
+evaluates the queued arguments, including edits made during approval, and can reuse the recorded
+lift amount. A denial stops even an approved action. A new ask holds an action queued without
+approval. An existing approval answers an ordinary ask, but a routine approval cannot answer an
+always-ask verdict. A change to a pinned tool's form or declaration can turn an allow into that
+verdict.
 
 A task runner can queue an action without a tool call. The attempt check uses the task as caller and
 includes the action's own declared effects, so a declaration for the tool that queues the action

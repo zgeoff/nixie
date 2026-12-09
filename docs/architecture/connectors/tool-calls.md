@@ -35,11 +35,11 @@ for proposals that wait for the user, and [actions](../core/actions.md) for work
 
 ## Registry
 
-The server assembles the registry in `apps/server/src/` from nixie's definitions and live sources.
-The registry in `modules/tools/src/` rejects duplicate names among nixie's definitions and gives
-those definitions precedence over sources. At startup, the conversation rejects a configured MCP
-server ID that would claim the first segment of a local tool's name, so a server wildcard has a
-distinct namespace. [MCP](./mcp.md) covers which tools a connected server supplies.
+The server assembles the registry from nixie's definitions and live sources. The registry rejects
+duplicate names among nixie's definitions and gives those definitions precedence over sources. At
+startup, the conversation rejects a configured MCP server ID that would claim the first segment of a
+local tool's name, so a server wildcard has a distinct namespace. [MCP](./mcp.md) covers which tools
+a connected server supplies.
 
 Keep the schemas and declaration in agreement so the endpoint can check inputs and handle results
 according to their sources. The registry requires definitions it registers to use object schemas and
@@ -54,11 +54,11 @@ validates with Zod.
 The endpoint marks tools as deferred unless they belong to nixie's preloaded set, so tools from
 connected MCP servers stay deferred. For Agent SDK profiles without request rewriting, the
 conversation lists groups with deferred tools in scope. The endpoint can use group text or an MCP
-server description as a search hint for deferred tools. In `guests/conversation/src/`, Claude Code's
-`ToolSearch` loads selected schemas for later model requests. For profiles outside Claude that use
-the request rewriter, the guest strips Claude's placeholder and deferral field from the model
-requests it forwards. A tool found by search faces the same call checks as a tool whose name the
-assistant already knew.
+server description as a search hint for deferred tools. Claude Code's `ToolSearch` loads selected
+schemas in the guest for later model requests. For profiles outside Claude that use the request
+rewriter, the guest strips Claude's placeholder and deferral field from the model requests it
+forwards. A tool found by search faces the same call checks as a tool whose name the assistant
+already knew.
 
 ## The call's scope and result
 

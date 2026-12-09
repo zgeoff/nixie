@@ -31,8 +31,8 @@ leases and the inbox that receives action outcomes.
 ## Action queue
 
 Keep the queue rebuildable from the [event log](event-log.md), so a runner can pick up work after
-the process that queued it has gone. The actions module in `modules/actions/` owns the queue and its
-attempt and outcome records. When a tool call's wait for a reply ends, the queue keeps the work.
+the process that queued it has gone. The actions module owns the queue and its attempt and outcome
+records. When a tool call's wait for a reply ends, the queue keeps the work.
 
 The queue accepts a call allowed by policy only from the step that still holds the task's lease.
 Apply an approval to its action in the transaction that records the user's answer, so a repeated
@@ -53,12 +53,11 @@ lease, and approval or a user-requested retry can wake the task to run it. Requi
 lease when recording an attempt's start or result. If the worker loses its lease during the call,
 the attempt stays open for recovery.
 
-When nixie can replay a call, the attempt check in `apps/server/src/action/` uses the queued
-arguments to apply current policy, including edits saved at queue time. It reuses the stored
-context, destinations and consent answer, so a retry does not ask the consent checker to judge the
-same message again. A runner action uses its own declared effects and the task as caller. The check
-lets a non-runner action through when it finds no stored call to recheck. The execution path still
-needs readable queued arguments.
+When nixie can replay a call, the attempt check uses the queued arguments to apply current policy,
+including edits saved at queue time. It reuses the stored context, destinations and consent answer,
+so a retry does not ask the consent checker to judge the same message again. A runner action uses
+its own declared effects and the task as caller. The check lets a non-runner action through when it
+finds no stored call to recheck. The execution path still needs readable queued arguments.
 
 A denial stops even an approved action. An ordinary ask can reuse the approval. A routine approval
 needs a new question when the check returns an always-ask verdict, which can happen when a versioned

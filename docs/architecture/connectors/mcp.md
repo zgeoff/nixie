@@ -30,13 +30,12 @@ declaration.
 
 ## Server approval and sign-in
 
-Find the proxy in `modules/mcp/src` and its wiring in `apps/server/src/part`. At startup the proxy
-compares configured access with the facts in use in the event log. A new server or a wider request
-puts the server on hold, including calls under its old configuration. A new URL or OAuth client ID,
-an added scope, or a private network range that reaches beyond the old range counts as widening.
-Narrowing alone takes effect at startup. A narrowing that drops a scope discards the grant. Changing
-the URL or client ID requires a new grant after approval. Removing a server drops its credential
-references and keeps its pins for comparison if it returns. The
+At startup the proxy compares configured access with the facts in use in the event log. A new server
+or a wider request puts the server on hold, including calls under its old configuration. A new URL
+or OAuth client ID, an added scope, or a private network range that reaches beyond the old range
+counts as widening. Narrowing alone takes effect at startup. A narrowing that drops a scope discards
+the grant. Changing the URL or client ID requires a new grant after approval. Removing a server
+drops its credential references and keeps its pins for comparison if it returns. The
 [approval system](../policy/approvals.md) binds an answer to the operation still attached to the
 server or tool.
 

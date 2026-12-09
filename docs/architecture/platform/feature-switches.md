@@ -30,16 +30,16 @@ off. `images: null` turns images off too. The API reports `spend` for `spendStop
 `spendStop`, the server requires local prices for profiles used by tasks, workers or selectable
 models, and refuses Codex profiles that use ChatGPT sign-in because they need the gateway's logins.
 
-The planner in `apps/server/src/part/` leaves out parts whose feature is off. Declare a hard
-dependency on another feature in `requires` and name the part in `needs`. The planner refuses a
-selected part if the dependency lacks that declaration or the required feature is off. The config
-validator also enforces the vault's dependency on the computer and the wallet's dependency on both.
+The planner leaves out parts whose feature is off. Declare a hard dependency on another feature in
+`requires` and name the part in `needs`. The planner refuses a selected part if the dependency lacks
+that declaration or the required feature is off. The config validator also enforces the vault's
+dependency on the computer and the wallet's dependency on both.
 
 The planner refuses a core part that names an optional part in `needs`. Declare it in `uses` and
-read it with `find` when the caller needs it. A part that was left out and a part that has yet to
-start both read as `null`. A `uses` entry gives permission to look for the part without making it
-start first. For planned parts, the graph rejects undeclared reads, unknown dependency names and
-cycles in hard dependencies.
+look it up when needed. A part that was left out and a part that has yet to start both read as
+`null`. A `uses` entry gives permission to look for the part without making it start first. For
+planned parts, the graph rejects undeclared reads, unknown dependency names and cycles in hard
+dependencies.
 
 ## Live work
 
@@ -48,11 +48,11 @@ enabled part or a configured model profile can still block startup if the manife
 left out of the plan contributes neither required nor optional images. The readiness endpoint uses
 sandbox host and image reports for its dependency check.
 
-Gate live contributions to shared registries as well as startup parts. The server fills lists in
-`apps/server/src/feature/` before opening the log and registers live record topics before starting
-the parts. Omitting a tool still leaves a trace if a prompt group advertises it or an inbox kind
-delivers its notices. Background work needs the same care. With Google off, a stored connection
-starts no Gmail poll, and the shared wake flush skips its held matches when waking tasks.
+Gate live contributions to shared registries as well as startup parts. The server fills the shared
+registry lists before opening the log and registers live record topics before starting the parts.
+Omitting a tool still leaves a trace if a prompt group advertises it or an inbox kind delivers its
+notices. Background work needs the same care. With Google off, a stored connection starts no Gmail
+poll, and the shared wake flush skips its held matches when waking tasks.
 
 ## Callers
 
@@ -61,13 +61,13 @@ hide navigation entries and explain the switch on pages that read it. The client
 defaults to on until the list arrives, so keep the refusal in the server even when the client hides
 the entry.
 
-The router in `modules/api/` keeps the typed procedures mounted. It guards feature operations or
-mounts handlers that refuse without the feature. The session API returns `FEATURE_OFF` as HTTP `409`
-with the feature name. The host MCP and spending procedures omit the name. Check shared endpoints
-and streams too. A vault passkey challenge needs the vault, and a device stream needs the devices
-part. With devices off, a fresh claim on a device enrolment code gets `ENROLMENT_CODE_INVALID` and a
-frame request falls through to the API checks. With listen off, the conversation send’s audio check
-rejects audio with `AUDIO_REFUSED`.
+The router keeps the typed procedures mounted. It guards feature operations or mounts handlers that
+refuse without the feature. The session API returns `FEATURE_OFF` as HTTP `409` with the feature
+name. The host MCP and spending procedures omit the name. Check shared endpoints and streams too. A
+vault passkey challenge needs the vault, and a device stream needs the devices part. With devices
+off, a fresh claim on a device enrolment code gets `ENROLMENT_CODE_INVALID` and a frame request
+falls through to the API checks. With listen off, the conversation send’s audio check rejects audio
+with `AUDIO_REFUSED`.
 
 ## Stored work
 

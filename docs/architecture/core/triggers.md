@@ -24,12 +24,12 @@ ready for a step. The wake flush delivers arrivals that rules held for later.
 
 ## Delivery and restart
 
-Keep event acceptance and source progress in the same write transaction. In
-`modules/triggers/src/core`, the trigger core commits a batch's records and its changed cursor
-together. The core passes each source its last committed cursor at startup. The core takes a key for
-the source and event when it records a fire, skip or accepted input. That key blocks a duplicate
-within a batch as well as a replay. A batch can advance its cursor past events it ignored. The
-schedule source instead reads its progress from the armed schedules on its next tick.
+Keep event acceptance and source progress in the same write transaction. The trigger core commits a
+batch's records and its changed cursor together. The core passes each source its last committed
+cursor at startup. The core takes a key for the source and event when it records a fire, skip or
+accepted input. That key blocks a duplicate within a batch as well as a replay. A batch can advance
+its cursor past events it ignored. The schedule source instead reads its progress from the armed
+schedules on its next tick.
 
 The server binds tasks and creates the conversation before it starts the schedule source. Keep that
 order so a fire has a target from the first tick. In the write transaction, scheduled delivery
@@ -65,12 +65,12 @@ offset-free one-time date in the user's zone and refuse past times. A one-time t
 file requires an offset and can already be due when nixie first reads the file.
 
 A one-time trigger stays due however late it is. A committed fire or skip withdraws it in the same
-transaction, and the definition seed consults the spent key before binding and arming it again. In
-`modules/reminders`, keep changes to the reminder and its arming in the same transaction so delivery
-sees the right version. A reminder skip advances the watermark to the slot it drops. After a snooze
-ends, the source skips the lateness check if the snoozed slot is still the newest due slot. Both
-operations require an active recurring reminder with a next slot. Snooze must end in the future,
-after that slot and before the following one if there is one.
+transaction, and the definition seed consults the spent key before binding and arming it again. Keep
+changes to the reminder and its arming in the same transaction so delivery sees the right version. A
+reminder skip advances the watermark to the slot it drops. After a snooze ends, the source skips the
+lateness check if the snoozed slot is still the newest due slot. Both operations require an active
+recurring reminder with a next slot. Snooze must end in the future, after that slot and before the
+following one if there is one.
 
 ## Scheduled targets
 

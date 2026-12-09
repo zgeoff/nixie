@@ -26,9 +26,7 @@ See [the client API](./api.md) for session checks and client action IDs,
 
 ## Rings
 
-Find the call lifecycle in `modules/calls`, its wiring in `apps/server/src/call`, and the browser's
-media and call state in `apps/web/src/call`. Nixie rings browsers through web push. The phone
-connector handles [texts](../connectors/texts.md).
+Nixie rings browsers through web push. The phone connector handles [texts](../connectors/texts.md).
 
 Voice configuration enables the calls module. Both kinds of start still require a speech layer, a
 price from the voice definitions, and room for a minute in both call budgets. Check for an open call
@@ -53,11 +51,10 @@ An unanswered ring closes without a turn, a charge or a summary.
 
 ## Speech connection
 
-The adapter in `adapters/speech-gpt-live` opens GPT-Live with the server's credential and attaches a
-WebSocket for transcripts and commands. Audio goes directly between the browser and OpenAI over
-WebRTC. The adapter disables events in both directions on the browser's data channel, so
-instructions and commands stay on the server's connection. Nixie requests that OpenAI disable
-session storage.
+The speech adapter opens GPT-Live with the server's credential and attaches a WebSocket for
+transcripts and commands. Audio goes directly between the browser and OpenAI over WebRTC. The
+adapter disables events in both directions on the browser's data channel, so instructions and
+commands stay on the server's connection. Nixie requests that OpenAI disable session storage.
 
 The browser gets microphone access before it sends a start or answer, so a microphone refusal cannot
 claim the call. With voice on, the call API requires a full-scope session. Such a session can read

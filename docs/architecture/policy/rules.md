@@ -14,12 +14,11 @@ The [decision point](./decision-point.md) checks rules alongside the other limit
 
 ## Matching calls
 
-Nixie requires the call to meet all the fixed restrictions a rule specifies. In
-`modules/policy/src/rule`, an allow that restricts effects, sources, destinations or the values of a
-list argument must cover the whole nonempty set. For each of those fixed restrictions, an ask or
-deny needs one covered value. A matching deny beats an ask, and a matching ask beats an allow,
-regardless of specificity. When nixie chooses among matching rules of the same outcome, it picks the
-first by ID.
+Nixie requires the call to meet all the fixed restrictions a rule specifies. An allow that restricts
+effects, sources, destinations or the values of a list argument must cover the whole nonempty set.
+For each of those fixed restrictions, an ask or deny needs one covered value. A matching deny beats
+an ask, and a matching ask beats an allow, regardless of specificity. When nixie chooses among
+matching rules of the same outcome, it picks the first by ID.
 
 A rule can match a call without giving its destinations permission. To give permission through an
 allow rule, cover the destination in the rule's destination field. For email, use the exact address
@@ -28,10 +27,10 @@ because a wildcard can match an address but cannot grant it permission.
 ## Conditions
 
 A rule can add a boolean expression in Common Expression Language (CEL), with a note that explains
-it in plain words. Keep the language, input and work limits in `modules/policy/src/condition`
-because a timer cannot interrupt synchronous evaluation. In the input to a condition, omit the whole
-argument when the tool declares content anywhere inside it. Use the call's time and require an
-explicit zone for local time checks, so replay gives the same time even on a different host.
+it in plain words. Keep the language, input and work limits in the condition evaluator because a
+timer cannot interrupt synchronous evaluation. In the input to a condition, omit the whole argument
+when the tool declares content anywhere inside it. Use the call's time and require an explicit zone
+for local time checks, so replay gives the same time even on a different host.
 
 Nixie evaluates the condition after the fixed fields match. A false condition makes the rule miss.
 An error makes an allow rule miss and counts as a match for an ask rule. If the decision reaches the
@@ -60,11 +59,10 @@ without a second approval. In otherwise valid rule files, nixie skips an allow w
 top-level field and drops the field from an ask or deny. Keep that distinction so a release cannot
 grant wider authority by ignoring a restriction it does not understand.
 
-In `modules/definitions/src/rule`, a change made inside nixie takes precedence over the repo entry
-with the same ID, including when that change removes the rule. Nixie drops its separate change when
-the loaded repo rules match the change. Until then, nixie reports a conflict if the loaded repo
-version differs from the version the change was made against. The change stays in force so a repo
-edit cannot silently reverse it.
+A change made inside nixie takes precedence over the repo entry with the same ID, including when
+that change removes the rule. Nixie drops its separate change when the loaded repo rules match the
+change. Until then, nixie reports a conflict if the loaded repo version differs from the version the
+change was made against. The change stays in force so a repo edit cannot silently reverse it.
 
 Keeping nixie's version updates the base of its change. Keeping the repo's version retires the
 change and puts the repo version or removal in force without a widening check. The device checks the
@@ -82,17 +80,15 @@ declined or lapses blocks a new suggestion. A later decline of a call in the gro
 open suggestion. Nixie skips forgotten examples and uses shared scalar arguments as checks, leaving
 out lists and declared free text.
 
-Keep references to the approved examples with a suggestion. In
-`modules/definitions/src/proposed-rule`, an edit checks the hash of the pending or deferred proposal
-and replaces it in the same transaction. The replacement keeps those references and needs its own
-approval. Nixie keeps the proposed rule in erasable fields and refuses approval if it can no longer
-read the rule.
+Keep references to the approved examples with a suggestion. To edit a pending or deferred proposal,
+nixie checks its hash and replaces the proposal in the same transaction. The replacement keeps those
+references and needs its own approval. Nixie keeps the proposed rule in erasable fields and refuses
+approval if it can no longer read the rule.
 
 ## Mandates
 
 The assistant can propose a mandate through `rule.propose_mandate`, and the user can propose one
 from a device. Nixie refuses invalid allow rules, unknown vault groups and an expiry outside the
-permitted window. Approval must arrive before expiry. In `modules/definitions/src/mandate`, keep
-that expiry on the rules so they stop matching even if the timer has yet to retire them. End a
-mandate to retire its in-force rule changes together. Nixie keeps those rules out of the repo export
-so a temporary grant stays local to nixie.
+permitted window. Approval must arrive before expiry. Keep that expiry on the rules so they stop
+matching even if the timer has yet to retire them. End a mandate to retire its in-force rule changes
+together. Nixie keeps those rules out of the repo export so a temporary grant stays local to nixie.

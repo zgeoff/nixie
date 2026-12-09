@@ -29,10 +29,9 @@ sandbox's permitted requests.
 ## Connector credentials
 
 The server decrypts its deployment secrets with SOPS at startup and keeps the decrypted file
-contents in memory. The credential store in `modules/credentials` resolves configured names from
-that file. For OAuth, it uses encrypted refresh tokens and client secrets held by the connections
-backend in `modules/connections`. Give a connector a bound sender so the code that builds the tool
-result can work without the secret.
+contents in memory. The credential store resolves configured names from that file. For OAuth, it
+uses encrypted refresh tokens and client secrets held by the connections backend. Give a connector a
+bound sender so the code that builds the tool result can work without the secret.
 
 The connector's sender can narrow the binding's origins. It refuses requests and followed redirects
 outside those origins, URLs with a username or password, and caller-supplied reserved headers. A
@@ -60,13 +59,13 @@ carrying the value. The broker attaches the value for that route.
 
 ## Vault entries
 
-The vault in `modules/vault` exposes account IDs and metadata to the assistant. It keeps secrets
-behind key references, so records can track an entry without holding its password or card details.
-An unlocked entry opens with the deployment key. Locking replaces that copy with a secret encrypted
-under an entry key, which the vault seals to its public key. To lock an entry, the server requires a
-stored copy of the private key for a live passkey. On revocation, the server protects the last live
-passkey copy recorded for a live locked entry, including entries with individually wrapped keys.
-While the vault is off, it blocks revocation of passkeys with stored copies that it cannot remove.
+The vault exposes account IDs and metadata to the assistant. It keeps secrets behind key references,
+so records can track an entry without holding its password or card details. An unlocked entry opens
+with the deployment key. Locking replaces that copy with a secret encrypted under an entry key,
+which the vault seals to its public key. To lock an entry, the server requires a stored copy of the
+private key for a live passkey. On revocation, the server protects the last live passkey copy
+recorded for a live locked entry, including entries with individually wrapped keys. While the vault
+is off, it blocks revocation of passkeys with stored copies that it cannot remove.
 
 The user can reveal a secret through the client API with a fresh passkey tap bound to that reveal.
 For an entry sealed to the vault's public key, the web client uses the tap to open the private key
@@ -85,11 +84,10 @@ tap bound to the forget even when the user has recently approved other vault wri
 
 For a password fill, the vault uses the tab's origin and address as reported by the browser. The
 vault checks the allowed tab origin when preparing the fill and the approved entry version when
-handing off the password. The page can change after approval, so the browser guest in
-`guests/computer` checks the live page and refuses stale controls and cross-origin password form
-actions before filling. A card fill can use payment frames whose origins the user has allowed for
-that card. Keep plaintext in the private fill call. The credential store refuses vault bindings for
-HTTP fetches.
+handing off the password. The page can change after approval, so the browser guest checks the live
+page and refuses stale controls and cross-origin password form actions before filling. A card fill
+can use payment frames whose origins the user has allowed for that card. Keep plaintext in the
+private fill call. The credential store refuses vault bindings for HTTP fetches.
 
 Sign-up saves the generated password in a pending entry before the fill. If the browser stops
 answering after the fill starts, keep the entry because the site may already have taken the

@@ -16,9 +16,8 @@ happens to backups.
 ## OAuth client
 
 Use the deployment's own OAuth client so the nixie project stays out of the path to the user's data.
-The connections module in `modules/connections` allows one registered client per connector at a
-time. The Google connections API in `modules/api/src/connection` requires a valid device session and
-a running connections service with Google enabled.
+Allow at most one registered client per connector. Call the Google connections API from a valid
+device session while the connections service is running with Google enabled.
 
 Bind the redirect URI to the plain HTTPS origin that matches the registration request's Origin
 header, so a later page origin cannot move the return. The test build also accepts HTTP at

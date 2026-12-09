@@ -27,10 +27,10 @@ the isolation that holds even when a guest program misbehaves.
 
 ## Address checks
 
-The shared checks in `libs/egress` refuse an empty answer or a host with any address that fails the
-caller's check, even when another answer could connect. Public paths reject built-in special-use and
-private ranges and any deployment ranges the caller supplies. The check applies the IPv4 rules to
-addresses carried inside recognized IPv6 forms, so an IPv6 spelling cannot make a private IPv4
+The shared address checks refuse a host if the lookup returns no addresses or any address fails the
+caller's check, even when another address could connect. Public paths reject built-in special-use
+and private ranges and any deployment ranges the caller supplies. The check applies the IPv4 rules
+to addresses carried inside recognized IPv6 forms, so an IPv6 spelling cannot make a private IPv4
 address public.
 
 The resolver tries the IPv6 records when the system lookup fails with a missing-address error, so
@@ -42,12 +42,12 @@ can resolve the hostname again. Check each redirect the fetcher follows, even to
 
 ## Host requests and proxies
 
-The host transport in `modules/credentials` pins HTTP connections and credentialed WebSocket
-handshakes. On followed HTTP redirects, recheck the origin and addresses and drop the credential
-after an origin change. Ordinary credential calls require HTTPS and public addresses. Check the
-addresses of HTTP calls to the paired host against the pairing's range. The deployment's spend
-service retains its origin restriction and can use private addresses and IPv6-only hosts. Requests
-such as definitions downloads and exchange-rate lookups use the runtime fetch transport directly.
+The host credential transport pins HTTP connections and credentialed WebSocket handshakes. On
+followed HTTP redirects, recheck the origin and addresses and drop the credential after an origin
+change. Ordinary credential calls require HTTPS and public addresses. Check the addresses of HTTP
+calls to the paired host against the pairing's range. The deployment's spend service retains its
+origin restriction and can use private addresses and IPv6-only hosts. Requests such as definitions
+downloads and exchange-rate lookups use the runtime fetch transport directly.
 
 Scan the computer's plain requests through the full body before forwarding them. The computer's
 terminal proxy refuses encrypted tunnels because it cannot inspect them. The browser proxy checks
@@ -64,11 +64,11 @@ Skill files and device fetches use separate queues. The imp adapter requires con
 addresses and runtime enforcement before it starts a sandbox with public network access, so the
 network boundary holds outside the fetcher too.
 
-The fetcher in `guests/fetch` accepts HTTP and HTTPS and sends GETs without URL credentials or
-cookies from redirects. After address checks pass, try an initial HTTP URL without an explicit port
-over HTTPS first. HTTP fallback requires failure before the secure connection opens. Redirects use
-the scheme they name, so a redirect to HTTP cannot repeat the upgrade. Bound elapsed time, redirects
-and decoded bytes so a slow server or compressed response cannot consume the queue or guest memory
+The sandboxed fetcher accepts HTTP and HTTPS and sends GETs without URL credentials or cookies from
+redirects. After address checks pass, try an initial HTTP URL without an explicit port over HTTPS
+first. HTTP fallback requires failure before the secure connection opens. Redirects use the scheme
+they name, so a redirect to HTTP cannot repeat the upgrade. Bound elapsed time, redirects and
+decoded bytes so a slow server or compressed response cannot consume the queue or guest memory
 without limit.
 
 ## Web fetch
@@ -93,14 +93,14 @@ stored page to reopen.
 
 ## Link IDs
 
-Fetch and search share the numbering in `modules/connectors/src/web`, so the same URL keeps its link
-ID within a session. The ID resolves through the same session's store, even if it came from search.
-Calls outside a conversation session key their results by the call's run ID. A page ID names stored
-text, so the assistant can read a part or find a match without contacting the site again. Keep part
-boundaries intact around link tags, so the assistant can reuse a link as shown. Eviction can remove
-a page while its links still resolve. Keep the invalidation check in the transaction that stores a
-page and its links or the links from search, so a late reply cannot put conversation data back after
-a forget.
+Within a session, fetch and search assign link IDs from the same sequence, so each URL keeps its ID.
+The ID resolves through the same session's store, even if it came from search. Calls outside a
+conversation session key their results by the call's run ID. A page ID names stored text, so the
+assistant can read a part or find a match without contacting the site again. Keep part boundaries
+intact around link tags, so the assistant can reuse a link as shown. Eviction can remove a page
+while its links still resolve. Keep the invalidation check in the transaction that stores a page and
+its links or the links from search, so a late reply cannot put conversation data back after a
+forget.
 
 ## Web search
 

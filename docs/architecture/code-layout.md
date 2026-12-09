@@ -57,29 +57,29 @@ implementation. Keep an adapter's production dependencies on modules confined to
 interface. Put wiring tests beside the code that connects the packages, so they exercise the same
 interfaces as the running service.
 
-Run `bun run boundaries` to check the workspace dependency graph against the tags in the root
-`turbo.json`. Keep module dependencies acyclic and keep adapters out of modules. A `core` module can
-reach only core modules and libraries. A `feature` module can also reach other feature modules.
+Run `bun run boundaries` to check the workspace graph against the tags in Turbo's root
+configuration. Keep module dependencies acyclic and keep adapters out of modules. A `core` module
+can reach only core modules and libraries. A `feature` module can also reach other feature modules.
 Turbo allows adapters to reach modules as a group, so check interface ownership in review.
 Libraries, the web client, and guests can reach only libraries from the workspace. The `server-only`
 tag restricts who can reach a library such as `libs/db`, which keeps it out of guests and the web
 client. The backup job uses libraries in its service code and reaches modules in tests that seed
 real data.
 
-Keep feature and provider names out of core modules and the API contract. The name-leak check in
-`chex.config.ts` uses the exceptions in `apps/server/src/leak/`. The tests there reject unlisted
-direct dependencies from core to feature modules, including test dependencies, and reject stale
-import exceptions. For a module tagged `leaking`, Turbo uses a deny list so the module can reach
-feature modules. The tests reject that tag when the module depends on neither a feature nor another
-leaking module. Turbo keeps the memory package from depending on the notebook package.
+Keep feature and provider names out of core modules and the API contract. The name-leak check uses
+the server's exception list. The server's name-leak tests reject unlisted direct dependencies from
+core to feature modules, including test dependencies, and stale import exceptions. For a module
+tagged `leaking`, Turbo uses a deny list so the module can reach feature modules. The tests reject
+that tag when the module depends on neither a feature nor another leaking module. Turbo keeps the
+memory package from depending on the notebook package.
 
 ## Import zones
 
-Keep module specifiers visible to Oxlint. In files Oxlint checks, the `zgeoff/import-zones` rule in
-`.oxlintrc.json` rejects imports of these libraries outside their source zones and import
-expressions whose module name it cannot determine. Call a restricted library from product code only
-in the package listed below. Keep product calls to the Claude Agent SDK inside the conversation
-guest so the loop that runs the assistant stays on the sandbox side.
+Keep module specifiers visible to Oxlint. In files Oxlint checks, the `zgeoff/import-zones` rule
+rejects imports of the listed libraries outside their zones and import expressions whose module name
+it cannot determine. Call a restricted library from product code only in the package listed below.
+Keep product calls to the Claude Agent SDK inside the conversation guest so the loop that runs the
+assistant stays on the sandbox side.
 
 | Library                        | Import zone             |
 | ------------------------------ | ----------------------- |
@@ -91,30 +91,29 @@ guest so the loop that runs the assistant stays on the sandbox side.
 | CEL                            | `modules/policy`        |
 | `web-push`                     | `adapters/push-webpush` |
 
-The zones also block tests matching `libs/db/src/migrations/*.test.ts` from importing the migration
-runner or its entry file. Use the migrated test database helper so the test starts from a copy of a
-template. A separate lint rule directs reads of credential groups through `modules/credentials`,
-which resolves credential references.
+In tests alongside database migrations, Oxlint blocks imports of the migration runner or its entry
+file. Use the migrated test database helper so the test starts from a copy of a template. Read
+credential groups through `modules/credentials` to resolve credential references and pass the
+separate lint check.
 
 ## The composition root
 
-The server loads deployment inputs and starts the log writer before it builds the startup graph in
-`apps/server/src/part/`. A part is a named unit of startup that returns a value other parts can use.
-The server plans around enabled features, so an off feature's parts do not start or contribute their
-image requirements. Declare a required dependency on another feature in `requires`. The planner
-rejects a planned part's `requires` entry for an off feature and a core part's `needs` entry for a
-feature part.
+The server loads deployment inputs and starts the log writer before it builds the startup graph. A
+part is a named unit of startup that returns a value other parts can use. The server plans around
+enabled features, so an off feature's parts do not start or contribute their image requirements.
+Declare a required dependency on another feature in `requires`. The planner rejects a planned part's
+`requires` entry for an off feature and a core part's `needs` entry for a feature part.
 
 Use `needs` for a value that must exist during startup and `uses` for a dependency that need not
 start first. The graph rejects dependency names without declarations and cycles in `needs`. A part
-reader refuses undeclared reads, and `get` requires a started part. Use `find` when a part can be
-absent or still waiting to start. The graph starts parts one at a time, so waiting inside a start
-function for a later part blocks both. The sandbox adapter instead receives a callback that reads
-the tool endpoint when the adapter needs it. The endpoint can then depend on services backed by the
-adapter without a startup cycle.
+reader refuses undeclared reads and requires the part to have started for a required read. Use an
+optional read when a part can be absent or still waiting to start. When starting a part, never wait
+for a later part because the graph starts parts one at a time and the wait blocks both. The sandbox
+adapter gets a callback to read the tool endpoint on demand. The endpoint can then depend on
+services backed by the adapter without a startup cycle.
 
 Use the graph's completion signal when a caller needs startup to finish. The server can bind HTTP
-while parts are still starting. If a part's start function throws or rejects, the graph rejects
+while parts are still starting. If a part throws or rejects during startup, the graph rejects
 pending waits and starts no further parts. Register cleanup as the server acquires resources so each
 cleanup stack attempts every stop in reverse order.
 

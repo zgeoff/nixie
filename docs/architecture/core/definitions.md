@@ -28,24 +28,23 @@ assembled prompt in a turn.
 ## The definitions source
 
 The server reads a path, which can be a plain directory or a checkout kept current by git-sync. The
-source reader in `modules/definitions/src/definition/` uses the content hash as the revision unless
-it recognizes a worktree with a detached commit. For that worktree it keeps the commit and any
-redacted origin separately from the content hash, so changing the files, the commit or the origin
-can prompt another seed.
+source reader uses the content hash as the revision unless it recognizes a worktree with a detached
+commit. For that worktree it keeps the commit and any redacted origin separately from the content
+hash, so changing the files, the commit or the origin can prompt another seed.
 
-The source skips names that start with a dot and root entries outside the definitions layout, so a
-root README stays out of the content hash and byte limits. Skill folders accept scripts and
+The source reader skips dot-prefixed names and root entries outside the definitions layout, so root
+documentation stays out of the content hash and byte limits. Skill folders accept scripts and
 reference files with any extension. Within the tree it walks, the reader refuses any symlink that
 fails to resolve strictly below the root. The reader refuses a snapshot if the sizes found during
 the walk exceed the per-file or total limit.
 
 ## Seeding
 
-A source seed requires a supported format in `nixie.yaml` and a nonblank `persona.md`. The format
-controls which sections take effect, so raising it can put files already in the directory into use.
-A file can pass the path filter and still go unapplied. Depending on the section, invalid UTF-8 or
-bad JSON or YAML can refuse the seed even when nixie has no use for the file. Feature sections can
-report and omit a faulty file or refuse the seed, according to the section's contract.
+To seed from source, set a supported format in the manifest and include a nonblank persona file. The
+format controls which sections take effect, so raising it can put files already in the directory
+into use. A file can pass the path filter and still go unapplied. Depending on the section, invalid
+UTF-8 or bad JSON or YAML can refuse the seed even when nixie has no use for the file. Feature
+sections can report and omit a faulty file or refuse the seed, according to the section's contract.
 
 The server serializes source seeds because file reads happen before the write transaction and an
 older read could otherwise commit last. The seed stores the accepted snapshot by hash and records
@@ -66,17 +65,16 @@ user's approval. See [rules](../policy/rules.md).
 
 ## Task definitions
 
-Use the folder name under `tasks/` as the definition ID. Declare the task's brief, tool list and
-optional trigger in `task.yaml`. Keep optional `instructions.md` and any named TypeScript step in
-the same folder. Omit the tool list to use the file starter's default tools. Supply a list to choose
-which tools the task gets alongside its base tools.
+Use each task folder's name as the definition ID. Set the brief, tool list and optional trigger in
+the task declaration. Keep any instructions file and named TypeScript step in the same folder. Omit
+the tool list to use the file starter's default tools. Supply a list to choose which tools the task
+gets alongside its base tools.
 
-When the parser in `modules/definitions/src/task/` reports an unknown field, it skips that
-definition so the rest can load. It warns and drops unavailable tools, and maps former names to
-available replacements. Keep that distinction when adding validation. A missing skill or step, an
-invalid call cap or a bad declaration can refuse the whole seed. A one-time trigger in a file needs
-an explicit offset. The conversation can supply a local time because it resolves it in the user's
-zone before saving.
+When the task parser reports an unknown field, it skips that definition so the rest can load. It
+warns and drops unavailable tools, and maps former names to available replacements. Keep that
+distinction when adding validation. A missing skill or step, an invalid call cap or a bad
+declaration can refuse the whole seed. A one-time trigger in a file needs an explicit offset. The
+conversation can supply a local time because it resolves it in the user's zone before saving.
 
 The version hash covers the ID, parsed declaration, instructions and named step. Editing a YAML
 comment leaves the version intact. A task run of a definition reads its stored version by hash, so a
@@ -104,12 +102,11 @@ the adopted change.
 
 ## Skills
 
-In the source, a skill lives under `skills/<name>/`. Its `SKILL.md` gives the name and description
-in frontmatter and the procedure in the body. The name must match the folder. The seed refuses
-invalid skill frontmatter, kept skill files with invalid UTF-8 and hidden control characters in
-skill text. For a vendored skill, `skills/skills.lock.json` records its upstream source, path,
-commit and content hash. The seed refuses a lock entry whose folder is missing or whose content hash
-differs.
+Put each source skill in its own folder. Put its name and description in the instruction file's
+frontmatter and its procedure in the body. The name must match the folder. The seed refuses invalid
+skill frontmatter, kept skill files with invalid UTF-8 and hidden control characters in skill text.
+Find each vendored skill's upstream source, path, commit and content hash in the skill lock file.
+The seed refuses a lock entry whose folder is missing or whose content hash differs.
 
 The manifest's skill list selects which source skills the conversation can pin. Omit it to include
 the whole source catalog. A task definition must list the skills it wants. The catalog gives the
@@ -117,11 +114,11 @@ assistant names and descriptions, and `skill.read` refuses names outside the cal
 skills and paths outside the skill folder. A skill grants no tools or permissions, and nixie treats
 the returned text and file paths as untrusted.
 
-When definitions are in force and the thread has no pin, the skill loader in
-`modules/skills/src/skill/` pins names to stored versions. A task run with its own list can read a
-pinned skill only if the list includes it. When a task definition gains a skill, nixie can add it at
-the version in force while retaining existing pins. Reloading tries a source seed and uses the
-definitions in force to update selected pins or drop skills the caller can no longer load.
+When definitions are in force and the thread has no pin, the skill loader pins names to stored
+versions. A task run with its own list can read a pinned skill only if the list includes it. When a
+task definition gains a skill, nixie can add it at the version in force while retaining existing
+pins. Reloading tries a source seed and uses the definitions in force to update selected pins or
+drop skills the caller can no longer load.
 
 A skill written inside nixie can take effect after review or under an explicit allow rule for
 `skill.write`. A written skill in force takes precedence over a source skill of the same name.
@@ -131,12 +128,12 @@ reading it from the source.
 
 ## Prompts
 
-The registry in `modules/prompts/src/prompt/` owns the built-in parts, layout and accepted template
-values. The manifest can replace individual parts by naming files and can replace the layout with an
-inline `_template`. For the layout and any displayed part, rendering uses built-in text where the
-override supplies none. The parser refuses missing files and references to values outside the
-registry's contract, including a part that reads itself or a later part. Replacing the built-in
-safety part or omitting it from the layout can still seed and produce a log entry.
+The built-in parts, layout and accepted template values are in the prompt registry. In the manifest,
+name files to replace individual parts and use an inline `_template` to replace the layout. For the
+layout and any displayed part, rendering uses built-in text where the override supplies none. The
+parser refuses missing files and references to values outside the registry's contract, including a
+part that reads itself or a later part. Replacing the built-in safety part or omitting it from the
+layout can still seed and produce a log entry.
 
 The assistant uses `prompt.write` to propose a change for the user to approve. nixie refuses
 approval if the override in force has moved from the proposal's base or if the edited proposal fails
