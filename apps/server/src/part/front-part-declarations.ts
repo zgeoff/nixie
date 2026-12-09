@@ -218,6 +218,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       'device_streams',
       'vault',
       'wallet',
+      'connections',
     ],
     start: async (parts) => {
       const options = parts.get('inputs').options;
@@ -332,7 +333,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
   {
     name: 'host_commands',
     needs: ['inputs', 'context', 'decisions', 'reset', 'api_gate', 'turn_inputs'],
-    uses: ['memory', 'backups', 'server_parts', 'definitions_exports'],
+    uses: ['memory', 'backups', 'server_parts', 'definitions_exports', 'connections'],
     start: (parts) => {
       const options = parts.get('inputs').options;
 
