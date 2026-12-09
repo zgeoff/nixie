@@ -489,8 +489,25 @@ export type OpenAsk =
   // the owner declined this same action earlier in the task run, so the call asks nothing more
   | { readonly kind: 'declined'; readonly shortID: string };
 
+export interface RepeatLookup {
+  readonly taskID: string;
+  readonly actionHash: string;
+
+  // the steps whose action of any status counts; with none, only a pending or unknown action does
+  readonly stepKeys?: readonly string[];
+}
+
+// the earlier action of an equal call and its status
+export interface EarlierAction {
+  readonly actionID: string;
+  readonly status: 'pending' | 'done' | 'failed' | 'unknown';
+}
+
 export interface ActionQueue {
   readonly enqueue: (action: QueuedAction) => Promise<Enqueued>;
+
+  // The earlier action that queuing the call would give back, or null. It queues nothing.
+  readonly readRepeat: (lookup: RepeatLookup) => Promise<EarlierAction | null>;
 
   // the pending or unknown action that the same call already queued, or null
   readonly readOpenRepeat: (query: RepeatQuery) => Promise<OpenRepeat | null>;

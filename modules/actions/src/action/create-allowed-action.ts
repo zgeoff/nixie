@@ -2,10 +2,9 @@ import { createShortID } from '@heynixie/db/database';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { requireLease, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
-import type { Transaction } from 'kysely';
-import type { ActionRow, ActionStatus, ActionsTables, AllowedCall } from '../types';
+import type { ActionStatus, AllowedCall } from '../types';
 import { buildActionHash } from './build-action-hash';
-import { buildCancelledCheck } from './build-cancelled-check';
+import { readRepeat } from './read-repeat';
 
 export interface QueuedAction {
   readonly actionID: string;
@@ -32,10 +31,15 @@ export async function createAllowedAction(
   const queued = await withWriteTransaction(context.log.writer, async (tx) => {
     await requireLease(tx, call.step.lease, context.clock.now());
 
-    const earlier = await readRepeat(tx, call);
+    // an action queued before the hash covered the destinations holds the older hash
+    const earlier = await readRepeat(tx, {
+      taskID,
+      actionHashes: [call.actionHash, buildActionHash(call.tool, call.arguments)],
+      stepKeys: [call.step.stepKey, ...(call.turnStepKeys ?? [])],
+    });
 
-    if (earlier !== undefined) {
-      return { actionID: earlier.action_id, status: earlier.status, isRepeat: true };
+    if (earlier !== null) {
+      return { actionID: earlier.actionID, status: earlier.status, isRepeat: true };
     }
 
     const actionID = crypto.randomUUID();
@@ -72,29 +76,4 @@ export async function createAllowedAction(
   }
 
   return queued;
-}
-
-function readRepeat(
-  tx: Transaction<unknown>,
-  call: AllowedCall,
-): Promise<Pick<ActionRow, 'action_id' | 'status'> | undefined> {
-  return (
-    tx
-      .$extendTables<ActionsTables>()
-      .selectFrom('actions')
-      .select(['action_id', 'status'])
-      .where('task_id', '=', call.step.lease.workID)
-
-      // an action queued before the hash covered the destinations holds the older hash
-      .where('action_hash', 'in', [call.actionHash, buildActionHash(call.tool, call.arguments)])
-      .where((eb) => {
-        const isLive = eb.not(buildCancelledCheck(eb));
-        const isOpen = eb.and([eb('status', 'in', ['pending', 'unknown']), isLive]);
-
-        return eb.or([eb('step_key', '=', call.step.stepKey), isOpen]);
-      })
-      .orderBy('queued_sequence', 'desc')
-      .limit(1)
-      .executeTakeFirst()
-  );
 }

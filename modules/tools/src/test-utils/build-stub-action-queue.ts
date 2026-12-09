@@ -1,7 +1,9 @@
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import type {
   ActionOutcome,
   ActionQueue,
+  EarlierAction,
   OpenAsk,
   OpenRepeat,
   QueuedAction,
@@ -95,6 +97,33 @@ export function buildStubActionQueue(options: StubActionQueueOptions = {}): Stub
 
       return Promise.resolve({ status: 'queued', actionID });
     },
+
+    // An action of a named step counts whatever its status, and an open one whatever its step.
+    readRepeat: (lookup) => {
+      const stepKeys = lookup.stepKeys ?? [];
+
+      const earlier = actions.findLast((entry) => {
+        const outcome = outcomes.readOutcome(entry.actionID)?.outcome;
+        const isOpen = outcome === undefined || outcome === 'unknown';
+        const stepKey = entry.action.run.stepRunID?.split('@')[0];
+
+        return (
+          entry.action.run.thread === lookup.taskID &&
+          entry.action.actionHash === lookup.actionHash &&
+          (isOpen || (stepKey !== undefined && stepKeys.includes(stepKey)))
+        );
+      });
+
+      const repeat: EarlierAction | null =
+        earlier === undefined
+          ? null
+          : {
+              actionID: earlier.actionID,
+              status: pickRepeatStatus(outcomes.readOutcome(earlier.actionID)),
+            };
+
+      return Promise.resolve(repeat);
+    },
     readOpenRepeat: (query) => {
       if (reads.missed < (options.missedRepeatReads ?? 0)) {
         reads.missed += 1;
@@ -163,6 +192,7 @@ function buildOutcomeWaits() {
     waits,
     isStopped: () => state.stopped,
     hasOutcome: (actionID: string) => outcomes.has(actionID),
+    readOutcome: (actionID: string): ActionOutcome | undefined => outcomes.get(actionID),
     waitFor: (actionID: string, timeoutMs: number): Promise<ActionOutcome | null> => {
       const outcome = outcomes.get(actionID);
       const wait = Promise.withResolvers<ActionOutcome | null>();
@@ -238,4 +268,16 @@ function isSameAction(left: QueuedAction, right: QueuedAction): boolean {
     left.call.tool === right.call.tool &&
     JSON.stringify(left.call.input) === JSON.stringify(right.call.input)
   );
+}
+
+// The queue keeps a cancelled action's status as it was, and no outcome means it is still pending.
+function pickRepeatStatus(outcome: ActionOutcome | undefined): EarlierAction['status'] {
+  if (outcome === undefined) {
+    return 'pending';
+  }
+
+  return match(outcome.outcome)
+    .with('cancelled', () => 'pending' as const)
+    .with('done', 'failed', 'unknown', (status) => status)
+    .exhaustive();
 }

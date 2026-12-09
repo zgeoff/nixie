@@ -78,6 +78,7 @@ test('it sends an attachment that mail.save_attachment kept as a file of the thr
       definitions: ctx.context.definitions,
       queue: {
         enqueue: () => Promise.reject(new Error('mail.save_attachment runs direct')),
+        readRepeat: () => Promise.resolve(null),
         readOpenRepeat: () => Promise.resolve(null),
         readOpenAsk: () => Promise.resolve(null),
         waitForOutcome: () => Promise.resolve(null),

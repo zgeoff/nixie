@@ -2,6 +2,8 @@ export { buildMockCodexProfile } from './build-mock-codex-profile';
 export { buildMockInputAddedRecord } from './build-mock-input-added-record';
 export { buildMockMessageRecord } from './build-mock-message-record';
 export { buildMockModelProfile } from './build-mock-model-profile';
+export { buildMockRequestEndedRecord } from './build-mock-request-ended-record';
+export { buildMockRequestStartedRecord } from './build-mock-request-started-record';
 export { buildMockModelsConfig } from './build-mock-models-config';
 export { buildMockPeriodStatus } from './build-mock-period-status';
 export { buildMockTranscriptOpenedRecord } from './build-mock-transcript-opened-record';

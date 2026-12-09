@@ -151,6 +151,7 @@ function setupTest() {
             definitions: () => ({ snapshotHash: inForce?.snapshotHash ?? '' }),
             queue: {
               enqueue: () => Promise.reject(new Error('skill.write runs direct')),
+              readRepeat: () => Promise.resolve(null),
               readOpenRepeat: () => Promise.resolve(null),
               readOpenAsk: () => Promise.resolve(null),
               waitForOutcome: () => Promise.resolve(null),

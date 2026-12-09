@@ -71,6 +71,9 @@ export interface AllowedCall {
   // what the call's hash covers beyond its operation, which a budget ask for the call keeps
   readonly expectURL?: string;
   readonly expectWindow?: JSONObject;
+
+  // the other steps of the turn, whose equal call's action the call gets back whatever its status
+  readonly turnStepKeys?: readonly string[];
 }
 
 export type ModelView =

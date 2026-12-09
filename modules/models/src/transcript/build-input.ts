@@ -3,6 +3,7 @@ import type { AnswerMessage, InputBlock, InputMessage, ModelInput } from '@heyni
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
+import { isAnswerToKey } from './is-answer-to-key';
 import {
   imagesFieldsSchema,
   inputAddedFieldsSchema,
@@ -175,14 +176,6 @@ function collectResults(entries: readonly TranscriptEntry[]): ReadonlyMap<string
   }
 
   return results;
-}
-
-// A result answers the call its key names only when its own call index agrees with the key, so a
-// record where the two differ leaves the call open.
-function isAnswerToKey(callKey: string, messages: readonly InputMessage[]): boolean {
-  return messages.every(
-    (message) => message.role === 'result' && callKey.endsWith(`:${message.call}`),
-  );
 }
 
 function collectAnsweredCalls(

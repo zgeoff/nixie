@@ -239,3 +239,52 @@ test('it writes no pause for a task whose pause waited on the step that used its
 
   expect(plan.records.map((record) => record.kind)).toStrictEqual(['task.step_errored']);
 });
+
+test.each([
+  {
+    name: 'fails a task at its first step error',
+    isConversation: false,
+    isWaitingForOwner: true,
+    nextState: 'failed',
+    retryAt: 1_030_000,
+  },
+  {
+    name: 'holds the conversation for the owner, as a failure that is not final does',
+    isConversation: true,
+    isWaitingForOwner: true,
+    nextState: 'waiting',
+    retryAt: 1_000_000,
+  },
+  {
+    name: 'retries the conversation, as a failure that is not final does',
+    isConversation: true,
+    isWaitingForOwner: false,
+    nextState: 'ready',
+    retryAt: 1_030_000,
+  },
+] as const)('it plans a final failure that $name', (row) => {
+  const plan = buildStepFailurePlan(
+    {
+      taskID: row.isConversation ? 'conversation' : 'tidy-inbox',
+      stepKey: 'step:1',
+      stepErrors: 0,
+      isConversation: row.isConversation,
+      isPauseRequested: false,
+      hasWakeSinceStart: false,
+      now: 1_000_000,
+      definitions: { snapshotHash: 'sha256:test' },
+    },
+    new StepFailedError('the model API refused the request', {
+      reason: 'invalid_request',
+      isWaitingForOwner: row.isWaitingForOwner,
+      isFinal: true,
+      records: [],
+    }),
+    { maxStepErrors: 3, retryDelayMs: 30_000, maxRetryDelayMs: 300_000 },
+  );
+
+  expect({ nextState: plan.nextState, retryAt: plan.retryAt }).toStrictEqual({
+    nextState: row.nextState,
+    retryAt: row.retryAt,
+  });
+});
