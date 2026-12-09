@@ -113,14 +113,20 @@ escaped for HTML and for JSON. A card code matches only where no digit sits besi
 or code that a tool returns as a JSON number is cut too. A mask names what it hid, such as
 `[vault password removed: A3]`, with the entry's short ID.
 
-Two results leave the recorder's reach before it sees them, so each scrubs itself. A queued computer
-call's result is written to the action's outcome, and a fetched page is split into parts, so the
-connector cuts the vault's secrets from each before that.
+Two results leave the recorder's reach before it sees them, and each scrubs itself:
+
+- A queued computer call's result goes into the action's outcome. The connector reads the refusal
+  code that decides whether the action retries, then cuts the vault's secrets from the result.
+- A fetched page is split into parts, and the recorder can't see a value split across 2 parts. The
+  connector cuts the vault's secrets and the server's values from the whole page before the split.
+  It keeps each link's target as fetched and cuts the secret only from the tag the assistant reads,
+  so following the link reaches the real URL.
 
 The `web_fetch.secret_own_value_min_chars` setting is the one minimum length. A text value shorter
 than it is never matched by a scrub or a URL check, because a letter or two would cut most of any
 text. A card number and a card code ignore the minimum. The vault saves a password shorter than the
-minimum, and says that nixie can't redact it when the user saves it and in the account list.
+minimum, and says that nixie can't redact it when the user saves it and in the account list. The
+vault can't read a locked password's length, so the account list says so for each locked entry.
 
 The vault guard rejects scanned browser URLs that carry a known password outside the password's
 allowed origins. During a password fill, have the request scanner skip checks for the fill's secrets
