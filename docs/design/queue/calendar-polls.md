@@ -258,7 +258,7 @@ record.
 - Choose how to verify rollback with a seeded calendar definition and persisted calendar records.
   Keep the definitions format number. Check that the target release starts, skips the unsupported
   definition and continues to seed supported definitions. Check that the older release keeps a
-  supported definition that lists `events.wait`, logs a warning and drops the tool.
+  supported definition with `events.wait` in its tool list, logs a warning and drops the tool.
 
 ## Out of scope
 

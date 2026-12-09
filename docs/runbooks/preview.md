@@ -12,9 +12,10 @@ bundle. If your broker routes model calls through a
 [model gateway](../architecture/policy/model-gateway.md), set `PREVIEW_MODEL_ROUTE` to the preview's
 lowercase route slug.
 
-1. Choose a unique Compose project name for each preview. Use that name in every Compose command
-   below. Start the preview on loopback from [`preview/`](../../preview/) in the pull request
-   checkout.
+1. Give each preview its own Compose project name and use it in every Compose command below. Start
+   on `127.0.0.1:8080` from [`preview/`](../../preview/) in the pull request checkout. For a second
+   preview on the same host, replace `8080` in `NIXIE_PREVIEW_PORT=8080` with a free port and use
+   that port in the second preview's URLs.
 
    ```bash
    preview_project=nixie-preview-my-check
@@ -38,7 +39,7 @@ request handling and live streams.
 ## Troubleshoot sign-in through the API
 
 If the browser rejects a sign-in code, get a fresh code with
-`docker compose -p "$preview_project" run --rm enrol`. Send the fresh code to the API and check the
+`docker compose -p "$preview_project" run --rm enrol`. Send that code to the API and check the
 server's response.
 
 ```bash
@@ -54,7 +55,8 @@ code before it expired.
 
 ## Reset the preview
 
-A reset deletes the preview's records, memories, conversation and sandboxes. Devices stay signed in.
+When you reset the preview, you delete its records, memories, conversation and sandboxes. Devices
+stay signed in.
 
 1. From `preview/`, reset the preview.
 

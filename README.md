@@ -33,11 +33,11 @@ integration tests and builds release artifacts.
 
 ## Layout
 
-- `apps/` and `guests/` hold deployable and sandbox programs.
-- `modules/`, `adapters/` and `libs/` hold domain code, integrations and shared code.
-- `deploy/` and `preview/` hold deployment and preview recipes.
-- `scripts/` and `verify/` hold build and verification tools.
-- `docs/` and `research/` hold documentation and spikes.
+- Find deployable programs in `apps/` and sandbox programs in `guests/`.
+- Find domain code in `modules/`, integrations in `adapters/` and shared code in `libs/`.
+- Find deployment recipes in `deploy/` and preview recipes in `preview/`.
+- Find build tools in `scripts/` and verification tools in `verify/`.
+- Find documentation in `docs/` and spikes in `research/`.
 
 ## Documentation
 

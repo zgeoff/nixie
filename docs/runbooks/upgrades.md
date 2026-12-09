@@ -9,6 +9,12 @@ older release's compatibility with the database, configuration and shared format
 
 1. Read the release notes for the target release and any releases you skip. Check for required
    deployment changes and whether you can return to the release you run now.
+
+   If you copied the coding starter rules, check `ask-coding-sessions` and `allow-coding-spawns` in
+   your deployment's rules. Change `task.start/atc` to `coding.start` in the ask rule and
+   `coding.start` to `coding.spawn` in the allow rule. The old allow rule lets nixie join a coding
+   session without approval after the upgrade.
+
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see
    [local backup and restore](restore.md#restore-from-a-local-copy).

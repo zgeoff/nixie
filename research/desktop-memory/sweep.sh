@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: sweep.sh <scenario> <runs>; baseline of the bare guest first, OOM count after each run.
+# Use sweep.sh <scenario> <runs> to measure the guest before the scenario and count OOM events after each repeat.
 export PLAYWRIGHT_BROWSERS_PATH=/opt/browsers DISPLAY=:1
 for _ in $(seq 1 "$2"); do
   pkill -9 -f 'chrom|Xvfb|openbox|xterm|x11vnc|vncviewer' 2> /dev/null

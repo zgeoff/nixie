@@ -1,12 +1,12 @@
 # Spike results: the memory and CPU of a small virtual desktop
 
-These are the figures behind the answer in the [README](README.md#answer).
+See the [README](README.md#answer) for the summary.
 
 ## Question
 
 1. How much memory and CPU does a virtual desktop add to the headless Chromium sandbox?
 2. What does watching the desktop cost, over VNC and over a Chromium screencast?
-3. What is the smallest imp memory size that holds the watched desktop?
+3. What is the smallest imp that can run the watched desktop?
 
 ## Setup
 
@@ -22,38 +22,38 @@ These are the figures behind the answer in the [README](README.md#answer).
 | playwright-core | 1.65.1                                             |
 | Chromium        | Playwright build 1255; headless shell 159.0.8154.6 |
 
-Ubuntu's `chromium` apt package installs only a snap, so the spike used Playwright's Chromium
-builds.
+We used Playwright's Chromium builds because Ubuntu's `chromium` apt package only installs a snap.
 
 [`setup.sh`](setup.sh) installs the packages in a fresh imp. [`run.ts`](run.ts) runs one scenario
 and prints one JSON line. [`sweep.sh`](sweep.sh) runs a scenario several times, drops the file cache
 before each run and counts out-of-memory events in the kernel log.
 
-Method of `run.ts`:
+### How `run.ts` measures the scenarios
 
 1. For a desktop scenario, start Xvfb at 1280x800, openbox and an xterm that prints the date every 5
    seconds.
 2. Launch Chromium with `--no-sandbox`, open example.com and the BBC News front page, and bring the
    news page to the front.
 3. Start the scenario's load. Scrolling scenarios send a mouse wheel event every 60 ms.
-   `desktop-vnc` starts x11vnc and a viewer on a second display, so the viewer's cost is separate.
-   `desktop-cdp` starts a Chromium screencast and acknowledges each frame.
+   `desktop-vnc` starts x11vnc and runs the viewer on a second display to measure the viewer's cost
+   separately. `desktop-cdp` starts a Chromium screencast and acknowledges each frame.
 4. Wait 25 seconds. Then sample for 30 seconds, reading `/proc` for the memory and CPU time of each
    process, and `/proc/meminfo` every 2 seconds.
 
-Each run reports these figures:
+Read the figures for each measurement as follows.
 
-- "Used" is `MemTotal` less `MemAvailable`. It includes about 165 MiB of bare guest.
+- "Used" is `MemTotal` less `MemAvailable`. It includes about 165 MiB for the guest OS alone.
 - RSS and PSS are the resident and the proportional memory of Chromium's processes. PSS divides each
   shared page among the processes that map it, so it counts the memory once.
 - CPU is a percentage of one core, from each process's CPU time over the window. Machine CPU is the
   busy share of both vCPUs.
 
-Chromium ran as root with `--no-sandbox` and `--disable-dev-shm-usage`, unlike nixie's guest.
+We ran Chromium as root with `--no-sandbox` and `--disable-dev-shm-usage`. In nixie's guest,
+Chromium runs with its sandbox on.
 
 ## Scenarios
 
-Medians of 3 repeats.
+We took the median of 3 measurements per scenario.
 
 | Scenario                                                               | Used MiB                         | Chromium RSS / PSS MiB | CPU                                                         |
 | ---------------------------------------------------------------------- | -------------------------------- | ---------------------- | ----------------------------------------------------------- |
@@ -66,9 +66,9 @@ Medians of 3 repeats.
 
 The harness's `bun` process held 85 MiB in every row.
 
-Scenario 3d is the worst case: with nobody watching, the loop scrolled as fast as Chromium would
-take events, and the machine reached 90% busy. Its 983 MiB of used memory is mostly page cache that
-the run filled, so it is not a steady figure.
+Scenario 3d used the most memory and machine CPU. With nobody watching, the loop scrolled as fast as
+Chromium would take events, and the machine reached 90% busy. The memory use was still changing as
+the page cache filled. The cache accounts for most of the 983 MiB measured.
 
 ### Memory of each extra process
 
@@ -79,14 +79,14 @@ the run filled, so it is not a steady figure.
 | xterm   | 4       |
 | x11vnc  | 14      |
 
-- The desktop extras add about 110 MiB over idle headless shell. Full headless Chromium costs about
+- The desktop uses about 110 MiB more than idle headless shell. Full headless Chromium costs about
   86 MiB more than headless shell, and a headed window adds a little more.
-- The screencast consumer cost more Chromium CPU than x11vnc did, at a different frame rate, so that
-  comparison is indicative only.
+- Chromium used more CPU with the screencast consumer than with x11vnc. We measured them at
+  different frame rates, so treat the comparison as approximate.
 
 ## Size sweep
 
-Scenario 3 with the imp's memory cut in steps of 64 MiB, 3 runs each.
+We reduced the imp's memory in steps of 64 MiB and measured scenario 3 three times at each size.
 
 | Size MiB | Result                                              | Used MiB  | Machine CPU |
 | -------- | --------------------------------------------------- | --------- | ----------- |
@@ -95,8 +95,8 @@ Scenario 3 with the imp's memory cut in steps of 64 MiB, 3 runs each.
 | 704      | held in 3 of 3 runs                                 | 603       | 36%         |
 | 640      | 1 of 3 runs crashed the harness, no kernel OOM kill |           |             |
 
-The smallest size that held was 704 MiB. The 640 MiB crash left no out-of-memory line in the kernel
-log, so the cause is unknown.
+The desktop completed all 3 measurements at 704 MiB, the smallest size where it did so. We do not
+know the cause of the crash at 640 MiB. The kernel logged no out-of-memory kill.
 
 ## Untested
 

@@ -20,6 +20,13 @@ flowchart LR
 
 ## Contracts
 
+```ts
+interface CredentialStore {
+  disconnect(binding: BindingRef<'file'>): Promise<void>;
+  reconnect(binding: BindingRef<'file'>): Promise<void>;
+}
+```
+
 - When you disconnect a file-backed credential, the store saves the disabled state by credential
   reference. The state survives a restart and applies to each binding of that reference. The store
   leaves the deployment's secret as it is.

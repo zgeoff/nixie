@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the spike's packages in a fresh Ubuntu 24.04 imp, with this folder copied to /root/spike.
+# Copy this folder to /root/spike in a fresh Ubuntu 24.04 imp, then run this to install the packages.
 set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
