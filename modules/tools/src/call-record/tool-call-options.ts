@@ -1,10 +1,11 @@
 import type { BudgetsContext } from '@heynixie/budgets';
-import type { Definitions, Log } from '@heynixie/log/records';
+import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import type { ToolGroupContext } from '../deferral/types';
 import type { ActionQueue, ToolRegistry, ToolRun } from '../types';
+import type { WrittenResult } from './types';
 
 export interface WrittenAsk {
   readonly thread: string;
@@ -32,10 +33,19 @@ export interface ToolCallOptions {
   // can hold the process there. The release build never sets it.
   readonly afterProposalCommit?: (ask: WrittenAsk) => Promise<void>;
 
-  // Runs in the transaction that writes a new ask, and throws when the run's step no longer holds
-  // its lease, so no ask opens after the stop that withdrew the task's asks. Absent, no step is
-  // checked.
+  // Throws when the run's step no longer holds its lease. It runs in the transaction of a new ask,
+  // and for a call with a call key first in each transaction that writes the call or its result.
+  // Absent, no step is checked.
   readonly requireStepHeld?: (tx: Transaction<unknown>, run: ToolRun) => Promise<void>;
+
+  // Runs for a call with a call key in each transaction that writes its result, after the result,
+  // so what it writes commits or rolls back with the result. It gets the result as the record holds
+  // it.
+  readonly writeBesideResult?: (
+    tx: WriteTransaction,
+    callKey: string,
+    written: WrittenResult,
+  ) => Promise<void>;
 
   // what a paid tool charges; a deployment with a paid tool sets it
   readonly budgets?: BudgetsContext;

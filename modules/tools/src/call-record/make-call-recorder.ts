@@ -27,6 +27,7 @@ import { toolCalledCodec } from '../tool-called-codec';
 import { toolResultCodec } from '../tool-result-codec';
 import { ToolResultRefusedError } from '../types';
 import type { OpenRepeat, ToolCall, ToolRun } from '../types';
+import type { WrittenResult } from './types';
 
 interface CallPolicy {
   readonly policy: PolicyDecision;
@@ -89,13 +90,6 @@ export interface CalledRecord {
   readonly gate: PaidGate | null;
 }
 
-interface WrittenResult {
-  readonly sequence: number;
-
-  // what the record holds: the result, or the error that replaced it when the write was refused
-  readonly settled: Settled;
-}
-
 interface WrittenCall extends CalledRecord {
   // the result written in the call's own transaction, and null when the call settles later
   readonly result: WrittenResult | null;
@@ -120,6 +114,9 @@ export interface CallRecordFields {
 
   // the snapshot that supplied the declaration the call loaded, when one did
   readonly definitionsHash?: string | undefined;
+
+  // the key that finds the call after a crash, when a step records it under one
+  readonly callKey?: string | undefined;
 }
 
 export function makeCallRecorder(
@@ -139,6 +136,20 @@ export function makeCallRecorder(
   };
 
   const recordInput = options.registry.findTool(call.tool)?.definition.recordInput;
+  const callKey = fields.callKey;
+
+  // A call with a call key writes nothing once its step has lost the lease.
+  const requireKeyedStepHeld = async (tx: WriteTransaction): Promise<void> => {
+    if (callKey !== undefined) {
+      await options.requireStepHeld?.(tx, run);
+    }
+  };
+
+  const writeKeyedBeside = async (tx: WriteTransaction, written: WrittenResult): Promise<void> => {
+    if (callKey !== undefined) {
+      await options.writeBesideResult?.(tx, callKey, written);
+    }
+  };
 
   const writeResultInTransaction = async (
     tx: WriteTransaction,
@@ -197,6 +208,10 @@ export function makeCallRecorder(
               ...(decided === null || decided.deadlineAt === null
                 ? {}
                 : { deadlineAt: decided.deadlineAt }),
+              ...(callKey === undefined ? {} : { callKey }),
+              ...(callKey === undefined || !isAllowedOrAsked(decided)
+                ? {}
+                : { actionHash: decided.actionHash }),
             }),
             erasable: {
               input,
@@ -352,6 +367,8 @@ export function makeCallRecorder(
       };
 
       const result = await withWriteTransaction(options.log.writer, async (tx) => {
+        await requireKeyedStepHeld(tx);
+
         const called = await writeCallRecord(tx);
 
         // A call that writes a new ask commits before its result, so a crash between the two
@@ -371,7 +388,11 @@ export function makeCallRecorder(
 
         const sequence = await writeResultInTransaction(tx, called.sequence, clean);
 
-        return { ...called, result: { sequence, settled: clean } };
+        const written = { sequence, settled: clean };
+
+        await writeKeyedBeside(tx, written);
+
+        return { ...called, result: written };
       });
 
       if (NIXIE_TEST_BUILD && proposed.shortID !== null) {
@@ -385,10 +406,14 @@ export function makeCallRecorder(
 
       const writeSettled = (toWrite: Settled): Promise<number> =>
         withWriteTransaction(options.log.writer, async (tx) => {
+          await requireKeyedStepHeld(tx);
+
           const sequence = await writeResultInTransaction(tx, callSequence, toWrite);
 
           await toWrite.writeBeside?.(tx, sequence);
           await toWrite.writeCharge?.(tx);
+
+          await writeKeyedBeside(tx, { sequence, settled: toWrite });
 
           return sequence;
         });
@@ -415,4 +440,8 @@ const trustOrder: readonly ContentSource[] = ['untrusted', 'owner_data', 'owner'
 
 function pickLeastTrusted(sources: readonly ContentSource[]): ContentSource | null {
   return trustOrder.find((source) => sources.includes(source)) ?? null;
+}
+
+function isAllowedOrAsked(decided: CallPolicy | null): decided is CallPolicy {
+  return decided?.policy.decision.outcome === 'allow' || decided?.policy.decision.outcome === 'ask';
 }

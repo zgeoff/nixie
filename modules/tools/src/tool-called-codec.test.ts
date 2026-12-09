@@ -21,6 +21,26 @@ test('it decodes the payload a writer encodes', () => {
   });
 });
 
+test('it decodes the call key and the action hash of a keyed call', () => {
+  const payload = toolCalledCodec.encode({
+    callID: 'call-1',
+    runID: 'run-1',
+    toolUseID: null,
+    tool: 'web.fetch',
+    callKey: '14:0',
+    actionHash: 'sha256:5d1e',
+  });
+
+  expect(toolCalledCodec.decode(payload)).toStrictEqual({
+    callID: 'call-1',
+    runID: 'run-1',
+    toolUseID: null,
+    tool: 'web.fetch',
+    callKey: '14:0',
+    actionHash: 'sha256:5d1e',
+  });
+});
+
 test('it decodes a call from before nixie recorded the model and profile', () => {
   expect(
     toolCalledCodec.decode({
