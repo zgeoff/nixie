@@ -13,8 +13,13 @@ import {
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
 import { readPlaces } from '@heynixie/policy/place';
-import type { PolicyCall, RuleForm } from '@heynixie/policy/rules';
-import { evaluateCondition, makeDecisionPoint } from '@heynixie/policy/rules';
+import type { PolicyCall, ReplayOptions, ReplayRecord, RuleForm } from '@heynixie/policy/rules';
+import {
+  evaluateCondition,
+  makeDecisionPoint,
+  replayDecision,
+  toStoredDecision,
+} from '@heynixie/policy/rules';
 import { buildRuleCall, evaluateRetiredCondition } from '@heynixie/policy/test-utils';
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
 import { sql } from 'kysely';
@@ -120,7 +125,7 @@ ask-digest-forwards:
         ['snapshot_rules', 'rule_hash'],
       ] as const;
 
-      const decide = makeDecisionPoint({
+      const replayOptions: ReplayOptions = {
         findDeclaration: () => ({
           effects: ['send'],
           destinations: [],
@@ -134,8 +139,44 @@ ask-digest-forwards:
           return { rules: read.rules, places: [], tools: read.tools };
         },
         readTaskDestinations: () => Promise.resolve([]),
+      };
+
+      const decide = makeDecisionPoint({
+        ...replayOptions,
         readConsent: () => Promise.resolve(null),
       });
+
+      const readCalls = async (): Promise<PolicyCall[]> => {
+        const inForce = await readDefinitionsInForce(db);
+
+        invariant(inForce, 'the seed put definitions in force');
+
+        const call = (overrides: Partial<PolicyCall>): PolicyCall => ({
+          tool: 'mail.send',
+          toolList: ['mail.send', 'mail.bulk', 'mail.archive', 'mail.forward'],
+          context: 'conversation',
+          definitionID: null,
+          args: {},
+          destinations: [],
+          sources: ['owner'],
+          at: context.apiContext.clock.now(),
+          turnMessageSequence: null,
+          onBehalfOf: [],
+          snapshot: inForce.snapshotHash,
+          ...overrides,
+        });
+
+        return [
+          call({ context: 'task', definitionID: 'inbox-triage' }),
+          call({ context: 'task', definitionID: 'other-definition' }),
+          call({ tool: 'mail.bulk', context: 'task' }),
+          call({ tool: 'mail.archive', context: 'task', definitionID: 'nightly-sweep' }),
+          call({ tool: 'mail.archive', context: 'task', definitionID: 'other-definition' }),
+          call({ tool: 'mail.forward', context: 'task', definitionID: 'weekly-digest' }),
+          call({ tool: 'mail.forward', context: 'task', definitionID: 'other-definition' }),
+          call({}),
+        ];
+      };
 
       return {
         runSeedAgain: () =>
@@ -183,39 +224,35 @@ ask-digest-forwards:
           return rows.rows.length;
         },
         decideAll: async () => {
-          const inForce = await readDefinitionsInForce(db);
-
-          invariant(inForce, 'the seed put definitions in force');
-
-          const call = (overrides: Partial<PolicyCall>): PolicyCall => ({
-            tool: 'mail.send',
-            toolList: ['mail.send', 'mail.bulk', 'mail.archive', 'mail.forward'],
-            context: 'conversation',
-            definitionID: null,
-            args: {},
-            destinations: [],
-            sources: ['owner'],
-            at: context.apiContext.clock.now(),
-            turnMessageSequence: null,
-            onBehalfOf: [],
-            snapshot: inForce.snapshotHash,
-            ...overrides,
-          });
-
-          const calls = [
-            call({ context: 'task', definitionID: 'inbox-triage' }),
-            call({ context: 'task', definitionID: 'other-definition' }),
-            call({ tool: 'mail.bulk', context: 'task' }),
-            call({ tool: 'mail.archive', context: 'task', definitionID: 'nightly-sweep' }),
-            call({ tool: 'mail.archive', context: 'task', definitionID: 'other-definition' }),
-            call({ tool: 'mail.forward', context: 'task', definitionID: 'weekly-digest' }),
-            call({ tool: 'mail.forward', context: 'task', definitionID: 'other-definition' }),
-            call({}),
-          ];
-
+          const calls = await readCalls();
           const decisions = await Promise.all(calls.map((entry) => decide(entry)));
 
           return decisions.map((entry) => entry.decision.rule?.id ?? null);
+        },
+        recordAll: async (): Promise<ReplayRecord[]> => {
+          const calls = await readCalls();
+
+          return Promise.all(
+            calls.map(async (entry) => {
+              const decided = await decide(entry);
+
+              return {
+                tool: entry.tool,
+                input: {},
+                destinations: entry.destinations,
+                decision: toStoredDecision(decided.decision, entry),
+                snapshot: entry.snapshot,
+                at: entry.at,
+              };
+            }),
+          );
+        },
+        replayAll: async (records: readonly ReplayRecord[]) => {
+          const replayed = await Promise.all(
+            records.map((record) => replayDecision(replayOptions, record)),
+          );
+
+          return replayed.map((entry) => entry?.decision.rule?.id ?? null);
         },
         readInForce: async () => {
           const rules = await readRulesInForce(db);
@@ -444,6 +481,34 @@ test.each([
 );
 
 test.each(['jobs', 'definitions'] as const)(
+  'it replays each decision recorded before a migration from the names %s to the same rule, through the snapshot the record names',
+  async (from) => {
+    const base = await setupTest();
+    const ctx = await base.startRulesMigration(from);
+
+    await ctx.runSeedAgain();
+
+    const records = await ctx.recordAll();
+
+    await ctx.downgrade();
+    await ctx.migrate();
+
+    const replayed = await ctx.replayAll(records);
+
+    expect(replayed).toStrictEqual([
+      'deny-triage-sends',
+      null,
+      'deny-chat-tasks',
+      'deny-old-names',
+      null,
+      'ask-digest-forwards',
+      null,
+      'ask-in-chat',
+    ]);
+  },
+);
+
+test.each(['jobs', 'definitions'] as const)(
   'it records no new revision and no conflict when the same rules file seeds again after a migration from the names %s',
   async (from) => {
     const base = await setupTest();
@@ -575,6 +640,8 @@ test.each([
   ['a field after spaces', 'args.  definition == "tidy-downloads"'],
   ['the bound variable of exists', 'effects.exists(definition, definition == "delete")'],
   ['the bound variable of all', 'effects.all(definition, definition != "send")'],
+  ['a bound variable in parentheses', 'effects.exists((definition), definition == "delete")'],
+  ['a loop body that reads the global', 'effects.exists(x, x == definition)'],
   [
     'the global as a macro receiver, and the bound variable of the same name',
     'args.tags.exists(definition, definition == "a") && definition == "tidy-downloads"',

@@ -1,9 +1,11 @@
 import type { ParseResult } from '@marcbachmann/cel-js';
 import { buildConditionContext } from '../condition/build-condition-context';
-import { maxConditionNodes } from '../condition/constants';
+import { maxConditionChars, maxConditionDepth, maxConditionNodes } from '../condition/constants';
+import { getConditionDepth } from '../condition/get-condition-depth';
 import { hasExceededConditionWork } from '../condition/has-exceeded-condition-work';
 import { makeConditionEnvironment } from '../condition/make-condition-environment';
 import { normalizeConditionLiterals } from '../condition/normalize-condition-literals';
+import { pickRefusedConstruct } from '../condition/pick-refused-construct';
 import { rewriteHostMethods } from '../condition/rewrite-host-methods';
 import { startConditionWork } from '../condition/start-condition-work';
 import type { ConditionResult } from '../condition/types';
@@ -11,8 +13,8 @@ import { wrapRunOperands } from '../condition/wrap-run-operands';
 import type { RuleCall } from '../types';
 
 // The result of a condition on a call as the release before read it, when the task variable was
-// named definition: the same parse, rewrites and run as the condition check and the evaluator. A
-// condition that fails the type check gives condition_invalid, as it does there.
+// named definition: the same limits, parse, subset walk, rewrites and run as the condition check and
+// the evaluator. A condition that the check refuses gives condition_invalid, as it does there.
 export function evaluateRetiredCondition(cel: string, call: RuleCall): ConditionResult {
   const run = compileRetired(cel);
 
@@ -48,10 +50,22 @@ export function evaluateRetiredCondition(cel: string, call: RuleCall): Condition
 const retiredEnvironment = makeConditionEnvironment(maxConditionNodes, 'definition');
 
 function compileRetired(cel: string): ParseResult | null {
+  if (cel.length > maxConditionChars) {
+    return null;
+  }
+
   try {
     const parsed = retiredEnvironment.parse(cel);
 
     normalizeConditionLiterals(parsed.ast);
+
+    if (
+      getConditionDepth(parsed.ast) > maxConditionDepth ||
+      pickRefusedConstruct(parsed.ast) !== null
+    ) {
+      return null;
+    }
+
     rewriteHostMethods(parsed.ast);
 
     if (!parsed.check().valid) {
