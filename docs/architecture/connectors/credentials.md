@@ -102,31 +102,35 @@ password. The vault can remove the entry when the refusal establishes that the c
 started the fill call or the guest filled no field.
 
 The connector sender scrubs recognised forms of the credential from responses and transport errors,
-including values split across chunks of a stream event. It scrubs the exact credential it sent, so
-the minimum length below does not apply to it.
+including values split across chunks of a stream event. It scrubs the exact credential it sent, of
+any length.
 
-The tool recorder scrubs each settled result once, before the model reads it. It cuts the values
-registered with the server and the secrets of the vault, including the locked secrets that a running
-call holds open. A fresh fetch and a re-read of a stored page therefore give the same text. One
-builder makes the forms of each value: as written, percent-encoded, base64 at each alignment, and
-escaped for HTML and for JSON. A card code matches only where no digit sits beside it. A card number
-or code that a tool returns as a JSON number is cut too. A mask names what it hid, such as
+Every settled result passes the tool recorder's scrub before the model reads it. The scrub cuts the
+values registered with the server and the secrets of the vault, including the locked secrets that a
+running call holds open. A fresh fetch and a re-read of a stored page therefore give the same text.
+One builder makes the forms of each value: as written, percent-encoded, base64 at each alignment,
+and escaped for HTML and for JSON. A card code matches only where no digit sits beside it. A card
+number or code that a tool returns as a JSON number is cut too. A mask names what it hid, such as
 `[vault password removed: A3]`, with the entry's short ID.
 
-Two results leave the recorder's reach before it sees them, and each scrubs itself:
+Two kinds of result are scrubbed earlier as well, because they leave the recorder's reach before it
+sees them:
 
-- A queued computer call's result goes into the action's outcome. The connector reads the refusal
-  code that decides whether the action retries, then cuts the vault's secrets from the result.
-- A fetched page is split into parts, and the recorder can't see a value split across 2 parts. The
-  connector cuts the vault's secrets and the server's values from the whole page before the split.
-  It keeps each link's target as fetched and cuts the secret only from the tag the assistant reads,
-  so following the link reaches the real URL.
+- The computer connector puts a queued computer call's result into the action's outcome. It reads
+  the refusal code that decides whether the action retries, then cuts the vault's secrets from the
+  result.
+- Web fetch and the computer connector each split a page they store into parts, and the recorder
+  can't see a value split across 2 parts. Each cuts the vault's secrets and the server's values from
+  the whole page before the split, in its text, its URL and each link's target. No stored page or
+  link holds a secret, so following a link whose URL carried one requests the URL with the mask in
+  it.
 
-The `web_fetch.secret_own_value_min_chars` setting is the one minimum length. A text value shorter
-than it is never matched by a scrub or a URL check, because a letter or two would cut most of any
-text. A card number and a card code ignore the minimum. The vault saves a password shorter than the
-minimum, and says that nixie can't redact it when the user saves it and in the account list. The
-vault can't read a locked password's length, so the account list says so for each locked entry.
+The `web_fetch.secret_own_value_min_chars` setting is the one minimum length for the recorder's
+scrub, the page scrub and the URL checks. They never match a text value shorter than it, because a
+letter or two would cut most of any text. A card number and a card code ignore the minimum, and so
+does the connector sender. The vault saves a password shorter than the minimum, and says that nixie
+can't redact it when the user saves it and in the account list. The vault can't read a locked
+password's length, so the account list says so for each locked entry.
 
 The vault guard rejects scanned browser URLs that carry a known password outside the password's
 allowed origins. During a password fill, have the request scanner skip checks for the fill's secrets
