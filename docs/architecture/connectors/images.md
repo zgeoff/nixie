@@ -42,12 +42,13 @@ size nearest its shape and pads it to that size with transparent pixels before i
 provider. The edit comes back at that size, and the price follows that size.
 
 The tool's description lists every configured profile with its model, one line each, and names the
-default. A result names the image by its short ID, its `from`, the `profile` and `model` that drew
-it, its size, `isShown`, whether the picture came back to the model, and `roomLeft`, how many more
-images at the largest size the session's caps still take. The picture itself comes beside the result
-as [web fetch images](./web-fetch-images.md) do, and counts against the same session caps. `isShown`
-is false on `image.read` and `image.import` when the caps leave no room. The user sees a picture
-only when the model sends it with [`file.send`](./code-tool.md#sending-a-file).
+default. A result gives the image's short ID, its `from`, the `profile` and `model` that drew it,
+its size, `isShown` and `roomLeft`. `isShown` is true when the picture came back to the model, and
+it does not mean the user saw it. `roomLeft` is how many more images at the largest size the
+session's caps still take. The picture itself comes beside the result, as with
+[web fetch images](./web-fetch-images.md), and counts against the same session caps. `isShown` is
+false on `image.read` and `image.import` when the caps leave no room. The user sees a picture only
+when the model sends it with [`file.send`](./code-tool.md#sending-a-file).
 
 ## Refusals
 

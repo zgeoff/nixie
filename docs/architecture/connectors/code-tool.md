@@ -23,8 +23,8 @@ flowchart LR
 
 The code tool is on only when the config has a `code` section. `code: {}` turns it on, and the
 section takes no setting yet. With no `code` section, the `code_run` server part never starts, nixie
-needs no code image, and the model is not offered `code.run`. The model is offered `file.send` with
-the switch off too, because a drawn image, a file the computer exported and a saved mail attachment
+needs no code image, and the model is not offered `code.run`. With the switch off, the model still
+gets `file.send`, because a drawn image, a file the computer exported and a saved mail attachment
 each need it to reach the user. A forget still destroys any code sandbox that a call left behind
 while the tool was on, because the cleanup reads the sandbox adapter and ignores the `code` section.
 
