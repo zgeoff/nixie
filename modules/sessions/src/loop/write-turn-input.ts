@@ -16,7 +16,7 @@ export async function writeTurnInput(loop: LoopStep): Promise<void> {
   const run = loop.step.run;
 
   const tools = await run.endpoint.readTools(loop.token);
-  const probe = await readLoopTurnInput(loop.step, [], null);
+  const probe = await readLoopTurnInput(loop.step, [], { start: null, isOpening: false });
 
   const turn = collectTurnRecords(loop.records);
 
@@ -28,9 +28,7 @@ export async function writeTurnInput(loop: LoopStep): Promise<void> {
     profile: run.model.profile,
   });
 
-  if (reason !== null) {
-    await writeOpening(loop, reason, tools);
-  }
+  const start = reason === null ? null : await writeOpening(loop, reason, tools);
 
   const turnInputs = collectTranscript(loop.records).filter(
     (record) => isInboxInput(record) && turn.some((entry) => entry.sequence === record.sequence),
@@ -43,7 +41,7 @@ export async function writeTurnInput(loop: LoopStep): Promise<void> {
     return;
   }
 
-  const rendered = await readLoopTurnInput(loop.step, unread, null);
+  const rendered = await readLoopTurnInput(loop.step, unread, { start, isOpening: false });
 
   const payload = modelInputAddedCodec.parse({
     ...run.model,

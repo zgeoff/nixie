@@ -17,6 +17,13 @@ export interface LoopTurnMarks {
   readonly waitNoticesTold?: readonly number[];
 }
 
+export interface TurnInputPlan {
+  readonly start: SessionStart | null;
+
+  // true to read the opening record's blocks too
+  readonly isOpening: boolean;
+}
+
 export interface LoopTurnInput {
   readonly system: string;
 
@@ -31,21 +38,24 @@ export interface LoopTurnInput {
   readonly marks: LoopTurnMarks;
 }
 
-// Renders the turn's input as the older step renders it: the state block, the preamble, the turn
-// note, the told wait notices and the held messages join the first message. With `start`, it reads
-// the opening of a new transcript too. Images stay out until the loop step counts them.
+// The state block, the preamble, the turn note, the told wait notices and the held messages join
+// the first message, as in the older step. Images stay out until the loop step counts them.
 export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
-  start: SessionStart | null,
+  plan: TurnInputPlan,
 ): Promise<LoopTurnInput> {
   const run = step.run;
   const times = { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) };
   const view = { messaging: run.messaging, wake: step.input.wake };
+  const start = plan.start;
 
-  const turn = await readSessionTurn({ ...step, input: { ...step.input, inbox: unread } }, start);
+  const turn = await readSessionTurn(
+    { ...step, input: { ...step.input, inbox: unread }, marks: pickTurnMarks(step, start) },
+    start,
+  );
 
-  const opening = start === null ? null : await readOpening(turn, start, times);
+  const opening = start === null || !plan.isOpening ? null : await readOpening(turn, start, times);
 
   const batch = await readTurnBatch(run.context, unread, {
     times,
@@ -92,4 +102,12 @@ export async function readLoopTurnInput(
       ...(waits.length === 0 ? {} : { waitNoticesTold: waits.map((record) => record.sequence) }),
     },
   };
+}
+
+// A turn that resumes a transcript reads the marks of a resumed session, whose key the loop step
+// never uses, because the transcript records hold the session.
+function pickTurnMarks(step: SessionStep, start: SessionStart | null): SessionStep['marks'] {
+  return start !== null || step.marks.sessionKey !== null
+    ? step.marks
+    : { ...step.marks, sessionKey: crypto.randomUUID() };
 }

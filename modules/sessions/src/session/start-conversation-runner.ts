@@ -75,6 +75,9 @@ export interface ConversationRunnerOptions {
 
   readonly inStepActions?: NonNullable<ConversationRun['inStepActions']>;
 
+  // the loop harness that a test build runs the conversation on; absent, no step runs on it
+  readonly loop?: NonNullable<ConversationRun['loop']>;
+
   // set with spendStop: each step checks the turn count and the stop before its turn
   readonly spend?: NonNullable<ConversationRun['spend']>;
 

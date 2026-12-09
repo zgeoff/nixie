@@ -1,0 +1,269 @@
+import { expect, test } from 'bun:test';
+import { startTestActions } from '@heynixie/actions/test-utils';
+import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
+import type { RecordKind } from '@heynixie/log/records';
+import { readRecords, writeRecords } from '@heynixie/log/records';
+import { modelSessionInvalidatedCodec } from '@heynixie/models';
+import { buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { createConversationTask } from '@heynixie/tasks/task';
+import { startConversationRunner } from '../session/start-conversation-runner';
+import { writeSessionInvalidated } from '../session/write-session-invalidated';
+import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
+import type { ScriptedReply } from '../test-utils/build-scripted-loop-guest';
+import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
+import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
+import { runNextStep } from '../test-utils/run-next-step';
+
+type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
+
+async function setupTest() {
+  const tasks = await startTestActions();
+
+  const sandboxes = buildStubSandboxes();
+
+  const credentials = await createTestCredentials({
+    model_credentials: { anthropic: 'not-a-real-key' },
+  });
+
+  await createConversationTask(tasks.context);
+
+  return {
+    ...tasks,
+    startRunner: async (replies: readonly ScriptedReply[]) => {
+      const scripted = buildScriptedLoopGuest(replies);
+
+      const runner = await startConversationRunner({
+        context: tasks.context,
+        profile: { profile: buildMockModelProfile(), credential: buildMockCredentialRef() },
+        store: credentials.store,
+        sandboxes: sandboxes.adapter,
+        tools: buildStubToolEndpoint().endpoint,
+        toolNames: [],
+        image: 'conversation',
+        limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
+        command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
+        getDefinitions: () => ({
+          persona: 'You keep the garden log.',
+          prompts: {},
+          personaHash: 'sha256:persona-test',
+          policyHash: 'sha256:policy-test',
+        }),
+        memory: () => ({
+          readPinnedCore: () => Promise.resolve([]),
+          readPinnedCoreUse: () => Promise.resolve({ items: 0, tokens: 0, budget: 2000 }),
+          readIndex: () => Promise.resolve({ text: '', items: 0, tokens: 0, budget: 0 }),
+          readTurnMemory: () => Promise.resolve({ kind: 'none' }),
+          readShortIDs: () => Promise.resolve(new Map()),
+        }),
+        compaction: { summaryTokens: 2000 },
+        memorySettings: { ownerName: 'the owner' },
+        messaging: {
+          directory: [],
+          unlisted: [],
+          hopLimit: 20,
+          ownerName: 'the owner',
+          agentName: null,
+        },
+        log: () => {},
+        clearFetchPauses: () => {},
+        loop: {
+          startGuest: scripted.startGuest,
+          profile: {
+            harness: 'loop',
+            api: 'anthropic-messages',
+            model: 'claude-test-1',
+            baseURL: 'http://broker.test/anthropic',
+            effort: 'medium',
+            cacheLifetime: 'short',
+            credential: { kind: 'api_key' },
+          },
+          unansweredLimit: 3,
+        },
+      });
+
+      return { scripted, runner };
+    },
+    sendMessage: async (runner: Runner, text: string) => {
+      await writeInboxRecords(tasks.context, [
+        {
+          kind: 'owner_message',
+          definitions: { snapshotHash: 'sha256:test' },
+          thread: 'conversation',
+          erasable: { text },
+        },
+      ]);
+
+      await runNextStep(tasks.context, runner.runStep);
+    },
+    writeTaskEndInvalidation: () =>
+      writeRecords(tasks.context.log, [
+        {
+          kind: 'model.session_invalidated',
+          definitions: { snapshotHash: 'sha256:test' },
+          thread: 'conversation',
+          payload: modelSessionInvalidatedCodec.encode({ scope: 'task_end' }),
+        },
+      ]),
+    writeForgetInvalidation: () => writeSessionInvalidated(tasks.context, { itemID: 'item-kale' }),
+    readKinds: async (kinds: readonly RecordKind[]) => {
+      const entries = await readRecords(tasks.context.log, {
+        afterSequence: 0,
+        kinds,
+        thread: 'conversation',
+      });
+
+      return entries.map((entry) => entry.record);
+    },
+  };
+}
+
+test('it answers a message and stores the transcript, a kept reply and a finished turn', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds([
+    'model.transcript_opened',
+    'model.input_added',
+    'model.request_started',
+    'model.message',
+    'model.reply',
+    'model.turn_ended',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.transcript_opened', { reason: 'first' }],
+    ['model.input_added', { source: 'inbox' }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.message', { stop: 'end', calls: 0 }],
+    ['model.reply', { isKept: true }],
+    [
+      'model.turn_ended',
+      { outcome: 'finished', stopReason: 'end', turns: 1, inputTokens: 300, outputTokens: 20 },
+    ],
+  ]);
+});
+
+test('it sends the stored transcript as the request input', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  expect(started.scripted.sent.at(0)).toMatchObject({
+    type: 'request',
+    input: {
+      system: expect.stringContaining('You keep the garden log.'),
+      messages: [
+        { role: 'user' },
+        {
+          role: 'user',
+          content: [{ type: 'text', text: expect.stringContaining('What grows in bed 3?') }],
+        },
+      ],
+    },
+  });
+});
+
+test('it drops a frame for another request and takes the answer to its own', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.'), staleRequest: 1 },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds(['model.message', 'model.turn_ended']);
+
+  expect(records.map((record) => record.kind)).toStrictEqual(['model.message', 'model.turn_ended']);
+});
+
+test('it stores the request as failed with the guest error and fails the step when the guest closes with no answer', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.startRunner([{ kind: 'close' }]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds([
+    'model.request_ended',
+    'task.failed_turn_spent',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_ended', { outcome: 'failed', error: 'guest', isEstimated: true }],
+    ['task.failed_turn_spent', { taskID: 'conversation' }],
+    ['task.step_errored', { reason: 'guest' }],
+  ]);
+});
+
+test('it fails the step on an overflow as on any other failed request, because the loop step compacts nothing yet', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds(['model.request_ended', 'task.step_errored']);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_ended', { outcome: 'failed', error: 'overflow' }],
+    ['task.step_errored', { reason: 'overflow' }],
+  ]);
+});
+
+test("it opens a new transcript with a rebuild notice after a forget's invalidation", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.writeForgetInvalidation();
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds(['model.transcript_opened', 'model.session_opened']);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.transcript_opened', { reason: 'first' }],
+    ['model.transcript_opened', { reason: 'forget' }],
+    ['model.session_opened', { kind: 'rebuild', reason: 'forget' }],
+  ]);
+});
+
+test("it opens a new transcript with no notice after the removal of an ended task's keys", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.writeTaskEndInvalidation();
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds(['model.transcript_opened', 'model.session_opened']);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.transcript_opened', { reason: 'first' }],
+    ['model.transcript_opened', { reason: 'forget' }],
+  ]);
+});

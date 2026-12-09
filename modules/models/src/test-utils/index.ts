@@ -6,6 +6,7 @@ export { buildMockRequestEndedRecord } from './build-mock-request-ended-record';
 export { buildMockRequestStartedRecord } from './build-mock-request-started-record';
 export { buildMockModelsConfig } from './build-mock-models-config';
 export { buildMockPeriodStatus } from './build-mock-period-status';
+export { buildMockSessionInvalidatedRecord } from './build-mock-session-invalidated-record';
 export { buildMockTranscriptOpenedRecord } from './build-mock-transcript-opened-record';
 export { seedTranscriptRecords } from './seed-transcript-records';
 export { buildProviderTrippedGatewayStatus } from './build-provider-tripped-gateway-status';

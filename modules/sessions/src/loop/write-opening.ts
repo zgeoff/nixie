@@ -17,21 +17,22 @@ import type { LoopStep } from './types';
 import { writeStepRecords } from './write-step-records';
 
 // The opening record and the rebuild notice that a forget's invalidation asks for share one
-// transaction. The keys of the transcript records before the opening go after it.
+// transaction. The keys of the transcript records before the opening go after it. Gives how the
+// transcript started, which the turn's input renders from.
 export async function writeOpening(
   loop: LoopStep,
   reason: OpeningReason,
   tools: readonly ToolDeclaration[],
-): Promise<void> {
+): Promise<SessionStart> {
   const run = loop.step.run;
   const source = { definitions: run.context.definitions, model: run.model };
+  const start = pickOpeningStart(loop, reason);
 
   // An opening holds no text of an inbox record the step has, so it renders as of that inbox.
-  const rendered = await readLoopTurnInput(
-    loop.step,
-    loop.step.input.inbox,
-    pickOpeningStart(loop, reason),
-  );
+  const rendered = await readLoopTurnInput(loop.step, loop.step.input.inbox, {
+    start,
+    isOpening: true,
+  });
 
   const opening = rendered.opening;
 
@@ -80,6 +81,8 @@ export async function writeOpening(
   invariant(record !== undefined, 'the opening record was not written');
 
   await removeTranscriptKeys(run.context.log, loop.step.input.taskID, record.sequence);
+
+  return start;
 }
 
 function pickOpeningStart(loop: LoopStep, reason: OpeningReason): SessionStart {
