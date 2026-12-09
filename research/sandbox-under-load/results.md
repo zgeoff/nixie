@@ -31,9 +31,9 @@ nixie never rotates a model secret in place: a rotated credential gets a new sec
 name, and nixie replaces the sandbox at its next start, so a rotation never reaches a running turn
 [from a record]. The docs on
 [conversation turns](../../docs/architecture/core/conversation-turns.md) and
-[credentials](../../docs/architecture/connectors/credentials.md#grants-and-placeholders) hold this
-rule. The sandbox adapter needs no rotation handling of its own for that path, and none for an
-in-place rotation whose new value is valid when nixie stores it.
+[credentials](../../docs/architecture/connectors/credentials.md#model-credentials) hold this rule.
+The sandbox adapter needs no rotation handling of its own for that path, and none for an in-place
+rotation whose new value is valid when nixie stores it.
 
 #### Rotations to a valid value
 

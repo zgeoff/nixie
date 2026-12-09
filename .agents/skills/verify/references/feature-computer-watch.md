@@ -69,8 +69,8 @@ reply, so the turn fails.
 
 5. Open 2 tabs in the assistant's browser, so the hand-back in step 8 has 2 tabs to list. Both opens
    run at once, because they only fetch and no place of the
-   [directory](../../../../docs/architecture/policy/decision-point.md#destinations-and-their-permissions)
-   names the site. The count is 3: the open of computer-browser and the 2 new ones.
+   [directory](../../../../docs/architecture/policy/decision-point.md#destination-permission) names
+   the site. The count is 3: the open of computer-browser and the 2 new ones.
 
    ```bash
    bun verify action use-computer --kind browser-two-tabs --text 'The assistant opened 2 tabs.' --expect-data '{"replies":3}'

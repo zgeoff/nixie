@@ -10,29 +10,30 @@ action or applying the write. You answer a proposal with a checked action in the
 a chat message or a spoken "yes". An approval holds the hash of one exact action and is used once.
 Proposals that wait for you gather on the approval digest. Policy owns the data and the rules here;
 [the web client](../../../architecture/channels/web-client.md) shows cards and the approval digest,
-and [notices](../../../architecture/channels/web-client.md#push-notices) owns push.
+and [notices](../../../architecture/channels/web-client.md#push-subscriptions-and-notices) owns
+push.
 
 ## The proposal
 
 A proposal is a row in the proposals projection of the [event log](../core/event-log.md), and each
 change to it is a record. It holds:
 
-| Field          | Holds                                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------------- |
-| ID             | The operation ID, which an action keeps as its queue ID and idempotency key                                   |
-| Kind           | Action, memory write or internal change                                                                       |
-| Action         | The canonical operation: tool, arguments, targets, destinations, effects                                      |
-| Deadline       | An optional real deadline that the host validates                                                             |
-| Action hash    | SHA-256 over the canonical operation                                                                          |
-| Sentence       | The operation rendered from the tool's template                                                               |
-| Risk class     | Routine, always-ask or lifting                                                                                |
-| Cause          | The prompt cause, or the memory gate's review reason                                                          |
-| Deciding rule  | The rule ID and revision, or none                                                                             |
-| Proposed rule  | For a gap or "always allow", the rule as data and a sentence                                                  |
-| Task           | The task that proposed it                                                                                     |
-| Proposer       | You, or nixie from a task                                                                                     |
-| Created, lapse | When it was created, and when it lapses                                                                       |
-| State          | One of the states that [the approval record](../../../architecture/policy/approvals.md#the-proposal-row) sets |
+| Field          | Holds                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| ID             | The operation ID, which an action keeps as its queue ID and idempotency key                                            |
+| Kind           | Action, memory write or internal change                                                                                |
+| Action         | The canonical operation: tool, arguments, targets, destinations, effects                                               |
+| Deadline       | An optional real deadline that the host validates                                                                      |
+| Action hash    | SHA-256 over the canonical operation                                                                                   |
+| Sentence       | The operation rendered from the tool's template                                                                        |
+| Risk class     | Routine, always-ask or lifting                                                                                         |
+| Cause          | The prompt cause, or the memory gate's review reason                                                                   |
+| Deciding rule  | The rule ID and revision, or none                                                                                      |
+| Proposed rule  | For a gap or "always allow", the rule as data and a sentence                                                           |
+| Task           | The task that proposed it                                                                                              |
+| Proposer       | You, or nixie from a task                                                                                              |
+| Created, lapse | When it was created, and when it lapses                                                                                |
+| State          | One of the states that [the approval record](../../../architecture/policy/approvals.md#the-proposal-and-its-card) sets |
 
 The registered operation fixes the proposal's kind, and neither model output nor a client request
 changes it. Every kind shares the operation hash, the identity check, the lapse, rejection and
@@ -45,8 +46,8 @@ the memory gate decides a write that no rule matches, as the
 [memory writes on rules](../../../architecture/core/memory.md#the-write-gate) covers. A memory
 proposal carries its operation (a remember or edit, a retirement or a pin), its quote, and the exact
 item and version it targets. Its review reason is not one of the
-[prompt causes](../../../architecture/policy/decision-point.md#who-asks-for-a-decision), so memory
-review counts stay apart from policy prompts.
+[prompt causes](../../../architecture/policy/decision-point.md), so memory review counts stay apart
+from policy prompts.
 
 nixie hashes the operation with SHA-256 as canonical text, with sorted keys and no whitespace. The
 hash covers the tool, its input, every destination, and the deadline, the expected URL and the
@@ -66,8 +67,8 @@ it.
 
 A proposal lapses at the earlier of its deadline and `approvals.lapse_days`, 3 days for an action by
 default, and a proposal whose cause has no interval lapses only at its deadline, as
-[one lifecycle](../../../architecture/policy/approvals.md#the-proposal-row) covers. A memory
-proposal takes the longer lapse that the
+[one lifecycle](../../../architecture/policy/approvals.md#the-proposal-and-its-card) covers. A
+memory proposal takes the longer lapse that the
 [memory write contract](../../../architecture/core/memory.md#the-write-gate) sets. The model can
 withdraw a proposal and post a new one, such as after you say "make it 8:30", because the
 conversation never waits on a proposal.
@@ -144,16 +145,16 @@ client cannot add one:
   `memory_write` that loosens the write gate.
 
 A direct request that your own message consents to runs with no proposal, through the consent check
-in the [decision point](../../../architecture/policy/decision-point.md#the-users-own-words), and
-gets an ordinary decision record.
+in the [decision point](../../../architecture/policy/decision-point.md#permission-to-act), and gets
+an ordinary decision record.
 
 ## The approval digest
 
 The approval digest lists everything that waits for your answer, each item bound to its own action
 hash. Policy owns what it holds and its order; the client lays it out.
-[Listing](../../../architecture/policy/approvals.md#what-the-user-is-shown) in the approval record
-sets its groups and their order: unknown outcomes first, then always-ask and lifting items, then
-routine items by task.
+[Listing](../../../architecture/policy/approvals.md#the-proposal-and-its-card) in the approval
+record sets its groups and their order: unknown outcomes first, then always-ask and lifting items,
+then routine items by task.
 
 **Why:** an unknown outcome may be a fault that changes how you answer the rest, and the riskiest
 items come before the routine ones you can sweep.

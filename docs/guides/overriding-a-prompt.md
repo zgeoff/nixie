@@ -2,8 +2,8 @@
 
 Replace part of one of nixie's built-in prompts, or rearrange its parts, from your definitions repo.
 Anything you leave unset keeps nixie's built-in text.
-[Prompt overrides](../architecture/core/definitions.md#prompt-overrides) covers how nixie renders a
-prompt and what the seed checks.
+[Prompt overrides](../architecture/core/definitions.md#prompts) covers how nixie renders a prompt
+and what the seed checks.
 
 ## Before you start
 

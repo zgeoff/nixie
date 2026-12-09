@@ -76,11 +76,11 @@ conversation.
 Rules in nixie's own format allow, ask or deny each tool call, in a fixed pipeline where a call that
 no rule, place or consent settles asks, and a memory write goes to the memory gate
 ([0004](decisions/0004-rule-engine.md),
-[the policy decision point](architecture/policy/decision-point.md#the-order-of-the-checks)). Every
-tool declares its effects, and 5 effects always ask: spending money, widening rules or approvals,
-raising a budget, installing a package, and adding an origin to a vault entry. A bounded rule can
-lift a spend, and creating one always asks ([lifts](architecture/policy/spending.md#lifts)). The
-target is 0 prompts, and every policy prompt records its cause.
+[the policy decision point](architecture/policy/decision-point.md)). Every tool declares its
+effects, and 5 effects always ask: spending money, widening rules or approvals, raising a budget,
+installing a package, and adding an origin to a vault entry. A bounded rule can lift a spend, and
+creating one always asks ([lifts](architecture/policy/spending.md#lifts)). The target is 0 prompts,
+and every policy prompt records its cause.
 
 The conversation counts as untrusted, because it reads outside content within minutes. A send to a
 destination that no place, reply, task definition, rule or consent of yours covers asks first. Task
@@ -144,7 +144,7 @@ offers Node.js, Python and the common Linux tools
 ([sandboxes](architecture/connectors/sandboxes.md),
 [the connector design](design/platform/connectors/connector.md)). You register your own OAuth
 clients ([0010](decisions/0010-oauth-clients.md)), and search runs on Kagi
-([search](architecture/connectors/outbound-requests.md#the-search-tool)).
+([search](architecture/connectors/outbound-requests.md#web-search)).
 
 nixie is not a coding agent. It runs code for general work in a disposable imp with no grants, and
 it steers coding agents through a coding adapter, atc first
@@ -160,7 +160,7 @@ and effect change in them at once ([0016](decisions/0016-trust-the-definitions-r
 and Docker Compose are both supported from the first build, with Compose as the recipe for local use
 and any single host ([the definitions](architecture/core/definitions.md),
 [the Compose recipe](guides/compose.md),
-[deployment](architecture/platform/deployment.md#the-three-recipes)).
+[deployment](architecture/platform/deployment.md#compose-and-kubernetes)).
 
 Restic snapshots the data and key stores. Litestream replicates the database to S3-compatible
 storage through an rclone crypt gateway on the host, so the provider holds only ciphertext, and the

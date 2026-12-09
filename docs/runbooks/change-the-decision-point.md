@@ -16,9 +16,9 @@ Expect: every scenario passes.
 ## Add a tool
 
 1. Write the tool's effect declaration, as
-   [a tool definition](../architecture/connectors/tool-calls.md#the-registry) describes. Stage 1
-   denies a call whose tool has no declaration, or that has no effect once the effects its prepare
-   step adds are counted.
+   [a tool definition](../architecture/connectors/tool-calls.md#registry) describes. Stage 1 denies
+   a call whose tool has no declaration, or that has no effect once the effects its prepare step
+   adds are counted.
 2. Run the scripted scenarios.
 
 ## Add an effect
@@ -46,6 +46,5 @@ Expect: every scenario passes.
 
 1. Keep every stage that denies or asks on a match before any stage that can allow, and keep one
    decision per call.
-2. Update the stage table in
-   [the stages](../architecture/policy/decision-point.md#the-order-of-the-checks).
+2. Update the stage table in [the stages](../architecture/policy/decision-point.md).
 3. Run the scripted scenarios.

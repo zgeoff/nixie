@@ -5,8 +5,8 @@
   resolver, the fetcher, the model grant, the fingerprint and the own-value set, with the search,
   image, spend, owner and model credentials on them. Bindings with a removal counter, `exchange`,
   `refresh`, the database backend and the
-  [vault](../../../architecture/connectors/credentials.md#the-vault) backend are built too. The rest
-  is not built: Disconnect, the statuses, `pairing`, `stream` and the mail and phone entries.
+  [vault](../../../architecture/connectors/credentials.md#vault-entries) backend are built too. The
+  rest is not built: Disconnect, the statuses, `pairing`, `stream` and the mail and phone entries.
 - Decisions: [0003](../../../decisions/0003-sdk-placement.md), which puts the model loop in a
   sandbox, so its model credential reaches it through a grant
 
@@ -20,9 +20,9 @@ credential. A tool or a connector uses a credential on the host, and a value nev
 result, a prompt, a log or a record in clear.
 
 Build the rest of this design's work items from it and the built
-[configuration and secrets](../../../architecture/platform/deployment.md#the-deployment-config) it
-replaces. Disconnect, the statuses, `pairing`, `stream` and a fetcher with no credential come with
-their first callers.
+[configuration and secrets](../../../architecture/platform/deployment.md#deployment-configuration)
+it replaces. Disconnect, the statuses, `pairing`, `stream` and a fetcher with no credential come
+with their first callers.
 
 ## Shape
 
@@ -204,12 +204,12 @@ interface FetchOptions {
   under a key of its own. `exchange` runs an OAuth token exchange and `refresh` a refresh: each puts
   the client secret and any PKCE verifier in the request body itself, so no connector holds either.
 - **Vault.** The vault's records and projection, as
-  [the vault](../../../architecture/connectors/credentials.md#the-vault) sets out. `fill` types a
-  value into the browser guest's fill frame, and `reveal` returns a value to a signed-in device
+  [the vault](../../../architecture/connectors/credentials.md#vault-entries) sets out. `fill` types
+  a value into the browser guest's fill frame, and `reveal` returns a value to a signed-in device
   after a passkey check. A vault value leaves the server through these 2 methods only. A password
   rotation is a fill of the new value. An entry holds one password, and a mail reset recovers a
   rotation the site didn't keep, as
-  [the vault](../../../architecture/connectors/credentials.md#the-vault) sets out.
+  [the vault](../../../architecture/connectors/credentials.md#vault-entries) sets out.
 
 ### The fetcher
 
@@ -222,7 +222,7 @@ address checks for every call a connector makes from the host. The checks themse
   and refuses a request to any other origin. It keeps the credential only on a redirect to the same
   origin. With `redirects: 'none'`, it returns a redirect unfollowed.
 - On every hop it resolves the host, refuses any
-  [non-public address](../../../architecture/connectors/outbound-requests.md#the-address-check), and
+  [non-public address](../../../architecture/connectors/outbound-requests.md#address-checks), and
   connects to the address it checked. A private service passes only when `pairing` names its host
   and the resolved address falls in its range. The caller builds the pairing from the service's
   config.
@@ -316,9 +316,8 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
   and marks the credential `failing` after 3 failed refreshes in a row. A refusal for good, such as
   `invalid_grant`, marks it `needs_consent`.
 - A ChatGPT plan login stays outside the store, in the model gateway, as
-  [the plan route](../../../architecture/policy/model-gateway.md#the-account-a-request-charges) sets
-  out. A model token from `claude setup-token` never refreshes, and the client warns 14 days before
-  its expiry.
+  [the plan route](../../../architecture/policy/model-gateway.md#billing-account) sets out. A model
+  token from `claude setup-token` never refreshes, and the client warns 14 days before its expiry.
 
 ### Statuses
 

@@ -24,7 +24,7 @@ clearing its trusted mark narrows and applies at once.
 A server over stdio runs as a command in an imp with egress `none` and no grants, because its code
 sits outside nixie's rules. The proxy reaches a server over HTTP from the host, and on every hop
 resolves the host, refuses any
-[non-public address](../../../architecture/connectors/outbound-requests.md#the-address-check), and
+[non-public address](../../../architecture/connectors/outbound-requests.md#address-checks), and
 connects to the address it checked. A server on a private network passes only when its configuration
 pairs the server's host with an allowed address range, the hop goes to that host, and the resolved
 address falls in that range.
@@ -86,10 +86,10 @@ the caller's next step.
 
 The conversation follows the same rule and keeps its session. Tools sit outside the system prompt,
 so a changed tool costs one prompt-cache miss, where a persona change opens a
-[new session](../../../architecture/core/conversation-turns.md#the-opening-of-a-session). One cache
-miss per change matches the cost of a
-[skill reload](../../../architecture/core/definitions.md#skills). A pending proposal for the tool
-goes stale, as [the proposal](../policy/approvals.md#the-proposal) states.
+[new session](../../../architecture/core/conversation-turns.md#session-openings). One cache miss per
+change matches the cost of a [skill reload](../../../architecture/core/definitions.md#skills). A
+pending proposal for the tool goes stale, as [the proposal](../policy/approvals.md#the-proposal)
+states.
 
 ### A failed listing
 

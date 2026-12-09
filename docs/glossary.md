@@ -118,7 +118,7 @@ one person a nixie deployment works for, and the architecture docs call that per
 | Term     | Meaning                                                                                                                                                                                                          |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | provider | One implementation of a module's interface: the server picks the real one at start, and a test passes a fake in its place, as [the composition root](architecture/code-layout.md#the-composition-root) describes |
-| adapter  | A package that implements a module's interface on one system the module doesn't hold, such as imp or ONNX Runtime, as [the code layout](architecture/code-layout.md#which-package-may-depend-on-which) describes |
+| adapter  | A package that implements a module's interface on one system the module doesn't hold, such as imp or ONNX Runtime, as [the code layout](architecture/code-layout.md#dependency-boundaries) describes             |
 
 ## Harnesses
 

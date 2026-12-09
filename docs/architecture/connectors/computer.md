@@ -1,143 +1,143 @@
 # The assistant's computer
 
-The assistant has one desktop of its own: a sandbox that runs Chromium, a terminal and a folder of
-files, created when a call or a watch first needs it, and kept across restarts and releases until a
-new image replaces it. The assistant drives it with the `computer.*` tools, and the user can watch
-the screen and take the desktop over. The design follows from one idea: one actor uses the desktop
-at a time. Tool calls take turns, and while the user holds the desktop the assistant's guarded tools
-wait or refuse. What nixie checked when it prepared an act lives only in the server's memory, so an
-act whose preparation is lost refuses instead of running against a screen nobody checked.
-
-The guest is the program nixie runs inside the sandbox, which starts the desktop and answers each
-tool call. A watch is a live view of the screen in the web client. A take-over gives one device
-session the hold, so its keys and pointer reach the desktop, and a hand-back ends the hold. A
-handover is the assistant's ask for the user to take over, such as for a CAPTCHA.
-
-[Sandboxes](./sandboxes.md) owns the sandbox, the guest and the wire between them.
-[Actions](../core/actions.md) owns the queue that runs the acts, and
-[approvals](../policy/approvals.md) owns what the user approves. Without a `computer` config section
-the feature is off, as [feature switches](../platform/feature-switches.md) describes, and nixie
-offers no computer tool.
-
-## The sandbox and its disk
-
-A call that waits past its turn limit returns `BUSY`, which the action queue treats as retryable. A
-watch takes a turn only to start the guest, and its screen stream then runs outside the turns.
-
-On an adapter that can suspend to memory, the sandbox sleeps after a quiet spell, which stops the
-guest and closes every tab. An open watch, a hold and each prepared queued act keep it awake. A
-prepared act keeps it awake for at most the proposal lapse time from its preparation, even when the
-user declines the act.
-
-A guest restart or a sleep keeps every file, but a replacement sandbox gets only Chromium's profile
-and the assistant's `~/files`. When the computer's sandbox spec changes, as with a new image, the
-next call or watch creates a sandbox on the new spec and copies both folders into it. Copy each
-folder that holds data the user keeps, because nothing else moves. Until the move finishes, no
-computer tool reaches the guest. Only a finished move destroys the old sandbox, once the new folders
-list the same entries as the old ones, so a failed copy or a failed destroy keeps it, and the sweep
-of stale sandboxes leaves it alone. A server reset is the exception: it destroys every sandbox with
-no copy.
-
-Chromium, the terminal and the screen run as separate accounts. The VNC server asks for no password
-and listens only on a Unix socket that the screen account and the guest can open, so the socket's
-permissions are all that keep a page or a command from connecting to it. The terminal and every
-command run in one group with its own memory limit, so the kernel kills that group when it goes
-over, and Chromium keeps its memory. After a memory kill during a command, nixie doesn't stop the
-guest itself, taking the kill for the group's. After one during any other call, nixie stops the
-guest, because the browser may be gone.
-
-## Prepared acts
-
-A browser fill or click, a screen click or type, and a command run as queued actions, so they pass
-the [decision point](../policy/decision-point.md) and can wait for the user's approval. The tool
-records the page, window or files when it prepares the call, before the user approves it, so the
-attempt checks that target again before it acts. The other tools skip the queue, a navigation
-included, but a click on a plain link still queues.
-
-- A fill or a click refuses with `PAGE_CHANGED` when the tab's URL changed, or when a click's
-  control changed whether it is a plain link or which hosts it reaches. The guest then checks the
-  control, and a fill that submits checks the form's origin. A hold alone never refuses a browser
-  act.
-- A screen click or type finds its prepared window by the action hash, which binds the approval to
-  that window and to the click's picture when the preparation took one. The guest checks that the
-  window is still there, without comparing pixels. A hold since the preparation refuses it with
-  `SCREEN_CHANGED`.
-- A command refuses with `FILES_CHANGED` when a count has moved that rises with each write through
-  the file tools, each download that reaches its write, each other command and each hold. The count
-  records what nixie's tools tried, not what the disk holds.
-
-An attempt that finds no prepared entry refuses, so a restart can't let an unchecked act run. Keep
-that fail-safe. An entry is keyed by tool and input, so a new preparation with the same input
-supplies one again, though a screen act's entry must still match the window its action hash names. A
-browser act or a command spends its entry when its attempt runs, so a retry after the act returns
-`BUSY` refuses, but a screen act keeps its entry.
-
-## The hold
+The assistant uses one desktop to browse the web and work with files across turns. The user can
+watch that desktop or take control of it. Nixie grants viewing and input separately, so the user can
+watch while the assistant works. The sandbox disk keeps the browser profile and working files when
+the desktop guest restarts.
 
 ```mermaid
-stateDiagram-v2
-  [*] --> Free
-  Free --> Waiting: user calls take-over
-  Waiting --> Held: running calls finish
-  Waiting --> Free: running calls overrun (BUSY_TOO_LONG)
-  Held --> Ending: user hands back
-  Held --> Ending: assistant takes back
-  Held --> Ending: no input for the idle time
-  Held --> Ending: guest stops
-  Ending --> Free: end record written or failed
-  Held --> Free: nixie restarts
+flowchart LR
+    assistant[Assistant] <-->|Tool calls and results| connector[Computer connector]
+    user[User's web client] <-->|Watch and take-over| api[Computer API]
+    api <-->|Filtered desktop stream and control| connector
+    connector <-->|Tool replies, request scans and desktop stream| guest[Desktop guest]
+    guest --- disk[Sandbox disk]
 ```
 
-The desktop counts as held from the moment the user calls a take-over, so the assistant's guarded
-calls wait from then on. They keep waiting while the hold ends: the user's input stops first, and
-the calls go on once nixie has tried to write the end record. A guest that stops for any reason ends
-the hold. The hold lives in memory, so when nixie starts with the computer on and the log shows a
-hold with no end, it writes the end.
+A watch is a live stream of the desktop. A take-over gives one signed-in device session control of
+the keyboard and pointer. A handover is the assistant's request for the user to take over. The
+desktop guest is the program that runs the browser, terminal and display inside the sandbox.
 
-While a take-over waits or holds, the assistant can still read the screen and its pages. Once the
-user holds the desktop, the assistant can take it back. The direct tools that would move the screen
-under the user's hands refuse with `TAKEN_OVER`. A queued attempt of a guarded tool waits in the
-queue until the hold ends. The guarded tools are every queued `computer.*` tool, the vault's account
-tools and the wallet's pay tool. Guard each new tool that drives the browser the same way. The
-vault's erasure of a site's data is not a tool call and skips this guard.
+See [sandboxes](./sandboxes.md) for the guest wire and [tool calls](./tool-calls.md) for how a call
+reaches the computer connector. The [decision point](../policy/decision-point.md) checks the
+destinations and effects that the connector prepares.
 
-At a hand-back, the guest reports the first sites the browser loaded in any tab, by scheme and host,
-the tabs left open, and the window in focus, as the terminal's last lines, the page's text or
-another window's title. The end record carries whatever the guest could report and wakes the
-assistant, which reads the screen text as untrusted. [Forgetting](../core/forgetting.md) can erase
-the report, and the record keeps who ended the hold and how long it lasted.
+## The desktop and its disk
 
-Revoking a session closes its watch at once, but the hold lasts until it ends another way. When the
-watch's subscription to the log has failed, its periodic check of the session takes over, and a
-check that finds the session gone for any reason, expiry included, ends the hold too.
+The server wires the computer in `apps/server/src/part/`. The connector in
+`modules/connectors/src/computer/` owns the sandbox lifecycle, tab references and tool preparations.
+The guest in `guests/computer/` runs Chromium on the display the user watches and the assistant
+captures. The wire in `libs/wire/src/computer/` separates scan requests and desktop streams from
+tool replies. The connector serializes tool exchanges and assigns replies and scan refusals to the
+active call.
 
-The assistant asks for a take-over with `computer.handover` and a reason. One ask stands at a time,
-and only full-scope sessions receive it. A take-over that starts answers the ask, and the assistant
-can cancel it. Otherwise the ask expires a set time after it was first asked, so a restart doesn't
-extend it, and only the expiry wakes the assistant. The expiry waits while a hold stands. A task the
-conversation starts never gets the handover tools.
+A watch or tool can start the guest on demand. Watches, take-overs and time-limited holds for
+prepared browser or screen acts keep the sandbox awake. With memory suspension, idle sleep stops the
+guest and closes its tabs before the sandbox sleeps. The connector invalidates tab references when
+the guest stops, and reports when a tab closed because of sleep. The connector discards the guest
+after a broken exchange without a reported memory kill so a late reply cannot answer another call.
+When the sandbox reports a memory kill during a command exchange, the connector keeps a surviving
+guest because the terminal has its own memory limit. For other calls it discards the guest because
+the browser can be gone.
 
-## Watching the screen
+Keep the profile and working files together when replacing a desktop disk. The connector checks the
+copies before removing their sources and refuses use while the move is unfinished. A disk marked as
+an unfinished replacement is ineligible as a source or as the kept desktop, even if cleanup failed.
+The server sweep preserves the desktop and legacy browser and shell disks so the connector can move
+their data before Chromium starts writing to the profile.
 
-Only a full-scope session, which [auth](../channels/auth.md) describes, may watch or take over,
-because the screen can show a signed-in account. A watch socket opens with a one-use ticket held in
-memory and the cookie of the session that got it. The server spends the ticket first, so a failed
-upgrade needs a new ticket.
+## The browser and terminal
 
-The server reads the VNC stream in both directions and passes only what it can frame:
+The desktop image runs Chromium, the terminal and the display under separate accounts. The terminal
+account owns `~/files`. The profile's permissions keep the terminal account from reading it, and the
+parent directory keeps that account from replacing it. Commands and the interactive shell share a
+memory limit and run in network namespaces that cannot reach the display socket. File tools check
+for paths that escape `~/files` and perform reads and writes as the terminal account. Keep downloads
+crossing through the connector, which copies the browser's bytes into `~/files` without sharing the
+directory with Chromium.
 
-- A viewer's key and pointer messages pass only while its device holds the desktop.
-- A viewer's clipboard message never passes, so the web client types a paste as keystrokes.
-- The desktop's clipboard text passes only to the viewer that holds the desktop.
-- Bytes the server can't frame end the stream, because they could be clipboard text it misread. A
-  new VNC message or encoding ends the stream until the filters frame it.
+Keep Chromium's request interception alongside its address-checking proxy. The server needs the
+intercepted URL, headers and body because the proxy cannot read them inside an encrypted tunnel.
+Chromium blocks service workers and WebSockets. The terminal proxy refuses encrypted tunnels because
+it cannot scan their contents. The guest asks the server to scan even between calls, and a scan
+failure blocks the request. Queued actions and scans outside an active call lack the URL scan
+exemption the user can get by typing a qualifying address. See
+[outbound requests](./outbound-requests.md) for the address checks.
 
-## What crosses between the computer and nixie
+Keep account and payment fills on the guest's guarded form path. The guest checks the live page,
+control and permitted origins before filling secrets, and rechecks any bound total before clicking
+to pay. The guest refuses tab pictures and queued browser acts on tabs it tracks as holding a filled
+card. Before a desktop capture or screen act, the guest checks for visible tabs with tracked card
+fills. The user still receives the live display through a watch. See [credentials](./credentials.md)
+for how secrets reach a fill and [spending](../policy/spending.md) for payment authorization.
 
-Chromium and the terminal reach the network through the guest's proxy, and the server scans the
-requests it sees for a secret, as [outbound requests](./outbound-requests.md) describes with the
-requests the scan misses. Chromium runs with QUIC off and WebRTC limited to proxied traffic.
+## Where an act lands
 
-The text that each computer tool returns from its run passes the vault's guard, as
-[credentials](./credentials.md) describes. Screenshots, the hand-back report and a refusal at
-preparation reach the assistant without it.
+The connector takes destinations for tab reads and desktop screenshots from the live tab or focused
+browser window. Check the URL that the tab read or screenshot tool returns against blocked places,
+because the page can move after preparation. The connector redacts known vault secrets from page
+text, URLs and links before storage. The assistant can read the stored page by its page reference.
+Keep it out of the URL cache so a fresh fetch cannot reuse the signed-in page. The guest's challenge
+notice sits outside the page text.
+
+Queued browser fills and clicks need the URL from preparation. A plain link click counts as a fetch
+and lets policy check both the tab and link hosts. Other controls add a send effect. Keep the
+recheck of the link classification and destinations as well as the guest's URL check. A missing tab
+or preparation makes the act stale.
+
+A queued screen click or type binds to the window identified by the guest, including the tab and URL
+for a browser target. When preparation supplies a click picture, its digest is part of the action
+hash. The guest rechecks the live target and refuses screen acts aimed at the terminal, recognized
+browser controls or an untracked browser window. Keep the binding through a busy refusal and reject
+it after the desktop changes hands. A server restart loses the binding and requires a fresh
+preparation. A click or type can succeed even if its follow-up picture fails.
+
+The connector remembers a file version for a queued command. Commands, writes, downloads and
+take-overs can invalidate the version nixie checks before the command waits its turn. The API
+refuses place edits during and briefly after guest exchanges for queued browser or screen acts and
+download clicks, because the page can send a request after the click returns.
+
+## The watch stream
+
+The API in `modules/api/src/computer/` issues a short-lived, single-use watch ticket to a signed-in
+session with full access. An upgrade spends a valid ticket before checking that the cookie belongs
+to the same live session, so a ticket alone wakes nothing. A retry of the same ticket request mints
+a fresh one because nixie keeps the ticket out of the stored action result. The API tracks session
+liveness from the start of the watch and closes the socket on revocation or expiry.
+
+The web client in `apps/web/src/computer/` uses noVNC to view the stream relayed from the guest's
+private Unix socket. Keep both directions of the stream filtered on the server. The relay passes key
+and pointer input for the holding session and drops viewer clipboard messages, so the client sends a
+plain-text paste as keystrokes. For clipboard text from the desktop, the relay checks control when
+the header is complete and forwards the bounded message only once it is whole and the session still
+holds control. Keep encoding negotiation within what the relay can parse. If framing fails, the
+relay closes the stream because unknown bytes could contain clipboard text.
+
+## Take-over and handover
+
+A pending take-over closes admission to new guarded changes and waits for calls already running or
+admitted. If one outlasts its limit, nixie refuses the take-over. Keep the check for a hold and
+registration of a call as running work in the same step, so a racing take-over either leaves the
+action pending or waits for it. During a hold, the queue leaves guarded work pending, including
+account and payment actions wired to the desktop. Direct changes that require admission are refused,
+while the assistant can still read. See [actions](../core/actions.md) for the queue.
+
+The API refuses a competing take-over and accepts hand-back from the holding session. Retries of a
+completed request replay its stored outcome. The assistant can take back control. Guest loss or a
+period without holder input can end a hold. A viewer disconnect leaves control with the session.
+
+On hand-back, drop wholly unsent input and send key and button releases before closing the holder's
+streams. Keep assistant changes gated while the guest reports the sites shown, open tabs and focused
+window. Clear the hold as the end record commits so work that wakes on the record sees the desktop
+as available. Release the hold even if the write fails. The connector adopts the tabs the guest
+reports and clears earlier references if the guest reports a Chromium restart. The end record wakes
+the conversation and stores any report as erasable data. The assistant receives page and terminal
+text as untrusted content.
+
+A handover ask leaves input control with the assistant. The connector refuses a second ask or an ask
+during a take-over. A take-over start record answers the ask for the client. The assistant can
+cancel the ask, and an unanswered ask wakes the conversation when it expires. Expiry waits while a
+take-over is pending. At startup with the computer enabled, nixie resumes a recorded open ask from
+its original timestamp and, if no take-over is active, closes a recorded hold cut by restart without
+reading the desktop. With the computer off, nixie skips that recovery. See
+[feature switches](../platform/feature-switches.md).

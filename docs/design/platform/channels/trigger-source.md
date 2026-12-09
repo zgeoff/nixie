@@ -122,8 +122,8 @@ record the possible gap.
 
 nixie takes no push from any service: no webhook and no held connection. A 5-minute poll covers
 calendars with no inbound route, and the
-[Gmail poll](../../../architecture/connectors/google.md#the-gmail-poll) covers mail on its own
-interval.
+[Gmail poll](../../../architecture/connectors/google.md#gmail-poll-and-wake-rules) covers mail on
+its own interval.
 
 The connector supplies each poll's call and runs it under its read effect, the credential store
 gives the connector its token, and the definitions source supplies schedules and task definition

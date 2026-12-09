@@ -16,8 +16,8 @@ to the rest. With the directory, you trust a site once, on one page, and every t
 answer.
 
 Build each work item above from this design and the
-[decision point](../../architecture/policy/decision-point.md#destinations-and-their-permissions)
-doc, which describes what is built.
+[decision point](../../architecture/policy/decision-point.md#destination-permission) doc, which
+describes what is built.
 
 ## Shape
 
@@ -64,17 +64,16 @@ is still to build:
 
 Built. The consent check and the memory gate decide whether you named a place over one window, the
 consent check's, and by one comparison. The
-[decision point doc](../../architecture/policy/decision-point.md#the-users-own-words) describes
-both. The secret scan's exemption for a URL you typed keeps its own rule, the whole URL, because it
-guards a secret, not a place.
+[decision point doc](../../architecture/policy/decision-point.md#permission-to-act) describes both.
+The secret scan's exemption for a URL you typed keeps its own rule, the whole URL, because it guards
+a secret, not a place.
 
 ### The skill guard moves to first use
 
 Built. nixie writes its own skills freely. `skill.write` checks none of the places a skill names,
-and applies under its own rules, as
-[the skills doc](../../architecture/core/definitions.md#changes-made-inside-nixie) says. A skill
-that names a place you never trusted takes effect. Its first call to that place meets the decision
-point like any other call, and an acting call there asks.
+and applies under its own rules, as [the skills doc](../../architecture/core/definitions.md#skills)
+says. A skill that names a place you never trusted takes effect. Its first call to that place meets
+the decision point like any other call, and an acting call there asks.
 
 ### The places page
 
@@ -110,5 +109,6 @@ an Always allow rule that pins only a host. Such a rule keeps working as it did.
 
 - Groups of places, such as "every bank". A later design can add them over the same keys.
 - A place's history beyond its records.
-- Trust for MCP servers, which the [MCP proxy](../../architecture/connectors/mcp.md#server-settings)
-  keeps in its own config.
+- Trust for MCP servers, which the
+  [MCP proxy](../../architecture/connectors/mcp.md#server-approval-and-sign-in) keeps in its own
+  config.

@@ -29,8 +29,8 @@ nixie and not a task group, holds the coding sessions that nixie supervises thro
 shows the title, state, last update and what the task waits on, such as "approval: send email". A
 job run also shows its scheduled time and whether it is a catch-up. The trigger report lists the
 scheduled times a job run skipped or ran late;
-[what opens a task run](../../../architecture/core/tasks.md#task-runs) holds a job run's trigger
-details. The dashboard filters by job and state.
+[what opens a task run](../../../architecture/core/tasks.md#task-runs-and-reports) holds a job run's
+trigger details. The dashboard filters by job and state.
 
 ## A task as a conversation
 
@@ -39,7 +39,7 @@ reports. Each step's work shows as a compact line that expands. A tool call show
 decision and its rule, a worker its question, answer and sources, an action its recorded outcome,
 and a memory read or write its items and versions. A proposal draws no line, and its card can show
 in a toast beside the list under the rules in
-[the client](../../../architecture/policy/approvals.md#what-the-user-is-shown). A record with no
+[the client](../../../architecture/policy/approvals.md#the-proposal-and-its-card). A record with no
 renderer still shows by its kind. No line in a task's view offers its raw record, because the raw
 record is a debugging view and belongs to the live view in tier 2. A raw record is the stored
 event-log record as written, with all its fields.

@@ -1,216 +1,86 @@
 # Releases and upgrades
 
-A release of nixie ships container images, a model gateway binary, a release manifest and 2 npm
-packages. CI builds the images and the gateway binary once, from the commit a passed push workflow
-run on `main` tested, and the release tags and attaches what that build stored and never rebuilds
-it. An upgrade is the next start of nixie on a newer image: when migrations are pending, the writer
-copies a database that already holds a schema, runs them, and records the oldest release that can
-still read the result. The writer of an older release reads that record and refuses the database
-when it is too old, so a rollback either opens data it understands or stops and names what to
-restore. nixie's pause uses the same record: while nixie is paused, the database stays closed to
-every release that does not know the pause, because such a release would run the work the pause
-holds.
+A nixie release ships the server and web client images from a tested commit. Nixie tags the images
+with the release version. The database keeps its own schema version and records a minimum reader
+version. When the user rolls back, the older build must also be able to read the configuration and
+the files it shares with other programs.
+
+The schema version counts the migrations applied to the database. A build writes the schema version
+given by the number of migrations it ships. The reader gate is the minimum schema version a build
+must be able to write before it can open the stored schema.
+
+[Deployment](deployment.md) describes how the user runs the release.
+[The database](../core/database.md) describes the SQLite files, and [backups](backups.md) describes
+how the user restores them.
+
+## Release artifacts
 
 ```mermaid
 flowchart LR
-  push[push to main] --> images[images job: build, check, store by digest]
-  push --> gateway[model gateway build]
-  push --> tests[test jobs]
-  gateway --> release
-  images --> pack[pack the npm packages]
-  images --> release[release job]
-  tests --> release
-  pack --> release
-  release -->|first passed workflow run after the release PR merges| tag[version tag]
-  tag --> tagimages[tag the stored images, attach the gateway]
-  tagimages --> manifest[release.json]
-  manifest --> publish[publish to npm]
-  release -->|or with no new tag| publish
-  pack --> publish
+    Commit[Tested commit] --> Images[Container images]
+    Commit --> Gateway[Model gateway binary]
+    Gateway --> Assets[GitHub release assets]
+    PackCommit[Tested commit] --> Packages[npm tarballs]
+    Packages --> Publish[npm publish]
 ```
 
-The release PR is the pull request that release-please keeps open with the next version and its
-changelog. A person merges it, and the next passed push workflow run on `main` tags the release. The
-Git tag names the merge commit, while the images and the gateway binary come from the commit that
-workflow run tested, which is a later commit when a later push replaced the merge's waiting workflow
-run. The oldest reader is the lowest schema version that a build must be able to write before it may
-open the database. The reader gate is the raised oldest reader that a pause holds. A schema version
-counts migrations: a build writes the version equal to the number of migrations it holds.
+Each publishing job in `.github/workflows/` and `scripts/release/` reuses artifacts built by its CI
+run. Before tagging images, the publisher refuses any version tag that points to a different digest.
+It tags the sandbox images before the server so a tool watching the server tag can find the matching
+guests. The server carries their digest-pinned manifest, and the release build refuses a server
+bundle that carries a known test-build identifier.
 
-[The database](../core/database.md) owns migrations and the key store. [Deployment](deployment.md)
-owns how a host runs the images, and the sandbox manifest that names each sandbox image.
-[Backups](backups.md) owns restores, and [tasks](../core/tasks.md) owns the gate that holds a task
-while nixie is paused.
+The publisher attaches the deployment config schema, the definitions manifest and rules schemas, and
+the Linux x64 model gateway binary to the GitHub release. It verifies the downloaded binary against
+the build job's checksum. It uploads `release.json` once the images are tagged and the schemas are
+attached. The manifest ties the server, web, backup and sandbox images to the tested commit by
+version tag and digest, and carries the migration and config summaries from the release notes.
 
-## What a release ships
+CI publishes the API contract and the Pulumi Kubernetes component to npm at their packed versions.
+The component defaults to the backup image pinned when CI packs it.
 
-Every artifact a release ships carries one version: each image, the gateway binary, which a host
-pins by its sha256, the schemas, `release.json` and both npm packages. `release.json` names every
-image by its version tag and its digest. It and the release notes list the migrations since the
-release before, and the config schema changes that can refuse a config the release before accepts,
-when the commit of the version tag before holds a config schema to compare with. A deployment that
-pins an image by its digest, as the shipped Compose recipe does, never runs a different image when a
-tag moves.
+## Database upgrades and rollback
 
-A pull request fails its breaking change check until its title marks the change with `!` before the
-colon, when it changes the API contract other than its descriptions, summaries and examples, adds,
-edits or removes a numbered migration file, or makes the config schema refuse a config that its base
-accepts. release-please then lists the change under breaking changes, and before version 1.0 it
-turns that change into a minor bump.
-[Deploy in milestones](../../runbooks/releasing.md#deploy-in-milestones) says what a deployment
-checks before an upgrade.
+The writer takes a local copy of the main database before upgrading an existing schema. In
+`libs/db/src/migration/`, the schema version and reader gate commit with the migration, so a failed
+migration leaves the database at the last version that committed. A build that writes the stored
+schema version or an earlier one runs no migrations. If it falls below the gate, it refuses startup
+and points to the local copy named for the highest schema version at or below what the build writes.
+If it cannot find such a copy, it directs the user to restore a backup.
 
-## Images
+Keep released migrations in order and intact. The release check uses the previous release tag when
+comparing migration names and schema. When the build still declares the schema readable by the
+previous release, the check applies an allowlist to new migration statements. A required column
+without a default or a unique index over an existing column can break an older writer even if its
+reads work. Raise `oldestReader` in the build schema when a change breaks how an older build reads
+or writes the data. The pull request check requires a breaking-change marker for numbered migration
+changes and API contract changes beyond documentation. The database checks the stored gate when no
+migrations are pending.
 
-The images job builds each image once per push to `main`, checks it, attests it, and stores it in
-GHCR under the commit and by its digest. The release only tags the stored digests with the version,
-and never builds an image, because a rebuild at release time would ship an image that no test ran
-against.
+The end-to-end rollback check starts a build of the previous release tag on data written by the
+current build. It checks database readiness, so a server that listens with an unready database still
+fails. It accepts a schema refusal that matches the current build's declared minimum reader. The
+cases that seed memory versions and budget entries check startup on data with those rows.
 
-The release tags the sandbox images first and the nixie image last. Renovate watches the nixie
-image's tags, so it never proposes a nixie version whose sandbox images lack the tag. `release.json`
-goes up after every image tag and after the schemas it points to, so a reader that finds it finds
-everything it names. imp pulls the sandbox images with no credentials, and GHCR creates each package
-private, so the release checks that each sandbox image pulls anonymously before it tags any image.
+A pause sets the stored gate to keep out releases that cannot honor it. A spending pause requires a
+build that knows the spending stop tables. Keep the raised gate in force through migrations while
+the pause stands, and restore the migrated baseline when nixie resumes. The log writer reconciles
+the gate with the stored pause after migrations, so a log reset that cleared the pause can reopen
+the gate on startup.
 
-A release job that fails can leave the Git tag with some images untagged. Rerunning the failed jobs
-of that workflow run tags the same digests and leaves a tag already on its digest. When a version
-tag already names another digest, the rerun stops again before it tags any image.
-[Releasing](../../runbooks/releasing.md#repair-a-failed-release) gives the steps, including for a
-sandbox image that is still private.
+## Configuration and shared formats
 
-## npm packages
+The server can warn about unknown deployment config keys and start after dropping them from the
+parsed config. Invalid YAML or invalid recognized values still stop startup. The published config
+schema remains strict for editors. CI requires `!` in the pull request title when the config schema
+comparison flags a break, such as a newly required key or a value the schema no longer accepts. Roll
+back with a sandbox manifest the older release accepts, because its parser refuses unknown image
+keys and requires digest pins.
 
-The workspace keeps both npm packages at version 0.0.0, with exports that point at TypeScript
-source, so a release PR bumps no version that `bun.lock` records. The pack job packs with bun,
-because npm would publish the `catalog:` protocol unresolved, and makes its own workflow run's
-backup image the Pulumi component's default. The pack job holds no credential that can publish, so
-package code never runs beside one. It runs on every push workflow run, before the release job can
-tag, so a packaging failure stops the workflow run before a Git tag exists.
-
-The publish job skips a version npm already holds. Rerunning its failed jobs retries with the same
-tarballs, and the next passed push workflow run retries with tarballs it packed from its own commit.
-
-## Upgrades
-
-The writer migrates the database each time it starts, before any runner starts, so a start on a new
-image is the whole upgrade. When migrations are pending on a database past schema version 0, the
-writer first copies `nixie.db` to `nixie-schema-<version>.db` in the data directory, and
-[the database](../core/database.md) says which copies it keeps.
-
-The copy holds `nixie.db` only. The key store takes no migrations, because a copy taken before a
-migration would keep every key deleted after it, and restoring that copy would bring forgotten
-records back. Keep the key store's schema fixed, as [forgetting](../core/forgetting.md) requires.
-
-Each migration commits with its own schema version, so a failed upgrade leaves the database at the
-last migration that finished, and the release before can still open it when the version that release
-writes reaches the stored oldest reader.
-
-## The oldest reader
-
-The build declares its oldest reader in the db library's schema. The writer stores it only when a
-migration runs, capped at the version that migration reached, so raising the declared value takes
-effect only through a new migration, and only up to that migration's version. To close the database
-to the release before for a reason the schema doesn't show, such as a new kind of erasure that
-release cannot finish, add a migration that changes nothing and raise the oldest reader to its
-number.
-
-The writer refuses the database when its build writes a version below the stored oldest reader. Its
-error names the copy with the highest version at or below the one that build writes, or a backup
-when no copy qualifies. A build at or above the oldest reader passes this check, though its start
-can still fail on another step.
-
-Raise the oldest reader when the release before would break on the new schema or the new data:
-
-- a migration drops, renames or rewrites what the release before reads or writes;
-- a migration adds a constraint that an insert from the release before can fail, such as a
-  `NOT NULL` column with no default, a `CHECK`, or a unique index on columns that release fills;
-- new data asks for behaviour the release before lacks, even when the schema keeps its shape.
-
-A release's notes step replays the new migrations and, unless the build raises the oldest reader
-past the release before, fails on each statement that does more than add or read: tables, nullable
-or defaulted columns, indexes, with a unique one only on added columns, triggers on new tables,
-backfills of new columns, and `SELECT`. Whatever the oldest reader, the step also fails when the
-build changes or removes a released migration or a schema object that one made. That check reads
-only the schema, so the data rule in the list above stays yours to keep. On `main`, the e2e lane
-starts the release before on data the build wrote, and passes when that release's database reports
-ready, or when it refuses with the declared oldest reader.
-
-## The reader gate
-
-Pausing nixie raises the stored oldest reader to at least the version of the migration that added
-the pause, so a release without the pause refuses to start. A spending pause raises it to at least
-the version of the spending stop's migration, because a release before that migration can't read a
-spending pause.
-
-When the gate closes, it saves the oldest reader it found, the open value, and a resume restores it.
-Each pause sets the gate to the higher of the open value and its cause's version, never from the
-gate before it, so a pause that changes the cause from spending to another cause can lower the gate.
-A migration that runs while the gate is closed writes its new oldest reader to the open value and
-keeps the gate closed, so the resume reopens the database to the migration's value.
-
-Each pause record and each resume record commits in one write transaction with its gate change. A
-log reset can empty the pause without a resume, so each writer start, after the migration step, sets
-the gate from whether a pause stands.
-
-## nixie's pause
-
-A pause holds every task that has no exemption: no runner claims a step or an action of that task
-until a resume. [Tasks](../core/tasks.md) owns the gate that applies the hold. The pause is a record
-in the event log, and at most one pause stands at a time. A pause has one of 3 causes:
-
-- `owner`: the user paused nixie from the web client, or a person on the host ran `nixie pause`;
-- `spending`: the spending stop tripped, as [spending](../policy/spending.md) describes;
-- `restore`: nixie started on restored data, as [Recoveries](#recoveries) describes.
-
-A pause of cause `owner` or `restore` writes a new paused record even when nixie is already paused,
-so the new cause replaces the old one and the exemptions empty. A spending pause yields to any pause
-that stands, so it never replaces a pause the user or a restore made. Clearing the spending stop
-resumes nixie only when the pause's cause is still `spending`.
-
-A resume from the web client or the host ends the pause whatever its cause, with one exception.
-While the spending stop stands, the web client and the host refuse every resume, of nixie or of one
-task, so the user never restarts work that the stop would charge for. A resume while nixie runs
-writes no resume record.
-
-## Exemptions
-
-When the user resumes one task while nixie is paused, nixie records an exemption for that task, and
-the task gate lifts nixie's hold from that task, though another hold can still bar it. Every pause
-record and every resume record that nixie writes empties the exemptions, so an exemption lasts only
-for the pause it was made in. An exemption needs a pause: nixie refuses to record one while nixie
-runs.
-
-## Recoveries
-
-When nixie starts on restored data, the server installs a recovery before any runner starts. In one
-write transaction, it records the recovery, pauses nixie with the cause `restore`, and sends the
-conversation a notice when the conversation is live. The recovery record lists each task to check: a
-task that was running at the backup, had a step started and not committed, or owns an uncancelled
-action with no outcome, with the count of those actions. The user reads that list before resuming,
-because work in flight at the backup may have reached the outside world already.
-
-nixie installs each recovery ID once, so a restart never pauses nixie again for a restore the user
-has already resumed from. nixie keeps every recovery after its pause ends, until a log reset, and
-`nixie recovery` and the web client show the latest one. nixie refuses a restore pause with no
-recovery ID, and a pause of any other cause that carries one.
-
-## What an older release can still read
-
-A rollback starts an older image on the data a newer one wrote. When the oldest reader lets it open
-the database:
-
-- the older release ignores tables and columns it doesn't know, and the release check kept the
-  migrations it skipped to the additions listed under [The oldest reader](#the-oldest-reader);
-- a release built after the unknown-key rule strips each config key its schema doesn't know when the
-  config has no other error, so a key that a newer release added never on its own stops it from
-  starting, as [the releasing runbook](../../runbooks/releasing.md#deploy-in-milestones) says for
-  older releases;
-- each nixie image carries its release's sandbox manifest, so a rollback to an older image on the
-  default manifest path brings back that release's sandbox images too.
-
-Data an older release writes can lack what the newer release expects, and the newer release repairs
-only the old shapes it knows. For example, each start counts the turn records that the release
-before wrote but left out of the spending totals. When you add data that a rollback can leave behind
-in an old shape, make the next start of the newer release repair that shape, or raise the oldest
-reader.
+The log's object payload codecs can discard extra fields on decode, but still need the fields and
+types their readers expect. Backup manifests and receipts in `libs/wire/` use strict versioned
+schemas, so adding a field to an existing format can break a reader even when the database is
+readable. Keep the backup and turn-input fixtures in the form their writers produced, so tests
+exercise the bytes that cross a release boundary. The model gateway has its own versioned spend
+file. It converts the older shapes it recognizes on startup and refuses an unsupported shape
+independently of the server's database gate.

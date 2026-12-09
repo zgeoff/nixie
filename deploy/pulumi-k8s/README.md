@@ -5,8 +5,8 @@
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
   <p>
-    <a href="../../docs/architecture/platform/deployment.md#the-three-recipes">Kubernetes</a> •
-    <a href="../../docs/architecture/platform/releases.md#npm-packages">Release pipeline</a>
+    <a href="../../docs/architecture/platform/deployment.md#compose-and-kubernetes">Kubernetes</a> •
+    <a href="../../docs/architecture/platform/releases.md#release-artifacts">Release pipeline</a>
   </p>
 </div>
 

@@ -17,8 +17,8 @@ The web client is installable from Chrome's menu. Its
 [manifest](../../apps/web/public/manifest.webmanifest) holds the ID, the name, `start_url`, a scope
 of `/`, a standalone display, the colours and the icons, and holds no `share_target`,
 `launch_handler` or `shortcuts`. The client registers no service worker, as the
-[session forwarding](../../docs/architecture/channels/web-client.md#server-rendered-pages) section
-of the client doc gives, so the client has no push, no share target that takes files and no
+[session forwarding](../../docs/architecture/channels/web-client.md#page-reads-and-live-updates)
+section of the client doc gives, so the client has no push, no share target that takes files and no
 background sync.
 
 ## Push

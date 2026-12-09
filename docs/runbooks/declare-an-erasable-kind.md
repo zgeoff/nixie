@@ -2,8 +2,8 @@
 
 Follow these steps when a record kind gains erasable fields, or when you add a record kind that has
 them. A kind that skips a step fails the type check, a test or CI, so no forget can miss it.
-[Forgetting](../architecture/core/forgetting.md#erasable-fields-and-the-key-store) gives the rule
-that these steps keep.
+[Forgetting](../architecture/core/forgetting.md#sealed-content) gives the rule that these steps
+keep.
 
 1. Add the kind to `ErasableRecordKinds` in the module that owns it, beside its entry in
    `RecordKinds`. The log takes erasable fields only for a kind in that interface.

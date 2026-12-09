@@ -9,7 +9,8 @@ database on start.
 ## Before an upgrade
 
 1. Read the release notes for each migration, and for whether the release before can read the schema
-   this release leaves, as the [release pipeline](../architecture/platform/releases.md#upgrades)
+   this release leaves, as the
+   [release pipeline](../architecture/platform/releases.md#database-upgrades-and-rollback)
    describes.
 2. When the deployment skips releases, also follow
    [deploy in milestones](releasing.md#deploy-in-milestones).

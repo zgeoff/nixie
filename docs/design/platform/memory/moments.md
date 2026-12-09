@@ -123,7 +123,7 @@ week. The places, with invented titles:
 descriptions of `memory.recall` and `moment.read` tell the model to read a linked moment when the
 reason behind a fact matters. Per-turn retrieval and the pinned core never include a moment's title,
 note or reflection. The memory package adds the [weekly count](#the-weekly-count) to the
-[session opening](../../../architecture/core/conversation-turns.md#the-opening-of-a-session) status,
+[session opening](../../../architecture/core/conversation-turns.md#the-inbox-and-the-turn) status,
 and a moment that another task or you keep during a session reaches that session through the events
 block.
 
@@ -151,16 +151,16 @@ the moment.
 The record of a moment tool call holds references, not text: moment IDs, versions and record
 sequences. The title, the note and each reflection live only in the moment records, under their
 keys. **Why:** a destroy then leaves no readable copy in the tool-call records, as the recall record
-does for memory in [the store](../../../architecture/core/memory.md#the-search-indexes). A destroy
+does for memory in [the store](../../../architecture/core/memory.md#memory-in-a-session). A destroy
 also rebuilds live sessions and deletes compaction summaries, as
 [destroying a moment](../../../architecture/core/memory.md#moments-and-expiry) covers. Your messages
 and the replies that quote a moment stay under their own record keys, and the destroy preview shows
 that scope.
 
 For forgetting a record inside a span, see
-[forgetting a record](../../../architecture/core/forgetting.md#which-records-each-forget-takes),
+[forgetting a record](../../../architecture/core/forgetting.md#what-a-forget-reaches),
 [the moment tools](../../../architecture/core/memory.md#moments-and-expiry) and
-[expiry](../../../architecture/core/forgetting.md#expiry).
+[expiry](../../../architecture/core/forgetting.md#what-a-forget-reaches).
 
 ## Storage, backup and export
 

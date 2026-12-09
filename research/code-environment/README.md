@@ -2,8 +2,8 @@
 
 This spike runs a report program in Node.js, Python and shell in nixie's code and worker images,
 under the code tool's limits, and measures the size of each image. It informs whether the image
-contents and sizes in the
-[sandboxes doc](../../docs/architecture/connectors/sandboxes.md#kinds-of-sandbox) are enough.
+contents and sizes in the [sandboxes doc](../../docs/architecture/connectors/sandboxes.md) are
+enough.
 
 ## Question
 

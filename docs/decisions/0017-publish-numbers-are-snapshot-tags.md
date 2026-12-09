@@ -15,7 +15,7 @@ The backup job numbers each publish one above the highest `publish-<n>` tag in e
 and tags both snapshots of the publish with that number. Each key snapshot also carries a
 `proven-from-<n>` tag: the lowest publish number of a data snapshot that the key snapshot can
 decrypt. `nixie-backup fetch` matches a data snapshot to the newest key snapshot by these tags, and
-refuses one below that limit, as [the backup pair](../architecture/platform/backups.md#restores)
+refuses one below that limit, as [the backup pair](../architecture/platform/backups.md#backup-pairs)
 describes. nixie's database, and each set's manifest and receipt, hold no publish number.
 
 ## Why

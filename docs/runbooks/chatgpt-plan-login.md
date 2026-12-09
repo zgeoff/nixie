@@ -7,8 +7,8 @@ The [model gateway](../architecture/policy/model-gateway.md) is the process on t
 every model request. It holds the plan's login on a route of its own, the plan route, and adds the
 plan's token to each plan request itself. Neither the nixie server nor a sandbox ever holds that
 token, so no plan request can skip the gateway's count.
-[The plan route](../architecture/policy/model-gateway.md#the-account-a-request-charges) explains the
-path of a request.
+[The plan route](../architecture/policy/model-gateway.md#billing-account) explains the path of a
+request.
 
 Two people take part:
 
@@ -23,32 +23,32 @@ first with the doc that its item links to.
 
 - nixie's `config.yaml` has a `spendStop` section. With it, nixie sends every model request through
   the gateway and reads the gateway's status
-  ([how nixie uses the gateway](../architecture/policy/model-gateway.md#turning-the-gateway-on)).
+  ([how nixie uses the gateway](../architecture/policy/model-gateway.md#spending-counters)).
 - The gateway's config has a `periods` section, and a `control` section
-  ([the periods](../architecture/policy/model-gateway.md#counting-a-reply)). nixie reads the plan
+  ([the periods](../architecture/policy/model-gateway.md#spending-counters)). nixie reads the plan
   login's status from the control listener, the gateway's second address. Only a caller with the
   control token reaches it: the nixie server, or you on the gateway host.
 
 ## Placeholders
 
-| Placeholder                                                                  | What it stands for                                                                                                                                                                   |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `<gateway_host>`                                                             | the host that runs the model gateway                                                                                                                                                 |
-| `<gateway_user>`                                                             | the system user that the gateway's service runs as                                                                                                                                   |
-| `<config_file>`                                                              | the gateway's config file                                                                                                                                                            |
-| `<route>`                                                                    | the plan route's ID, which is also the ID of the model profile that uses it                                                                                                          |
-| `<route_key_file>`                                                           | a file on `<gateway_host>` for the route key, such as `/run/secrets/<route>-route-key`                                                                                               |
-| `<login_file>`                                                               | the file where the gateway keeps the login, such as `/var/lib/model-gateway/logins/<route>.json`                                                                                     |
-| `<model>`                                                                    | the Codex model ID, such as `gpt-6-luna`                                                                                                                                             |
-| `<day_dollars>`, `<month_dollars>`                                           | the most that the route counts in a day and in a month, in US dollars                                                                                                                |
-| `<input>`, `<cache_write>`, `<cache_write_1h>`, `<cached_input>`, `<output>` | OpenAI's API price for `<model>`, in US dollars per million tokens, for each class of token in [a price table](../architecture/policy/model-gateway.md)                              |
-| `<max_output_tokens>`                                                        | the model's largest output in tokens, which the gateway assumes for a request with no `max_output_tokens` ([the estimate](../architecture/policy/model-gateway.md#counting-a-reply)) |
-| `<control_address>`                                                          | the `hostname:port` of `control.listen` in `<config_file>`                                                                                                                           |
-| `<control_token>`                                                            | the token in the file that `control.tokenFile` in `<config_file>` names                                                                                                              |
-| `<impd_url>`                                                                 | the URL of impd, the daemon that runs each sandbox: `imp.url` in nixie's `config.yaml`                                                                                               |
-| `<impd_root_token>`                                                          | an impd token that can add a secret for the whole host                                                                                                                               |
-| `<secret_name>`                                                              | the name that step 4 of [Set up the plan route](#set-up-the-plan-route) prints                                                                                                       |
-| `<model_url>`                                                                | the gateway's model listener: `spendStop.modelURL` in nixie's `config.yaml`                                                                                                          |
+| Placeholder                                                                  | What it stands for                                                                                                                                                                |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<gateway_host>`                                                             | the host that runs the model gateway                                                                                                                                              |
+| `<gateway_user>`                                                             | the system user that the gateway's service runs as                                                                                                                                |
+| `<config_file>`                                                              | the gateway's config file                                                                                                                                                         |
+| `<route>`                                                                    | the plan route's ID, which is also the ID of the model profile that uses it                                                                                                       |
+| `<route_key_file>`                                                           | a file on `<gateway_host>` for the route key, such as `/run/secrets/<route>-route-key`                                                                                            |
+| `<login_file>`                                                               | the file where the gateway keeps the login, such as `/var/lib/model-gateway/logins/<route>.json`                                                                                  |
+| `<model>`                                                                    | the Codex model ID, such as `gpt-6-luna`                                                                                                                                          |
+| `<day_dollars>`, `<month_dollars>`                                           | the most that the route counts in a day and in a month, in US dollars                                                                                                             |
+| `<input>`, `<cache_write>`, `<cache_write_1h>`, `<cached_input>`, `<output>` | OpenAI's API price for `<model>`, in US dollars per million tokens, for each class of token in [a price table](../architecture/policy/model-gateway.md)                           |
+| `<max_output_tokens>`                                                        | the model's largest output in tokens, which the gateway assumes for a request with no `max_output_tokens` ([the estimate](../architecture/policy/model-gateway.md#reply-charges)) |
+| `<control_address>`                                                          | the `hostname:port` of `control.listen` in `<config_file>`                                                                                                                        |
+| `<control_token>`                                                            | the token in the file that `control.tokenFile` in `<config_file>` names                                                                                                           |
+| `<impd_url>`                                                                 | the URL of impd, the daemon that runs each sandbox: `imp.url` in nixie's `config.yaml`                                                                                            |
+| `<impd_root_token>`                                                          | an impd token that can add a secret for the whole host                                                                                                                            |
+| `<secret_name>`                                                              | the name that step 4 of [Set up the plan route](#set-up-the-plan-route) prints                                                                                                    |
+| `<model_url>`                                                                | the gateway's model listener: `spendStop.modelURL` in nixie's `config.yaml`                                                                                                       |
 
 ## Read the route's status
 
@@ -121,7 +121,7 @@ answer holds no token and no email.
 
    Expect: one line that starts with `nixie-model-`. nixie looks the secret up under this name, and
    refuses to create a sandbox for the profile when impd lacks it
-   ([model secrets](../architecture/connectors/credentials.md#grants-and-placeholders)).
+   ([model secrets](../architecture/connectors/credentials.md#model-credentials)).
 
 5. Add the route key to impd as the secret `<secret_name>`. Run this as root on `<gateway_host>`,
    from the `adapters/sandbox-imp` folder of a nixie checkout at the release you run:
@@ -164,7 +164,7 @@ answer holds no token and no email.
    the gateway prices each request from the route's `prices` in step 3. Add nothing to nixie's
    secrets file for `deployment:<route>`. With `spendStop` set, the nixie server refuses to start
    when the secrets file has a `model_credentials` entry, and impd holds the route key
-   ([credentials with a spending gateway](../architecture/policy/model-gateway.md#the-account-a-request-charges)).
+   ([credentials with a spending gateway](../architecture/policy/model-gateway.md#model-routes)).
 
 7. Restart the gateway and the nixie server, so each reads its new config.
 

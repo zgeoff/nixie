@@ -1,238 +1,120 @@
 # Conversation turns
 
-The conversation is the user's one chat with nixie: a task that never closes. Each message the user
-sends lands in the conversation's inbox and wakes a step, and the step runs one turn of the
-assistant in the conversation's sandbox, where a guest program drives the harness. The event log is
-the only durable copy of the conversation. The harness keeps its own session, a transcript inside
-the sandbox, but nixie treats that session as a cache: a step resumes it when it can, and opens a
-new one from the log when it can't. So a lost transcript costs a rebuild, which drops the detail of
-the tools the turns used, and never the conversation.
-
-A harness is the model loop that runs inside the sandbox, such as the Agent SDK, and the guest is
-nixie's program that runs it and talks to the host over the wire. A session point is the place in
-the harness's session where the next turn resumes. A step is one claim of the conversation task by
-its runner. A step that isn't held, doesn't fail and keeps its lease ends in a commit that stores
-the step's records, its read messages and its session point together.
-
-[Tasks](tasks.md) owns steps, leases, inboxes and the commit. [The event log](event-log.md) owns
-records and the writer. [Memory](memory.md) owns what memory puts into a session.
-[Forgetting](forgetting.md) owns the erasure that starts a session cleanup.
-[Sandboxes](../connectors/sandboxes.md) owns the sandbox, the guest and the wire.
-[The model gateway](../policy/model-gateway.md) and [spending](../policy/spending.md) own the checks
-that can hold a step before its turn. [Definitions](definitions.md) owns where the persona and the
-prompt overrides come from.
-
-## Sessions
+The user has one conversation with nixie across sessions. The conversation keeps its inbox across
+session changes. A session holds the context the assistant carries into the next turn. The user can
+see replies while the assistant works, and nixie commits the inbox cursor with the resume point.
+When nixie replaces a session, it builds the next one from the event log and current context.
 
 ```mermaid
-stateDiagram-v2
-    state "compaction due" as compaction_due
-    [*] --> fresh
-    fresh --> resumable: open
-    summarized --> resumable: open
-    invalidated --> resumable: open
-    lost --> resumable: open
-    unkept --> resumable: open
-    resumable --> resumable: resume
-    compaction_due --> resumable: resume
-    compaction_due --> summarized: compact
+flowchart LR
+    User[The user] --> Inbox[Conversation inbox]
+    Inbox --> Host[Conversation runner]
+    Host -->|Prompt, messages and session point| Guest[Assistant in the guest]
+    Guest -->|Live replies and turn result| Host
+    Host -->|Live replies and step commit| Log[Event log]
+    Log -->|History for a session opening| Host
+    Log -->|Replies| User
 ```
 
-The diagram shows a harness that keeps a session. nixie stores no session state: each step derives
-it from the conversation's records, the one session point the task stores, and the current persona,
-harness and compaction threshold, so a restart, a crash or a second runner with the same definitions
-reads the same state from the same log.
+The guest is the program that runs the assistant's model loop in a sandbox. A session point is the
+place in that loop's transcript where the next turn can resume. Compaction replaces the context
+through a session point with a summary that nixie can put into a new session.
 
-A step resumes the stored point only when the current harness's session owns the point, the log
-holds an opening since the harness last compacted the transcript itself, the persona matches the one
-the session opened under, and no forget has come that the last committed turn didn't account for. So
-a change of the conversation's harness rebuilds the session, and never hands one harness another's
-point. These rules decide the rest:
+[Tasks](./tasks.md) owns the step that claims the inbox. The [event log](./event-log.md) owns the
+records that readers use to follow the conversation. [Tool calls](../connectors/tool-calls.md) and
+[spending](../policy/spending.md) cover what happens when a turn calls a tool or uses its model
+budget.
 
-- A forget wins over every other state, even past the compaction threshold, so a compaction never
-  summarizes a session that a forget has invalidated.
-- With no point, a summary newer than the last opening makes the next session open from that
-  summary.
-- A resumable session is compaction due when it is past the compaction threshold on a harness that
-  can summarize and report its window.
+## The inbox and the turn
 
-A step opens a new session from every state except resumable and compaction due, and also from a
-resumable session whose next message's images won't fit, as
-[the inbox of a turn](#the-inbox-of-a-turn) explains. The step commit of a new session writes an
-opening record with a new random session key, and every tool call in that session carries the key,
-so the new session can't reach state that belongs to an earlier one, such as the pages the fetch
-tool kept.
+The conversation uses a fixed task that task controls refuse to close. The send path in
+`modules/api/src/kept` commits the message and the result for its client message ID together, so a
+retry can return the original sequence. A new send needs a live identity, an existing thread whose
+task is still open, and valid attachments. The API refuses audio when the listen feature is off. For
+a matching identity and operation, compare the retry with the original thread, attachment counts and
+any text and attachment bytes still readable. A fingerprint would outlive a forget of that text.
 
-The stored point moves only with the step commit, and the guest resumes each turn by forking the
-harness's session at that point. A turn that failed, overflowed or died therefore leaves a
-transcript tail that no later turn resumes, and nixie needs no cleanup of the transcript to discard
-it. A step that resumes a point the transcript no longer holds, such as one lost with its sandbox,
-gets a lost-session failure from the guest, voids the replies of that turn and rebuilds in the same
-step. When nixie replaces the conversation's sandbox, it copies the transcript at the stored point,
-if one is stored, into the new sandbox unless that sandbox already holds it, and a failed copy only
-logs, because the next turn rebuilds from the log.
+The server wires the runner in `apps/server/src/conversation`. The runner in `modules/sessions/src`
+builds the system prompt for the current turn, even on resume. It can add events and memory to the
+inbox input. [Memory](./memory.md) owns what the runner can retrieve. Nixie can include pinned
+context when opening a session. On resume, the runner can send changes to pinned memory and suppress
+items the session already holds. When the turn has an inbox message, the preamble rides on the first
+one so its acknowledgement covers the opening notices it carries.
 
-A harness without a session, such as Codex, never stores a point, so every step opens a new session
-from the log. Such a harness can't summarize or take messages during a turn, so the rules that need
-those capabilities skip it.
+If the guest supports live messages and the opening batch leaves no backlog, the runner can pass
+later arrivals into the turn. The Agent SDK guest can cut a streaming reply for a new user message
+before tool use starts. Accept guest acknowledgements through the last turn result for messages the
+runner sent. The host acknowledges silent inbox records it takes. The inbox cursor stops before the
+first unread record, so a queued message can reach a later turn. A turn can end silently for a
+background wake. The silent end tool refuses once the turn has taken a message from the user.
 
-A started task runs on the same session code with its own thread. A rebuilt task session that holds
-the task's brief nowhere else pins the brief in its opening, so a rebuild never loses the task's
-instructions. A definition's task with fresh context gives each piece of work a fresh session by
-reading the log only from where that piece began. A voice call also runs on this code, from the
-conversation's newest summary and recent turns, and it never compacts, because a call speaks each
-answer at once and can't wait on a summary. [Calls](../channels/calls.md) owns the rest of a call.
+## Replies and the session point
 
-## The opening of a session
+The runner checks its lease when writing live replies. Commit the turn result, inbox cursor and
+session point together so a retry that resumes uses context and read progress from the same commit.
+The harness defines the model loop's capabilities. To commit a turn, require a session point from a
+harness with a session and reject one from a harness without a session. Accept context measurements
+at turn commit from harnesses that declare that capability. A committed result can still void live
+replies that arrived after the guest's last turn result.
 
-A new session starts with an opening: a status block, the pinned memory and the memory index when
-the session reads memory, the summary if one exists, and the recent turns after it. An opening with
-recent turns can also hold an events note that lists what happened in nixie since the oldest of
-them, such as a proposal the user settled. Build each part of an opening from nixie's stores and
-never from the transcript, because a rebuild must work when the transcript is gone.
+On failure the cursor and point stay put. A later sweep voids live replies that a failed attempt
+left unsettled. Session cleanup can interrupt a turn and keep its live replies. The invalidation
+record lets the next step skip inbox messages those replies already answer. A guest failure marked
+`model_api` fails the step without committing the provider's error text as a reply. Retryable
+failures back off, while refusals that need the user can wait. An explicit retry clears the delay or
+wait only for a ready or waiting conversation with a recorded step error.
 
-The recent turns hold the user's messages, the task messages and the assistant's replies, read back
-from the newest until a token budget is spent, and never a tool call or a tool result, so a rebuilt
-session loses the detail of the tools a turn used. The recent turns skip a voided reply, and stop at
-the turn a summary covers and at a conversation reset.
+## Session openings
 
-The opening cues the assistant to check a decision's note or event ID before relying on the summary,
-because the summary is a model's own reading of the session.
+The host owns the committed point. The Agent SDK guest in `guests/conversation/src/turn` forks the
+transcript at the committed point, leaving uncommitted output behind. On resume, the guest reports a
+lost session if it detects a missing point or compaction past it. The host also opens a new session
+after a forget invalidates it, when the current persona differs from the one recorded at opening, or
+when the first visible message would exceed the remaining image budget of a session that already
+holds images. A policy change alone permits resume because the next tool call uses the current
+policy.
 
-nixie sends the system prompt with every turn, so a prompt override takes effect at the open
-session's first turn after the override is in force. A change to the persona invalidates the session
-instead, so the next step opens a new one under the new persona.
-
-## System prompts
-
-The prompts module renders the session prompt, the task prompt, the compaction instruction and the
-memory checkers' prompts from templates with named parts. The user's definitions can override a part
-or a whole template. A template reads only the values its prompt declares, and the definitions parse
-refuses an override that reads any other. Add a new value to a prompt by declaring it, so an
-override can read it. Each time a seed puts a new set of definitions in force, nixie logs each
-prompt whose override replaces or drops the safety part, because the assistant learns from that part
-which text in a turn is not the user's own words.
-
-## Replies
-
-The host writes each reply to the conversation's thread the moment the guest reports it, behind the
-task's lease, so the client shows it while the turn still runs. The step commit decides whether the
-reply stands. Every reply the commit doesn't keep gets a void record, which the API marks for the
-client, and a rebuilt session never reads a voided reply, so the assistant never builds on a reply
-that its next session doesn't hold. These cases void a reply:
-
-- A turn that throws or overflows voids every reply it wrote, and when the step compacts the
-  session, a later step reruns an overflowed turn on the summarized session.
-- The commit voids each reply written after the turn's last result, because the next turn resumes at
-  that result.
-- A runner that lost its lease writes nothing, and a void write can fail, so the next step that
-  takes the conversation first voids every reply after the last commit or cleanup that has no void.
-
-A session cleanup is the one exception: each reply before it that has no void by then stands,
-because the user has read it, so the replies of the turn it aborted stand, and so do those of a
-failed turn whose void write failed. Each reply records the inbox messages the turn had read when it
-wrote it, and the conversation's rerun of that step skips those messages, so the user gets no second
-answer. When those messages are all the step has, it marks them read and runs no turn.
-
-A reply with an error text, such as the model API's refusal, waits for the commit instead, so a step
-that fails before its commit writes none.
-
-## The inbox of a turn
-
-A turn takes the oldest messages in the inbox, up to a batch limit, the first task brief, and the
-session's image budget, which always admits the first message. The step commits as read the messages
-the guest reported the model read, and the records the host takes with no read, such as a silent
-record. The inbox's read position never passes an unread message, so a message sent but never read
-stays in the inbox, and a later step sends it again. A read reported after the turn's last result
-doesn't count, for the same reason as a reply after it. Keep the batch limit at or under the number
-of message IDs the Agent SDK reports on one reply, because a message it never reports stays unread
-forever.
-
-The turn's preamble, which can hold the task state, the events note and what memory recalled, rides
-on the first message, because the Agent SDK reports a read by the message's ID, and a preamble in a
-message of its own would hold no inbox record to acknowledge. A turn with no message, such as a
-started task's first, sends the preamble alone when it has one.
-
-On a harness that takes messages during a turn, when the turn's batch took the whole inbox, the host
-passes each message that lands on the thread into the running turn. A message from the user cuts the
-model call in flight when the harness can cut, so the assistant reads it before it finishes a reply
-that ignores it. The live feed stops at a message that would pass the image budget and leaves it
-unread, and the next step rebuilds the session when that message still won't fit, because the Agent
-SDK repeats every image in every later request and the model API caps a request's images.
-
-Each inbox message and each listed event with a known origin adds it to the step's sources before
-the model reads it, because the [decision point](../policy/decision-point.md) judges each tool call
-on those sources.
-
-The end-silently tool lets the assistant end a turn silently, and refuses when the turn holds a
-message from the user. After a silent end, the live feed passes no more messages, so a message that
-lands then stays unread for a later step.
+The event log lets the host rebuild even when the selected harness cannot resume the stored point.
+Replay a bounded slice of recent history after the readable summary's coverage, if there is one.
+Keep the step's inbox messages and voided replies out of the replay. When the opening includes a
+summary, ask the assistant to verify the summarized decisions against their notes or events.
+[Forgetting](./forgetting.md) owns erasure of the session's copies.
 
 ## Compaction
 
-nixie compacts the conversation's session itself, and the guest turns the harness's own compaction
-off, as [decision 0015](../../decisions/0015-own-compaction.md) records. A summary in the log is one
-a forget can reach and a rebuild can read.
+Nixie disables Agent SDK auto-compaction so it can read and erase the summary itself. A resumable
+session whose harness supports context measurement and summaries can compact when the reported
+context reaches the threshold, even without another message. A resumed turn that overflows can
+compact from the point before the attempt, void its replies and leave its inbox input for the next
+turn. An opening turn that overflows fails the step.
 
-A turn that ends past the compaction threshold makes the step continue, and the next step compacts.
-The compaction resumes the session at its point with nixie's instruction, so the model writes the
-summary from the whole session against nixie's criteria. nixie seals the summary under its own key,
-so a forget can erase it by destroying the key. The compacting step stores no point, so the step
-after it opens a summarized session.
+The compactor in `modules/compaction/src` asks the guest for a summary without tools. The size
+target can prompt one more call to shorten the summary. A successful compaction commits erasable
+summary text with the point it summarizes and its log coverage, and clears the point used for
+resume. Commit those changes together so a restart opens on the summary only after it stands in the
+log. After a failed threshold summary, nixie can still try a turn on the old session. If the old
+session then overflows, nixie keeps the compaction failure and fails the step. A failed overflow
+summary likewise leaves a failure record and the inbox work unread.
 
-A failed compaction writes a failure record, and when work is waiting the step runs its turn on the
-old session, and otherwise the step waits. The next step tries again, because the session is still
-past the threshold. A resumed turn outside a call that passes the window on a harness that can
-summarize gets one compaction in the same step, and when it succeeds, leaves its messages unread for
-a rerun on the summarized session. A turn that passes the window after a failed compaction in its
-own step fails the step, so a broken compactor stops the conversation where the user sees it.
+## Turn input capture
 
-Short of the threshold, past a lower share of the window, the next resumed turn's events note warns
-once per session that a compaction is near, so the assistant can save what it wants to keep.
+Turn input capture records model request bodies at the gateway, after any guest rewrite. The capture
+belongs to the step, so a turn, a rebuild attempt and summary calls in that step can share it. For a
+role with logging on, `modules/turn-inputs/src` needs a configured source that matches the profile
+URL. The gateway must confirm access to the spool, and the harness must preserve the capture tag. If
+nixie finds no usable point when planning capture, it tries to record a miss and sends requests
+without the tag.
 
-## A session cleanup
+The host tags the gateway URL with a capture ID and a public key. The gateway strips the tag and
+uses the key to seal captured bytes in the spool, the folder intake reads. Intake can accept valid
+files for an open capture and rejects bodies that contain a secret value it checks for. It seals
+stored bodies with separate keys, so closing the capture can shred the spool key and still leave the
+stored bodies readable. The host uses gaps in spool numbering and any reported call count to account
+for missing captures. The [model gateway](../policy/model-gateway.md) owns the request route.
 
-A forget that needs one runs a session cleanup on the conversation and on each task whose session
-could hold the item, such as by its thread, its memory grant or its log grant, because a forgotten
-item can sit in a transcript or a summary that the forget can't edit. The conversation's cleanup
-aborts the running turn, waits for its step to end, and holds each new turn until the cleanup
-attempt settles. It then writes the invalidation record, destroys the keys of every summary on the
-thread, removes the fetch tool's pages for the thread, and, when a sandbox exists, has the guest
-delete the harness's session files. Once the invalidation record is written, the next step opens a
-new session from the log, with no summary and with recent turns back to the token budget.
-
-A shutdown ends the cleanup's waits so nixie can stop, and the next start runs each open erasure's
-cleanup again.
-
-## The turn input log
-
-The turn input log keeps the exact request bodies that a step's model calls sent, so the user can
-read what the model was given. It is off unless the deployment configures it, and it captures only
-the roles the config lists. The user can switch it off, or on, with no end or for a window that the
-config bounds, and the newest switch wins over the config's default.
-
-While the log is on, a step on a captured role opens a capture with a fresh key pair, and hands the
-harness a base URL with a tag that holds the capture's ID and its public key. A gateway that the
-config lists as a capture point writes the body of each tagged request it forwards to a model
-endpoint it can capture, sealed to that key, into a spool folder, and nixie takes each file in,
-seals it again under a key of its own, and stores it. The step's end closes the capture and destroys
-its private key, so a file that arrives after the close can't be opened. A close that fails or a
-crash leaves the capture open, and a later sweep or the next start tries the close again.
-
-These rules keep the log safe:
-
-- Opening a capture never fails a turn: any fault hands the step the untagged base URL. A fault in
-  the key store leaves neither a request nor a miss, only a log line.
-- A step that can't be captured, such as one on a harness that doesn't keep the tag, records a miss.
-  The close also records a miss for each gap in the gateway's request counter and for the model
-  calls the turn reported beyond the requests that arrived. A close at start has no count of the
-  turn's calls, so it records only the gaps.
-- nixie drops a request whose body holds the value of one of its own secrets, of the kinds it
-  searches for and above a minimum length, and records a miss.
-- Reading a request writes a record first, and a read whose record fails returns nothing, so every
-  read shows in the log.
-- A forget removes captured requests in the order that
-  [The order of an erasure](forgetting.md#the-order-of-an-erasure) sets, and holds new captures
-  closed while it does.
-- Retention removes requests past a set number of days, then the oldest until the store fits its
-  byte bound.
+The host control socket lists metadata and misses. Keep the audit record ahead of the body read so a
+failed audit write refuses the read. The off command closes open captures before returning success.
+Stored bodies remain subject to retention unless the off command drops them. A forget holds new
+captures closed during cleanup. It removes bodies on covered threads and bodies taken in at or after
+the erasure's sequence cutoff on other threads, since later requests can carry the same text. A
+removal with no sequence cutoff covers all threads.

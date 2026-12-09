@@ -85,7 +85,7 @@ You approve no tool. Each tool the server lists is available at its first listin
 a tool goes through the same rules as a call of nixie's own tool:
 
 - A tool that only reads, by its annotations or by an
-  [override file](../architecture/connectors/mcp.md#declarations), runs with no question.
+  [override file](../architecture/connectors/mcp.md#effect-declarations), runs with no question.
 - Any other tool asks you before each call, unless a rule allows it.
 
 To let the calls of a server run, add a rule whose `tools` holds `<server_id>.*`, such as

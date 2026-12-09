@@ -6,7 +6,7 @@ digest, and one Caddy origin that sends `/rpc` to nixie and every other path to 
 runs on the same host as its own stack, outside this recipe, and nixie reaches it outbound by the
 URL in `config.yaml`. nixie decrypts its sops secrets file in its own process at start, so no
 decrypted secret reaches the container's configuration or its disk.
-[The server](../architecture/platform/deployment.md#the-server-process) covers the process and its
+[The server](../architecture/platform/deployment.md#server-process) covers the process and its
 secrets.
 
 ## The host
@@ -26,7 +26,7 @@ secrets.
 3. Replace the persona in `definitions/` with your own. Keep or edit the starter rules in
    `definitions/rules/starter.yaml`. `definitions/nixie.yaml` holds format 2, which leaves rule
    files unapplied. To apply them, set `format: 3`. The next seed applies every rule in the files at
-   once. [The definitions format](../architecture/core/definitions.md#the-definitions-directory)
+   once. [The definitions format](../architecture/core/definitions.md#the-definitions-source)
    describes each format.
 
    `config.yaml` holds `computer: {}`, which keeps the assistant's computer on. The image that

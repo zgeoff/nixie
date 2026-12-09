@@ -143,11 +143,12 @@ each append. Forgetting a record removes its entries. **Why:** the index never r
 Retention expires content by shredding keys, so the log stays append-only. Only the payloads of tool
 results and of helpers' working notes expire, after one age that a single setting holds. Every other
 record kind is kept for the deployment's life, and definition snapshots stay while a record points
-at one. For how expiry works, read [forgetting](../../../architecture/core/forgetting.md#expiry).
+at one. For how expiry works, read
+[forgetting](../../../architecture/core/forgetting.md#what-a-forget-reaches).
 
 **Why:** tool results and working notes are the bulk of the log, and nobody rereads them after a
 year. Your messages and the model's text stay because retrieval over past conversation reads them.
 
 An expired payload reads as expired in the live view and in an export, next to its envelope. The SDK
 transcript is a live cache, not part of the log, as
-[a session cleanup](../../../architecture/core/conversation-turns.md#a-session-cleanup) covers.
+[a session cleanup](../../../architecture/core/conversation-turns.md) covers.

@@ -67,8 +67,8 @@ forget run concurrently.
 
 Key publication and forget already overlap. A finished erasure writes a floor, and the job withdraws
 a set at or below it at each floor read, as
-[staging a set](../../../architecture/platform/backups.md#backup-sets-and-the-staging-folder)
-describes. A set whose last floor read came before the erasure finished still publishes with the
-deleted keys, and the forget waits for a later set, as
+[staging a set](../../../architecture/platform/backups.md#staged-sets-and-receipts) describes. A set
+whose last floor read came before the erasure finished still publishes with the deleted keys, and
+the forget waits for a later set, as
 [a forget's backup state](../../../architecture/core/forgetting.md#forgetting-and-backups) sets out.
 The barrier closes that gap.

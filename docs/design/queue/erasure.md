@@ -4,9 +4,9 @@
 
 You can forget a memory item, a moment, a note, a record, an image or the whole conversation, and
 nixie forgets each of them through one erasure runner, as
-[forgetting](../../architecture/core/forgetting.md#the-order-of-an-erasure) describes. This design
-holds what is left: the parts of a vault entry's forget that the built `vault_entry` kind lacks, and
-the `locked_entry` kind.
+[forgetting](../../architecture/core/forgetting.md#the-erasure-runner) describes. This design holds
+what is left: the parts of a vault entry's forget that the built `vault_entry` kind lacks, and the
+`locked_entry` kind.
 
 Build the `locked_entry` kind with [locked vault entries](https://linear.app/zgeoff/issue/GEO-2814).
 
@@ -23,8 +23,8 @@ Build the `locked_entry` kind with [locked vault entries](https://linear.app/zge
 
 - A vault entry's forget resolves any of its `vault.*` records to the entry, through the entry ID in
   the record, and never to its group. It erases the entry's page dumps, locked or not. The route
-  asks for a passkey, as in the [vault](../../architecture/connectors/credentials.md#the-vault). Add
-  these to the `vault_entry` kind.
+  asks for a passkey, as in the [vault](../../architecture/connectors/credentials.md#vault-entries).
+  Add these to the `vault_entry` kind.
 - A locked entry's forget, of the kind `locked_entry`, deletes every passkey wrapper and waits for
   an attempt to drop its unwrapped key.
 - A vault lock, an unlock and a passkey wrapper's removal each make a backup due, beside

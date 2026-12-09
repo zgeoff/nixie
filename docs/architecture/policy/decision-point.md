@@ -1,210 +1,111 @@
-# The decision point
+# The policy decision point
 
-Before a tool call runs, nixie asks the decision point whether it may. The decision point answers
-allow, ask, deny or gate, and returns which check decided and why, for the caller to act on. It
-decides from the call and from the definitions snapshot the caller names, so every check of one call
-reads the same rules, place trust levels and tool declarations. The checks settle outcomes strictest
-first: every check that can deny runs before any check that can ask, and the asks from always-ask
-effects, missing permissions and ask rules settle before any allow. A call that no check settles
-asks the user, and a guarded decision point that throws or stalls denies the call, so no gap in the
-checks lets a call through.
+Nixie evaluates tool policy on the host. A tool on the caller's list still needs permission for what
+it does and where it reaches. Nixie checks those limits before granting authority by rule or
+consent. For queued work with recorded policy inputs, nixie decides again before an attempt so a
+change in policy can still stop the action.
 
 ```mermaid
 flowchart TD
-  call[tool call] --> s12["1-2: known tool with effects, on the tool list, inside its connections"]
-  s12 -->|no| deny[deny]
-  s12 --> s3["3: blocked place, deny rule"]
-  s3 -->|match| deny
-  s3 --> s4["4: always-ask effect with no lift, or a call marked always ask"]
-  s4 -->|asks| ask[ask]
-  s4 --> s5["5: every destination has a permission, or the user asked"]
-  s5 -->|no| ask
-  s5 --> s6["6: ask rule, or a deny rule whose condition errored"]
-  s6 -->|match| ask
-  s6 --> s7["7: no required destination is missing, and every place allows or an allow rule does"]
-  s7 -->|yes| allow[allow]
-  s7 --> s8["8: memory write, or the user asked"]
-  s8 -->|memory write| gate[gate]
-  s8 -->|memory move of many items| s9
-  s8 -->|the user asked, and no required destination is missing| allow
-  s8 --> s9["9: nothing allowed it"]
-  s9 --> ask
+  A["Host prepares the call"] --> B["Decision point checks scope, destinations and authority"]
+  B -->|Deny| C["Refuse the call"]
+  B -->|Ask| D["May hold for the user"]
+  B -->|Allow| E["May run the tool or queue the action"]
+  B -->|Gate or ask sent to the memory gate| F["May hand the write to the memory gate"]
 ```
 
-A decision stores the number of the stage where it settled, so a reader of the log can tell which
-check settled the call, such as 3 for a blocked place or a deny rule. An effect is what a tool
-declares it does, such as read, send or spend, and places and many rules match on effects. A
-destination is where a call acts, such as an email address or a host, as the tool read it from the
-call's input. A place is an entry that the user or nixie keeps for a destination, at a trust level:
-blocked, known, read, act, or self for the user's own accounts. A lift is an allow rule's capped
-exception that lets a spend pass stage 4 without asking. Gate hands a memory write to the memory
-write check, which decides it. The definitions snapshot is the hashed set of rules, places and tool
-declarations that a call runs under, which [definitions](../core/definitions.md) builds.
+An effect describes what a tool does, such as read or send. A destination is what the call reaches,
+such as a site or address. A place is a directory entry that assigns a trust level to one or more
+destinations.
 
-The decision point leaves rule matching, what an ask becomes, spending, the path around the decision
-and memory writes to these docs:
+[Tool calls](../connectors/tool-calls.md) covers dispatch and the call record. [Rules](rules.md)
+covers matching and conflicts. [Approvals](approvals.md) covers how the user answers a proposal, and
+[actions](../core/actions.md) covers how the queue handles attempts.
 
-- Rule matching, conditions, and the order among rules of one outcome are in
-  [the user's rules](./rules.md).
-- What an ask turns into, meaning the card, the action hash and the user's answer, is in
-  [approvals](./approvals.md).
-- Lifts, budgets, and the charge that can still stop an allowed call are in
-  [spending](./spending.md).
-- The path around the decision, meaning the checks before it, the call record and running an allowed
-  call, is in [tool calls](../connectors/tool-calls.md).
-- The memory write check, which decides a call answered with gate, and the memory proposal, are in
-  [memory](../core/memory.md).
+## Call scope
 
-## Who asks for a decision
+The dispatcher in `modules/tools/src/` builds the call for the evaluator in
+`modules/policy/src/rule/`. The host supplies the tool list, connection limits and where the
+caller's content came from. The call's snapshot supplies rules, places and tool declarations. Prefer
+its declaration over the one in code so the decision uses the effects in force for the call.
+Preparation can replace destinations with what the tool actually reaches and add effects to the
+declaration. A call prepared as a send still faces the send checks when its declaration starts with
+a read.
 
-The tool runner asks once the tool has read what it needs to name the call's destinations and
-amount, and writes the decision into the call record. A call can end before then, with a refusal or
-with a result the tool prepared without a decision, and tool calls lists each path. The runner reads
-a call's destinations, amount and preparation only for a tool on the caller's tool list and inside
-the connections that list allows, so those reads reach no connection that stage 2 would deny. A
-tool's input resolver runs earlier, before the runner checks connections, so a resolver that reads a
-connection must check the caller's connection pins itself, as the Gmail draft resolver does.
+The evaluator denies calls without a tool declaration or with no effects. A variant can use its base
+tool's place on the caller's list while facing rules specific to the variant. The evaluator denies
+tools outside the list, connections outside the tool's pinned connections, and task definitions that
+request connections beyond the caller's pins. Check connection scope before destination resolution
+and preparation so the dispatcher skips those hooks for out-of-scope calls.
 
-After an allow, the tool runner still stops the call when the tool's form or declaration moved while
-the decision was pending, when the task run has used its cap of calls to the tool, or when a budget
-is reached, and [spending](./spending.md) owns the budget charge.
+Invalid input and a tool's early refusal can end dispatch without a policy verdict. Preparation can
+also return a result directly, so keep work that needs policy authorization out of that path. If
+evaluation throws or times out, the dispatcher records a denial at the stage the evaluator reached.
+A policy allow still leaves dispatch limits in force, including call caps, paid-tool budgets and the
+check for a tool version that changed while the decision was pending.
 
-The action attempt check, the device refresh and the host log export ask about a call the model did
-not make just now. They act on the verdict and write no decision into a call record:
+## Destination permission
 
-- The attempt check decides an action again before each attempt, on its queued arguments, which an
-  approval may have edited, under the snapshot in force at the attempt. It reuses the original
-  call's destinations and recorded inputs, and the lift amount the call was charged. A deny stops
-  the attempt. An ask holds it, unless the user approved the action and the ask's cause is not
-  always-ask on an action approved as routine. A tool whose form or declaration moved gives that
-  cause even with no always-ask effect. An action with no call record the log can read, because it
-  has none, the record predates stored inputs, or a forget shredded its input, goes ahead unchecked.
-  [Actions](../core/actions.md) owns the attempt.
-- An action that a runner queued has no call of its own, so its attempt asks under its own tool,
-  with the task as the caller, no task definition and no consent.
-- The device refresh asks whether the hosts that a page declares are still allowed, for a page that
-  an earlier call showed on a device, and treats anything but allow as no, because a refresh has no
-  user to ask. It stops when the log can no longer read that call as a `device.region` call. Only
-  the first fetch in the same process of a page that the showing call's decision covered skips the
-  check, so after a restart every fetch is checked.
-- The host log export asks as the user in a conversation, and only a deny from policy stops it,
-  because the command is the user's own request. The export can still fail on its own.
+A matching deny rule or a blocked place stops the call before any ask or allow. A block wins even
+over a more specific trusted place. A tool can require an ask, as can effects that spend money,
+widen policy, raise a budget, add a vault origin or install a device package. A matching allow
+rule's spending lift can skip the spending ask within its per-action cap for a budget the call
+permits. A lift leaves the tool's own required ask, other protected effects and later checks in
+force. [Spending](spending.md) covers the budget charge.
 
-The server hands out a decision point with no fault guard. Wrap each new caller's point in the
-policy module's fault-safe wrapper, as every production caller does, because an unwrapped point that
-throws fails the caller in place of denying the call. The wrapper denies at the last stage the point
-entered before it threw or passed its deadline, so a stored decision shows where the fault was.
+Give a destination its own permission before deciding whether the call can act. A directory entry, a
+call with only read or fetch effects to a parseable destination outside the directory, a
+host-established reply target, or a destination pattern from the task's pinned definition or a
+matching allow rule can cover it. A wildcard in a task or rule pattern cannot cover an email address
+for this check. A rule that allows a tool without naming destinations supplies no destination
+permission. If a destination lacks permission, the call needs consent to reach the later checks.
 
-## What a call is decided on
+## Permission to act
 
-The decision point reads the rules, the places' trust levels and the tool declarations from the
-snapshot the call names, so a place the user blocked after the call started changes nothing for that
-call. It reads each place's name, and the key of a personal place such as an address, when the call
-is decided, so a forget of that key drops the place from the decisions of an older snapshot. A
-personal place keeps the name the snapshot pinned, and a site or mail domain takes its current name.
-It reads the addresses of the user's own accounts when the call is decided too: the snapshot keeps a
-reference to each account, and an address stops resolving once its connection is disabled or its key
-is gone. A decision that has already read an address keeps using it. A snapshot that the database
-does not hold supplies no rules, places or declarations, so its calls meet no rules or places of the
-user's, and take their effects from the declarations in code.
+An ask rule can hold a call even at a trusted place. An allow condition that errors supplies no
+permission. At the ask-rule check, a condition error in an ask or deny rule counts as an ask. Keep
+those outcomes distinct so a broken condition neither grants access nor turns an uncertain denial
+into a hard refusal.
 
-The effects a call is judged on are the effects its snapshot declares for the tool, or the
-declaration in code when the snapshot holds none, joined with any effects the call itself adds. A
-call can add an effect, such as a send that its input names, and never remove one. An effect
-override in the definitions can remove an effect from a tool's declaration, an always-ask effect
-included. The definitions repo is trusted for that, as
-[decision 0016](../../decisions/0016-trust-the-definitions-repo.md) says.
+Place trust can allow a call when the call has destinations and each destination's place trusts the
+full set of effects. A place marked known can cover a destination without authorizing the call. Read
+trust covers calls made up of reads or fetches. Act trust and self trust, which marks the user's own
+places, cover broader effects subject to the earlier checks. Spending, creating a vault account or
+adding a vault origin requires authority beyond place trust. The evaluator can grant authority by
+rule when place trust falls short, or by consent when neither grants authority. The evaluator
+withholds an allow from a rule or consent when the declaration requires a destination and the call
+has none.
 
-## The order of the checks
+The consent checker is a separate model that checks whether the user requested the call. It reads
+the user message for the turn or recent user messages linked to a task. Before asking the checker,
+nixie verifies that the user's typed words cover the destinations. The user can cover a destination
+by typing its place or a name unique to that place. Pasted text supplies no destination evidence.
+Nixie needs both checks to pass, so an unavailable or uncertain checker leaves the call waiting when
+consent is the remaining source of authority. Reuse the consent result at the fallback so one call
+cannot get two answers from the checker. Consent can fill a permission gap, while a proposal still
+needs the user's answer through the approval path.
 
-A blocked place and a deny rule settle the call before any lift or always-ask effect, so a spend to
-a blocked place is refused, never asked. The decision point reads allow rules before stage 7, to
-find a lift at stage 4 or a destination's permission at stage 5, but an allow rule decides the call
-only at stage 7.
+At the fallback, a memory write can go to the [memory gate](../core/memory.md), which applies its
+own checks. An ask from a matching memory rule can hand review to that gate as well. A condition
+error keeps a memory rule's ask on the action proposal so the user can see the error. A memory
+re-file waits on an action proposal when it needs review. A rule must explicitly check the subject
+to cover a self-note move.
 
-The always-ask effects are spend, adding an origin to an account, widening a rule, raising a budget
-and installing a package. A call with any of them asks at stage 4, whatever the allow rules say. The
-one exception is a call whose only always-ask effect is spend, with a positive, finite amount: it
-passes stage 4 when a matching allow rule holds a lift whose cap per action covers the amount, on
-the call's budget when the call names one. A tool can mark a single call as always asked, or refuse
-every lift for it, so a call that needs the user's fresh tap asks even under a lift.
+## Recorded decisions and attempts
 
-A deny rule whose condition errors never refuses the call unseen. When the call reaches stage 6, the
-errored deny asks ahead of every ask rule, so the user sees the call that the broken rule was meant
-to stop. The decision lists every rule whose condition errored, whatever its outcome, and the tool
-runner adds a notice of them to the model's result.
+The call record keeps the deciding stage and the evidence for the verdict, such as the rule
+revision, destination permissions or consent result. When the record has replay inputs, the replay
+helper uses its snapshot, time and consent result to judge the recorded call without asking the
+checker again.
 
-A call whose tool requires a destination, and which has none, is never allowed, so a tool that acts
-where its destination says never acts on an empty one. Such a call still meets the deny and ask
-checks of stages 1 to 6, and a memory write still goes to the gate.
+The attempt check in `apps/server/src/action/` uses current policy and time with the recorded scope,
+destinations and consent. It evaluates the queued arguments, including edits made during approval,
+and can reuse the recorded lift amount. A denial stops even an approved action. A new ask holds an
+action queued without approval. An existing approval answers an ordinary ask, but a routine approval
+cannot answer an always-ask verdict. A change to a pinned tool's form or declaration can turn an
+allow into that verdict.
 
-A memory write that nothing settles by stage 7 goes to the memory write check with the outcome gate,
-and stage 8 reads no consent for it, because the memory write check reads the user's messages
-itself. Stage 5 may already have read consent for a destination with no permission, and a gate
-decision drops that answer. A memory tool that moves many items in one call asks at stage 9 instead,
-as an action proposal with one card for the whole call. An ask rule that decides the ask for any
-other memory write, with no errored condition, makes that write a memory proposal in place of an
-action proposal.
-
-## Destinations and their permissions
-
-A call with a destination that has no permission asks at stage 5, unless the user asked for the call
-in their own words, so an allow rule allows only a call whose destinations all have a permission or
-that the user asked for. Each destination takes the first permission that covers it, in this order:
-
-1. a place that covers it, at any level but blocked;
-2. a plain read of a destination that parses as a place and has no entry, for a call whose effects
-   are only read and fetch;
-3. the sender of a message nixie read, or the organizer of an event it read, when the connector
-   marks it a reply target, which Gmail never does for a message in Spam or Trash;
-4. a destination pattern of the task definition version that the task run started on;
-5. a destination pattern of an allow rule that matches the whole call.
-
-When several place entries cover a destination, a blocked entry wins, then the most specific entry,
-then the higher trust level. A known place gives a destination its permission and allows nothing by
-itself. The allow rule that gives a destination its permission need not be the one that decides the
-call at stage 7. A task or allow-rule pattern with a wildcard never gives an email address its
-permission, because only an exact address can act, and a whole domain only reads. Rule matching
-itself still accepts a wildcard.
-
-A place allows a call at stage 7, with no rule, when every destination has a place and every place
-allows the call's effects. A read place allows only a call whose effects are all read or fetch. No
-place at any level allows a spend, adding an origin to an account, or creating an account. A call
-with no destination is never allowed by a place.
-
-## The user's own words
-
-The decision point lets a call the user asked for in their own words pass stage 5, and allows it at
-stage 8 when nothing allowed it at stage 7, unless the call is a memory write or lacks a required
-destination. An ask rule can still make such a call ask at stage 6.
-
-The consent check reads the turn's message at any age, and the user's messages that a task message
-linked up to a maximum age, and runs in two parts. The code check passes only when every destination
-is covered by text the user typed: the destination word for word, a place the text names, such as a
-domain that covers its subdomains, or a saved place whose name the user typed. Text the user pasted
-or dropped in never counts, and a name that two places share names neither. When the code check
-passes, a checker model reads the messages and the call and says whether the user asked for it. Only
-a pass from both counts as consent.
-
-The checker runs at most once per call, and any answer but yes counts as no. A checker that fails or
-passes its deadline is recorded as unreachable, so a broken checker makes calls ask. When the code
-check passed, the checker did not agree, and the call asks at stage 5 or 9, the decision marks the
-ask a direct request: an ask that the user's own words should have settled.
-
-## The stored decision
-
-The tool runner stores the decision in the call record with the inputs a recheck needs, the consent
-answer among them when the decision kept it. A tool can leave arguments out of the record, and a
-forget makes the call's input and destinations unreadable, so a recheck works only from what the log
-still holds. The attempt check and the device host check read these inputs back, and reuse the
-recorded consent answer without asking the checker again, because the checker is a model and its
-second answer can differ. The device host check passes the page's hosts as the destinations, with
-the read effect, and leaves out the call's connection scope and the task definition's hash.
-
-Keep a stored decision readable by the release before, for every outcome but gate. The log keeps the
-first release's shape for the deciding rule and adds only optional keys, and a test parses a new ask
-decision with the first release's schema, which has no gate outcome. A condition error stores the
-rule, its revision and the error code, and never the name of the argument that was missing, which
-could quote the call. Each of the user's own accounts is stored as a place reference with the same
-ID, `self`, so a decision's place references never write an address into the log. The address can
-still appear among the call's destinations, in the record's erasable fields.
+A task runner can queue an action without a tool call. The attempt check uses the task as caller and
+includes the action's own declared effects, so a declaration for the tool that queues the action
+cannot hide what it does. Queued tool calls skip the recheck if the original record lacks readable
+policy inputs, including after forgetting erases the arguments and destinations.

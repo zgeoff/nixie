@@ -24,7 +24,7 @@ database and its backups grow. They are constants with no config key, so no rule
 them. Input files are files an earlier code run wrote and pages the web fetch stored. A `skills`
 list places each named skill's folder read-only in the sandbox. To give a program outside data,
 fetch it with another tool first, because the code imp has no route out. See
-[sandboxes](../../../architecture/connectors/sandboxes.md#kinds-of-sandbox) for the code run's
+[sandboxes](../../../architecture/connectors/sandboxes.md#sandbox-access) for the code run's
 sandbox.
 
 ## The coding adapter

@@ -8,7 +8,7 @@ nixie's own client holds the conversation, the approvals and the live view. The 
 web client for desktop browsers, and the Android app, built with Expo, follows in tier 2. Both talk
 to nixie through one typed API with a live stream, and both record which spans of each message you
 pasted. Its views are the conversation, a task, the [dashboard](live-view.md) and the
-[approval digest](../../../architecture/policy/approvals.md#what-the-user-is-shown).
+[approval digest](../../../architecture/policy/approvals.md#the-proposal-and-its-card).
 
 ## The typed API
 
@@ -22,7 +22,7 @@ implements and both clients import as types only. The contract has 3 kinds of pr
   the record's sequence, so a client that reconnects receives exactly the records it missed.
 
 nixie's API has no WebSocket transport. The one socket is the computer view's VNC stream, which
-[watching the computer](../../../architecture/channels/api.md#how-a-call-is-authenticated)
+[watching the computer](../../../architecture/channels/api.md#browser-resource-and-websocket-routes)
 describes. The
 [typed API spike](https://github.com/zgeoff/nixie/tree/e232631a587680970a5c8804455415e7f97140bc/docs/design/platform/spikes/client-rpc/)
 holds the transport and resume evidence.
@@ -60,11 +60,11 @@ days without use by default. The client lists every session, and revoking one is
 sends it only to `/rpc`, so Start would render every page signed out.
 
 You register a passkey from a signed-in client, the first one with a code from the host, as the
-[passkeys doc](../../../architecture/channels/auth.md#passkeys) sets. You confirm each always-ask
-and lifting approval with it, unless your last passkey tap in that session opened a window that is
-still open. A new device signs in by enrolling with a code, never with a passkey. WebAuthn needs
-HTTPS on a fixed host name, which the expected private-network deployment serves: the one name the
-web client and the API share.
+[passkeys doc](../../../architecture/channels/auth.md#passkey-registration) sets. You confirm each
+always-ask and lifting approval with it, unless your last passkey tap in that session opened a
+window that is still open. A new device signs in by enrolling with a code, never with a passkey.
+WebAuthn needs HTTPS on a fixed host name, which the expected private-network deployment serves: the
+one name the web client and the API share.
 
 ## Sending a message
 
@@ -100,7 +100,7 @@ priority, and an interrupt control ends the current turn so your message starts 
 passes the record's ID as the SDK message `uuid`, and the SDK stamps it on the assistant message
 that reads it, so the step's commit marks exactly those records read. A crash before the commit
 leaves them unread, and the task's next step reads them again, as
-[the inbox](../../../architecture/core/tasks.md#steps-and-their-keys) covers. The
+[the inbox](../../../architecture/core/tasks.md#inbox-and-waits) covers. The
 [SDK contract suite](../../../runbooks/sdk-contract-suite.md) checks the `next` delivery, the
 interrupt and the stamped `uuid` on every SDK bump.
 

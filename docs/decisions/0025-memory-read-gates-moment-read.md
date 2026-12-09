@@ -8,9 +8,9 @@
 A [kept moment](../architecture/core/memory.md#moments-and-expiry) is a stretch of a thread that the
 user or the model chose to keep, with a title. The `moment.read` tool returns that stretch from the
 thread it was kept on, whichever thread that is. nixie gives a
-[started task](../architecture/core/tasks.md#kinds-of-task) the tool only when the call that starts
-the task sets `memory: read`. Whether the task may read other threads, which a separate log grant
-decides, has no effect on `moment.read`.
+[started task](../architecture/core/tasks.md) the tool only when the call that starts the task sets
+`memory: read`. Whether the task may read other threads, which a separate log grant decides, has no
+effect on `moment.read`.
 
 ## Why
 

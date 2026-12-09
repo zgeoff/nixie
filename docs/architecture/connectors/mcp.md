@@ -1,124 +1,117 @@
 # MCP servers
 
-An external MCP server reaches the assistant only through nixie's proxy, as
-[decision 0009](../../decisions/0009-mcp-proxy.md) says. Each field of a result that the proxy
-passes on reaches the assistant marked as untrusted, and images go beside it, unmarked, when the
-result isn't an error and the turn's image budget has room for all of them. The user lists servers
-in the config file, and each server's ID prefixes its tools' names. The config load refuses an ID
-from a fixed list of nixie's tool prefixes, and the conversation's start refuses one that clashes
-with a tool it registers, so an outside tool never takes a built-in tool's name. The policy judges
-each call the assistant makes by the tool's declaration, and the proxy checks each call's arguments
-against the tool's pin, so a server that changes a tool can't widen what an approved call sends.
-
-A declaration names a call's effects, and the arguments that hold its destinations, amount and
-content. A pin is the tool's form as a listing gave it: its name, title, description, annotations,
-and input and output schemas.
-
-[Tool calls](tool-calls.md) owns the registry that serves the proxy's tools, and
-[the decision point](../policy/decision-point.md) judges each call the assistant makes.
-[Actions](../core/actions.md) owns the queue that runs a queued call, and what a result from the
-proxy means. [Approvals](../policy/approvals.md) owns proposals, and
-[Definitions](../core/definitions.md) the snapshots that hold the override files.
-[Credentials](credentials.md) owns the stored grants, and [Outbound requests](outbound-requests.md)
-the private range a server may reach.
-
-## Grants
-
-Each server signs in with OAuth and holds at most one grant, and the user never picks a connection
-or an account for it. A server waits for the user to sign in while it has no grant, while its grant
-needs consent, and once its authorization server, token URL or revocation URL differs from what the
-grant was signed in under, because nixie never refreshes such a grant.
-
-Forgetting a grant sends no revocation to the server. It deletes the key that sealed the token, so
-the sealed token stays in the database and nothing can open it. A token that arrives after the
-forget, from a sign-in or a refresh under way, is revoked when the server has a revocation URL. The
-forget writes no finish record, so it brings no backup forward, and an older key snapshot can open
-the token until a later backup set removes it, as
-[forgetting and backups](../core/forgetting.md#forgetting-and-backups) describes.
-
-## Server settings
-
-A new server, and a config change that widens its URL, client ID, scopes or the private range it may
-reach, holds the server until the user approves a proposal that shows the URL, the client ID, the
-scopes and any private range. A new URL or client ID counts as widening. A change that only narrows
-applies at once, and drops the grant when a scope goes, because a refresh asks for no scopes, so it
-can't ask for the narrower set. A config that goes back to the approved settings restores a held
-server with no proposal. nixie opens no second proposal for the settings of an open or declined one,
-until the server is removed or its config goes back to the approved settings.
-
-A server removed from the config loses its access when the removal commits, and nixie forgets its
-stored credential after that, so a crash between the two leaves the credential stored, and no later
-start forgets it. Removing the whole `mcp` section turns the proxy off and removes no server, so
-each server keeps its grant until a start with the section finds the server gone from it.
-
-## Declarations
-
-An override file in the user's definitions gives a tool's declaration when one exists. Otherwise the
-tool's MCP annotations give it, with the standard's defaults for a missing hint, so a tool that
-doesn't say it only reads counts as one that writes and sends, and deletes unless it says it
-doesn't. A read-only or destructive hint that isn't a boolean makes the proxy hide the tool, so a
-gap fails closed. An override can't rescue such a tool, because the proxy checks every form under
-its annotations before it reads an override. An override that names an argument the tool lacks, or a
-check tool the server doesn't list, stops calls to the tool until the override fits again, while the
-tool stays listed under its annotations.
-
-## Pins
+nixie acts as the client for external Model Context Protocol (MCP) servers, including servers the
+user runs. The assistant calls a tool through nixie, which keeps a pin for the form it presents and
+checks the call against that pin before sending it. The proxy holds a server or tool for review when
+it detects wider access or input. A server approval, an OAuth sign-in, and permission to make a
+particular call settle different questions.
 
 ```mermaid
-stateDiagram-v2
-  [*] --> Exposed: first listing of an accepted form
-  [*] --> Hidden: name or form refused, no pin
-  Exposed --> Exposed: new form, no wider input
-  Exposed --> Stopped: new form, maybe wider input
-  Stopped --> Exposed: user approves
-  Exposed --> Unfit: override stops fitting
-  Unfit --> Exposed: override fits again
-  Exposed --> Dropped: listing drops the tool
-  Dropped --> Exposed: pinned form returns, override fits
-  Dropped --> Unfit: pinned form returns, override unfit
+flowchart LR
+    Config["Server configuration"] --> Approval["Server approval"]
+    Approval --> SignIn["OAuth sign-in"]
+    SignIn --> Listing["Tool listing"]
+    Listing --> Pin["Tool pin"]
+    Pin --> Registry["Tool registry"]
+    Assistant["Assistant"] --> Registry
+    Registry --> Policy["Call policy"]
+    Policy --> Proxy["MCP proxy"]
+    Pin --> Proxy
+    Proxy --> Server["MCP server"]
 ```
 
-The proxy pins a tool at the first listing whose form it accepts: a name that clashes with no other
-tool, schemas that compile, and hints that are booleans. A form it refuses leaves the tool hidden,
-and a returned or changed form has to pass the same checks.
+A tool pin is the hash of a stored tool form, which describes its name, text, schemas and
+annotations. A listing is the catalog the server reports. A declaration tells policy which effects
+and arguments to judge.
 
-- A new form whose input accepts nothing the pinned one refused moves the pin and leaves a notice
-  for the user, even when its annotations changed, so the policy judges later calls by the new
-  annotations, unless an override that fits declares the tool.
-- A new form that the proxy can't show is no wider stops the tool, and its first listing opens a
-  proposal. A later listing of the same form opens none unless a listing dropped the tool in
-  between, and the user asks for another with `nixie mcp allow` while the tool still waits.
-- A listing that drops a tool keeps its pin, and a later listing that brings the pinned form back
-  exposes it again, unless its override no longer fits.
+[Tool calls](./tool-calls.md) covers how the registry offers tools to the assistant and records
+calls. [The decision point](../policy/decision-point.md) covers how nixie decides a call from its
+declaration.
 
-A forget that erased the pinned form is the exception: any different form that the proxy accepts
-replaces the pin, because nothing is left to compare it with, and the pinned form itself keeps the
-pin.
+## Server approval and sign-in
 
-## Queued calls
+Find the proxy in `modules/mcp/src` and its wiring in `apps/server/src/part`. At startup the proxy
+compares configured access with the facts in use in the event log. A new server or a wider request
+puts the server on hold, including calls under its old configuration. A new URL or OAuth client ID,
+an added scope, or a private network range that reaches beyond the old range counts as widening.
+Narrowing alone takes effect at startup. A narrowing that drops a scope discards the grant. Changing
+the URL or client ID requires a new grant after approval. Removing a server drops its credential
+references and keeps its pins for comparison if it returns. The
+[approval system](../policy/approvals.md) binds an answer to the operation still attached to the
+server or tool.
 
-The action runner asks the user again, unless the policy denies the call, when a queued call's tool
-has changed version since the call was decided. The proxy's connector checks again, for a change
-that lands after the runner's check, and its arguments go to the server only when the current pin
-accepts them. The connector compares the hashes of the pin and of the definitions snapshot, so for a
-tool with an override, any edit to the definitions counts as a change.
+The proxy refuses to start sign-in before server approval. It checks that OAuth discovery names the
+configured resource and the expected issuer, and that the issuer supports PKCE with S256. It
+consumes the pending sign-in on return and requires a code and the discovered issuer. The verifier
+lives in memory, so an expired or restarted sign-in has to start again. The proxy records the issuer
+and the token and revocation endpoints with the credential references. If discovery turns up a
+different binding, the user must sign in again. The [credential store](./credentials.md) holds the
+grant and attaches the token to requests to the MCP server's origin. Keep discovery, listing and
+calls on the [checked outbound request path](./outbound-requests.md). The configured private range
+applies to the MCP server's host, and the discovery fetcher disables redirects.
 
-When the connector finds such a change, a first attempt sends nothing and returns refused and
-retryable, so the queue retries it while attempts are left. A later attempt returns ambiguous,
-because an earlier one may have sent. A pin that the proxy finds moved when it clears the call or
-opens its session refuses that attempt for good. A recovery runs only while the override comes from
-the snapshot that the first attempt ran under, and otherwise a check returns inconclusive and a
-second send returns ambiguous, so a key or a check that a later override adds never settles an
-earlier attempt.
+## Tool pins
 
-An override can declare how a queued call settles. An idempotency key names an argument that the
-proxy fills with the action's ID when the queued action runs, so the override can't also name that
-argument as a destination, an amount or content. A check names another tool of the same server, and
-the proxy runs it with the call's own arguments and no policy decision, only when that tool's
-current declaration names nothing but a read and its current pin accepts the arguments. An error or
-a result of only images is inconclusive, and goes to the user. A result whose every top-level value
-is empty, such as a blank string, null, an empty list or an empty object, counts as not found, which
-can send the call again, so name a read whose empty result means the write never landed. Any other
-result settles the action as found, with the check's result. A tool whose override declares neither,
-like a tool with no override, settles nothing: the proxy never sends it a second time, and an
-unknown outcome goes to the user.
+The proxy lists and calls tools over Streamable HTTP with a client that declines requests for input
+from the server. It rejects the whole listing if it exceeds the limits or repeats a name among
+parsed forms. A tool stays hidden if its name, schemas or declaration fail registry checks. The
+registered name is `<serverID>.<tool>`, and the listing checks for collisions in the names the
+assistant receives.
+
+The event log keeps the form in erasable fields, and the tool's projection keeps the pinned hash
+apart from the latest listed hash. The first usable form gets a pin without a tool proposal. Later
+changes move the pin with a notice when the input comparison recognizes the schema as no wider.
+Descriptions, annotations and output schemas affect the hash, but the widening check compares input
+schemas. When the comparison detects wider input, the proxy stops the tool on its old pin and
+proposes the candidate hash. Returning to a usable pinned form lifts that hold. Approval rejects a
+detached proposal or an unreadable candidate form. An unchanged stopped candidate still waits after
+a decline or lapse, and the host can request another proposal.
+
+A successful listing that drops a pinned tool takes it out of the registry and keeps its pin for
+comparison. A failed listing preserves pins and stops calls during backoff. Before a task reads the
+registry, the proxy lists the due servers named by its tools and shares any listing already in
+flight. A call can list again when the next try is due. A grant that needs sign-in clears backoff
+instead of counting as a server failure. The call gate tracks listing success in memory, so after a
+restart the proxy needs a successful listing before it can send a call.
+
+Compare with the pins visible in the listing's write transaction. When a listing moves, drops or
+restores a form already in use, the server can record the change for the conversation and open tasks
+that hold the tool. The notes accompany the listing change and reach tasks at their next step
+without waking them. If [forgetting](../core/forgetting.md) makes a pinned form unreadable, the
+catalog drops its cached definition on refresh. A later listing can pin a different usable form
+because the proxy has lost the form it would compare.
+
+## Effect declarations
+
+An exposed tool's override in the active [definitions snapshot](../core/definitions.md) supplies its
+declaration. With valid hints and no override, a true read-only hint declares a read. With neither
+hint, the proxy defaults to a write that can delete and send, while a malformed read-only or
+destructive hint hides the tool. These effects are inputs to policy. Server approval and the legacy
+`trusted` setting confer no call permission.
+
+Check the override's argument names against the form and its recovery tool against the server's
+listing. An override can stop fitting after a listing or a definitions change. The proxy can keep
+the pinned definition visible in the registry in that state so it can explain why the call is
+refused.
+
+## Calls and results
+
+For an assistant call that can reach the proxy's checks, the proxy refuses a stopped tool before
+policy can ask the user to approve the call. The call carries the pin and, for an override, the
+snapshot that supplied the declaration. A relist or a definitions change can invalidate the version
+that policy saw. Before sending, check the pin again after opening the MCP session, when a
+concurrent listing could have moved it. Once the request leaves, read the answer against the form
+that the call loaded even if the pin moves again.
+
+For a successful reply with an output schema, the proxy requires matching structured content.
+Without one it uses text and supported images. An MCP error can carry server text even when the pin
+expects structured output. Treat server results and error text as outside content.
+
+The [action queue](../core/actions.md) uses the proxy's connector for calls with queued effects. The
+runner can ask again before a first attempt when the pin or declaration changes. For a call with a
+recorded pin, a changed pin or declaration snapshot blocks automatic recovery. An override can let
+nixie fill an idempotency key with the action ID or use a read tool to check whether the effect
+happened. Omit the generated key from the assistant's input schema and the tool's policy
+declaration. A recovery check uses the queued arguments and requires a tool that declares read
+alone. An invalid or image-only check is inconclusive. A timeout or a reply outside the output
+schema can leave a queued call's outcome unknown because the server may already have acted.
