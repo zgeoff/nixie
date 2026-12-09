@@ -375,7 +375,7 @@ test('it names the sender of a task message from a task the conversation started
   );
 });
 
-test("it reads the records of an earlier release's worker run with their worker view", async () => {
+test("it reads the records of an earlier release's worker run, each but the gateway charge with its worker view", async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.context);
@@ -384,6 +384,7 @@ test("it reads the records of an earlier release's worker run with their worker 
     thread: 'conversation',
     text: 'Three cafes open before seven.',
     turnDollars: 0.01,
+    gatewayDollars: 0.005,
     failure: 'the model answered 403',
   });
 
@@ -421,6 +422,7 @@ test("it reads the records of an earlier release's worker run with their worker 
         text: 'Three cafes open before seven.',
       },
     ],
+    ['worker.gateway_charged', undefined],
     [
       'worker.run_ended',
       {
@@ -428,7 +430,7 @@ test("it reads the records of an earlier release's worker run with their worker 
         workerRunID: seeded.workerRunID,
         callID,
         outcome: 'model_failed',
-        used: { minutes: 1, turns: 1, tokens: 1500, dollars: 0.01 },
+        used: { minutes: 1, turns: 1, tokens: 1500, dollars: 0.015 },
         detail: 'the model answered 403',
       },
     ],

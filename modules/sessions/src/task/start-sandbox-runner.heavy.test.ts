@@ -2889,6 +2889,7 @@ test("it counts in the task run's dollars what an earlier release's worker run s
           taskRunID: run.runID,
           text: 'Found 3 cafes.',
           turnDollars: 0.01,
+          gatewayDollars: 0.005,
         });
 
         workerRunIDs.push(seeded.workerRunID);
@@ -2921,7 +2922,7 @@ test("it counts in the task run's dollars what an earlier release's worker run s
   const usage = await readRunUsage(ctx.context, run);
   const ledger = await readLedger(ctx.context.log.writer.db);
 
-  expect(usage.used.dollars).toBeWithin(0.03, 0.031);
+  expect(usage.used.dollars).toBeWithin(0.035, 0.036);
 
   expect(ledger.filter((row) => row.counter.startsWith('worker_run:'))).toStrictEqual([
     {
@@ -2929,7 +2930,7 @@ test("it counts in the task run's dollars what an earlier release's worker run s
       unit: 'micros:USD',
       periodKind: 'none',
       periodStart: '',
-      amount: 10_000,
+      amount: 15_000,
     },
     {
       counter: `worker_run:${workerRunIDs[0] ?? 'none'}`,
