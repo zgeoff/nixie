@@ -57,7 +57,7 @@ export interface ConversationEndpointTools {
   // the tools of the Google connector, which each run leaves out while its scopes are missing
   readonly google: readonly ToolDefinition[];
   readonly codeRun: ToolDefinition | null;
-  readonly fileSend: ToolDefinition | null;
+  readonly fileSend: ToolDefinition;
   readonly forget: ToolDefinition;
   readonly readErasure: () => ErasureStuckPort | null;
   readonly search: ConversationSearch | null;

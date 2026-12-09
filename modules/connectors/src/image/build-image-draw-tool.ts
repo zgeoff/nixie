@@ -140,10 +140,11 @@ export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
 
 const drawDescription =
   'Draws a new picture from a prompt, or edits a stored image one change at a time, and ' +
-  'returns the new image with its ID. Use it when {{ owner.name }} asks for a picture, or a ' +
-  'change to one. To edit, name the image in from, because each edit starts from the stored ' +
+  'returns the new image with its ID. The picture comes back to you alone. Use it when ' +
+  '{{ owner.name }} asks for a picture, or a change to one. To edit, name the image in from, because each edit starts from the stored ' +
   "picture and never from your memory of it. To bring in a photo or a code run's picture " +
-  'first, use image.import. When a provider refuses a prompt or a draw fails, the result lists the profiles, ' +
+  'first, use image.import, and to show a picture in the chat, use file.send. ' +
+  '{{ owner.nameAtSentenceStart }} sees a picture in the chat only when you send it. When a provider refuses a prompt or a draw fails, the result lists the profiles, ' +
   'and you decide whether to try another. A draw from a photo of {{ owner.name }} sends it to ' +
   'the provider.';
 

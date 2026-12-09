@@ -42,11 +42,14 @@ size nearest its shape and pads it to that size with transparent pixels before i
 provider. The edit comes back at that size, and the price follows that size.
 
 The tool's description lists every configured profile with its model, one line each, and names the
-default. A result names the image by its short ID, its `from`, the `profile` and `model` that drew
-it, its size, whether the picture is shown, and `roomLeft`, how many more images at the largest size
-the session's caps still take. The picture itself comes beside the result as
-[web fetch images](./web-fetch-images.md) do, and counts against the same session caps. `isShown` is
-false on `image.read` and `image.import` when the caps leave no room.
+default. A result gives the image's short ID, its `from`, the `profile` and `model` that drew it,
+its size, `isShown` and `roomLeft`. `isShown` is true when the picture came back to the model, and
+it does not mean the user saw it. `roomLeft` is how many more images at the largest size the
+session's caps still take. The picture itself comes beside the result, as with
+[web fetch images](./web-fetch-images.md), and counts against the same session caps. `isShown` is
+false on `image.read` and `image.import` when the caps leave no room. In the chat, the user sees a
+picture only when the model sends it with [`file.send`](./code-tool.md#sending-a-file). The user can
+also open a stored picture on the [images page](../channels/client.md#the-images-page).
 
 ## Refusals
 

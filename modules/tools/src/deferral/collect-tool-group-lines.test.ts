@@ -18,6 +18,7 @@ test('it gives one line for each feature whose tools are in the list, in the ord
         'mail.send',
         'code.run',
         'computer.run',
+        'file.send',
       ],
       ['tracker'],
       { ownerName: 'Robin', serverDescriptions: {} },
@@ -31,6 +32,7 @@ test('it gives one line for each feature whose tools are in the list, in the ord
     'devices',
     'coding',
     'images',
+    'files',
     'tracker',
     'permissions',
     'forgetting',
@@ -42,6 +44,12 @@ test('it gives no line for a feature that has no tool in the list', () => {
   expect(
     collectToolGroupLines(['phone.send'], [], { ownerName: 'Robin', serverDescriptions: {} }),
   ).toStrictEqual([{ id: 'phone', text: 'your own number, to read and send texts.' }]);
+});
+
+test('it gives file.send a line of its own and no code line', () => {
+  expect(
+    collectToolGroupLines(['file.send'], [], { ownerName: 'Robin', serverDescriptions: {} }),
+  ).toStrictEqual([{ id: 'files', text: 'show Robin a file or a picture under your reply.' }]);
 });
 
 test('it names the person in the lines that speak of them', () => {
