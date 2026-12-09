@@ -1,3 +1,5 @@
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { buildStepRunID } from '@heynixie/tasks/runner';
 import type { StepResult } from '@heynixie/tasks/task';
 import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
@@ -23,10 +25,14 @@ import { writeTurnInput } from './write-turn-input';
 // at most one request and runs its tool round. Each record commits in a transaction of its own
 // behind the lease, so a step that a kill cuts leaves records the next step goes on from.
 export async function runLoopStep(
-  step: SessionStep,
+  started: SessionStep,
   loop: LoopHarness,
   work: StepWork,
 ): Promise<StepResult> {
+  const inbox = await readCurrentInbox(started);
+
+  const step = { ...started, input: { ...started.input, inbox } };
+
   const records = await readLoopRecords(step.run.context.log, step.input.taskID);
 
   if (!hasStepWork(records, { ...work, isTask: step.run.frame.kind === 'task' })) {
@@ -49,6 +55,25 @@ export async function runLoopStep(
   } finally {
     await token.stop();
   }
+}
+
+// The runner read the inbox before the session guard, and a forget can remove a key in between.
+// The guard holds off any later cleanup, so the step reads each record again here and renders, and
+// queries memory with, no text that a forget took.
+async function readCurrentInbox(step: SessionStep): Promise<readonly LogRecord[]> {
+  const inbox = step.input.inbox;
+
+  if (inbox.length === 0) {
+    return inbox;
+  }
+
+  const entries = await readRecords(step.run.context.log, {
+    afterSequence: 0,
+    sequences: inbox.map((record) => record.sequence),
+    limit: inbox.length,
+  });
+
+  return entries.map((entry) => entry.record);
 }
 
 async function runTokenStep(loop: LoopStep): Promise<StepResult> {

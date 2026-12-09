@@ -44,6 +44,9 @@ async function setupTest() {
   const stopsAtCalls: number[] = [];
   const turnStepKeys: (readonly string[])[] = [];
 
+  // the text of each memory query a turn made
+  const memoryQueries: string[] = [];
+
   const tools = buildStubToolEndpoint({
     runApproved: () => Promise.resolve({ status: 'failed', resultSequence: 0 }),
     onCall: (hooks) => {
@@ -107,6 +110,7 @@ async function setupTest() {
     insideGuard,
     stopsAtCalls,
     turnStepKeys,
+    memoryQueries,
     startRunner: async (replies: readonly ScriptedReply[], options: RunnerOptions = {}) => {
       const scripted = buildScriptedLoopGuest(replies);
 
@@ -145,7 +149,11 @@ async function setupTest() {
           readPinnedCore: () => Promise.resolve([]),
           readPinnedCoreUse: () => Promise.resolve({ items: 0, tokens: 0, budget: 2000 }),
           readIndex: () => Promise.resolve({ text: '', items: 0, tokens: 0, budget: 0 }),
-          readTurnMemory: () => Promise.resolve({ kind: 'none' }),
+          readTurnMemory: (request) => {
+            memoryQueries.push(request.text);
+
+            return Promise.resolve({ kind: 'none' });
+          },
           readShortIDs: () => Promise.resolve(new Map()),
         }),
         compaction: { summaryTokens: 2000 },
@@ -340,7 +348,7 @@ test('it stores the request as failed with the guest error when the guest report
   ]);
 });
 
-test('it sends no text of a message whose key a forget removed after the runner read the inbox', async () => {
+test('it opens a transcript and queries memory with no text of a message whose key a forget removed after the runner read the inbox', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
@@ -357,7 +365,19 @@ test('it sends no text of a message whose key a forget removed after the runner 
 
   await ctx.sendMessage(started.runner, 'The spare key sits under the bed 3 stone.');
 
-  expect(JSON.stringify(started.scripted.sent)).not.toContain('under the bed 3 stone');
+  const openings = await ctx.readKinds(['model.transcript_opened']);
+
+  const seen = JSON.stringify({
+    queries: ctx.memoryQueries,
+    openings: openings.map((record) => record.erasable),
+    sent: started.scripted.sent,
+  });
+
+  expect({
+    queries: ctx.memoryQueries.length,
+    openings: openings.length,
+    isForgottenSeen: seen.includes('under the bed 3 stone'),
+  }).toStrictEqual({ queries: 2, openings: 1, isForgottenSeen: false });
 });
 
 test("it keeps the model API's reason for a refused input out of the step error's payload", async () => {
