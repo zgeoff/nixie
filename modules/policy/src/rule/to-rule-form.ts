@@ -1,6 +1,7 @@
 import type { JSONObject } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
 import type { Rule, RuleCheck, RuleExceptBlock, RuleForm } from '../types';
+import { toCanonicalText } from '../utils/to-canonical-text';
 
 export function toRuleForm(rule: Rule): RuleForm {
   return {
@@ -89,7 +90,7 @@ function toSortedBlocks(blocks: readonly RuleExceptBlock[]): BlockForm[] {
     blocks.map((block) => {
       const form = toMatchFieldsForm(block);
 
-      return [JSON.stringify(form), form] as const;
+      return [toCanonicalText(form), form] as const;
     }),
   );
 
