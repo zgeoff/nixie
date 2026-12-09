@@ -4,17 +4,18 @@ import {
   modelRequestStartedCodec,
   serializeInput,
 } from '@heynixie/models';
-import type { FrameInput, ModelInput } from '@heynixie/wire/loop';
+import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
+import { buildRefusedError } from './build-refused-error';
 import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
 import { pickRefusedDetail } from './pick-refused-detail';
 import { pickRequestEstimate } from './pick-request-estimate';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import { runLoopAnswer } from './run-loop-answer';
-import type { RequestEnd } from './run-loop-request';
+import type { RequestEnd, RequestWatch } from './run-loop-request';
 import { runLoopRequest } from './run-loop-request';
 import type { LoopGuest, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
@@ -34,11 +35,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
   const refused = pickRefusedDetail(loop.records, inputHash);
 
   if (refused !== null) {
-    throw buildLoopStepError(loop, 'invalid_request', {
-      isWaitingForOwner: true,
-      isFinal: true,
-      causeText: refused,
-    });
+    throw buildRefusedError(loop, refused.detail);
   }
 
   const request = await writeRequestStart(loop, inputHash, inputBytes);
@@ -51,31 +48,27 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
 
   const input = loop.step.input;
 
-  try {
-    const frame = {
-      type: 'request' as const,
-      request,
-      profile: loop.loop.profile,
-      input: toFrameInput(built.input),
-    };
+  const frame = {
+    type: 'request' as const,
+    request,
+    profile: loop.loop.profile,
+    input: toFrameInput(built.input),
+  };
 
-    const end = await runLoopRequest(guest, frame, {
-      interrupt: input.interrupt,
-      stop: loop.step.signal,
-      afterSend: async () => {
-        if (NIXIE_TEST_BUILD) {
-          await waitAtLoopPoint(loop, 'loop.request.sent');
-        }
-      },
-      log: (event, fields) => {
-        loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
-      },
-    });
+  const end = await runGuestRequest(guest, frame, {
+    interrupt: input.interrupt,
+    stop: loop.step.signal,
+    afterSend: async () => {
+      if (NIXIE_TEST_BUILD) {
+        await waitAtLoopPoint(loop, 'loop.request.sent');
+      }
+    },
+    log: (event, fields) => {
+      loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
+    },
+  });
 
-    await runRequestEnd(loop, { request, inputBytes }, end);
-  } finally {
-    await guest.stop();
-  }
+  await runRequestEnd(loop, { request, inputBytes }, end);
 }
 
 async function writeRequestStart(
@@ -176,6 +169,22 @@ function toFrameInput(input: ModelInput): FrameInput {
   return { ...input, messages };
 }
 
+type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
+
+// The guest answers one request and the host runs every tool, so the guest stops as soon as the
+// request ends, before its answer is stored or a call runs, and a stalled tool spends nothing.
+async function runGuestRequest(
+  guest: LoopGuest,
+  frame: RequestFrame,
+  watch: RequestWatch,
+): Promise<RequestEnd> {
+  try {
+    return await runLoopRequest(guest, frame, watch);
+  } finally {
+    await guest.stop();
+  }
+}
+
 async function runRequestEnd(loop: LoopStep, sent: SentRequest, end: RequestEnd): Promise<void> {
   const estimate = pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes);
 
@@ -185,25 +194,23 @@ async function runRequestEnd(loop: LoopStep, sent: SentRequest, end: RequestEnd)
     return;
   }
 
-  if (end.kind === 'aborted' || (end.kind === 'failed' && end.frame.error === 'aborted')) {
-    const usage = end.kind === 'aborted' ? end.usage : (end.frame.usage ?? null);
-
+  if (end.kind === 'aborted') {
     await writeRequestEnd(loop, sent.request, {
       outcome: 'aborted',
-      usage: usage ?? estimate,
-      ...(usage === null ? { isEstimated: true } : {}),
+      usage: end.usage ?? estimate,
+      ...(end.usage === null ? { isEstimated: true } : {}),
     });
 
     return;
   }
 
-  if (end.kind === 'closed') {
+  if (end.kind === 'guest_failed') {
     await writeRequestEnd(loop, sent.request, {
       outcome: 'failed',
       error: 'guest',
-      usage: estimate,
-      isEstimated: true,
-      detail: 'the guest closed its channel with no answer',
+      usage: end.usage ?? estimate,
+      ...(end.usage === null ? { isEstimated: true } : {}),
+      detail: end.detail,
     });
 
     throw buildLoopStepError(loop, 'guest', { isWaitingForOwner: false });

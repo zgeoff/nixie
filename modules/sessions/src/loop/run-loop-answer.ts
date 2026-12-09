@@ -14,12 +14,13 @@ import { writeStepRecords } from './write-step-records';
 export async function runLoopAnswer(
   loop: LoopStep,
   request: number,
-  frame: AnswerFrame,
+  answer: AnswerFrame,
 ): Promise<void> {
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.answer.arrived');
   }
 
+  const frame = dropCutCalls(answer);
   const calls = frame.message.content.filter((block) => block.type === 'call');
   const texts = frame.message.content.map((block) => (block.type === 'text' ? block.text : ''));
   const text = texts.join('');
@@ -52,6 +53,18 @@ export async function runLoopAnswer(
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.round.settled');
   }
+}
+
+// A call that an output cap cut holds part of its input, and a refusal runs nothing, so an answer
+// that stopped either way keeps no call, in the stored message too, and recovery finds none.
+function dropCutCalls(frame: AnswerFrame): AnswerFrame {
+  if (frame.stop !== 'output_cap' && frame.stop !== 'refusal') {
+    return frame;
+  }
+
+  const content = frame.message.content.filter((block) => block.type !== 'call');
+
+  return { ...frame, message: { ...frame.message, content } };
 }
 
 function buildKeptReply(loop: LoopStep, request: number, text: string): RecordInput {

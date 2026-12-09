@@ -6,7 +6,7 @@ import type { WrittenResult } from '@heynixie/tools/run';
 import { toResultMessage } from '@heynixie/tools/run';
 import type { InputMessage } from '@heynixie/wire/loop';
 import { mintBlockID } from '@heynixie/wire/text';
-import { collectTurnRecords } from './collect-turn-records';
+import { collectTurnStepKeys } from './collect-turn-step-keys';
 import type { AnswerFrame, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
 
@@ -31,14 +31,8 @@ export async function runLoopCall(
 // The turn's step keys reach the action queue's lookup, and each result's input record goes in the
 // result's own transaction, so a call is answered once both are stored.
 export function buildCallHooks(loop: LoopStep): StepCallHooks {
-  const committed = collectTurnRecords(loop.records).filter(
-    (record) => record.kind === 'task.step_committed',
-  );
-
-  const stepKeys = committed.flatMap((record) => (record.stepKey === null ? [] : [record.stepKey]));
-
   return {
-    turnStepKeys: [...stepKeys, loop.step.input.stepKey],
+    turnStepKeys: [...collectTurnStepKeys(loop.records), loop.step.input.stepKey],
     writeBesideResult: (tx, callKey, written) => writeToolInput(loop, tx, callKey, written),
   };
 }

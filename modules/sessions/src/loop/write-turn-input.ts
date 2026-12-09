@@ -1,4 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import {
   modelInputAddedCodec,
   modelRequestStartedCodec,
@@ -54,7 +55,8 @@ export async function writeTurnInput(loop: LoopStep): Promise<void> {
     return;
   }
 
-  const rendered = await readLoopTurnInput(loop.step, unread, { start, isOpening: false });
+  const current = await readCurrentRecords(loop, unread);
+  const rendered = await readLoopTurnInput(loop.step, current, { start, isOpening: false });
 
   const payload = modelInputAddedCodec.parse({
     ...run.model,
@@ -103,4 +105,23 @@ function isInboxInput(record: LogRecord): boolean {
     record.kind === modelInputAddedCodec.kind &&
     modelInputAddedCodec.decode(record.payload).source === 'inbox'
   );
+}
+
+// The step read its inbox before the session guard, and a forget can remove a key in between. The
+// guard holds off any later cleanup, so a read here renders no text that a forget took.
+async function readCurrentRecords(
+  loop: LoopStep,
+  records: readonly LogRecord[],
+): Promise<readonly LogRecord[]> {
+  if (records.length === 0) {
+    return records;
+  }
+
+  const entries = await readRecords(loop.step.run.context.log, {
+    afterSequence: 0,
+    sequences: records.map((record) => record.sequence),
+    limit: records.length,
+  });
+
+  return entries.map((entry) => entry.record);
 }

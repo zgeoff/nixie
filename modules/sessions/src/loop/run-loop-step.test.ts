@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { startTestActions } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
-import { readRecords, writeRecords } from '@heynixie/log/records';
+import { readRecords, removeThreadKindKeys, writeRecords } from '@heynixie/log/records';
 import { modelSessionInvalidatedCodec } from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
@@ -38,16 +38,30 @@ async function setupTest() {
 
   await createConversationTask(tasks.context);
 
+  // how many guests had stopped as each call reached the tool endpoint
+  const guestStops = { count: 0 };
+  const stopsAtCalls: number[] = [];
+
   const tools = buildStubToolEndpoint({
     runApproved: () => Promise.resolve({ status: 'failed', resultSequence: 0 }),
+    onCall: () => {
+      stopsAtCalls.push(guestStops.count);
+    },
   });
 
   // one approved call that waits for a step, which writes its outcome to the inbox when it runs
   const approval = { isPending: false };
 
+  // runs inside the session guard, after the runner read the inbox and before the step renders it
+  const insideGuard = { run: () => Promise.resolve() };
+
   const inStepActions: InStepActions = {
     replies: new Map(),
-    probePending: () => Promise.resolve(approval.isPending),
+    probePending: async () => {
+      await insideGuard.run();
+
+      return approval.isPending;
+    },
     run: async (request) => {
       if (!approval.isPending) {
         return [];
@@ -87,8 +101,23 @@ async function setupTest() {
     ...tasks,
     tools,
     approval,
+    insideGuard,
+    stopsAtCalls,
     startRunner: async (replies: readonly ScriptedReply[], options: RunnerOptions = {}) => {
       const scripted = buildScriptedLoopGuest(replies);
+
+      const startCountedGuest: StartLoopGuest = async () => {
+        const guest = await scripted.startGuest();
+
+        return {
+          ...guest,
+          stop: async () => {
+            guestStops.count += 1;
+
+            await guest.stop();
+          },
+        };
+      };
 
       const runner = await startConversationRunner({
         ...(options.imageBudget === undefined ? {} : { imageBudget: options.imageBudget }),
@@ -127,7 +156,7 @@ async function setupTest() {
         log: () => {},
         clearFetchPauses: () => {},
         loop: {
-          startGuest: options.startGuest ?? scripted.startGuest,
+          startGuest: options.startGuest ?? startCountedGuest,
           profile: {
             harness: 'loop',
             api: 'anthropic-messages',
@@ -285,6 +314,148 @@ test('it fails the step on an overflow as on any other failed request, because t
     ['model.request_ended', { outcome: 'failed', error: 'overflow' }],
     ['task.step_errored', { reason: 'overflow' }],
   ]);
+});
+
+test('it stores the request as failed with the guest error when the guest reports an abort that nixie never sent', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'aborted', detail: 'the request was aborted' },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds(['model.request_ended', 'task.step_errored']);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_ended', { outcome: 'failed', error: 'guest' }],
+    ['task.step_errored', { reason: 'guest' }],
+  ]);
+});
+
+test('it sends no text of a message whose key a forget removed after the runner read the inbox', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Noted.') },
+  ]);
+
+  ctx.insideGuard.run = async () => {
+    await removeThreadKindKeys(ctx.context.log, {
+      thread: 'conversation',
+      kinds: ['owner_message'],
+      beforeSequence: null,
+    });
+  };
+
+  await ctx.sendMessage(started.runner, 'The spare key sits under the bed 3 stone.');
+
+  expect(JSON.stringify(started.scripted.sent)).not.toContain('under the bed 3 stone');
+});
+
+test("it keeps the model API's reason for a refused input out of the step error's payload", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: {
+        type: 'failed',
+        error: 'invalid_request',
+        detail: 'messages.1: the bed 3 seed order is empty',
+      },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const [errored] = await ctx.readKinds(['task.step_errored']);
+
+  expect({ payload: errored?.payload, erasable: errored?.erasable }).toMatchObject({
+    payload: {
+      reason: 'invalid_request',
+      cause: 'The model API refused this input, so nixie will not send it again.',
+    },
+    erasable: {
+      status: 'readable',
+      fields: {
+        message: 'the loop step failed: invalid_request: messages.1: the bed 3 seed order is empty',
+      },
+    },
+  });
+});
+
+test.each(['refusal', 'output_cap'] as const)(
+  'it stores and runs no call of an answer that stopped on %s, and ends the turn',
+  async (stop) => {
+    const ctx = await setupTest();
+
+    const answer = buildMockLoopAnswer('I will not plant that.');
+
+    const started = await ctx.startRunner([
+      {
+        kind: 'answer',
+        answer: {
+          ...answer,
+          stop,
+          message: {
+            ...answer.message,
+            content: [
+              ...answer.message.content,
+              { type: 'call', id: 'call-1', name: 'garden.plant', input: { bed: 3 } },
+            ],
+          },
+        },
+      },
+    ]);
+
+    await ctx.sendMessage(started.runner, 'Plant nightshade in bed 3.');
+
+    const records = await ctx.readKinds(['model.message', 'tool_called', 'model.turn_ended']);
+
+    expect({
+      records: records.map((record) => [record.kind, record.payload]),
+      message: records.at(0)?.erasable,
+      calls: ctx.stopsAtCalls,
+    }).toMatchObject({
+      records: [
+        ['model.message', { stop, calls: 0 }],
+        ['model.turn_ended', { outcome: 'finished' }],
+      ],
+      message: {
+        status: 'readable',
+        fields: { message: { content: [{ type: 'text', text: 'I will not plant that.' }] } },
+      },
+      calls: [],
+    });
+  },
+);
+
+test("it stops the request's guest before the answer's first call runs", async () => {
+  const ctx = await setupTest();
+
+  const answer = buildMockLoopAnswer('Checking the clock.');
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: {
+        ...answer,
+        stop: 'calls',
+        message: {
+          ...answer.message,
+          content: [{ type: 'call', id: 'call-1', name: 'time.now', input: {} }],
+        },
+      },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What time is it?');
+
+  expect(ctx.stopsAtCalls).toStrictEqual([1]);
 });
 
 test("it opens a new transcript with a rebuild notice after a forget's invalidation", async () => {

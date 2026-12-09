@@ -4,9 +4,10 @@ import {
   buildMockRequestEndedRecord,
   buildMockRequestStartedRecord,
 } from '@heynixie/models/test-utils';
+import type { RefusedInput } from './pick-refused-detail';
 import { pickRefusedDetail } from './pick-refused-detail';
 
-test.each<[string, LogRecord[], string, string | null]>([
+test.each<[string, LogRecord[], string, RefusedInput | null]>([
   [
     'a thread with no refusal',
     [buildMockRequestStartedRecord({ sequence: 2 })],
@@ -31,7 +32,7 @@ test.each<[string, LogRecord[], string, string | null]>([
       },
     ],
     'a1'.repeat(32),
-    'messages.1: the tool result is empty',
+    { detail: 'messages.1: the tool result is empty' },
   ],
   [
     'a refusal of the same input whose reason a forget took',
@@ -48,7 +49,7 @@ test.each<[string, LogRecord[], string, string | null]>([
       },
     ],
     'a1'.repeat(32),
-    'The model API refused this input, so nixie will not send it again.',
+    { detail: undefined },
   ],
   [
     'a refusal of another input',
@@ -65,5 +66,5 @@ test.each<[string, LogRecord[], string, string | null]>([
     null,
   ],
 ])('it picks the refusal detail for %s', (_title, records, inputHash, expected) => {
-  expect(pickRefusedDetail(records, inputHash)).toBe(expected);
+  expect(pickRefusedDetail(records, inputHash)).toStrictEqual(expected);
 });

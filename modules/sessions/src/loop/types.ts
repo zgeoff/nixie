@@ -16,11 +16,11 @@ export type AnswerFrame = Extract<LoopGuestFrame, { type: 'answer' }>;
 
 export type FailedFrame = Extract<LoopGuestFrame, { type: 'failed' }>;
 
-// A loop harness step talks to its guest through this. Each frame in `frames` has passed its
-// schema, and `frames` ends when the guest's channel closes.
+// A loop harness step talks to its guest through this. The step parses each frame in `frames`
+// against its schema, because the guest is untrusted, and `frames` ends when the channel closes.
 export interface LoopGuest {
   readonly send: (frame: LoopHostFrame) => Promise<void>;
-  readonly frames: AsyncIterable<LoopGuestFrame>;
+  readonly frames: AsyncIterable<unknown>;
   readonly stop: () => Promise<void>;
 }
 

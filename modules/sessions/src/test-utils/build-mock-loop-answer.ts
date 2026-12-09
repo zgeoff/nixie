@@ -1,6 +1,6 @@
 import type { ModelAnswer } from '@heynixie/wire/loop';
 
-export function buildMockLoopAnswer(text: string): ModelAnswer {
+export function buildMockLoopAnswer(text: string): Extract<ModelAnswer, { type: 'answer' }> {
   return {
     type: 'answer',
     message: {

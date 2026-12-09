@@ -1,4 +1,5 @@
 import type { LoopGuestFrame, LoopHostFrame, ModelCallUsage } from '@heynixie/wire/loop';
+import { loopGuestFrameSchema } from '@heynixie/wire/loop';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { LoopGuest } from './types';
 
@@ -8,12 +9,17 @@ type FailedFrame = Extract<LoopGuestFrame, { type: 'failed' }>;
 
 type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
 
-// How a request ended: the guest's answer or failure, a channel that closed with no answer, or an
-// interrupt, with the usage of the frame that ended the request when one came in time.
+// How a request ended: the guest's answer or failure, a failure of the guest itself, or an
+// interrupt, with the usage of the frame that ended the request when one came in time. A guest
+// failure's detail is the host's own text.
 export type RequestEnd =
   | { readonly kind: 'answer'; readonly frame: AnswerFrame }
   | { readonly kind: 'failed'; readonly frame: FailedFrame }
-  | { readonly kind: 'closed' }
+  | {
+      readonly kind: 'guest_failed';
+      readonly detail: string;
+      readonly usage: ModelCallUsage | null;
+    }
   | { readonly kind: 'aborted'; readonly usage: ModelCallUsage | null };
 
 export interface RequestWatch {
@@ -30,6 +36,7 @@ export interface RequestWatch {
 }
 
 const abortWaitMs = 5000;
+const closedDetail = 'the guest closed its channel with no answer';
 
 // A frame for another request is dropped with a log line. Every wait gives way to a stop, a stalled
 // send included, and a stop throws once the guest has stopped. No abort frame is awaited, so a
@@ -52,14 +59,14 @@ export async function runLoopRequest(
   const sent = await resolveBeforeAbort(sendRequest(guest, frame), cut);
 
   if (sent.kind === 'value' && !sent.value) {
-    return { kind: 'closed' };
+    return { kind: 'guest_failed', detail: closedDetail, usage: null };
   }
 
   const ended =
     sent.kind === 'value' ? await readAfterSend(reader, frame.request, cut, watch) : null;
 
   if (ended !== null) {
-    return ended;
+    return toUnaskedAbort(ended);
   }
 
   const deadline = AbortSignal.any([AbortSignal.timeout(abortWaitMs), watch.stop]);
@@ -72,7 +79,7 @@ export async function runLoopRequest(
 
   await stopOnStop(guest, watch.stop);
 
-  if (late === null || late.kind === 'closed' || late.kind === 'aborted') {
+  if (late === null || late.kind === 'guest_failed' || late.kind === 'aborted') {
     await guest.stop();
 
     return { kind: 'aborted', usage: null };
@@ -89,7 +96,7 @@ async function stopOnStop(guest: LoopGuest, stop: AbortSignal): Promise<void> {
   }
 }
 
-type FrameResult = IteratorResult<LoopGuestFrame, undefined>;
+type FrameResult = IteratorResult<unknown>;
 
 interface FrameReader {
   readonly read: () => Promise<FrameResult>;
@@ -136,6 +143,8 @@ async function readAfterSend(
   return after.kind === 'value' ? readRequestEnd(reader, request, signal, watch) : null;
 }
 
+const badFrameDetail = 'the guest sent a frame that fails its schema';
+
 // Gives null when the signal aborts first.
 async function readRequestEnd(
   reader: FrameReader,
@@ -159,17 +168,39 @@ async function readRequestEnd(
     reader.take();
 
     if (next.done === true) {
-      return { kind: 'closed' };
+      return { kind: 'guest_failed', detail: closedDetail, usage: null };
     }
 
-    if (next.value.request === request) {
-      return next.value.type === 'answer'
-        ? { kind: 'answer', frame: next.value }
-        : { kind: 'failed', frame: next.value };
+    const parsed = loopGuestFrameSchema.safeParse(next.value);
+
+    if (!parsed.success) {
+      return { kind: 'guest_failed', detail: badFrameDetail, usage: null };
     }
 
-    watch.log('loop_frame.dropped', { request: next.value.request, open: request });
+    const guestFrame = parsed.data;
+
+    if (guestFrame.request === request) {
+      return guestFrame.type === 'answer'
+        ? { kind: 'answer', frame: guestFrame }
+        : { kind: 'failed', frame: guestFrame };
+    }
+
+    watch.log('loop_frame.dropped', { request: guestFrame.request, open: request });
   }
+}
+
+// A guest reports an abort only after the host sends one, so an abort that comes before is a
+// failure of the guest, which the rule for unanswered requests counts.
+function toUnaskedAbort(end: RequestEnd): RequestEnd {
+  if (end.kind !== 'failed' || end.frame.error !== 'aborted') {
+    return end;
+  }
+
+  return {
+    kind: 'guest_failed',
+    detail: 'the guest reported an abort that nixie did not ask for',
+    usage: end.frame.usage ?? null,
+  };
 }
 
 // A guest that cannot take the abort is stopped by its caller, so a failed send changes nothing.

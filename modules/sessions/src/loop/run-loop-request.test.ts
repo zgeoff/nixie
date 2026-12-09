@@ -12,6 +12,20 @@ function setupTest() {
     buildSilentFrames: (): LoopGuest['frames'] => ({
       [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }),
     }),
+
+    // a channel that sends these frames, then waits
+    buildFrames: (frames: readonly unknown[]): LoopGuest['frames'] => ({
+      [Symbol.asyncIterator]: () => {
+        const queued = [...frames];
+
+        return {
+          next: () =>
+            queued.length === 0
+              ? new Promise(() => {})
+              : Promise.resolve({ done: false, value: queued.shift() }),
+        };
+      },
+    }),
     buildRequest: (): Extract<LoopHostFrame, { type: 'request' }> => ({
       type: 'request',
       request: 1,
@@ -46,7 +60,7 @@ test('it sends nothing and ends the request as aborted when the interrupt came b
   });
 });
 
-test('it ends the request as closed when the guest refuses the request frame', async () => {
+test('it ends the request as a guest failure when the guest refuses the request frame', async () => {
   const ctx = setupTest();
 
   const guest: LoopGuest = {
@@ -62,7 +76,67 @@ test('it ends the request as closed when the guest refuses the request frame', a
     log: () => {},
   });
 
-  expect(end).toStrictEqual({ kind: 'closed' });
+  expect(end).toStrictEqual({
+    kind: 'guest_failed',
+    detail: 'the guest closed its channel with no answer',
+    usage: null,
+  });
+});
+
+test('it ends the request as a guest failure when a frame for it fails the frame schema', async () => {
+  const ctx = setupTest();
+
+  const guest: LoopGuest = {
+    send: () => Promise.resolve(),
+    frames: ctx.buildFrames([{ request: 1, type: 'unexpected' }]),
+    stop: () => Promise.resolve(),
+  };
+
+  const end = await runLoopRequest(guest, ctx.buildRequest(), {
+    interrupt: new AbortController().signal,
+    stop: new AbortController().signal,
+    afterSend: () => Promise.resolve(),
+    log: () => {},
+  });
+
+  expect(end).toStrictEqual({
+    kind: 'guest_failed',
+    detail: 'the guest sent a frame that fails its schema',
+    usage: null,
+  });
+});
+
+test('it ends the request as a guest failure when the guest reports an abort that nixie never sent', async () => {
+  const ctx = setupTest();
+
+  const usage = {
+    uncachedInputTokens: 300,
+    cacheReadTokens: 0,
+    cacheWrite5mTokens: 0,
+    cacheWrite1hTokens: 0,
+    outputTokens: 0,
+  };
+
+  const guest: LoopGuest = {
+    send: () => Promise.resolve(),
+    frames: ctx.buildFrames([
+      { request: 1, type: 'failed', error: 'aborted', detail: 'the request was aborted', usage },
+    ]),
+    stop: () => Promise.resolve(),
+  };
+
+  const end = await runLoopRequest(guest, ctx.buildRequest(), {
+    interrupt: new AbortController().signal,
+    stop: new AbortController().signal,
+    afterSend: () => Promise.resolve(),
+    log: () => {},
+  });
+
+  expect(end).toStrictEqual({
+    kind: 'guest_failed',
+    detail: 'the guest reported an abort that nixie did not ask for',
+    usage,
+  });
 });
 
 test('it stops the guest on a stop even when the abort frame never leaves', async () => {
