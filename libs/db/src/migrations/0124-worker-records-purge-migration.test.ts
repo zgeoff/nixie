@@ -259,6 +259,12 @@ test("it lists each removed record's key, and removes only the expired keys that
     capture: { keys: { ids: ['key-turn', 'key-result'] } },
   });
 
+  await ctx.writeRecord('erasure.finished', {
+    erasureID: 'expiry-worker',
+    kind: 'expiry',
+    targetID: '4',
+  });
+
   await ctx.writeExpiredKey('key-late', workerExpiry);
   await ctx.writeExpiredKey('key-turn', mixedExpiry);
   await ctx.writeExpiredKey('key-result', mixedExpiry);
@@ -271,7 +277,7 @@ test("it lists each removed record's key, and removes only the expired keys that
   }).toStrictEqual({
     purged: ['key-ended', 'key-late', 'key-turn'],
     expired: [{ key_id: 'key-result' }],
-    kinds: ['tool_called', 'tool_result', 'erasure.started'],
+    kinds: ['tool_called', 'tool_result', 'erasure.started', 'record.purged'],
   });
 });
 
@@ -784,9 +790,15 @@ test("it stops and names a pending erasure started by a worker record's forget t
     capture: { keys: { ids: ['key-message'] }, sessionCause: { recordSequence: message } },
   });
 
+  await ctx.writeRecord('erasure.finished', {
+    erasureID: 'erasure-root',
+    kind: 'record',
+    targetID: String(turn),
+  });
+
   const [migrated] = await Promise.allSettled([ctx.runMigration()]);
 
-  const named = new RegExp(`^erasure record ${String(child)} `, 'u');
+  const named = new RegExp(`^erasure record ${String(child)} has not finished`, 'u');
 
   const kinds = await ctx.readKinds();
 
@@ -800,7 +812,131 @@ test("it stops and names a pending erasure started by a worker record's forget t
     'worker.turn_ended',
     'erasure.started',
     'erasure.started',
+    'erasure.finished',
   ]);
+});
+
+test("it stops and names a finished erasure started by a worker record's forget that targets a kept record", async () => {
+  const ctx = await setupTest();
+  const message = await ctx.writeRecord('owner_message', { text: 'kept' });
+  const turn = await ctx.writeRecord('worker.turn_ended', { workerRunID: 'worker-run-1' });
+
+  await ctx.writeRecord('erasure.started', {
+    erasureID: 'erasure-root',
+    kind: 'record',
+    targetID: String(turn),
+    parentID: null,
+    capture: { keys: { ids: [] }, sessionCause: { recordSequence: turn } },
+  });
+
+  const child = await ctx.writeRecord('erasure.started', {
+    erasureID: 'erasure-child',
+    kind: 'record',
+    targetID: String(message),
+    parentID: 'erasure-root',
+    capture: { keys: { ids: [] }, sessionCause: { recordSequence: message } },
+  });
+
+  await ctx.writeRecord('erasure.finished', {
+    erasureID: 'erasure-child',
+    kind: 'record',
+    targetID: String(message),
+  });
+
+  await ctx.writeRecord('erasure.finished', {
+    erasureID: 'erasure-root',
+    kind: 'record',
+    targetID: String(turn),
+  });
+
+  const [migrated] = await Promise.allSettled([ctx.runMigration()]);
+
+  const named = new RegExp(`^erasure record ${String(child)} reaches a record`, 'u');
+
+  expect(migrated).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringMatching(named) },
+  });
+});
+
+test('it stops on an unfinished erasure of a worker record that still owes a turn input cleanup, and changes nothing', async () => {
+  const ctx = await setupTest();
+  const turn = await ctx.writeRecord('worker.turn_ended', { workerRunID: 'worker-run-1' });
+
+  const started = await ctx.writeRecord('erasure.started', {
+    erasureID: 'erasure-turn',
+    kind: 'record',
+    targetID: String(turn),
+    parentID: null,
+    capture: {
+      keys: { ids: [] },
+      sessionCause: { recordSequence: turn },
+      turnInputs: { threads: [], cleaned: false, floor: turn },
+    },
+  });
+
+  const [migrated] = await Promise.allSettled([ctx.runMigration()]);
+
+  const named = new RegExp(
+    `^erasure record ${String(started)} has not finished.*Start the previous release once`,
+    'u',
+  );
+
+  const kinds = await ctx.readKinds();
+
+  expect(migrated).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringMatching(named) },
+  });
+
+  expect(kinds).toStrictEqual(['worker.turn_ended', 'erasure.started']);
+});
+
+test('it removes a finished erasure of a worker record whose turn input cleanup named no thread', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRecord('owner_message', { text: 'kept' });
+
+  const turn = await ctx.writeRecord('worker.turn_ended', { workerRunID: 'worker-run-1' });
+
+  await ctx.writeRecord('erasure.started', {
+    erasureID: 'erasure-turn',
+    kind: 'record',
+    targetID: String(turn),
+    parentID: null,
+    capture: {
+      keys: { ids: [] },
+      sessionCause: { recordSequence: turn },
+      turnInputs: { threads: [], cleaned: false, floor: turn },
+    },
+  });
+
+  await ctx.writeRecord('erasure.finished', {
+    erasureID: 'erasure-turn',
+    kind: 'record',
+    targetID: String(turn),
+  });
+
+  await ctx.writeRecord('owner_message', { text: 'newest' });
+  await ctx.runMigration();
+
+  const kinds = await ctx.readKinds();
+
+  expect(kinds).toStrictEqual(['owner_message', 'owner_message']);
+});
+
+test('it stops on a begun forget of a worker record that has not finished', async () => {
+  const ctx = await setupTest();
+  const turn = await ctx.writeRecord('worker.turn_ended', { workerRunID: 'worker-run-1' });
+  const forget = await ctx.writeRecord('record.forget_started', { recordSequence: turn });
+  const [migrated] = await Promise.allSettled([ctx.runMigration()]);
+
+  const named = new RegExp(`^record ${String(forget)} begins a forget`, 'u');
+
+  expect(migrated).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringMatching(named) },
+  });
 });
 
 test("it removes an erasure started by a worker record's forget that reaches only removed records", async () => {
@@ -842,6 +978,12 @@ test("it removes an erasure started by a worker record's forget that reaches onl
     targetID: String(ended),
   });
 
+  await ctx.writeRecord('erasure.finished', {
+    erasureID: 'erasure-root',
+    kind: 'record',
+    targetID: String(turn),
+  });
+
   await ctx.writeRecord('owner_message', { text: 'newest' });
   await ctx.runMigration();
 
@@ -859,6 +1001,8 @@ test("it stops and names a worker record's forget that reaches a kept start call
     recordSequence: turn,
     startCallSequences: [call],
   });
+
+  await ctx.writeRecord('record.forgotten', { recordSequence: turn });
 
   const [migrated] = await Promise.allSettled([ctx.runMigration()]);
 

@@ -141,29 +141,59 @@ const forgetSchema = z.object({
   cascadeKeyIDs: z.array(z.string()).default([]),
 });
 
-// A forget of a removed record means nothing once the record is gone. One that also reaches a kept
-// record or key still has work there, so the migration stops.
+const forgetRowSchema = payloadRowSchema.extend({ kind: z.string() });
+
+const unfinishedRemedy =
+  'Start the previous release once so the forget finishes, then upgrade again.';
+
+interface StoredForget {
+  readonly sequence: number;
+  readonly kind: string;
+  readonly forget: z.output<typeof forgetSchema>;
+}
+
+// A forget of a removed record means nothing once the record is gone. One that has not finished,
+// or that also reaches a kept record or key, still has work to do, so the migration stops.
 async function readForgetRecords(
   tx: Transaction<unknown>,
   removed: readonly number[],
   removedKeyIDs: readonly string[],
 ): Promise<number[]> {
-  const forgets: { sequence: number; forget: z.output<typeof forgetSchema> }[] = [];
+  const forgets: StoredForget[] = [];
 
   for (const chunk of toChunks(removed)) {
     const rows = await readQueryRows(
-      sql`select sequence, payload from records
+      sql`select sequence, kind, payload from records
         where kind in ('record.forget_started', 'record.forgotten')
           and json_extract(payload, '$.recordSequence') in (${sql.join(chunk)})`,
       tx,
-      payloadRowSchema,
+      forgetRowSchema,
     );
 
     forgets.push(
       ...rows.map((row) => ({
         sequence: row.sequence,
+        kind: row.kind,
         forget: forgetSchema.parse(JSON.parse(row.payload)),
       })),
+    );
+  }
+
+  const erasureTargets = await readQueryRows(
+    sql`select json_extract(payload, '$.targetID') as target_id from records
+      where kind = 'erasure.started' and json_extract(payload, '$.kind') = 'record'`,
+    tx,
+    z.object({ target_id: z.string() }),
+  );
+
+  const open = pickOpenForget(
+    forgets,
+    new Set(erasureTargets.map((target) => Number(target.target_id))),
+  );
+
+  if (open !== undefined) {
+    throw new Error(
+      `record ${String(open.sequence)} begins a forget of a removed record that has not finished, so the migration stops. ${unfinishedRemedy}`,
     );
   }
 
@@ -183,6 +213,26 @@ async function readForgetRecords(
   }
 
   return forgets.map((entry) => entry.sequence);
+}
+
+// A begun forget finishes with a record.forgotten of its record, or hands its work to an erasure of
+// that record, which the erasures' own check covers.
+function pickOpenForget(
+  forgets: readonly StoredForget[],
+  erasureTargets: ReadonlySet<number>,
+): StoredForget | undefined {
+  const forgotten = new Set(
+    forgets
+      .filter((entry) => entry.kind === 'record.forgotten')
+      .map((entry) => entry.forget.recordSequence),
+  );
+
+  return forgets.find(
+    (entry) =>
+      entry.kind === 'record.forget_started' &&
+      !forgotten.has(entry.forget.recordSequence) &&
+      !erasureTargets.has(entry.forget.recordSequence),
+  );
 }
 
 // Only the fields that name what an erasure reaches. A field that names something no migration can
@@ -222,7 +272,7 @@ const erasureStartSchema = z.object({
 
 // The erasures that name only removed records: a record forget of one, an expiry whose every key
 // is a removed record's, and each erasure either started. Both records of each go. When one of them
-// reaches a kept record or key, its work there would be lost, so the migration stops.
+// has not finished, or reaches a kept record or key, its work would be lost, so the migration stops.
 async function readErasureRecords(
   tx: Transaction<unknown>,
   removed: readonly number[],
@@ -234,6 +284,13 @@ async function readErasureRecords(
     payloadRowSchema,
   );
 
+  const finishes = await readQueryRows(
+    sql`select json_extract(payload, '$.erasureID') as erasure_id from records
+      where kind = 'erasure.finished'`,
+    tx,
+    z.object({ erasure_id: z.string() }),
+  );
+
   const starts = rows.map((row) => ({
     sequence: row.sequence,
     start: erasureStartSchema.parse(JSON.parse(row.payload)),
@@ -241,8 +298,19 @@ async function readErasureRecords(
 
   const sequences = new Set(removed);
   const keys = new Set(removedKeyIDs);
+  const finished = new Set(finishes.map((finish) => finish.erasure_id));
 
   const erasureIDs = collectRemovedErasureIDs(starts, sequences, keys);
+
+  const open = starts.find(
+    (entry) => erasureIDs.has(entry.start.erasureID) && !finished.has(entry.start.erasureID),
+  );
+
+  if (open !== undefined) {
+    throw new Error(
+      `erasure record ${String(open.sequence)} has not finished, so the migration stops. ${unfinishedRemedy}`,
+    );
+  }
 
   const reaching = starts.find(
     (entry) =>
