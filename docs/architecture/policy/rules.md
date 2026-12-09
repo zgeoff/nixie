@@ -22,6 +22,14 @@ least one covered value for each fixed restriction of those kinds. A matching de
 a matching ask beats an allow, regardless of specificity. When nixie chooses among matching rules of
 the same outcome, it picks the first by ID.
 
+A rule names the task definitions it covers in `tasks`, and its condition reads a task run's
+definition ID as `task`. A rule can list exceptions in `except`. Each block holds only fixed
+restrictions, and a call that a block matches skips the rule before nixie evaluates its condition. A
+block on an allow rule matches with the ask and deny semantics, so one covered value of each field
+is enough. A block on an ask or deny rule matches with the allow semantics, so the block must cover
+every value. Either way, a call that a block covers only in part gets the stricter outcome. Nixie
+refuses a block with no field, because that block would skip every call.
+
 A rule can match a call without giving its destinations permission. To give permission through an
 allow rule, cover the destination in the rule's destination field. For email, use the exact address
 to grant permission. A wildcard can match an address without granting permission.
@@ -52,14 +60,19 @@ Compare the authority of both versions before calling a change a narrowing. When
 the same, count a proven restriction on which calls match as reducing authority under an allow rule
 and increasing it under an ask or deny rule. Treat a change to the CEL expression of an existing
 rule as a widening because nixie cannot prove that one expression implies another. Check whether an
-exact tool name grants extra authority.
+exact tool name or an exact email address grants extra authority, because a pattern never gives a
+destination permission. An exception carves calls out of its rule. So removing a block narrows an
+ask or deny rule, adding one narrows an allow rule, and any other change to the blocks widens.
 
 ## Repo conflicts
 
 When nixie loads rule edits from the user's repo, it can apply wider permissions without a second
 approval because it treats those edits as authorized. In otherwise valid rule files, nixie skips an
 allow with an unknown top-level field and drops the field from an ask or deny. Keep that distinction
-so a release cannot grant wider authority by ignoring a restriction it does not understand.
+so a release cannot grant wider authority by ignoring a restriction it does not understand. Nixie
+refuses a rules file that uses a retired name: the field `definitions` or `jobs`, the context `job`,
+or the condition variable `definition`. Each fault gives the rename, such as
+`rename definitions to tasks`.
 
 Nixie gives a change made inside nixie priority over the repo entry with the same ID, even if the
 change removes the rule. Nixie drops its separate change when the loaded repo rules match the
