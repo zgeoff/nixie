@@ -23,7 +23,9 @@ export async function runLoopCall(
 
   await loop.step.run.endpoint.runCall(loop.token, request, buildCallHooks(loop));
 
-  await waitAtLoopPoint(loop, 'loop.result.stored');
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.result.stored');
+  }
 }
 
 // The turn's step keys reach the action queue's lookup, and each result's input record goes in the
@@ -49,7 +51,9 @@ async function writeToolInput(
   callKey: string,
   written: WrittenResult,
 ): Promise<void> {
-  await waitAtLoopPoint(loop, 'loop.result.before');
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.result.before');
+  }
 
   const run = loop.step.run;
   const rendered = toResultMessage(written.settled, Number(callKey.split(':')[1]), mintBlockID);

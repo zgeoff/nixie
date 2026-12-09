@@ -16,7 +16,9 @@ export async function runLoopAnswer(
   request: number,
   frame: AnswerFrame,
 ): Promise<boolean> {
-  await waitAtLoopPoint(loop, 'loop.answer.arrived');
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.answer.arrived');
+  }
 
   const calls = frame.message.content.filter((block) => block.type === 'call');
   const texts = frame.message.content.map((block) => (block.type === 'text' ? block.text : ''));
@@ -35,7 +37,9 @@ export async function runLoopAnswer(
 
   await loop.step.run.onModelCall?.(frame.usage);
 
-  await waitAtLoopPoint(loop, 'loop.message.stored');
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.message.stored');
+  }
 
   const [stored] = written;
 
@@ -45,7 +49,9 @@ export async function runLoopAnswer(
     await runLoopCall(loop, stored.sequence, place, call);
   }
 
-  await waitAtLoopPoint(loop, 'loop.round.settled');
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.round.settled');
+  }
 
   return true;
 }

@@ -42,7 +42,9 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
 
   const request = await writeRequestStart(loop, inputHash, inputBytes);
 
-  await waitAtLoopPoint(loop, 'loop.request.stored');
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.request.stored');
+  }
 
   const guest = await loop.loop.startGuest();
 
@@ -59,7 +61,11 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
     const end = await runLoopRequest(guest, frame, {
       interrupt: input.interrupt,
       stop: loop.step.signal,
-      afterSend: () => waitAtLoopPoint(loop, 'loop.request.sent'),
+      afterSend: async () => {
+        if (NIXIE_TEST_BUILD) {
+          await waitAtLoopPoint(loop, 'loop.request.sent');
+        }
+      },
       log: (event, fields) => loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn'),
     });
 

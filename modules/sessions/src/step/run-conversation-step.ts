@@ -237,6 +237,11 @@ async function runSessionStep(step: SessionStep): Promise<StepResult> {
     isToldWaitNotice(record, step.toldWaitNotices),
   );
 
+  // the loop step reads from its own records whether a turn is open or the task has yet to start
+  if (step.run.loop !== undefined) {
+    return runLoopStep(step, step.run.loop, { hasNewWork: !isAllTold || hasApprovedCall });
+  }
+
   if (
     isAllTold &&
     !hasApprovedCall &&
@@ -251,9 +256,7 @@ async function runSessionStep(step: SessionStep): Promise<StepResult> {
     };
   }
 
-  return step.run.loop === undefined
-    ? runInboxStep(step, { canCompact, before: [] })
-    : runLoopStep(step, step.run.loop);
+  return runInboxStep(step, { canCompact, before: [] });
 }
 
 // A started task's brief is its first piece of work, and it arrives in no inbox record. A forget can

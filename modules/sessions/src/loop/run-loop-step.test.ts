@@ -97,6 +97,7 @@ async function setupTest() {
 
       await runNextStep(tasks.context, runner.runStep);
     },
+    runNextStep: (runner: Runner) => runNextStep(tasks.context, runner.runStep),
     writeTaskEndInvalidation: () =>
       writeRecords(tasks.context.log, [
         {
@@ -265,5 +266,55 @@ test("it opens a new transcript with no notice after the removal of an ended tas
   expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
     ['model.transcript_opened', { reason: 'first' }],
     ['model.transcript_opened', { reason: 'forget' }],
+  ]);
+});
+
+test('it keeps one transcript across 2 turns that no invalidation parts', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds(['model.transcript_opened', 'model.turn_ended']);
+
+  expect(records.map((record) => record.kind)).toStrictEqual([
+    'model.transcript_opened',
+    'model.turn_ended',
+    'model.turn_ended',
+  ]);
+});
+
+test('it stores the inbox once when a step that the guest failed runs again', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'close' },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds([
+    'model.input_added',
+    'model.request_started',
+    'model.request_ended',
+    'model.turn_ended',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.input_added', { source: 'inbox' }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.request_ended', { outcome: 'failed', error: 'guest' }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished', turns: 2 }],
   ]);
 });

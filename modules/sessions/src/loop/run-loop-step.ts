@@ -6,6 +6,8 @@ import { buildLoopResult } from './build-loop-result';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectSinceCommit } from './collect-since-commit';
 import { collectTurnRecords } from './collect-turn-records';
+import type { StepWork } from './has-step-work';
+import { hasStepWork } from './has-step-work';
 import { pickRestartFailure } from './pick-restart-failure';
 import { pickStepState } from './pick-step-state';
 import type { TurnFacts } from './pick-turn-end';
@@ -20,7 +22,22 @@ import { writeTurnInput } from './write-turn-input';
 // One step of a turn on the transcript records: it recovers what an earlier step left, then sends
 // at most one request and runs its tool round. Each record commits in a transaction of its own
 // behind the lease, so a step that a kill cuts leaves records the next step goes on from.
-export async function runLoopStep(step: SessionStep, loop: LoopHarness): Promise<StepResult> {
+export async function runLoopStep(
+  step: SessionStep,
+  loop: LoopHarness,
+  work: StepWork,
+): Promise<StepResult> {
+  const records = await readLoopRecords(step.run.context.log, step.input.taskID);
+
+  if (!hasStepWork(records, { ...work, isTask: step.run.frame.kind === 'task' })) {
+    return {
+      next: 'wait',
+      records: [],
+      acknowledged: step.input.inbox.map((record) => record.sequence),
+      sessionBoundary: step.input.sessionBoundary,
+    };
+  }
+
   const token = step.run.endpoint.startStep(
     buildStepRunID(step.input),
     undefined,
@@ -28,7 +45,7 @@ export async function runLoopStep(step: SessionStep, loop: LoopHarness): Promise
   );
 
   try {
-    return await runTokenStep({ step, loop, token: token.token, records: [] });
+    return await runTokenStep({ step, loop, token: token.token, records });
   } finally {
     await token.stop();
   }
@@ -37,8 +54,6 @@ export async function runLoopStep(step: SessionStep, loop: LoopHarness): Promise
 async function runTokenStep(loop: LoopStep): Promise<StepResult> {
   const log = loop.step.run.context.log;
   const taskID = loop.step.input.taskID;
-
-  loop.records = await readLoopRecords(log, taskID);
 
   await runRestartRule(loop);
 
