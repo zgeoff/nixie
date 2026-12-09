@@ -120,7 +120,10 @@ interface InputAdded {
     | { source: 'tool'; callKey: string; result: number } // the tool_result record
     | { source: 'notice' } // such as an interruption's sentence
     | { source: 'images'; from: number }; // the first record whose images still go to the model
-  erasable: { messages: InputMessage[] };
+  erasable: {
+    messages: InputMessage[]; // empty on an `images` record
+    markers?: string[]; // on an `images` record, one marker for each image it leaves out, oldest first
+  };
   // attachments: as on the opening record
 }
 
@@ -232,9 +235,14 @@ Images:
   `model.input_added` record with the source `images`. Its `from` is the sequence of the oldest
   record at which the images from that record on come to half of each limit or less. The record that
   holds the newest image always stays whole.
-- `buildInput` reads the newest `images` record after the opening, and gives the text
-  `[image left out: older than the newest images]` in place of each image in a record before its
-  `from`. It makes no other choice about an image, so equal records still give equal bytes.
+- The step renders one marker for each image the record leaves out, as a rebuilt session shows an
+  earlier image today: `<dropped-image id="…" n="1"/>`, with a block ID from `mintBlockID`. The
+  record stores the markers, so the host renders each one once.
+- `buildInput` reads the newest `images` record after the opening, and gives that record's marker in
+  place of each image in a record before its `from`. It makes no other choice about an image and
+  mints no ID, so equal records still give equal bytes.
+- A later `images` record keeps the markers of the one before it and adds its own, so a marker the
+  model has read never changes.
 - Old images therefore go in one batch, and the prompt cache misses once for each batch. No request
   drops one image at a time.
 - When the images of the newest record alone pass a limit, the request ends as one that failed with
