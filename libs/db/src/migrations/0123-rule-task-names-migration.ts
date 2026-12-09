@@ -290,7 +290,11 @@ function moveHashField(key: string, item: unknown, hashes: HashMap): unknown {
   }
 
   if (hashListKeys.has(key) && Array.isArray(item)) {
-    return item.map((entry) => (typeof entry === 'string' ? (hashes.get(entry) ?? entry) : entry));
+    const entries: unknown[] = item;
+
+    return entries.map((entry) =>
+      typeof entry === 'string' ? (hashes.get(entry) ?? entry) : entry,
+    );
   }
 
   return moveHashFields(item, hashes);
