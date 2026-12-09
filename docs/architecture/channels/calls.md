@@ -6,6 +6,10 @@ the assistant in a task with its own thread. The assistant keeps its conversatio
 policy, and the speech layer can speak the answer after the turn ends. A live call outlives its
 speech connection, so the carrying device can reconnect.
 
+Before you change how nixie handles calls, trace the affected path through the diagram and the code.
+Check the rules in the sections for the behavior you are changing. For starts, read Rings. For
+charges, read Hang-up.
+
 ```mermaid
 flowchart LR
     Browser <-->|WebRTC audio| Speech[GPT-Live]
@@ -105,11 +109,12 @@ adapter estimates the heard prefix from transcript timing. Record that estimate 
 
 ## Hang-up
 
-Count started minutes from the first connection. Charge a minute against the daily and monthly
-[call budgets](../policy/spending.md) together, and count it once in the call. The sweep meters live
-calls with a speech session while a price is set. A hang-up can charge unpaid minutes in the end
-transaction while a price is set. When a budget cannot cover the next minute, nixie ends the call
-and tries to say the budget line if it still holds a speech session.
+Count started minutes from the first connection. When you charge a minute, debit the daily and
+monthly [call budgets](../policy/spending.md) in one transaction. Nixie counts the minute once from
+the daily budget's charge, so the sweep and hang-up charge only unpaid minutes. The sweep meters
+live calls with a speech session while a price is set. A hang-up can charge unpaid minutes in the
+end transaction while a price is set. When a budget cannot cover the next minute, nixie ends the
+call and tries to say the budget line if it still holds a speech session.
 
 When the assistant hangs up, try to send the turn's answer first and bound the wait for playback.
 Preserve the committed end reason on repeated hang-ups. When the closing turn returns with reply
