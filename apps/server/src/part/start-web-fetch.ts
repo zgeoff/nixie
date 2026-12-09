@@ -1,7 +1,6 @@
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import { systemClock } from '@heynixie/clock';
-import type { SecretGuard } from '@heynixie/connectors/computer';
 import type {
   FetchBackoff,
   FetchSandbox,
@@ -53,9 +52,6 @@ export interface WebFetchOptions {
   readonly makeBlockedPlaceFinder?: (
     callSequence: number,
   ) => (url: string) => Promise<string | null>;
-
-  // keeps a vault secret out of a stored page that a later call reads
-  readonly readGuard?: () => SecretGuard;
 
   // whether the devices feature is on, which alone gets a fetch sandbox for the pages of devices
   readonly isDeviceFetchOn?: boolean;
@@ -184,7 +180,6 @@ export function startWebFetch(options: WebFetchOptions): WebFetch {
       ...(options.makeBlockedPlaceFinder === undefined
         ? {}
         : { makeBlockedPlaceFinder: options.makeBlockedPlaceFinder }),
-      ...(options.readGuard === undefined ? {} : { readGuard: options.readGuard }),
     }),
     readSkillPage: skillSandbox.readPage,
     readHTML: fetchSandbox.readHTML,

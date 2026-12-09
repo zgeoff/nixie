@@ -57,11 +57,13 @@ export async function startComputerPart(inputs: ComputerPartInputs): Promise<Com
     ...(publicEgress?.egressDeny ?? []),
   ];
 
-  const findSecret = makeSecretFinder(() =>
-    options.secrets.ownValues.read({
-      entries: webFetch.secretOwnValues,
-      minChars: webFetch.secretOwnValueMinChars,
-    }),
+  const findSecret = makeSecretFinder(
+    () =>
+      options.secrets.ownValues.read({
+        entries: webFetch.secretOwnValues,
+        minChars: webFetch.secretOwnValueMinChars,
+      }),
+    webFetch.secretOwnValueMinChars,
   );
 
   const isTest = isTestSandbox(inputs.adapter);

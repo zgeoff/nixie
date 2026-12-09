@@ -62,3 +62,35 @@ test('it cuts the value in URL-safe base64 text', () => {
 test('it holds no form of an empty value', () => {
   expect(buildValueForms('')).toStrictEqual([]);
 });
+
+test.each([
+  ['HTML-escaped', 'a <b> &amp; "q" \'s\' c', 'a &lt;b&gt; &amp;amp; &quot;q&quot; &#39;s&#39; c'],
+  ['JSON-escaped', String.raw`say "hi"\now`, String.raw`say \"hi\"\\now`],
+])('it cuts the value %s', (_name, value, escaped) => {
+  expect(scrubText(`a ${escaped} b`, buildValueForms(value))).toBe('a [secret removed] b');
+});
+
+test.each([
+  ['in the clear', 'code 581 is wrong'],
+  ['fully percent-encoded', 'cvc=%35%38%31&x=1'],
+  ['with one digit encoded', 'cvc=5%381&x=1'],
+  ['in encoded quotes', 'q=%22581%22'],
+  ['after an encoded space', 'note=code%20581'],
+])('it cuts a card code %s', (_name, text) => {
+  expect(scrubText(text, buildValueForms('581', 'card_code'))).toContain('[secret removed]');
+});
+
+test.each([
+  ['a digit before', 'price 5815'],
+  ['a digit after', 'id 1581'],
+  ['an encoded digit after', 'id=581%31'],
+  ['an encoded digit before', 'id=%31581'],
+])('it leaves a card code alone with %s', (_name, text) => {
+  expect(scrubText(text, buildValueForms('581', 'card_code'))).toBe(text);
+});
+
+test('it holds no base64 form of a card code', () => {
+  const text = Buffer.from('x581y').toString('base64');
+
+  expect(scrubText(text, buildValueForms('581', 'card_code'))).toBe(text);
+});

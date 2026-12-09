@@ -3,6 +3,7 @@ import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
 import type { DirectResult } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildPasswordHeldValue } from '../guard/build-password-held-value';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { createPassword } from './create-password';
@@ -95,12 +96,12 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
     return refuseAccount('ENTRY_CHANGED', `${account} changed, so nothing was filled. Ask again`);
   }
 
-  const held = [filled.result.secret];
+  const held = [buildPasswordHeldValue(account, filled.result.secret)];
   const sorted = sortCallResult(filled.result.called);
   const isUnsent = isFillUnsent(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    const refused = redactHeldSecrets(sorted.result, held);
+    const refused = await redactHeldSecrets(run.options.service.guard, sorted.result, held);
 
     return isUnsent ? removeUnsent(run, account, refused) : keepPending(refused, account);
   }
@@ -119,7 +120,8 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
     heldSecrets: held,
   });
 
-  const result = redactHeldSecrets(
+  const result = await redactHeldSecrets(
+    run.options.service.guard,
     pickFillResult(sorted.reply, {
       tool: 'account.sign_up',
       tab: input.tab,

@@ -1,12 +1,16 @@
 import { makeActionScans, refuseTabGone, sortCallResult } from '@heynixie/connectors/computer';
 import type { ActionAttempt, ProviderResponse } from '@heynixie/connectors/connector';
-import { buildFillScans, cardSecretSchema } from '@heynixie/vault';
+import {
+  buildCardHeldValues,
+  buildFillScans,
+  cardSecretSchema,
+  redactHeldResponse,
+} from '@heynixie/vault';
 import { buildSubmitting } from './build-submitting';
 import { payArguments } from './pay-arguments';
 import type { PickedFrames } from './probe-picked-frames';
 import { probePickedFrames } from './probe-picked-frames';
 import { readPayAction } from './read-pay-action';
-import { redactResponse } from './redact-response';
 import { refuseEntryChanged } from './refuse-entry-changed';
 import { refusePay } from './refuse-pay';
 import { refuseTapRequired } from './refuse-tap-required';
@@ -108,7 +112,7 @@ export async function runPay(
     return refuseTapRequired();
   }
 
-  const held = [filled.result.secret.number, filled.result.secret.code];
+  const held = buildCardHeldValues(expectation.account, filled.result.secret);
   const called = filled.result.called;
 
   // the broker cancelled the fill when the guest asked for its pass, before the guest typed anything
@@ -129,13 +133,13 @@ export async function runPay(
 
     const settled = await settleUnconfirmed(options, facts, reason);
 
-    return redactResponse(settled, held);
+    return redactHeldResponse(options.service.guard, settled, held);
   }
 
   const sorted = sortCallResult(called);
 
   if (sorted.kind === 'refused') {
-    return redactResponse(toProviderRefusal(sorted.result), held);
+    return redactHeldResponse(options.service.guard, toProviderRefusal(sorted.result), held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -152,5 +156,5 @@ export async function runPay(
 
   const settled = await settleReply(options, sorted.reply, facts);
 
-  return redactResponse(settled, held);
+  return redactHeldResponse(options.service.guard, settled, held);
 }

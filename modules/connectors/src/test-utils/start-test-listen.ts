@@ -1,5 +1,6 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import { budgetProjections, buildBuiltInBudgets } from '@heynixie/budgets';
+import type { GuardedValue } from '@heynixie/egress/credential';
 import type { JSONObject, Log } from '@heynixie/log/records';
 import type { DecisionPoint } from '@heynixie/policy/rules';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
@@ -96,7 +97,9 @@ export async function startTestListen(options: TestListenOptions) {
     queue: buildStubActionQueue().queue,
     queuedWaitMs: 1000,
     budgets,
-    ...(options.readOwnValues === undefined ? {} : { readOwnValues: options.readOwnValues }),
+    ...(options.readOwnValues === undefined
+      ? {}
+      : { guarded: buildOwnValueGuard(options.readOwnValues) }),
   };
 
   return {
@@ -119,5 +122,19 @@ export async function startTestListen(options: TestListenOptions) {
     },
     call: (input: JSONObject) =>
       runToolCall({ tool: 'audio.listen', input, toolUseID: null }, run, toolOptions),
+  };
+}
+
+function buildOwnValueGuard(readOwnValues: () => readonly string[]) {
+  return {
+    readValues: () =>
+      Promise.resolve(
+        readOwnValues().map((value): GuardedValue => ({
+          value,
+          kind: 'text',
+          marker: '[secret removed]',
+        })),
+      ),
+    minChars: 1,
   };
 }

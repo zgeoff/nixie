@@ -26,7 +26,7 @@ export interface VaultPart {
 }
 
 interface VaultPartInputs {
-  readonly config: Pick<DeploymentConfig, 'vault' | 'owner' | 'mail'>;
+  readonly config: Pick<DeploymentConfig, 'vault' | 'owner' | 'mail' | 'web_fetch'>;
   readonly credentials: ModelCredentials;
   readonly vaultSlot: VaultSlot;
   readonly bindingKey: CryptoKey;
@@ -51,7 +51,10 @@ export async function startVaultPart(
       log: context.log,
       clock: context.clock,
       definitions: context.definitions,
-      settings: toVaultSettings(inputs.config.vault),
+      settings: toVaultSettings(
+        inputs.config.vault,
+        inputs.config.web_fetch.secretOwnValueMinChars,
+      ),
       bindingKey: inputs.bindingKey,
       createShortID,
     },

@@ -333,7 +333,7 @@ test('it signs in on a locked entry with a fresh tap, and the password, the PRF 
       fields: ['email', 'password'],
       part: 1,
       parts: 1,
-      text: 'Your account\n\nSigned in. Your password is ••••••••.',
+      text: `Your account\n\nSigned in. Your password is [vault password removed: ${ctx.account}].`,
     },
     taken: [ctx.username],
     holders: [],

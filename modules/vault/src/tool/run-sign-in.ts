@@ -1,6 +1,7 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
 import type { DirectResult } from '@heynixie/tools/definition';
 import { z } from 'zod';
+import { buildPasswordHeldValue } from '../guard/build-password-held-value';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { buildLockedMessage } from './build-locked-message';
@@ -79,11 +80,11 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  const held = [filled.result.secret];
+  const held = [buildPasswordHeldValue(input.account, filled.result.secret)];
   const sorted = sortCallResult(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    return redactHeldSecrets(sorted.result, held);
+    return redactHeldSecrets(run.options.service.guard, sorted.result, held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -106,6 +107,7 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
   }
 
   return redactHeldSecrets(
+    run.options.service.guard,
     pickFillResult(sorted.reply, {
       tool: 'account.sign_in',
       tab: input.tab,

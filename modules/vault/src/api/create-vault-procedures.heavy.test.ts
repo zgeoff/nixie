@@ -211,6 +211,14 @@ async function setupTest() {
       },
     },
 
+    addShortEntry: async () => {
+      const fields = { ...addFields, secret: { password: 'e' } };
+
+      return client.vault.add({
+        ...fields,
+        passkey: await sign({ kind: 'vault_write', request: { op: 'add', fields } }),
+      });
+    },
     addEntry: async () =>
       client.vault.add({
         ...addFields,
@@ -399,9 +407,26 @@ test('it lists an added entry with its label and no password', async () => {
         origins: ['https://forum.example.org'],
         username: 'sam@example.net',
         state: 'ready',
+        isGuarded: true,
       },
     ],
     backup: null,
+  });
+});
+
+test('it saves a 1-character password, says nixie cannot redact it, and lists the warning', async () => {
+  const ctx = await setupTest();
+  const added = await ctx.addShortEntry();
+  const listed = await ctx.client.vault.list({});
+
+  const warning = "its password is shorter than 8 characters, so nixie can't redact it";
+
+  expect({
+    added,
+    listed: listed.entries.map((entry) => ({ isGuarded: entry.isGuarded, text: entry.warning })),
+  }).toStrictEqual({
+    added: { account: added.account, isGuarded: false, warning },
+    listed: [{ isGuarded: false, text: warning }],
   });
 });
 

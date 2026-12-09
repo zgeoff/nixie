@@ -159,7 +159,10 @@ test('it keeps the discarded new password out of the dump of a rotate that faile
 
   const html = await files.get('frame-0.html')?.text();
 
-  expect([html, html?.includes(sent)]).toStrictEqual(['•••••••• ••••••••', false]);
+  expect([html, html?.includes(sent)]).toStrictEqual([
+    `[vault password removed: ${entry.account}] [vault password removed: ${entry.account}]`,
+    false,
+  ]);
 });
 
 test('it keeps the old password out of the result, the record and the dump when the vault password changed during the rotate', async () => {
@@ -218,7 +221,7 @@ test('it keeps the old password out of the result, the record and the dump when 
     JSON.stringify(response).includes(ctx.old),
     JSON.stringify(failed.record).includes(ctx.old),
     html,
-  ]).toStrictEqual([false, false, '••••••••']);
+  ]).toStrictEqual([false, false, `[vault password removed: ${entry.account}]`]);
 });
 
 test('it keeps the old password out of a refusal whose report echoes it after the vault password changed', async () => {

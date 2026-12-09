@@ -155,7 +155,7 @@ test('it signs in to the page, and the password reaches no model request, record
       fields: ['email', 'password'],
       part: 1,
       parts: 1,
-      text: 'Your account\n\nSigned in. Your password is ••••••••.',
+      text: `Your account\n\nSigned in. Your password is [vault password removed: ${account}].`,
     },
     taken: [ctx.username],
     holders: [],

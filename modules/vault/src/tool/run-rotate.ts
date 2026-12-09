@@ -1,6 +1,7 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
 import type { DirectResult } from '@heynixie/tools/definition';
 import { z } from 'zod';
+import { buildPasswordHeldValue } from '../guard/build-password-held-value';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { buildLockedMessage } from './build-locked-message';
@@ -86,11 +87,15 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  const held = [filled.result.secret, next];
+  const held = [
+    buildPasswordHeldValue(input.account, filled.result.secret),
+    buildPasswordHeldValue(input.account, next),
+  ];
+
   const sorted = sortCallResult(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    return redactHeldSecrets(sorted.result, held);
+    return redactHeldSecrets(run.options.service.guard, sorted.result, held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -107,7 +112,8 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     heldSecrets: held,
   });
 
-  const result = redactHeldSecrets(
+  const result = await redactHeldSecrets(
+    run.options.service.guard,
     pickFillResult(sorted.reply, {
       tool: 'account.rotate',
       tab: input.tab,

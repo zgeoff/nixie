@@ -588,6 +588,7 @@
       "name": "@heynixie/secret-scan",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/egress": "workspace:*",
         "re2js": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -1437,6 +1438,7 @@
         "@heynixie/contract": "workspace:*",
         "@heynixie/credentials": "workspace:*",
         "@heynixie/db": "workspace:*",
+        "@heynixie/egress": "workspace:*",
         "@heynixie/log": "workspace:*",
         "@heynixie/logger": "workspace:*",
         "@heynixie/policy": "workspace:*",

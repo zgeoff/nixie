@@ -1,8 +1,17 @@
+import type { GuardedValue } from '@heynixie/egress/credential';
 import type { DirectResult } from '@heynixie/tools/definition';
-import { redactSecretsInObject } from '../guard/redact-secrets-in-object';
+import { scrubStringsInObject } from '../guard/scrub-strings-in-object';
+import type { VaultGuard } from '../types';
 
-// Dots out each password a fill held out of its result. The vault guard redacts only what the vault
-// holds when the result leaves, and the vault can change while the browser works.
-export function redactHeldSecrets(result: DirectResult, secrets: readonly string[]): DirectResult {
-  return { ...result, result: redactSecretsInObject(result.result, secrets) };
+// Cuts each value that a fill typed out of its result, with the marker that names it. The recorder
+// scrubs what the vault holds when the result settles, and the vault can change while the browser
+// works: a rotate's refused password is in no entry.
+export async function redactHeldSecrets(
+  guard: Pick<VaultGuard, 'readScrubber'>,
+  result: DirectResult,
+  held: readonly GuardedValue[],
+): Promise<DirectResult> {
+  const scrub = await guard.readScrubber(held);
+
+  return { ...result, result: scrubStringsInObject(result.result, scrub) };
 }

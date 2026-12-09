@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { removeOwnValues } from './remove-own-values';
+import { buildGuardedForms } from '@heynixie/egress/credential';
+import { removeGuardedValues } from './remove-guarded-values';
 import type { Settled } from './types';
 
 function setupTest() {
@@ -18,7 +19,7 @@ test('it returns the settled result as it is when nixie holds no value', () => {
   const ctx = setupTest();
   const settled = ctx.base;
 
-  expect(removeOwnValues(settled, [])).toBe(settled);
+  expect(removeGuardedValues(settled, [])).toBe(settled);
 });
 
 test('it cuts a value from the content and the typed reply, down to nested lists and keys', () => {
@@ -34,7 +35,10 @@ test('it cuts a value from the content and the typed reply, down to nested lists
     },
   };
 
-  const cut = removeOwnValues(settled, ['fake-own-1']);
+  const cut = removeGuardedValues(
+    settled,
+    buildGuardedForms([{ value: 'fake-own-1', kind: 'text', marker: '[secret removed]' }], 8),
+  );
 
   expect([cut.content, cut.reply]).toStrictEqual([
     {
@@ -57,7 +61,12 @@ test('it cuts a value from the text of a text reply', () => {
     reply: { kind: 'text', text: 'oops fake-own-2', isError: true },
   };
 
-  expect(removeOwnValues(settled, ['fake-own-2']).reply).toStrictEqual({
+  expect(
+    removeGuardedValues(
+      settled,
+      buildGuardedForms([{ value: 'fake-own-2', kind: 'text', marker: '[secret removed]' }], 8),
+    ).reply,
+  ).toStrictEqual({
     kind: 'text',
     text: 'oops [secret removed]',
     isError: true,
@@ -70,7 +79,10 @@ test('it cuts a value from each attachment and keeps an attachment that holds no
   const holder = new Uint8Array(Buffer.from('out: fake-own-3\n'));
   const clean = new Uint8Array(Buffer.from('nothing'));
 
-  const cut = removeOwnValues({ ...ctx.base, attachments: [holder, clean] }, ['fake-own-3']);
+  const cut = removeGuardedValues(
+    { ...ctx.base, attachments: [holder, clean] },
+    buildGuardedForms([{ value: 'fake-own-3', kind: 'text', marker: '[secret removed]' }], 8),
+  );
 
   expect(cut.attachments?.map((bytes) => Buffer.from(bytes).toString())).toStrictEqual([
     'out: [secret removed]\n',
@@ -83,7 +95,34 @@ test('it keeps the same attachment bytes when no value occurs in them', () => {
 
   const clean = new Uint8Array(Buffer.from('nothing'));
 
-  const cut = removeOwnValues({ ...ctx.base, attachments: [clean] }, ['fake-own-3']);
+  const cut = removeGuardedValues(
+    { ...ctx.base, attachments: [clean] },
+    buildGuardedForms([{ value: 'fake-own-3', kind: 'text', marker: '[secret removed]' }], 8),
+  );
 
   expect(cut.attachments?.[0]).toBe(clean);
+});
+
+test('it cuts a vault secret with the marker that names it', () => {
+  const ctx = setupTest();
+
+  const marked = buildGuardedForms(
+    [{ value: 'vault-pass-word-1', kind: 'text', marker: '[vault password removed: A3]' }],
+    8,
+  );
+
+  const cut = removeGuardedValues(
+    { ...ctx.base, content: { text: 'typed vault-pass-word-1 here' } },
+    marked,
+  );
+
+  expect(cut.content).toStrictEqual({ text: 'typed [vault password removed: A3] here' });
+});
+
+test('it leaves a text that holds a value shorter than the minimum as it is', () => {
+  const ctx = setupTest();
+  const marked = buildGuardedForms([{ value: 'e', kind: 'text', marker: '[x]' }], 8);
+  const settled: Settled = { ...ctx.base, content: { text: 'see the page', 'page-e': 'e' } };
+
+  expect(removeGuardedValues(settled, marked).content).toStrictEqual(settled.content);
 });

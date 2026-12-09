@@ -301,18 +301,13 @@ test('it dots out the password a page echoes after the vault password changed du
   expect(JSON.stringify(response)).not.toContain(ctx.password);
 });
 
-test('it shows dots in place of the password in a result that the guard redacts', async () => {
+test('it hands the recorder the password with a marker that names the account', async () => {
   const ctx = await setupTest();
+  const values = await ctx.api.vault.guard.readGuardedValues();
 
-  const redacted = await ctx.api.vault.guard.redactResult({
-    text: `You typed ${ctx.password} just now`,
-    list: [`and ${ctx.password}`],
-  });
-
-  expect(redacted).toStrictEqual({
-    text: 'You typed •••••••• just now',
-    list: ['and ••••••••'],
-  });
+  expect(values).toStrictEqual([
+    { value: ctx.password, kind: 'text', marker: `[vault password removed: ${ctx.account}]` },
+  ]);
 });
 
 test.each([
@@ -649,6 +644,50 @@ test('it refuses the approval of a sign-in card as a conflict when the entry cha
     status: 'refused',
     code: 'CONFLICT',
     reason: 'the proposal changed since its card showed it',
+  });
+});
+
+test('it lists an account whose password is shorter than the minimum with a warning', async () => {
+  const ctx = await setupTest();
+
+  const added = await writeEntryAdd(ctx.api.vault.context, {
+    label: 'garden shed',
+    origins: ['https://shed.example.org'],
+    username: null,
+    password: 'e',
+    group: undefined,
+    isAssistantOwned: false,
+    guard: () => Promise.resolve(true),
+  });
+
+  invariant(added.kind === 'added', 'the entry is added');
+
+  const listed = await ctx.findTool('account.list').run(
+    { callID: 'c', tool: 'account.list', input: {}, toolUseID: null },
+    {
+      run: {
+        runID: 'run-1',
+        thread: 'conversation',
+        logThread: 'conversation',
+        tools: [],
+        model: { model: 'm', profile: 'p' },
+      },
+      callSequence: 1,
+    },
+  );
+
+  expect(added.isGuarded).toBeFalse();
+
+  expect(listed).toMatchObject({
+    status: 'ok',
+    result: {
+      accounts: expect.arrayContaining([
+        expect.objectContaining({
+          account: added.account,
+          warning: "its password is shorter than 8 characters, so nixie can't redact it",
+        }),
+      ]),
+    },
   });
 });
 

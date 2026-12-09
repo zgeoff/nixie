@@ -280,7 +280,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       return keyIDs;
     },
     bind: (request) => readVaultDigest(context.bindingKey, request),
-    readEntries: () => readEntries(context.log),
+    readEntries: () => readEntries(context.log, context.settings.redactMinChars),
     readGroups: () => readGroups(context.log),
     readGroupShortIDs,
     addEntry: (request) => writeEntryAdd(context, request),
@@ -337,6 +337,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     addOrigin: (request) => writeOriginAdd(context, request),
     guard: createVaultGuard(
       makeSecretHolderReader(context.log, () => readHeldSecrets(context, openKeys)),
+      context.settings.redactMinChars,
     ),
     bindForget: (handle) => {
       bound.handle = handle;

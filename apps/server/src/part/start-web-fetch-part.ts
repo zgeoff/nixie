@@ -12,7 +12,7 @@ import { startWebFetch } from './start-web-fetch';
 export interface WebFetchPartInputs {
   readonly options: Pick<
     ServerPartsOptions,
-    'sandbox' | 'images' | 'config' | 'cleanup' | 'harness' | 'log' | 'vaultSlot'
+    'sandbox' | 'images' | 'config' | 'cleanup' | 'harness' | 'log'
   > & { readonly secrets: Pick<Secrets, 'ownValues'> };
   readonly adapter: SandboxAdapter;
   readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
@@ -31,17 +31,18 @@ export async function startWebFetchPart(inputs: WebFetchPartInputs): Promise<Web
     deniedRanges: [...(publicEgress?.hostAddresses ?? []), ...(publicEgress?.egressDeny ?? [])],
     config: options.config.web_fetch,
     log: inputs.log,
-    findSecret: makeSecretFinder(() =>
-      options.secrets.ownValues.read({
-        entries: options.config.web_fetch.secretOwnValues,
-        minChars: options.config.web_fetch.secretOwnValueMinChars,
-      }),
+    findSecret: makeSecretFinder(
+      () =>
+        options.secrets.ownValues.read({
+          entries: options.config.web_fetch.secretOwnValues,
+          minChars: options.config.web_fetch.secretOwnValueMinChars,
+        }),
+      options.config.web_fetch.secretOwnValueMinChars,
     ),
     isOwnerTyped: makeOwnerTypedCheck(inputs.log),
     isDeviceFetchOn: options.config.devices !== undefined,
     logger: options.log,
     makeBlockedPlaceFinder: makeBlockedPlaceFinder(inputs.log),
-    readGuard: () => options.vaultSlot.readGuard(),
     ...(options.harness === undefined ? {} : { clock: options.harness.link.clock }),
   });
 

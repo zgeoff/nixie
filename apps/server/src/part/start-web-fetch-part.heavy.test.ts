@@ -483,7 +483,7 @@ async function setupTest() {
         deniedRanges: [],
         log,
         config: { ...webFetchDefaults, secretTypedURLCovers: options.covers ?? 'redirects' },
-        findSecret: makeSecretFinder(() => [ownValue]),
+        findSecret: makeSecretFinder(() => [ownValue], 8),
         isOwnerTyped: (askedRun, askedURL) => {
           typedChecks.push(askedURL);
 

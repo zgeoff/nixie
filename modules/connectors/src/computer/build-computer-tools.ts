@@ -13,7 +13,6 @@ import { buildHandoverTools } from './handover/build-handover-tools';
 import { refuseComputer, refuseUntilMoved } from './run-computer-call';
 import type { Computer } from './start-computer';
 import type { ComputerAttempt } from './types';
-import { redactComputerResult, withSecretRedaction } from './with-secret-redaction';
 
 export interface ComputerTools {
   readonly tools: readonly ToolDefinition[];
@@ -59,9 +58,7 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
       ...buildScreenTools(options, state),
       ...buildShellTools(options, state),
       ...buildHandoverTools(options),
-    ].map((tool) =>
-      withSecretRedaction(options, withTakeoverGate(options, withMoveGate(options, tool))),
-    ),
+    ].map((tool) => withTakeoverGate(options, withMoveGate(options, tool))),
     connector: {
       reconcile: { kind: 'none' },
       run: (attempt) =>
@@ -71,17 +68,16 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
             const moving = await refuseUntilMoved(options);
             const ran = await (moving ?? runQueued(options, state, attempt));
 
-            const result = { ...ran, result: await redactComputerResult(options, ran.result) };
-            const refused = refusedSchema.safeParse(result.result['refused']);
+            const refused = refusedSchema.safeParse(ran.result['refused']);
 
             return refused.success
               ? toRefusal(refused.data)
               : {
                   kind: 'success',
-                  result: result.result,
-                  ...(result.images === undefined || result.images.length === 0
+                  result: ran.result,
+                  ...(ran.images === undefined || ran.images.length === 0
                     ? {}
-                    : { images: result.images }),
+                    : { images: ran.images }),
                 };
           },
           { kind: 'refused_retryable', reason: takenOverMessage },

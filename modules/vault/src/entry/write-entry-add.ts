@@ -28,8 +28,10 @@ export interface EntryAddRequest {
   readonly guard: WriteGuard;
 }
 
+// An add of a password shorter than the minimum says `isGuarded: false`, because nixie can't redact
+// it.
 export type EntryAddResult =
-  | { readonly kind: 'added'; readonly account: string }
+  | { readonly kind: 'added'; readonly account: string; readonly isGuarded: boolean }
   | { readonly kind: 'unknown_group' }
   | { readonly kind: 'refused' };
 
@@ -112,7 +114,13 @@ export async function writeEntryAdd(
 
         await removeKeyMarks(tx, keyIDs);
 
-        return { kind: 'added', account };
+        return {
+          kind: 'added',
+          account,
+          isGuarded:
+            request.card !== undefined ||
+            request.password.length >= context.settings.redactMinChars,
+        };
       },
     );
 
