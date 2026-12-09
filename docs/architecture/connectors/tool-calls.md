@@ -61,12 +61,12 @@ call checks on the host regardless of how the assistant found the tool.
 
 ## The call's scope and result
 
-The host binds the endpoint to a task or to a worker run. It uses the bearer token to select the
-endpoint's context or a step's context. The host rejects requests with missing or revoked tokens
-before recording a call. When the host stops a step, it revokes the step token and leaves the
-endpoint open. On each list or call request, the endpoint resolves the tool list against the live
-registry and connection scope. A server wildcard can match tools that the server exposes after work
-starts. A tool can become unavailable after the guest lists it.
+The host binds the endpoint to a task. It uses the bearer token to select the endpoint's context or
+a step's context. The host rejects requests with missing or revoked tokens before recording a call.
+When the host stops a step, it revokes the step token and leaves the endpoint open. On each list or
+call request, the endpoint resolves the tool list against the live registry and connection scope. A
+server wildcard can match tools that the server exposes after work starts. A tool can become
+unavailable after the guest lists it.
 
 For calls outside that list, skip validation against the tool's schema so errors cannot reveal the
 schema. For a listed tool, the host can end the call before checking policy if the input is invalid
@@ -90,13 +90,12 @@ untrusted. Mark untrusted fields in a mixed result.
 ## The call record
 
 Join a `tool_result` to its parent `tool_called` by record sequence. The host assigns a call ID and
-keeps the assistant's tool-use ID when the guest supplies one. For each recorded worker call, use
-the call that started the worker as its parent. The host records any decision with the call and
-stores the arguments and destinations as erasable data. Bind approval to the full resolved action
-input because a tool can omit fields from the log. The host records sources alongside the logged
-result and can store a different form from the reply. When a write depends on a result record, use
-the same transaction so a refusal can replace the result without leaving attachments from the
-original result behind.
+keeps the assistant's tool-use ID when the guest supplies one. The host records any decision with
+the call and stores the arguments and destinations as erasable data. Bind approval to the full
+resolved action input because a tool can omit fields from the log. The host records sources
+alongside the logged result and can store a different form from the reply. When a write depends on a
+result record, use the same transaction so a refusal can replace the result without leaving
+attachments from the original result behind.
 
 Earlier recorded calls still waiting for a result count toward the cap for that tool in the same
 task run. For calls that reach policy, check the cap in the call's transaction so concurrent calls

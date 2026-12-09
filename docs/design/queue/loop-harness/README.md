@@ -95,10 +95,9 @@ or in how nixie counts spend.
 ## Decisions
 
 - **nixie runs one harness.** Each difference between 2 harnesses costs a branch in a feature that
-  should not know which model answers. nixie runs 3 harnesses until the swap, and the swap waits for
-  the [removal of workers](https://linear.app/zgeoff/issue/GEO-2980).
-- **nixie removes workers, and this harness serves none.** A started task with no persona and no
-  memory does a worker's job, once a task's start names the skills the task may load.
+  should not know which model answers. nixie runs 3 harnesses until the swap.
+- **nixie has no workers, and this harness serves none.** A started task with no persona and no
+  memory does a worker's job, and its start names the skills the task may load.
   [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 - **The harness is a thin loop, and the event log is its only transcript.** A lease, a forget and a
   restore then each reach one store.
@@ -123,8 +122,6 @@ or in how nixie counts spend.
 - The removal of the session image caps, of `isShown` and `roomLeft` in tool results, and of the
   room a tool description mentions. The 2 older harnesses need them until the swap, and that work is
   in [Linear](https://linear.app/zgeoff/issue/GEO-2985).
-- Workers. A worker stays on an older harness until nixie removes workers, in
-  [Linear](https://linear.app/zgeoff/issue/GEO-2980), and the swap waits for that removal.
 - The `call` role, which stays on an older harness for the reason in [steps](steps.md#out-of-scope).
   The swap waits for its design.
 - Text that streams to the client while a request runs. The client gets each reply when its message
