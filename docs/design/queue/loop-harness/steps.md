@@ -234,11 +234,10 @@ Request limits and spend:
 
 - Every send has a `model.request_started` record, a compaction's and an aborted request's too.
 - The limit is the task run's model call limit, which the sessions module holds as `modelCallLimit`.
-  The conversation has none. The harness reads it without the `turn-limit` capability that gates it
-  on the 2 older harnesses.
+  The conversation has none. The harness reads it without the `turn-limit` capability.
 - A step whose turn already holds that many `model.request_started` records sends no request. It
-  commits with `model.turn_ended` and the outcome `limit`, so every stored call keeps its result,
-  and its result's `run.limit` names the `turns` meter, as today.
+  commits with `model.turn_ended` and the outcome `limit`, and its result's `run.limit` names the
+  `turns` meter, as today.
 - A `model.request_ended` whose guest reported no usage holds an estimate, marked `isEstimated`: the
   input tokens of the transcript's last answered request, or 2 tokens for each 5 of `inputBytes`
   when it has none, and no output tokens. A request whose frame never left holds the estimate too,
@@ -261,9 +260,8 @@ Retries, held by the host:
 
 - The guest retries nothing. A request that the model API fails gives `model.request_ended` with the
   outcome `failed`, and the step throws a step error. The one exception is the error `overflow`,
-  which the step answers with a compaction, as the overflow rules say. The step error's retry time
-  is the only retry clock, and it survives a restart.
-- The step error waits its own delay, whatever retry time the model API names.
+  which the step answers with a compaction, as the overflow rules say. The step error's delay is the
+  only retry clock, whatever retry time the model API names, and it survives a restart.
 - A refused credential, a quota, a billing or account refusal and a missing model are step errors
   that wait for you on the conversation, as
   [replies and the session point](../../../architecture/core/conversation-turns.md#replies-and-the-session-point)
@@ -310,10 +308,8 @@ Compaction and overflow:
 - The step stores the compaction's `model.message`, its `model.session_summarized` and a
   `model.transcript_opened` with the reason `compaction` in one transaction.
 - A request that fails with `overflow` is never sent again. The step compacts once, inside the turn,
-  and sends the request on the new transcript.
-- The input of a compaction after an overflow holds the whole transcript, with each result of its
-  newest assistant message cut to 2,000 characters. The input up to that message fitted the window,
-  so the compaction's input stays near it.
+  and sends the request on the new transcript. That compaction's input holds the whole transcript,
+  with each result of its newest assistant message cut to 2,000 characters.
 - A second overflow in one step, the compaction's own included, throws a step error with the reason
   `overflow_after_compaction`, which waits for you.
 
