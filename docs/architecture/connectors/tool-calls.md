@@ -1,8 +1,8 @@
 # Tool calls
 
-The assistant can discover tools without loading their full descriptions and schemas into the
-initial model request. The host checks which tools the caller can use and what each call can start.
-The assistant gets a result, a refusal, or a reference to work that can outlast the turn. The host
+The assistant can discover tools whose full descriptions and schemas are absent from the initial
+model request. The host checks which tools the caller can use and what each call can start. The
+assistant gets a result, a refusal, or a reference to work that can outlast the turn. The host
 records calls separately from results and attaches later results to the same call.
 
 ```mermaid
@@ -24,12 +24,10 @@ flowchart LR
 ```
 
 The guest is the program that runs the assistant in its sandbox. The registry resolves a tool name
-to its schemas, declaration and implementation. The declaration describes the tool's effects and
-where its result fields come from. With tool search, a deferred tool stays available for discovery
-while its full schema stays out of the initial model request.
+to its schemas, declaration and implementation. A tool's effects and the sources of its result
+fields are in its declaration. The assistant can find a deferred tool through tool search.
 
 When you change tool discovery, execution or call records, trace the call in the diagram and code.
-Follow the rules for the parts you change.
 
 See [sandboxes](./sandboxes.md) for the route from guest to host, the
 [decision point](../policy/decision-point.md) for policy checks, [approvals](../policy/approvals.md)
@@ -38,74 +36,75 @@ for proposals that wait for the user, and [actions](../core/actions.md) for work
 ## Registry
 
 The server assembles the registry from nixie's definitions and live sources. The registry rejects
-duplicate names among nixie's definitions and gives those definitions precedence over sources. At
-startup, the conversation rejects a configured MCP server ID that would claim the first segment of a
-local tool's name, so a server wildcard has a distinct namespace. [MCP](./mcp.md) covers which tools
-a connected server supplies.
+duplicate names among nixie's definitions. If a name appears in both a nixie definition and a live
+source, the registry uses the nixie definition. At startup, the conversation rejects a configured
+MCP server ID that would claim the first segment of a local tool's name, so a server wildcard has a
+distinct namespace. See [MCP](./mcp.md) for which tools a connected server supplies.
 
 Keep the schemas and declaration in agreement so the endpoint can check inputs and handle results
-according to their sources. The registry requires definitions it registers to use object schemas and
-a source map matching declared output fields. For tools without preparation, it checks that
-execution mode agrees with the effects of the tool and its variants. A queued tool can declare
-reading effects and add a queued effect during preparation. For Zod definitions, use the Zod schema
-to reason about validation, since the registry derives the advertised JSON Schema from it and
-validates with Zod.
+according to their sources. Use object schemas and match the source map to the declared output
+fields. The registry checks both at registration. For tools without preparation, match the execution
+mode to the effects of the tool and its variants. The registry checks that they agree. A queued tool
+can declare reading effects and add a queued effect during preparation. For Zod definitions, read
+the Zod schema to see what passes validation. The registry validates with Zod and derives the
+advertised JSON Schema from the Zod schema.
 
 ## Deferred tools
 
-The endpoint marks tools as deferred unless they belong to nixie's preloaded set, so tools from
-connected MCP servers stay deferred. For Agent SDK profiles without request rewriting, the
-conversation lists groups with deferred tools in scope. The endpoint can use group text or an MCP
-server description as a search hint for deferred tools. Claude Code's `ToolSearch` loads selected
-schemas in the guest for later model requests. For profiles outside Claude that use the request
-rewriter, the guest strips Claude's placeholder and deferral field from the model requests it
-forwards. A tool found by search faces the same call checks as a tool whose name the assistant
-already knew.
+The endpoint defers every tool outside nixie's preloaded set, including tools from connected MCP
+servers. For Agent SDK profiles without request rewriting, the conversation lists groups with
+deferred tools in scope. The endpoint can use group text or an MCP server description as a search
+hint for deferred tools. Claude Code's `ToolSearch` loads selected schemas in the guest for later
+model requests. For profiles outside Claude that use the request rewriter, the guest strips Claude's
+placeholder and deferral field from the model requests it forwards. The host applies the same call
+checks whether or not the assistant found the tool through search.
 
 ## The call's scope and result
 
-The host binds the endpoint to a run and uses the bearer token to select the run or step context.
-Requests with missing or revoked tokens stop before the host records a call. Stopping a step revokes
-its token while the run endpoint stays open. The endpoint resolves the run's tool list against the
-live registry and connection scope for both list and call requests. A server wildcard can pick up
-tools exposed after the run starts, and a tool can become unavailable after the guest lists it.
+The host binds the endpoint to a task or worker run. It uses the bearer token to select the
+endpoint's context or a step's context. The host rejects requests with missing or revoked tokens
+before recording a call. When the host stops a step, it revokes the step token and leaves the
+endpoint open. On each list or call request, the endpoint resolves the tool list against the live
+registry and connection scope. A server wildcard can match tools that the server exposes after work
+starts. A tool can become unavailable after the guest lists it.
 
 Skip schema validation for calls outside that list so errors cannot reveal the tool's schema. The
-decision point refuses those calls. For a listed tool, invalid input or a tool refusal can end the
-call before policy.
+decision point refuses those calls. For a listed tool, the host can end the call before checking
+policy if the input is invalid or the tool refuses the call.
 
-The listing can omit the connection argument for one reachable connection or require a choice among
-several. Check resolved input against the connection pins because the guest can pass a connection
-the pins exclude. If the check fails, skip destination reads, clearance and preparation. Preparation
-can return a result before policy, so keep effects that require permission in execution. Preserve
-the version checks around policy, since a pin or declaration can change while the decision is
-pending.
+When listing a tool, the endpoint can omit the connection argument if one connection is reachable or
+require the caller to choose among several. Check resolved input against the connection pins because
+the guest can pass a connection the pins exclude. If the check fails, skip destination reads,
+clearance and preparation. Keep effects that require permission in execution because the tool can
+return a result from preparation before the policy check. Preserve the version checks around the
+policy check because a pin or declaration can change while the decision is pending.
 
-A direct provider tool can retry a transient failure under one time budget for attempts and waits. A
-queued tool can return an action ID after a bounded wait, so the assistant can continue while the
-queue still owns the work. An ask that opens a proposal returns its short ID. A memory write can
-instead get an ask verdict and handle it in its own gate. Nixie checks typed successes against the
-output schema and wraps a typed result as untrusted text when its source map is wholly untrusted.
-Mark untrusted fields in a mixed result.
+When retrying a transient failure in a direct provider tool, use one time limit for attempts and
+waits. The endpoint can return an action ID after waiting up to a limit for queued work. The
+assistant can then continue while the queue still owns the work. When an ask verdict opens a
+proposal, the endpoint returns the proposal's short ID. Nixie can send an ask verdict for a memory
+write to the memory gate. Nixie checks successful typed results against the output schema. If the
+source map marks every field as untrusted, nixie wraps the typed result as untrusted text. Mark
+untrusted fields in a mixed result.
 
 ## The call record
 
 Join a `tool_result` to its parent `tool_called` by record sequence. The host assigns a call ID and
-keeps the assistant's tool-use ID when the guest supplies one. A worker's calls take the call that
-started the worker as their parent. The call keeps the decision when it has one, and stores the
-arguments and destinations as erasable data. A tool can supply a separate form for the log, so bind
-approval to the full resolved action input even when the record drops fields. A result can likewise
-store a different form from the reply, with sources recorded alongside it. Writes that depend on a
-result record can share its transaction, so a refused write can replace the result without leaving
-its attachments behind.
+keeps the assistant's tool-use ID when the guest supplies one. The host uses the call that started a
+worker as the parent of every call the worker makes. The host records any decision with the call and
+stores the arguments and destinations as erasable data. Bind approval to the full resolved action
+input because a tool can omit fields from the log. The host records sources alongside the logged
+result and can store a different form from the reply. When a write depends on a result record, use
+the same transaction so a refusal can replace the result without leaving attachments from the
+original result behind.
 
 Earlier recorded calls still waiting for a result count toward the cap for that tool in the same
 task run. Keep the cap check in the call's transaction so concurrent calls see the earlier ones
 before they execute.
 
-A refusal before execution can commit with its result. When a policy ask opens an action proposal,
-nixie commits it with the call before writing the pending result, so nixie can find the proposal
-after a restart. Keep the check for a matching proposal or approved action in that transaction,
-since an approval can arrive during the call. Nixie appends an approved direct call's execution
-result under the original call. A call can therefore have several results, and for queued work you
-can read the action outcome.
+If the host refuses a call before execution, it can commit the call and the refusal result together.
+When a policy ask opens an action proposal, nixie commits it with the call before writing the
+pending result, so nixie can find the proposal after a restart. Keep the check for a matching
+proposal or approved action in that transaction, since an approval can arrive during the call. Nixie
+appends the execution result to the original call after running an approved direct call. A call can
+have several results. For queued work, read the action outcome.

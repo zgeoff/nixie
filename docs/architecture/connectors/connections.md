@@ -1,17 +1,20 @@
 # Connections and accounts
 
-The user gives nixie access to a Google account through OAuth consent. A connection gives that
-access a short ID the assistant can use. A connection keeps its short ID when renewed, even if the
-email address changes. The user can turn access off and back on, or choose Forget to erase the
-connection and end the grant at Google when revocation succeeds.
+The user gives nixie access to a Google account through OAuth consent. The assistant uses a short ID
+that stays the same on renewal, even if the email address changes. The user can turn access off and
+back on. Nixie reuses the grant if it still works. When the user chooses Forget, nixie blocks access
+and erases the connection locally regardless of Google's revocation outcome.
 
 An OAuth client identifies the deployment to Google. A grant is Google's permission for that client
 to act on an account. A scope is one permission within a grant.
 
-[Credentials](./credentials.md) explains how nixie keeps tokens out of the assistant's hands.
-[Google](./google.md) explains how tools and the Gmail poll use a connection.
-[Forgetting](../core/forgetting.md) explains how the erasure runner finishes a Forget and what
-happens to backups.
+Before editing Google connection code, trace the affected flow and check your change against the
+rules below.
+
+See [Credentials](./credentials.md) for how nixie keeps tokens out of the assistant's hands. See
+[Google](./google.md) for how tools and the Gmail poll use a connection. See
+[Forgetting](../core/forgetting.md) for how the erasure runner finishes a Forget and what happens to
+backups.
 
 ## OAuth client
 
@@ -20,10 +23,10 @@ Allow at most one registered client per connector. Call the Google connections A
 device session while the connections service is running with Google enabled.
 
 Bind the redirect URI to the plain HTTPS origin that matches the registration request's Origin
-header, so a later page origin cannot move the return. The test build also accepts HTTP at
-`127.0.0.1`. Keep the client secret while an unexpired consent request or a connection whose binding
-has yet to reach `removed` names it. Local client removal erases the secret and leaves Google's
-registration in place.
+header, so the browser returns to that origin even if the page origin changes later. The test build
+accepts HTTP at `127.0.0.1`. Keep the client secret if an unexpired consent request uses the client
+or if a connection for the client has a binding that has yet to reach `removed`. When the user
+removes a client locally, nixie erases the secret and leaves Google's registration in place.
 
 ## Consent
 
@@ -36,65 +39,66 @@ flowchart LR
     Token -->|Account and tokens| Settle[Connection settlement]
 ```
 
-A consent needs a registered client. The browser returns a random value called state, whose hash
-names the request. Claim it before exchange so a valid return works once, even when the user denies
-consent. A return from another device session or after expiry cannot claim it. The server keeps the
-PKCE verifier sealed so it can prove to Google that it started the request. Before replacing state
-on retry, look for an unused, unexpired request with its key. The deadline stays fixed for that
-request. A retry can start a fresh request if the saved one is unusable.
+Use a registered client to start consent. Look up the request by hashing the random state the
+browser returns. Claim the request before exchanging the code so a valid return works once, even
+when the user denies consent. Accept the return only from the device session that started the
+request and before the request expires. The server keeps the PKCE verifier sealed so it can prove to
+Google that it started the request. On retry, reuse an unused, unexpired request that still has its
+key. Keep that request's deadline. Start a fresh request if the saved one is unusable.
 
 Take account claims from the ID token received directly from Google's token endpoint. The credential
 store trusts the checked connection to establish where the token came from, then checks its issuer,
 audience and expiry. Keep browser input out of this trust boundary because the store relies on the
-direct response in place of signature verification. A connection needs an account and a refresh
-token, so an exchange alone cannot publish a connection. The consent sweep discards credentials
-abandoned before settlement.
+direct response in place of signature verification. Publish a connection only once you have both an
+account and a refresh token. The consent sweep discards credentials abandoned before settlement.
 
 ## Account identity
 
-Match by Google's subject, the account ID in the ID token. Serialize account matching with the write
-so concurrent consents can reuse a matching connection. A renewal that names a connection refuses a
-different subject or a target that Forget has taken. A consent without a target can wait for an
-in-progress Forget of the same account and decide again. If the wait expires, nixie discards the
+Match by Google's subject, the account ID in the ID token. Hold the lock from account matching
+through the write so concurrent consents cannot create duplicate connections. When renewing a
+specific connection, refuse the renewal if the subject differs or Forget has started for that
+connection. If consent targets no specific connection and Forget is in progress for the same
+account, nixie can wait and check for a match again. If the wait expires, nixie discards the
 consent.
 
-Renew into the existing connection and advance its removal counter, the version that guards
-credential writes. An older refresh or scope check then cannot overwrite the renewed grant. Preserve
-earlier address references on renewal so a saved snapshot can still resolve the address it captured.
+Renew into the existing connection. Advance the version that guards credential writes (the removal
+counter) so an older refresh or scope check cannot overwrite the renewed grant. Preserve earlier
+address references on renewal so a saved snapshot can still resolve the address it captured.
 
 ## Status and scopes
 
 Keep scope coverage separate from grant health. The user can grant a subset of the requested scopes
-and still connect. A probe can pass with a narrower grant, so during consent a passing probe cannot
-add an omitted scope when the token response names scopes. Later checks can clear an API-disabled
-result. A failed later check leaves saved scope coverage in place.
+and still connect. If Google lists scopes in its token response, keep omitted scopes out of the
+grant during consent because a probe can pass with a narrower grant. Later checks can clear an
+API-disabled result. Keep saved scope coverage if a later check fails.
 
-Derive expiry from the grant's deadline, so the status watch can record a transition after readers
-have already seen it. A failing connection can still take calls and recover. For a connection still
-in use, grant expiry takes precedence over `failing` and produces `needs_consent`. The watch uses
-earlier recorded break times when dating a break. When resolving a live connection, stop the call if
-the connection needs consent or is disconnected.
+Derive expiry from the grant's deadline even before the status watch records the transition. Allow
+calls to a `failing` connection because it can recover. If the grant expires while the connection is
+still in use, report `needs_consent` even if the connection was `failing`. Use previously recorded
+break times when dating a break. When resolving a live connection, stop the call if the connection
+needs consent or is disconnected.
 
-The off switch takes precedence over grant health. Turning a connection off keeps its grant and
-account, so turning it back on can reuse the grant as long as it still works. Bind the passkey
-assertion to the direction and connection. At fetch time, read the switch again and refuse the call
-if the connection is off.
+Give the off switch precedence over grant health. When the user turns a connection off, keep the
+grant and account so nixie can reuse the grant if it still works when the user turns the connection
+back on. Bind the passkey assertion to the direction and connection. Check the switch before sending
+each fetch request, even if the caller has resolved the connection. Refuse the request if the
+connection is off.
 
 ## Forget and revocation
 
-Forget makes the connection unavailable as soon as the start transaction commits. Advance the
+Block access to the connection as soon as the transaction that starts Forget commits. Advance the
 removal counter in that transaction so a refresh that began earlier cannot restore access. Keep the
-sealed token available to revocation while ordinary credential reads refuse it. Record the
-revocation outcome before destroying the keys. The settings list keeps the short ID for progress
-while hiding the account and label as soon as Forget starts.
+sealed token available to the revocation runner. Refuse ordinary reads of that token. Record the
+revocation outcome before destroying the keys. As soon as Forget starts, hide the account and label
+in settings and keep the short ID visible for progress updates.
 
-Google can end the account's whole grant when a token is revoked. Skip revocation when the discard
-decision finds an enabled connection for the consent's account. Local erasure proceeds even if
-Google refuses revocation or nixie cannot tell what happened.
+When discarding consent, skip revocation if the account has an enabled connection because Google can
+end the account's whole grant when nixie revokes a token. Continue local erasure even if Google
+refuses revocation or nixie cannot tell what happened.
 
-The runner skips revocation when an outcome is already recorded. When the connections service
-starts, record `unknown` for a Forget left open without an outcome before resuming erasure. A crash
-could have happened before or after Google received the request, so recovery skips the send in both
-cases. With Google off, an open connection Forget waits for the service to start again. Report local
-erasure, provider revocation and backup progress separately so local completion cannot be mistaken
-for Google's confirmation.
+Skip revocation if nixie has recorded an outcome. When the connections service starts, record
+`unknown` for a Forget left open without an outcome before resuming erasure. Skip sending a
+revocation request on recovery because the crash could have happened before or after Google received
+the request. If Google is off, wait for the connections service to start again before resuming an
+open connection Forget. Report local erasure, provider revocation and backup progress separately so
+the user can tell when Google has confirmed revocation.

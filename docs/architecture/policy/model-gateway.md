@@ -3,8 +3,7 @@
 When the spending stop is enabled, nixie sends the assistant's sandboxed model calls through a
 gateway on the host. The gateway checks spend before forwarding calls and prices chargeable replies.
 It counts each charge against both the route and the provider, so switching models cannot bypass a
-limit shared by those routes. The account that pays for the call comes from the credential used
-upstream.
+limit shared by those routes. The upstream provider bills the account tied to the credential.
 
 ```mermaid
 flowchart LR
@@ -16,107 +15,113 @@ flowchart LR
     Server["nixie server"] <-->|"Status and changes on the control listener"| Gateway
 ```
 
-A model profile selects the model and credential for a turn. The gateway matches the profile ID to a
-route with a fixed upstream API, model and prices. A provider in the gateway is the configured group
-of routes that share a spending limit. The counter store is the gateway's file of accumulated
-charges, limits raised for the current day and sandbox counts.
+Use a model profile to select the model and credential for a turn. The gateway matches the profile
+ID to a route with a fixed upstream API, model and prices. A provider in the gateway is a configured
+group of routes that share a spending limit. The gateway stores accumulated charges, limits raised
+for the current day and sandbox counts in one file.
 
-[Sandboxes](../connectors/sandboxes.md) describes grants, which let a sandbox use a credential
-through the broker. [Spending](./spending.md) describes how the server acts on the gateway's status,
-how the user approves a raise and how nixie charges a turn.
+Use the diagram to trace a call in the code before changing model routes, upstream credentials or
+spending checks for sandboxed calls.
+
+With a grant, a sandbox can use a credential through the broker. See
+[Sandboxes](../connectors/sandboxes.md). For how the server acts on the gateway's status, how the
+user approves a raise and how nixie charges a turn, see [Spending](./spending.md).
 
 ## Model routes
 
-With the spending stop on, the session runners start the request path with the sandbox name and
-profile ID. When creating a sandbox, the imp adapter checks the grant's host and checks its upstream
-if the gateway is enabled. It scopes the grant to the sandbox and route together, so a guest cannot
-use that grant to pick another sandbox's count or another route's prices. The imp adapter retires
-kept sandboxes whose grants fail the route scope or upstream check. With the spending stop off, the
-runners add no sandbox or profile prefix.
+With the spending stop on, the session runners put the sandbox name and profile ID first in the
+request path. When creating a sandbox, the imp adapter checks the grant's host. If the gateway is
+on, the adapter checks the grant's upstream too. Scope each grant to both the sandbox and the route
+so a guest cannot use it to charge another sandbox's count or pay another route's prices. The imp
+adapter retires kept sandboxes whose grants fail the route scope or upstream check. With the
+spending stop off, the runners omit the sandbox and profile prefix.
 
 With the spending stop on, keep the profile URL at the origin so the gateway can read the sandbox
 name first. The server rejects profile paths, profile prices and model credentials in its secrets
-file. Set prices on the gateway route and configure the broker secret on the deployment. A gateway
-with sandbox counting off expects the route in the first path segment. The server sends the sandbox
-name first, so its routed model calls need sandbox counting and a registered count.
+file. Set prices on the gateway route and configure the broker secret on the deployment. Enable
+sandbox counting and register a count for the server's routed model calls. With counting off, the
+gateway expects the route in the first path segment, where the server puts the sandbox name.
 
 Keep the proxy's method and path allowlist tied to what the gateway can price, including supported
 helpers such as counting tokens on a Messages route. The proxy refuses unknown routes and calls
 outside the selected API. It also rejects background responses, model substitutions, fallback
 routing, premium tiers and provider-run entries in the tool list, because these can spend outside
-the route's prices or reply usage. If the caller supplies a provider selection, require the route's
-configured pin with fallbacks disabled. Reject duplicate JSON keys so the upstream parser reads the
-same values the gateway checked in the forwarded body.
+the route's prices or reply usage. If the caller selects a provider, require the caller to use the
+provider pinned on the route and to disable fallbacks. Reject duplicate JSON keys so the upstream
+parser reads the same values the gateway checked in the forwarded body.
 
 ## Billing account
 
-On an API-key route the gateway forwards the broker's credential, which selects the upstream
-account. It refuses a request carrying both supported credential headers so a guest cannot add a
-competing credential. Put routes that share an account limit under the same provider ID. The gateway
-counts by that configured ID, so changing credentials under the same ID keeps the accumulated count.
-The upstream account's own limit, when available, backs up the host's estimate of spend.
+On an API-key route, the gateway forwards the broker's credential. The upstream provider bills the
+account tied to that credential. The gateway refuses requests carrying both supported credential
+headers so a guest cannot add a competing credential. Put routes that share an account limit under
+the same provider ID. The gateway counts by that ID, so changing credentials under the same ID keeps
+the accumulated count. When the upstream account has its own limit, that limit still applies if the
+host estimates too little spend.
 
-On a ChatGPT plan route the broker presents a route key, and the gateway replaces it with an access
+On a ChatGPT plan route, the broker presents a route key, and the gateway replaces it with an access
 token for the signed-in account. The gateway checks the route key before consulting the login, and
 refuses model-list requests so callers cannot use the login for discovery. It refuses a non-null
 service tier on a plan route because a faster tier can spend bought credits outside the route's
-prices. Count plan spend at the route's configured prices. The server refuses to start a plan turn
-if its last login read lacks an active login with an account ID and plan type. The gateway checks
+prices. Count plan spend at the route's configured prices. The server starts a plan turn only if the
+last login status it read shows an active login with an account ID and plan type. The gateway checks
 for a usable token again when the call arrives. The guest gets the account ID and plan type. The
 login tokens stay on the host.
 
 The gateway keeps the refresh token in the route's login file and holds the access token in memory.
-Plan admission waits for a refresh in flight after finding an active login. Save a rotated refresh
-token before using its access token, and check that the same login still owns the file before
-saving, so a late refresh cannot undo a sign-in or sign-out. A login marked refused requires
-sign-in. The gateway refuses calls for a login marked as failing and keeps trying to refresh it. The
-gateway can refresh after an upstream authentication refusal, but it returns that refusal to the
-caller and leaves the retry to the caller.
+If the gateway finds an active login with a refresh underway, it waits for the refresh before
+forwarding the call. Save a rotated refresh token before using its access token. Before saving,
+check that the file still contains the same login so a late refresh cannot undo a sign-in or
+sign-out. Sign in again if the login is marked refused. The gateway refuses calls for a login marked
+as failing and keeps trying to refresh it. After an upstream authentication refusal, the gateway can
+refresh the token. The gateway returns the refusal, and the caller decides whether to retry.
 
 ## Reply charges
 
-Price final token usage at the route's rates, including cache and long-prompt rates. A Messages
-stream needs the stop event as well as the usage events because its deltas carry running usage. A
-Responses stream can settle from the terminal event with complete usage even when Codex stops
-reading there. Pass streamed bytes through while reading usage, and wait for any charge started by
-stream completion before closing the stream.
+Price final token usage at the route's rates, including cache and long-prompt rates. For a Messages
+stream, wait for the stop event as well as the usage events because the deltas carry running usage.
+For a Responses stream, use the complete usage from the terminal event to record the charge even
+when Codex stops reading there. Pass streamed bytes through while reading usage. If stream
+completion starts a charge, wait for it before closing the stream.
 
-A broken connection can hide a billed reply. When a reply may have spent and final usage is missing,
-estimate what you can from the request size, output bound and highest route rates. For a bounded
-estimate on a direct Anthropic route, price reported input classes when the reply provides them. An
-upstream error status or a stream carrying only an error adds no charge on the normal response path.
-Share the charge guard between cancellation, completion and graceful shutdown so a reply counts at
-most once. At the drain deadline, settle replies still tracked by the charge guard before closing
-connections.
+The upstream provider can bill a reply even if the connection breaks. If the provider may have
+charged for a reply and final usage is missing, use the request size, output bound and highest route
+rates to estimate the charge. When estimating an upper bound on a direct Anthropic route, use the
+rates for any input classes reported in the reply. On the normal response path, the gateway skips
+charges for an upstream error status or a stream carrying only an error. Share the check that
+prevents duplicate charges across cancellation, completion and graceful shutdown. At the drain
+deadline, settle replies still tracked by that check before closing connections.
 
-If a reply may have spent and the gateway has neither final usage nor a bound, it marks the count
-lost. An external image or provider-held prompt can defeat the request-size bound without making the
-request itself invalid. A charge the gateway cannot store has the same effect as an unpriceable
-reply. The gateway refuses upstream admission when the counter file is unreadable or marked lost.
-The process blocks admission while it writes the mark. If the write fails, the process stays blocked
-even after the store recovers. A persisted mark survives restart and period resets. Reconcile the
-count before clearing the mark.
+Mark the count lost if the provider may have charged for a reply and the gateway has neither final
+usage nor an upper bound. A valid request can include an external image or a prompt stored by the
+provider, in which case request size alone may give no upper bound. Mark the count lost whenever the
+gateway cannot store a charge. The gateway stops forwarding calls when it cannot read the counter
+file, while writing a lost-count mark and while the file carries the mark. If the write fails, the
+gateway keeps refusing calls even after the file becomes writable again. The gateway keeps a saved
+mark across restarts and period resets. Reconcile the count before clearing the mark.
 
 ## Spending counters
 
-The gateway serializes changes to its counter file and replaces the file as a unit. Keep the
-provider and route day and month charges and the charge for a registered sandbox name in the same
-write, so concurrent replies cannot overwrite one another or leave the totals out of step. Route and
-provider counters store whole millionths of a US dollar, and a registered sandbox can also stop on
-tokens. The gateway counts into the periods in force when it records spend and applies calendar
-resets even on status reads, so a quiet gateway can report a fresh day. The server refuses to start
-if the gateway reports a different time zone, because the two would disagree on period boundaries.
+The gateway serializes changes to its counter file and replaces the whole file at once. In one
+write, update the daily and monthly charges for the provider and route and update the charge for the
+registered sandbox. This keeps concurrent replies from overwriting each other or leaving the totals
+out of step. The gateway stores route and provider charges in whole millionths of a US dollar. You
+can also set a token limit for a registered sandbox. The gateway records spend in the periods that
+are current at the time of the write. The gateway applies calendar resets even on status reads, so
+status shows the current period even when no requests come in. The server refuses to start if the
+gateway reports a different time zone, because the two would disagree on period boundaries.
 
-Provider limits are required, so a route without its own limit still has a spending stop. A limit
-stops admission for the route, provider group or sandbox it covers. The gateway checks accumulated
-charges without reserving spend for calls under way, so concurrent requests can cross a limit. Keep
-the scope of a limit refusal in the response and try to record it against the registered sandbox so
-the server can tell what stopped the step.
+Set a limit for each provider so that every route has a spending stop even if it has no limit of its
+own. When a route, provider or sandbox reaches its limit, the gateway refuses further calls in that
+scope. The gateway checks accumulated charges without reserving spend for calls underway, so
+concurrent requests can cross a limit. Name the limit that stopped the call in the response and try
+to record that limit against the registered sandbox so the server can tell what stopped the step.
 
 The server uses its gateway client to read status and make changes on a separate control listener
-that requires its own bearer token. A day raise applies to one route or provider with a configured
-limit. The gateway keeps the larger of competing raises and enforces the cap on control requests. A
-host override for the current day takes precedence. A count correction replaces one named period
-without changing its limit or the other counts. Reject changes for ended periods so delayed requests
-cannot change a fresh count. Pass the sandbox limit revision when patching from a read so a delayed
-patch cannot overwrite a newer limit or change a sandbox registered again under the same name.
+that requires its own bearer token. Raise the current day's limit for one route or provider at a
+time, and only if it has a configured limit. The gateway keeps the larger of competing raises and
+enforces the cap on control requests. A host override for the current day takes precedence. When
+correcting a count, replace it for the named period and preserve its limit and all other counts.
+Reject changes for ended periods so delayed requests cannot change a fresh count. When a patch uses
+a sandbox limit you read earlier, pass the revision from that read so the patch cannot overwrite a
+newer limit or change a sandbox registered again under the same name.

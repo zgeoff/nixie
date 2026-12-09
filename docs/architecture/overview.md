@@ -2,7 +2,7 @@
 
 nixie records work on the server so the user can see what happened and the server can recover after
 a restart. The assistant uses a sandbox and asks the server to run tools. The server decides what
-the assistant can do and answers the user's client from the records it keeps.
+the assistant can do and uses its records to answer client requests.
 
 ```mermaid
 flowchart LR
@@ -22,26 +22,28 @@ A task is a piece of work the server keeps across restarts. Its inbox holds mess
 the runner. A turn is one invocation of the assistant on a thread, such as the ongoing conversation.
 The event log is the server's ordered record of what happened.
 
-Start with the server's wiring. [Code layout](./code-layout.md) describes the package boundaries.
+Start at the server's wiring and trace what your change touches. Check package boundaries in
+[Code layout](./code-layout.md), then read the linked subsystem docs for rules to preserve.
 
 ## From a message to a reply
 
-When the user sends a chat message, the [API](./channels/api.md) acknowledges the stored input, so
-the request can return before the [conversation turn](./core/conversation-turns.md) starts. A
-matching retry can recover that acknowledgement without queuing the message again. The
-[web client](./channels/web-client.md) follows committed records by sequence, so it can catch up on
-a reply after reconnecting.
+When the user sends a chat message, the [API](./channels/api.md) acknowledges the stored input
+without waiting for the [conversation turn](./core/conversation-turns.md) to start. If the client
+retries with matching input, it can recover the acknowledgement without queuing the message again.
+The [web client](./channels/web-client.md) follows committed records by sequence, so it can catch up
+on a reply after reconnecting.
 
-[Triggers](./core/triggers.md) can start or wake work while the browser is closed.
-[Voice calls](./channels/calls.md) can start a turn when speech is handed off, and arrivals from
-[texts](./connectors/texts.md), [Gmail](./connectors/google.md), and the
-[assistant's mailbox](./connectors/mailbox.md) can wake work through configured rules.
+[Triggers](./core/triggers.md) can start or wake work while the browser is closed. During a
+[voice call](./channels/calls.md), the server can start a turn when the speech layer passes a
+request to the assistant. The server can wake work through configured rules when a message arrives
+by [text](./connectors/texts.md), in [Gmail](./connectors/google.md), or in the
+[assistant's mailbox](./connectors/mailbox.md).
 
 Keep waits in [task state](./core/tasks.md) so the server can resume work without keeping the
-process that ran the last step. The runner must still hold its claim when it commits a step, so a
-replaced runner cannot commit over it. An [action](./core/actions.md) can reach an outside service
-before nixie records the outcome. If a crash leaves that outcome uncertain, keep it unknown until
-there is a safe basis to settle it or send it again.
+process that ran the last step. At step commit, check that the runner still holds its claim so a
+replaced runner cannot commit. An [action](./core/actions.md) can reach an outside service before
+nixie records the outcome. If a crash leaves the outcome uncertain, keep it unknown until the server
+can confirm the outcome or retry the action safely.
 
 ## Server, sandboxes, and services
 
@@ -62,15 +64,15 @@ flowchart LR
     Backup --> Restic["Restic repositories"]
 ```
 
-Compose and Kubernetes put the web server and API behind one origin so the browser can use the same
-session. Scale the web server independently of the database writer. Keep the writer on local storage
-because its lock protects processes on one host. See [deployment](./platform/deployment.md).
+On Compose and Kubernetes, serve the web server and API from one origin so the browser can use the
+same session. Scale the web server independently of the database writer. Keep the writer on local
+storage because its lock protects processes on one host. See [deployment](./platform/deployment.md).
 
 Keep the [sandbox](./connectors/sandboxes.md) tool route tied to its guest so the server can apply
-the permissions for that work. The test build can use local processes in place of microVMs. The
-server steers the [assistant's computer](./connectors/computer.md) and supervised
-[coding sessions](./connectors/coding.md) through separate interfaces, so a change to the
-conversation guest cannot stand in for a change to either.
+the permissions for that work. The test build can use local processes in place of microVMs. To
+change how the server steers the [assistant's computer](./connectors/computer.md) or supervised
+[coding sessions](./connectors/coding.md), use the server interface for that work. The server keeps
+both interfaces separate from the conversation guest.
 
 ## Records, keys, and definitions
 
@@ -83,40 +85,38 @@ The server can leave ciphertext in the log when it deletes the key from the key 
 where the assistant's context is stored, account for that copy in
 [forgetting](./core/forgetting.md). A sandbox can hold session state. The
 [backup job](./platform/backups.md) publishes eligible staged snapshots of both databases to
-separate repositories and still has to remove older key snapshots after the server deletes a key
-from the live database.
+separate repositories. When the server deletes a key from the live database, have the job remove
+older key snapshots from the backup repository too.
 
 The server records the [definitions](./core/definitions.md) it puts in force. It keeps
 [memory](./core/memory.md) as facts with optional evidence.
 
 ## Authority, credentials, and spending
 
-[Sign-in](./channels/auth.md) gives a client its own scope. The server checks that scope on writes
-and ends a live feed if the session is revoked. When the host checks a tool call against
+The server grants each client its own scope at [sign-in](./channels/auth.md). It checks that scope
+on writes and ends a live feed when it revokes the session. When the host checks a tool call against
 [policy](./policy/decision-point.md), it considers the caller's scope, the tool's effects, and the
 user's [rules](./policy/rules.md). The client reads the
 [tool call record](./connectors/tool-calls.md). Bind an [approval](./policy/approvals.md) to the
-operation the user saw and recheck policy before attempting a queued call that has stored policy
-inputs, since rules can change while work waits.
+operation the user saw. Before attempting a queued call with stored policy inputs, recheck policy
+because rules can change while work waits.
 
 Resolve [connections](./connectors/connections.md) at the point of use so a call respects a
 disconnection. Bind [credentials](./connectors/credentials.md) to the intended service and keep
-their values out of the assistant's input. An [MCP tool](./connectors/mcp.md) can change at its
-server while nixie holds an older declaration, so keep calls bound to the pinned declaration. Carry
-the checked address through to the connection for
+their values out of the assistant's input. Keep [MCP tool](./connectors/mcp.md) calls bound to the
+pinned declaration because the tool can change at its server. Connect to the checked address for
 [public web requests](./connectors/outbound-requests.md) so a later DNS answer cannot redirect the
 request.
 
-The [model gateway](./policy/model-gateway.md) keeps its usage counters and plan logins outside
-nixie's database, so the server consults it for limits on gateway routes. A deployment that calls
-the provider directly can account for turns using profile prices. Preserve
+For limits on gateway routes, consult the [model gateway](./policy/model-gateway.md) because it
+keeps its usage counters and plan logins outside nixie's database. A deployment that calls the
+provider directly can account for turns using profile prices. Preserve
 [turn charges](./policy/spending.md) when changing an exit path, including when a turn completes
 without a reply.
 
 ## Features and releases
 
 Use the server's [feature switches](./platform/feature-switches.md) to decide which tools,
-background work, and client controls to expose. When a feature goes off, the database can still hold
-records from when it was on. An older [release](./platform/releases.md) can refuse a database whose
-reader version it cannot support, so a rollback depends on the database as well as the release
-image.
+background work, and client controls to expose. The database can still hold a feature's records
+after you turn it off. Before rolling back to an older [release](./platform/releases.md), check that
+the release supports the database's reader version.

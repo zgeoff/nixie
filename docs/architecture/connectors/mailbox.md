@@ -1,9 +1,9 @@
 # The assistant's mailbox
 
 The assistant receives and sends mail under one address set by the deployment. nixie stores incoming
-mail locally, so the assistant can look up mail that never woke a turn. Incoming mail can wake the
-conversation or a task through a matching wake rule. A send goes through the action queue, which can
-check the mail host when nixie loses the result.
+mail locally, so the assistant can look up mail that never woke a turn. A matching rule can wake the
+conversation or a task when mail arrives. Send outgoing mail through the action queue so the queue
+can check with the mail host when nixie loses the result.
 
 ```mermaid
 flowchart LR
@@ -19,19 +19,23 @@ flowchart LR
     sender -->|Reply rule| triggers
 ```
 
-A wake rule names the mail to watch for and the conversation or task to wake. A reply rule is a wake
-rule a send can set for its mail thread. The assistant names messages and mail threads by their
-local short IDs.
+When you set a wake rule, specify which mail to watch for and which conversation or task to wake.
+When sending mail, you can set a reply rule to watch for mail in that thread. The assistant refers
+to messages and mail threads by their local short IDs.
 
-[Triggers](../core/triggers.md) covers how wakes are delivered and grouped.
-[Actions](../core/actions.md) covers how the queue settles an unknown outcome. [Google](./google.md)
-covers the user's connected Gmail accounts.
+Before you change the mailbox or its wake rules, trace the affected path in the diagram with the
+code open. Check each handoff against the rules below.
+
+See [triggers](../core/triggers.md) for wake delivery and grouping, [actions](../core/actions.md)
+for how the queue settles an unknown outcome, and [Google](./google.md) for the user's connected
+Gmail accounts.
 
 ## Mail host
 
 The server connects the mailbox to the Fastmail adapter. If the deployment omits `mail`, the server
-exposes neither tools nor a poller for the mailbox, and triggers refuse arrivals for it. The local
-mailbox index still belongs to the log. See [feature switches](../platform/feature-switches.md).
+disables the mailbox tools and poller, and triggers refuse mailbox arrivals. Keep the local mailbox
+index in the log even when mail is disabled. See
+[feature switches](../platform/feature-switches.md).
 
 A regular build with mail enabled requires Fastmail. A test build can use a local host that keeps
 its state across restarts. The server refuses to configure Fastmail without a credential or with a
@@ -40,70 +44,70 @@ session discovery returns for mail calls and blob transfers. See [credentials](.
 
 ## Arrivals
 
-Without a saved cursor, the poller starts at the host's current position. The cursor is the saved
-position for the next poll. If Fastmail cannot resume from it, scan the inbox in batches. Save
-pending message IDs and use the last message on the page as the next page's starting point, since
-short pages and removals make numeric offsets unreliable. If that message disappears, restart the
-scan and reuse messages already stored. Consider updates as well as new messages so moving mail from
-junk to the inbox can bring it in. If the host can hint that mail has arrived, use hints to shorten
-the normal wait and preserve the retry delay after failure.
+Without a saved position (cursor), start at the host's current position. If Fastmail cannot resume
+from the saved cursor, scan the inbox in batches. Save pending message IDs and use the last message
+on the page as the next page's starting point, since short pages and removals make numeric offsets
+unreliable. If that message disappears, restart the scan and reuse messages already stored. Check
+both updated and new messages so the poller picks up mail moved from junk to the inbox. If the host
+signals a mail arrival, shorten the normal wait. Keep the retry delay after a failure.
 
 Filter the Fastmail inbox for the configured address because several sending identities can share
-it. Use the `X-Delivered-To` header when present, including for blind copies. Without it, accept
-mail that names the address in To or Cc, and mail that names none of the account's identities there,
-such as a mailing list message. For a message whose reported size exceeds the download limit,
-Fastmail's adapter supplies a stand-in with the sender, subject and Message-ID when available, so
-the poller can still store an arrival and continue.
+it. Use the `X-Delivered-To` header when present, including for blind copies. Without the header,
+accept mail with the configured address in To or Cc. Also accept mail with none of the account's
+identities in either field, as with mailing list mail. When the reported size exceeds the download
+limit, the Fastmail adapter returns a message with the available sender, subject and Message-ID. The
+poller can then store the arrival and continue.
 
-Write the local copy before handing off the arrival. Triggers commit the cursor with their handling
-of the batch, so a crash before that commit can replay mail already stored. Reuse the local copy by
-host ID. Use the message's reply headers for threading. Join the thread of the newest stored match,
-or start a thread if none matches.
+Write the local copy before handing off the arrival. Triggers commit the cursor with the batch's
+results. Reuse the local copy by host ID because a crash before that commit can replay an arrival
+already stored. Use the message's reply headers for threading. Join the thread of the newest stored
+match, or start a thread if none matches.
 
 ## Wake rules
 
 A mailbox rule can match a sender address or domain, subject text, or a mail thread. The From header
-is a claim, so treat the sender and subject in a wake as outside content. Match against the host's
-receipt time while the rule has not ended, so delayed polling can wake a target for mail received
-before expiry. When the assistant sets a rule, return recent matching mail separately so it can find
-messages that arrived before the rule. An explicit rule defaults to the caller and can name the
-conversation or a live task. Refuse a missing or ended task, invalid timing, or cancellation of a
-rule that is no longer live.
+is a claim, so treat the sender and subject in a wake as outside content. For rules that have not
+ended, match mail the host received on or after the rule's start and before any expiry, even if the
+poll runs after expiry. When the assistant sets a rule, return recent matches separately so the
+assistant can find messages that arrived before the rule. Use the caller as the default target for
+an explicit rule. The caller can also specify the conversation or a live task. Reject missing or
+ended tasks and invalid timing. Refuse cancellation once a rule is no longer live.
 
 ## Local copies
 
 Keep the mailbox index and local read state derived from mail records. List only mail with readable
 erasable fields, and search those fields, including HTML source. `mail.read` opens an incoming or
-sent message by ID and refuses missing or forgotten mail. Mark unread mail as read after you obtain
-body text and register links, so an HTML-only message stays unread if extraction fails. See
-[the event log](../core/event-log.md) and [forgetting](../core/forgetting.md).
+sent message by ID and refuses missing or forgotten mail. See [the event log](../core/event-log.md)
+and [forgetting](../core/forgetting.md).
 
 Extract HTML in the fetch sandbox without contacting the sender's site. If extraction fails, use the
-plain part when present. Wrap incoming text as untrusted and use session link IDs to open tagged
-links through web fetch. Keep attachment details even when the storage limit cuts off the bytes, so
-the assistant can distinguish a listed attachment from one it can save. `mail.save_attachment`
-refuses an unknown attachment or unavailable bytes and saves readable bytes as an untrusted file in
-the calling task or conversation. See [outbound requests](./outbound-requests.md).
+plain-text part when present. If extraction fails on an HTML-only message, keep the message's read
+state. Mark mail as read only after obtaining body text and registering links. Wrap incoming text as
+untrusted and use session link IDs to open tagged links through web fetch. Keep attachment details
+even when the storage limit cuts off the bytes, so the assistant can tell which attachments exist
+and which it can save. `mail.save_attachment` saves readable bytes as an untrusted file in the
+calling task or conversation. It refuses unknown attachments and attachments whose bytes are
+unavailable. See [outbound requests](./outbound-requests.md).
 
 ## Sends and replies
 
-Resolve recipients before policy checks the call. `mail.reply` keeps the original mail thread and
-addresses the stored sender or the first recipient of a sent message. Mark a destination as a reply
-target for policy only when the incoming message is among the current turn's wake inputs. Refuse a
-reply attempt if the original is unavailable, and refuse a send or reply with an address or
-Message-ID that cannot go in a header. Validate attachments against the calling task or conversation
-before queueing and read their bytes again when the action runs. See
-[the decision point](../policy/decision-point.md).
+Resolve recipients before policy checks the call. `mail.reply` keeps the original mail thread. It
+addresses the stored sender for incoming mail or the first recipient for sent mail. For policy, mark
+the sender as a reply target only when the assistant replies to incoming mail in the current turn's
+wake inputs, including arrivals that triggers group. Refuse a reply attempt if the original is
+unavailable, and refuse a send or reply with an address or Message-ID that cannot go in a header.
+Validate attachments against the calling task or conversation before queueing and read their bytes
+again when the action runs. See [the decision point](../policy/decision-point.md).
 
 Derive the outgoing Message-ID from the action ID and the mailbox domain so a retry can find the
-original submission. Check for the exact header ID. A submitted Fastmail draft counts as sent even
-when filing in Sent fails. An import without a submission leaves a draft the next attempt can reuse.
-Keep that distinction to avoid sending twice. Once the host confirms a send, nixie can record it
-even if the original message or attachment bytes are gone.
+original submission. Check for the exact header ID. To avoid sending twice, treat a submitted
+Fastmail draft as sent even when filing in Sent fails. If Fastmail imported the draft without
+submitting it, reuse the draft on the next attempt. Once the host confirms a send, nixie can record
+it even if the original message or attachment bytes are gone.
 
 Use the same host lock for polling, sending and checking a send. Commit any reply rule with the sent
 record so both are visible when the poller threads a fast reply. A reply rule targets the caller and
 matches the sent mail's thread. After an unknown outcome, keep the same attempt time for reply
-expiry when retrying. A call can override the default expiry or turn the rule off. If sending throws
-after the host accepts the mail, try to recover the sent record and rule while still holding the
-lock. The action queue can check again if that lookup fails.
+expiry when retrying. The caller can override the default expiry or turn the rule off. If sending
+throws after the host accepts the mail, try to recover the sent record and rule while still holding
+the lock. The action queue can check again if that lookup fails.

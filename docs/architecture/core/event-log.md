@@ -1,9 +1,9 @@
 # Event log
 
-Nixie records what happened in one append-only sequence. A single writer per data directory lets the
-server commit records, the views derived from them and the caller's related state together. Readers
-pick up from the sequence they last read. Nixie can replay the log to rebuild the rows that folds
-produce in the same database as other durable state.
+Nixie records what happened in one append-only sequence. With one writer per data directory, the
+server commits records, the views derived from them and the caller's related state together. Readers
+resume from the last sequence number they read. Nixie can replay the log to rebuild the rows that
+folds produce in the same database as other durable state.
 
 ```mermaid
 flowchart LR
@@ -24,30 +24,35 @@ reports which rows to include in projection changes.
 For storage and schema changes, see [Database](database.md). For what happens to a record's sealed
 contents when the user forgets them, see [Forgetting](forgetting.md).
 
+When you change how nixie writes, reads or replays the log, trace the affected code and check the
+change against the rules below.
+
 ## Records
 
 Order records and resume reads by sequence number, since timestamps can tie or move backwards.
 SQLite refuses updates and deletes on records and attachments during normal operation. Some
-migrations and the full log reset suspend those triggers inside a transaction. In the server's full
-reset, nixie keeps the last old record until the replacements have higher sequence numbers, so
-readers can resume from the old head.
+migrations and the full log reset suspend those triggers inside a transaction. During a full server
+reset, nixie keeps the last record until the replacement records have higher sequence numbers, so
+readers can resume from the last sequence number before the reset.
 
 Stamp records with the hash of the [definitions snapshot](definitions.md) in effect for the work.
-Before appending a batch, the log refuses a missing or empty hash or a policy decision it cannot
-parse. Keep decision contexts registered even when their features are off, because readers parse
-stored decisions. When a record carries a step key, SQLite refuses a second record with that key.
+The writer rejects a batch before appending it if a hash is missing or empty or if the writer cannot
+parse a policy decision. Keep decision contexts registered even when their features are off, because
+readers parse stored decisions. When a record carries a step key, SQLite refuses a second record
+with that key.
 
 ## The writer
 
-The writer refuses known network filesystem types because the locks protect processes on one host. A
-second process cannot claim a data directory while the holder has the lock. Lock the directory to
-keep the writer lock separate from SQLite's locks on the database file. The writer refuses an
-interrupted restore and requires callers to opt in to opening a finished restore. See
+Use a local filesystem for the data directory because the locks work only between processes on the
+same host. The writer refuses known network filesystem types. A second process cannot claim the data
+directory while the first holds the lock. Lock the directory to keep the writer lock separate from
+SQLite's locks on the database file. Opt in when opening a data directory after a completed restore.
+The writer refuses to open a data directory after an interrupted restore. See
 [Backups and restores](../platform/backups.md).
 
-The writer raises the epoch, a number stored in the main database, before migrations start. SQLite
-takes the write lock when the transaction opens, so the epoch claim waits behind writes already in
-flight. The write helper refuses a mismatched or missing epoch before the caller can write.
+The writer raises the epoch, a number stored in the main database, before migrations start. To raise
+the epoch, the writer opens a transaction and waits for any write in progress to release SQLite's
+write lock. The write helper refuses a mismatched or missing epoch before the caller can write.
 
 ## Write transactions
 
@@ -57,15 +62,15 @@ see pending writes. The main database commits the rows written in that transacti
 store commits separately, so rolling back an append can leave its key behind.
 
 Let a failed fold abort the transaction, since catching the error and committing can leave a record
-with incomplete projections. If SQLite has rolled back on its own, the database worker refuses later
-statements so they cannot write outside the transaction. It refuses the commit too.
+with incomplete projections. If SQLite rolls back on its own, the database worker refuses later
+statements so the caller cannot write outside the transaction. The worker also refuses the commit.
 
 Use the write helper's transaction to queue commit hooks and mark topics whose readers need to
-refresh. Both operations refuse a transaction from another source, and rollback discards both. The
-log refuses a second registration of topics for a record kind on the same writer. The writer sends
-the commit event even if a hook fails after the write commits. Treat a record wake-up as a prompt to
-read from the last sequence, since it can arrive without a new record. Readers in another process
-can watch the write-ahead log and poll for changes.
+refresh. The writer rejects transactions from other sources for both operations and discards the
+queued hooks and marked topics on rollback. Register topics for each record kind only once per
+writer. The writer sends the commit event even if a hook fails after the write commits. On a record
+wake-up, read from the last sequence number. A wake-up can arrive without a new record. Readers in
+another process can watch the write-ahead log and poll for changes.
 
 ## Projections
 
@@ -73,10 +78,10 @@ Keep folds deterministic. The server assembles module folds even for features th
 Appending and replay use the same folds without opening sealed fields. Return the keys to include in
 projection changes, which capture each row after the fold or mark it missing.
 
-Use records to change state that a fold rebuilds. The rebuild clears the registered tables in
-reverse order so dependent tables clear first. It replays records in sequence order and regenerates
-their projection changes in the same transaction, so a failed fold leaves the previous views in
-place. Replay rebuilds tables without running task steps. A module can restore state from readable
-sealed fields after that transaction commits. If that work fails, the rebuilt projections have
-already committed. When you change a fold, compare both the live rows and the changes attached to
+Use records to change state that a fold rebuilds. During replay, nixie clears the registered tables
+in reverse order, starting with the dependent tables. In the same transaction, nixie replays records
+in sequence order and regenerates their projection changes, so a failed fold leaves the previous
+views in place. Replay rebuilds tables without running task steps. A module can restore state from
+readable sealed fields after that transaction commits. If that work fails, the rebuilt projections
+stay committed. When you change a fold, compare both the live rows and the changes attached to
 records with their rebuilt versions.
