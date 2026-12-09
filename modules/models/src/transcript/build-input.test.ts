@@ -232,13 +232,97 @@ test('it refuses an images record with no markers', () => {
   expect(() =>
     buildInput([
       buildMockTranscriptOpenedRecord({ sequence: 1 }),
-      buildMockInputAddedRecord({
-        sequence: 2,
-        payload: { source: 'images', from: 2 },
-        messages: [],
-      }),
+      {
+        ...buildMockInputAddedRecord({ sequence: 2, payload: { source: 'images', from: 2 } }),
+        erasable: { status: 'readable', fields: { messages: [] } },
+      },
     ]),
   ).toThrow(/markers/u);
+});
+
+test('it answers no_marker with the record and the image when the images record has no markers', () => {
+  expect(
+    buildInput([
+      buildMockTranscriptOpenedRecord({
+        sequence: 1,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'image',
+                mediaType: 'image/png',
+                sha256: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1',
+              },
+            ],
+          },
+        ],
+      }),
+      buildMockInputAddedRecord({ sequence: 3, payload: { source: 'images', from: 3 } }),
+    ]),
+  ).toStrictEqual({ status: 'no_marker', record: 1, image: 0 });
+});
+
+test('it answers no_marker for the cut image that the images record gives no marker', () => {
+  expect(
+    buildInput([
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockInputAddedRecord({
+        sequence: 2,
+        payload: {
+          source: 'inbox',
+          read: [40],
+          marks: { pinnedCore: [], retrieved: [], invalidatedThrough: 39 },
+        },
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'image',
+                mediaType: 'image/png',
+                sha256: 'c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1',
+              },
+              {
+                type: 'image',
+                mediaType: 'image/png',
+                sha256: 'c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2',
+              },
+            ],
+          },
+        ],
+      }),
+      buildMockInputAddedRecord({
+        sequence: 3,
+        payload: { source: 'images', from: 3 },
+        markers: [{ record: 2, place: 0, text: '<dropped-image id="bed-3" n="1"/>' }],
+      }),
+    ]),
+  ).toStrictEqual({ status: 'no_marker', record: 2, image: 1 });
+});
+
+test('it answers open_round when the result of a call key names another call', () => {
+  expect(
+    buildInput([
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockMessageRecord({
+        sequence: 3,
+        content: [{ type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } }],
+      }),
+      buildMockInputAddedRecord({
+        sequence: 4,
+        payload: { source: 'tool', callKey: '3:0', result: 40 },
+        messages: [
+          {
+            role: 'result',
+            call: 1,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3: kale.' }],
+          },
+        ],
+      }),
+    ]),
+  ).toStrictEqual({ status: 'open_round', message: 3 });
 });
 
 test('it puts results stored out of call order after their message in call order', () => {

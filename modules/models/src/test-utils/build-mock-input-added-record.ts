@@ -21,6 +21,10 @@ interface InputAddedOverrides {
 }
 
 export function buildMockInputAddedRecord(overrides: InputAddedOverrides = {}): LogRecord {
+  const payload = overrides.payload ?? { source: 'notice' };
+  const isImages = payload.source === 'images';
+  const markers = overrides.markers ?? (isImages ? [] : undefined);
+
   return buildMockLogRecord({
     sequence: overrides.sequence ?? 2,
     kind: 'model.input_added',
@@ -28,15 +32,17 @@ export function buildMockInputAddedRecord(overrides: InputAddedOverrides = {}): 
     payload: modelInputAddedCodec.encode({
       model: 'claude-test-1',
       profile: 'chat-direct',
-      ...(overrides.payload ?? { source: 'notice' }),
+      ...payload,
     }),
     erasable: {
       status: 'readable',
       fields: {
-        messages: overrides.messages ?? [
-          { role: 'user', content: [{ type: 'text', text: 'Older images were left out.' }] },
-        ],
-        ...(overrides.markers === undefined ? {} : { markers: overrides.markers }),
+        messages:
+          overrides.messages ??
+          (isImages
+            ? []
+            : [{ role: 'user', content: [{ type: 'text', text: 'Older images were left out.' }] }]),
+        ...(markers === undefined ? {} : { markers }),
       },
     },
   });
