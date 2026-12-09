@@ -82,7 +82,11 @@ async function runTokenStep(loop: LoopStep): Promise<StepResult> {
 
   const settled = pickStepState(collectSinceCommit(loop.records));
 
-  return buildLoopResult(loop, settled, pickTurnFacts(loop));
+  return buildLoopResult(
+    { run: loop.step.run, inbox: loop.step.input.inbox, records: loop.records },
+    settled,
+    pickTurnFacts(loop),
+  );
 }
 
 // A request still open when the rule stops the step counts as unanswered, so the step stores its

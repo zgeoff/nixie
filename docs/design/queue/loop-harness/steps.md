@@ -252,8 +252,9 @@ Request limits and spend:
 - The limit is the task run's model call limit, which the sessions module holds as `modelCallLimit`.
   The conversation has none. The harness reads it without the `turn-limit` capability.
 - A step whose turn already holds that many `model.request_started` records sends no request. It
-  commits with `model.turn_ended` and the outcome `limit`, and its result's `run.limit` names the
-  `turns` meter, as today.
+  commits with `model.turn_ended` and the outcome `limit`, and its result names no limit, as on the
+  older harnesses. The task run's `turns` meter counts the turn once, and the task run ends on no
+  meter.
 - A `model.request_ended` whose guest reported no usage holds an estimate, marked `isEstimated`: the
   input tokens of the transcript's last answered request, or 2 tokens for each 5 of `inputBytes`
   when it has none, and no output tokens. A request whose frame never left holds the estimate too,
