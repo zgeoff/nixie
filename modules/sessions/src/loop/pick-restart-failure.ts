@@ -15,43 +15,21 @@ export interface RestartFailure {
 
 // Takes the thread's records of the turn and the step, in sequence order. The first interruption
 // of a step costs nothing, and each later one fails the step until a step error answers it. The
-// conversation, which no step error fails, stops after its limit of unanswered requests in a row.
+// conversation, which no step error fails, holds after its limit of unanswered requests in a row.
 export function pickRestartFailure(
   records: readonly LogRecord[],
   stepKey: string,
   facts: RestartFacts,
 ): RestartFailure | null {
-  if (isInterruptedAgain(records, stepKey)) {
-    return { reason: 'interrupted' };
-  }
-
   if (facts.isConversation && isUnansweredToLimit(records, facts.unansweredLimit)) {
     return { reason: 'requests_unanswered' };
   }
 
+  if (isInterruptedAgain(records, stepKey)) {
+    return { reason: 'interrupted' };
+  }
+
   return null;
-}
-
-function isInterruptedAgain(records: readonly LogRecord[], stepKey: string): boolean {
-  const interruptions = records.filter(
-    (record) =>
-      record.kind === 'task.step_interrupted' &&
-      taskStepInterruptedCodec.decode(record.payload).stepKey === stepKey,
-  );
-
-  const newestError = records.findLast(
-    (record) =>
-      record.kind === 'task.step_errored' &&
-      taskStepErroredCodec.decode(record.payload).stepKey === stepKey,
-  );
-
-  const newest = interruptions.at(-1);
-
-  return (
-    interruptions.length >= 2 &&
-    newest !== undefined &&
-    (newestError === undefined || newest.sequence > newestError.sequence)
-  );
 }
 
 // The count starts after the turn's last end and after the last step error that this rule threw.
@@ -99,4 +77,26 @@ function isUnanswered(records: readonly LogRecord[], request: number): boolean {
   const payload = modelRequestEndedCodec.decode(end.payload);
 
   return payload.outcome === 'interrupted' || payload.error === 'guest';
+}
+
+function isInterruptedAgain(records: readonly LogRecord[], stepKey: string): boolean {
+  const interruptions = records.filter(
+    (record) =>
+      record.kind === 'task.step_interrupted' &&
+      taskStepInterruptedCodec.decode(record.payload).stepKey === stepKey,
+  );
+
+  const newestError = records.findLast(
+    (record) =>
+      record.kind === 'task.step_errored' &&
+      taskStepErroredCodec.decode(record.payload).stepKey === stepKey,
+  );
+
+  const newest = interruptions.at(-1);
+
+  return (
+    interruptions.length >= 2 &&
+    newest !== undefined &&
+    (newestError === undefined || newest.sequence > newestError.sequence)
+  );
 }
