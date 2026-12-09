@@ -1,7 +1,7 @@
 # 0061: A job's yes is a rule change
 
 - Date: 2026-12-09
-- Decided by: the owner
+- Decided by: the user
 - Status: decided
 
 ## Decision
