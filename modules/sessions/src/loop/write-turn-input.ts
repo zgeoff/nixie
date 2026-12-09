@@ -11,6 +11,7 @@ import { collectTranscript } from './collect-transcript';
 import { collectTurnRecords } from './collect-turn-records';
 import { hashText } from './hash-text';
 import { pickOpeningReason } from './pick-opening-reason';
+import { readLoopSystemPrompt } from './read-loop-system-prompt';
 import { readLoopTurnInput } from './read-loop-turn-input';
 import type { LoopStep } from './types';
 import { writeOpening } from './write-opening';
@@ -22,13 +23,13 @@ export async function writeTurnInput(loop: LoopStep): Promise<void> {
   const run = loop.step.run;
 
   const tools = await run.endpoint.readTools(loop.token);
-  const probe = await readLoopTurnInput(loop.step, [], { start: null, isOpening: false });
+  const system = await readLoopSystemPrompt(loop.step);
 
   const turn = collectTurnRecords(loop.records);
 
   const reason = pickOpeningReason(loop.records, {
     isTurnStart: !turn.some((record) => record.kind === modelRequestStartedCodec.kind),
-    systemHash: hashText(probe.system),
+    systemHash: hashText(system),
     toolsHash: hashText(serializeInput(tools)),
     model: run.model.model,
     profile: run.model.profile,
@@ -36,7 +37,7 @@ export async function writeTurnInput(loop: LoopStep): Promise<void> {
     expireAfterMs: loop.loop.expireAfterMs,
   });
 
-  const start = reason === null ? null : await writeOpening(loop, reason, tools);
+  const start = reason === null ? null : await writeOpening(loop, reason, { system, tools });
 
   if (reason === null) {
     await removeKeysBeforeUnsentOpening(loop);

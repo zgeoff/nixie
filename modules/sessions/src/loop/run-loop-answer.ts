@@ -9,13 +9,13 @@ import { waitAtLoopPoint } from './wait-at-loop-point';
 import { writeStepRecords } from './write-step-records';
 
 // Stores the answer, then runs each of its calls in call order. The message and its reply share
-// one transaction, and the reply is kept whatever becomes of the step. Gives false when another
-// step ended the request first, and the answer is dropped.
+// one transaction, and the reply is kept whatever becomes of the step. When another step ended the
+// request first, the answer is dropped.
 export async function runLoopAnswer(
   loop: LoopStep,
   request: number,
   frame: AnswerFrame,
-): Promise<boolean> {
+): Promise<void> {
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.answer.arrived');
   }
@@ -32,7 +32,7 @@ export async function runLoopAnswer(
   );
 
   if (written === null) {
-    return false;
+    return;
   }
 
   await loop.step.run.onModelCall?.(frame.usage);
@@ -52,8 +52,6 @@ export async function runLoopAnswer(
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.round.settled');
   }
-
-  return true;
 }
 
 function buildKeptReply(loop: LoopStep, request: number, text: string): RecordInput {

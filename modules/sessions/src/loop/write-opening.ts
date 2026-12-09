@@ -16,13 +16,19 @@ import { readLoopTurnInput } from './read-loop-turn-input';
 import type { LoopStep } from './types';
 import { writeStepRecords } from './write-step-records';
 
+// the system prompt and the tool list that the opening holds as sent
+export interface OpeningDefinitions {
+  readonly system: string;
+  readonly tools: readonly ToolDeclaration[];
+}
+
 // The opening record and the rebuild notice that a forget's invalidation asks for share one
 // transaction. The keys of the transcript records before the opening go after it. Gives how the
 // transcript started, which the turn's input renders from.
 export async function writeOpening(
   loop: LoopStep,
   reason: OpeningReason,
-  tools: readonly ToolDeclaration[],
+  sent: OpeningDefinitions,
 ): Promise<SessionStart> {
   const run = loop.step.run;
   const source = { definitions: run.context.definitions, model: run.model };
@@ -62,8 +68,8 @@ export async function writeOpening(
     reason: reason.reason,
     summary: null,
     cacheKey: crypto.randomUUID(),
-    systemHash: hashText(rendered.system),
-    toolsHash: hashText(serializeInput(tools)),
+    systemHash: hashText(sent.system),
+    toolsHash: hashText(serializeInput(sent.tools)),
   });
 
   const written = await writeStepRecords(loop, [
@@ -71,7 +77,7 @@ export async function writeOpening(
       kind: modelTranscriptOpenedCodec.kind,
       definitions: source.definitions(),
       payload: modelTranscriptOpenedCodec.encode(payload),
-      erasable: { system: rendered.system, tools, messages },
+      erasable: { system: sent.system, tools: sent.tools, messages },
     },
     ...notice,
   ]);

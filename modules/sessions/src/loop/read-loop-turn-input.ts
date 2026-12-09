@@ -25,8 +25,6 @@ export interface TurnInputPlan {
 }
 
 export interface LoopTurnInput {
-  readonly system: string;
-
   // the opening's blocks and its record, when the step opens a transcript
   readonly opening: { readonly blocks: readonly string[]; readonly record: OpeningRecord } | null;
 
@@ -91,7 +89,6 @@ export async function readLoopTurnInput(
     first === undefined ? [preamble.join('\n\n')] : [[...preamble, first].join('\n\n'), ...rest];
 
   return {
-    system: turn.context.systemPrompt,
     opening: opening === null ? null : { blocks: opening.blocks, record: opening.record },
     messages: joined
       .filter((text) => text !== '')
