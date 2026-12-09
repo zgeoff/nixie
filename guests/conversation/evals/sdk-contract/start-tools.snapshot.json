@@ -51,9 +51,7 @@
           "items": {
             "type": "string"
           },
-          "uniqueItems": true,
-          "maxItems": 50,
-          "description": "Up to 50 skills you hold that the task may read, by name, such as [\"tide-tables\"]. With any skill, the task also gets skill.read, skill.reload and skill.reload_all, so leave those out of tools. Leave it out for a task with no skills."
+          "description": "The skills you hold that the task may read, by name, such as [\"tide-tables\"]. With any skill, the task also gets skill.read, skill.reload and skill.reload_all, so leave those out of tools. Leave it out for a task with no skills."
         },
         "report": {
           "type": "string",

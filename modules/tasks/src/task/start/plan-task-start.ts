@@ -233,13 +233,17 @@ function pickToolRefusal(
   memoryTools: readonly string[],
 ): Omit<ToolRefusal, 'accepted'> | null {
   const checks: readonly [ToolRefusalReason, (tool: string) => boolean][] = [
-    ['wider_tools', (tool) => findHeldToolName(tool, starterTools) === null],
-
-    // a task gets the skill tools with the skills its start names, never by name
+    // a task gets the skill tools with the skills its start names, never by name, whether or not
+    // its starter holds them
     [
       'skill_tools',
-      (tool) => bounds.conversationTools.includes(tool) && jobSkillToolNames.includes(tool),
+      (tool) => {
+        const skillTool = findHeldToolName(tool, jobSkillToolNames);
+
+        return skillTool !== null && bounds.conversationTools.includes(skillTool);
+      },
     ],
+    ['wider_tools', (tool) => findHeldToolName(tool, starterTools) === null],
     ['conversation_tools', (tool) => bounds.conversationTools.includes(tool)],
     [
       'memory_tools',

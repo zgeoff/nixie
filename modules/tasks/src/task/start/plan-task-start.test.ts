@@ -359,6 +359,32 @@ test('it refuses a skill tool that the start names in its tools, though the star
   });
 });
 
+test.each(['skill.read', 'mcp__nixie__skill_read'])(
+  'it refuses %s in the start tools as a skill tool, though the starter lacks it',
+  (tool) => {
+    expect(
+      planTaskStart(
+        { tools: [tool] },
+        {
+          tools: ['task.list', 'task.message'],
+          memory: 'read',
+          persona: 'default',
+          log: 'own',
+          skills: [],
+        },
+        buildMockTaskStartBounds(),
+      ),
+    ).toStrictEqual({
+      status: 'refused',
+      refusal: {
+        reason: 'skill_tools',
+        tools: [tool],
+        accepted: ['task.list', 'task.message'],
+      },
+    });
+  },
+);
+
 test('it tells the model to name skills, not skill tools, when a start lists a skill tool', () => {
   expect(
     renderChoiceRefusal({
@@ -470,7 +496,19 @@ test.each([
     buildMockTaskStartBounds(),
   );
 
-  expect(plan).not.toHaveProperty('options.skills');
+  expect(plan).toStrictEqual({
+    status: 'planned',
+    options: {
+      model: null,
+      profile: null,
+      persona: 'default',
+      memory: 'none',
+      log: 'own',
+      tools: ['task.list', 'task.message', 'task.report'],
+      report: 'wake',
+      limits: { turns: 25, dollars: 2 },
+    },
+  });
 });
 
 test('it plans a task with no persona and no memory that holds a skill', () => {
