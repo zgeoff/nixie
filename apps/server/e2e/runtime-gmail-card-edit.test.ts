@@ -77,10 +77,6 @@ async function setupTest() {
       throw new Error('the call left no card');
     }
 
-    // The turn that raised the card ends before the test answers it. A crash after the answer
-    // would otherwise rerun that turn, and the rerun would take the reply scripted for the next.
-    await nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
-
     return { process, api, item, connection: connected.connection };
   };
 
@@ -220,6 +216,9 @@ test('it sends only the approved mail once when nixie dies after Gmail took it a
   const ctx = await setupTest();
   const asked = await ctx.askForSend({ text: 'The notes are attached.' });
 
+  // a kill before the turn that asked commits reruns that turn, and the rerun takes the reply
+  // scripted for the turn that reads the result
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
   await asked.process.request('arm', { point: 'attempt.result.before' });
 
   const answering = asked.api.client.approvals.answerProposal({
