@@ -1,0 +1,492 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { sql } from 'kysely';
+import { z } from 'zod';
+import { readQueryRows } from '../read-query-rows';
+import { nixieSchema } from '../schema/nixie-schema';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
+import { workerRecordsPurgeMigration } from './0124-worker-records-purge-migration';
+
+interface RecordOptions {
+  readonly thread?: string;
+  readonly parent?: number;
+  readonly keyID?: string;
+  readonly recordedAtMs?: number;
+}
+
+async function setupTest() {
+  const testDB = await createMigrationTestDB({ before: workerRecordsPurgeMigration });
+
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
+
+  const db = testDB.db;
+
+  const writeRecord = async (
+    kind: string,
+    payload: object,
+    options: RecordOptions = {},
+  ): Promise<number> => {
+    const rows = await readQueryRows(
+      sql`insert into records
+          (recorded_at, kind, thread, parent, snapshot_hash, payload, key_id, sealed)
+        values (${options.recordedAtMs ?? 1}, ${kind}, ${options.thread ?? 'task-1'},
+          ${options.parent ?? null}, 'snapshot', ${JSON.stringify(payload)},
+          ${options.keyID ?? null}, ${options.keyID === undefined ? null : new Uint8Array([1])})
+        returning sequence`,
+      db,
+      z.object({ sequence: z.number() }),
+    );
+
+    return rows[0]?.sequence ?? 0;
+  };
+
+  const readRows = (query: ReturnType<typeof sql>) =>
+    readQueryRows(query, db, z.record(z.string(), z.unknown()));
+
+  return {
+    db,
+    runMigration: () => db.transaction().execute((tx) => workerRecordsPurgeMigration.up(tx)),
+    writeRecord,
+    writeLedgerRow: async (ledgerKey: string, amount: number): Promise<void> => {
+      const [counter = '', unit = '', kind = '', start = ''] = ledgerKey.split('|');
+
+      await sql`insert into spend_ledger
+          (ledger_key, counter, unit, period_kind, period_start, amount)
+        values (${ledgerKey}, ${counter}, ${unit}, ${kind}, ${start}, ${amount})`.execute(db);
+    },
+    writeBucket: async (bucketStartMs: number, turns: number): Promise<void> => {
+      await sql`insert into spend_turns (bucket_start, turns)
+        values (${bucketStartMs}, ${turns})`.execute(db);
+    },
+    writeFolded: async (throughSequence: number): Promise<void> => {
+      await sql`insert into spend_turns_folded (id, through_sequence)
+        values (1, ${throughSequence})`.execute(db);
+    },
+    writeChange: async (
+      sequence: number,
+      projection: string,
+      rowKey: string,
+      row: object,
+    ): Promise<void> => {
+      await sql`insert into projection_changes (sequence, projection, row_key, row)
+        values (${sequence}, ${projection}, ${rowKey}, ${JSON.stringify(row)})`.execute(db);
+    },
+    writeExpiredKey: async (keyID: string, startedSequence: number): Promise<void> => {
+      await sql`insert into expired_keys (key_id, started_sequence)
+        values (${keyID}, ${startedSequence})`.execute(db);
+    },
+    readKinds: async (): Promise<string[]> => {
+      const rows = await readQueryRows(
+        sql`select kind from records order by sequence`,
+        db,
+        z.object({ kind: z.string() }),
+      );
+
+      return rows.map((row) => row.kind);
+    },
+    readPurgedKeys: async (): Promise<string[]> => {
+      const rows = await readQueryRows(
+        sql`select key_id from purged_record_keys order by key_id`,
+        db,
+        z.object({ key_id: z.string() }),
+      );
+
+      return rows.map((row) => row.key_id);
+    },
+    readExpiredKeys: () => readRows(sql`select key_id from expired_keys order by key_id`),
+    readLedger: () =>
+      readRows(sql`select ledger_key, amount from spend_ledger order by ledger_key`),
+    readBuckets: () =>
+      readRows(sql`select bucket_start, turns from spend_turns order by bucket_start`),
+    readChanges: (projection: string) =>
+      readRows(sql`select sequence, row_key, row from projection_changes
+        where projection = ${projection} order by sequence, row_key`),
+  };
+}
+
+test('it moves the schema to version 124 and keeps the oldest reader', () => {
+  expect({
+    version: nixieSchema.migrations.indexOf(workerRecordsPurgeMigration) + 1,
+    oldestReader: nixieSchema.oldestReader,
+  }).toStrictEqual({ version: 124, oldestReader: 123 });
+});
+
+test("it removes each worker run's records, its meter reads and the forgets that name them, and keeps every other record", async () => {
+  const ctx = await setupTest();
+  const call = await ctx.writeRecord('tool_called', { tool: 'worker.run' });
+
+  await ctx.writeRecord('task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'box-1',
+    reason: 'run_start',
+    countMicros: 0,
+  });
+
+  await ctx.writeRecord('worker.run_started', { workerRunID: 'worker-run-1' }, { parent: call });
+
+  const turn = await ctx.writeRecord(
+    'worker.turn_ended',
+    { workerRunID: 'worker-run-1', dollars: 0.2 },
+    {
+      parent: call,
+      keyID: 'key-turn',
+    },
+  );
+
+  await ctx.writeRecord(
+    'worker.gateway_charged',
+    { workerRunID: 'worker-run-1', dollars: 0.1 },
+    {
+      parent: call,
+    },
+  );
+
+  const ended = await ctx.writeRecord(
+    'worker.run_ended',
+    { workerRunID: 'worker-run-1' },
+    {
+      parent: call,
+      keyID: 'key-ended',
+    },
+  );
+
+  await ctx.writeRecord('task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'box-2',
+    reason: 'worker_end',
+    countMicros: 300_000,
+  });
+
+  await ctx.writeRecord('tool_result', { callID: 'call-1' }, { parent: call, keyID: 'key-result' });
+
+  await ctx.writeRecord(
+    'record.forget_started',
+    { recordSequence: turn },
+    { thread: 'conversation' },
+  );
+
+  await ctx.writeRecord('record.forgotten', { recordSequence: turn }, { thread: 'conversation' });
+
+  await ctx.writeRecord('erasure.started', {
+    erasureID: 'erasure-record',
+    kind: 'record',
+    targetID: String(ended),
+    parentID: null,
+    capture: { keys: { ids: ['key-ended'] }, sessionCause: { recordSequence: ended } },
+  });
+
+  await ctx.writeRecord('erasure.finished', {
+    erasureID: 'erasure-record',
+    kind: 'record',
+    targetID: String(ended),
+  });
+
+  await ctx.runMigration();
+
+  const kinds = await ctx.readKinds();
+
+  expect(kinds).toStrictEqual(['tool_called', 'task.meter_read', 'tool_result']);
+});
+
+test("it lists each removed record's key, and removes only the expired keys that a removed record held", async () => {
+  const ctx = await setupTest();
+  const call = await ctx.writeRecord('tool_called', { tool: 'worker.run' });
+
+  await ctx.writeRecord(
+    'worker.turn_ended',
+    { workerRunID: 'worker-run-1' },
+    {
+      parent: call,
+      keyID: 'key-turn',
+    },
+  );
+
+  await ctx.writeRecord(
+    'worker.turn_ended',
+    { workerRunID: 'worker-run-1' },
+    {
+      parent: call,
+      keyID: 'key-late',
+    },
+  );
+
+  await ctx.writeRecord(
+    'worker.run_ended',
+    { workerRunID: 'worker-run-1' },
+    {
+      parent: call,
+      keyID: 'key-ended',
+    },
+  );
+
+  await ctx.writeRecord('tool_result', {}, { parent: call, keyID: 'key-result' });
+
+  const workerExpiry = await ctx.writeRecord('erasure.started', {
+    erasureID: 'expiry-worker',
+    kind: 'expiry',
+    targetID: '4',
+    parentID: null,
+    capture: { keys: { ids: ['key-late'] } },
+  });
+
+  const mixedExpiry = await ctx.writeRecord('erasure.started', {
+    erasureID: 'expiry-mixed',
+    kind: 'expiry',
+    targetID: '5',
+    parentID: null,
+    capture: { keys: { ids: ['key-turn', 'key-result'] } },
+  });
+
+  await ctx.writeExpiredKey('key-late', workerExpiry);
+  await ctx.writeExpiredKey('key-turn', mixedExpiry);
+  await ctx.writeExpiredKey('key-result', mixedExpiry);
+  await ctx.runMigration();
+
+  expect({
+    purged: await ctx.readPurgedKeys(),
+    expired: await ctx.readExpiredKeys(),
+    kinds: await ctx.readKinds(),
+  }).toStrictEqual({
+    purged: ['key-ended', 'key-late', 'key-turn'],
+    expired: [{ key_id: 'key-result' }],
+    kinds: ['tool_called', 'tool_result', 'erasure.started'],
+  });
+});
+
+test("it drops each worker run's ledger rows and sets a task run's row and its changes to the dollars of its kept reads", async () => {
+  const ctx = await setupTest();
+
+  const start = await ctx.writeRecord('task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'box-1',
+    reason: 'run_start',
+    countMicros: 1000,
+  });
+
+  await ctx.writeRecord('worker.turn_ended', { workerRunID: 'worker-run-1', taskRunID: 'run-1' });
+
+  const workerRead = await ctx.writeRecord('task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'box-2',
+    reason: 'worker_end',
+    countMicros: 300_000,
+  });
+
+  const ended = await ctx.writeRecord('worker.run_ended', {
+    workerRunID: 'worker-run-1',
+    taskRunID: 'run-1',
+  });
+
+  const stepEnd = await ctx.writeRecord('task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'box-1',
+    reason: 'step_end',
+    countMicros: 4000,
+  });
+
+  const runKey = 'task_run:run-1|micros:USD|none|';
+  const workerKey = 'worker_run:worker-run-1|micros:USD|none|';
+  const otherKey = 'task_run:run-2|micros:USD|none|';
+
+  await ctx.writeLedgerRow(runKey, 803_000);
+  await ctx.writeLedgerRow(workerKey, 500_000);
+  await ctx.writeLedgerRow(otherKey, 7000);
+  await ctx.writeChange(start, 'spend_ledger', runKey, { ledger_key: runKey, amount: 0 });
+
+  await ctx.writeChange(workerRead, 'spend_ledger', runKey, {
+    ledger_key: runKey,
+    amount: 800_000,
+  });
+
+  await ctx.writeChange(ended, 'spend_ledger', workerKey, {
+    ledger_key: workerKey,
+    amount: 500_000,
+  });
+
+  await ctx.writeChange(stepEnd, 'spend_ledger', runKey, { ledger_key: runKey, amount: 803_000 });
+  await ctx.runMigration();
+
+  expect({
+    ledger: await ctx.readLedger(),
+    changes: await ctx.readChanges('spend_ledger'),
+  }).toStrictEqual({
+    ledger: [
+      { ledger_key: runKey, amount: 3000 },
+      { ledger_key: otherKey, amount: 7000 },
+    ],
+    changes: [
+      { sequence: start, row_key: runKey, row: JSON.stringify({ ledger_key: runKey, amount: 0 }) },
+      {
+        sequence: stepEnd,
+        row_key: runKey,
+        row: JSON.stringify({ ledger_key: runKey, amount: 3000 }),
+      },
+    ],
+  });
+});
+
+test('it sets to zero the row of a task run whose only read was a worker run meter read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRecord('task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'box-2',
+    reason: 'worker_end',
+    countMicros: 300_000,
+  });
+
+  await ctx.writeLedgerRow('task_run:run-1|micros:USD|none|', 300_000);
+  await ctx.runMigration();
+
+  const ledger = await ctx.readLedger();
+
+  expect(ledger).toStrictEqual([{ ledger_key: 'task_run:run-1|micros:USD|none|', amount: 0 }]);
+});
+
+test("it takes each counted worker turn out of its bucket and out of the bucket's later changes", async () => {
+  const ctx = await setupTest();
+
+  const bucketMs = 900_000;
+
+  await ctx.writeRecord(
+    'worker.turn_ended',
+    { workerRunID: 'worker-run-1' },
+    {
+      recordedAtMs: bucketMs * 10 + 5,
+    },
+  );
+
+  const kept = await ctx.writeRecord('model.turn_ended', {}, { recordedAtMs: bucketMs * 10 + 60 });
+
+  await ctx.writeRecord(
+    'worker.turn_ended',
+    { workerRunID: 'worker-run-1' },
+    {
+      recordedAtMs: bucketMs * 11 + 5,
+    },
+  );
+
+  const folded = await ctx.writeRecord(
+    'worker.turn_ended',
+    { workerRunID: 'worker-run-1' },
+    {
+      recordedAtMs: bucketMs * 11 + 9,
+    },
+  );
+
+  await ctx.writeRecord(
+    'worker.turn_ended',
+    { workerRunID: 'worker-run-1' },
+    {
+      recordedAtMs: bucketMs * 12 + 5,
+    },
+  );
+
+  await ctx.writeBucket(bucketMs * 10, 2);
+  await ctx.writeBucket(bucketMs * 11, 2);
+  await ctx.writeFolded(folded);
+
+  await ctx.writeChange(kept, 'spend_turns', String(bucketMs * 10), {
+    bucket_start: bucketMs * 10,
+    turns: 2,
+  });
+
+  await ctx.runMigration();
+
+  expect({
+    buckets: await ctx.readBuckets(),
+    changes: await ctx.readChanges('spend_turns'),
+  }).toStrictEqual({
+    buckets: [{ bucket_start: bucketMs * 10, turns: 1 }],
+    changes: [
+      {
+        sequence: kept,
+        row_key: String(bucketMs * 10),
+        row: JSON.stringify({ bucket_start: bucketMs * 10, turns: 1 }),
+      },
+    ],
+  });
+});
+
+test('it puts back the triggers that refuse a delete of a record', async () => {
+  const ctx = await setupTest();
+  const kept = await ctx.writeRecord('owner_message', {});
+
+  await ctx.writeRecord('worker.run_started', { workerRunID: 'worker-run-1' });
+  await ctx.runMigration();
+
+  const [removed] = await Promise.allSettled([
+    sql`delete from records where sequence = ${kept}`.execute(ctx.db),
+  ]);
+
+  expect(removed).toMatchObject({ status: 'rejected' });
+});
+
+test('it creates an empty key list and changes nothing else in a database with no worker run', async () => {
+  const ctx = await setupTest();
+  const turn = await ctx.writeRecord('model.turn_ended', {}, { recordedAtMs: 900_000 });
+
+  await ctx.writeRecord('task.meter_read', {
+    taskRunID: 'run-1',
+    sandbox: 'box-1',
+    reason: 'run_start',
+    countMicros: 1000,
+  });
+
+  await ctx.writeLedgerRow('task_run:run-1|micros:USD|none|', 2000);
+  await ctx.writeBucket(900_000, 1);
+  await ctx.writeChange(turn, 'spend_turns', '900000', { bucket_start: 900_000, turns: 1 });
+  await ctx.runMigration();
+
+  expect({
+    kinds: await ctx.readKinds(),
+    purged: await ctx.readPurgedKeys(),
+    ledger: await ctx.readLedger(),
+    buckets: await ctx.readBuckets(),
+    changes: await ctx.readChanges('spend_turns'),
+  }).toStrictEqual({
+    kinds: ['model.turn_ended', 'task.meter_read'],
+    purged: [],
+    ledger: [{ ledger_key: 'task_run:run-1|micros:USD|none|', amount: 2000 }],
+    buckets: [{ bucket_start: 900_000, turns: 1 }],
+    changes: [
+      {
+        sequence: turn,
+        row_key: '900000',
+        row: JSON.stringify({ bucket_start: 900_000, turns: 1 }),
+      },
+    ],
+  });
+});
+
+test('it stops and names the kept record that points at a worker run record', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.writeRecord(
+    'worker.run_started',
+    { workerRunID: 'worker-run-1' },
+    {
+      keyID: 'key-started',
+    },
+  );
+
+  await ctx.writeRecord('moment.kept', { firstSequence: started, lastSequence: started });
+
+  const [migrated] = await Promise.allSettled([ctx.runMigration()]);
+
+  expect(migrated).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringMatching(/^record \d+ refers to a record/u) },
+  });
+});
+
+test('it leaves every record in place when it stops', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.writeRecord('worker.run_started', { workerRunID: 'worker-run-1' });
+
+  await ctx.writeRecord('moment.kept', { firstSequence: started, lastSequence: started });
+  await Promise.allSettled([ctx.runMigration()]);
+
+  const kinds = await ctx.readKinds();
+
+  expect(kinds).toStrictEqual(['worker.run_started', 'moment.kept']);
+});

@@ -370,6 +370,10 @@ interface ExpiredKeyRow {
   readonly started_sequence: number;
 }
 
+interface PurgedRecordKeyRow {
+  readonly key_id: string;
+}
+
 interface RecordAttachmentRow {
   readonly sequence: number;
   readonly position: number;
@@ -393,6 +397,7 @@ export type LogTables = CheckedTables<
     pause_exemptions: PauseExemptionRow;
     recoveries: RecoveryRow;
     expired_keys: ExpiredKeyRow;
+    purged_record_keys: PurgedRecordKeyRow;
   }>
 >;
 
