@@ -309,6 +309,10 @@ export interface Prepared {
   // card can show them. A forget of the record erases them.
   readonly attachments?: readonly Uint8Array<ArrayBuffer>[];
 
+  // Keeps the attachments when a rule allows the call, so its run reads what its preparation found.
+  // Without it, only a call that asks keeps them.
+  readonly isKeptWhenAllowed?: boolean;
+
   // Runs once the call's record holds the attachments, with its sequence, so a tool can erase them
   // when what they show changed since it prepared them.
   readonly settleAttachments?: (callSequence: number) => Promise<void>;

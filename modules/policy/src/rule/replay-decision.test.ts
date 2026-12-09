@@ -88,6 +88,88 @@ test.each([
   },
 );
 
+test('it replays a send that a rule covers today as the ask it recorded, with the permissions it recorded', async () => {
+  const ctx = buildTestDecisionPoint({
+    rules: [
+      buildRuleEntry('allow-all-sends', {
+        outcome: 'allow',
+        effects: ['send'],
+        destinations: ['*'],
+      }),
+    ],
+  });
+
+  const policyCall = buildPolicyCall({
+    destinations: [{ value: 'sam@example.org', replyTarget: false }],
+  });
+
+  const answered = await ctx.decide(policyCall);
+
+  const stored = toStoredDecision(answered.decision, policyCall);
+
+  const replayed = await replayDecision(ctx.replay, {
+    tool: policyCall.tool,
+    input: {},
+    destinations: policyCall.destinations,
+    decision: {
+      ...stored,
+      outcome: 'ask',
+      stage: 5,
+      rule: null,
+      cause: 'outside_steering',
+      permissions: [null],
+    },
+    snapshot: policyCall.snapshot,
+    at: policyCall.at,
+  });
+
+  expect(replayed).toStrictEqual({
+    decision: {
+      outcome: 'ask',
+      stage: 5,
+      rule: null,
+      cause: 'outside_steering',
+      destinations: [{ value: 'sam@example.org', permission: null }],
+      snapshot: policyCall.snapshot,
+    },
+    sentence: null,
+  });
+});
+
+test('it keeps the permissions of a record from before the consent checker went', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
+  });
+
+  const policyCall = buildPolicyCall({
+    destinations: [{ value: 'sam@example.org', replyTarget: false }],
+  });
+
+  const answered = await ctx.decide(policyCall);
+
+  const stored = toStoredDecision(answered.decision, policyCall);
+
+  const replayed = await replayDecision(ctx.replay, {
+    tool: policyCall.tool,
+    input: {},
+    destinations: policyCall.destinations,
+    decision: {
+      ...stored,
+      outcome: 'allow',
+      stage: 7,
+      rule: null,
+      permissions: [{ by: 'rule', ruleID: 'allow-sends' }],
+      consentCheck: { messageSequences: [7], codeCheck: 'pass', checker: 'yes' },
+    },
+    snapshot: policyCall.snapshot,
+    at: policyCall.at,
+  });
+
+  expect(replayed?.decision.destinations).toStrictEqual([
+    { value: 'sam@example.org', permission: { by: 'rule', ruleID: 'allow-sends' } },
+  ]);
+});
+
 test('it has no replay for a record from before the full decision point', async () => {
   const ctx = buildTestDecisionPoint();
 

@@ -66,6 +66,7 @@ export function buildDeviceAddPackageTool(options: DeviceToolOptions): ToolDefin
         destinations: [new URL(found.fetching.registry).host],
         expectURL: `${tarballURL}#${metadata.integrity}`,
         attachments: [toPackageCardBytes(metadata)],
+        isKeptWhenAllowed: true,
       };
     },
     run: (call, context) =>

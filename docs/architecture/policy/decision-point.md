@@ -93,7 +93,9 @@ authorize a self-note move by rule, check the subject explicitly.
 Record the stage that decided the call and the evidence for the verdict, such as the rule revision
 or the destination permissions. A decision recorded when a consent checker still ran keeps its
 consent result. It replays as the outcome it recorded, because no stage can reproduce a model's
-answer.
+answer. A record whose stages now end in another outcome, stage or cause, such as a send that a `*`
+rule covers since the upgrade, also replays as what it recorded, with the destination permissions
+and places it recorded. The history says what was decided then.
 
 To recheck a queued call, nixie uses current policy and time with the recorded scope and
 destinations. Nixie evaluates the queued arguments, including edits made during approval, and can
