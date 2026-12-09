@@ -3,13 +3,14 @@ import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
 import type { DirectResult } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildPasswordHeldValue } from '../guard/build-password-held-value';
+import { redactHeldResult } from '../guard/redact-held-result';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { createPassword } from './create-password';
 import { isFillUnsent } from './is-fill-unsent';
 import { passwordRulesSchema } from './password-rules';
 import { pickFillResult } from './pick-fill-result';
-import { redactHeldSecrets } from './redact-held-secrets';
 import { refuseAccount } from './refuse-account';
 import { writeFillFailureRecord } from './write-fill-failure-record';
 
@@ -95,12 +96,12 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
     return refuseAccount('ENTRY_CHANGED', `${account} changed, so nothing was filled. Ask again`);
   }
 
-  const held = [filled.result.secret];
+  const held = [buildPasswordHeldValue(account, filled.result.secret)];
   const sorted = sortCallResult(filled.result.called);
   const isUnsent = isFillUnsent(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    const refused = redactHeldSecrets(sorted.result, held);
+    const refused = await redactHeldResult(run.options.service.guard, sorted.result, held);
 
     return isUnsent ? removeUnsent(run, account, refused) : keepPending(refused, account);
   }
@@ -119,24 +120,25 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
     heldSecrets: held,
   });
 
-  const result = redactHeldSecrets(
-    pickFillResult(sorted.reply, {
-      tool: 'account.sign_up',
-      tab: input.tab,
-      account,
-      isAssistantOwned: true,
-      isMailOn: run.options.isMailOn,
-      ownerName: run.options.ownerName,
-    }),
-    held,
-  );
+  const picked = pickFillResult(sorted.reply, {
+    tool: 'account.sign_up',
+    tab: input.tab,
+    account,
+    isAssistantOwned: true,
+    isMailOn: run.options.isMailOn,
+    ownerName: run.options.ownerName,
+  });
+
+  // read from the result as the fill made it, because a scrub could cut a status word that another
+  // entry's password happens to equal
+  const isReady =
+    picked.result['status'] === 'signed_in' || picked.result['status'] === 'next_step';
+
+  const result = await redactHeldResult(run.options.service.guard, picked, held);
 
   if (!sorted.reply.ok) {
     return isUnsent ? removeUnsent(run, account, result) : keepPending(result, account);
   }
-
-  const isReady =
-    result.result['status'] === 'signed_in' || result.result['status'] === 'next_step';
 
   if (isReady) {
     await run.options.service.readyEntry(account);

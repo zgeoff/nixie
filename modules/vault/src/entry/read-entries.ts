@@ -16,6 +16,10 @@ export interface ListedEntry {
   readonly username: string | null;
   readonly placeID: string | null;
   readonly state: VaultState;
+
+  // false for a password shorter than the minimum, which nixie can't redact; null where no secret is
+  // open to measure: a card, a forgotten entry and a locked entry
+  readonly isGuarded: boolean | null;
 }
 
 const originsSchema = z.array(z.string());
@@ -23,6 +27,7 @@ const originsSchema = z.array(z.string());
 // Every entry with its label opened. The label key is the one thing a read opens, never a secret.
 export async function readEntries(
   log: Pick<Log, 'writer' | 'deploymentKey'>,
+  minChars: number,
 ): Promise<readonly ListedEntry[]> {
   const db = log.writer.db.$extendTables<VaultTables>();
 
@@ -51,7 +56,33 @@ export async function readEntries(
         username: row.username,
         placeID: row.place_id,
         state,
+        isGuarded: await readIsGuarded(log, row, { state, minChars }),
       };
     }),
   );
+}
+
+interface GuardedRow {
+  readonly kind: string;
+  readonly is_locked: number;
+  readonly secret_key_id: string;
+}
+
+interface GuardedFacts {
+  readonly state: VaultState;
+  readonly minChars: number;
+}
+
+async function readIsGuarded(
+  log: Pick<Log, 'writer' | 'deploymentKey'>,
+  row: GuardedRow,
+  facts: GuardedFacts,
+): Promise<boolean | null> {
+  if (row.kind === 'card' || row.is_locked === 1 || facts.state === 'forgotten') {
+    return null;
+  }
+
+  const secret = await readSealedValue(log, row.secret_key_id, 'secret');
+
+  return secret === null ? null : secret.length >= facts.minChars;
 }

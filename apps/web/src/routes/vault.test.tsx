@@ -91,6 +91,39 @@ test('it adds an entry in the default group when the passkey window is open', as
   ]);
 });
 
+test('it saves a password shorter than the minimum and warns that nixie cannot redact it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  const rendered = renderRoute('/vault');
+
+  const label = await rendered.findByLabelText('Label');
+
+  const submit = rendered.getByRole('button', { name: 'Add entry' });
+
+  await waitFor(() => {
+    expect(submit).toBeEnabled();
+  });
+
+  await ctx.user.type(label, 'Shed login');
+  await ctx.user.type(rendered.getByLabelText(/^Site/u), 'https://shed.example.org');
+  await ctx.user.type(rendered.getByLabelText('Password'), 'e');
+  await ctx.user.click(submit);
+
+  const warning = await rendered.findByText(
+    "Warning: its password is shorter than 8 characters, so nixie can't redact it",
+  );
+
+  expect({
+    warning: warning.getAttribute('role'),
+    saved: vaultStore.entries.all().length,
+  }).toStrictEqual({
+    warning: 'alert',
+    saved: 1,
+  });
+});
+
 test('it adds a card with its monthly budget, and lists it without its number', async () => {
   const ctx = await setupTest();
 

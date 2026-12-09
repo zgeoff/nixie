@@ -14,6 +14,7 @@
     "rules:check": "bun src/run-rule-check.ts"
   },
   "dependencies": {
+    "@heynixie/egress": "workspace:*",
     "re2js": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

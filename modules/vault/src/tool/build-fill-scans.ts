@@ -1,5 +1,6 @@
 import type { makeActionScans } from '@heynixie/connectors/computer';
-import { buildSecretPattern } from '../guard/build-secret-pattern';
+import { buildGuardedForms, hasMarkedForm, scrubMarkedText } from '@heynixie/egress/credential';
+import type { MarkedForm } from '@heynixie/egress/credential';
 import type { VaultGuard } from '../types';
 
 type Scans = ReturnType<typeof makeActionScans>;
@@ -23,7 +24,7 @@ export interface FillScanFacts {
   };
 
   // every secret of the vault, the entries other than this one included
-  readonly guard: Pick<VaultGuard, 'probeSecretHeld'>;
+  readonly guard: Pick<VaultGuard, 'probeSecretHeld' | 'minChars'>;
 }
 
 const heldReason =
@@ -34,9 +35,19 @@ const heldReason =
 // of the fill or of the vault. The proxy's Host header names an http origin.
 export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
   const codes = facts.codes ?? [];
-  const pattern = buildSecretPattern([...facts.secrets, ...codes]);
-  const secretPattern = buildSecretPattern(facts.secrets);
-  const codePattern = buildSecretPattern(codes);
+  const minChars = facts.guard.minChars;
+
+  const secretForms = buildGuardedForms(
+    facts.secrets.map((value) => ({ value, kind: 'text' as const, marker: '' })),
+    minChars,
+  );
+
+  const codeForms = buildGuardedForms(
+    codes.map((value) => ({ value, kind: 'card_code' as const, marker: '' })),
+    minChars,
+  );
+
+  const pattern = [...secretForms, ...codeForms];
 
   const origins = new Set((facts.origins ?? []).map((origin) => URL.parse(origin)?.origin ?? ''));
 
@@ -62,7 +73,8 @@ export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
       });
 
       const isFillSecretHeld =
-        !isOwn && (isMatched(text, secretPattern) || isMatched(pickCodeText(text), codePattern));
+        !isOwn &&
+        (hasMarkedForm(text, secretForms) || hasMarkedForm(pickCodeText(text), codeForms));
 
       return isVaultSecretHeld || isFillSecretHeld
         ? { kind: 'refuse', reason: heldReason }
@@ -113,8 +125,8 @@ function pickOriginHeader(text: string): string | null {
   return null;
 }
 
-function removeSecrets(text: string, pattern: RegExp | null): string {
-  const bare = pattern === null ? text : text.replace(pattern, '');
+function removeSecrets(text: string, forms: readonly MarkedForm[]): string {
+  const bare = forms.length === 0 ? text : scrubMarkedText(text, forms);
 
   // a form body's next field would read as part of an emptied password's value
   const bodyStart = bare.indexOf('\n\n');
@@ -132,8 +144,4 @@ function pickCodeText(text: string): string {
   const query = URL.parse(requestLine.slice(requestLine.indexOf(' ') + 1).trim())?.search ?? '';
 
   return bodyStart === -1 ? query : `${query}\n${text.slice(bodyStart + 2)}`;
-}
-
-function isMatched(text: string, pattern: RegExp | null): boolean {
-  return pattern !== null && text.search(pattern) !== -1;
 }

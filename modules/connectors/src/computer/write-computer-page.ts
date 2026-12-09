@@ -6,7 +6,6 @@ import { writeWebFetchPage } from '../web/write-web-fetch-page';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { buildChallengeField } from './handover/build-challenge-field';
 import { refuseComputer } from './run-computer-call';
-import { pickText, redactComputerResult } from './with-secret-redaction';
 
 type PageReply = Extract<ComputerReply, { kind: 'page' }>;
 
@@ -19,25 +18,19 @@ export async function writeComputerPage(
   tab: string,
   reply: PageReply,
 ): Promise<DirectResult> {
-  const redacted = await redactComputerResult(options, {
-    text: reply.page.text,
-    url: reply.page.url,
-    links: reply.page.links,
-  });
+  const scrub = await readStoredScrubber(options);
 
   const stored = await writeWebFetchPage(
     options.log,
     {
-      url: pickText(redacted['url']),
+      url: scrub(reply.page.url),
       fetchURL: 'computer tab',
       status: reply.page.status,
       contentType: null,
       isTruncated: false,
       blocked: 'computer_tab',
-      text: pickText(redacted['text']),
-      links: Array.isArray(redacted['links'])
-        ? redacted['links'].filter((link) => typeof link === 'string')
-        : [],
+      text: scrub(reply.page.text),
+      links: reply.page.links.map((link) => scrub(link)),
     },
     getPageSession(run),
     {
@@ -66,4 +59,14 @@ export async function writeComputerPage(
   };
 
   return { result };
+}
+
+// The stored copy keeps no vault secret at rest, so the scrub that a stored page gets is the one
+// that the guard builds when it is bound
+function readStoredScrubber(
+  options: Pick<ComputerToolOptions, 'readGuard'>,
+): Promise<(text: string) => string> {
+  return options.readGuard === undefined
+    ? Promise.resolve((text: string) => text)
+    : options.readGuard().readScrubber();
 }

@@ -14,6 +14,10 @@ export interface PageFetch {
   // the short ID of the place you blocked that covers a URL, or null; absent when no place is blocked
   readonly findBlockedPlace?: (url: string) => Promise<string | null>;
 
+  // the scrub of a stored secret, which cuts a page whole before it is split into parts; absent
+  // when no guard is bound
+  readonly readScrubber?: () => Promise<(text: string) => string>;
+
   // what the secret scan of this call needs
   readonly secretScan: SecretScanSetup;
   readonly session: PageSession;

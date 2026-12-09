@@ -8,7 +8,7 @@ function setupTest() {
   const logged: { event: string; fields: LogFields | undefined }[] = [];
 
   const scan = makeDeviceURLScan({
-    findSecret: makeSecretFinder(() => []),
+    findSecret: makeSecretFinder(() => [], 8),
     logger: (event, fields) => {
       logged.push({ event, fields });
     },

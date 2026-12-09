@@ -96,7 +96,10 @@ test('it fills the username and the new-password fields with one made password a
 test('it keeps the made password out of the result and out of every record', async () => {
   const ctx = await setupTest();
   const response = await ctx.runCall('account.sign_up', ctx.signUpInput);
-  const password = await ctx.readSecret(ctx.readSignedUpAccount(response));
+
+  const account = ctx.readSignedUpAccount(response);
+
+  const password = await ctx.readSecret(account);
   const records = await ctx.readEveryRecord();
 
   expect([JSON.stringify(response).includes(password), records.includes(password)]).toStrictEqual([
@@ -399,7 +402,10 @@ test('it writes the fill record and a dump with no vault secret in it when a sig
   };
 
   const response = await ctx.runCall('account.sign_up', ctx.signUpInput);
-  const password = await ctx.readSecret(ctx.readSignedUpAccount(response));
+
+  const account = ctx.readSignedUpAccount(response);
+
+  const password = await ctx.readSecret(account);
 
   const [failed] = await readRecords(ctx.api.context.log, {
     afterSequence: 0,
@@ -434,7 +440,7 @@ test('it writes the fill record and a dump with no vault secret in it when a sig
       status: 'readable',
       fields: { url: 'https://library.example.org/join?token=abc', labels: ['Choose a password'] },
     },
-    '<input value="••••••••">',
+    `<input value="[vault password removed: ${account}]">`,
     false,
   ]);
 
@@ -492,7 +498,10 @@ test('it dots out a password that the page echoes in the report and in the dump,
   };
 
   const response = await ctx.runCall('account.sign_up', ctx.signUpInput);
-  const password = await ctx.readSecret(ctx.readSignedUpAccount(response));
+
+  const account = ctx.readSignedUpAccount(response);
+
+  const password = await ctx.readSecret(account);
 
   const [failed] = await readRecords(ctx.api.context.log, {
     afterSequence: 0,
@@ -519,7 +528,11 @@ test('it dots out a password that the page echoes in the report and in the dump,
     held.includes(password),
     held.includes(encodeURIComponent(password)),
     requests,
-  ]).toStrictEqual([false, false, 'GET https://library.example.org/join?pw=••••••••']);
+  ]).toStrictEqual([
+    false,
+    false,
+    `GET https://library.example.org/join?pw=[vault password removed: ${account}]`,
+  ]);
 });
 
 test('it deletes the dump of a failed fill when its record is forgotten', async () => {
@@ -555,4 +568,26 @@ test('it deletes the dump of a failed fill when its record is forgotten', async 
   const after = await readdir(folder);
 
   expect([before, after]).toStrictEqual([[expect.stringMatching(/\.tar\.zst$/u)], []]);
+});
+
+test('it leaves the new entry ready when another entry holds a password that equals the status word', async () => {
+  const ctx = await setupTest();
+
+  await ctx.api.vault.addEntry({
+    label: 'an entry whose password is a status word',
+    origins: ['https://other.example.org'],
+    username: null,
+    password: 'signed_in',
+    group: undefined,
+    isAssistantOwned: false,
+    guard: () => Promise.resolve(true),
+  });
+
+  const response = await ctx.runCall('account.sign_up', ctx.signUpInput);
+
+  const account = ctx.readSignedUpAccount(response);
+
+  const facts = await ctx.api.vault.readEntryFacts(account);
+
+  expect(facts?.state).toBe('ready');
 });

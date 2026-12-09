@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import type { BudgetsContext } from '@heynixie/budgets';
 import { buildBuiltInBudgets, readBudgetLedger } from '@heynixie/budgets';
+import type { GuardedValue } from '@heynixie/egress/credential';
 import { CredentialRefusalError } from '@heynixie/egress/credential';
 import {
   readRecordAttachments,
@@ -51,6 +52,7 @@ interface SetupConfig {
   readonly snapshotTools?: ReadonlyMap<string, EffectDeclaration>;
 
   readonly ownValues?: () => readonly string[];
+  readonly guardedValues?: () => readonly GuardedValue[];
 
   readonly proposalConfig?: ProposalConfig;
 
@@ -102,7 +104,22 @@ async function setupTest(config: SetupConfig) {
     budgets,
     ...(config.retry === undefined ? {} : { retry: config.retry }),
     ...(config.requireStepHeld === undefined ? {} : { requireStepHeld: config.requireStepHeld }),
-    ...(config.ownValues === undefined ? {} : { readOwnValues: config.ownValues }),
+    ...(config.ownValues === undefined && config.guardedValues === undefined
+      ? {}
+      : {
+          guarded: {
+            readValues: () =>
+              Promise.resolve([
+                ...(config.ownValues?.() ?? []).map((value): GuardedValue => ({
+                  value,
+                  kind: 'text',
+                  marker: '[secret removed]',
+                })),
+                ...(config.guardedValues?.() ?? []),
+              ]),
+            minChars: 8,
+          },
+        }),
   };
 
   return {
@@ -5717,4 +5734,43 @@ test('it fences a destination that no place or rule covers inside the held call 
       ),
     },
   ]);
+});
+
+test('it cuts a vault secret with its marker, a card code beside no digit, and leaves a short password', async () => {
+  const ctx = await setupTest({
+    guardedValues: () => [
+      { value: 'vault-pass-word-1', kind: 'text', marker: '[vault password removed: A3]' },
+      { value: '581', kind: 'card_code', marker: '[vault card code removed: B7]' },
+      { value: 'e', kind: 'text', marker: '[vault password removed: C1]' },
+    ],
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'notes_read',
+        declaration: { effects: ['fetch'], results: { text: 'untrusted' } },
+        run: () =>
+          Promise.resolve({
+            status: 'ok',
+            result: { text: 'pw vault-pass-word-1 code 581 id 15812 the end' },
+          }),
+      }),
+    ],
+  });
+
+  await runToolCall(
+    { tool: 'notes_read', input: { query: 'milk' }, toolUseID: 'toolu_vault' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  const entries = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect(JSON.stringify(entries.map((entry) => entry.record.erasable))).toContain(
+    'pw [vault password removed: A3] code [vault card code removed: B7] id 15812 the end',
+  );
 });

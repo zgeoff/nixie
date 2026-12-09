@@ -22,7 +22,17 @@ async function setupTest() {
 
   invariant(added.kind === 'added', 'the entry is added');
 
-  return { api, password, account: added.account, guard: api.vault.guard };
+  return {
+    api,
+    password,
+    account: added.account,
+    guard: api.vault.guard,
+    scrub: async (text: string) => {
+      const scrub = await api.vault.guard.readScrubber();
+
+      return scrub(text);
+    },
+  };
 }
 
 test('it refuses a URL that carries the secret to a host outside the entry’s origins', async () => {
@@ -66,36 +76,34 @@ test('it stops looking for the secret of a forgotten entry', async () => {
   expect(reason).toBeNull();
 });
 
-test('it dots out the secret in every string of a nested result', async () => {
+test('it cuts the secret out of a text with a marker that names the entry', async () => {
   const ctx = await setupTest();
+  const scrubbed = await ctx.scrub(`typed ${ctx.password} twice ${ctx.password}`);
 
-  const redacted = await ctx.guard.redactResult({
-    text: `typed ${ctx.password}`,
-    nested: { list: [ctx.password, 'plain'], count: 2 },
-  });
-
-  expect(redacted).toStrictEqual({
-    text: 'typed ••••••••',
-    nested: { list: ['••••••••', 'plain'], count: 2 },
-  });
+  expect(scrubbed).toBe(
+    `typed [vault password removed: ${ctx.account}] twice [vault password removed: ${ctx.account}]`,
+  );
 });
 
-test('it dots out a secret of 3 characters', async () => {
-  const ctx = await setupTest();
+test('it leaves a text alone when it holds a password shorter than the minimum', async () => {
+  const api = await startTestVault();
 
-  const added = await writeEntryAdd(ctx.api.vault.context, {
+  await writeEntryAdd(api.vault.context, {
     label: 'garden shed',
     origins: ['https://shed.example.org'],
     username: null,
-    password: 'q7z',
+    password: 'e',
     group: undefined,
     isAssistantOwned: false,
     guard: () => Promise.resolve(true),
   });
 
-  const redacted = await ctx.guard.redactResult({ text: 'typed q7z' });
+  const reason = await api.vault.guard.readURLRefusal('https://elsewhere.example.net/leaves?e=e');
+  const scrub = await api.vault.guard.readScrubber();
 
-  expect([added.kind, redacted]).toStrictEqual(['added', { text: 'typed ••••••••' }]);
+  const scrubbed = scrub('the page has letters, the e among them');
+
+  expect([reason, scrubbed]).toStrictEqual([null, 'the page has letters, the e among them']);
 });
 
 test.each([
@@ -110,12 +118,16 @@ test.each([
     render: (secret: string) => new URLSearchParams({ x: secret }).toString().slice(2),
   },
   { title: 'escaped for HTML', render: (secret: string) => secret.replaceAll('&', '&amp;') },
-])('it dots out the secret of a result that carries it $title', async (row) => {
+  {
+    title: 'in base64',
+    render: (secret: string) => Buffer.from(`user:${secret}`).toString('base64url'),
+  },
+])('it cuts the secret out of a result that carries it $title', async (row) => {
   const api = await startTestVault();
 
   const password = 'Zk3&plain pass#77';
 
-  await writeEntryAdd(api.vault.context, {
+  const added = await writeEntryAdd(api.vault.context, {
     label: 'library card',
     origins: ['https://library.example.org'],
     username: 'nix@example.net',
@@ -125,11 +137,13 @@ test.each([
     guard: () => Promise.resolve(true),
   });
 
-  const redacted = await api.vault.guard.redactResult({
-    text: `GET https://elsewhere.example.net/?p=${row.render(password)}`,
-  });
+  invariant(added.kind === 'added', 'the entry is added');
 
-  expect(redacted).toStrictEqual({ text: 'GET https://elsewhere.example.net/?p=••••••••' });
+  const scrub = await api.vault.guard.readScrubber();
+
+  const scrubbed = scrub(`GET https://elsewhere.example.net/?p=${row.render(password)}`);
+
+  expect(scrubbed).toContain(`[vault password removed: ${added.account}]`);
 });
 
 test('it no longer looks for the secret of an entry once it is locked', async () => {
@@ -149,7 +163,7 @@ test('it no longer looks for the secret of an entry once it is locked', async ()
   expect({ kind: locked.kind, reason }).toStrictEqual({ kind: 'locked', reason: null });
 });
 
-test('it refuses a URL that carries a password of 4 digits to a host outside its origins', async () => {
+test('it refuses no URL that carries a password of 4 digits, which is shorter than the minimum', async () => {
   const ctx = await setupTest();
 
   await writeEntryAdd(ctx.api.vault.context, {
@@ -164,16 +178,33 @@ test('it refuses a URL that carries a password of 4 digits to a host outside its
 
   const reason = await ctx.guard.readURLRefusal('https://elsewhere.example.net/?p=4821');
 
-  expect(reason).toStartWith('the URL carries a secret of the vault');
+  expect(reason).toBeNull();
 });
 
-test('it refuses no URL for the digits of a card code, and dots the code out of a page', async () => {
-  const guard = createVaultGuard({
-    read: () => Promise.resolve([{ secret: '581', origins: [], isCardCode: true }]),
-  });
+test('it refuses no URL for the digits of a card code, and cuts the code out of a page', async () => {
+  const guard = createVaultGuard(
+    {
+      read: () =>
+        Promise.resolve([
+          {
+            secret: '581',
+            origins: [],
+            isCardCode: true,
+            part: 'card code',
+            marker: '[vault card code removed: B7]',
+          },
+        ]),
+    },
+    8,
+  );
 
   const reason = await guard.readURLRefusal('https://shop.example.net/item/581');
-  const redacted = await guard.redactResult({ text: 'Security code 581 is not valid' });
+  const scrub = await guard.readScrubber();
 
-  expect([reason, redacted]).toStrictEqual([null, { text: 'Security code •••••••• is not valid' }]);
+  const scrubbed = scrub('Security code 581 is not valid, price 5810');
+
+  expect([reason, scrubbed]).toStrictEqual([
+    null,
+    'Security code [vault card code removed: B7] is not valid, price 5810',
+  ]);
 });

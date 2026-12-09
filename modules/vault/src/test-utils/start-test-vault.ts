@@ -56,7 +56,12 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
         log: base.log,
         clock: base.clock,
         definitions: () => ({ snapshotHash: 'sha256:test' }),
-        settings: { defaultGroup: 'household', pendingNoticeAfterMs: 604_800_000, dumpsKept: 50 },
+        settings: {
+          defaultGroup: 'household',
+          pendingNoticeAfterMs: 604_800_000,
+          dumpsKept: 50,
+          redactMinChars: 8,
+        },
         bindingKey,
         createShortID,
       };

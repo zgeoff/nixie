@@ -77,7 +77,10 @@ test('it makes the default web fetch and turn-input scans refuse the push key fr
     });
 
   expect({
-    fetch: makeSecretFinder(readOwnValues)(`https://site.example/?k=${pushKey}`),
+    fetch: makeSecretFinder(
+      readOwnValues,
+      webFetchDefaults.secretOwnValueMinChars,
+    )(`https://site.example/?k=${pushKey}`),
     turnInput: makeOwnValueSearch(readOwnValues)(new TextEncoder().encode(`note ${pushKey}`)),
   }).toStrictEqual({ fetch: { rule: 'nixie-secret' }, turnInput: true });
 });
