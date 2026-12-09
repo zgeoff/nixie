@@ -124,7 +124,8 @@ models:
 // models module
 const loopHarnessDefinition: HarnessDefinition<'loop', LoopProfile>;
 
-// Beside the capability table, and keyed the same way. null: the capability table decides.
+// Beside the capability table, and keyed the same way. For null, the role's fit comes from the
+// capability table.
 const harnessRoles: Record<HarnessID, ReadonlySet<ModelRole> | null>;
 
 checkHarnessFit(profile, role); // → { fits: false, missing: [], role: 'call' }

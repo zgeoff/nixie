@@ -114,8 +114,8 @@ Where a step meets the records and results that exist:
   inbox sequences that the step's input records name, and its `sessionBoundary` is null.
 - The commit's own check, `pickNextState`, makes the task `ready` after a `wait` when unread input
   waits. A message that arrives during a turn's last round therefore starts the next turn.
-- `pickStepState` reads no further back than the last step commit, so it never says a turn is over.
-  `pickTurnEnd` alone says whether a commit ends the turn.
+- `pickStepState` reads no further back than the last step commit, so it never ends a turn. A step
+  learns whether its commit ends the turn from `pickTurnEnd` alone.
 - When `pickTurnEnd` gives an end, a stop of the task included, the step's result holds one
   `model.turn_ended` record. No step writes that record in a transaction of its own. The record is
   filled as `buildStepResult` fills it today, with these values from the turn's records:
@@ -385,7 +385,6 @@ Compaction and overflow:
   end of each task step, and a turn here spans steps. A call stays on an older harness until a
   design moves those 3 to the end of the turn, in
   [Linear](https://linear.app/zgeoff/issue/GEO-2986), and the swap waits for it.
-- A change to the compaction instruction, the threshold or the summary record.
 
 ## Open questions
 
