@@ -31,12 +31,12 @@ bun verify action script-reply --text 'I will watch for the text.' --phone-watch
 bun verify db query "select match, window_ms from wake_rules"
 ```
 
-Read how many model requests hold the code, queue the turn that a matching text starts, deliver the
-text, and move the clock to the next poll of the number. The model got the text when `data.requests`
-grew since the first read, `phone_texts` holds it, and the turn's send waits in `data.proposals`:
+Queue the turn that a matching text starts, deliver a text with a code no earlier check used, and
+move the clock to the next poll of the number. The model got the text once `model received` with
+that code reads more than 0 requests, `phone_texts` holds it, and the turn's send waits in
+`data.proposals`:
 
 ```wringer
-bun verify model received --text '481516'
 bun verify action script-reply --text 'I read the text and answered it.' --phone-read '{"from":"+61422222222"}' --phone-send '{"to":"+61422222222","body":"Thanks, I will be there."}'
 bun verify action deliver-text --from +61422222222 --body 'Your code is 481516.'
 bun verify action advance-clock --minutes 1

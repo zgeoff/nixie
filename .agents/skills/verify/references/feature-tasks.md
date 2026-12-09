@@ -94,7 +94,8 @@ conversation's last input holds the report with the text of the `tide-tables` sk
 
 - A check that ends before a task uses all its queued replies leaves them for the next turn. Start a
   run with `up --restart` before a check that depends on its own replies.
-- `task --name` reads the newest task with the name. Use a new name, or start a new run.
+- `task --name` reads the task with the name that changed last, which can be an earlier one. Use a
+  new name, or start a new run.
 - A page that shows the task's card can add a `proposals.seen` record to its thread at any time.
   Skip it when you read the task's last record.
 - A mandate in force from the [mandates map](feature-mandates.md) can cover the task's memory, so

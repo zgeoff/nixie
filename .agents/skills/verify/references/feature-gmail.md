@@ -48,21 +48,21 @@ Now `data.sent` holds the reply to "Q3 numbers", with your edited text and no HT
 
 For a wake, queue `--gmail-watch '{"from":"@library.example.org"}'` and send a message. Queue the
 reply for the turn that the approval starts, and approve the routine proposal with "Approve all
-routine". Then queue the reply for the wake, read how many model requests hold the mail's subject,
-deliver the mail and move the clock to the next poll:
+routine". Then queue the reply for the wake, deliver a mail whose subject no earlier check used, and
+move the clock to the next poll:
 
 ```wringer
 bun verify action script-reply --text 'Thanks, I have your answer.'
 bun verify browser goto /proposals
 bun verify browser click --role button --name 'Approve all routine'
 bun verify action script-reply --text 'I saw the library mail.'
-bun verify model received --text 'Your sign-in code'
 bun verify action deliver-gmail --from hello@library.example.org --subject 'Your sign-in code'
 bun verify action advance-clock --minutes 3
 bun verify model received --text 'Your sign-in code'
 ```
 
-The model got the mail when `data.requests` grew since the first read.
+The model got the mail once `model received` with that subject reads more than 0 requests. Read it
+again after a few seconds before you judge it, because the wake's turn can come after the poll.
 
 ## Gotchas
 

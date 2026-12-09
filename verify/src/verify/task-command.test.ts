@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import type { HttpClient } from '@wringer/http';
 import { taskCommand } from './task-command';
 
-// The http client stands in for the harness's control routes, which list the newest task first.
+// The http client stands in for the harness's control routes, which list the task that changed
+// last first.
 function setupTest() {
   const listed = {
     tasks: [
@@ -19,7 +20,7 @@ function setupTest() {
   return { ctx: { target: 'local', drivers: { http } } };
 }
 
-test('it reads the newest task with the name when an earlier task shares it', async () => {
+test('it reads the task with the name that changed last when another task shares it', async () => {
   const ctx = setupTest();
 
   const read = await taskCommand.run({ name: 'Tide tables' }, ctx.ctx);

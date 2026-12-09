@@ -93,8 +93,8 @@ bun verify action call-step --step hang-up
 
 ## Gotchas
 
-- The `ring` step reads the newest push on the test build's push service, and a second ring in the
-  same run can name the first one's call. Drive one ring per run, and run `up --restart` for the
+- A second `ring` step in the same run can name the first ring's call, or fail, because the test
+  build's push service keeps the first push. Drive one ring per run, and run `up --restart` for the
   next.
 - The browser call's steps act on the first call since `up`. Drive a browser call before any
   `--step start`, or run `up --restart`.
