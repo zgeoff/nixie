@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
+const exceptBlockSchema = z.record(z.string(), z.array(z.string()));
+const exceptBlocksSchema = z.array(exceptBlockSchema).min(1);
 
 const listedTaskSchema = z.strictObject({
   taskID: z.string(),
@@ -112,12 +114,14 @@ export const controlRoutes = {
       reminder: z.strictObject({ name: z.string().min(1), note: z.string().min(1) }).optional(),
 
       // a mandate that the model proposes with the mandate tool before its reply: one allow rule for
-      // the memory tool that remembers a fact, held by a condition with its note
+      // the memory tool that remembers a fact, held by a condition with its note, and the exception
+      // blocks the rule lists, which the mandate tool checks
       ruleCondition: z
         .strictObject({
           title: z.string().min(1),
           cel: z.string().min(1),
           note: z.string().min(1),
+          except: exceptBlocksSchema.optional(),
         })
         .optional(),
 

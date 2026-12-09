@@ -61,6 +61,9 @@ export function buildScriptedReplies(
                     tools: ['memory.remember'],
                     cel: reply.ruleCondition.cel,
                     note: reply.ruleCondition.note,
+                    ...(reply.ruleCondition.except === undefined
+                      ? {}
+                      : { except: reply.ruleCondition.except }),
                   },
                 ],
               },
