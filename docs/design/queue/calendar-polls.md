@@ -1,160 +1,114 @@
 # Calendar polls
 
-- **Status:** draft
-- **Work items:** [the calendar polls](https://linear.app/zgeoff/issue/GEO-2945). They build on
-  [the schedule source and the trigger core](https://linear.app/zgeoff/issue/GEO-1835).
-- **Mail:** the [mailbox](../../architecture/connectors/mailbox.md) and the
-  [Gmail tools](../../architecture/connectors/google.md) cover mail, so this design covers the
-  calendar alone.
-
-Every 5 minutes, nixie asks Google Calendar what changed for each Google connection that may be
-polled. Each newly delivered change becomes one record. That record meets each open wait on its
-event. Each [task definition](../../architecture/core/definitions.md#task-definitions) whose `poll`
-trigger matches one or more changes of a batch fires once for that batch, unless the fire skips. The
-records, the met waits, the fires and the service's cursor commit in one write transaction of the
-trigger core. A batch that fails to commit leaves the cursor where it was, so the next poll asks for
-the same changes again, and the dedupe keys repeat none. When Calendar refuses the cursor, the poll
-resyncs, and the [resync](#the-first-poll-and-a-resync) can miss a change. A task waits on one
-calendar event through a tool, and the wait also sees a change that arrived before it opened.
-
-A builder builds the poll source, the changes to the triggers and tasks modules, and `events.wait`
-from this design. The owner settles the [open questions](#open-questions).
-
-This design uses the terms below. The linked docs define each one in full.
-
-| Term             | Meaning                                                                                                                                                     |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| poll             | one pass over every page of Calendar's changes for one connection                                                                                           |
-| polled event     | one change to one calendar event                                                                                                                            |
-| event wait       | a task's wait on one calendar event, opened by `events.wait`                                                                                                |
-| open wait        | an event wait, or a [message wait](../../architecture/connectors/tool-calls.md), that nothing has answered or released yet                                  |
-| armed            | a definition that has a trigger, is enabled, and is in the last accepted seed ([the seed](../../architecture/core/definitions.md#seeding))                  |
-| fire             | one event of a definition's trigger, recorded as `trigger.fired` or `trigger.skipped` ([task runs](../../architecture/core/tasks.md#task-runs-and-reports)) |
-| fire answer      | the tasks module's answer to a fire: take it, or skip it ([the fire answer](../../architecture/core/tasks.md#task-runs-and-reports))                        |
-| dedupe key       | the text that identifies one polled event or one fire; a record claims it, and `trigger_keys` holds each claimed key                                        |
-| erasure key      | the encryption key of one record alone, which encrypts that record's free text ([forgetting](../../architecture/core/forgetting.md))                        |
-| seed             | the load of the definitions repo into nixie ([the seed](../../architecture/core/definitions.md#seeding))                                                    |
-| inbox record     | a record that lands in a task's inbox and wakes it ([the inbox](../../architecture/core/tasks.md))                                                          |
-| the core         | `deliverTriggerBatch`, which each source reaches through `deliver`                                                                                          |
-| met record       | `task.event_wait_met`: the inbox record that tells a task its event wait matched                                                                            |
-| the conversation | the task that holds your chat with nixie ([tasks](../../architecture/core/tasks.md))                                                                        |
-| effect           | what a tool may do, which policy rules match on ([effects](../../architecture/policy/decision-point.md#call-scope))                                         |
+Poll each eligible Google account's primary calendar to start task runs or wake tasks that are
+waiting for a calendar event. Keep unmatched changes so tasks can look them up when they open a
+wait. Match changes in the trigger core before calling a model. Follow
+[the calendar polling work item](https://linear.app/zgeoff/issue/GEO-2945) to build calendar
+polling.
 
 ## Shape
 
 ```mermaid
 flowchart LR
-  google[Google Calendar] -->|"events.list"| source[calendar poll source]
-  source -->|"deliver: events and cursor"| core[deliverTriggerBatch]
-  core -->|"trigger.polled"| polled[(trigger_polled)]
-  core -->|"task.event_wait_met"| waiting[task with an event wait]
-  core -->|"trigger.fired or trigger.skipped"| defn[definition's task]
-  tool[events.wait] -->|"look back since"| polled
-  tool -->|"task.event_wait_opened"| waiting
+  calendar[Google Calendar] --> reader[Calendar poll adapter]
+  reader -->|"Changes and next cursor"| source[Calendar poll source]
+  source -->|"Poll batch or cursor cleanup"| core[Trigger core]
+  core --> change[(Calendar change records)]
+  core -->|"Matching batch"| definition[Task definition]
+  core -->|"Matching change"| wait[Event wait]
+  tool[events.wait] -->|"Look back"| change
+  tool --> wait
 ```
 
 ## Contracts
 
-### The poll spec
+### Calendar poll adapter
+
+In the server, wire the poll source to the adapter and
+[eligible Google connections](../../architecture/connectors/connections.md#status-and-scopes). Set
+the polling interval and retry logic in the source. Call Google, handle the token format and
+translate Google's changes in the adapter. Give the adapter the connection's read fetcher and the
+source's stop signal. Keep credentials behind the
+[connection boundary](../../architecture/connectors/credentials.md).
 
 ```ts
-// connectors module. Fills `polls` of Connector in the connector design:
-// ../platform/connectors/connector.md#the-interface. The Google connector declares calendarPoll.
-interface PollSpec<Cursor extends JSONValue> {
-  source: string; // the trigger source's ID, `calendar` for the Google connector; one source covers every connection
-  scopes: string[]; // ['calendar.events']
-  begin(context: ConnectorContext): Promise<Cursor>; // the service's cursor at this moment; finds no event
-  poll(
-    cursor: Cursor,
-    lastGoodPoll: number,
-    context: ConnectorContext,
-  ): Promise<PollAnswer<Cursor>>;
-  // lastGoodPoll: the start of the connection's last good poll, epoch ms. Only a resync reads it.
-}
+// One adapter call per poll.
+type CalendarPoll = (input: {
+  previous: { syncToken: string; polledAt: number } | null; // polledAt is the last successful poll's start, in epoch ms
+  fetch: (url: string, init?: RequestInit) => Promise<Response>; // the connection's read fetcher
+  signal: AbortSignal;
+}) => Promise<PollResult>;
 
-type PollAnswer<Cursor> =
-  | { kind: 'changes'; cursor: Cursor; events: PolledPayload[] }
-  | { kind: 'resynced'; cursor: Cursor; events: PolledPayload[]; reason: ResyncReason }
-  | { kind: 'failed'; reason: string; status?: number; after?: number }; // after: the service's retry time, ms
+type PollResult =
+  | { kind: 'baseline'; syncToken: string }
+  | { kind: 'changes'; syncToken: string; events: CalendarChange[] }
+  | { kind: 'resynced'; syncToken: string; events: CalendarChange[]; reason: 'sync_token_gone' }
+  | { kind: 'failed'; reason: string; status?: number; retryAfterMs?: number };
 
-type ResyncReason = 'sync_token_gone'; // Calendar's 410
-
-type CalendarCursor = { syncToken: string };
+// Calendar adapter output, with free text and addresses separated for erasure.
+type CalendarChange = {
+  eventID: string;
+  recurringEventID: string | null;
+  status: 'confirmed' | 'tentative' | 'cancelled';
+  etag: string | null;
+  start: string | null; // instant or all-day date
+  end: string | null;
+  updated: string | null; // provider timestamp, when supplied
+  erasable: {
+    title: string | null;
+    organizer: string | null;
+    attendees: {
+      address: string;
+      response: 'needsAction' | 'declined' | 'tentative' | 'accepted';
+      self: boolean;
+    }[];
+  };
+};
 ```
 
-```ts
-// connectors module. The server app builds one and passes it to startTriggerSources beside the
-// schedule source.
-declare function buildPollSource<Cursor extends JSONValue>(input: {
-  spec: PollSpec<Cursor>;
-  clock: Clock;
-  listConnections: () => Promise<PollConnection[]>; // each Google connection whose status is not `forgotten`
-  readContext: (connectionID: string) => ConnectorContext; // the fetcher of that connection
-}): TriggerSource;
+### Trigger delivery
 
-interface PollConnection {
-  connectionID: string; // the connection's UUID; a tool shows the model its short ID instead
-  status: ConnectionStatus; // libs/contract
-  grantedScopes: string[];
-}
-
-// The source's cursor in trigger_sources: one entry per connection it polls.
-type PollSourceCursor<Cursor> = Record<string, { cursor: Cursor; polledAt: number }>; // key: connectionID
-// polledAt: the start of the connection's last good poll, epoch ms
-```
-
-### The polled events
+Extend the [trigger port](../../architecture/core/triggers.md) with a `poll` source kind and a
+provider-neutral poll event. Keep schedule, mail, text and direct task input events in the union.
+Route poll events through their own delivery branch. Use `calendar` as the calendar source ID. In
+its cursor, map each internal connection ID to its sync token and the start of its last successful
+poll.
 
 ```ts
-// triggers module. The member of TriggerEvent that a poll source builds.
-interface PollEvent {
+// The delivery port supplies the source ID.
+type PollEvent = {
   kind: 'poll';
   connectionID: string;
+  occurredAt: string; // ISO instant at the start of the poll
   dedupeKey: string;
-  // The connector builds it. The Google connector builds '<connectionID>|<eventID>|<etag>', or,
-  // for a cancellation that Google sends without an etag, '<connectionID>|<eventID>|cancelled'.
-  isKeyPartial?: true;
-  // The connector sets it when the service gave the event no version to end the key with, as the
-  // Google connector does for that cancellation. To a partial key, the core appends '|<sequence>':
-  // the sequence of the event's newest trigger_polled row with a whole key, or 0 when it has none.
-  occurredAt: string; // ISO: the start of the poll that found it
-  payload: PolledPayload;
-}
+  isKeyPartial?: true; // no provider version
+  change: JSONObject; // the calendar source supplies CalendarChange
+};
 
-// The triggers module holds a polled event as JSON and names no connector, so its contracts take
-// PolledPayload. The Google module owns the shape below, and its connector builds it into a
-// PolledPayload.
-type PolledPayload = JSONObject;
-
-// google module. A field marked erasable sits in the erasable fields of the trigger.polled record.
-interface PolledCalendarChange {
-  service: 'calendar';
-  calendarID: 'primary';
-  eventID: string;
-  recurringEventID: string | null; // set for one instance of a recurring event
-  status: 'confirmed' | 'tentative' | 'cancelled';
-  // Google can send a cancelled event with its ID alone, so each field below is null or empty when
-  // Google leaves it out.
-  etag: string | null;
-  start: string | null; // ISO instant, or 'YYYY-MM-DD' for an all-day event
-  end: string | null;
-  updated: string | null; // ISO
-  title: string | null; // erasable
-  organizer: string | null; // erasable: an address
-  attendees: {
-    address: string;
-    response: 'needsAction' | 'declined' | 'tentative' | 'accepted';
-    self: boolean;
-  }[]; // erasable
-}
+// Calendar batch submitted to the trigger core, including when events is empty.
+type CalendarPollBatch = {
+  cursor: Record<string, { syncToken: string; polledAt: number }>; // replacement map, pruned at commit
+  events: readonly PollEvent[];
+  poll?: { connectionID: string; startedAt: string }; // omitted for cursor cleanup without a poll
+  resync?: {
+    reason: 'sync_token_gone';
+    gapFrom: string; // start of the last successful poll
+    recovered: number; // changes selected before deduplication
+  };
+};
 ```
 
-### The `poll` trigger
+Include the poll metadata for an empty baseline or resync. Return the committed cursor map so a
+concurrent Forget cannot leave the source using a rejected token. Store the source, connection, poll
+time, completed key and partial-key flag with the change in `trigger.polled`. Record a successful
+resync in `trigger.resynced` with the connection and the start and end of the gap. End the gap when
+the poll starts. Fill the existing `polled` field of `trigger.fired` with matching change sequences
+in batch order. Use the time the poll starts for the fire or skip slot. For a skip, record how many
+changes matched.
+
+### Task definitions and event waits
 
 ```yaml
-# tasks/cancelled-meeting/task.yaml
-name: Free the cancelled slot
-brief: Read the cancelled event and offer the slot to the next meeting on the list.
 trigger:
   poll:
     calendar:
@@ -162,347 +116,159 @@ trigger:
 ```
 
 ```ts
-// contract lib, beside Trigger. Every key inside `calendar` is optional. Each key that the filter
-// sets must match.
-type Trigger = { schedule: Schedule } | { at: string } | { poll: PollFilter }; // …existing members
-
-type PollFilter = {
-  calendar: {
-    connection?: string; // a connection's short ID; omitted: every Google connection
-    cancelled?: boolean; // true: only cancellations; omitted: every change
+// New trigger variant for a task definition.
+type PollTrigger = {
+  poll: {
+    calendar: {
+      connection?: string; // connection short ID, omitted to match across eligible accounts
+      cancelled?: boolean; // omitted to match any status, false to match changes that are not cancellations
+    };
   };
 };
+
+// Input and result of events.wait, for a task step.
+type EventWaitInput = {
+  on: { calendar: { event: string; connection?: string } };
+  since?: string; // ISO instant, defaults to the calling step's start
+};
+type EventWaitResult = { wait: string; matched: boolean }; // wait is a short ID
 ```
 
-### The event wait
+Arm a definition with `poll.calendar` on the calendar source for its task. If the configured
+connection is unavailable, keep the definition armed and match changes when the connection becomes
+eligible. When a task opens a wait, store the wait's internal and short IDs, the resolved connection
+and event, and the lookback boundary in `task.event_wait_opened`. When you close a wait on a match,
+write `task.event_wait_met` with the wait ID and a reference to the change. When the task or task
+run ends with the wait open, write `task.event_wait_released` with the wait ID and reason.
 
-```ts
-const wait = await call('events.wait', { on: { calendar: { event: '5k2q8m1v9r' } } });
-// → { wait: 'w7q2m4', matched: false }
-//   or { wait: 'w7q2m4', matched: true }: a polled event at or after the input's `since` matched,
-//   and the wait's met record is in the task's inbox now
+For `events.wait`, accept a
+[Calendar event reference](../../architecture/connectors/google.md#account-selection-and-scopes) or
+a bare provider event ID. Resolve the account against eligible connections and the task's pins for
+`events.wait`. Bind the wait to an eligible account specified by the event reference or
+`connection`. Reject conflicting choices. If the caller leaves the account out, use the sole
+eligible account the task can reach. Ask the caller to choose when the task can reach more than one
+eligible account. Accept waits only on the primary calendar. Declare the `note` effect for the local
+write.
 
-// Errors:
-//   NOT_A_TASK            the conversation called it
-//   CONNECTION_NOT_FOUND  no connection the caller reaches holds that short ID
-//   SINCE_TOO_OLD         `since` is more than 7 days back
-//   TOO_MANY_WAITS        the task already holds 20 open event waits
-
-// triggers module. The tool's effect is `note`, the effect of task.message: it changes only
-// nixie's own records. Its input:
-interface EventWaitInput {
-  on: EventWaitOn;
-  since?: string; // ISO; default: the start of the step that calls the tool; at most 7 days back
-}
-
-// contract lib, beside PollFilter
-type EventWaitOn = { calendar: { connection?: string; event: string } }; // matches the event and each of its instances
-```
-
-The caller must set the `connection` key when it reaches 2 or more Google connections. When the
-caller reaches one, the key binds to that connection, as
-[the connection argument](../platform/connectors/connector.md#the-connection-argument) sets out.
-
-```ts
-// tasks module. On the task's thread. The tool writes it through the tasks module.
-interface TaskEventWaitOpened {
-  waitID: string; // random UUID
-  shortID: string; // createShortID: the `wait` the model sees
-  source: string; // a source ID that a connector's PollSpec declares
-  connectionID: string;
-  match: string; // the event ID
-  since: string;
-}
-
-// An inbox record: it wakes the task with the cause `event`, and closes the wait.
-interface TaskEventWaitMet {
-  waitID: string;
-  polled: number; // the sequence of the trigger.polled record
-}
-
-// Not an inbox record. It closes the wait unmet.
-interface TaskEventWaitReleased {
-  waitID: string;
-  cause: 'done' | 'failed' | 'stopped' | 'closed' | 'task_run_ended';
-}
-```
-
-```ts
-// tasks module. The core and the tool call these inside their own transaction.
-declare function readOpenEventWaitsInTransaction(
-  tx: Transaction,
-  source: string,
-  connectionID: string,
-): Promise<OpenEventWait[]>; // oldest first
-declare function writeEventWaitMetInTransaction(
-  tx: Transaction,
-  waitID: string,
-  polled: number,
-): Promise<void>;
-```
-
-### The records and the tables
-
-```ts
-// triggers module. On no thread. The one copy of a polled event's content.
-interface TriggerPolled {
-  source: string; // a source ID that a connector's PollSpec declares
-  connectionID: string;
-  dedupeKey: string;
-  isKeyPartial?: true; // as on the PollEvent; the fold sets has_whole_key to 0 with it, and to 1 without
-  polledAt: string;
-  event: PolledPayload;
-}
-
-// triggers module. On no thread. No erasable field.
-interface TriggerResynced {
-  source: string; // a source ID that a connector's PollSpec declares
-  connectionID: string;
-  reason: ResyncReason;
-  gapFrom: string; // the start of the last good poll
-  gapTo: string; // the start of this poll
-  recovered: number; // the events of the gap this poll delivered, before dedupe
-}
-```
-
-For a poll, `trigger.fired`, one of the 2 fire records, holds `kind: 'poll'` and `polled`, the
-sequences of its `trigger.polled` records, oldest first. `trigger.skipped` holds no field of its own
-for a poll.
-
-```text
-2 projections, one appended migration:
-trigger_polled     triggers module. key sequence. source_id, connection_id, match (the event ID),
-                   recurring_id, has_whole_key, polled_at (epoch ms: the start of the poll that found it).
-                   From trigger.polled. Never deleted.
-task_event_waits   tasks module. key wait_id. short_id, task_id, source_id, connection_id, match,
-                   state (open | met | released), updated_sequence.
-                   From the 3 task.event_wait_* records.
-```
+| When the caller                                                   | Return                 |
+| ----------------------------------------------------------------- | ---------------------- |
+| Calls from the conversation                                       | `NOT_A_TASK`           |
+| Has no eligible account or names an account the task cannot reach | `CONNECTION_NOT_FOUND` |
+| Looks back more than 7 days                                       | `SINCE_TOO_OLD`        |
+| Tries to open a 21st event wait                                   | `TOO_MANY_WAITS`       |
 
 ## Constraints
 
-### The polls
+### Polling and resync
 
-- Every 5 minutes, the source polls each connection that `listConnections` returns, one connection
-  at a time. It polls a connection only when its status is `active`, `failing` or `expiring` and it
-  holds every scope of the spec.
-- The poll calls `events.list` on `primary` with `showDeleted: true` and 2500 events a page, over
-  every page, and stores the `nextSyncToken` of the last page. An incremental poll passes the stored
-  `syncToken`. The first list and the full list after a 410 pass no token.
-- One poll of one connection is one `deliver` call. The call holds every event the poll found, and
-  the whole source cursor with that connection's new entry. A sync token covers every change before
-  it, so the cursor commits only with all of them.
-- At its next `deliver`, the source drops the cursor entry of each connection that `listConnections`
-  no longer returns.
-- A poll fails when the fetcher or the service fails, or when `deliver` throws. The source keeps
-  that connection's last committed cursor. It polls the connection again 1 minute after the first
-  failure, and doubles the wait after each further failure, up to 1 hour. When the service gives a
-  longer retry time, the source waits that long instead.
-- After 3 failed polls in a row of any connection, the source reports `unhealthy` through
-  `reportHealth`, and `startTriggerSources` logs the change. When the last poll of every connection
-  is good, it reports `running`.
-- The polls make read calls only, through the connection's fetcher. A poll is not a tool call, so it
-  never reaches the [decision point](../../architecture/policy/decision-point.md), and a model reads
-  its result only inside a task.
+- With the `google` feature on, poll eligible connections one at a time. Use a 5-minute interval for
+  a healthy connection and require the `calendar.events` scope and a status of `active`, `failing`
+  or `expiring`.
+- Use the connection's read fetcher for background calls. With `google` off, leave the poll source
+  and `events.wait` out of startup. See
+  [feature switches](../../decisions/0057-every-optional-feature-has-a-switch.md).
+- For baseline, incremental and resync polls, use `events.list` on `primary` with
+  `showDeleted: true` and `singleEvents: false`. Finish paging before using the final
+  `nextSyncToken`.
+  [Google Calendar sync](https://developers.google.com/workspace/calendar/api/guides/sync).
+- On a first poll, deliver the baseline token with an empty batch so existing calendar entries do
+  not wake tasks. On an incremental poll, pass the last committed `syncToken`.
+- If Google rejects the sync token with HTTP 410, list again without it. Keep events whose `updated`
+  is at or after 10 minutes before the last successful poll began. Leave out undated cancellations
+  because Google can return old cancellations in the full list. Deliver the selected events with the
+  new token and the resync metadata.
+  [Google Calendar event fields](https://developers.google.com/workspace/calendar/api/v3/reference/events).
+- If a fetch or delivery fails before commit, keep the last committed cursor. Retry after 1 minute,
+  doubling after each failure up to 1 hour. Honor a longer provider retry delay.
+- Start at `running`. Report `unhealthy` when a connection reaches 3 consecutive failures. Recover
+  to `running` when each remaining eligible connection has no outstanding failures. Discard failure
+  counts for connections that become ineligible.
+- At commit, discard results and cursor entries once Forget starts for the connection. If no other
+  connection is due, submit an empty delivery to prune the cursor. Keep the cursor on a temporary
+  loss of eligibility.
 
-### The first poll and a resync
+### Delivering a calendar batch
 
-- The first poll of a connection calls `begin`, which takes the sync token from Calendar's full
-  list, and delivers no event. Changes from before the connection therefore never wake a task.
-- When Calendar answers 410, the poll resyncs. It lists the calendar in full with no token, for the
-  new token, and keeps each event whose `updated` is no earlier than 10 minutes before
-  `lastGoodPoll`. It drops each cancelled event with no `updated`, because a full list also returns
-  old cancellations, and nothing dates them.
-- A resync delivers its events in one batch with its new cursor, and the core writes one
-  `trigger.resynced`. The core uses the dedupe keys to drop each event of the gap that nixie already
-  delivered.
-- A resync can miss a change that left `updated` alone, such as a reminder edit, and a cancellation
-  that Google sent with its ID alone. An event that changed twice in the gap arrives as one event,
-  in its latest state.
+- Commit one connection's changes, met waits, definition outcomes, resync record and cursor in the
+  same [delivery transaction](../../architecture/core/triggers.md#delivery-and-restart). Advance the
+  cursor when the batch is empty or deduplication discards its changes.
+- Key calendar changes by connection ID, event ID and `etag`. For an untagged cancellation, have the
+  source supply a partial key with the connection, event and cancellation marker. In the core,
+  append the sequence of the event's latest change with a complete key, or zero if no such change
+  exists. With that sequence, an untagged cancellation gets a distinct key after a tagged
+  restoration.
+- Record new changes in batch order. For each change, close matching open waits from oldest to
+  newest.
+- After deduplication, match newly recorded changes against the calendar definitions armed in the
+  transaction. Use the definition's filter to limit its calendar input. Require each configured
+  field to match. Record at most one fire or skip per definition per batch, keyed by definition ID
+  and the first matching change's key.
+- If the task is held, record `task_held`. Otherwise, when a task run is pending or non-idle, record
+  `still_running`. For an eligible failed task, use the
+  [definition's revival path](../../architecture/core/triggers.md#scheduled-targets).
+- During a system pause or spending stop, accept calendar changes and queue eligible wakes. Use the
+  task's own hold and run state to choose a fire or skip. The task runner applies system holds when
+  claiming work. Keep the schedule watermark as it is when a calendar trigger fires. A calendar fire
+  has no next scheduled time, catch-up or missed slots.
 
-### One `deliver` call of a poll batch
+### Opening and closing waits
 
-The core runs these steps inside the transaction of one `deliver` call. Steps 1 to 3 run for each
-poll event, in batch order. Step 4 runs once, after the last event.
+- Match on the connection and either the provider event ID or a recurring series ID in the change.
+  If the same task has an open wait for the resolved connection and event, return the existing
+  wait's short ID and keep its lookback boundary.
+- During the tool call, write the wait and find the oldest match with a poll time at or after
+  `since` in the same [write transaction](../../architecture/core/event-log.md#write-transactions).
+  Check the calling step's lease in that transaction. Return `matched: true` when you close the wait
+  and queue its wake in that transaction.
+- When a delivered change matches an open wait, close the wait and queue its wake in the delivery
+  transaction. Require the change's poll time to be at or after `since`. Close the wait once, on the
+  first match you find through lookback or delivery.
+- Count the wait with the task's [inbox waits](../../architecture/core/tasks.md#inbox-and-waits).
+  Apply the 20-wait limit to open calendar waits. If you forget the connection, nixie releases the
+  wait when the task or task run ends.
+- Render a met wait or calendar fire from its referenced changes. Give the task the change fields as
+  outside content and use connection-qualified event references for follow-up calls. Treat either
+  wake as an external event at hop zero. When a change's key has been erased, render the change as
+  forgotten.
+- When the Google feature is off, read committed wakes from the log without a provider call.
 
-1. For an event whose dedupe key is partial, the core first completes the key with the sequence of
-   the event's newest `trigger_polled` row that has a whole key. A replay finds the same row, and a
-   restore of the event adds a newer one. When `trigger_keys` holds the event's dedupe key, or an
-   earlier event of the batch claimed it, the core skips the event.
-2. The core writes `trigger.polled`. Its fold claims the dedupe key and adds the `trigger_polled`
-   row.
-3. For each open event wait of the source and the connection whose `match` equals the event ID or
-   the recurring event ID, oldest first, the core calls `writeEventWaitMetInTransaction`.
-4. For each armed definition of the source that one or more new events of the batch match, by
-   definition ID, the core decides once, by the rows after the dedupe check in the core's table: it
-   writes nothing for a definition that is withdrawn, `trigger.skipped` when the fire answer is
-   `still_running` or `held`, and `trigger.fired` otherwise. The fire takes `definitionHash` from
-   the armed row. Its dedupe key is `<definitionID>|<the dedupe key of its first matching event>`,
-   and its `polled` holds the sequence of each matching event.
+### Erasing a change
 
-- The core stores the cursor of a poll batch whether or not its events were new.
-- While nixie is [paused](../../architecture/platform/releases.md), the core delivers poll events as
-  on any other day. Their fires and met waits stay in the inbox, and no task takes a step until the
-  resume.
-- Every event of a batch shares one `occurredAt`, the start of its poll. A poll fire sets
-  `scheduledFor` to it, `skipped` (the missed slots) to `[]` and `skippedCount` to 0. A poll skip
-  sets `scheduledFor` to `[occurredAt]`, and `count` to the number of its matching events.
-- A poll event never moves a definition's watermark.
-- A change that matches a definition while its task run is open or pending skips with
-  `still_running`, so that change never opens a task run.
-- A `cancelled: true` filter matches only `status: cancelled`.
+- Keep the title, organizer address and attendee data under the change record's erasure key. Keep
+  the identity, timing and dedupe data needed for replay outside those fields.
+- When you forget a met wait or calendar fire through `conversation.forget`, erase the content of
+  its referenced changes and clean up sessions on threads that received those changes. Keep the
+  dedupe and match data. Follow
+  [record erasure](../../architecture/core/forgetting.md#what-a-forget-reaches).
+- When you forget the connection, keep the change records under the same record erasure rules. Keep
+  unmatched changes for lookback. Erase change content by forgetting a met wait or fire that
+  references it. Match erased changes by ID and render them as forgotten.
 
-### Event waits
+## Accepted risks
 
-- `events.wait` writes `task.event_wait_opened` in a write transaction of its own, while its step
-  runs. In the same transaction, it reads the `trigger_polled` rows of the source and the connection
-  whose `polled_at` is at or after `since`. When one matches, the tool writes `task.event_wait_met`
-  for the oldest.
-- nixie has [one writer](../../architecture/core/event-log.md#the-writer), so each `events.wait`
-  transaction commits either before or after each `deliver` transaction. An event that commits first
-  is in `trigger_polled` when the wait looks back. A wait that commits first is open when `deliver`
-  runs.
-- A wait is met at most once. Its met record and its change of state commit in one transaction.
-- When the task already holds an open wait with the same `on`, the tool returns that wait and writes
-  nothing.
-- The tasks module writes `task.event_wait_released` for each open wait of a task, in the commit
-  that ends the task as done, fails it, stops it or closes it. For a definition's task, it also
-  writes one in the transaction that ends the task run that opened the wait.
-- The tasks module counts an open event wait wherever it counts a message wait. A task run with an
-  open event wait is therefore waiting on a reply: a fire of its definition skips with
-  `still_running`, and the step that the met record wakes runs inside that task run.
-- A met wait and a poll fire wake their task with the cause `event`, so the next step runs at hop 0
-  of [task messages](../../architecture/connectors/tool-calls.md). A met record that the look back
-  writes does the same: the change came from outside, whichever path found it.
-- The conversation never opens an event wait. It starts a task that waits instead.
-- A wait on a forgotten connection stays open until the tasks module releases it, because no poll of
-  that connection runs.
-- The step renders a met wait or a poll fire from the `trigger.polled` records at the sequences in
-  `polled`, as outside content, with the source and the connection. The render shows Google's IDs
-  and no ID of the record, so the wait's short ID is the one nixie ID of this design that the model
-  sees. When a record's erasure key is gone, the step renders the event as forgotten.
-
-### Free text and erasure
-
-- A polled event's free text sits in the erasable fields of its `trigger.polled` record, under that
-  record's erasure key.
-- A Forget of the connection keeps every `trigger.polled` record and its erasure key, as the Forget
-  of [google connections](../../architecture/connectors/connections.md#forget-and-revocation) keeps
-  every other record that names the account.
-- A `trigger.polled` record is on no thread, so you erase it through the record on a task's thread
-  that names it: a `task.event_wait_met` or a poll `trigger.fired`. `conversation.forget` on that
-  record, by its thread and sequence as
-  [forgetting a record](../../architecture/core/forgetting.md#what-a-forget-reaches) sets, also
-  deletes the erasure key of each `trigger.polled` record it names. The forget runs the session
-  cleanup of every task whose met wait or poll fire names one of those records.
-- `task.event_wait_met` and `trigger.fired` join `forgettableKinds`, and `trigger.polled` joins its
-  exceptions.
-- A polled event that met no wait and fired nothing sits on no task's thread, and has no forget. No
-  model read its text.
-- The release a rollback returns to answers `RECORD_NOT_FOUND` for a forget of either kind.
-- A payload holds the title, the organizer and the attendees only in its erasable fields. Its plain
-  fields hold Google's IDs, the `etag`, times and statuses. The projections hold IDs, flags, a
-  wait's state and times. A cursor holds the sync token, which Google keeps opaque, and the time of
-  the connection's last good poll.
-- `trigger_polled` grows by one row per polled event. `trigger_keys` grows by one row per polled
-  event, and one per poll fire or skip.
-
-### Boundaries
-
-- The connectors module holds `buildPollSource` and the poll spec, and imports the triggers module's
-  port types. The triggers module imports no connectors code. The server app passes the triggers
-  module the connection lookup that `events.wait` needs.
-- The triggers module holds `events.wait`, the filter match and `trigger_polled`. The tasks module
-  holds the event waits and their table.
-- The design adds no config key. The 5 minutes, the 7 days and the 20 waits are constants.
-- The `google` section of the deployment config switches the calendar polls, as
-  [decision 0057](../../decisions/0057-every-optional-feature-has-a-switch.md) sets. With no
-  `google` section, no connector declares a poll, so the server app builds no poll source and
-  registers no `events.wait` tool.
-
-### A rollback
-
-The seed of the release a rollback returns to skips each definition whose trigger holds `poll`, so
-it never runs, and logs a warning that names the definition and the field. It drops `events.wait`
-from a definition's `tools` with a warning, and keeps the rest of that definition.
-
-Keep the definitions format number unchanged, so the release a rollback returns to still reads the
-manifest ([the folder and the keys](../../architecture/core/definitions.md#the-definitions-source)).
-
-## Changes to the trigger core and the baseline
-
-This design extends the trigger core in these places:
-
-- `TriggerSource.kind` takes `'poll'`, and `TriggerEvent` becomes the union of its schedule member
-  and `PollEvent`.
-- `ArmedDefinition.source` takes the ID of a source that a connector declares, and the core names no
-  source. The seed arms a `poll.calendar` trigger on the connector's calendar source, `calendar` for
-  Google; the composition root passes the triggers module the list of source IDs that the connectors
-  in force declare.
-- `readNextFire` returns null for a `poll` trigger. `renderTrigger` renders one, such as 'on a
-  cancelled calendar event', with `next: null`.
-- A poll batch goes through [the steps above](#one-deliver-call-of-a-poll-batch), and the pause
-  holds back only schedule events.
-
-It replaces these parts of
-[the trigger source design](../platform/channels/trigger-source.md#polls):
-
-- In place of a record of the possible gap, a resync delivers the gap's events from the time of the
-  last good poll.
-- In place of job filters in `deliver`, the core matches the `poll` filters of definitions and the
-  event waits.
-
-A pause holds schedule fires, as [what a pause stops](../../architecture/platform/releases.md)
-covers. A poll fire lands while paused, and its task run opens after the resume.
-
-## Decisions
-
-- **One source per service, with a cursor per connection.** `startTriggerSources` takes a fixed list
-  at start, and connections come and go at runtime.
-- **A wait names one event.** A match by ID keeps free text out of the projections, and covers an
-  answer to an invitation. Wider filters belong to definitions.
-- **A polled event is forgotten through the task record that names it.** The built forget names a
-  record by its thread and sequence, and a met wait or a poll fire is where you see the event.
-- **nixie stores every polled event, matched or not.** The look back needs it, so a change that
-  lands before the wait opens still wakes the task.
-- **A resync recovers the gap from the time of the last good poll.** A task that waits on a change
-  would otherwise wait for good after a week of downtime.
-- **Poll events deliver while nixie is paused.** The inbox takes records while paused, and no task
-  takes a step until the resume. A catch-up rebuilds a missed slot of a schedule, but it cannot
-  rebuild a missed change.
-- **Only the `primary` calendar.** Another calendar is one more spec entry later.
-- **The dedupe key holds the event's `etag`.** Google keeps `updated` for a reminder edit. The
-  design takes the `etag` to change with each change of the event, as an HTTP entity tag does;
-  Google's reference calls it only the resource's ETag. The Google connector marks the key of a
-  cancellation without an `etag` as partial, and the core ends a partial key with the sequence of
-  the event's newest change that has a whole key. A replay then repeats the key, and a cancellation
-  after a restore gets a new key.
-- **One batch gives a definition at most one fire, for all its matching events.** A second fire in
-  the batch would skip as `still_running`, and its change would open no task run.
+When a token expires, the resync can miss an undated cancellation or a change that leaves `updated`
+unchanged. A task can miss intermediate changes because resync returns only the latest state of
+recovered events. Check the interval with Google using the gap's start and end from the resync
+record.
 
 ## Builder decides
 
-- The names of internal functions, the module of the constants, and the test layout.
-- The wording of the rendered event, within the outside-content rule.
-- The error wording of `events.wait`.
+- Choose the projections for change lookup and open waits. Choose the refusal wording for invalid
+  account choices and unsupported calendars.
+- Choose how to verify rollback with a seeded calendar definition and persisted calendar records.
+  Keep the definitions format number. Check that the target release starts, skips the unsupported
+  definition and continues to seed supported definitions. Check that the older release keeps a
+  supported definition with `events.wait` in its tool list, logs a warning and drops the tool.
 
 ## Out of scope
 
-- Push from Google, webhooks and held streams
-  ([the trigger source](../platform/channels/trigger-source.md#webhooks-and-streams)).
-- Calendars other than `primary`.
-- A `poll` trigger from chat: `task.define` takes `schedule` and `at`
-  ([definitions from chat](../../architecture/core/definitions.md#task-changes-from-the-conversation)).
-- A view of source health and of `trigger.resynced` records.
-- Pruning `trigger_polled`.
-- The Calendar tools, which are built:
-  [Calendar and Drive tools](../../architecture/connectors/connections.md).
+- Google push delivery and calendars other than the primary calendar.
+- Creating a calendar trigger from chat. See
+  [task changes from the conversation](../../architecture/core/definitions.md#task-changes-from-the-conversation).
+- Pruning stored changes or adding a source health view.
 
 ## Open questions
 
-These sit in [the calendar polls issue](https://linear.app/zgeoff/issue/GEO-2945) for the owner:
-
-- **The names: `events.wait`, the record kinds, and the `poll` and `calendar` keys.** Until the
-  owner settles them, the names here hold.
-- **Does nixie tell you in the conversation when a poll resyncs?** Until the owner settles it, nixie
-  tells you nothing there: the records and the log hold it.
+The owner settles the public names and whether to show resync notices in
+[the calendar polling work item](https://linear.app/zgeoff/issue/GEO-2945). Until then, use the
+names in this design and record resyncs without a conversation notice.

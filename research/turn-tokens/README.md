@@ -1,8 +1,8 @@
 # Spike: token use per turn
 
 This spike measures the input, cache write, cached input and output tokens of a turn for each model
-role, through the production guest code and a local stand-in for the model gateway. Its numbers set
-the [model cost](../../docs/design/platform/policy/budgets.md#model-cost) defaults.
+role, through the production guest code and a local stand-in for the model gateway. The spike uses
+those measurements to propose spending limits.
 
 ## Question
 

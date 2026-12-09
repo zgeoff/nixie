@@ -1,50 +1,34 @@
 # Change the decision point
 
-Follow these steps when a change adds a tool, an effect or a starter rule, or changes the stages of
-the [decision point](../architecture/policy/decision-point.md). Keep the scripted scenarios passing
-after every such change. They send fixed calls through the stages with the shipped starter rules,
-and a scenario fails on any outcome, stage or cause it does not expect. The scenarios that approve
-through the real answer path are tests in `modules/api/src/proposal`, so rerun the ones your change
-touches there too. Run them from the repo root:
+When you change tool policy, use the [decision point](../architecture/policy/decision-point.md) to
+trace the affected call. Check the verdict with the shipped starter rules. If the change affects
+what a rule or mandate approval permits, check the decision before and after approval.
 
-```bash
-bun run test modules/policy/src/test-utils/read-scenario-runner.test.ts
-```
+1. When you update a tool's effect declaration, follow the
+   [tool registry](../architecture/connectors/tool-calls.md#registry). For a new effect, define what
+   the effect means for tools that declare it. Decide whether nixie must ask for approval and
+   whether nixie must queue the calls. Decide whether place trust alone can authorize the calls. If
+   the new effect needs starter rules, update them. For a rule change, check
+   [rule matching](../architecture/policy/rules.md#matching-calls).
+2. Update the scripted calls that cover the change. If you need to add or change a tool declaration
+   for a scenario, do it in the scenario itself. If you reorder checks, test a call that would get a
+   different verdict if they ran in the wrong order.
+3. Run the scenario tests from the repository root.
 
-Expect: every scenario passes.
+   ```bash
+   bun run test modules/policy/src/test-utils/read-scenario-runner.test.ts
+   ```
 
-## Add a tool
+   Expect the tests to pass. For each scripted call, check the outcome, the stage where nixie made
+   the decision, and any reported cause against what you intended.
 
-1. Write the tool's effect declaration, as
-   [a tool definition](../architecture/connectors/tool-calls.md#registry) describes. Stage 1 denies
-   a call whose tool has no declaration, or that has no effect once the effects its prepare step
-   adds are counted.
-2. Run the scripted scenarios.
+4. If the change affects policy after a rule or mandate approval, run the approval tests from the
+   repository root.
 
-## Add an effect
+   ```bash
+   bun run test modules/api/src/proposal/build-proposal-core-deps.test.ts modules/api/src/proposal/run-mandate-proposal-answer.test.ts
+   ```
 
-1. Add the effect to the list of effects in the `utils` folder of `modules/policy`, with a comment
-   that says what a tool that declares it does.
-2. Decide whether the effect always asks. If it does, add it to the always-ask set in the `effect`
-   folder.
-3. Decide whether a tool that declares the effect runs queued. If it does, add it to the queued
-   effects in the `utils` folder, and set each such tool's definition to run queued: registration
-   refuses a tool whose mode and effects disagree, unless the tool runs queued and has a prepare
-   step.
-4. Decide whether a place at `act` may allow the effect. If none may, add it to the effects that no
-   place allows, in the `place` folder.
-5. Write each starter rule that must match the effect.
-6. Run the scripted scenarios.
-
-## Add or change a starter rule
-
-1. Follow [Rules](../architecture/policy/rules.md) for the rule's format, its evaluation and the
-   widening check.
-2. Run the scripted scenarios.
-
-## Change the stages
-
-1. Keep every stage that denies or asks on a match before any stage that can allow, and keep one
-   decision per call.
-2. Update the stage table in [the stages](../architecture/policy/decision-point.md).
-3. Run the scripted scenarios.
+   In the scripted rule and mandate scenarios, expect nixie to ask before approval. After rule
+   approval, expect nixie to allow the matching call and ask about the other. After mandate
+   approval, expect nixie to allow the invites before expiry and ask again afterward.
