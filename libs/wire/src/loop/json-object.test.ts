@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { answerBlockSchema } from './answer-block';
 import { jsonObjectSchema } from './json-object';
 
@@ -19,6 +20,33 @@ test('it refuses a call whose input holds the key __proto__', () => {
       input: JSON.parse('{"field":{"__proto__":"kept text"}}'),
     }),
   ).toThrow(/__proto__/u);
+});
+
+test('it refuses to encode a call whose input holds the key __proto__', () => {
+  expect(
+    z.safeEncode(answerBlockSchema, {
+      type: 'call',
+      id: 'toolu_01',
+      name: 'beds.read',
+      input: JSON.parse('{"field":{"__proto__":"kept text"}}'),
+    }).error?.issues,
+  ).toStrictEqual([expect.objectContaining({ message: expect.stringMatching(/__proto__/u) })]);
+});
+
+test('it encodes every key of a call input that holds no __proto__ key', () => {
+  expect(
+    z.encode(answerBlockSchema, {
+      type: 'call',
+      id: 'toolu_01',
+      name: 'beds.read',
+      input: { bed: '3', rows: [{ plant: 'kale' }] },
+    }),
+  ).toStrictEqual({
+    type: 'call',
+    id: 'toolu_01',
+    name: 'beds.read',
+    input: { bed: '3', rows: [{ plant: 'kale' }] },
+  });
 });
 
 test('it keeps every key of an object that holds no __proto__ key', () => {
