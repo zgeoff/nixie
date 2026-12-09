@@ -23,6 +23,20 @@ export { modelSessionOpenedCodec } from './session/model-session-opened-codec';
 export { modelSessionRebuiltCodec } from './session/model-session-rebuilt-codec';
 export { modelSessionSummarizedCodec } from './session/model-session-summarized-codec';
 export { modelTurnEndedCodec } from './session/model-turn-ended-codec';
+export { inputAddedFieldsSchema, modelInputAddedCodec } from './transcript/model-input-added-codec';
+export { messageFieldsSchema, modelMessageCodec } from './transcript/model-message-codec';
+
+export {
+  modelRequestEndedCodec,
+  requestEndedFieldsSchema,
+} from './transcript/model-request-ended-codec';
+
+export { modelRequestStartedCodec } from './transcript/model-request-started-codec';
+
+export {
+  modelTranscriptOpenedCodec,
+  transcriptOpenedFieldsSchema,
+} from './transcript/model-transcript-opened-codec';
 
 export {
   collectGatewayPriceIssues,
