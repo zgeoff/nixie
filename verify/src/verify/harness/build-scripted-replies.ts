@@ -2,6 +2,7 @@ import { collectOfferedToolNames } from '@heynixie/server/test-utils';
 import type { ScriptedModelRequest, ScriptedReply } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildMandateReplies } from './build-mandate-replies';
 import { buildReminderReplies } from './build-reminder-replies';
 import { buildTaskSkillReplies } from './build-task-skill-replies';
 import type { controlRoutes } from './control-routes';
@@ -48,26 +49,7 @@ export function buildScriptedReplies(
         ];
 
   const ruleCondition =
-    reply.ruleCondition === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'mcp__nixie__rule_propose_mandate',
-              input: {
-                title: reply.ruleCondition.title,
-                rules: [
-                  {
-                    outcome: 'allow',
-                    tools: ['memory.remember'],
-                    cel: reply.ruleCondition.cel,
-                    note: reply.ruleCondition.note,
-                  },
-                ],
-              },
-            },
-          },
-        ];
+    reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
   const drawing = reply.draw === undefined ? [] : buildDrawingReplies(reply.draw);
 

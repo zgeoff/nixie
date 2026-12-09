@@ -24,6 +24,13 @@ database on start.
    seed refuses the whole rules file when it holds such a rule. Only a rule you write by hand in
    that folder needs this. A rule that arrives through a proposal carries its own note. See
    [rule conditions](../architecture/policy/rules.md#conditions) for what a condition reads.
+5. When the release notes say the release refuses the retired rule names, rename each one in the
+   same pull request that moves the pins. The previous release does not know the new names. It skips
+   an allow rule that holds `tasks`, drops `tasks` from an ask or deny rule, and refuses a condition
+   that reads `task`. Rename the fields `definitions` and `jobs` to `tasks`, the context `job` to
+   `task`, and the condition variable `definition` to `task`. Expect: the next seed reports each
+   rule as unchanged, because the release's migration already moved the stored rules to the same
+   names.
 
 ## Upgrade
 
@@ -157,6 +164,9 @@ When the release notes say the release before cannot read the schema, do not rev
 refuses to start, and its error names the pre-migration copy. That copy stays for `nixie rollback`,
 a later stage. When a revert is already deployed, return to the newer pin through the upgrade steps.
 This runbook gives no manual steps that restore a copy.
+
+To run a release from before the break anyway, restore the backup taken before the upgrade, as the
+[restore runbook](restore.md) says. You lose every change made since that backup.
 
 ## What a start keeps
 

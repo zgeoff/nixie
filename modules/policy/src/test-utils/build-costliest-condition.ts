@@ -8,7 +8,7 @@ import type { RuleCall } from '../types';
 import { buildBalancedCondition } from './build-balanced-condition';
 import { buildRuleCall } from './build-rule-call';
 
-// The parser counts 5 nodes in each term `definition.lowerAscii().lowerAscii().contains("m0")`.
+// The parser counts 5 nodes in each term `task.lowerAscii().lowerAscii().contains("m0")`.
 // Timing found it the costliest: lowerAscii copies the text, about 100 times as slowly when it is
 // 2-byte. A loop body reads only its element, so the terms sit outside any macro.
 const nodesPerTerm = 5;
@@ -37,7 +37,7 @@ export function buildCostliestCondition(options: CostliestConditionOptions = {})
 
   const terms = Array.from(
     { length: termCount },
-    (_, index) => `definition.lowerAscii().lowerAscii().contains("m${index}")`,
+    (_, index) => `task.lowerAscii().lowerAscii().contains("m${index}")`,
   );
 
   const cel = `${negations}${buildBalancedCondition(terms, '||')}`;

@@ -8,12 +8,21 @@ export type ModelsRecordKind =
   | 'model.session_rebuilt'
   | 'model.session_invalidated'
   | 'model.session_summarized'
-  | 'model.session_cleanup_completed';
+  | 'model.session_cleanup_completed'
+  | 'model.transcript_opened'
+  | 'model.input_added'
+  | 'model.request_started'
+  | 'model.message'
+  | 'model.request_ended';
 
 type ModelsErasableRecordKind =
   | 'model.reply'
   | 'model.session_summarized'
-  | 'model.compaction_failed';
+  | 'model.compaction_failed'
+  | 'model.transcript_opened'
+  | 'model.input_added'
+  | 'model.message'
+  | 'model.request_ended';
 
 declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry

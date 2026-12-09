@@ -7,6 +7,7 @@ import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { sql } from 'kysely';
 import { z } from 'zod';
+import { buildOldRuleRow } from './build-old-rule-row';
 import { seedOldRuleNames } from './seed-old-rule-names';
 
 async function setupTest() {
@@ -20,7 +21,7 @@ async function setupTest() {
 
   await writeFile(
     join(root, 'rules', 'mail.yaml'),
-    'deny-sweeps:\n  outcome: deny\n  tools: [mail.archive]\n  contexts: [task]\n  definitions: [nightly-sweep]\n',
+    'deny-sweeps:\n  outcome: deny\n  tools: [mail.archive]\n  contexts: [task]\n  tasks: [nightly-sweep]\n',
   );
 
   await runSeed({
@@ -47,11 +48,11 @@ async function setupTest() {
   };
 }
 
-test('it stores a rule that names definitions in the old form, with the hash of that form', async () => {
+test('it stores a rule that names tasks in the old form, with the hash of that form', async () => {
   const ctx = await setupTest();
   const [before] = await ctx.readRuleHashes();
 
-  await seedOldRuleNames(ctx.api.writer);
+  await seedOldRuleNames(ctx.api.writer, buildOldRuleRow);
 
   const forms = await ctx.readRuleForms();
   const [after] = await ctx.readRuleHashes();

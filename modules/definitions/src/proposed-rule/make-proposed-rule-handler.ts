@@ -2,7 +2,7 @@ import { createShortID } from '@heynixie/db/database';
 import type { LogRecord } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Rule, RuleGroupNames } from '@heynixie/policy/rules';
-import { ruleBodySchema, ruleGroupNames } from '@heynixie/policy/rules';
+import { parseSealedRule, ruleGroupNames } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -78,20 +78,18 @@ async function readAnsweredAt(
   return new Map(rows.map((row) => [row.proposal_id, row.answered_at]));
 }
 
-const erasableSchema = z.object({ rule: ruleBodySchema });
-
 function toBody(
   record: LogRecord | undefined,
   answeredAt: ReadonlyMap<string, number>,
   groupNames: RuleGroupNames,
 ): ProposalBody | null {
-  if (record === undefined || record.erasable.status !== 'readable') {
+  const rule = record === undefined ? null : findSealedRule(record);
+
+  if (record === undefined || rule === null) {
     return null;
   }
 
   const proposed = ruleProposedCodec.decode(record.payload);
-  const erasable = erasableSchema.parse(record.erasable.fields);
-  const rule = erasable.rule;
   const facts = describeProposedRule(rule, groupNames);
 
   const days = proposed.approvals
@@ -112,6 +110,16 @@ function toBody(
     approveLabel: 'Allow this rule',
     rule,
   };
+}
+
+const erasableSchema = z.object({ rule: z.unknown() });
+
+// The proposed rule of a record whose sealed fields are readable, or null for an erased record or
+// a rule this release no longer reads.
+function findSealedRule(record: LogRecord): Omit<Rule, 'id'> | null {
+  return record.erasable.status === 'readable'
+    ? parseSealedRule(erasableSchema.parse(record.erasable.fields).rule)
+    : null;
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-GB', {
@@ -146,11 +154,11 @@ async function writeApproval(
 
   invariant(record, 'a proposed rule has its record');
 
-  if (record.erasable.status !== 'readable') {
+  const rule = findSealedRule(record);
+
+  if (rule === null) {
     return { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'rule_gone' } };
   }
-
-  const rule = erasableSchema.parse(record.erasable.fields).rule;
 
   const groupHash = await readGroupHash(tx, row.id);
 

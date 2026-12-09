@@ -101,10 +101,12 @@ test.each([
   ],
   ['a mandate rule without an expiry', 'allow-x:\n  outcome: allow\n  mandate: invites-today\n'],
   ['a pattern with a space', 'allow-x:\n  outcome: allow\n  destinations: ["pat @example.com"]\n'],
-  [
-    'a rule that holds both jobs and definitions',
-    'allow-x:\n  outcome: allow\n  jobs: [a]\n  definitions: [b]\n',
-  ],
+  ['an empty except block', 'ask-x:\n  outcome: ask\n  except:\n    - {}\n'],
+  ['an empty except list', 'ask-x:\n  outcome: ask\n  except: []\n'],
+  ...['cel', 'note', 'outcome', 'expires', 'mandate', 'except'].map((field) => [
+    `an except block that holds ${field}`,
+    `ask-x:\n  outcome: ask\n  except:\n    - { tools: [files.delete], ${field}: x }\n`,
+  ]),
   ['a file that is a list', '- outcome: allow\n'],
 ])('it refuses %s with the file at fault', (_label, text) => {
   const parsed = parseRuleFiles(new Map([['rules/broken.yaml', text]]));
@@ -115,26 +117,46 @@ test.each([
   });
 });
 
-test('it names both fields when a rule holds jobs and definitions', () => {
-  const parsed = parseRuleFiles(
-    new Map([['rules/x.yaml', 'allow-x:\n  outcome: allow\n  jobs: [a]\n  definitions: [b]\n']]),
-  );
+test.each([
+  [
+    'definitions',
+    'ask-x:\n  outcome: ask\n  definitions: [morning]\n',
+    'ask-x.definitions: rule_name_retired: rename definitions to tasks',
+  ],
+  [
+    'jobs',
+    'deny-x:\n  outcome: deny\n  jobs: [morning]\n',
+    'deny-x.jobs: rule_name_retired: rename jobs to tasks',
+  ],
+  [
+    'the context job',
+    'allow-x:\n  outcome: allow\n  contexts: [job]\n',
+    'allow-x.contexts: rule_name_retired: rename the context job to task',
+  ],
+  [
+    'definitions in an except block',
+    'ask-x:\n  outcome: ask\n  except:\n    - { definitions: [morning] }\n',
+    'ask-x.except.0.definitions: rule_name_retired: rename definitions to tasks',
+  ],
+  [
+    'a condition that reads definition',
+    'ask-x:\n  outcome: ask\n  cel: definition == "morning"\n  note: Only the morning task.\n',
+    'ask-x.cel: condition_retired_name: the condition variable definition is now task',
+  ],
+])('it refuses a rule that holds the retired name %s, with the rename', (_label, text, reason) => {
+  const parsed = parseRuleFiles(new Map([['rules/x.yaml', text]]));
 
-  expect(parsed).toStrictEqual({
-    status: 'refused',
-    problems: [
-      {
-        path: 'rules/x.yaml',
-        reason: 'allow-x.definitions: a rule holds definitions or its old name jobs, never both',
-      },
-    ],
-  });
+  expect(parsed).toStrictEqual({ status: 'refused', problems: [{ path: 'rules/x.yaml', reason }] });
 });
 
-test('it reads the old names jobs and job as definitions and task', () => {
+test('it reads tasks and except blocks into the rule', () => {
   const parsed = parseRuleFiles(
     new Map([
-      ['rules/x.yaml', 'ask-x:\n  outcome: ask\n  contexts: [job, task]\n  jobs: [morning]\n'],
+      [
+        'rules/x.yaml',
+        'ask-deletes:\n  outcome: ask\n  effects: [delete]\n  tasks: [tidy-downloads, morning]\n' +
+          '  except:\n    - { tasks: [tidy-downloads], tools: [files.delete] }\n',
+      ],
     ]),
   );
 
@@ -143,7 +165,13 @@ test('it reads the old names jobs and job as definitions and task', () => {
     rules: [
       {
         path: 'rules/x.yaml',
-        rule: { id: 'ask-x', outcome: 'ask', contexts: ['task'], definitions: ['morning'] },
+        rule: {
+          id: 'ask-deletes',
+          outcome: 'ask',
+          effects: ['delete'],
+          tasks: ['morning', 'tidy-downloads'],
+          except: [{ tools: ['files.delete'], tasks: ['tidy-downloads'] }],
+        },
       },
     ],
     warnings: [],

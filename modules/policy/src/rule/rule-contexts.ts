@@ -32,7 +32,3 @@ export const ruleContexts = {
 export const ruleContextSchema = z
   .string()
   .refine((name) => ruleContexts.has(name), { message: 'no such rule context' });
-
-// The context a rules file wrote before a definition's task run matched `task`. The parser reads it
-// as `task`.
-export const legacyRuleContext = 'job';

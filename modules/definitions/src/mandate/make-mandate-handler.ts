@@ -1,7 +1,7 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
-import type { RuleGroupNames } from '@heynixie/policy/rules';
-import { parseRule, renderRule, ruleGroupNames } from '@heynixie/policy/rules';
+import type { Rule, RuleGroupNames } from '@heynixie/policy/rules';
+import { renderRule, ruleGroupNames } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -18,6 +18,7 @@ import { writeRuntimeRuleInTransaction } from '../runtime/write-runtime-rule';
 import { buildMemorySuggestedRuleFields } from '../utils/build-memory-suggested-rule-fields';
 import { readProposalRecords } from '../utils/read-proposal-records';
 import { toConditionFields } from '../utils/to-condition-fields';
+import { findSealedMandateRules } from './find-sealed-mandate-rules';
 import { mandateProposedCodec } from './mandate-proposed-codec';
 import { mandateStartedCodec } from './mandate-started-codec';
 
@@ -41,23 +42,22 @@ export function makeMandateHandler(context: RuleContext): ProposalKindHandler {
   };
 }
 
-const erasableSchema = z.object({ title: z.string(), rules: z.array(z.unknown()) });
-
 function toBody(record: LogRecord | undefined, groupNames: RuleGroupNames): ProposalBody | null {
-  if (record === undefined || record.erasable.status !== 'readable') {
+  const sealed = record === undefined ? null : findSealedMandate(record);
+
+  if (record === undefined || sealed === null) {
     return null;
   }
 
   const proposed = mandateProposedCodec.decode(record.payload);
-  const erasable = erasableSchema.parse(record.erasable.fields);
-  const rules = erasable.rules.map((rule) => parseRule(rule));
+  const rules = sealed.rules;
   const sentences = rules.map((rule) => renderRule(rule, groupNames));
   const noteBy = proposed.proposedBy === 'nixie' ? 'nixie' : 'you';
 
   return {
     sentence: sentences.join(' '),
     fields: {
-      title: erasable.title,
+      title: sealed.title,
       ends: new Date(proposed.expires).toISOString(),
       ...Object.fromEntries(sentences.map((sentence, index) => [`rule ${index + 1}`, sentence])),
       ...buildMemorySuggestedRuleFields(rules),
@@ -66,6 +66,23 @@ function toBody(record: LogRecord | undefined, groupNames: RuleGroupNames): Prop
     ...toConditionFields(rules, noteBy),
     approveLabel: 'Start the mandate',
   };
+}
+
+const erasableSchema = z.object({ title: z.string(), rules: z.array(z.unknown()) });
+
+// The title and rules of a mandate record whose sealed fields are readable, or null for an erased
+// record or one with a rule this release no longer reads.
+function findSealedMandate(
+  record: LogRecord,
+): { readonly title: string; readonly rules: readonly Rule[] } | null {
+  if (record.erasable.status !== 'readable') {
+    return null;
+  }
+
+  const erasable = erasableSchema.parse(record.erasable.fields);
+  const rules = findSealedMandateRules(erasable.rules);
+
+  return rules === null ? null : { title: erasable.title, rules };
 }
 
 async function writeApproval(
@@ -85,8 +102,9 @@ async function writeApproval(
   invariant(record, 'a mandate has its record');
 
   const proposed = mandateProposedCodec.decode(record.payload);
+  const sealed = findSealedMandate(record);
 
-  if (record.erasable.status !== 'readable') {
+  if (sealed === null) {
     return { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'rule_gone' } };
   }
 
@@ -94,12 +112,9 @@ async function writeApproval(
     return { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'expired' } };
   }
 
-  const erasable = erasableSchema.parse(record.erasable.fields);
   const changeIDs: string[] = [];
 
-  for (const stored of erasable.rules) {
-    const { id, ...rule } = parseRule(stored);
-
+  for (const { id, ...rule } of sealed.rules) {
     const changeID = await writeRuntimeRuleInTransaction(tx, context, {
       ruleID: id,
       rule,

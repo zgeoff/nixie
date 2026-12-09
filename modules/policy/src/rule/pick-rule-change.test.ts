@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
-import type { Rule, RuleChange } from '../types';
+import fc from 'fast-check';
+import type { Effect, Rule, RuleCall, RuleChange } from '../types';
+import { isRuleMatch } from './is-rule-match';
 import { pickRuleChange } from './pick-rule-change';
 
 test.each<[string, Rule | null, Rule | null, RuleChange]>([
@@ -70,9 +72,178 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
       id: 'allow-team-mail',
       outcome: 'allow',
       tools: ['mail.send'],
+      destinations: ['pat*@example.com'],
+    },
+    'narrowing',
+  ],
+  [
+    'an exact address in place of a pattern on an allow, which grants the address permission',
+    {
+      id: 'allow-team-mail',
+      outcome: 'allow',
+      tools: ['mail.send'],
+      destinations: ['*@example.com'],
+    },
+    {
+      id: 'allow-team-mail',
+      outcome: 'allow',
+      tools: ['mail.send'],
+      destinations: ['pat@example.com'],
+    },
+    'widening',
+  ],
+  [
+    'an exact address dropped from an allow',
+    {
+      id: 'allow-team-mail',
+      outcome: 'allow',
+      tools: ['mail.send'],
+      destinations: ['pat@example.com', 'sam@example.com'],
+    },
+    {
+      id: 'allow-team-mail',
+      outcome: 'allow',
+      tools: ['mail.send'],
       destinations: ['pat@example.com'],
     },
     'narrowing',
+  ],
+  [
+    'an exact page in place of a pattern on an allow, which no pattern keeps from permission',
+    {
+      id: 'allow-shop',
+      outcome: 'allow',
+      tools: ['web.fetch'],
+      destinations: ['https://grocer.example/*'],
+    },
+    {
+      id: 'allow-shop',
+      outcome: 'allow',
+      tools: ['web.fetch'],
+      destinations: ['https://grocer.example/cart'],
+    },
+    'narrowing',
+  ],
+  [
+    'a block removed from an ask',
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'] }, { tools: ['notes.delete'] }],
+    },
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tools: ['notes.delete'] }],
+    },
+    'narrowing',
+  ],
+  [
+    'every block removed from a deny',
+    {
+      id: 'deny-deletes',
+      outcome: 'deny',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'] }],
+    },
+    { id: 'deny-deletes', outcome: 'deny', effects: ['delete'] },
+    'narrowing',
+  ],
+  [
+    'a block added to an ask',
+    { id: 'ask-deletes', outcome: 'ask', effects: ['delete'] },
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'] }],
+    },
+    'widening',
+  ],
+  [
+    'a block changed on a deny',
+    {
+      id: 'deny-deletes',
+      outcome: 'deny',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'] }],
+    },
+    {
+      id: 'deny-deletes',
+      outcome: 'deny',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-photos'] }],
+    },
+    'widening',
+  ],
+  [
+    'a block added to an allow',
+    { id: 'allow-reads', outcome: 'allow', effects: ['read'] },
+    { id: 'allow-reads', outcome: 'allow', effects: ['read'], except: [{ tools: ['mail.read'] }] },
+    'narrowing',
+  ],
+  [
+    'a block removed from an allow',
+    { id: 'allow-reads', outcome: 'allow', effects: ['read'], except: [{ tools: ['mail.read'] }] },
+    { id: 'allow-reads', outcome: 'allow', effects: ['read'] },
+    'widening',
+  ],
+  [
+    'a block changed on an allow',
+    { id: 'allow-reads', outcome: 'allow', effects: ['read'], except: [{ tools: ['mail.read'] }] },
+    { id: 'allow-reads', outcome: 'allow', effects: ['read'], except: [{ tools: ['notes.read'] }] },
+    'widening',
+  ],
+  [
+    'the same blocks in another order',
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tools: ['notes.delete'] }, { tasks: ['tidy-downloads'] }],
+    },
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'] }, { tools: ['notes.delete'] }],
+    },
+    'unchanged',
+  ],
+  [
+    'a block removed from an ask that also narrows its effects to fewer calls',
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete', 'send'],
+      except: [{ tasks: ['tidy-downloads'] }],
+    },
+    { id: 'ask-deletes', outcome: 'ask', effects: ['delete'] },
+    'widening',
+  ],
+  [
+    'a block removed from an ask that also widens its effects to more calls',
+    {
+      id: 'ask-deletes',
+      outcome: 'ask',
+      effects: ['delete'],
+      except: [{ tasks: ['tidy-downloads'] }],
+    },
+    { id: 'ask-deletes', outcome: 'ask', effects: ['delete', 'send'] },
+    'narrowing',
+  ],
+  [
+    'a block added to an allow that also adds an effect',
+    { id: 'allow-reads', outcome: 'allow', effects: ['read'] },
+    {
+      id: 'allow-reads',
+      outcome: 'allow',
+      effects: ['read', 'fetch'],
+      except: [{ tools: ['mail.read'] }],
+    },
+    'widening',
   ],
   [
     'a wider pattern on an ask',
@@ -456,4 +627,74 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
   ],
 ])('it classifies %s', (_label, before, after, change) => {
   expect(pickRuleChange(before, after)).toBe(change);
+});
+
+test('it never calls a change that matches a call on the wider side a narrowing, over rules with blocks', () => {
+  const effects: readonly Effect[] = ['read', 'send', 'delete'];
+  const tools = ['mail.send', 'files.delete', 'notes.delete'];
+  const tasks = ['tidy-downloads', 'morning'];
+
+  const heldEffects: readonly (readonly Effect[])[] = [
+    ['read'],
+    ['delete'],
+    ['read', 'send'],
+    ['delete', 'send'],
+  ];
+
+  const fieldsArbitrary = {
+    tools: fc.uniqueArray(fc.constantFrom(...tools, '*.delete'), { minLength: 1 }),
+    effects: fc.uniqueArray(fc.constantFrom(...effects), { minLength: 1 }),
+    tasks: fc.uniqueArray(fc.constantFrom(...tasks), { minLength: 1 }),
+  };
+
+  const blockArbitrary = fc
+    .record(fieldsArbitrary, { requiredKeys: [] })
+    .filter((block) => Object.keys(block).length > 0);
+
+  const bodyArbitrary = fc.record(
+    {
+      ...fieldsArbitrary,
+      except: fc.array(blockArbitrary, { minLength: 1, maxLength: 2 }),
+    },
+    { requiredKeys: [] },
+  );
+
+  const pairArbitrary = fc
+    .tuple(fc.constantFrom('allow', 'ask', 'deny'), bodyArbitrary, bodyArbitrary)
+    .map(([outcome, before, after]): [Rule, Rule] => [
+      { id: 'x', outcome, ...before },
+      { id: 'x', outcome, ...after },
+    ]);
+
+  const calls: RuleCall[] = tools.flatMap((tool) =>
+    [null, ...tasks].flatMap((task) =>
+      heldEffects.map((held): RuleCall => ({
+        tool,
+        effects: held,
+        context: task === null ? 'conversation' : 'task',
+        task,
+        args: {},
+        destinations: [],
+        sources: [],
+        contentArgs: [],
+        at: 0,
+      })),
+    ),
+  );
+
+  fc.assert(
+    fc.property(pairArbitrary, ([before, after]) => {
+      const change = pickRuleChange(before, after);
+
+      // a narrowing allow covers no call the old one left; a narrowing ask or deny leaves no call
+      // the old one caught
+      const wider = calls.filter((call) =>
+        before.outcome === 'allow'
+          ? isRuleMatch(after, call) && !isRuleMatch(before, call)
+          : isRuleMatch(before, call) && !isRuleMatch(after, call),
+      );
+
+      expect(change === 'widening' || wider.length === 0).toBe(true);
+    }),
+  );
 });

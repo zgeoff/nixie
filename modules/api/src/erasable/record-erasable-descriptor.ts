@@ -58,7 +58,14 @@ export const recordErasableDescriptor = {
       'worker.run_ended',
       'worker.turn_ended',
     ],
-    unforgettable: ['definition.changed', 'trigger.mail_arrived'],
+    unforgettable: [
+      'definition.changed',
+      'model.input_added',
+      'model.message',
+      'model.request_ended',
+      'model.transcript_opened',
+      'trigger.mail_arrived',
+    ],
   },
   legacyEnds: [{ kind: 'record.forgotten' }],
 } as const satisfies ErasableDescriptor;

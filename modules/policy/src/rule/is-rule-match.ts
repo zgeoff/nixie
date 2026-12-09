@@ -1,7 +1,7 @@
 import { match } from 'ts-pattern';
 import { evaluateCondition } from '../condition/evaluate-condition';
 import { pickRuleAliasTool } from '../memory/pick-rule-alias-tool';
-import type { Rule, RuleCall, RuleCheck } from '../types';
+import type { Rule, RuleCall, RuleCheck, RuleExceptBlock } from '../types';
 import { toolShapes } from '../utils/tool-shapes';
 import { findArgument } from './find-argument';
 import { isCommandMatch, isCommandMentioned } from './is-command-match';
@@ -13,9 +13,8 @@ export type RuleMatch =
   | { readonly kind: 'miss' }
   | { readonly kind: 'error'; readonly code: string; readonly missing?: string };
 
-// A rule matches a call when every fixed field matches and then the condition is true. A condition
-// that errors is no match for an allow, and counts as a match for an ask. A deny whose condition
-// errors is no match here; the decision point sets it aside and asks.
+// A condition that errors is no match for an allow, and counts as a match for an ask. A deny whose
+// condition errors is no match here; the decision point sets it aside and asks.
 export function isRuleMatch(rule: Rule, call: RuleCall): boolean {
   const matched = matchRule(rule, call);
 
@@ -47,19 +46,30 @@ function isFixedMatch(rule: Rule, call: RuleCall): boolean {
 
   return (
     (rule.expires === undefined || call.at < Date.parse(rule.expires)) &&
-    (rule.tools === undefined || rule.tools.some((pattern) => isToolMatch(pattern, call.tool))) &&
-    (rule.contexts === undefined || rule.contexts.includes(call.context)) &&
-    (rule.definitions === undefined ||
-      (call.task !== null && rule.definitions.includes(call.task))) &&
-    (rule.effects === undefined || isListMatch(rule.effects, call.effects, isAllow)) &&
-    (rule.sources === undefined || isListMatch(rule.sources, call.sources, isAllow)) &&
-    (rule.vaultGroups === undefined ||
+    isFieldsMatch(rule, call, isAllow) &&
+    !(rule.except ?? []).some((block) => isFieldsMatch(block, call, !isAllow))
+  );
+}
+
+// `isCovering` reads the lists the way an allow rule covers a call, every value listed; otherwise
+// on any one value, as an ask rule does. A block reads them the opposite way to its rule, so a call
+// that a block covers only in part gets the stricter outcome.
+function isFieldsMatch(fields: RuleExceptBlock, call: RuleCall, isCovering: boolean): boolean {
+  return (
+    (fields.tools === undefined ||
+      fields.tools.some((pattern) => isToolMatch(pattern, call.tool))) &&
+    (fields.contexts === undefined || fields.contexts.includes(call.context)) &&
+    (fields.tasks === undefined || (call.task !== null && fields.tasks.includes(call.task))) &&
+    (fields.effects === undefined || isListMatch(fields.effects, call.effects, isCovering)) &&
+    (fields.sources === undefined || isListMatch(fields.sources, call.sources, isCovering)) &&
+    (fields.vaultGroups === undefined ||
       (call.entryGroup !== undefined &&
         call.entryGroup !== null &&
-        rule.vaultGroups.includes(call.entryGroup))) &&
-    (rule.destinations === undefined ||
-      isDestinationMatch(rule.destinations, call.destinations, isAllow)) &&
-    (rule.checks === undefined || rule.checks.every((check) => isCheckMet(check, call, isAllow)))
+        fields.vaultGroups.includes(call.entryGroup))) &&
+    (fields.destinations === undefined ||
+      isDestinationMatch(fields.destinations, call.destinations, isCovering)) &&
+    (fields.checks === undefined ||
+      fields.checks.every((check) => isCheckMet(check, call, isCovering)))
   );
 }
 
@@ -77,9 +87,9 @@ function isToolMatch(pattern: string, tool: string): boolean {
 function isListMatch<Item>(
   listed: readonly Item[],
   held: readonly Item[],
-  isAllow: boolean,
+  isCovering: boolean,
 ): boolean {
-  return isAllow
+  return isCovering
     ? held.length > 0 && held.every((item) => listed.includes(item))
     : held.some((item) => listed.includes(item));
 }
@@ -87,17 +97,17 @@ function isListMatch<Item>(
 function isDestinationMatch(
   patterns: readonly string[],
   destinations: readonly string[],
-  isAllow: boolean,
+  isCovering: boolean,
 ): boolean {
   const isFit = (destination: string): boolean =>
     patterns.some((pattern) => isDestinationPatternMatch(pattern, destination));
 
-  return isAllow
+  return isCovering
     ? destinations.length > 0 && destinations.every((destination) => isFit(destination))
     : destinations.some((destination) => isFit(destination));
 }
 
-function isCheckMet(check: RuleCheck, call: RuleCall, isAllow: boolean): boolean {
+function isCheckMet(check: RuleCheck, call: RuleCall, isCovering: boolean): boolean {
   const value = findArgument(call.args, check.arg);
   const values: readonly unknown[] = Array.isArray(value) ? value : [value];
 
@@ -112,9 +122,12 @@ function isCheckMet(check: RuleCheck, call: RuleCall, isAllow: boolean): boolean
         shape.kind === 'command' && shape.tool === call.tool && shape.argument === check.arg,
     );
 
-  const isPassing = (item: unknown): boolean => isCheckPassed(check, item, { isCommand, isAllow });
+  const isPassing = (item: unknown): boolean =>
+    isCheckPassed(check, item, { isCommand, isAllow: isCovering });
 
-  return isAllow ? values.every((item) => isPassing(item)) : values.some((item) => isPassing(item));
+  return isCovering
+    ? values.every((item) => isPassing(item))
+    : values.some((item) => isPassing(item));
 }
 
 interface CommandRead {

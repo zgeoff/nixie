@@ -33,12 +33,12 @@ test.each([
     'ask-off-claude:\n  outcome: ask\n  checks:\n    - { arg: model, op: in, value: [glm, sol] }\n',
   ],
   [
-    'definitions and the context task',
-    'ask-triage:\n  outcome: ask\n  contexts: [task]\n  definitions: [inbox-triage]\n',
+    'tasks and the context task',
+    'ask-triage:\n  outcome: ask\n  contexts: [task]\n  tasks: [inbox-triage]\n',
   ],
   [
-    'the old names jobs and job',
-    'ask-triage:\n  outcome: ask\n  contexts: [job]\n  jobs: [inbox-triage]\n',
+    'an except block',
+    'ask-deletes:\n  outcome: ask\n  effects: [delete]\n  except:\n    - { tasks: [tidy-downloads], tools: [files.delete] }\n',
   ],
   ['a deny on effects', 'deny-device:\n  outcome: deny\n  effects: [device]\n'],
 ])('it accepts a rules file with %s', (_label, text) => {
@@ -56,6 +56,21 @@ test.each([
     '/allow-reads/effects/0',
   ],
   ['an ID with capitals', 'Allow-Reads:\n  outcome: allow\n', ''],
+  [
+    'the retired field definitions',
+    'ask-triage:\n  outcome: ask\n  definitions: [inbox-triage]\n',
+    '/ask-triage',
+  ],
+  [
+    'the retired context job',
+    'ask-triage:\n  outcome: ask\n  contexts: [job]\n',
+    '/ask-triage/contexts/0',
+  ],
+  [
+    'an empty except block',
+    'ask-deletes:\n  outcome: ask\n  except:\n    - {}\n',
+    '/ask-deletes/except/0',
+  ],
   ['no outcome', 'allow-reads:\n  effects: [read]\n', '/allow-reads'],
   [
     'a mandate rule without an expiry',

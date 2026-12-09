@@ -284,6 +284,12 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the search mode of memory recall, and not the web search feature',
     },
     {
+      where: 'modules/models/src/index.ts',
+      names: ['images'],
+      reason:
+        'the fields of a transcript record that leaves older images out of a model input, and not the image tools',
+    },
+    {
       where: 'modules/models/src/role/role-needs.ts',
       names: ['images'],
       reason: 'a model that reads the images in its input, and not the image tools',
@@ -293,6 +299,12 @@ export const leakExceptions: LeakExceptions = {
       names: ['images'],
       reason:
         'a model session rebuilt because the images in its input filled it, and not the image tools',
+    },
+    {
+      where: 'modules/models/src/transcript',
+      names: ['images'],
+      reason:
+        'the transcript record that leaves older images out of a model input, and not the image tools',
     },
     {
       where: 'modules/notebook',

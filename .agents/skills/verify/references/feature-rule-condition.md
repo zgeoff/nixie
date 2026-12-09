@@ -83,19 +83,25 @@ must be empty. Before a second pass, run `bun verify up --restart` and `bun veri
    bun verify db query "select state from proposals where family = 'memory'" --expect-data '{"rows":[{"state":"pending"}]}'
    ```
 
-6. Script a second mandate whose condition is always true, and send the message.
+6. Script a second mandate whose condition is always true, with an exception for the task definition
+   `weekly-digest`, and send the message. The conversation's call runs in no task, so the exception
+   never skips it.
 
    ```bash
-   bun verify action script-reply --rule-condition '{"title":"Owner facts","cel":"args.subject == \"owner\"","note":"Only for facts about the user."}' --text 'The second mandate waits for your approval.'
+   bun verify action script-reply --rule-condition '{"title":"Owner facts","cel":"args.subject == \"owner\"","note":"Only for facts about the user.","except":[{"tasks":["weekly-digest"]}]}' --text 'The second mandate waits for your approval.'
    bun verify browser goto /
    bun verify browser type --role textbox --name Message --value 'Let me remember facts about me without asking.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Let me remember facts about me without asking.' --reply 'The second mandate waits for your approval.'
    ```
 
-7. Approve the second mandate, then check both mandates.
+7. Read the second mandate's card, whose sentence ends with the exception, then approve the mandate
+   and check both mandates.
 
    ```bash
+   bun verify browser goto /proposals
+   bun verify browser snapshot --until-text 'when its condition holds, except when it runs as a task of the definition'
+   bun verify judge 'The second "Allow memory.remember" card ends its sentence with the exception for the task definition weekly-digest.'
    bun verify action approve-held-mandate
    bun verify db query "select state from proposals where family = 'rule_change' order by created_at" --expect-data '{"rows":[{"state":"approved"},{"state":"approved"}]}'
    ```
@@ -119,4 +125,5 @@ must be empty. Before a second pass, run `bun verify up --restart` and `bun veri
   rule and labelled by whose note it is.
 - Step 4: the first mandate is approved.
 - Step 5: nixie held the item that the first condition did not cover.
+- Step 7: the second mandate's card names its exception for the task definition `weekly-digest`.
 - Step 8: the item that the second condition covers is active, and nixie added no hold.

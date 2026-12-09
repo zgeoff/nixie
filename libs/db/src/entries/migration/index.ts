@@ -16,3 +16,4 @@ export { spendMigrationVersion } from '../../migration/spend-migration-version';
 export { spendLedgerMigrationVersion } from '../../migration/spend-ledger-migration-version';
 export { reopenToOlderReaders } from '../../migration/reopen-to-older-readers';
 export { syncPauseGate } from '../../migration/sync-pause-gate';
+export { buildRenamedCondition } from '../../migration/build-renamed-condition';

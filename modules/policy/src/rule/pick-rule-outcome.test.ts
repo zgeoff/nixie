@@ -94,16 +94,25 @@ test('it returns null when no rule matches the call', () => {
 test('it gives the same verdict for the same rules in any order', () => {
   const effects: readonly Effect[] = ['read', 'send', 'delete', 'note'];
 
+  const fieldsArbitrary = {
+    tools: fc.uniqueArray(fc.constantFrom('mail.send', 'mail.*', 'files.remove', 'task.start'), {
+      minLength: 1,
+    }),
+    effects: fc.uniqueArray(fc.constantFrom(...effects), { minLength: 1 }),
+    destinations: fc.uniqueArray(fc.constantFrom('*@example.com', '*.net', 'pat@example.com'), {
+      minLength: 1,
+    }),
+  };
+
+  const blockArbitrary = fc
+    .record(fieldsArbitrary, { requiredKeys: [] })
+    .filter((block) => Object.keys(block).length > 0);
+
   const ruleArbitrary = fc.record(
     {
       outcome: fc.constantFrom('allow', 'ask', 'deny'),
-      tools: fc.uniqueArray(fc.constantFrom('mail.send', 'mail.*', 'files.remove', 'task.start'), {
-        minLength: 1,
-      }),
-      effects: fc.uniqueArray(fc.constantFrom(...effects), { minLength: 1 }),
-      destinations: fc.uniqueArray(fc.constantFrom('*@example.com', '*.net', 'pat@example.com'), {
-        minLength: 1,
-      }),
+      ...fieldsArbitrary,
+      except: fc.array(blockArbitrary, { minLength: 1, maxLength: 2 }),
     },
     { requiredKeys: ['outcome'] },
   );
