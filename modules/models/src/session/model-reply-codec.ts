@@ -19,5 +19,8 @@ export const modelReplyCodec = defineRecordCodec(
 
     // an older reply carries the turn's thinking tokens, and a newer turn end carries them
     thinkingTokens: z.int().nonnegative().exactOptional(),
+
+    // set on a reply that stands whatever becomes of its step, so no void ever names it
+    isKept: z.literal(true).exactOptional(),
   }),
 );

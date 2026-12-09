@@ -1,10 +1,26 @@
+import type { LogRecord } from '@heynixie/log/records';
 import type { LoopGuestFrame, LoopHostFrame } from '@heynixie/wire/loop';
+import type { LoopHarness, SessionStep } from '../types';
 
-// A loop harness step talks to its guest through this. Each frame in `frames` has passed its
-// schema, and `frames` ends when the guest's channel closes.
+// One run of the loop step: its session step, whose inbox an approved call's outcome joins, its
+// harness, the token of its tool run, and the thread's records it has read or written, in sequence
+// order.
+export interface LoopStep {
+  step: SessionStep;
+  readonly loop: LoopHarness;
+  readonly token: string;
+  records: LogRecord[];
+}
+
+export type AnswerFrame = Extract<LoopGuestFrame, { type: 'answer' }>;
+
+export type FailedFrame = Extract<LoopGuestFrame, { type: 'failed' }>;
+
+// A loop harness step talks to its guest through this. The step parses each frame in `frames`
+// against its schema, because the guest is untrusted, and `frames` ends when the channel closes.
 export interface LoopGuest {
   readonly send: (frame: LoopHostFrame) => Promise<void>;
-  readonly frames: AsyncIterable<LoopGuestFrame>;
+  readonly frames: AsyncIterable<unknown>;
   readonly stop: () => Promise<void>;
 }
 

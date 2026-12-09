@@ -183,6 +183,57 @@ test.each<[string, LogRecord[], RestartFailure | null]>([
     { reason: 'requests_unanswered' },
   ],
   [
+    'requests_unanswered over an interruption on the third unanswered request',
+    [
+      buildMockRequestStartedRecord({ sequence: 10 }),
+      buildMockLogRecord({
+        sequence: 11,
+        kind: 'task.step_interrupted',
+        thread: 'conversation',
+        payload: taskStepInterruptedCodec.encode({
+          taskID: 'conversation',
+          stepKey: 'conversation:5',
+        }),
+      }),
+      buildMockRequestEndedRecord({ sequence: 12, request: 10 }),
+      buildMockRequestStartedRecord({ sequence: 13 }),
+      buildMockLogRecord({
+        sequence: 14,
+        kind: 'task.step_interrupted',
+        thread: 'conversation',
+        payload: taskStepInterruptedCodec.encode({
+          taskID: 'conversation',
+          stepKey: 'conversation:5',
+        }),
+      }),
+      buildMockRequestEndedRecord({ sequence: 15, request: 13 }),
+      buildMockLogRecord({
+        sequence: 16,
+        kind: 'task.step_errored',
+        thread: 'conversation',
+        payload: taskStepErroredCodec.encode({
+          taskID: 'conversation',
+          stepKey: 'conversation:5',
+          nextState: 'ready',
+          errors: 1,
+          reason: 'interrupted',
+          claimableAt: 0,
+        }),
+      }),
+      buildMockRequestStartedRecord({ sequence: 17 }),
+      buildMockLogRecord({
+        sequence: 18,
+        kind: 'task.step_interrupted',
+        thread: 'conversation',
+        payload: taskStepInterruptedCodec.encode({
+          taskID: 'conversation',
+          stepKey: 'conversation:5',
+        }),
+      }),
+    ],
+    { reason: 'requests_unanswered' },
+  ],
+  [
     'no failure for 2 unanswered requests',
     [
       buildMockRequestStartedRecord({ sequence: 10 }),

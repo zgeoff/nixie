@@ -93,7 +93,7 @@ export async function runPlannedTurn(
   return { completed, opening: opening?.record ?? null };
 }
 
-async function readOpening(
+export async function readOpening(
   turn: SessionTurn,
   start: SessionStart,
   times: MessageTimeOptions,
@@ -137,7 +137,7 @@ function findNewestZone(inbox: StepInput['inbox']): string | null {
   return zone ?? null;
 }
 
-function renderStateBlock(turn: SessionTurn, times: MessageTimeOptions): readonly string[] {
+export function renderStateBlock(turn: SessionTurn, times: MessageTimeOptions): readonly string[] {
   if (turn.taskState === null) {
     return [];
   }

@@ -25,6 +25,7 @@ test('it builds a conversation role on one profile at the model URL, with no con
       taskRun: { default: {}, max: {} },
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
+      unansweredRequests: 3,
     },
   });
 });

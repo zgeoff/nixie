@@ -215,6 +215,9 @@ export interface SpawnedNixieOptions {
 
   // leaves the voice section out of the config, which turns calls off
   readonly isVoiceOff?: boolean;
+
+  // runs the conversation on the loop step, with a guest that `addLoopReplies` scripts
+  readonly isLoopHarness?: boolean;
 }
 
 // A turn runs the real SDK in a guest process, which takes a few seconds on a slow host, and each
@@ -268,6 +271,7 @@ export async function createSpawnedNixie(
       NIXIE_TEST_PROVIDER_URL: doubles.provider.url,
       NIXIE_TEST_FETCHER: join(import.meta.dir, 'run-stub-fetcher.ts'),
       ...(options.atcURL === undefined ? {} : { NIXIE_TEST_ATC_URL: options.atcURL }),
+      ...(options.isLoopHarness === true ? { NIXIE_TEST_LOOP_HARNESS: '1' } : {}),
       ...(options.googleURL === undefined ? {} : { NIXIE_TEST_GOOGLE_URL: options.googleURL }),
       ...(options.fetchSiteURL === undefined
         ? {}

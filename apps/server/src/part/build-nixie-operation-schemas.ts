@@ -1,3 +1,4 @@
+import { modelAnswerSchema } from '@heynixie/wire/loop';
 import { z } from 'zod';
 
 // The bundler keeps a schema built at module level, so a release bundle would hold these names.
@@ -34,6 +35,14 @@ export function buildNixieOperationSchemas() {
     isCutOffByLayer: z.boolean(),
     isInterruptedByYou: z.boolean(),
   });
+
+  const loopAnswerReplySchema = z.object({ kind: z.literal('answer'), answer: modelAnswerSchema });
+  const loopCloseReplySchema = z.object({ kind: z.literal('close') });
+
+  const loopReplySchema = z.discriminatedUnion('kind', [
+    loopAnswerReplySchema,
+    loopCloseReplySchema,
+  ]);
 
   const speechEventSchema = z.discriminatedUnion('kind', [
     heardSchema,
@@ -142,6 +151,12 @@ export function buildNixieOperationSchemas() {
 
     // a text that arrives at the assistant's own number, on the in-memory phone of a test build
     deliverText: z.object({ from: z.string(), body: z.string() }),
+
+    // replies of the scripted loop guest, in request order; a close ends the guest's channel
+    addLoopReplies: z.object({ replies: z.array(loopReplySchema) }),
+
+    // the input of each request frame that the scripted loop guest took, in order
+    readLoopInputs: z.null(),
 
     connectCredential: credentialProviderSchema,
     refreshCredential: credentialProviderSchema,

@@ -25,6 +25,9 @@ export interface ScriptedLoopGuest {
 
   // sends the oldest answer held for a release by a guest that has not stopped
   readonly releaseAnswer: () => void;
+
+  // queues replies after the ones the guest started with
+  readonly addReplies: (replies: readonly ScriptedReply[]) => void;
 }
 
 interface Channel {
@@ -73,6 +76,9 @@ export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): Scrip
 
       script.held.splice(script.held.indexOf(entry), 1);
       entry.channel.push({ request: entry.request, ...entry.answer });
+    },
+    addReplies: (added) => {
+      script.pending.push(...added);
     },
   };
 }

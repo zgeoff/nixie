@@ -11,6 +11,8 @@ import type { RunEndpoint, ToolRunModel } from '@heynixie/tools/definition';
 import type { ApprovedCallRequest, ApprovedReply, ApprovedRun } from '@heynixie/tools/run';
 import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { InboxMessage, SessionPoint, TurnProfile } from '@heynixie/wire/guest';
+import type { LoopTurnProfile } from '@heynixie/wire/loop';
+import type { StartLoopGuest } from './loop/types';
 import type { StatusRegistry } from './session/build-status-registry';
 import type { SessionGuard } from './utils/make-session-guard';
 import type { StepCapturePort } from './utils/open-step-capture';
@@ -235,6 +237,17 @@ export interface InStepRunRequest {
   readonly runCall: (request: ApprovedCallRequest) => Promise<ApprovedRun>;
 }
 
+export interface LoopHarness {
+  readonly startGuest: StartLoopGuest;
+  readonly profile: LoopTurnProfile;
+
+  // how many unanswered requests in a row stop the conversation's turn
+  readonly unansweredLimit: number;
+
+  // the age past which the expiry sweep takes a result, and a transcript opens again
+  readonly expireAfterMs: number;
+}
+
 export interface ConversationRun {
   readonly context: TasksContext;
   readonly frame: SessionFrame;
@@ -254,7 +267,14 @@ export interface ConversationRun {
   readonly turnProfile: TurnProfile;
   readonly sandbox: Sandbox;
 
-  readonly endpoint: Pick<RunEndpoint, 'startStep' | 'runApproved'>;
+  readonly endpoint: Pick<
+    RunEndpoint,
+    'startStep' | 'runApproved' | 'readTools' | 'runCall' | 'settleCall'
+  >;
+
+  // The loop harness, which a test build sets in place of a harness record until the guest of that
+  // harness exists. Set, the step runs on the transcript records.
+  readonly loop?: LoopHarness;
 
   // The approved calls of the tools that run inside the turn, which the step runs before its turn.
   // Absent, no step runs one.

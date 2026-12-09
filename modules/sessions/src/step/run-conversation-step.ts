@@ -10,6 +10,7 @@ import { match } from 'ts-pattern';
 import { runCompactionStep } from '../compaction/run-compaction-step';
 import { isToldWaitNotice } from '../inbox/is-told-wait-notice';
 import { runInboxStep } from '../inbox/run-inbox-step';
+import { runLoopStep } from '../loop/run-loop-step';
 import { canSessionTake } from '../session/can-session-take';
 import { isSessionLive } from '../session/is-session-live';
 import { resolvePlanTurnProfile } from '../turn/resolve-plan-turn-profile';
@@ -34,8 +35,10 @@ export async function runConversationStep(
 ): Promise<StepResult> {
   // A runner that died mid-turn left replies that no commit kept, and no later read may see them.
   // The sweep waits for a cleanup in flight, whose invalidation record marks the replies of the
-  // turn it aborted as kept.
-  await conversation.session.withTurn(() => voidLostReplies(conversation, input));
+  // turn it aborted as kept. The loop harness keeps each reply it writes, so it voids none.
+  if (conversation.loop === undefined) {
+    await conversation.session.withTurn(() => voidLostReplies(conversation, input));
+  }
 
   const stopped = await runSpendCheck(conversation, input);
 
@@ -214,8 +217,9 @@ async function readKeptInbox(conversation: ConversationRun, input: StepInput) {
 async function runSessionStep(step: SessionStep): Promise<StepResult> {
   const frame = step.run.frame;
 
-  // A call is short and speaks each answer at once, so it never waits on a summary.
-  const canCompact = frame.kind !== 'call';
+  // A call is short and speaks each answer at once, so it never waits on a summary. The loop
+  // harness compacts nothing yet.
+  const canCompact = frame.kind !== 'call' && step.run.loop === undefined;
 
   if (
     canCompact &&
@@ -232,6 +236,11 @@ async function runSessionStep(step: SessionStep): Promise<StepResult> {
   const isAllTold = step.input.inbox.every((record) =>
     isToldWaitNotice(record, step.toldWaitNotices),
   );
+
+  // the loop step reads from its own records whether a turn is open or the task has yet to start
+  if (step.run.loop !== undefined) {
+    return runLoopStep(step, step.run.loop, { hasNewWork: !isAllTold || hasApprovedCall });
+  }
 
   if (
     isAllTold &&

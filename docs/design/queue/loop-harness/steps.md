@@ -41,7 +41,7 @@ const end = pickTurnEnd(state, records); // called before a step commits
 // → null while the turn goes on, or what model.turn_ended holds for the end:
 //   { outcome: 'finished' } for a message that calls no tool,
 //   { outcome: 'finished', isSilent: true } for a result whose input record holds endsTurn,
-//   { outcome: 'limit' } at the request limit, { outcome: 'interrupted' } for a stop of the task
+//   { outcome: 'limit' } at the request limit, { outcome: 'interrupted' } for an interrupt of the step
 ```
 
 ```ts
@@ -113,9 +113,10 @@ Records inside a step:
 - A reply in the published contract gains the optional `isKept: true`, which the API sets from that
   payload in a live record and in step lists whole or paged. The client marks no reply with `isKept`
   as voided, whatever became of its step.
-- A message whose `stop` is `output_cap` or `refusal` holds no call, because the adapter drops a
-  call from such an answer. The message ends the turn as an `end` message does, and its reply shows
-  what the model wrote.
+- A message whose `stop` is `output_cap` or `refusal` holds no call. The adapter drops a call from
+  such an answer, and the host drops one again before it stores the message, so the step and its
+  recovery run none. The message ends the turn as an `end` message does, and its reply shows what
+  the model wrote.
 
 Where a step meets the records and results that exist:
 
@@ -123,15 +124,16 @@ Where a step meets the records and results that exist:
   function does around it stays: the inbox records a reply already answered, the wait notices
   already told, an approved call that keeps the task ready, and the cut of a task's turn.
 - The step returns the `StepResult` that `buildStepResult` returns today. Its `next` is `continue`
-  while the turn goes on, and `wait` when `pickTurnEnd` gives an end. Its `acknowledged` names the
-  inbox sequences that the step's input records name, and its `sessionBoundary` is null.
+  while the turn goes on, and after an interrupt of a task that is not the conversation. Its `next`
+  is `wait` for every other end that `pickTurnEnd` gives. Its `acknowledged` names the inbox
+  sequences that the step's input records name, and its `sessionBoundary` is null.
 - The commit's own check, `pickNextState`, makes the task `ready` after a `wait` when unread input
   waits. A message that arrives during a turn's last round therefore starts the next turn.
 - `pickStepState` reads no further back than the last step commit, so it never ends a turn. A step
   learns whether its commit ends the turn from `pickTurnEnd` alone.
-- When `pickTurnEnd` gives an end, a stop of the task included, the step's result holds one
-  `model.turn_ended` record. No step writes that record in a transaction of its own. The record is
-  filled as `buildStepResult` fills it today, with these values from the turn's records:
+- When `pickTurnEnd` gives an end, the step's result holds one `model.turn_ended` record. No step
+  writes that record in a transaction of its own. The record is filled as `buildStepResult` fills it
+  today, with these values from the turn's records:
 
   | Field                                    | What it holds on this harness                                              |
   | ---------------------------------------- | -------------------------------------------------------------------------- |
@@ -165,10 +167,14 @@ Before a request, a step does these in order:
 8. It builds the input, stores `model.request_started` and sends the request frame.
 
 The step applies the request limits before every `model.request_started` it stores: a turn's, a
-compaction's, and the replacement of an aborted request. A request over the limit is never sent.
+compaction's, and the request that follows one the step ended as `interrupted`. A request over the
+limit is never sent.
 
 The inbox:
 
+- The runner reads the inbox before the session guard, and a forget can remove a record's key in
+  between. A step therefore reads its inbox records again by sequence inside the guard before it
+  uses one, so the input and the memory query hold no text that a forget took.
 - The turn's cursor is the read cursor of the `task.step_committed` that the last `model.turn_ended`
   was written with. The step stores as one `model.input_added` record every inbox record that is
   past that cursor and that no input record of the transcript names. The record's `read` names each
@@ -195,6 +201,8 @@ One request at a time:
   is still open. A request therefore ends once, whichever step and lease generation started it.
 - The host reads frames only from the guest process that the running step started, so a guest that
   outlives its step reaches no record.
+- The host stops the guest as soon as its request ends, before it stores the answer or runs a call.
+  A tool round therefore has no guest that could still be sending a request.
 
 After a kill of the guest or the host:
 
@@ -214,6 +222,9 @@ After a kill of the guest or the host:
   | an open proposal holds the intent's action hash                 | the ask that names the proposal, as a repeated ask gets today                                         |
   | neither, or the intent holds no action hash                     | an error: "This call was interrupted, and nixie does not know whether it ran. Check before you call." |
 
+- `settleOpenCall` settles the call and never the action. An action whose attempt a kill cut keeps
+  the recovery that [actions](../../../architecture/core/actions.md#restart-sweep) describes, and
+  the call's result holds the status that recovery gave the action.
 - The host renders the "outcome unknown" result as it renders every message it writes: in a labelled
   block with an ID from `mintBlockID`, stored once in the record. A request that ended as
   `interrupted` or `aborted` adds no notice, because no part of it reached the transcript.
@@ -222,10 +233,14 @@ After a kill of the guest or the host:
 
 Queued actions across a turn:
 
-- The step passes `turnStepKeys` with every call: the step key of each `task.step_committed` since
-  the last `model.turn_ended`, and its own.
+- The step passes `turnStepKeys` with every call: its own step key, and the step key of each
+  `task.step_committed` of the open turn. The commit that ends a turn is written after that turn's
+  `model.turn_ended`, in the same transaction, and belongs to the turn it ended. The step therefore
+  leaves out the first commit after the last `model.turn_ended`, so a new turn never gets back an
+  action of the turn before.
 - The action queue returns an earlier action with an equal action hash when that action came from
-  any step in `turnStepKeys`, where today it asks for the same step.
+  any step in `turnStepKeys`, as [actions](../../../architecture/core/actions.md#action-queue)
+  describes. A call that passes no `turnStepKeys` matches its own step only.
 
 The restart rule and the step-error limit:
 
@@ -252,8 +267,9 @@ Request limits and spend:
 - The limit is the task run's model call limit, which the sessions module holds as `modelCallLimit`.
   The conversation has none. The harness reads it without the `turn-limit` capability.
 - A step whose turn already holds that many `model.request_started` records sends no request. It
-  commits with `model.turn_ended` and the outcome `limit`, and its result's `run.limit` names the
-  `turns` meter, as today.
+  commits with `model.turn_ended` and the outcome `limit`, and its result names no limit, as on the
+  older harnesses. The task run's `turns` meter counts the turn once, and that turn does not end the
+  task run on a meter.
 - A `model.request_ended` whose guest reported no usage holds an estimate, marked `isEstimated`: the
   input tokens of the transcript's last answered request, or 2 tokens for each 5 of `inputBytes`
   when it has none, and no output tokens. A request whose frame never left holds the estimate too,
@@ -285,8 +301,9 @@ Retries, held by the host:
   step-error limit, as it does today.
 - A request that the model API refuses as the caller's fault ends with the error `invalid_request`,
   and its input is never sent again. The step throws a step error with `isFinal` and
-  `isWaitingForOwner`, whose cause is the provider's reason. `isFinal` fails a task that is not the
-  conversation at once, and `isWaitingForOwner` makes the conversation wait for you.
+  `isWaitingForOwner`. Its cause is the host's own sentence, and the provider's reason is erasable,
+  as [records](records.md#constraints) says. `isFinal` fails a task that is not the conversation at
+  once, and `isWaitingForOwner` makes the conversation wait for you.
 - On every thread, a step whose input hashes to the `inputHash` of the thread's newest request that
   ended so throws the same step error and sends nothing. A host that dies between the refusal and
   the step error's commit therefore sends the refused input to no model again.
@@ -299,17 +316,21 @@ Messages that arrive while a step works:
 
 - An inbox record that arrives during a step waits for the step's commit. The next step stores it as
   input before its request, so the model reads it between 2 rounds.
-- A record that today cuts a model call aborts `StepInput.interrupt`, under the rule in
-  `isStepTurnCut`, and the host then sends the `abort` frame. The host waits up to 5 seconds for the
-  frame that ends the request, then stores `model.request_ended` with the outcome `aborted`, with
-  the usage that frame holds or an estimate. An `answer` frame that arrives after the abort ends the
-  request the same way, and its message is dropped.
-- When no frame ends the request within the 5 seconds, the host stops the guest and starts a new one
-  for the next request, so no request of the old guest is still in flight.
-- After the abort, the step stores the record as input, applies the request limits, and sends a new
-  request in the same step.
-- A stop of the task aborts `StepInput.signal`. The step aborts the request the same way, and
-  returns a result whose `model.turn_ended` holds the outcome `interrupted`.
+- An interrupt of the step aborts `StepInput.interrupt`, and the step keeps its lease. The host then
+  sends the `abort` frame. The host waits up to 5 seconds for the frame that ends the request, then
+  stores `model.request_ended` with the outcome `aborted`, with the usage that frame holds or an
+  estimate. An `answer` frame that arrives after the abort ends the request the same way, and its
+  message is dropped.
+- When no frame ends the request within the 5 seconds, the host stops the guest, so no request of
+  the old guest is still in flight.
+- After the abort the step sends no request, and its result holds a `model.turn_ended` with the
+  outcome `interrupted`. When an interrupt arrives during a tool round, the step finishes the round
+  first. A turn whose stored message already ends it stays `finished`. On a task thread the step's
+  result keeps the task ready with `isInterrupted` on the turn's record, as `buildCutResult` does
+  today, so the next step sends a new request. On the conversation the task waits.
+- A stop of the task aborts `StepInput.signal` and frees the step's lease in the transaction that
+  writes `task.stopped`. The step sends the `abort` frame, stops its guest and stores nothing more.
+  The step that runs after a restart recovers the turn under the rules after a kill.
 
 Compaction and overflow:
 
@@ -352,22 +373,23 @@ Compaction and overflow:
 - **The first interruption of a step is free, and each later one is a step error.** A deploy that
   lands mid-turn then delays nothing, and the step-error limit stops a step that kills its process.
   A count of its own for interrupted requests was the other option.
+- **A stop is a kill of the step.** A stop frees the step's lease in the transaction that writes
+  `task.stopped`, so a step that ignores its abort still stores nothing, and the rules after a kill
+  already settle what it left. Writing the request's end and the turn's end in the stop's
+  transaction was one other option, and it puts model records in the tasks module. A stop that keeps
+  the lease until the step commits was the other, and it lets a stopped step write.
 - **Only the conversation stops at 3 unanswered requests.** Every other task already stops at the
   step-error limit, and in the spike the 2 rules met at a task's third request.
 - **No spend count changes.** A turn's `model.turn_ended` holds its sum, and a step error holds what
   the turn spent so far, in the 2 records the dollars meter already reads. A mark on each request
   was the other option, and it changed 2 readers.
-- **Assumes a step error can carry `task.failed_turn_spent` in its records, and that a stop's commit
-  takes the records of the step's result.** Before building either rule, the builder reads where
-  that record is written today and how `runTaskStep` commits after a stop. When a stop's commit
-  drops the result's records, the builder stops and reports it.
-- **The action queue's duplicate check has to match every step of the turn.**
+- **Assumes a step error can carry `task.failed_turn_spent` in its records.** `StepFailedError`
+  holds records, and the step failure plan writes them with the `task.step_errored`. Before building
+  the rule, the builder reads that path, and stops and reports when a step error drops its records.
+- **The action queue's duplicate check matches every step of the turn.**
   [The spike](../../../../research/loop-harness-steps/results.md) kept a queued call to one action
-  with that check, and queued a second 2 steps later with the check of one step that
-  [actions](../../../architecture/core/actions.md#action-queue) describes, on a stand-in for the
-  queue. Before building `settleOpenCall`, the builder kills a step between a queued call's
-  `tool_called` and its `tool_result` on the real queue, and checks that one action exists after an
-  equal call 2 steps later. When a second action appears, the builder stops and reports it.
+  with that check, and queued a second 2 steps later with a check of one step, on a stand-in for the
+  queue. A test on the real queue checks that one action exists after an equal call 2 steps later.
 - **The kill points hold with the rounds walked by task steps.** The spike resumed at each of 11
   points, on a log table of its own and with no second holder. Before any role uses the harness, the
   builder runs the same points as crash tests on the real step, and one test with a stale holder.
@@ -378,9 +400,11 @@ Compaction and overflow:
 - **A step compacts once.** A turn request that overflows on a transcript the step has just summed
   up holds an inbox too large for the window, which a second summary would not shrink. Compacting
   again was the other option.
-- **A refused request fails a task at once.** The retry plan honours a wait for you on the
-  conversation only, so a task would run the same refusal to its step-error limit. A hold on the
-  task for you was the other option, and it needed a new task state.
+- **A refused request fails a task at once.** A step error with `isFinal` does that, as
+  [tasks](../../../architecture/core/tasks.md#step-endings) describes. Without the mark, a task
+  would run the same refusal to its step-error limit, because the retry plan honours a wait for you
+  on the conversation only. A hold on the task for you was the other option, and it needed a new
+  task state.
 
 ## Accepted risks
 

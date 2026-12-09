@@ -1,0 +1,67 @@
+import type { LogRecord } from '@heynixie/log/records';
+import { modelSessionInvalidatedCodec, modelTranscriptOpenedCodec } from '@heynixie/models';
+
+export interface OpeningFacts {
+  // true when the turn has sent no request yet
+  readonly isTurnStart: boolean;
+  readonly systemHash: string;
+  readonly toolsHash: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly nowMs: number;
+
+  // the age past which the expiry sweep takes a result, which a transcript may hold a copy of
+  readonly expireAfterMs: number;
+}
+
+export interface OpeningReason {
+  readonly reason: 'first' | 'forget' | 'age' | 'definitions' | 'profile';
+
+  // true when a forget wrote the invalidation the opening answers, so a rebuild notice goes with it
+  readonly isNotice: boolean;
+}
+
+// Takes the thread's records back to its newest opening, in sequence order. Only a forget's
+// invalidation, never the removal of an ended task's keys, asks for a notice. An opening past the
+// expiry age gives way at any step, so no request sends a copy of a result the sweep took.
+export function pickOpeningReason(
+  records: readonly LogRecord[],
+  facts: OpeningFacts,
+): OpeningReason | null {
+  const opening = records.findLast((record) => record.kind === modelTranscriptOpenedCodec.kind);
+
+  if (opening === undefined) {
+    return { reason: 'first', isNotice: false };
+  }
+
+  const invalidation = records.findLast(
+    (record) =>
+      record.kind === modelSessionInvalidatedCodec.kind && record.sequence > opening.sequence,
+  );
+
+  if (invalidation !== undefined) {
+    const scope = modelSessionInvalidatedCodec.decode(invalidation.payload).scope;
+
+    return { reason: 'forget', isNotice: scope !== 'task_end' };
+  }
+
+  if (facts.nowMs - opening.recordedAt.getTime() > facts.expireAfterMs) {
+    return { reason: 'age', isNotice: false };
+  }
+
+  if (!facts.isTurnStart) {
+    return null;
+  }
+
+  const opened = modelTranscriptOpenedCodec.decode(opening.payload);
+
+  if (opened.systemHash !== facts.systemHash || opened.toolsHash !== facts.toolsHash) {
+    return { reason: 'definitions', isNotice: false };
+  }
+
+  if (opened.model !== facts.model || opened.profile !== facts.profile) {
+    return { reason: 'profile', isNotice: false };
+  }
+
+  return null;
+}

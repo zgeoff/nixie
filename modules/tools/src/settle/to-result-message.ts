@@ -25,7 +25,7 @@ export function toResultMessage(
   place: number,
   mint: () => string,
 ): RenderedResult {
-  const shown = withoutRoomFields(settled);
+  const shown = withUntrustedTextFenced(withoutRoomFields(settled));
   const reply = shown.reply;
   const images = reply.kind === 'typed' ? reply.images : [];
   const rendered = renderResultText(shown, mint);
@@ -48,6 +48,19 @@ export function toResultMessage(
     images: images.map((image) => new Uint8Array(image.bytes)),
     endsTurn: settled.endsTurn === true,
   };
+}
+
+// A text reply whose every source is untrusted, such as a tool error that quotes an outside
+// service, reaches the model inside the fence, as outside text does.
+function withUntrustedTextFenced(settled: Settled): Settled {
+  const reply = settled.reply;
+  const sources = Object.values(settled.sources);
+
+  if (reply.kind !== 'text' || !sources.every((source) => source === 'untrusted')) {
+    return settled;
+  }
+
+  return { ...settled, reply: { ...reply, isOutside: true as const } };
 }
 
 function withoutRoomFields(settled: Settled): Settled {

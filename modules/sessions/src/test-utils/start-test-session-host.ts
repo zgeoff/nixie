@@ -130,6 +130,9 @@ export async function startTestSessionHost(
           ),
     log,
     definitions: context.definitions,
+
+    // the server checks the step's lease here; a host test runs one step at a time, never stale
+    requireStepHeld: () => Promise.resolve(),
     queue: {
       enqueue: () => Promise.reject(new Error('the host serves no tool, so nothing is queued')),
       readRepeat: () => Promise.resolve(null),

@@ -1,4 +1,9 @@
-import type { GuestToolRun, ToolEndpoint, ToolSession } from '@heynixie/tools/definition';
+import type {
+  GuestToolRun,
+  StepCallHooks,
+  ToolEndpoint,
+  ToolSession,
+} from '@heynixie/tools/definition';
 import type { ApprovedCallRequest, ApprovedRun } from '@heynixie/tools/run';
 
 interface StubStepToken {
@@ -25,6 +30,9 @@ export interface StubToolEndpointOptions {
 
   // What a step's approved call runs as; a stub that sets none refuses the call.
   readonly runApproved?: (token: string, request: ApprovedCallRequest) => Promise<ApprovedRun>;
+
+  // runs as a step's call reaches the endpoint, which then refuses it
+  readonly onCall?: (hooks: StepCallHooks) => void;
 }
 
 export function buildStubToolEndpoint(options: StubToolEndpointOptions = {}): StubToolEndpoint {
@@ -75,6 +83,13 @@ export function buildStubToolEndpoint(options: StubToolEndpointOptions = {}): St
               ? Promise.reject(new Error('the stub endpoint runs no approved call'))
               : options.runApproved(token, request);
           },
+          readTools: () => Promise.resolve([]),
+          runCall: (_token, _request, hooks) => {
+            options.onCall?.(hooks);
+
+            return Promise.reject(new Error('the stub endpoint runs no call'));
+          },
+          settleCall: () => Promise.reject(new Error('the stub endpoint settles no call')),
           stop: () => Promise.resolve(),
         });
       },

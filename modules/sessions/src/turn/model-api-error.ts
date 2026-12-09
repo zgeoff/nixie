@@ -1,3 +1,4 @@
+import type { RecordInput } from '@heynixie/log/records';
 import { StepFailedError } from '@heynixie/tasks/runner';
 import type { ModelAPIErrorKind } from '@heynixie/wire/guest';
 import { match } from 'ts-pattern';
@@ -10,12 +11,17 @@ export class ModelAPIError extends StepFailedError {
   // it.
   readonly detail: string;
 
-  constructor(kind: ModelAPIErrorKind, detail: string, providerName: string) {
+  constructor(
+    kind: ModelAPIErrorKind,
+    detail: string,
+    providerName: string,
+    records: readonly RecordInput[] = [],
+  ) {
     super(`the conversation turn failed: the model API refused the call with ${kind}: ${detail}`, {
       reason: `${modelAPIReasonPrefix}${kind}`,
       isWaitingForOwner: isWaitingForOwner(kind),
       causeText: formatCause(kind, providerName),
-      records: [],
+      records,
     });
 
     this.name = 'ModelAPIError';

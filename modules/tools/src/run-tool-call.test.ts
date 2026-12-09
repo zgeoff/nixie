@@ -5859,6 +5859,34 @@ test('it stores the call key and no action hash on a keyed call that no decision
   expect(JSON.stringify(called?.record)).not.toContain('actionHash');
 });
 
+test('it stores unknown as the tool of a keyed call that names no tool nixie knows, and the name beside the input', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],
+    requireStepHeld: () => Promise.resolve(),
+  });
+
+  await runToolCall(
+    { tool: 'seed_order_for_bed_3', input: {}, toolUseID: null, callKey: '14:0' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  const [called] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['tool_called'] });
+
+  expect([called?.record.payload, called?.record.erasable]).toMatchObject([
+    { tool: 'unknown', callKey: '14:0' },
+    { status: 'readable', fields: { input: {}, requestedTool: 'seed_order_for_bed_3' } },
+  ]);
+
+  expect(JSON.stringify({ ...called?.record, erasable: null })).not.toContain('seed_order');
+});
+
 test('it stores the call key and no action hash on a keyed call that the decision point denied', async () => {
   const ctx = await setupTest({
     tools: [buildMockJsonToolDefinition({ name: 'notes_read' })],

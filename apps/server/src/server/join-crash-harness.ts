@@ -1,4 +1,6 @@
 import { setWorkTracker } from '@heynixie/clock';
+import type { ScriptedLoopGuest } from '@heynixie/sessions/test-utils';
+import { buildScriptedLoopGuest } from '@heynixie/sessions/test-utils';
 import { setFaultPointHandler } from '@heynixie/tasks/runner';
 import type { HarnessLink } from '@heynixie/testing';
 import { readDescendants, startHarnessLink, stopProcesses } from '@heynixie/testing';
@@ -25,6 +27,10 @@ export interface CrashHarness {
   // the HTTPS site that token, Gmail and every other API request of a `.google.test` host goes to;
   // null keeps Google's own hosts
   readonly googleAPI: GoogleAPISite | null;
+
+  // the scripted guest that the conversation's loop steps send each request to; null runs the
+  // conversation on its harness
+  readonly loopGuest: ScriptedLoopGuest | null;
 
   readonly stopDescendants: () => void;
 }
@@ -56,6 +62,7 @@ export function joinCrashHarness(
     atcURL: env['NIXIE_TEST_ATC_URL'] ?? null,
     googleURL: env['NIXIE_TEST_GOOGLE_URL'] ?? null,
     googleAPI: readGoogleAPI(env),
+    loopGuest: env['NIXIE_TEST_LOOP_HARNESS'] === '1' ? buildScriptedLoopGuest([]) : null,
     fetchArgv:
       fetcher === undefined
         ? null

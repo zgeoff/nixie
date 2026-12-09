@@ -30,6 +30,7 @@ export type { RunToolOptions } from '../../task/pick-run-tools';
 export { pickRunTools } from '../../task/pick-run-tools';
 
 export type {
+  LoopHarness,
   RefusedStep,
   SessionCleanupCause,
   SessionDefinitions,

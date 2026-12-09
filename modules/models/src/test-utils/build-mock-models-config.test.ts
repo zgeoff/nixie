@@ -28,6 +28,7 @@ test('it builds a default models config', () => {
       taskRun: { default: { turns: 25, dollars: 2 }, max: { turns: 100, dollars: 10 } },
       day: { turns: 1000, turnCap: 2000 },
       month: { turns: 20_000 },
+      unansweredRequests: 3,
     },
   });
 });

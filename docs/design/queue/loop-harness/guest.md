@@ -97,7 +97,7 @@ const guest = await startLoopGuest(sandbox, harness); // runs the harness record
 
 interface LoopGuest {
   send(frame: LoopHostFrame): Promise<void>;
-  frames: AsyncIterable<LoopGuestFrame>; // each frame checked against its schema; ends on close
+  frames: AsyncIterable<unknown>; // the host parses each as a LoopGuestFrame; ends on close
   stop(): Promise<void>;
 }
 ```
@@ -154,7 +154,10 @@ Frames:
   `request`.
 - On an `abort` frame the guest aborts the request and answers `failed` with the error `aborted`.
 - The guest sends the provider package no retry count above 0.
-- A frame that fails its schema fails the step with the error `guest`.
+- The host parses each frame against the frame schema. The host ends the request as `failed` with
+  the error `guest` when a frame for the open request fails the schema, when the channel closes
+  before the request ends, or when a `failed` frame holds the error `aborted` and the host sent no
+  `abort`.
 - The guest reads no file and writes none. It holds no state between 2 requests but the open
   connection.
 

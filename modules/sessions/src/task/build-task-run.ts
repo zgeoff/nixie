@@ -80,6 +80,7 @@ export function buildTaskRun(options: SandboxRunnerOptions, parts: TaskRunParts)
     clearFetchPauses: options.clearFetchPauses,
     ...(options.inStepActions === undefined ? {} : { inStepActions: options.inStepActions }),
     ...(options.spend === undefined ? {} : { spend: options.spend }),
+    ...(options.loop === undefined ? {} : { loop: options.loop }),
     log: options.log,
   };
 }

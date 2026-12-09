@@ -120,6 +120,8 @@ export interface CallRecordFields {
   readonly callKey?: string | undefined;
 }
 
+const unknownTool = 'unknown';
+
 export function makeCallRecorder(
   call: ToolCall,
   run: ToolRun,
@@ -136,8 +138,12 @@ export function makeCallRecorder(
     ...(run.taskRun === undefined ? {} : { taskRunID: run.taskRun.runID }),
   };
 
-  const recordInput = options.registry.findTool(call.tool)?.definition.recordInput;
+  const found = options.registry.findTool(call.tool);
+  const recordInput = found?.definition.recordInput;
   const callKey = fields.callKey;
+
+  // A keyed call's name is the model's own text, so its payload names only a tool the host knows.
+  const recordedTool = callKey !== undefined && found === null ? unknownTool : call.tool;
   const requireStepHeld = options.requireStepHeld;
 
   invariant(
@@ -206,7 +212,7 @@ export function makeCallRecorder(
             ...(parent === undefined ? {} : { parent }),
             payload: toolCalledCodec.encode({
               ...ids,
-              tool: call.tool,
+              tool: recordedTool,
               model: run.model.model,
               profile: run.model.profile,
               ...(fields.pinHash === undefined ? {} : { pinHash: fields.pinHash }),
@@ -220,6 +226,7 @@ export function makeCallRecorder(
             }),
             erasable: {
               input,
+              ...(recordedTool === call.tool ? {} : { requestedTool: call.tool }),
 
               // a plain hash of the arguments, so it goes when their key goes
               ...(callKey === undefined || !isAllowedOrAsked(decided)
