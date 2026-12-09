@@ -54,14 +54,7 @@ bun install --minimum-release-age 0
 bun run.ts
 ```
 
-Expect one table line for each of 27 rows, and one file for each row in `runs/`. A row whose host
-the driver had to stop ends as `failed`.
-
-To check the stand-in broker with no live request, send the live rows to the scripted model:
-
-```bash
-LIVE_UPSTREAM=scripted LIVE_PLAN_TOKEN=fixture bun run-live.ts turn
-```
+Expect one table line for each of 27 rows, and one file for each row in `runs/`.
 
 The live rows call a model, 3 or 4 requests each, and read a Claude plan token from
 `LIVE_PLAN_TOKEN`. Pass the token in the environment of the command and nowhere else. Name each row:
