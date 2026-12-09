@@ -96,7 +96,7 @@ const placed: readonly ToolGroup[] = [
   },
   {
     id: 'tasks',
-    names: ['task.', 'worker.'],
+    names: ['task.'],
     buildText: () => 'start a task for work that should run on its own, and manage your tasks.',
   },
 ];

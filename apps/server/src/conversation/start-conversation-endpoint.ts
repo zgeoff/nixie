@@ -313,8 +313,6 @@ export async function startConversationEndpoint(
           readActionCallSource(options.context.log, actionID),
         );
 
-  const worker = tools.worker === null ? [] : [tools.worker.buildTool(bounds)];
-
   const requirePlaces = (): PlaceContext => {
     const places = tools.readPlaces();
 
@@ -355,7 +353,6 @@ export async function startConversationEndpoint(
     ...tools.ringTools,
     ...definitionTools,
     remindersList,
-    ...worker,
     buildContactTool(requirePlaces),
     buildPlacesProposeTool(requirePlaces),
     buildPlacesNarrowTool(requirePlaces),

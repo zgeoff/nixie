@@ -156,6 +156,23 @@ test('it spares the sandboxes of the conversation, the checker and each open sta
   expect(ctx.destroyed).toIncludeSameMembers([`sandbox-of-${closed}`, 'sandbox-of-a-stranger']);
 });
 
+test("it removes the leftover sandbox of an earlier release's worker run", async () => {
+  const ctx = await setupTest();
+
+  const owner = 'worker_run:0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60';
+
+  await ctx.seed.sandbox(owner);
+
+  await removeSweptSandboxes(ctx.context, {
+    logger: () => {},
+    adapter: ctx.adapter,
+    currentImages: [],
+    imageExemptOwners: [],
+  });
+
+  expect(ctx.destroyed).toStrictEqual([`sandbox-of-${owner}`]);
+});
+
 test('it keeps the browser and shell sandboxes of an earlier release on images the manifest no longer lists', async () => {
   const ctx = await setupTest();
 

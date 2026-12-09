@@ -41,7 +41,6 @@ import { startRenderPart } from './start-render-part';
 import { startSandboxAdapterPart } from './start-sandbox-adapter-part';
 import { startSearchPart } from './start-search-part';
 import { startWebFetchPart } from './start-web-fetch-part';
-import { startWorkerPart } from './start-worker-part';
 
 export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>[] = [
   {
@@ -214,21 +213,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       }),
   },
   {
-    name: 'worker',
-    needs: ['inputs', 'context', 'sandbox_adapter'],
-    uses: ['tool_endpoint'],
-    start: (parts) =>
-      startWorkerPart({
-        options: parts.get('inputs').options,
-        adapter: parts.get('sandbox_adapter'),
-        log: parts.get('context').apiContext.log,
-        definitions: parts.get('context').apiContext.definitions,
-        readTools: () => parts.find('tool_endpoint')?.endpoint ?? null,
-        spend: parts.get('context').spendContext ?? undefined,
-        readInForce: () => parts.get('context').inForce.read(),
-      }),
-  },
-  {
     name: 'actions',
     needs: ['inputs', 'context'],
     uses: ['computer', 'google_tools', 'phone', 'vault', 'wallet'],
@@ -259,7 +243,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'tool_endpoint',
-    needs: ['inputs', 'context', 'web_fetch', 'worker', 'actions', 'decisions', 'log_index'],
+    needs: ['inputs', 'context', 'web_fetch', 'actions', 'decisions', 'log_index'],
     uses: [
       'render',
       'calls',
@@ -331,7 +315,6 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           }),
           deviceStreams: parts.find('device_streams'),
           deviceFetch: buildDeviceFetch(parts.get('web_fetch')),
-          worker: parts.get('worker'),
           search: parts.find('web_search'),
           images: parts.find('image_tools'),
           listen: parts.find('listen_tool'),

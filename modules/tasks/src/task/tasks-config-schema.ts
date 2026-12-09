@@ -1,10 +1,5 @@
 import { z } from 'zod';
 
-export interface WorkerRunsConfig {
-  readonly max: number;
-  readonly whenFull: 'wait' | 'error';
-}
-
 export interface TasksConfig {
   readonly runners: number;
   readonly startedClaimLoops: number;
@@ -12,17 +7,9 @@ export interface TasksConfig {
   // one call runs at a time, so one loop claims the call's turns
   readonly callClaimLoops: number;
   readonly messaging: { readonly hopLimit: number };
-
-  // the most worker runs at once; absent means no cap
-  readonly workerRuns?: WorkerRunsConfig;
 }
 
 const messagingSchema = z.strictObject({ hopLimit: z.int().positive().default(20) });
-
-const workerRunsSchema = z.strictObject({
-  max: z.int().positive(),
-  whenFull: z.enum(['wait', 'error']),
-});
 
 export const tasksConfigSchema = z
   .strictObject({
@@ -30,12 +17,18 @@ export const tasksConfigSchema = z
     startedClaimLoops: z.number().int().positive().default(2),
     callClaimLoops: z.number().int().positive().default(1),
     messaging: messagingSchema.default({ hopLimit: 20 }),
-    workerRuns: workerRunsSchema.optional(),
+
+    // A config written for a release with workers still sets this key. The load refuses it with a
+    // sentence, where a strict schema would drop an unknown key with only a warning.
+    workerRuns: z
+      .never({
+        error: 'nixie has no workers, and a started task does their job, so remove this key',
+      })
+      .optional(),
   })
   .transform((config): TasksConfig => ({
     runners: config.runners,
     startedClaimLoops: config.startedClaimLoops,
     callClaimLoops: config.callClaimLoops,
     messaging: { hopLimit: config.messaging.hopLimit },
-    ...(config.workerRuns === undefined ? {} : { workerRuns: config.workerRuns }),
   }));

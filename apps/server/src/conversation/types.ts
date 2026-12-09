@@ -9,7 +9,6 @@ import type { Mcp } from '@heynixie/mcp';
 import type { ConversationMemoryStore, LogIndex } from '@heynixie/memory';
 import type { NotebookToolStore } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
-import type { WorkerTool } from '@heynixie/sessions/worker';
 import type { SkillVendorContext } from '@heynixie/skills';
 import type { ActionQueue, ToolDefinition, ToolSource } from '@heynixie/tools/definition';
 import type { ConnectionScope, WrittenAsk } from '@heynixie/tools/run';
@@ -76,9 +75,6 @@ export interface ConversationEndpointTools {
     DeviceFetchingOptions,
     'fetch' | 'registry' | 'backoff' | 'checkAddress' | 'findSecret' | 'logger'
   > | null;
-
-  // absent when the deployment sets no worker role
-  readonly worker: WorkerTool | null;
 
   readonly testTools: readonly ToolDefinition[];
 

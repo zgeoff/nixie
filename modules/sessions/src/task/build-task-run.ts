@@ -51,7 +51,6 @@ export function buildTaskRun(options: SandboxRunnerOptions, parts: TaskRunParts)
     command: parts.run.command,
     modelCallLimit: taskModelCallLimit,
     onModelCall: parts.budget.onCall,
-    budget: parts.budget,
     ...(options.turnInputs === undefined ? {} : { turnInputs: options.turnInputs }),
     getDefinitions: () =>
       parts.run.options.persona === 'default'

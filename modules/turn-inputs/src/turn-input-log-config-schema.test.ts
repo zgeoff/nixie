@@ -27,8 +27,8 @@ test('it reads a source with its base URL and its folder', () => {
   expect(parsed.closeWaitMs).toBe(500);
 });
 
-test.each(['checker', 'worker'])('it refuses the %s role with a reason', (role) => {
-  expect(turnInputLogConfigSchema.safeParse({ roles: [role] }).success).toBeFalse();
+test('it refuses the checker role with a reason', () => {
+  expect(turnInputLogConfigSchema.safeParse({ roles: ['checker'] }).success).toBeFalse();
 });
 
 test('it refuses a retention of 5 days', () => {

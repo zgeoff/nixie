@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'bun:test';
 import type { Logger } from '@heynixie/logger';
-import { buildWorkerRunOwner } from '@heynixie/sandbox';
 import { buildMockSandboxSpec, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildStubModelMeter } from '../test-utils';
 import { SandboxCountsUnreachableError } from './sandbox-counts-unreachable-error';
@@ -29,16 +28,6 @@ test.each(['conversation', 'checker', 'worker'] as const)(
     expect(ctx.gateway.putSandbox.mock.calls).toStrictEqual([[sandbox.id, null]]);
   },
 );
-
-test('it leaves a worker run sandbox to its run', async () => {
-  const ctx = setupTest();
-
-  await ctx.adapter.create(
-    buildMockSandboxSpec({ kind: 'worker', owner: buildWorkerRunOwner('r1') }),
-  );
-
-  expect(ctx.gateway.putSandbox.mock.calls).toStrictEqual([]);
-});
 
 test('it registers no sandbox that holds no model grant', async () => {
   const ctx = setupTest();

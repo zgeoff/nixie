@@ -212,6 +212,38 @@ test('it refuses to start with the conversation role unset', async () => {
   );
 });
 
+test.each([
+  ['models.roles.worker', ['  roles: { conversation: chat-direct, worker: chat-direct }']],
+  [
+    'models.limits.workerRun',
+    ['  roles: { conversation: chat-direct }', '  limits: { workerRun: { minutes: 5 } }'],
+  ],
+  [
+    'tasks.workerRuns',
+    ['  roles: { conversation: chat-direct }', 'tasks: { workerRuns: { max: 2, whenFull: wait } }'],
+  ],
+])('it refuses to start with %s set, and says to remove it', async (key, lines) => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.path,
+    [
+      'models:',
+      '  profiles:',
+      '    chat-direct: { harness: agent-sdk, base_url: https://api.anthropic.com, credential: deployment:anthropic,',
+      '      auth_header: x-api-key, model: claude-test-1, effort: medium,',
+      '        prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 } }',
+      ...lines,
+      'imp: { url: http://127.0.0.1:7070 }',
+      'definitions: { source: { kind: path, path: /etc/nixie/definitions } }',
+    ].join('\n'),
+  );
+
+  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(
+    `nixie refuses the deployment configuration in ${ctx.path}:\n${key}: nixie has no workers, and a started task does their job, so remove this key`,
+  );
+});
+
 test('it reads the test sandbox with no imp section', async () => {
   const ctx = await setupTest();
 
@@ -250,14 +282,7 @@ test("it loads the preview's configuration on the test sandbox, with its invente
 
   expect(config.sandbox).toStrictEqual({ adapter: 'test' });
   expect(config.owner.name).toBe('Juniper Vale');
-  expect(config.models.roles).toStrictEqual({ conversation: 'preview', worker: 'preview' });
-
-  expect(config.models.limits.workerRun).toStrictEqual({
-    minutes: 5,
-    turns: 10,
-    tokens: 500_000,
-    dollars: 0.5,
-  });
+  expect(config.models.roles).toStrictEqual({ conversation: 'preview' });
 
   // the host's credential broker replaces only the authorization header
   expect(config.models.profiles['preview']).toStrictEqual(

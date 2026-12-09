@@ -6,7 +6,7 @@ import { loadOrPinTaskSkills, renderListedSkillCatalog } from '@heynixie/skills'
 export interface SkillCatalogQuery {
   readonly thread: string;
 
-  // the names a job run or a worker run may use
+  // the names a job run or a started task's run may use
   readonly list: readonly string[];
 
   // null when the harness reports none, which leaves the catalog whole

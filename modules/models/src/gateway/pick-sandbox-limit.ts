@@ -6,8 +6,7 @@ export interface SandboxLimitFacts {
   // the sandbox's count when the step began, in whole micros
   readonly startMicros: number;
 
-  // what the task run may still spend: its limit less its dollars, less the planned dollars of the
-  // worker runs going and what the worker runs of this step charged; Infinity for a task run with no
+  // what the task run may still spend: its limit less its dollars; Infinity for a task run with no
   // dollar limit
   readonly leftDollars: number;
 }

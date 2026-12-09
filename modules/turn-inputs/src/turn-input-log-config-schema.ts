@@ -19,13 +19,10 @@ export interface TurnInputLogConfig {
   readonly sources: Readonly<Record<string, TurnInputSource>>;
 }
 
-const refusedRoleSchema = z.enum(['checker', 'worker']).transform((role, issues) => {
+const refusedRoleSchema = z.literal('checker').transform((_role, issues) => {
   issues.addIssue({
     code: 'custom',
-    message:
-      role === 'checker'
-        ? 'the checker sends no turn frame, so the log cannot capture it'
-        : 'no runner uses the worker role',
+    message: 'the checker sends no turn frame, so the log cannot capture it',
   });
 
   return z.NEVER;

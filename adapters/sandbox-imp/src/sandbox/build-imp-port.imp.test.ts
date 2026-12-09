@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { buildSandboxSpec, buildWorkerRunOwner } from '@heynixie/sandbox';
+import { buildSandboxSpec } from '@heynixie/sandbox';
 import { buildMockGrantSpec, buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { createImpClient } from '@impz/client';
 import invariant from 'tiny-invariant';
@@ -94,11 +94,12 @@ test.skipIf(!hasImpHost)(
 );
 
 test.skipIf(!hasImpHost)(
-  'it lets a worker imp reach the model host through the broker, and destroys it',
+  'it lets a task imp reach the model host through the broker, and destroys it',
   async () => {
     const ctx = await setupTest();
 
-    const owner = buildWorkerRunOwner(crypto.randomUUID());
+    // a task's sandbox takes the task's ID as its owner
+    const owner = crypto.randomUUID();
 
     const sandbox = await ctx.createSandbox(
       buildMockSandboxSpec({
@@ -121,12 +122,12 @@ test.skipIf(!hasImpHost)(
 );
 
 test.skipIf(!hasImpHost)(
-  'it gives a worker imp no answer from a direct request, with a key of its own or not',
+  'it gives a task imp no answer from a direct request, with a key of its own or not',
   async () => {
     const ctx = await setupTest();
 
     const modelGrant = buildMockGrantSpec({ secret: ctx.secret, host: 'api.anthropic.com' });
-    const owner = buildWorkerRunOwner(crypto.randomUUID());
+    const owner = crypto.randomUUID();
 
     const sandbox = await ctx.createSandbox(
       buildSandboxSpec({

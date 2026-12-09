@@ -49,14 +49,16 @@ test('it loads exactly the tools that most turns need or that the assistant must
   ]);
 });
 
-test('it reads the tools that only a definitions export or a worker role adds', async () => {
+test('it reads the tools that only a definitions export adds', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers([
-    'prompt.write',
-    'skill.vendor',
-    'worker.run',
-  ]);
+  expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers(['prompt.write', 'skill.vendor']);
+});
+
+test('it reads no worker.run, because nixie has no workers', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.tools.map((tool) => tool.name)).not.toContain('worker.run');
 });
 
 test('it finds no tool text that breaks a rule, beyond the fields in the exemption list', async () => {

@@ -1,3 +1,5 @@
+// The records that the worker runs of an earlier release wrote. nixie writes none of them now, and
+// reads them so that an old log still reads, forgets and counts its spend.
 export type WorkerRecordKind =
   | 'worker.run_started'
   | 'worker.turn_ended'

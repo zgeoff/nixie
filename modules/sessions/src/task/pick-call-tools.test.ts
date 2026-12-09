@@ -9,7 +9,6 @@ test("it keeps the conversation connectors, drops the tools that start work or r
       'pager.page',
       'task.start',
       'task.message',
-      'worker.run',
       'task.report',
       'time.now',
     ],

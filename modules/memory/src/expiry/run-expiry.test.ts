@@ -5,7 +5,7 @@ import { readExpiredSequences, readOpenErasures } from '@heynixie/log/erasure';
 import { readRecords, runProjectionRebuild } from '@heynixie/log/records';
 import { runLogExport } from '@heynixie/log/storage';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
-import { writeWorkerTurnEnded } from '@heynixie/sessions/worker';
+import { seedWorkerRun } from '@heynixie/sessions/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
@@ -93,47 +93,6 @@ async function setupTest() {
 
       return sequence;
     },
-    writeHelperNote: async (text: string) => {
-      await writeWorkerTurnEnded(
-        { log: memory.log, definitions: () => ({ snapshotHash: 'sha256:test' }) },
-        {
-          caller: {
-            callID: 'call-1',
-            callSequence: 1,
-            stepRunID: 'conversation@1',
-            thread: 'conversation',
-            logThread: 'conversation',
-          },
-        },
-        {
-          workerRunID: crypto.randomUUID(),
-          shortID: 'w7k2m9qa4x',
-          model: 'test-model',
-          profile: 'worker',
-        },
-        {
-          turn: 1,
-          dollars: 0,
-          text,
-          usage: {
-            uncachedInputTokens: 10,
-            cacheReadTokens: 0,
-            cacheWrite5mTokens: 0,
-            cacheWrite1hTokens: 0,
-            outputTokens: 5,
-          },
-        },
-      );
-
-      const notes = await readRecords(memory.log, {
-        afterSequence: 0,
-        kinds: ['worker.turn_ended'],
-        order: 'newest',
-        limit: 1,
-      });
-
-      return notes.at(0)?.record.sequence ?? 0;
-    },
     readStatuses: async () => {
       const records = await readRecords(memory.log, {
         afterSequence: 0,
@@ -179,9 +138,15 @@ test('it expires a tool result older than the age and keeps the record of the ca
   expect(calls.map((read) => read.record.erasable.status)).toStrictEqual(['readable', 'readable']);
 });
 
-test('it expires the note of a helper and leaves the record of its run', async () => {
+test("it expires the answer of an earlier release's worker run and leaves the record of its run", async () => {
   const ctx = await setupTest();
-  const note = await ctx.writeHelperNote('Checked the three vendors.');
+
+  const seeded = await seedWorkerRun(
+    { log: ctx.memory.log, definitions: () => ({ snapshotHash: 'sha256:test' }) },
+    { thread: 'conversation', text: 'Checked the three vendors.', turnDollars: 0 },
+  );
+
+  const note = seeded.turnEnded.sequence;
 
   await ctx.expire();
 

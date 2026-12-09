@@ -70,7 +70,7 @@ export interface BootFileExtras {
   // leaves the profiles' prices out, for a config that holds a spending gateway
   readonly isGatewayPriced?: boolean;
 
-  readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task' | 'worker', string>>>;
+  readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
 }

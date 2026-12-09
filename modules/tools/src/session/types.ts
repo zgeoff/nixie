@@ -25,8 +25,8 @@ export interface ToolRun {
   // them out: they write self-notes and nothing else
   readonly selfNoteOnlyTools?: readonly string[];
 
-  // The skills this run may use, set by nixie from the task's definition or from a worker's call,
-  // never from a tool's input. Unset for the conversation, whose list is the definitions'.
+  // The skills this run may use, set by nixie from the task's definition or its start, never from
+  // a tool's input. Unset for the conversation, whose list is the definitions'.
   readonly skills?: readonly string[];
 
   readonly stepRunID?: string;
@@ -71,42 +71,11 @@ export interface ToolSession {
 
   // what the step's calls pass to the decision point beyond the tool and its input
   readonly policy?: StepPolicyFrame;
-
-  // what a call that starts more model work needs from the turn that makes it; a worker's own step
-  // token never gives it
-  readonly step?: ToolStepHold;
 }
 
 export interface ImageRoom {
   readonly bytes: number;
   readonly count: number;
-}
-
-export interface ToolStepHold {
-  // the step lost its lease or was ended: the call returns nothing
-  readonly signal: AbortSignal;
-
-  // the turn was interrupted or reached its budget: the call stops and answers
-  readonly interrupt: AbortSignal;
-
-  // null for a caller with no dollar limit
-  readonly readLeftDollars: () => number | null;
-
-  // lowers what is left of the calling turn's budget
-  readonly onSpend: (dollars: number) => void;
-
-  // set when the gateway counts the calling task's sandbox: a worker run takes its dollars off that
-  // sandbox's limit when it starts. The answer is the dollars it took, at most what the run asked
-  // for, and 0 when the sandbox has none to give or the gateway did not take them.
-  readonly onWorkerStart?: (requestedDollars: number) => Promise<number>;
-
-  // gives the planned dollars back when the worker run ends, less what it charged to the task
-  readonly onWorkerEnd?: (worker: WorkerEnded) => Promise<void>;
-}
-
-export interface WorkerEnded {
-  readonly plannedDollars: number;
-  readonly chargedDollars: number;
 }
 
 export interface StepPolicyFrame {
