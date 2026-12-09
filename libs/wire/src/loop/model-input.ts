@@ -8,12 +8,13 @@ import type { ToolDeclaration } from './tool-declaration';
 import { toolDeclarationSchema } from './tool-declaration';
 
 // `cacheKey` is the opening record's, which an adapter passes as the provider package's session ID.
-export interface ModelInput<Block = InputBlock> {
+// oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it would not count as JSON for the serializer
+export type ModelInput<Block = InputBlock> = {
   cacheKey: string;
   system: string;
   tools: ToolDeclaration[];
   messages: (InputMessage<Block> | AnswerMessage)[];
-}
+};
 
 export const modelInputSchema = z.object({
   cacheKey: z.string(),

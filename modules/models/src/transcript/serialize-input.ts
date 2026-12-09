@@ -1,10 +1,12 @@
+import type { JSONValue } from '@heynixie/log/records';
+
 // Writes JSON text with each object's keys sorted, so equal inputs give equal bytes. It writes each
 // object itself, because an object lists a key that reads as a whole number before every other key,
 // whatever order the keys were added in.
-export function serializeInput(value: unknown): string {
+export function serializeInput(value: JSONValue): string {
   if (Array.isArray(value)) {
     // Array.from visits a hole as undefined, where map skips it and leaves a bare comma.
-    const items = Array.from(value, (item: unknown) =>
+    const items = Array.from(value, (item: JSONValue | undefined) =>
       item === undefined ? 'null' : serializeInput(item),
     );
 
@@ -16,7 +18,6 @@ export function serializeInput(value: unknown): string {
   }
 
   const fields = Object.entries(value)
-    .filter(([, field]) => field !== undefined)
     .toSorted(([left], [right]) => compareKeys(left, right))
     .map(([key, field]) => `${JSON.stringify(key)}:${serializeInput(field)}`);
 
