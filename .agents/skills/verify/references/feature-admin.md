@@ -1,0 +1,50 @@
+# admin
+
+The admin page holds the controls that correct nixie's own state: keys for model profiles, a switch
+for each connection, and links to the pages that correct state in place. It also reads the health of
+the model gateway, of each plan login and of the backups. Reading the page needs no passkey. Each
+control that changes something needs one, so a nixie with no passkey refuses the change and keeps
+its state.
+
+## Sub-features
+
+- health: the region "Health" lists "Model gateway", "Plan logins" and "Backup", each with its
+  state.
+- model-keys: the region "Model keys" lists each model profile that names a stored key, or says
+  there is none.
+- connections: the region "Connections" lists each connected account with its state and the button
+  "Turn off <account>", or says there is none.
+- correct-in-place: the region "Pages that correct state in place" links "Spending", "Proposals" and
+  "Mandates".
+- passkey: with no passkey set up, a control shows an alert that asks for the first passkey, and the
+  state stays.
+
+## How a user reaches it
+
+- Open "Admin" in the main navigation.
+
+## How to drive it
+
+Read the page:
+
+```wringer
+bun verify browser goto /admin
+```
+
+For a connection switch, connect the account as the
+[google-connections map](feature-google-connections.md) says, then press the switch, and read the
+refusal and that the connection stays on:
+
+```wringer
+bun verify browser goto /admin
+bun verify browser click --role button --name 'Turn off verify@example.test'
+bun verify browser snapshot
+bun verify db query "select binding, status, turned_off_at is null as is_on from connections"
+```
+
+## Gotchas
+
+- A change needs a passkey tap, which `bun verify` can't give. Say in `--not-reached` of `done`
+  which changes you couldn't drive.
+- The local test build has no model gateway and no backup, so the health rows show their idle
+  states.

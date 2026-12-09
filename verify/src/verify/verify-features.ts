@@ -1,0 +1,70 @@
+// The features of nixie, each with the map that `references/feature-<name>.md` in the verify skill
+// holds. The index lists the areas in the order their first feature appears here.
+export const verifyFeatures = [
+  { name: 'sign-in', summary: 'Enrol a browser with a code, and sign it in', area: 'Access' },
+  { name: 'admin', summary: 'Read health and keys on the admin page', area: 'Access' },
+  { name: 'notices', summary: 'Turn notices on for a browser', area: 'Access' },
+  {
+    name: 'chat',
+    summary: 'Send a message, drop in audio, and read the reply',
+    area: 'Conversation',
+  },
+  {
+    name: 'conversation-reset',
+    summary: 'Reset the conversation from the host',
+    area: 'Conversation',
+  },
+  { name: 'memory', summary: 'Approve a proposed memory, and browse memory', area: 'Conversation' },
+  { name: 'notebook', summary: 'Browse, retire and forget notes', area: 'Conversation' },
+  { name: 'images', summary: 'Draw and edit a picture, and browse images', area: 'Conversation' },
+  {
+    name: 'approvals',
+    summary: 'Approve a call that an ask rule held, or see that nothing waits',
+    area: 'Approvals',
+  },
+  { name: 'mandates', summary: 'Approve a mandate with a conditional rule', area: 'Approvals' },
+  {
+    name: 'rules',
+    summary: 'Resolve a rule conflict between nixie and the repo',
+    area: 'Approvals',
+  },
+  { name: 'places', summary: 'Trust a site, from the places page or a card', area: 'Approvals' },
+  { name: 'tasks', summary: 'Start, pause and resume a task, and give a job skills', area: 'Work' },
+  { name: 'pause', summary: 'Pause nixie from the host, and see it live', area: 'Work' },
+  { name: 'coding', summary: 'Start and supervise a coding session', area: 'Work' },
+  {
+    name: 'computer',
+    summary: "Use the assistant's shell, browser and desktop, and watch it",
+    area: 'Computer',
+  },
+  { name: 'vault', summary: 'Read the vault, and add a payment card', area: 'Computer' },
+  {
+    name: 'vault-accounts',
+    summary: 'Sign in, sign up and pay from the vault in the browser',
+    area: 'Computer',
+  },
+  {
+    name: 'google-connections',
+    summary: 'Connect a Google account, and forget it',
+    area: 'Connections',
+  },
+  { name: 'gmail', summary: 'Read and answer Gmail, and wake on a mail', area: 'Connections' },
+  { name: 'calendar', summary: 'Read the calendar, and approve an invite', area: 'Connections' },
+  { name: 'drive', summary: 'Search Drive, and create a file', area: 'Connections' },
+  { name: 'mail', summary: "Wake on mail to the assistant's own mailbox", area: 'Connections' },
+  {
+    name: 'phone',
+    summary: "Wake on a text, and send one from the assistant's number",
+    area: 'Connections',
+  },
+  { name: 'mcp', summary: 'Add an MCP server, and call its tool', area: 'Connections' },
+  {
+    name: 'devices',
+    summary: 'Enrol a device, open it, and show a picture on it',
+    area: 'Devices',
+  },
+  { name: 'device-layout', summary: "Lay out a device's screen in regions", area: 'Devices' },
+  { name: 'calls', summary: 'Start a call, hand off a question, and hang up', area: 'Devices' },
+  { name: 'spend', summary: "Read each spending route's counts and limits", area: 'Deployment' },
+  { name: 'features-off', summary: 'Turn a feature off in the config', area: 'Deployment' },
+] as const;

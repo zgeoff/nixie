@@ -34,7 +34,7 @@ import { harnessSpeech } from './harness-speech';
 export interface HarnessParts {
   readonly calls: CallsContext | undefined;
 
-  // the in-memory hosts that a journey puts mail and texts in, each null while its feature is off
+  // the in-memory hosts that a check puts mail and texts in, each null while its feature is off
   readonly mail: MemoryMailHost | null;
   readonly phone: FakePhoneProvider | null;
   readonly vault: VaultService | null;
@@ -115,7 +115,7 @@ export function registerHarnessOperations(
     return parts.phone.deliver(incoming).messageID;
   });
 
-  // The owner's approval of each pending device.add_package call, which a journey cannot give with a
+  // The owner's approval of each pending device.add_package call, which a check cannot give with a
   // passkey: it answers as the host command does, which needs none, and the action queue then runs
   // the install as it runs any approved call. It returns once each package is stored.
   link.registerOperation('approvePackage', schemas.approvePackage, async () => {
@@ -143,7 +143,7 @@ export function registerHarnessOperations(
   });
 
   // An entry in the vault, which the vault page adds only after a passkey tap. It returns the
-  // entry's short ID, which the journey's scripted model names.
+  // entry's short ID, which the check's scripted model names.
   link.registerOperation('addVaultEntry', schemas.addVaultEntry, async (entry) => {
     if (parts.vault === null) {
       throw new Error('the config sets no vault section, so the test build has no vault');
@@ -165,7 +165,7 @@ export function registerHarnessOperations(
   });
 
   // A card in the vault, which the vault page adds only after a passkey tap. It returns the card's
-  // short ID, which the journey's scripted model names.
+  // short ID, which the check's scripted model names.
   link.registerOperation('addVaultCard', schemas.addVaultCard, async (card) => {
     if (parts.vault === null) {
       throw new Error('the config sets no vault section, so the test build has no vault');
@@ -184,7 +184,7 @@ export function registerHarnessOperations(
   });
 
   // The owner's approval of each pending account.sign_in, account.sign_up and account.rotate call,
-  // which a journey cannot give with a passkey: the action queue then runs the call as it runs any
+  // which a check cannot give with a passkey: the action queue then runs the call as it runs any
   // approved call.
   link.registerOperation('approveSignIn', schemas.approveSignIn, async () => {
     const pending = await readPendingActionProposals(context.log, context.clock.now());

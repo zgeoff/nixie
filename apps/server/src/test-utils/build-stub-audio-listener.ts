@@ -1,8 +1,8 @@
 import type { AudioListener } from '@heynixie/connectors/listen';
 
-// The listener of a test build, in place of the real one, so a journey listens without a key, a
+// The listener of a test build, in place of the real one, so a check listens without a key, a
 // network or a charge. Each answer repeats the question, the part of the file asked about and the
-// type and length of the file, so a journey tells the calls apart.
+// type and length of the file, so a check tells the calls apart.
 export function buildStubAudioListener(): AudioListener {
   return {
     listen: (request) => {

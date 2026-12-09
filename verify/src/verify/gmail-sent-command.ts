@@ -1,46 +1,26 @@
 import type { HttpClient } from '@wringer/http';
 import { z } from 'zod';
 import { controlRoutes } from './harness/control-routes';
-import { pickGmailSentRefusal } from './pick-gmail-sent-refusal';
 import { postControl } from './post-control';
 import { refuseHarnessless } from './refuse-harnessless';
-import { throwRefusal } from './throw-refusal';
-
-const argsSchema = z.strictObject({
-  count: z.int().nonnegative(),
-  to: z.string().min(1).optional(),
-  subject: z.string().min(1).optional(),
-  text: z.string().min(1).optional(),
-  html: z.enum(['with', 'without']).optional(),
-});
 
 interface GmailSentContext {
   readonly target: string;
   readonly drivers: { readonly http: HttpClient };
 }
 
-// The `gmail sent` command reads the mails that the fake Gmail took through its send call, and fails
-// with `check-failed` when their count, or the address of the only one, differs from the journey's.
+// The `gmail sent` command lists the mails the fake Gmail took through its send call. It checks no
+// value: an agent finds the mail its check sent in the list.
 export const gmailSentCommand = {
   path: ['gmail', 'sent'],
   summary:
-    'Check that the fake Gmail took --count sent mails, and that the only one went to --to, has the --subject and --text, and has an HTML part when --html is `with`, and none when it is `without`',
+    'List each mail the fake Gmail sent since the test build started, oldest first, with its address, subject, text and whether it has an HTML part',
   effect: 'read',
-  args: argsSchema,
+  args: z.strictObject({}),
   data: controlRoutes.gmailSent.output,
-  run: async (args: z.output<typeof argsSchema>, ctx: GmailSentContext) => {
+  run: (_args: Record<string, never>, ctx: GmailSentContext) => {
     refuseHarnessless(ctx.target, 'gmail sent');
 
-    const read = await postControl(ctx.drivers.http, controlRoutes.gmailSent, {});
-
-    throwRefusal(
-      pickGmailSentRefusal(read.sent, {
-        ...args,
-        hasHTML: args.html === undefined ? undefined : args.html === 'with',
-      }),
-      read,
-    );
-
-    return read;
+    return postControl(ctx.drivers.http, controlRoutes.gmailSent, {});
   },
 } as const;

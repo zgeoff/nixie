@@ -7,7 +7,7 @@ export interface DeviceTestSite {
   readonly stop: () => Promise<void>;
 }
 
-// The web that a device page reaches in a journey: the tide page it declares as a fetch, and a
+// The web that a device page reaches in a check: the tide page it declares as a fetch, and a
 // registry with one package, ripple-count 1.0.0, as its document and its tarball. The tide page
 // answers with the high tide that its `?high=` query names, so a refresh can show another value.
 export function startDeviceTestSite(): DeviceTestSite {

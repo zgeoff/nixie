@@ -28,7 +28,8 @@ Ask your caller for these two values, and pass both to every `bun verify` comman
    - A missing variable: go back to [Set it up](#set-it-up).
 4. Run `bun verify doctor`. Expect: `data.passed: true`.
 5. When `doctor` says the preview serves another commit than `HEAD`, push `HEAD` if you have not,
-   then run `attach` again. A new push starts a new build.
+   then run `attach --restart`, which drops the live run and opens the link again. A plain `attach`
+   keeps the live run on the old build. A new push starts a new build.
 
 ## Empty the data
 

@@ -5,7 +5,7 @@ import { runEnrolForm } from './run-enrol-form';
 
 // The browser stands in for the run's browser driver, and `exec` for the `nixie` host CLI. Its
 // errors quote the page with the fields' values, as a careless error could, and `snapshot` is what
-// a later command of the journey would keep as evidence. Each hover that misses costs 10 s.
+// a later command of the check would keep as evidence. Each hover that misses costs 10 s.
 function setupTest() {
   const issuedCode = 'K7Q2M-X9P4R';
   const page = { state: 'form', code: '', device: 'Browser', accepts: true, clickFails: false };

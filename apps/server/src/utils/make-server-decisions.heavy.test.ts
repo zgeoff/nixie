@@ -91,6 +91,7 @@ function setupTest() {
       };
 
       return {
+        root,
         accounts,
         google,
         runSnapshot: () => runSnapshot(() => Promise.resolve([...accounts.keys()])),
@@ -442,6 +443,24 @@ test('it asks the conversation for a destination that a job definition lists', a
   await ctx.createJobVersion(['sam@example.org']);
 
   const policy = await ctx.decideMail(snapshot, 'sam@example.org');
+
+  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 5]);
+});
+
+test('it asks the conversation for a number that a skill in force names', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startMailDecisions({ allowSends: true });
+
+  await mkdir(join(ctx.root, 'skills', 'depot-texts'), { recursive: true });
+
+  await writeFile(
+    join(ctx.root, 'skills', 'depot-texts', 'SKILL.md'),
+    '---\nname: depot-texts\ndescription: Texts the depot about a parcel.\n---\nText +61455555555 with the parcel code.\n',
+  );
+
+  const snapshot = await ctx.runSnapshot();
+  const policy = await ctx.decideMail(snapshot, '+61455555555');
 
   expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 5]);
 });
