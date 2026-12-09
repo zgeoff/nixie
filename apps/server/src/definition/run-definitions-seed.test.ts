@@ -252,7 +252,15 @@ ask-digest-forwards:
             records.map((record) => replayDecision(replayOptions, record)),
           );
 
-          return replayed.map((entry) => entry?.decision.rule?.id ?? null);
+          return replayed.map((entry) =>
+            entry === null
+              ? null
+              : {
+                  outcome: entry.decision.outcome,
+                  stage: entry.decision.stage,
+                  rule: entry.decision.rule,
+                },
+          );
         },
         readInForce: async () => {
           const rules = await readRulesInForce(db);
@@ -481,7 +489,7 @@ test.each([
 );
 
 test.each(['jobs', 'definitions'] as const)(
-  'it replays each decision recorded before a migration from the names %s to the same rule, through the snapshot the record names',
+  'it replays each decision recorded before a migration from the names %s to the same decision, through the snapshot the record names',
   async (from) => {
     const base = await setupTest();
     const ctx = await base.startRulesMigration(from);
@@ -496,14 +504,22 @@ test.each(['jobs', 'definitions'] as const)(
     const replayed = await ctx.replayAll(records);
 
     expect(replayed).toStrictEqual([
-      'deny-triage-sends',
-      null,
-      'deny-chat-tasks',
-      'deny-old-names',
-      null,
-      'ask-digest-forwards',
-      null,
-      'ask-in-chat',
+      {
+        outcome: 'deny',
+        stage: 3,
+        rule: { id: 'deny-triage-sends', revision: 1, others: [] },
+      },
+      { outcome: 'ask', stage: 9, rule: null },
+      { outcome: 'deny', stage: 3, rule: { id: 'deny-chat-tasks', revision: 1, others: [] } },
+      { outcome: 'deny', stage: 3, rule: { id: 'deny-old-names', revision: 1, others: [] } },
+      { outcome: 'ask', stage: 9, rule: null },
+      {
+        outcome: 'ask',
+        stage: 6,
+        rule: { id: 'ask-digest-forwards', revision: 1, others: [] },
+      },
+      { outcome: 'ask', stage: 9, rule: null },
+      { outcome: 'ask', stage: 6, rule: { id: 'ask-in-chat', revision: 1, others: [] } },
     ]);
   },
 );
@@ -658,6 +674,13 @@ test.each([
   ['a raw triple-quoted string', 'tool != r"""definition""" && definition == "tidy-downloads"'],
   ['a comment after the global', 'definition == "tidy-downloads" // definition'],
   ['an index', 'args.paths[0].startsWith("/") && definition in ["tidy-downloads"]'],
+  [
+    'a condition over the node limit',
+    `definition == "tidy-downloads" || ${Array.from(
+      { length: 3 },
+      () => `tool in [${Array.from({ length: 40 }, (_, index) => `"t${index}"`).join(', ')}]`,
+    ).join(' || ')}`,
+  ],
 ])('#buildRenamedCondition renames %s to the same verdict', (_title, cel) => {
   const call = buildRuleCall({
     tool: 'files.delete',
