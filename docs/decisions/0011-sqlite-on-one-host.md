@@ -6,16 +6,17 @@
 
 ## Decision
 
-nixie keeps its event log and application state in one SQLite database on one host.
+nixie keeps the event log, task state, approvals, action queue, and memory records in one SQLite
+database on one host.
 
 ## Why
 
-- nixie can commit log records and the state they change in one transaction, as the
-  [durable layer decision](0001-durable-layer.md) requires.
-- The event log prototype test killed and paused workers and found zero double claims on either
-  SQLite or Postgres (measured 2026-10).
-- The prototype ran 50 transactions per second and synced each commit to disk. Median transaction
-  times were 3.9 ms on SQLite and 3.5 ms on Postgres (measured 2026-10).
+- nixie can commit log records and task state in one transaction for
+  [durable task execution](0001-durable-layer.md).
+- In October 2026, the testers killed and paused prototype workers while claims were locked. They
+  found no duplicate claims on either SQLite or Postgres.
+- In October 2026, the prototype ran 50 transactions per second and synced commits to disk. Median
+  transaction times were 3.9 ms for SQLite on the main thread and 3.5 ms for Postgres.
 
 ## Rejected alternatives
 

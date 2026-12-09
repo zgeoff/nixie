@@ -6,22 +6,24 @@
 
 ## Decision
 
-nixie adopts one harness for all models and plan logins. The host runs the model loop and keeps the
-transcript in the event log. A sandbox guest sends each request and reads the provider's response.
-The guest keeps no state between requests. After a crash, the host resumes interrupted turns from
-the log and reuses recorded tool results.
+Use one harness for conversations and tasks across supported models and plan logins. The host runs
+the model loop and keeps the transcript in the event log. A sandbox guest sends each request and
+reads the provider's response. The guest keeps no turn state between requests. After a crash, the
+host can resume a turn from the log and reuse recorded tool results.
+
+See [event log storage and replay](../architecture/core/event-log.md).
 
 ## Why
 
-- The harness resumes turns and compacts conversations the same way for every model.
-- nixie can back up, restore and erase transcript records under the same rules as the rest of the
-  event log.
-- The host can replace a failed guest without needing any state from that guest.
+- The host recovers turns and compacts conversations the same way for each model on the harness.
+- nixie can back up and restore the transcript with the log and erase its protected content by
+  removing record keys.
+- The host can replace a failed guest without needing its state.
 
 ## Rejected alternatives
 
-| Option                                              | Why not                                                                        |
-| --------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Use a durable agent library with its own transcript | The library can repeat tool calls if its restored transcript predates the log. |
-| Keep the model loop in the sandbox                  | The host would have to recover the turn state the guest held between reports.  |
-| Maintain separate harnesses                         | Developers would build session-dependent features for each harness.            |
+| Option                                              | Why not                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Use a durable agent library with its own transcript | The library can repeat tool calls if its restored transcript predates the log.                    |
+| Keep the model loop in the sandbox                  | If the guest crashes before reporting turn state, that state could be lost.                       |
+| Maintain separate harnesses                         | Developers would still need separate code paths depending on whether a harness supports sessions. |

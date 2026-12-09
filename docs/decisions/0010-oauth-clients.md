@@ -6,18 +6,20 @@
 
 ## Decision
 
-You register OAuth clients for each deployment's built-in data connectors. Each deployment uses its
-own Google Cloud project for the Google connector.
+When you connect a Google account, register your own OAuth client. Use a separate Google Cloud
+project for each deployment.
+
+See [Connect a Google account](../guides/google.md).
 
 ## Why
 
 - You can connect your accounts without giving the nixie project access to your data.
-- We kept Gmail access past the seven-day testing limit with an unverified production client
-  (measured 2026-10).
+- In October 2026, we used our unverified production desktop client to access Gmail on day 8, past
+  the seven-day testing limit.
 
 ## Rejected alternatives
 
-| Option                          | Why not                                                                                                          |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| A shared nixie OAuth app        | Revoking a Google grant could disconnect another deployment on the same account (Google policy checked 2026-12). |
-| Gmail IMAP with an app password | You have to grant access to the whole mailbox.                                                                   |
+| Option                          | Why not                                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| A shared nixie OAuth app        | When two deployments share a Google Cloud project and account, you can disconnect both by revoking a grant. |
+| Gmail IMAP with an app password | With one password, you grant access to all mail exposed over IMAP.                                          |

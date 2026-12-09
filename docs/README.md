@@ -222,83 +222,86 @@ leaves its number unused.
 
 The durable layer, the sandbox boundary, the database and compaction.
 
-- [0001: The durable layer](decisions/0001-durable-layer.md) — nixie's own event log, with each long
-  task as a state machine, instead of a durable execution engine
-- [0003: Where the Agent SDK runs](decisions/0003-sdk-placement.md) — every model loop in an imp,
-  with only nixie's tools, which run on the host
-- [0011: The database](decisions/0011-sqlite-on-one-host.md) — one SQLite database on one host, and
-  Postgres only for a second host
-- [0019: Possibly-sent actions](decisions/0019-never-retry-a-possibly-sent-action-blindly.md) — an
-  action that may have reached its provider is never sent again without a key, a check or the user
-- [0024: Undoing a definition change](decisions/0024-only-the-user-undoes-a-definition-change.md) —
-  only the user undoes one, and the agent has no tool for it
-- [0015: Compaction](decisions/0015-own-compaction.md) — nixie's own compactor with the summary in
-  the event log, and the SDK's auto-compaction off
-- [0057: Every optional feature has a switch](decisions/0057-every-optional-feature-has-a-switch.md)
-  — an optional feature is on only when its section is in the deployment config, and off it leaves
-  no trace
+- [0001: Durable task execution](decisions/0001-durable-layer.md) — nixie runs and recovers tasks
+  from its event log
+- [0003: The model loop and sandbox](decisions/0003-sdk-placement.md) — the planned harness runs the
+  model loop and enforces tool policy on the host, and a sandbox reads provider responses
+- [0011: SQLite on one host](decisions/0011-sqlite-on-one-host.md) — nixie keeps application state
+  in one SQLite database on one host
+- [0019: Retrying actions with unknown results](decisions/0019-never-retry-a-possibly-sent-action-blindly.md)
+  — nixie retries automatically only with a valid idempotency key or a check that finds no match
+- [0024: Undo for task definitions](decisions/0024-only-the-user-undoes-a-definition-change.md) —
+  only you can use Undo on task definition changes made in chat
+- [0015: Conversation compaction](decisions/0015-own-compaction.md) — nixie compacts sessions itself
+  and stores the summaries in the event log
+- [0057: Server feature switches](decisions/0057-every-optional-feature-has-a-switch.md) — opt in to
+  server features in the deployment config. The core keeps working with those features off
+- [0060: One model harness](decisions/0060-one-harness-a-thin-loop-on-the-event-log.md) — use one
+  harness for conversations and tasks. The host keeps the transcript in the event log
 
 ### Policy
 
 Approvals, the rule engine, untrusted content and the spending stop.
 
-- [0002: Actions and approvals](decisions/0002-approvals.md) — an action that needs approval becomes
-  a proposal that ends the turn, and you answer it only with a checked action in the client, never
-  with a chat message or a spoken "yes"
-- [0004: The rule engine](decisions/0004-rule-engine.md) — nixie's own rule format and evaluator, in
-  place of Cedar or OPA
-- [0005: The untrusted conversation](decisions/0005-untrusted-conversation.md) — the conversation is
-  always untrusted and carries no taint flag, so the destination limits apply to every send
-- [0012: The spending stop](decisions/0012-spending-stop.md) — a model gateway on the host counts
-  model spend and refuses requests past the budget, in place of the SDK's cap inside the sandbox
-- [0016: The definitions repo's widenings](decisions/0016-trust-the-definitions-repo.md) — a seed
-  applies every widening from the repo at once, and only a widening that starts inside nixie asks
+- [0002: Pending approvals](decisions/0002-approvals.md) — the assistant can keep working while a
+  proposed action awaits your approval
+- [0004: The rule engine](decisions/0004-rule-engine.md) — nixie defines its rule format and
+  precedence, and uses CEL for optional conditions
+- [0005: Conversation permissions](decisions/0005-untrusted-conversation.md) — nixie checks each
+  action at its destination and keeps no conversation taint flag
+- [0012: The model spending stop](decisions/0012-spending-stop.md) — when you enable the spending
+  stop, the host gateway enforces model spending limits and stops requests if it cannot account for
+  spending
+- [0016: Permission changes from definitions](decisions/0016-trust-the-definitions-repo.md) — nixie
+  applies accepted policy edits from your definitions without asking again, even when they widen
+  permissions
+- [0059: Standing consent through rules](decisions/0059-the-rules-are-the-consent.md) — use rules to
+  authorize eligible actions in advance. Nixie still checks destinations and required approvals
 
 ### Memory
 
 Forgetting, and the memory writes that skip review.
 
-- [0007: Forgetting](decisions/0007-crypto-shredding.md) — forgetting destroys the item's key, and
-  stays pending until every backup drops it
-- [0023: Topics](decisions/0023-a-topic-has-no-id.md) — a memory topic has no ID or hash, so a
-  forget leaves nothing that leads to it
-- [0025: Reading kept moments](decisions/0025-memory-read-gates-moment-read.md) — `memory: read`
-  decides which task reads a kept moment, and the log grant plays no part
-- [0008: Which memory writes skip review](decisions/0008-memory-write-review.md) — a write applies
-  at once only when a quote you typed backs it and the token check and the checker pass, and every
-  other write is a proposal
+- [0007: Forgetting memory](decisions/0007-crypto-shredding.md) — nixie destroys the item's key
+  family and reports local and backup erasure separately
+- [0023: Memory topics](decisions/0023-a-topic-has-no-id.md) — nixie groups memory by encrypted
+  topic labels and stores no topic IDs or hashes for grouping
+- [0025: Reading kept moments](decisions/0025-memory-read-gates-moment-read.md) — give a directly
+  started task `memory: read` and its starter's moment read tool
+- [0008: Rules for memory writes](decisions/0008-memory-write-review.md) — when an allow rule covers
+  a text write, nixie skips the quote, destination and checker tests
 
 ### Channels
 
 The client and voice.
 
-- [0006: The first channel](decisions/0006-own-client.md) — nixie's own client holds the
-  conversation, approvals and voice, and the installed app carries content-free pushes
-- [0014: What speaks a voice call](decisions/0014-voice-pipeline.md) — GPT-Live hears and speaks the
-  call, and nixie's turn writes every answer
+- [0006: nixie's web client](decisions/0006-own-client.md) — use the installable web client for
+  conversation, approvals and optional calls, with push notices that omit conversation and approval
+  details
+- [0014: Voice calls](decisions/0014-voice-pipeline.md) — GPT-Live handles audio and small talk, and
+  nixie handles the factual questions and requests that GPT-Live passes on
 
 ### Connectors
 
 External MCP servers and connector authorization.
 
-- [0009: External MCP servers](decisions/0009-mcp-proxy.md) — every MCP server outside nixie's code
-  reaches the model only through nixie's proxy
-- [0010: Connector authorization](decisions/0010-oauth-clients.md) — each deployment registers its
-  own OAuth clients
-- [0020: The tool route](decisions/0020-the-tool-route-is-a-channel-per-sandbox.md) — a sandbox
-  reaches the tools over a channel bound to it, never a network route
-- [0021: The fetch sandbox](decisions/0021-a-fresh-sandbox-per-fetch.md) — each web fetch runs in a
-  sandbox of its own
+- [0009: The MCP proxy](decisions/0009-mcp-proxy.md) — the assistant calls external MCP tools
+  through nixie's proxy under the same policy as built-in tools
+- [0010: Connector OAuth clients](decisions/0010-oauth-clients.md) — register your own Google OAuth
+  client and use a separate Google Cloud project for each deployment
+- [0020: Sandbox tool channels](decisions/0020-the-tool-route-is-a-channel-per-sandbox.md) — in
+  release builds, each sandbox that calls tools uses its own channel and a live endpoint token
+- [0021: Single-use fetch sandboxes](decisions/0021-a-fresh-sandbox-per-fetch.md) — run each queued
+  fetch in a fresh sandbox
 
 ### Deployment
 
 Backups.
 
-- [0013: Offsite backups and replication](decisions/0013-host-encrypted-backups.md) — backups leave
-  the host only as ciphertext encrypted on the host, and a backup job of its own holds the only
-  backup credential
-- [0017: Publish numbers](decisions/0017-publish-numbers-are-snapshot-tags.md) — the backup job
-  counts publishes in the repositories' snapshot tags, never in nixie's database
+- [0013: Offsite backup encryption](decisions/0013-host-encrypted-backups.md) — a separate backup
+  job holds the publishing credentials and encrypts backups on the host before upload
+- [0017: Backup publish numbers](decisions/0017-publish-numbers-are-snapshot-tags.md) — the backup
+  job pairs key and data snapshots by storing the same publish number in their tags
 
 ## Archive
 

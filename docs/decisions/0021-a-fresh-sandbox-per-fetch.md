@@ -1,20 +1,23 @@
-# 0021: Run each network fetch in a fresh sandbox
+# 0021: Keep fetch sandboxes single-use
 
-- Date: 2026-11-22
+- Date: 2026-10-22
 - Decided by: Not recorded
 - Status: decided
 
 ## Decision
 
-nixie starts a fresh sandbox for each queued network fetch.
+Run each queued fetch in a fresh sandbox.
+
+See [how fetch sandboxes work](../architecture/connectors/outbound-requests.md#the-fetch-sandbox).
 
 ## Why
 
-- Code that takes control of the fetcher cannot read another fetch's URLs or files from the sandbox.
+- Keep fetches in separate sandboxes so a compromised fetcher cannot read another fetch's URLs or
+  files in the same sandbox.
 
 ## Rejected alternatives
 
-| Option                                      | Why not                                                                                                                                        |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reuse a sandbox and replace it periodically | A compromised fetcher can read URLs from later fetches until nixie replaces the sandbox.                                                       |
-| Keep a warm pool of single-use sandboxes    | Idle sandboxes use memory. Starting a fresh sandbox and running its first command took a median of 1.24 s (measured on impd 2.8.3 in 2026-10). |
+| Option                                      | Why not                                                                                                                                                  |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reuse a sandbox and replace it periodically | A compromised fetcher can read URLs from later fetches in the same sandbox.                                                                              |
+| Keep a warm pool of single-use sandboxes    | Awake sandboxes use memory. With a warm boot template, the median time to the first command in a fresh sandbox was 1.24 s on impd 2.8.3 in October 2026. |

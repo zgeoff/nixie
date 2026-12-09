@@ -7,12 +7,16 @@
 
 ## Decision
 
-When nixie has no recorded result for an attempt, it retries automatically only if the outside
-service will ignore a duplicate or a check with the service shows the action did not happen. If
-nixie cannot resolve the outcome of an action outside the wallet, you can decide whether to retry.
+When nixie has no recorded result, it retries automatically only if the service still honors the
+same idempotency key or a check returns no match for the action. If nixie asks you to settle the
+outcome and offers a retry, you can request one.
 
-The wallet refuses to retry a payment that may have gone through. After a restart, nixie records
-such a payment as unconfirmed without asking you to settle it.
+The wallet refuses to retry an unresolved payment if nixie recorded that it may have submitted the
+payment. If nixie restarts with the wallet enabled and has logged a possible submission but has no
+purchase record, it marks the interrupted payment unconfirmed without asking you.
+
+See
+[retry limits and settlement choices](../architecture/core/actions.md#settling-an-unknown-outcome).
 
 ## Why
 

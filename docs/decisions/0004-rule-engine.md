@@ -5,21 +5,23 @@
 
 ## Decision
 
-nixie defines the rule format and decides how matching rules combine to allow, ask or deny. It uses
-Common Expression Language (CEL) only to evaluate optional rule conditions.
+nixie defines the rule format and sets precedence among matching allow, ask and deny rules. It uses
+Common Expression Language (CEL) for optional rule conditions.
+
+See [how nixie matches rules and checks edits](../architecture/policy/rules.md).
 
 ## Why
 
-- You can read the fixed parts of a rule in plain language.
-- nixie can compare fixed rule fields to recognize edits that only narrow access and apply them
-  without asking again.
-- nixie controls which rule takes precedence and can show you which rule decided a call.
-- You can write conditions in CEL when the fixed fields cannot express them.
+- You can read a plain-language summary of a rule's fixed restrictions.
+- When nixie compares fixed fields and proves that a destination edit narrows access, it can apply
+  the edit without asking again.
+- When nixie applies a rule to decide a call, it can show you the rule.
+- To use a CEL condition, write it in the supported subset and add a note.
 
 ## Rejected alternatives
 
-| Option                  | Why not                                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------- |
-| Cedar                   | Maintainers would need Rust expertise to patch the evaluator (assessed 2026-10).            |
-| Open Policy Agent (OPA) | Maintainers would have to add rule attribution to nixie's Rego policies (assessed 2026-10). |
-| CEL as the whole engine | nixie could no longer use fixed fields to tell whether an edit widens access.               |
+| Option                  | Why not                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| Cedar                   | Maintainers would need Rust expertise to patch the evaluator (assessed 2026-10).                          |
+| Open Policy Agent (OPA) | Maintainers would have to make nixie's Rego policies report which rule decided a call (assessed 2026-10). |
+| CEL as the whole engine | If nixie used expressions in place of fixed fields, proving that an edit narrows access would be harder.  |

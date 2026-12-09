@@ -6,20 +6,22 @@
 
 ## Decision
 
-In release builds, each sandbox that calls tools uses a dedicated channel and has no network route
-to the host. nixie identifies the sandbox by its channel and accepts calls only with a live
-credential for the step or worker run that handles the call.
+In release builds, give each sandbox that calls tools its own channel to its tool endpoint. nixie
+identifies the sandbox by its channel and accepts calls only with a live bearer token for that
+endpoint.
+
+See [how sandboxes reach the tool endpoint](../architecture/connectors/sandboxes.md#the-tool-route).
 
 ## Why
 
-- A sandbox cannot call tools as another conversation or task run by naming it in the call.
-- The sandbox can call tools while the host's other services stay out of reach.
+- A sandbox cannot impersonate another conversation or task run by naming it in a tool call.
+- A sandbox can call tools with network access to other host services blocked.
 
 ## Rejected alternatives
 
-| Option                                                     | Why not                                                                           |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Allow the sandbox to reach the host address                | The sandbox also reached the service that manages all sandboxes (tested 2026-10). |
-| Allow a single port on the host for a shared tool endpoint | nixie would have to authenticate the sandbox on each call.                        |
-| Give the tool endpoint its own host address                | Services that listen on every host address would still be reachable.              |
-| Trust the sandbox to name the caller                       | The sandbox can supply another caller's name.                                     |
+| Option                                                     | Why not                                                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Allow the sandbox to reach the host address                | In the October 2026 test, the sandbox reached the imp daemon through the allowed bridge address. |
+| Allow a single port on the host for a shared tool endpoint | imp would need rules that allow access by port.                                                  |
+| Give the tool endpoint its own host address                | The sandbox could still reach services that listen on every host address.                        |
+| Trust the sandbox to name the caller                       | The sandbox can supply another caller's name.                                                    |

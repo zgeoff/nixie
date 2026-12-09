@@ -7,20 +7,21 @@
 
 ## Decision
 
-In the [thin model harness](0060-one-harness-a-thin-loop-on-the-event-log.md), the host runs the
-model loop and checks tool calls against nixie's policy. A sandbox reads the provider's response
-stream with a brokered credential. The host accepts only response frames that match the schema.
+Run the model loop and enforce tool policy on the host for the planned
+[thin model harness](0060-one-harness-a-thin-loop-on-the-event-log.md). A sandbox reads the
+provider's response stream through the broker. The host validates guest reply frames against their
+schema.
 
 ## Why
 
-- If the sandbox stops mid-turn, the host can resume the turn from its own log.
-- The sandbox isolates the code that reads the provider's stream from the host.
-- The broker keeps the provider's credential out of the sandbox.
+- After a guest crash, the host can resume the interrupted turn from the event log.
+- The code that parses provider responses for the loop runs outside the host, in the sandbox.
+- The guest needs only a stand-in credential.
 
 ## Rejected alternatives
 
-| Option                                                         | Why not                                                                |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Run the whole loop in the sandbox                              | If the sandbox crashes, any turn state it hasn't reported can be lost. |
-| Run the whole loop on the host and sandbox only code execution | The host would read the provider's raw response stream.                |
-| Let built-in tools act for the assistant                       | Those actions would bypass nixie's policy checks.                      |
+| Option                                                         | Why not                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Run the whole loop in the sandbox                              | If the sandbox crashes, it could lose any turn state it hasn't reported. |
+| Run the whole loop on the host and sandbox only code execution | The host would parse provider replies for the loop.                      |
+| Let built-in tools act for the assistant                       | Built-in tools could act outside nixie's policy checks.                  |

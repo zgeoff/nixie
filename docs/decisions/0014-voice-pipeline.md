@@ -1,15 +1,18 @@
 # 0014: GPT-Live speaks and nixie handles requests
 
-- Date: 2026-10-11
-- Updated: 2026-11-26
+- Date: 2026-10-25
+- Updated: 2026-11-25
 - Decided by: the owner
 - Status: decided
 
 ## Decision
 
-GPT-Live handles call audio and answers small talk. Nixie answers factual questions and handles
-requests. Nixie uses the call model for both and falls back to the conversation model when you
-haven't set a call model. GPT-Live speaks nixie's replies.
+GPT-Live handles call audio. Nixie asks GPT-Live to respond to small talk. When GPT-Live passes a
+factual question or request to nixie, nixie handles it. Set a call model to override your
+conversation model. Nixie sends replies only to the original speech session, where GPT-Live reads
+them aloud. Nixie drops pending replies when the call reconnects.
+
+See [Calls](../architecture/channels/calls.md).
 
 ## Why
 
@@ -18,9 +21,9 @@ haven't set a call model. GPT-Live speaks nixie's replies.
 
 ## Rejected alternatives
 
-| Option                                                        | Why not                                                                                                                      |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Require Claude for call requests                              | You could no longer choose which model answers calls.                                                                        |
-| Let Grok Voice answer requests and use tools directly         | Grok Voice would handle requests without nixie's memory or tool policy.                                                      |
-| Use Grok Voice for speech and hand requests to nixie          | In tests with real speech, Grok Voice waited longer than GPT-Live before speaking at the 90th percentile (measured 2026-10). |
-| Use speech-to-text, have nixie answer, and use text-to-speech | In tests with Piper, replies took too long to start or paused mid-reply (measured 2026-10).                                  |
+| Option                                                        | Why not                                                                                                                            |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Require Claude for call requests                              | You could choose only Claude models.                                                                                               |
+| Let Grok Voice answer requests and use tools directly         | Grok Voice would need direct access to nixie's memory and tool policy.                                                             |
+| Use Grok Voice for speech and hand requests to nixie          | In tests with real speech, Grok Voice alone took longer than GPT-Live to start replying at the 90th percentile (measured 2026-10). |
+| Use speech-to-text, have nixie answer, and use text-to-speech | With Piper, every pipeline started speaking too late or paused too often (measured 2026-10).                                       |

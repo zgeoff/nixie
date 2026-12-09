@@ -7,21 +7,23 @@
 
 ## Decision
 
-You use nixie's own web client for conversation, approvals and voice calls. The installed app is the
-same client. Web push carries notices without messages or approval details.
+Use nixie's web client for conversation, approvals and optional voice calls. You can install the
+same client as an app. If you enable web push, notices omit conversation text and approval details.
+
+See the [web client architecture](../architecture/channels/web-client.md).
 
 ## Why
 
 - nixie keeps your conversation history out of chat services.
 - nixie verifies approvals itself and requires a passkey for some choices.
-- You can switch between conversation, approvals and calls without leaving the app.
-- You can receive notices without pairing a chat account.
+- You can chat and approve in one app. If you enable voice, you can make calls there too.
+- You can get push notices without a chat account.
 
 ## Rejected alternatives
 
-| Option                             | Why not                                                  |
-| ---------------------------------- | -------------------------------------------------------- |
-| Chat bot for notices               | You would have to pair a chat account.                   |
-| Hosted chat app as the only client | The chat service would store the conversation history.   |
-| Self-hosted Matrix                 | Matrix lacked a standard for approval buttons (2026-10). |
-| nixie's client without a notifier  | You would miss notices while the client is closed.       |
+| Option                            | Why not                                                  |
+| --------------------------------- | -------------------------------------------------------- |
+| Telegram bot for notices          | You must start a chat with the bot.                      |
+| Telegram as the only client       | Telegram would store your conversation history.          |
+| Self-hosted Matrix                | Matrix lacked a standard for approval buttons (2026-10). |
+| nixie's client without a notifier | You would miss notices while the client is closed.       |

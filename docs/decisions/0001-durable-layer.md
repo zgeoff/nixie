@@ -7,21 +7,23 @@
 
 ## Decision
 
-nixie runs and recovers its own tasks. It uses the event log as the authoritative record of task
-progress, approvals, and action outcomes. nixie keeps a copy of current task state that it can
-rebuild from the log.
+nixie runs and recovers its own tasks. The event log is the authoritative record of task progress,
+approvals, and recorded action outcomes. nixie can rebuild its copy of task progress and control
+state from the log.
+
+See [task claims and recovery](../architecture/core/tasks.md#claims-and-leases).
 
 ## Why
 
-- nixie can recover a task and check its approvals and action outcomes in the same database.
-- If current task state drifts, nixie can recover it from the recorded events.
-- nixie can find tasks ready to run without reading their history.
+- nixie can recover task progress and check approvals and recorded outcomes in the same database.
+- nixie can rebuild its copy of task state from the log if the copy drifts.
+- nixie can find tasks ready to run without replaying their history.
 
 ## Rejected alternatives
 
-| Option                                        | Why not                                                                                              |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Restate                                       | nixie would have to reconcile its event log with the Restate server's journal.                       |
-| DBOS for TypeScript                           | nixie would have to keep workflow state in Postgres alongside its SQLite database (checked 2026-12). |
-| Store task state only in task rows            | nixie could not rebuild task state from the log.                                                     |
-| Rebuild task state from the log on every read | nixie would reread the task's history for every claim.                                               |
+| Option                                | Why not                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Restate                               | nixie would have to reconcile its event log with the Restate server's journal.              |
+| DBOS for TypeScript                   | nixie would need a separate database for workflow state alongside SQLite (checked 2026-12). |
+| Store task progress only in task rows | nixie could not rebuild task progress from the log.                                         |
+| Replay the log to read task progress  | nixie would rebuild progress to check whether it can claim a task.                          |

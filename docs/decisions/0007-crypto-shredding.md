@@ -12,21 +12,23 @@ evidence from a forgotten source, it can keep the memory item's current text rea
 local erasure and erasure from its configured backups separately. Model providers control any copies
 they retain.
 
+See [how nixie forgets content](../architecture/core/forgetting.md).
+
 ## Why
 
 - nixie can make forgotten content unreadable in older backups without discarding the rest of the
   backed-up data.
-- A restore can recover forgotten text while a backup still holds its keys. nixie reports backup
-  erasure complete only after removing those keys from its configured backups.
+- With backups on, nixie backs up the state after local erasure and prunes old copies of the deleted
+  keys before it reports backup erasure complete for those keys.
 - With separate keys, nixie can erase older versions and evidence while keeping current text
   readable.
 
 ## Rejected alternatives
 
-| Option                                                   | Why not                                                                       |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Delete the memory row                                    | Older backups keep the item readable until they expire.                       |
-| Use one key per item                                     | Deleting that key would also erase the current text during an evidence purge. |
-| Report one completion state for local and backup erasure | The single state hides local completion while backup erasure is pending.      |
-| Report all erasure complete when local erasure finishes  | A restore can still recover the item from older backups.                      |
-| Keep immutable or unmanaged versions of key backups      | nixie cannot remove every recoverable copy of a deleted key.                  |
+| Option                                                   | Why not                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Delete the memory row                                    | The item stays readable in backups that retain its data and keys.              |
+| Use one key per item                                     | nixie must reseal current text before deleting a shared key.                   |
+| Report one completion state for local and backup erasure | You can't tell that local erasure is complete while backup erasure is pending. |
+| Report all erasure complete when local erasure finishes  | You can recover the item from a backup that still holds its old data and keys. |
+| Keep immutable or unmanaged versions of key backups      | Copies of deleted keys can remain in backups that the backup job can't prune.  |

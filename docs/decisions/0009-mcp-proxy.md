@@ -1,22 +1,22 @@
-# 0009: nixie proxies every external MCP server
+# 0009: The assistant calls external MCP tools through nixie's proxy
 
 - Date: 2026-10-08
-- Decided by: Unrecorded
+- Decided by: Not recorded
 - Status: decided
 
 ## Decision
 
-The model calls tools from external MCP servers only through nixie's proxy. This includes servers
-you run yourself. nixie applies the same rules to calls through the proxy as to calls to its own
-tools.
+The assistant uses nixie's proxy for every call to an external MCP tool that nixie exposes. That
+includes calls to tools from servers you run. Nixie uses the same tool policy for the assistant's
+proxied and built-in calls.
 
 ## Why
 
-- nixie needs to enforce its [approval rules](0002-approvals.md) before a call reaches the server.
-- nixie needs each tool's declared effects to apply your [rules](0004-rule-engine.md).
+- Nixie waits for [approval](0002-approvals.md) before sending a proposed action to the server.
+- To apply your [rules](0004-rule-engine.md), nixie needs each tool to declare its effects.
 
 ## Rejected alternatives
 
-| Option                                  | Why not                                                            |
-| --------------------------------------- | ------------------------------------------------------------------ |
-| Treat servers you run as built-in tools | When you run a server, nixie still can't see what the server does. |
+| Option                                       | Why not                                                   |
+| -------------------------------------------- | --------------------------------------------------------- |
+| Treat tools from servers you run as built-in | Nixie cannot infer tool effects from who runs the server. |

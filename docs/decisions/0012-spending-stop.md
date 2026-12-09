@@ -1,15 +1,17 @@
-# 0012: Model providers enforce spending limits where they can
+# 0012: The model spending stop runs in the host gateway
 
 - Date: 2026-10-09
-- Updated: 2026-12-08
+- Updated: 2026-12-09
 - Decided by: Not recorded
 - Status: decided
 
 ## Decision
 
-When a provider can enforce a [spending limit](./0059-the-rules-are-the-consent.md), nixie relies on
-that limit. Otherwise, nixie enforces the limit through its model gateway on the host. The gateway
-refuses requests when it cannot account for spending.
+When you enable the spending stop, nixie's gateway on the host enforces model spending limits. Any
+account limit the provider enforces still applies. The gateway stops forwarding model requests when
+it cannot account for spending.
+
+See [model gateway routing and accounting](../architecture/policy/model-gateway.md).
 
 ## Why
 
@@ -18,9 +20,8 @@ refuses requests when it cannot account for spending.
 
 ## Rejected alternatives
 
-| Option                                                                             | Why not                                                                       |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Require a gateway limit for all model spending and use provider limits as a backup | A second limit can drift from the one the provider enforces.                  |
-| Rely only on provider limits                                                       | Spending goes uncapped where a provider cannot enforce a limit.               |
-| Rely on the model SDK's budget cap                                                 | The SDK runs in the same sandbox where the assistant reads untrusted content. |
-| Check spending only between steps                                                  | A single turn can keep making model requests after reaching the limit.        |
+| Option                             | Why not                                                                                         |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Rely only on provider limits       | If a provider cannot enforce a limit, spending has no cap.                                      |
+| Rely on the model SDK's budget cap | The SDK runs in the same sandbox where the assistant reads untrusted content.                   |
+| Check spending only between steps  | Once spending reaches the limit, the assistant can keep making model requests in the same turn. |
