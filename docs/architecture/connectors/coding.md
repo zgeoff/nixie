@@ -1,9 +1,10 @@
 # Coding tasks
 
-The user asks the assistant to start a coding session or join one that already exists. Nixie gives
-the user a task to follow and message, while atc runs the coding agent and keeps its workspace and
-transcript. The task relays messages and reports what happens without calling a model of its own.
-How nixie got the session determines what it does with the session when the task stops.
+Read this before changing how nixie starts, joins, messages, follows or releases an atc coding
+session. The user asks the assistant to start or join a session and gets a nixie task to follow and
+message. Atc runs the coding agent and keeps its workspace and transcript. The task relays messages
+and reports what happens without calling a model of its own. When the task stops, closes or fails,
+nixie tries to stop a session it started and releases a session it joined so it can keep working.
 
 ```mermaid
 flowchart LR
@@ -19,6 +20,9 @@ flowchart LR
 
 A binding records which atc session a task supervises and whether nixie started or joined it. The
 report target is the task that started the coding task, such as the conversation.
+
+Before you edit, trace the affected path between the task and atc. Check the rules below for what
+must stay true when a call is retried, an event arrives late or the task stops.
 
 [Tasks](../core/tasks.md) covers task controls and step commits. [Actions](../core/actions.md)
 covers attempts and reconciliation. [Triggers](../core/triggers.md) covers delivery to task inboxes.
