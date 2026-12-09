@@ -50,39 +50,44 @@ test('it reads back a request frame with each kind of block and message', () => 
   };
 
   const sent = JSON.stringify(frame);
+  const result = loopHostFrameSchema.safeParse(JSON.parse(sent));
 
-  expect(loopHostFrameSchema.parse(JSON.parse(sent))).toStrictEqual(frame);
+  expect(result.data).toStrictEqual(frame);
 });
 
 test('it refuses a frame of an unknown type', () => {
-  expect(() => loopHostFrameSchema.parse({ type: 'pause', request: 4810 })).toThrow();
+  const result = loopHostFrameSchema.safeParse({ type: 'pause', request: 4810 });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['type'] });
 });
 
 test('it refuses an image block whose data is not base64', () => {
-  expect(() =>
-    loopHostFrameSchema.parse({
-      type: 'request',
-      request: 4810,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'high',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
-      input: {
-        cacheKey: '00000000-0000-4000-8000-000000000001',
-        system: 'You keep the garden log.',
-        tools: [],
-        messages: [
-          {
-            role: 'user',
-            content: [{ type: 'image', mediaType: 'image/png', data: 'not base64!' }],
-          },
-        ],
-      },
-    }),
-  ).toThrow();
+  const result = loopHostFrameSchema.safeParse({
+    type: 'request',
+    request: 4810,
+    profile: {
+      harness: 'loop',
+      api: 'anthropic-messages',
+      model: 'claude-test-1',
+      baseURL: 'http://broker.test/anthropic',
+      effort: 'high',
+      cacheLifetime: 'short',
+      credential: { kind: 'api_key' },
+    },
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [],
+      messages: [
+        {
+          role: 'user',
+          content: [{ type: 'image', mediaType: 'image/png', data: 'not base64!' }],
+        },
+      ],
+    },
+  });
+
+  expect(result.error?.issues).toPartiallyContain({
+    path: ['input', 'messages', 0, 'content', 0, 'data'],
+  });
 });

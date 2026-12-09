@@ -22,26 +22,39 @@ test.each<LoopGuestFrame>([
   },
   { request: 4810, type: 'failed', error: 'aborted', detail: 'the host aborted the request' },
 ])('it reads back a guest frame of type $type', (frame) => {
-  expect(loopGuestFrameSchema.parse(frame)).toStrictEqual(frame);
+  const result = loopGuestFrameSchema.safeParse(frame);
+
+  expect(result.data).toStrictEqual(frame);
 });
 
 test('it refuses a failed frame with an unknown error', () => {
-  expect(() =>
-    loopGuestFrameSchema.parse({
-      request: 4810,
-      type: 'failed',
-      error: 'tired',
-      detail: 'the model needs a rest',
-    }),
-  ).toThrow();
+  const result = loopGuestFrameSchema.safeParse({
+    request: 4810,
+    type: 'failed',
+    error: 'tired',
+    detail: 'the host aborted the request',
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['error'] });
 });
 
 test('it refuses a guest frame of an unknown type', () => {
-  expect(() => loopGuestFrameSchema.parse({ request: 4810, type: 'thinking' })).toThrow();
+  const result = loopGuestFrameSchema.safeParse({
+    request: 4810,
+    type: 'thinking',
+    error: 'aborted',
+    detail: 'the host aborted the request',
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['type'] });
 });
 
 test('it refuses a guest frame with no request number', () => {
-  expect(() =>
-    loopGuestFrameSchema.parse({ type: 'failed', error: 'guest', detail: 'the guest died' }),
-  ).toThrow();
+  const result = loopGuestFrameSchema.safeParse({
+    type: 'failed',
+    error: 'aborted',
+    detail: 'the host aborted the request',
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['request'] });
 });
