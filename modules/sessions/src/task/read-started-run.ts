@@ -10,19 +10,18 @@ import type {
   TaskRunOptions,
 } from '@heynixie/tasks/task';
 import {
-  jobSkillToolNames,
   readDefinitionRunContext,
   readTaskSetup,
   selfNoteToolNames,
   startedTaskDefaultTools,
 } from '@heynixie/tasks/task';
 import type { ToolRun, ToolRunModel } from '@heynixie/tools/definition';
-import { findHeldToolName } from '@heynixie/tools/names';
 import invariant from 'tiny-invariant';
-import { match } from 'ts-pattern';
 import { buildGuestCommand } from './build-guest-command';
 import type { SystemTaskSession } from './make-system-task-runner';
 import { pickCallTools } from './pick-call-tools';
+import { pickRunTools } from './pick-run-tools';
+import { pickSkillTools } from './pick-skill-tools';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
 
 export interface RunReader {
@@ -153,50 +152,6 @@ function buildRunParts(runner: RunReader, parts: RunParts): StartedRun {
     command: buildGuestCommand(runner.options.sandboxes, harness.guest),
     model: { model: profile.profile.model, profile: profile.profile.id },
     call: parts.call ?? null,
-  };
-}
-
-type SkillToolOptions = Pick<SandboxRunnerOptions, 'skillMountTools' | 'skillMountToolsOff'>;
-
-// A version with memory read or the self-note grant gets the memory read tools, and the grant adds
-// the 4 self-note write tools. Each tool its list names stays, as it does at memory read.
-function pickRunTools(
-  version: Pick<DefinitionVersion, 'memory' | 'tools' | 'skills'>,
-  options: SkillToolOptions & Pick<SandboxRunnerOptions, 'memoryReadTools'>,
-): readonly string[] {
-  const picked = pickSkillTools(version, options);
-  const listed = picked.listed;
-  const skillTools = picked.skillTools;
-
-  return match(version.memory)
-    .with('none', () => [...new Set([...listed, ...skillTools])])
-    .with('read', () => [...new Set([...listed, ...options.memoryReadTools, ...skillTools])])
-    .with('self_notes', () => [
-      ...new Set([...listed, ...options.memoryReadTools, ...selfNoteToolNames, ...skillTools]),
-    ])
-    .exhaustive();
-}
-
-interface SkillListRun {
-  readonly tools: readonly string[];
-  readonly skills: readonly string[];
-}
-
-interface SkillRunTools {
-  readonly listed: readonly string[];
-  readonly skillTools: readonly string[];
-}
-
-// A run that lists skills gets the skill tools and each mount tool that is on, and loses a mount
-// tool that is off, which its list may hold from a start that had it on.
-function pickSkillTools(run: SkillListRun, options: SkillToolOptions): SkillRunTools {
-  if (run.skills.length === 0) {
-    return { listed: run.tools, skillTools: [] };
-  }
-
-  return {
-    listed: run.tools.filter((tool) => findHeldToolName(tool, options.skillMountToolsOff) === null),
-    skillTools: [...jobSkillToolNames, ...options.skillMountTools],
   };
 }
 
