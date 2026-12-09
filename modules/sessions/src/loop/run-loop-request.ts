@@ -1,4 +1,5 @@
 import type { LoopGuestFrame, LoopHostFrame, ModelCallUsage } from '@heynixie/wire/loop';
+import { resolveBeforeAbort } from './resolve-before-abort';
 import type { LoopGuest } from './types';
 
 type AnswerFrame = Extract<LoopGuestFrame, { type: 'answer' }>;
@@ -30,9 +31,9 @@ export interface RequestWatch {
 
 const abortWaitMs = 5000;
 
-// Sends one request and reads the guest's frames until one ends it. A frame for another request is
-// dropped with a log line. A stop throws once the guest has stopped. No abort frame is awaited, so
-// a guest that takes none is still stopped.
+// A frame for another request is dropped with a log line. Every wait gives way to a stop, a stalled
+// send included, and a stop throws once the guest has stopped. No abort frame is awaited, so a
+// guest that takes none is still stopped.
 export async function runLoopRequest(
   guest: LoopGuest,
   frame: RequestFrame,
@@ -41,20 +42,21 @@ export async function runLoopRequest(
   const cut = AbortSignal.any([watch.interrupt, watch.stop]);
 
   if (cut.aborted) {
-    watch.stop.throwIfAborted();
+    await stopOnStop(guest, watch.stop);
 
     return { kind: 'aborted', usage: null };
   }
 
   const reader = makeFrameReader(guest);
 
-  if (!(await sendRequest(guest, frame))) {
+  const sent = await resolveBeforeAbort(sendRequest(guest, frame), cut);
+
+  if (sent.kind === 'value' && !sent.value) {
     return { kind: 'closed' };
   }
 
-  await watch.afterSend();
-
-  const ended = await readRequestEnd(reader, frame.request, cut, watch);
+  const ended =
+    sent.kind === 'value' ? await readAfterSend(reader, frame.request, cut, watch) : null;
 
   if (ended !== null) {
     return ended;
@@ -77,6 +79,14 @@ export async function runLoopRequest(
   }
 
   return { kind: 'aborted', usage: late.frame.usage ?? null };
+}
+
+async function stopOnStop(guest: LoopGuest, stop: AbortSignal): Promise<void> {
+  if (stop.aborted) {
+    await guest.stop();
+
+    stop.throwIfAborted();
+  }
 }
 
 type FrameResult = IteratorResult<LoopGuestFrame, undefined>;
@@ -115,6 +125,18 @@ async function sendRequest(guest: LoopGuest, frame: RequestFrame): Promise<boole
 }
 
 // Gives null when the signal aborts first.
+async function readAfterSend(
+  reader: FrameReader,
+  request: number,
+  signal: AbortSignal,
+  watch: RequestWatch,
+): Promise<RequestEnd | null> {
+  const after = await resolveBeforeAbort(watch.afterSend(), signal);
+
+  return after.kind === 'value' ? readRequestEnd(reader, request, signal, watch) : null;
+}
+
+// Gives null when the signal aborts first.
 async function readRequestEnd(
   reader: FrameReader,
   request: number,
@@ -126,11 +148,13 @@ async function readRequestEnd(
       return null;
     }
 
-    const next = await Promise.race([reader.read(), waitForAbort(signal)]);
+    const read = await resolveBeforeAbort(reader.read(), signal);
 
-    if (next === null) {
+    if (read.kind === 'aborted') {
       return null;
     }
+
+    const next = read.value;
 
     reader.take();
 
@@ -148,25 +172,11 @@ async function readRequestEnd(
   }
 }
 
-function waitForAbort(signal: AbortSignal): Promise<null> {
-  return new Promise((resolve) => {
-    signal.addEventListener('abort', () => resolve(null), { once: true });
-  });
-}
-
 // A guest that cannot take the abort is stopped by its caller, so a failed send changes nothing.
 async function sendAbort(guest: LoopGuest, request: number): Promise<void> {
   try {
     await guest.send({ type: 'abort', request });
   } catch {
     // the channel closed; the guest is stopped next
-  }
-}
-
-async function stopOnStop(guest: LoopGuest, stop: AbortSignal): Promise<void> {
-  if (stop.aborted) {
-    await guest.stop();
-
-    stop.throwIfAborted();
   }
 }

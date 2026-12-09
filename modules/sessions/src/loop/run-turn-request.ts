@@ -12,6 +12,7 @@ import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
 import { pickRefusedDetail } from './pick-refused-detail';
 import { pickRequestEstimate } from './pick-request-estimate';
+import { resolveBeforeAbort } from './resolve-before-abort';
 import { runLoopAnswer } from './run-loop-answer';
 import type { RequestEnd } from './run-loop-request';
 import { runLoopRequest } from './run-loop-request';
@@ -110,20 +111,47 @@ interface SentRequest {
   readonly inputBytes: number;
 }
 
-// A guest that never starts answers nothing, so the request ends as one whose channel closed.
+// A guest that never starts answers nothing, so the request ends as one whose channel closed. A stop
+// stores nothing more and leaves no wait for the start, and a guest that starts after it is stopped.
 async function startRequestGuest(loop: LoopStep, sent: SentRequest): Promise<LoopGuest> {
-  try {
-    return await loop.loop.startGuest();
-  } catch (error) {
-    await writeRequestEnd(loop, sent.request, {
-      outcome: 'failed',
-      error: 'guest',
-      usage: pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes),
-      isEstimated: true,
-      detail: `no guest started: ${error instanceof Error ? error.message : String(error)}`,
-    });
+  const stop = loop.step.signal;
 
-    throw buildLoopStepError(loop, 'guest', { isWaitingForOwner: false });
+  const started = await resolveBeforeAbort(resolveGuestStart(loop), stop, (late) => {
+    void late.guest?.stop();
+  });
+
+  if (started.kind === 'aborted') {
+    stop.throwIfAborted();
+  }
+
+  invariant(started.kind === 'value', 'a guest start gives way only to a stop');
+
+  if (started.value.guest !== null) {
+    return started.value.guest;
+  }
+
+  const error = started.value.error;
+
+  await writeRequestEnd(loop, sent.request, {
+    outcome: 'failed',
+    error: 'guest',
+    usage: pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes),
+    isEstimated: true,
+    detail: `no guest started: ${error instanceof Error ? error.message : String(error)}`,
+  });
+
+  throw buildLoopStepError(loop, 'guest', { isWaitingForOwner: false });
+}
+
+type GuestStart =
+  | { readonly guest: LoopGuest; readonly error: null }
+  | { readonly guest: null; readonly error: unknown };
+
+async function resolveGuestStart(loop: LoopStep): Promise<GuestStart> {
+  try {
+    return { guest: await loop.loop.startGuest(), error: null };
+  } catch (error) {
+    return { guest: null, error };
   }
 }
 

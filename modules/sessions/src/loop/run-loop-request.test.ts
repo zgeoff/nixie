@@ -97,6 +97,108 @@ test('it stops the guest on a stop even when the abort frame never leaves', asyn
   expect(stopped.count).toBe(1);
 });
 
+test('it stops the guest on a stop that comes while the request frame has not left', async () => {
+  const ctx = setupTest();
+
+  const stop = new AbortController();
+
+  const requestSeen = Promise.withResolvers<void>();
+  const stopped = { count: 0 };
+
+  const guest: LoopGuest = {
+    send: () => {
+      requestSeen.resolve();
+
+      return new Promise(() => {});
+    },
+    frames: ctx.buildSilentFrames(),
+    stop: () => {
+      stopped.count += 1;
+
+      return Promise.resolve();
+    },
+  };
+
+  const request = runLoopRequest(guest, ctx.buildRequest(), {
+    interrupt: new AbortController().signal,
+    stop: stop.signal,
+    afterSend: () => Promise.resolve(),
+    log: () => {},
+  });
+
+  await requestSeen.promise;
+
+  stop.abort();
+
+  await expect(request).rejects.toThrow();
+
+  expect(stopped.count).toBe(1);
+});
+
+test('it stops the guest and sends nothing when the stop came before the send', async () => {
+  const ctx = setupTest();
+  const sent: string[] = [];
+  const stopped = { count: 0 };
+
+  const guest: LoopGuest = {
+    send: (frame) => {
+      sent.push(frame.type);
+
+      return Promise.resolve();
+    },
+    frames: ctx.buildSilentFrames(),
+    stop: () => {
+      stopped.count += 1;
+
+      return Promise.resolve();
+    },
+  };
+
+  const request = runLoopRequest(guest, ctx.buildRequest(), {
+    interrupt: new AbortController().signal,
+    stop: AbortSignal.abort(),
+    afterSend: () => Promise.resolve(),
+    log: () => {},
+  });
+
+  await expect(request).rejects.toThrow();
+
+  expect({ sent, stops: stopped.count }).toStrictEqual({ sent: [], stops: 1 });
+});
+
+test('it stops the guest on a stop that comes while the step waits after the send', async () => {
+  const ctx = setupTest();
+
+  const stop = new AbortController();
+
+  const stopped = { count: 0 };
+
+  const guest: LoopGuest = {
+    send: () => Promise.resolve(),
+    frames: ctx.buildSilentFrames(),
+    stop: () => {
+      stopped.count += 1;
+
+      return Promise.resolve();
+    },
+  };
+
+  const request = runLoopRequest(guest, ctx.buildRequest(), {
+    interrupt: new AbortController().signal,
+    stop: stop.signal,
+    afterSend: () => {
+      stop.abort();
+
+      return new Promise(() => {});
+    },
+    log: () => {},
+  });
+
+  await expect(request).rejects.toThrow();
+
+  expect(stopped.count).toBe(1);
+});
+
 test('it takes the usage of the frame that ends an interrupted request though the abort frame never leaves', async () => {
   const ctx = setupTest();
 
