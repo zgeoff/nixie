@@ -8,7 +8,7 @@ interface QueuedAction {
   readonly actionID: string;
 }
 
-export interface LoopCallFacts {
+interface LoopCallFacts {
   readonly callKey: string;
   readonly tool: string;
 
