@@ -129,7 +129,7 @@ async function tryCommitStep(
       return null;
     }
 
-    const raised = await readRaisedProposals(context, claim.lease.workID, claim.startSequence);
+    const raised = await readRaisedProposals(context, claim.lease.workID, claim);
 
     const committed =
       raised.length === 0
