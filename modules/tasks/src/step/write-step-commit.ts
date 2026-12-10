@@ -22,6 +22,7 @@ import { probeOpenWait } from '../task/wait/probe-open-wait';
 import { writeTaskCloseInTransaction } from '../task/write-task-close-in-transaction';
 import type {
   ResumeState,
+  StepEndingHold,
   StepResult,
   TaskClaim,
   TaskState,
@@ -35,16 +36,25 @@ import { probeWaitWake } from './probe-wait-wake';
 import { readStepCursor } from './read-step-cursor';
 import { readStepMessaging } from './read-step-messaging';
 import { StepAlreadyCommittedError } from './step-already-committed-error';
+import { writeHeldInTransaction } from './write-held-in-transaction';
+
+export interface StepCommitOptions {
+  readonly signal?: AbortSignal;
+  readonly hold?: StepEndingHold;
+}
 
 // A commit that ends the task run waits for the gateway's answer to the end read of each of its
-// sandboxes, and the signal ends that wait.
+// sandboxes, and the signal ends that wait. When the step's hold gives true, the step ends held and
+// nothing of its result commits.
 export function writeStepCommit(
   context: TasksContext,
   claim: TaskClaim,
   stepResult: StepResult,
-  signal?: AbortSignal,
+  options: StepCommitOptions = {},
 ): Promise<void> {
-  return withRunEndSettled(context, () => commitStep(context, claim, stepResult), {
+  const signal = options.signal;
+
+  return withRunEndSettled(context, () => commitStep(context, claim, stepResult, options.hold), {
     lease: claim.lease,
     ...(signal === undefined ? {} : { signal }),
   });
@@ -54,6 +64,7 @@ async function commitStep(
   context: TasksContext,
   claim: TaskClaim,
   stepResult: StepResult,
+  hold: StepEndingHold | undefined,
 ): Promise<void> {
   const taskID = claim.lease.workID;
   const faultContext = { kind: 'task', id: taskID } as const;
@@ -69,6 +80,12 @@ async function commitStep(
 
   await withWriteTransaction(context.log.writer, async (tx) => {
     await requireLease(tx, claim.lease, context.clock.now());
+
+    if ((await hold?.(tx)) === true) {
+      await writeHeldInTransaction(tx, context, claim);
+
+      return;
+    }
 
     const resolved = await stepResult.resolveInCommit?.(tx);
 

@@ -161,7 +161,7 @@ test('it commits nothing of a step that lost its lease while it waited for the e
       ctx.context,
       ctx.claim,
       { next: 'done', records: [], acknowledged: [], run: { activity: 'worked' } },
-      lost.signal,
+      { signal: lost.signal },
     ),
   ]);
 

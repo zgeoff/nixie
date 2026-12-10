@@ -18,6 +18,7 @@ export async function createTestStep(context: TasksContext): Promise<TestStep> {
     inbox: [],
     wake: claim.wake,
     startSequence: claim.startSequence,
+    holdEndingsWhen: () => {},
     sessionBoundary: null,
     signal: new AbortController().signal,
     interrupt: new AbortController().signal,
