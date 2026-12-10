@@ -1,5 +1,5 @@
 import { erasureStartedCodec } from '@heynixie/log/erasure';
-import type { Log, LogTables } from '@heynixie/log/records';
+import type { Log, LogTables, WriteTransaction } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { z } from 'zod';
@@ -24,8 +24,11 @@ export interface PlaceActed {
 export async function writePlaceActed(
   context: Pick<PlaceContext, 'log' | 'definitions'>,
   acted: PlaceActed,
+  requireHeld?: (tx: WriteTransaction) => Promise<void>,
 ): Promise<void> {
   await withWriteTransaction(context.log.writer, async (tx) => {
+    await requireHeld?.(tx);
+
     const row = await tx
       .$extendTables<PolicyTables>()
       .selectFrom('places')

@@ -301,6 +301,10 @@ export async function runToolCall(
       effects: pickCallDeclaration(registered, effects)?.effects ?? [],
       call,
       thread: run.thread,
+      requireHeld: recorder.requireKeyedStepHeld,
+    }).catch((error: unknown) => {
+      plan?.release();
+      throw error;
     });
   }
 
