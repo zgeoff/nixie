@@ -9,7 +9,7 @@ import {
   withWriteTransaction,
   writeRecords,
 } from '@heynixie/log/records';
-import { modelSessionInvalidatedCodec } from '@heynixie/models';
+import { modelSessionInvalidatedCodec, writeTranscriptInvalidations } from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
@@ -240,6 +240,15 @@ async function setupTest() {
         },
       ]),
     writeForgetInvalidation: () => writeSessionInvalidated(tasks.context, { itemID: 'item-kale' }),
+
+    // the effect that a forget's finish runs in its transaction
+    writeTranscriptInvalidations: () =>
+      withWriteTransaction(tasks.context.log.writer, (tx) =>
+        writeTranscriptInvalidations(
+          { log: tasks.context.log, definitions: () => ({ snapshotHash: 'sha256:test' }) },
+          tx,
+        ),
+      ),
     readKinds: async (kinds: readonly RecordKind[]) => {
       const entries = await readRecords(tasks.context.log, {
         afterSequence: 0,
@@ -694,6 +703,99 @@ test('it runs no approved call in a step that a forget cut after its claim, and 
     approvedInCut: 0,
     approved: 1,
     endings: [['task.step_interrupted', true]],
+  });
+});
+
+test('it refuses the first opening of a step that a forget cut before it wrote any, ends the step held, and the next step opens the transcript', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  ctx.insideGuard.run = async () => {
+    ctx.insideGuard.run = () => Promise.resolve();
+
+    await ctx.writeForgetFinished();
+  };
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const cut = await ctx.readKinds([
+    'model.transcript_opened',
+    'task.step_errored',
+    'task.step_interrupted',
+  ]);
+
+  const sentInCut = started.scripted.sent.length;
+
+  await ctx.runNextStep(started.runner);
+
+  const openings = await ctx.readKinds(['model.transcript_opened']);
+
+  expect({
+    cut: cut.map((record) => [record.kind, record.payload['isHeld'] ?? null]),
+    sentInCut,
+    openings: openings.map((record) => record.payload['reason']),
+  }).toStrictEqual({
+    cut: [['task.step_interrupted', true]],
+    sentInCut: 0,
+    openings: ['first'],
+  });
+});
+
+test('it stores the records of a step claimed after a forget finished, with no hold', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  await ctx.writeForgetFinished();
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds([
+    'model.transcript_opened',
+    'model.message',
+    'model.reply',
+    'model.turn_ended',
+    'task.step_interrupted',
+    'task.step_committed',
+  ]);
+
+  expect(records.map((record) => record.kind)).toStrictEqual([
+    'model.transcript_opened',
+    'model.message',
+    'model.reply',
+    'model.turn_ended',
+    'task.step_committed',
+  ]);
+});
+
+test("it keeps a turn's kept reply readable after a forget's finish shreds the transcript, and the next transcript's history holds it", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.writeTranscriptInvalidations();
+  await ctx.writeForgetFinished();
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const [reply] = await ctx.readKinds(['model.reply']);
+  const [message] = await ctx.readKinds(['model.message']);
+
+  expect({
+    reply: reply?.erasable.status === 'readable' ? reply.erasable.fields : null,
+    message: message?.erasable.status,
+    isInHistory: JSON.stringify(started.scripted.sent.at(1)).includes('Bed 3 holds kale.'),
+  }).toStrictEqual({
+    reply: expect.objectContaining({ text: 'Bed 3 holds kale.' }),
+    message: 'shredded',
+    isInHistory: true,
   });
 });
 

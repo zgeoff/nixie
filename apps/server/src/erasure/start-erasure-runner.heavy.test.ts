@@ -337,6 +337,13 @@ function setupTest() {
         },
         writeTranscript: (thread: string) => seedTranscriptRecords(context, thread),
 
+        // every record of the log, read with its erasable fields
+        readAll: async () => {
+          const records = await readRecords(context.log, { afterSequence: 0 });
+
+          return records.map((read) => read.record);
+        },
+
         // each transcript record and invalidation of the thread, with its scope or its status
         readTranscript: async (thread: string) => {
           const records = await readRecords(context.log, {
@@ -1028,6 +1035,32 @@ test("it shreds the transcript of a task that a forgotten memory item's cause do
     ['model.message', 'shredded'],
     ['model.session_invalidated', 'transcript'],
   ]);
+});
+
+test('it writes no transcript invalidation and keeps every other key when it forgets a memory item on a deployment with no loop transcript', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startRunnerInputs();
+
+  await ctx.writeMessage('The plums are ripe by the shed.');
+
+  const item = await createMemoryItem(ctx.memory, { text: 'Keeps bees on the roof' });
+
+  await ctx.memory.forget({
+    target: item,
+    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
+  });
+
+  const records = await ctx.readAll();
+
+  expect({
+    transcriptInvalidations: records.filter(
+      (record) =>
+        record.kind === 'model.session_invalidated' && record.payload['scope'] === 'transcript',
+    ).length,
+    message: records.find((record) => record.kind === 'owner_message')?.erasable.status,
+    finished: records.filter((record) => record.kind === 'erasure.finished').length,
+  }).toStrictEqual({ transcriptInvalidations: 0, message: 'readable', finished: 1 });
 });
 
 test('it shreds the transcript of a task when it resets the conversation', async () => {
