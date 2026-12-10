@@ -266,6 +266,13 @@ async function writeUnstartedFailure(
     requireUncut,
   });
 
+  if (NIXIE_TEST_BUILD) {
+    await waitAtFaultPoint('attempt.result.after', {
+      kind: 'action',
+      id: attempt.action.action_id,
+    });
+  }
+
   return sequence === undefined
     ? null
     : { actionID: attempt.action.action_id, outcomeSequence: sequence, reply: null };
