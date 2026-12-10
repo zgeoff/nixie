@@ -95,5 +95,6 @@ export const testBuildIDs: readonly string[] = [
   'addLoopReplies',
   'readLoopInputs',
   'killLoopGuests',
+  'countLoopGuests',
   'http://broker.test/anthropic',
 ];

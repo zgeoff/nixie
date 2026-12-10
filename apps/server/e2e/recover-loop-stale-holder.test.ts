@@ -83,6 +83,7 @@ test('it drops the answer of a step that lost its lease mid-request, and the ste
   nixie.release(renewal);
 
   const refused = await nixie.waitForArrival('loop.step.threw');
+  const recordsAtRefusal = await ctx.nixie.readRecords();
 
   nixie.release(refused);
 
@@ -100,14 +101,20 @@ test('it drops the answer of a step that lost its lease mid-request, and the ste
   const actions = await ctx.nixie.readActions();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
+  const staleStart = records.find((record) => record.kind === 'model.request_started');
 
   expect({
+    staleMessagesAtRefusal: recordsAtRefusal.filter(
+      (record) =>
+        record.kind === 'model.message' && record.payload['request'] === staleStart?.sequence,
+    ).length,
     facts: collectLoopFacts(records, actions),
     generations: records
       .filter((record) => record.kind === 'task.step_started')
       .map((record) => record.payload['generation']),
     staleTextSent: JSON.stringify(inputs).includes('The stale step says'),
   }).toStrictEqual({
+    staleMessagesAtRefusal: 0,
     facts: {
       calls: [],
       strayResults: 0,
@@ -202,6 +209,7 @@ test('it stores no result of a direct tool that a step was running when it lost 
   nixie.release(renewal);
 
   const refused = await nixie.waitForArrival('loop.step.threw');
+  const recordsAtRefusal = await ctx.nixie.readRecords();
 
   nixie.release(refused);
 
@@ -216,21 +224,34 @@ test('it stores no result of a direct tool that a step was running when it lost 
   await nixie.kill();
 
   const allRecords = await ctx.nixie.readRecords();
-  const actions = await ctx.nixie.readActions();
+  const allActions = await ctx.nixie.readActions();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
+  const actions = allActions.filter((action) => action.taskID === 'conversation');
   const lastInput = JSON.stringify(inputs.at(-1)?.messages ?? []);
+  const staleCall = records.find((record) => record.kind === 'tool_called');
 
   expect({
+    staleResultsAtRefusal: recordsAtRefusal.filter(
+      (record) =>
+        record.kind === 'tool_result' && record.payload['runID'] === staleCall?.payload['runID'],
+    ).length,
     facts: collectLoopFacts(records, actions),
     generations: records
       .filter((record) => record.kind === 'task.step_started')
       .map((record) => record.payload['generation']),
     unknown: lastInput.split('nixie does not know whether it ran').length - 1,
   }).toStrictEqual({
+    staleResultsAtRefusal: 0,
     facts: {
       calls: [
-        { callKey: expect.any(String), tool: 'time.now', results: 1, inputs: 1, hasAction: false },
+        {
+          callKey: expect.any(String),
+          tool: 'time.now',
+          outcomes: ['error'],
+          inputs: 1,
+          actions: [null],
+        },
       ],
       strayResults: 0,
       strayInputs: 0,

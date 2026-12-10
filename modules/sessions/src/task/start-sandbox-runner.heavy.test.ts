@@ -4540,7 +4540,9 @@ test("it keeps an interrupted task turn on the loop harness ready with the mark 
   const cut = ctx.runNextStep(runner);
 
   await waitForCondition(() => scripted.sent.some((frame) => frame.type === 'request'));
-  await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
+
+  const control = await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
+
   await cut;
 
   const progress = await readTestTaskProgress(ctx.context, taskID);
@@ -4551,6 +4553,7 @@ test("it keeps an interrupted task turn on the loop harness ready with the mark 
   const ends = await ctx.readKinds('model.request_ended');
 
   expect({
+    control,
     stateAfterCut: progress.state,
     turns: turns
       .filter((record) => record.thread === taskID)
@@ -4560,6 +4563,12 @@ test("it keeps an interrupted task turn on the loop harness ready with the mark 
       .map((record) => record.payload['outcome']),
     requests: scripted.sent.filter((frame) => frame.type === 'request').length,
   }).toStrictEqual({
+    control: {
+      status: 'controlled',
+      state: 'running',
+      isPauseRequested: false,
+      sequence: expect.any(Number),
+    },
     stateAfterCut: 'ready',
     turns: [
       ['interrupted', true],

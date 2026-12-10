@@ -525,3 +525,16 @@ test('it closes each guest that has not stopped on a kill, and counts them', asy
     'the guest channel is closed',
   );
 });
+
+test('it counts the guests that have not stopped and leaves each one open', async () => {
+  const scripted = buildScriptedLoopGuest([]);
+
+  const first = await scripted.startGuest();
+
+  await first.stop();
+
+  const second = await scripted.startGuest();
+
+  expect(scripted.countGuests()).toBe(1);
+  expect(second.send({ type: 'abort', request: 4811 })).resolves.toBeUndefined();
+});

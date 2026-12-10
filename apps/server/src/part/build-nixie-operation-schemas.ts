@@ -36,11 +36,12 @@ export function buildNixieOperationSchemas() {
     isInterruptedByYou: z.boolean(),
   });
 
-  // an answer held for an abort goes out only when the host aborts its request
+  // an answer held for an abort goes out only when the host aborts its request, and one held for a
+  // release never goes out, since no operation releases it
   const loopAnswerReplySchema = z.object({
     kind: z.literal('answer'),
     answer: modelAnswerSchema,
-    when: z.enum(['at_once', 'on_abort']).exactOptional(),
+    when: z.enum(['at_once', 'on_abort', 'on_release']).exactOptional(),
   });
 
   const loopCloseReplySchema = z.object({
@@ -169,6 +170,9 @@ export function buildNixieOperationSchemas() {
 
     // a kill of each loop guest that has not stopped, which returns how many it killed
     killLoopGuests: z.null(),
+
+    // how many loop guests have not stopped, with no change to any of them
+    countLoopGuests: z.null(),
 
     connectCredential: credentialProviderSchema,
     refreshCredential: credentialProviderSchema,

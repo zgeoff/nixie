@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -8,7 +9,7 @@ async function setupTest() {
   return { nixie };
 }
 
-test('it stores nothing after a stop mid-request, stops the guest, and ends the open request as interrupted after a restart', async () => {
+test('it stores nothing after a stop mid-request, stops the guest before the held step goes on, and ends the open request as interrupted after a restart', async () => {
   const ctx = await setupTest();
 
   const usage = {
@@ -59,13 +60,21 @@ test('it stores nothing after a stop mid-request, stops the guest, and ends the 
   void nixie.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
 
   const sent = await nixie.waitForArrival('loop.request.sent');
+  const guestsAtSend = await nixie.request('countLoopGuests', null);
   const stopped = await nixie.request('controlTask', { taskID: 'conversation', control: 'stop' });
+
+  const guestsAtStop = await waitFor(async () => {
+    const live = await nixie.request('countLoopGuests', null);
+
+    expect(live).toBe(0);
+
+    return live;
+  });
 
   nixie.release(sent);
 
   await ctx.nixie.harness.advance(10_000, { settle: true, settleTimeoutMs: 10_000 });
 
-  const liveGuests = await nixie.request('killLoopGuests', null);
   const recordsAtStop = await ctx.nixie.readRecords();
 
   await nixie.request('controlTask', { taskID: 'conversation', control: 'restart' });
@@ -85,7 +94,7 @@ test('it stores nothing after a stop mid-request, stops the guest, and ends the 
   const threadAtStop = recordsAtStop.filter((record) => record.thread === 'conversation');
 
   expect({
-    liveGuests,
+    guests: [guestsAtSend, guestsAtStop],
     afterStop: threadAtStop
       .filter((record) => record.sequence > Number(stopped))
       .map((record) => record.kind),
@@ -93,7 +102,7 @@ test('it stores nothing after a stop mid-request, stops the guest, and ends the 
     endsAtStop: collectLoopFacts(threadAtStop, actions).requestEnds,
     facts: collectLoopFacts(records, actions),
   }).toStrictEqual({
-    liveGuests: 0,
+    guests: [1, 0],
     afterStop: [],
     factsAtStop: 1,
     endsAtStop: [],
@@ -113,7 +122,7 @@ test('it stores nothing after a stop mid-request, stops the guest, and ends the 
   });
 });
 
-test('it stores nothing after a stop while a tool runs, stops the guest, and settles the call as unknown after a restart', async () => {
+test('it stores nothing after a stop while a tool runs, has no guest alive at the stop since the host stopped it as the answer ended the request, and settles the call as unknown after a restart', async () => {
   const ctx = await setupTest();
 
   const usage = {
@@ -167,7 +176,7 @@ test('it stores nothing after a stop while a tool runs, stops the guest, and set
 
   const running = await nixie.waitForArrival('time.now.running');
   const stopped = await nixie.request('controlTask', { taskID: 'conversation', control: 'stop' });
-  const liveGuests = await nixie.request('killLoopGuests', null);
+  const liveGuests = await nixie.request('countLoopGuests', null);
 
   nixie.release(running);
 
@@ -208,7 +217,13 @@ test('it stores nothing after a stop while a tool runs, stops the guest, and set
     afterStop: [],
     facts: {
       calls: [
-        { callKey: expect.any(String), tool: 'time.now', results: 1, inputs: 1, hasAction: false },
+        {
+          callKey: expect.any(String),
+          tool: 'time.now',
+          outcomes: ['error'],
+          inputs: 1,
+          actions: [null],
+        },
       ],
       strayResults: 0,
       strayInputs: 0,

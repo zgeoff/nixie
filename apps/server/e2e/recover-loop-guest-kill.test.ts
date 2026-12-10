@@ -16,130 +16,130 @@ async function setupTest() {
   return { nixie, inputsSchema: z.array(inputSchema) };
 }
 
-// The host-kill scenario with the guest killed instead. The host stops each guest when its request
-// ends, so only K2 finds one alive; at K1 the script closes the guest as it starts, and from K4 on
-// the rows show that the host finishes the round alone with no guest.
+// The host-kill scenario with the host up and every live guest killed at the point. The host stops
+// each guest as its request ends, before it stores the answer, so from K4 on no guest lives to kill
+// and the guest-kill states of the design's K4 to K8 cannot exist.
 test.each([
   {
-    row: 'K1',
+    row: 'K1, the guest dying as it starts',
     point: 'loop.request.stored',
     arrival: 2,
     cut: 'close_at_start' as const,
     liveGuests: 0,
+    errors: ['guest'],
     requests: 4,
     frames: 4,
     isResent: false,
     ends: ['failed:guest estimated'],
     repeated: 1,
-    unknown: 0,
   },
   {
-    row: 'K2',
+    row: 'K2, the guest killed with its answer held',
     point: 'loop.request.sent',
     arrival: 2,
     cut: 'held' as const,
     liveGuests: 1,
+    errors: ['guest'],
     requests: 4,
     frames: 5,
     isResent: true,
     ends: ['failed:guest estimated'],
     repeated: 1,
-    unknown: 0,
   },
   {
-    row: 'K4',
+    row: 'K4, no guest alive since the host stopped it as the answer ended the request',
     point: 'loop.answer.arrived',
     arrival: 2,
     cut: 'none' as const,
     liveGuests: 0,
+    errors: [],
     requests: 3,
     frames: 4,
     isResent: false,
     ends: [],
     repeated: 0,
-    unknown: 0,
   },
   {
-    row: 'K5',
+    row: 'K5, no guest alive since the host stopped it as the answer ended the request',
     point: 'loop.message.stored',
     arrival: 1,
     cut: 'none' as const,
     liveGuests: 0,
+    errors: [],
     requests: 3,
     frames: 4,
     isResent: false,
     ends: [],
     repeated: 0,
-    unknown: 0,
   },
   {
-    row: 'K6',
+    row: 'K6, no guest alive while the first clock read runs',
     point: 'time.now.running',
     arrival: 1,
     cut: 'none' as const,
     liveGuests: 0,
+    errors: [],
     requests: 3,
     frames: 4,
     isResent: false,
     ends: [],
     repeated: 0,
-    unknown: 0,
   },
   {
-    row: 'K7',
+    row: "K7, no guest alive before the first clock read's result is stored",
     point: 'loop.result.before',
     arrival: 1,
     cut: 'none' as const,
     liveGuests: 0,
+    errors: [],
     requests: 3,
     frames: 4,
     isResent: false,
     ends: [],
     repeated: 0,
-    unknown: 0,
   },
   {
-    row: 'K8',
+    row: "K8, no guest alive while the second clock read runs beside the first one's result",
     point: 'time.now.running',
     arrival: 2,
     cut: 'none' as const,
     liveGuests: 0,
+    errors: [],
     requests: 3,
     frames: 4,
     isResent: false,
     ends: [],
     repeated: 0,
-    unknown: 0,
   },
   {
-    row: 'K9',
+    row: 'K9, no guest alive once every result is stored',
     point: 'loop.round.settled',
     arrival: 1,
     cut: 'none' as const,
     liveGuests: 0,
+    errors: [],
     requests: 3,
     frames: 4,
     isResent: false,
     ends: [],
     repeated: 0,
-    unknown: 0,
   },
   {
-    row: 'K9b',
+    row: 'K9b, no guest alive after the step commit',
     point: 'step.commit.after',
     workID: 'conversation',
     arrival: 1,
     cut: 'none' as const,
     liveGuests: 0,
+    errors: [],
     requests: 3,
     frames: 4,
     isResent: false,
     ends: [],
     repeated: 0,
-    unknown: 0,
   },
 ])(
-  'it ends the turn on the final text, runs each call once, stores each call once and keeps each reply after a guest kill at $row',
+  'it ends the turn on the final text, runs each call once, stores each call once and keeps each reply when the test kills every live guest at $row',
   async (row) => {
     const ctx = await setupTest();
 
@@ -214,7 +214,7 @@ test.each([
 
     const cutAnswer = {
       kind: 'answer' as const,
-      when: 'on_abort' as const,
+      when: 'on_release' as const,
       answer: {
         type: 'answer' as const,
         stop: 'calls' as const,
@@ -333,9 +333,10 @@ test.each([
     await nixie.kill();
 
     const allRecords = await ctx.nixie.readRecords();
-    const actions = await ctx.nixie.readActions();
+    const allActions = await ctx.nixie.readActions();
 
     const records = allRecords.filter((record) => record.thread === 'conversation');
+    const actions = allActions.filter((action) => action.taskID === 'conversation');
     const lastSent = sentBefore.at(-1);
     const firstAfter = sentAfter.at(0);
     const sentPrefix = serializeInput(lastSent?.messages ?? []).slice(0, -1);
@@ -344,14 +345,15 @@ test.each([
 
     expect({
       liveGuests,
+      errors: records
+        .filter((record) => record.kind === 'task.step_errored')
+        .map((record) => record.payload['reason']),
       facts: collectLoopFacts(records, actions),
       frames: laterInputs.length,
       isResent: firstAfterBytes === serializeInput(lastSent?.messages ?? []),
       cutInInput: JSON.stringify(laterInputs).includes('toolu_cut'),
       sends: ctx.nixie.provider.calls.map((call) => call.body),
-      actions: actions
-        .filter((action) => action.taskID === 'conversation')
-        .map((action) => action.tool),
+      actions: actions.map((action) => action.tool),
       unknown: lastInput.split('nixie does not know whether it ran').length - 1,
       sendCallsInInput: lastInput.split('toolu_4').length - 1,
       resumed: {
@@ -368,35 +370,36 @@ test.each([
       ],
     }).toStrictEqual({
       liveGuests: row.liveGuests,
+      errors: [...row.errors],
       facts: {
         calls: [
           {
             callKey: expect.any(String),
             tool: 'time.now',
-            results: 1,
+            outcomes: ['result'],
             inputs: 1,
-            hasAction: false,
+            actions: [null],
           },
           {
             callKey: expect.any(String),
             tool: 'time.now',
-            results: 1,
+            outcomes: ['result'],
             inputs: 1,
-            hasAction: false,
+            actions: [null],
           },
           {
             callKey: expect.any(String),
             tool: 'test.send',
-            results: 1,
+            outcomes: ['result'],
             inputs: 1,
-            hasAction: true,
+            actions: [0],
           },
           {
             callKey: expect.any(String),
             tool: 'test.send',
-            results: 1,
+            outcomes: ['result'],
             inputs: 1,
-            hasAction: true,
+            actions: [1],
           },
         ],
         strayResults: 0,
@@ -418,7 +421,7 @@ test.each([
         { to: 'team', body: 'The harvest summary.' },
       ],
       actions: ['test.send', 'test.send'],
-      unknown: row.unknown,
+      unknown: 0,
       sendCallsInInput: 1,
       resumed: {
         sentBefore: true,

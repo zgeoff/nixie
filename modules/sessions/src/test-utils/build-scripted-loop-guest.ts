@@ -32,6 +32,9 @@ export interface ScriptedLoopGuest {
   // closes the channel of every guest that has not stopped, as a kill of the guest does, and gives
   // how many it closed
   readonly killGuests: () => number;
+
+  // how many guests have not stopped, with no change to any of them
+  readonly countGuests: () => number;
 }
 
 interface Channel {
@@ -100,6 +103,7 @@ export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): Scrip
 
       return live.length;
     },
+    countGuests: () => script.channels.filter((channel) => !channel.isClosed()).length,
   };
 }
 

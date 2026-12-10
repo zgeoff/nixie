@@ -91,21 +91,32 @@ test('it queues one action for an equal queued call 2 steps after a host kill be
   await second.kill();
 
   const allRecords = await ctx.nixie.readRecords();
-  const actions = await ctx.nixie.readActions();
+  const allActions = await ctx.nixie.readActions();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
+  const actions = allActions.filter((action) => action.taskID === 'conversation');
 
   expect({
     facts: collectLoopFacts(records, actions),
-    actions: actions
-      .filter((action) => action.taskID === 'conversation')
-      .map((action) => action.tool),
+    actions: actions.map((action) => action.tool),
     sends: ctx.nixie.provider.calls.map((call) => call.body),
   }).toStrictEqual({
     facts: {
       calls: [
-        { callKey: expect.any(String), tool: 'test.send', results: 1, inputs: 1, hasAction: true },
-        { callKey: expect.any(String), tool: 'test.send', results: 1, inputs: 1, hasAction: true },
+        {
+          callKey: expect.any(String),
+          tool: 'test.send',
+          outcomes: ['result'],
+          inputs: 1,
+          actions: [0],
+        },
+        {
+          callKey: expect.any(String),
+          tool: 'test.send',
+          outcomes: ['result'],
+          inputs: 1,
+          actions: [0],
+        },
       ],
       strayResults: 0,
       strayInputs: 0,

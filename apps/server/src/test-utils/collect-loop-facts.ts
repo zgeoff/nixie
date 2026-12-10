@@ -12,20 +12,22 @@ export interface LoopCallFacts {
   readonly callKey: string;
   readonly tool: string;
 
-  // the tool_result records joined to the call through its call ID, and its tool input records,
-  // each joined through the call key and the sequence of one of those results
-  readonly results: number;
+  // the outcome of each tool_result joined to the call through its call ID, in order
+  readonly outcomes: readonly string[];
+
+  // the tool input records whose call key is the call's and whose result is one of those results
   readonly inputs: number;
 
-  // set when a result names an action that the action queue holds
-  readonly hasAction: boolean;
+  // the place, among the actions passed in, of each action that one of those results names, or
+  // null for a result that names none or one that is not there
+  readonly actions: readonly (number | null)[];
 }
 
 export interface LoopFacts {
   readonly calls: readonly LoopCallFacts[];
 
   // results whose call ID no tool_called holds, tool inputs that join no call's result, and results
-  // that name an action the action queue lacks
+  // that name an action the actions passed in lack
   readonly strayResults: number;
   readonly strayInputs: number;
   readonly missingActions: number;
@@ -44,7 +46,8 @@ export interface LoopFacts {
 }
 
 // What the loop step left on one thread, for a crash test to compare with what the design says.
-// Pass only the thread's records, and every action the action queue holds.
+// Pass only the thread's records, and only the actions the action queue holds for that thread, in
+// the order the queue took them.
 export function collectLoopFacts(
   records: readonly ThreadRecord[],
   actions: readonly QueuedAction[],
@@ -54,8 +57,7 @@ export function collectLoopFacts(
   const callIDs = new Set(called.map((record) => record.payload['callID']));
 
   const results = records.filter((record) => record.kind === 'tool_result');
-
-  const queued = new Set(actions.map((action) => action.actionID));
+  const queued = actions.map((action) => action.actionID);
 
   const inputs = records.filter(
     (record) => record.kind === 'model.input_added' && record.payload['source'] === 'tool',
@@ -98,13 +100,13 @@ export function collectLoopFacts(
     calls: joined.map((call) => ({
       callKey: call.callKey,
       tool: String(call.record.payload['tool']),
-      results: call.own.length,
+      outcomes: call.own.map((result) => String(result.payload['outcome'])),
       inputs: call.ownInputs.length,
-      hasAction: call.own.some((result) => queued.has(String(result.payload['actionID']))),
+      actions: call.own.map((result) => pickActionPlace(queued, result.payload['actionID'])),
     })),
     strayResults: results.filter((result) => !callIDs.has(result.payload['callID'])).length,
     strayInputs: inputs.filter((input) => !joinedInputs.has(input)).length,
-    missingActions: namedActions.filter((actionID) => !queued.has(actionID)).length,
+    missingActions: namedActions.filter((actionID) => !queued.includes(actionID)).length,
     requests: hashes.length,
     repeatedRequests: hashes.filter((hash, place) => hashes.indexOf(hash) < place).length,
     messages: records.filter((record) => record.kind === 'model.message').length,
@@ -123,4 +125,10 @@ export function collectLoopFacts(
     keptReplies: kept.length,
     voidedKeptReplies: kept.filter((record) => voided.has(record.sequence)).length,
   };
+}
+
+function pickActionPlace(queued: readonly string[], actionID: unknown): number | null {
+  const place = typeof actionID === 'string' ? queued.indexOf(actionID) : -1;
+
+  return place === -1 ? null : place;
 }

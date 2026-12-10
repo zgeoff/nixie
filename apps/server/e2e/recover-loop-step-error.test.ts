@@ -38,14 +38,12 @@ test('it sends the request a step error failed again only after its retry delay,
 
   void first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
 
-  await ctx.nixie.waitForRecord(
+  const errored = await ctx.nixie.waitForRecord(
     (record) => record.kind === 'task.step_errored' && record.thread === 'conversation',
   );
 
-  const tasksBefore = await ctx.nixie.readTasks();
-
   const erroredAtMs = ctx.nixie.harness.now();
-  const dueAtMs = Number(tasksBefore.find((task) => task.id === 'conversation')?.claimableAt);
+  const dueAtMs = Number(errored.payload['claimableAt']);
 
   await first.kill();
 
@@ -125,7 +123,7 @@ test('it holds the conversation for you with its third request open after 3 host
     },
   };
 
-  const heldAnswer = { ...textAnswer, when: 'on_abort' as const };
+  const heldAnswer = { ...textAnswer, when: 'on_release' as const };
   const first = ctx.nixie.harness.start([{ point: 'loop.request.sent', times: 1 }]);
 
   await first.ready;

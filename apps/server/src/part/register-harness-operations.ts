@@ -119,6 +119,12 @@ export function registerHarnessOperations(
     return Promise.resolve(parts.loopGuest.killGuests());
   });
 
+  link.registerOperation('countLoopGuests', schemas.countLoopGuests, () => {
+    invariant(parts.loopGuest !== null, 'this nixie runs the conversation on no loop guest');
+
+    return Promise.resolve(parts.loopGuest.countGuests());
+  });
+
   link.registerOperation('controlTask', schemas.controlTask, async (request) => {
     const outcome = await writeTaskControl(context, request);
 

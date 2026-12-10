@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { collectLoopFacts } from './collect-loop-facts';
 
-test('it joins each result to its call by call ID and each tool input by call key and result sequence', () => {
+test('it joins each result to its call by call ID, each tool input by call key and result sequence, and each action by its place in the queue', () => {
   const records = [
     { kind: 'model.request_started', sequence: 10, payload: { inputHash: 'sha256:a' } },
     { kind: 'model.message', sequence: 11, payload: { request: 10 } },
@@ -10,7 +10,7 @@ test('it joins each result to its call by call ID and each tool input by call ke
       sequence: 12,
       payload: { callID: 'call-a', callKey: '11:0', tool: 'time.now' },
     },
-    { kind: 'tool_result', sequence: 13, payload: { callID: 'call-a' } },
+    { kind: 'tool_result', sequence: 13, payload: { callID: 'call-a', outcome: 'result' } },
     {
       kind: 'model.input_added',
       sequence: 14,
@@ -21,7 +21,11 @@ test('it joins each result to its call by call ID and each tool input by call ke
       sequence: 15,
       payload: { callID: 'call-b', callKey: '11:1', tool: 'test.send' },
     },
-    { kind: 'tool_result', sequence: 16, payload: { callID: 'call-b', actionID: 'action-1' } },
+    {
+      kind: 'tool_result',
+      sequence: 16,
+      payload: { callID: 'call-b', outcome: 'queued', actionID: 'action-2' },
+    },
     {
       kind: 'model.input_added',
       sequence: 17,
@@ -32,19 +36,37 @@ test('it joins each result to its call by call ID and each tool input by call ke
       sequence: 18,
       payload: { source: 'tool', callKey: '11:1', result: 16 },
     },
-    { kind: 'tool_result', sequence: 19, payload: { callID: 'call-z' } },
+    {
+      kind: 'tool_called',
+      sequence: 19,
+      payload: { callID: 'call-c', callKey: '11:2', tool: 'test.send' },
+    },
+    {
+      kind: 'tool_result',
+      sequence: 20,
+      payload: { callID: 'call-c', outcome: 'queued', actionID: 'action-1' },
+    },
     {
       kind: 'model.input_added',
-      sequence: 20,
-      payload: { source: 'tool', callKey: '99:0', result: 19 },
+      sequence: 21,
+      payload: { source: 'tool', callKey: '11:2', result: 20 },
     },
-    { kind: 'model.input_added', sequence: 21, payload: { source: 'inbox' } },
+    { kind: 'tool_result', sequence: 22, payload: { callID: 'call-z', outcome: 'error' } },
+    {
+      kind: 'model.input_added',
+      sequence: 23,
+      payload: { source: 'tool', callKey: '99:0', result: 22 },
+    },
+    { kind: 'model.input_added', sequence: 24, payload: { source: 'inbox' } },
   ];
 
-  expect(collectLoopFacts(records, [{ actionID: 'action-1' }])).toStrictEqual({
+  expect(
+    collectLoopFacts(records, [{ actionID: 'action-1' }, { actionID: 'action-2' }]),
+  ).toStrictEqual({
     calls: [
-      { callKey: '11:0', tool: 'time.now', results: 1, inputs: 1, hasAction: false },
-      { callKey: '11:1', tool: 'test.send', results: 1, inputs: 2, hasAction: true },
+      { callKey: '11:0', tool: 'time.now', outcomes: ['result'], inputs: 1, actions: [null] },
+      { callKey: '11:1', tool: 'test.send', outcomes: ['queued'], inputs: 2, actions: [1] },
+      { callKey: '11:2', tool: 'test.send', outcomes: ['queued'], inputs: 1, actions: [0] },
     ],
     strayResults: 1,
     strayInputs: 1,
@@ -66,7 +88,7 @@ test('it counts a tool input that names another result as stray, and a result th
       sequence: 12,
       payload: { callID: 'call-a', callKey: '11:0', tool: 'time.now' },
     },
-    { kind: 'tool_result', sequence: 13, payload: { callID: 'call-a' } },
+    { kind: 'tool_result', sequence: 13, payload: { callID: 'call-a', outcome: 'result' } },
     {
       kind: 'model.input_added',
       sequence: 14,
@@ -77,7 +99,11 @@ test('it counts a tool input that names another result as stray, and a result th
       sequence: 15,
       payload: { callID: 'call-b', callKey: '11:1', tool: 'test.send' },
     },
-    { kind: 'tool_result', sequence: 16, payload: { callID: 'call-b', actionID: 'action-9' } },
+    {
+      kind: 'tool_result',
+      sequence: 16,
+      payload: { callID: 'call-b', outcome: 'queued', actionID: 'action-9' },
+    },
     {
       kind: 'model.input_added',
       sequence: 17,
@@ -87,8 +113,8 @@ test('it counts a tool input that names another result as stray, and a result th
 
   expect(collectLoopFacts(records, [{ actionID: 'action-1' }])).toStrictEqual({
     calls: [
-      { callKey: '11:0', tool: 'time.now', results: 1, inputs: 0, hasAction: false },
-      { callKey: '11:1', tool: 'test.send', results: 1, inputs: 1, hasAction: false },
+      { callKey: '11:0', tool: 'time.now', outcomes: ['result'], inputs: 0, actions: [null] },
+      { callKey: '11:1', tool: 'test.send', outcomes: ['queued'], inputs: 1, actions: [null] },
     ],
     strayResults: 0,
     strayInputs: 1,
