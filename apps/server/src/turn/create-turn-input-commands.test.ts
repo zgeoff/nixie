@@ -656,7 +656,7 @@ test('it gives the edited proposal the lifting risk class when its rule lets an 
   await ctx.editProposedRule(old.row.id, old.row.actionHash, {
     outcome: 'allow',
     tools: ['shop.buy'],
-    effects: ['install_package'],
+    effects: ['account_origin'],
   });
 
   const open = await ctx.readProposedRules();

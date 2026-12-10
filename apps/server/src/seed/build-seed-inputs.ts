@@ -1,9 +1,6 @@
-import { createHash } from 'node:crypto';
 import type { DefinitionsSource, SnapshotPolicy, TaskSeedContext } from '@heynixie/definitions';
 import { createPathSource, makeCheckTaskStart } from '@heynixie/definitions';
 import { buildCheckerRules } from '@heynixie/memory';
-import { resolveRoleProfile } from '@heynixie/models';
-import { consentCheckerPrompt } from '@heynixie/policy/action';
 import { getFixedRules } from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { TaskStartBounds } from '@heynixie/tasks/task';
@@ -27,19 +24,16 @@ export interface SeedTools {
 }
 
 export function buildSeedInputs(
-  config: Pick<DeploymentConfig, 'definitions' | 'models' | 'owner'> & {
+  config: Pick<DeploymentConfig, 'definitions' | 'owner'> & {
     readonly mcp?: Pick<NonNullable<DeploymentConfig['mcp']>, 'servers'> | undefined;
   },
   tools: SeedTools,
 ): SeedInputs {
-  const policy = buildSnapshotPolicy(
-    getFixedRules(),
-    [...tools.definitions, tools.actions.logConnector.tool, ...tools.actions.queuedTools],
-    {
-      prompt: `sha256:${createHash('sha256').update(consentCheckerPrompt).digest('hex')}`,
-      profile: resolveRoleProfile(config.models, 'checker').id,
-    },
-  );
+  const policy = buildSnapshotPolicy(getFixedRules(), [
+    ...tools.definitions,
+    tools.actions.logConnector.tool,
+    ...tools.actions.queuedTools,
+  ]);
 
   const conversationTools = tools.definitions.map((tool) => tool.name);
 

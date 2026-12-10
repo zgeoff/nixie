@@ -141,10 +141,7 @@ ask-digest-forwards:
         readTaskDestinations: () => Promise.resolve([]),
       };
 
-      const decide = makeDecisionPoint({
-        ...replayOptions,
-        readConsent: () => Promise.resolve(null),
-      });
+      const decide = makeDecisionPoint(replayOptions);
 
       const readCalls = async (): Promise<PolicyCall[]> => {
         const inForce = await readDefinitionsInForce(db);

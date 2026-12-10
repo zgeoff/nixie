@@ -190,15 +190,12 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
   {
     name: 'decisions',
     needs: ['inputs', 'context'],
-    uses: ['checker'],
     start: (parts) =>
       Promise.resolve(
         makeServerDecisions({
           readOwnerAddress: (addressRef) =>
             readOwnerAddress(parts.get('context').apiContext.log, addressRef),
           log: parts.get('context').apiContext.log,
-          linkMaxAgeMs: parts.get('inputs').options.config.policy.consent.linkMaxAgeMs,
-          readCheck: () => parts.find('checker')?.check ?? null,
         }),
       ),
   },

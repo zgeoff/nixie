@@ -51,6 +51,9 @@ export interface BootFileExtras {
   // skills that the first seed reads, which put the definitions at format 4 as well
   readonly skills?: readonly BootSkill[];
 
+  // the text of a rules file beside the starter rules, for a test whose calls the starter rules ask about
+  readonly extraRulesText?: string;
+
   readonly isBackupOn?: boolean;
 
   // the test build turns every feature on; a suite of a nixie with neither the computer nor the code
@@ -90,6 +93,7 @@ export async function writeBootFiles(
     taskDefinitions: extras.taskDefinitions ?? [],
     voiceYaml: extras.voiceYaml ?? null,
     skills: extras.skills ?? [],
+    extraRulesText: extras.extraRulesText ?? null,
   });
 
   await writeSecrets(join(directory, 'secrets.yaml'), deploymentKey, extras);
@@ -123,6 +127,7 @@ interface DefinitionsFiles {
   readonly taskDefinitions: readonly BootTaskDefinition[];
   readonly voiceYaml: string | null;
   readonly skills: readonly BootSkill[];
+  readonly extraRulesText: string | null;
 }
 
 async function writeDefinitions(definitionsDir: string, files: DefinitionsFiles): Promise<void> {
@@ -138,6 +143,10 @@ async function writeDefinitions(definitionsDir: string, files: DefinitionsFiles)
   if (files.hasStarterRules) {
     await mkdir(join(definitionsDir, 'rules'));
     await writeFile(join(definitionsDir, 'rules', 'starter.yaml'), readStarterRulesText());
+
+    if (files.extraRulesText !== null) {
+      await writeFile(join(definitionsDir, 'rules', 'extra.yaml'), files.extraRulesText);
+    }
   }
 
   if (files.voiceYaml !== null) {

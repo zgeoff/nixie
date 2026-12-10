@@ -16,6 +16,8 @@ const messages: Readonly<Record<string, string>> = {
   PACKAGE_KNOWN: 'This version of the package is already approved.',
   INTEGRITY_CHANGED:
     'The registry now lists another hash for this version than the one that was approved, so nothing was installed.',
+  PACKAGE_DETAILS_GONE:
+    'The package details that were recorded when this call was prepared are gone, so nothing was installed. Make the call again.',
   BAD_PACKAGE: 'The package was refused, so nothing of it was installed.',
   REGISTRY_UNAVAILABLE: 'The package registry did not answer, so nothing was installed.',
   PACKAGES_UNAVAILABLE: 'This nixie has no fetch sandbox, so it can install no package.',

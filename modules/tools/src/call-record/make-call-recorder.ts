@@ -61,8 +61,10 @@ interface CallPolicy {
   // the declaration the decision point read: the variant's when the call picked one
   readonly declaration: EffectDeclaration | null;
 
-  // Sealed under the call record's key, for a card to show. Only a call that asks keeps them.
+  // Sealed under the call record's key, for a card to show. Only a call that asks keeps them,
+  // unless the tool keeps them for an allowed call too.
   readonly attachments?: readonly Uint8Array<ArrayBuffer>[];
+  readonly isKeptWhenAllowed?: boolean;
 
   // what the call charges, taken in the transaction that writes the call record, unless the call is
   // over its task run's cap
@@ -242,7 +244,8 @@ export function makeCallRecorder(
                   }),
             },
             ...(decided === null ? {} : { decision: decided.stored }),
-            ...(decided?.attachments === undefined || decided.policy.decision.outcome !== 'ask'
+            ...(decided?.attachments === undefined ||
+            !isAttached(decided.policy.decision.outcome, decided.isKeptWhenAllowed)
               ? {}
               : { attachments: decided.attachments }),
           },
@@ -492,4 +495,8 @@ async function readGuardedValues(options: Pick<ToolCallOptions, 'guarded'>) {
 
 function isAllowedOrAsked(decided: CallPolicy | null): decided is CallPolicy {
   return decided?.policy.decision.outcome === 'allow' || decided?.policy.decision.outcome === 'ask';
+}
+
+function isAttached(outcome: string, isKeptWhenAllowed: boolean | undefined): boolean {
+  return outcome === 'ask' || (outcome === 'allow' && isKeptWhenAllowed === true);
 }

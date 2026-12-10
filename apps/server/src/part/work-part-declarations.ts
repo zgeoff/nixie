@@ -51,6 +51,7 @@ import { registerHarnessOperations } from './register-harness-operations';
 import type { ServerPartValues } from './server-part-values';
 import { startProposalSweeps } from './start-proposal-sweeps';
 import { startRunners } from './start-runners';
+import { warnUpgradedRules } from './warn-upgraded-rules';
 import { warnWithoutOwnerRules } from './warn-without-owner-rules';
 
 export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>[] = [
@@ -80,6 +81,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       );
 
       await warnWithoutOwnerRules(parts);
+      await warnUpgradedRules(parts);
     }),
   },
   {

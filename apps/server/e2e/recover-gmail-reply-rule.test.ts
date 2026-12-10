@@ -17,7 +17,6 @@ async function setupTest() {
   const nixie = await startE2ENixie({
     googleURL: google.url,
     googleAPI: google.api,
-    isCheckerScripted: true,
   });
 
   const readRuleSets = async () => {
@@ -43,11 +42,8 @@ test('it keeps one reply rule and settles the send as done when nixie dies after
   await first.request('arm', { point: 'attempt.result.before' });
   await ctx.nixie.markKnownPlace('sam@example.org');
 
-  // the consent checker finds the send in the user's own words, so it needs no approval
-  ctx.nixie.checkerModel.addReplies({
-    toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
-  });
-
+  // the known place covers the address and the starter rule allow-sends-within-limits allows the
+  // send, so it needs no approval
   ctx.nixie.model.addReplies({
     when: ctx.isConversationTurn,
     toolUse: {

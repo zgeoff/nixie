@@ -1,39 +1,17 @@
 import { makeSnapshotPolicyReader, readDefinitionDestinations } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log/records';
-import {
-  collectTypedWordSegments,
-  getTypedQuote,
-  readOwnerMessagesBySequence,
-} from '@heynixie/memory';
-import type { ConsentAnswer, RunConsentCheck } from '@heynixie/policy/action';
-import { checkConsent } from '@heynixie/policy/action';
 import type { PolicyPlace } from '@heynixie/policy/place';
 import { parsePlace } from '@heynixie/policy/place';
-import type {
-  DecisionPoint,
-  DecisionPointOptions,
-  EffectDeclaration,
-} from '@heynixie/policy/rules';
+import type { DecisionPoint, EffectDeclaration } from '@heynixie/policy/rules';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { readPolicyPlaces } from './read-snapshot-places';
 
-// A decision point that rereads a stored call passes the consent answer the call recorded, because
-// the consent checker is a model.
-interface DecisionOverrides {
-  readonly readConsent: DecisionPointOptions['readConsent'];
-}
-
 export type DecisionPointFactory = (
   findDeclaration: (tool: string) => EffectDeclaration | null,
-  overrides?: DecisionOverrides,
 ) => DecisionPoint;
 
 export interface ServerDecisionsOptions {
   readonly log: Log;
-  readonly linkMaxAgeMs: number;
-
-  // the consent checker, which starts after the decision points do
-  readonly readCheck: () => RunConsentCheck | null;
 
   // The address of an account that is you, by the reference of one address a Google connection
   // kept, which a renewal never changes. Null once the account is gone, and a forget of the
@@ -41,12 +19,10 @@ export interface ServerDecisionsOptions {
   readonly readOwnerAddress: (reference: string) => Promise<string | null>;
 }
 
-const unavailable: ConsentAnswer = { verdict: 'unsure', failure: 'error' };
-
 export function makeServerDecisions(options: ServerDecisionsOptions): DecisionPointFactory {
   const readPolicy = makeSnapshotPolicyReader(options.log.writer.db);
 
-  return (findDeclaration, overrides) =>
+  return (findDeclaration) =>
     makeDecisionPoint({
       findDeclaration,
       readInputs: async (snapshot) => {
@@ -69,21 +45,6 @@ export function makeServerDecisions(options: ServerDecisionsOptions): DecisionPo
       },
       readTaskDestinations: (definitionHash) =>
         readDefinitionDestinations(options.log.writer.db, definitionHash),
-      readConsent:
-        overrides?.readConsent ??
-        ((call, facts) =>
-          checkConsent(
-            {
-              readOwnerMessages: (sequences) => readOwnerMessagesBySequence(options.log, sequences),
-              isTypedText: (message, text) =>
-                getTypedQuote({ ...message, timeZone: null }, text).status === 'typed',
-              collectTypedSegments: (message) => collectTypedWordSegments(message),
-              runCheck: (request) => options.readCheck()?.(request) ?? Promise.resolve(unavailable),
-              getLinkMaxAgeMs: () => options.linkMaxAgeMs,
-            },
-            call,
-            facts,
-          )),
     });
 }
 

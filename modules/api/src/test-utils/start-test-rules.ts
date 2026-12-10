@@ -158,7 +158,7 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
     readTaskDestinations: () => Promise.resolve([]),
   };
 
-  const decide = makeDecisionPoint({ ...pointOptions, readConsent: () => Promise.resolve(null) });
+  const decide = makeDecisionPoint(pointOptions);
 
   const readCall = async (call: DecidedCall): Promise<PolicyCall> => {
     const inForce = await readDefinitionsInForce(writer.db);

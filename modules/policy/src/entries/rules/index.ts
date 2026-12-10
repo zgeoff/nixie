@@ -28,6 +28,7 @@ export type {
 export { parseEffectOverrides } from '../../effect/parse-effect-overrides';
 export { findConnectionDenial } from '../../rule/find-connection-denial';
 export { parseRule } from '../../rule/parse-rule';
+export { isAddressPattern } from '../../rule/is-address-pattern';
 
 export type {
   ParsedRuleFiles,

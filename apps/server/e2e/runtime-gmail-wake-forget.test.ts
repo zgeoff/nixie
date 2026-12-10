@@ -20,7 +20,12 @@ async function setupTest() {
   const nixie = await startE2ENixie({
     googleURL: google.url,
     googleAPI: google.api,
-    isCheckerScripted: true,
+    extraRulesText: [
+      'allow-gmail-wake-set:',
+      '  outcome: allow',
+      '  tools: [gmail.wake_set]',
+      '',
+    ].join('\n'),
     extraConfig: ['google:', '  gmail:', '    poll_interval: 1m'],
     routeModel: async (upstreamURL) => {
       const gateway = await startTestModelGateway({ upstreamURL });
@@ -134,11 +139,6 @@ test('it takes the subject of a Gmail mail that woke the conversation out of the
 
   // the first poll reads the account's place in its history, so the mail below is new
   await ctx.advancePoll();
-
-  // the consent checker finds the call in the user's own words, so the rule needs no approval
-  ctx.nixie.checkerModel.addReplies({
-    toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
-  });
 
   ctx.nixie.model.addReplies(
     {

@@ -190,7 +190,6 @@ function setupTest() {
             return { rules: read.rules, places: [], tools: read.tools };
           },
           readTaskDestinations: () => Promise.resolve([]),
-          readConsent: () => Promise.resolve(null),
         });
 
         return runToolCall(
@@ -238,7 +237,6 @@ function setupTest() {
                 return { rules: read.rules, places: [], tools: read.tools };
               },
               readTaskDestinations: () => Promise.resolve([]),
-              readConsent: () => Promise.resolve(null),
             }),
           ),
         writeSkillUnderStarterRules: (input: JSONObject) =>

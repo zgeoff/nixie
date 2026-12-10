@@ -171,6 +171,10 @@ test('it renders every rule of the starter template as one sentence', async () =
       '**Allow** a call when every effect it has is `budget_lower` or `policy_narrow`.',
     ],
     ['allow-notes', '**Allow** a call when every effect it has is `note`.'],
+    [
+      'allow-package-installs',
+      '**Allow** `device.add_package` when every destination matches `*`.',
+    ],
     ['allow-reads', '**Allow** a call when every effect it has is `fetch` or `read`.'],
     ['allow-sandboxed-code', '**Allow** a call when every effect it has is `code_run`.'],
     ['allow-sends-within-limits', '**Allow** a call when every effect it has is `send`.'],

@@ -1,5 +1,4 @@
 import type {
-  ConsentCheck,
   ContentSource,
   DecisionFault,
   DecisionPlace,
@@ -163,7 +162,6 @@ export interface DecisionDetail {
     readonly others: readonly string[];
   } | null;
   readonly cause?: AskCause;
-  readonly defect?: 'direct_request' | 'repeat';
   readonly destinations: readonly {
     readonly value: string;
     readonly permission: DestinationPermission | null;
@@ -172,7 +170,6 @@ export interface DecisionDetail {
   // a deny: the first blocked place in destination order; an allow at stage 7: every place that
   // allowed it; unset when no place decided
   readonly places?: readonly DecisionPlace[];
-  readonly consent?: ConsentCheck;
   readonly snapshot: string;
   readonly fault?: DecisionFault;
 
@@ -224,7 +221,7 @@ export interface RuleEntry {
   readonly rule: Rule;
 }
 
-// An entry of the directory as a call reads it: the name serves the consent check's typed-name match.
+// An entry of the directory as a call reads it: the name is the one you gave it, or null.
 export interface PolicyPlace extends PlaceEntry {
   readonly name: string | null;
 }
@@ -246,18 +243,6 @@ export interface ConsentMessage {
   }[];
   readonly sentAt: number;
 }
-
-export interface ConsentAnswer {
-  readonly verdict: 'asserted' | 'not_asserted' | 'unsure';
-  readonly failure: 'timeout' | 'error' | 'unreadable' | null;
-}
-
-interface ConsentCheckRequest {
-  readonly prompt: string;
-  readonly input: string;
-}
-
-export type RunConsentCheck = (request: ConsentCheckRequest) => Promise<ConsentAnswer>;
 
 // The stage a decision point is running, which a fault wrapper reads when the point throws or stalls.
 export interface StageProgress {
