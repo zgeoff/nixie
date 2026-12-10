@@ -1,8 +1,23 @@
 {
+  "GHSA-2xp8-p559-r942": {
+    "package": "css-what",
+    "reason": "The fix is css-what 8.1.0, but css-select@5.2.2 accepts only ^6.1.0.",
+    "expires": "2027-01-09"
+  },
   "GHSA-3g3m-2fjr-6pw4": {
     "package": "glob",
     "reason": "The fix is glob 13.0.7, but @pulumi/kubernetes@4.34.3 accepts only ^12.0.0.",
     "expires": "2026-12-30"
+  },
+  "GHSA-4x64-245j-54h4": {
+    "package": "css-what",
+    "reason": "The fix is css-what 8.1.0, but css-select@5.2.2 accepts only ^6.1.0.",
+    "expires": "2027-01-09"
+  },
+  "GHSA-9j36-46c5-8qff": {
+    "package": "css-what",
+    "reason": "The fix is css-what 8.1.0, but css-select@5.2.2 accepts only ^6.1.0.",
+    "expires": "2027-01-09"
   },
   "GHSA-c6wh-w8c3-cv3g": {
     "package": "glob",
