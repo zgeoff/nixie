@@ -5096,3 +5096,67 @@ test('it ends a task step on the loop harness held, with no step error, when a s
       .map((record) => record.payload['isHeld'] ?? null),
   }).toStrictEqual({ cleaned: ['fulfilled'], errors: [], interrupted: [true] });
 });
+
+test('it commits nothing of a task step on the loop harness when the key of the opening it read is removed after its last record and before it reads the thread again', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest: scripted.startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  const committedBefore = await ctx.readKinds('task.step_committed');
+
+  setFaultPointHandler(async (id, fault) => {
+    if (id !== 'loop.round.settled' || fault.id !== taskID) {
+      return;
+    }
+
+    const openings = await ctx.readKinds('model.transcript_opened');
+
+    const opening = openings.find((record) => record.thread === taskID);
+
+    invariant(opening !== undefined, 'the step opened a transcript');
+
+    await removeTestRecordKey(ctx.context.log, opening.sequence);
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await ctx.runNextStep(runner);
+
+  const committed = await ctx.readKinds('task.step_committed');
+  const interrupted = await ctx.readKinds('task.step_interrupted');
+
+  expect({
+    committed: committed.length - committedBefore.length,
+    interrupted: interrupted
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['isHeld'] ?? null),
+  }).toStrictEqual({ committed: 0, interrupted: [true] });
+});

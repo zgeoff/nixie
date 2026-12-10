@@ -38,6 +38,13 @@ export async function runLoopStep(
 
   const records = await readLoopRecords(step.run.context.log, step.input.taskID);
 
+  // the runner checks the cut before each ending it writes, a step with no work included, so a
+  // step that fails after a forget finished stores no failure text and hides no open request
+  // behind a commit; the step's writes add to the same records
+  step.input.holdEndingsWhen((tx) =>
+    isCleanupAbort(step.signal) ? Promise.resolve(true) : probeStepCut(tx, { step, records }),
+  );
+
   if (!hasStepWork(records, { ...work, isTask: step.run.frame.kind === 'task' })) {
     return {
       next: 'wait',
@@ -54,10 +61,6 @@ export async function runLoopStep(
   );
 
   const loopStep: LoopStep = { step, loop, token: token.token, records };
-
-  // the runner checks the cut before each ending it writes, so a step that fails after a forget
-  // finished stores no failure text and hides no open request behind a commit
-  step.input.holdEndingsWhen((tx) => probeStepCut(tx, loopStep));
 
   try {
     return await runTokenStep(loopStep);
@@ -95,6 +98,11 @@ async function readCurrentInbox(step: SessionStep): Promise<readonly LogRecord[]
   return entries.map((entry) => entry.record);
 }
 
+// A cleanup can abort the step after its own check of the signal, so each ending checks it again.
+function isCleanupAbort(signal: AbortSignal): boolean {
+  return signal.aborted && signal.reason instanceof SessionInvalidatedError;
+}
+
 async function runTokenStep(loop: LoopStep): Promise<StepResult> {
   const log = loop.step.run.context.log;
   const taskID = loop.step.input.taskID;
@@ -121,13 +129,14 @@ async function runTokenStep(loop: LoopStep): Promise<StepResult> {
     await runTurnRequest(loop);
   }
 
-  // the tools module writes each call's records, so the step reads the thread again
-  loop.records = await readLoopRecords(log, taskID);
+  // the tools module writes each call's records, so the step reads the thread again; the step keeps
+  // the records it read before, because the ending check needs the opening it read as readable
+  const records = await readLoopRecords(log, taskID);
 
-  const settled = pickStepState(collectSinceCommit(loop.records));
+  const settled = pickStepState(collectSinceCommit(records));
 
   return buildLoopResult(
-    { run: loop.step.run, inbox: loop.step.input.inbox, records: loop.records },
+    { run: loop.step.run, inbox: loop.step.input.inbox, records },
     settled,
     pickTurnFacts(loop),
   );
@@ -184,12 +193,10 @@ async function runApprovedBeforeRequest(loop: LoopStep): Promise<void> {
 
 // A forget's finish refused one of the step's writes, or a session cleanup aborted the step.
 function isStepCut(error: unknown, loop: LoopStep): boolean {
-  const signal = loop.step.signal;
-
   return (
     error instanceof StepCutError ||
     error instanceof SessionInvalidatedError ||
-    (signal.aborted && signal.reason instanceof SessionInvalidatedError)
+    isCleanupAbort(loop.step.signal)
   );
 }
 

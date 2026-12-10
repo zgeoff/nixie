@@ -7,7 +7,10 @@ import type { LoopStep } from './types';
 // True when a forget other than an expiry finished after the step's claim, or when the key of the
 // newest opening that the step read with its text is gone: a finish that removed the keys and then
 // failed wrote no erasure.finished.
-export async function probeStepCut(tx: WriteTransaction, loop: LoopStep): Promise<boolean> {
+export async function probeStepCut(
+  tx: WriteTransaction,
+  loop: Pick<LoopStep, 'step' | 'records'>,
+): Promise<boolean> {
   const records = tx.$extendTables<LogTables>();
 
   const finished = await records

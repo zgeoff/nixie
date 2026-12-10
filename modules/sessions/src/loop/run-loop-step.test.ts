@@ -1,12 +1,20 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { startTestActions } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
+import { erasureFinishedCodec } from '@heynixie/log/erasure';
 import type { RecordKind } from '@heynixie/log/records';
-import { readRecords, removeThreadKindKeys, writeRecords } from '@heynixie/log/records';
+import {
+  readRecords,
+  removeThreadKindKeys,
+  withWriteTransaction,
+  writeRecords,
+} from '@heynixie/log/records';
 import { modelSessionInvalidatedCodec } from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { setFaultPointHandler } from '@heynixie/tasks/runner';
+import type { StepInput } from '@heynixie/tasks/task';
 import { createConversationTask, taskStepErroredCodec } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
@@ -710,5 +718,87 @@ test('it stores the request as failed with the guest error and fails the step wh
   expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
     ['model.request_ended', { outcome: 'failed', error: 'guest' }],
     ['task.step_errored', { reason: 'guest' }],
+  ]);
+});
+
+test("it holds the commit of a step with nothing unread once a forget finishes after the step's claim", async () => {
+  const ctx = await setupTest();
+  const started = await ctx.startRunner([]);
+
+  const holds: Parameters<StepInput['holdEndingsWhen']>[0][] = [];
+
+  const result = await started.runner.runStep({
+    run: null,
+    taskID: 'conversation',
+    stepKey: 'conversation:4',
+    startSequence: 1,
+    holdEndingsWhen: (hold) => {
+      holds.push(hold);
+    },
+    lease: {
+      kind: 'task',
+      workID: 'conversation',
+      holder: 'runner-1',
+      generation: 1,
+      epoch: 1,
+      expiresAt: Date.now() + 60_000,
+    },
+    inbox: [],
+    wake: { hop: 0, cause: { kind: 'carried' } },
+    sessionBoundary: null,
+    signal: new AbortController().signal,
+    interrupt: new AbortController().signal,
+  });
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: erasureFinishedCodec.kind,
+      definitions: { snapshotHash: 'sha256:test' },
+      payload: erasureFinishedCodec.encode({
+        erasureID: crypto.randomUUID(),
+        kind: 'record',
+        targetID: 'record-kale',
+        shortID: null,
+        by: 'user',
+        removedKeys: 1,
+      }),
+    },
+  ]);
+
+  const isHeld = await withWriteTransaction(ctx.context.log.writer, (tx) =>
+    Promise.all(holds.map((hold) => hold(tx))),
+  );
+
+  expect({ next: result.next, isHeld }).toStrictEqual({ next: 'wait', isHeld: [true] });
+});
+
+test('it ends a failed step held, with no step error, when a session cleanup aborts it after the step checked its own signal', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.startRunner([{ kind: 'close' }]);
+
+  const cleanups: Promise<void>[] = [];
+
+  setFaultPointHandler(async (id, fault) => {
+    if (id === 'loop.step.threw' && fault.id === 'conversation') {
+      cleanups.push(started.runner.cleanupSessions({ itemID: 'item-kale' }));
+
+      // the cleanup aborts the step once its read of the held sandbox resolves, a microtask later
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+    }
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await Promise.all(cleanups);
+
+  const records = await ctx.readKinds(['task.step_errored', 'task.step_interrupted']);
+
+  expect(records.map((record) => [record.kind, record.payload['isHeld'] ?? null])).toStrictEqual([
+    ['task.step_interrupted', true],
   ]);
 });
