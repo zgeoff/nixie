@@ -57,12 +57,12 @@ mail, pass To, Cc and Bcc to the policy check. When drafting, sending new mail o
 the thread and size of named files and read them before writing to Gmail.
 
 For replies, derive recipients from live headers and reject an empty list. Use Reply-To as a
-possible destination. Treat the From address as a reply target only if it will receive the reply, it
-belongs to someone other than the connected account, and the message is outside Spam and Trash.
-Before sending, compare both the recipients and reply targets with what policy checked, so a change
-such as a move to Spam can stop an approved reply. When sending a stored draft, bind the raw message
-digest to the call. Check the digest and require recipients before showing the card. Recheck both
-the recipient set and the digest during the attempt so a changed draft needs a fresh decision.
+possible destination. A reply is a send like any other, so the rules decide its recipients and a
+reply to an address that no allow rule covers asks. Before sending, compare the recipients with what
+policy checked, so a change to the message's headers can stop an approved reply. When sending a
+stored draft, bind the raw message digest to the call. Check the digest and require recipients
+before showing the card. Recheck both the recipient set and the digest during the attempt so a
+changed draft needs a fresh decision.
 
 Set the outgoing Message-ID so you can find the mail after an uncertain send. Search by Message-ID
 and fall back to checking recent Sent mail. Gmail can preserve the original ID in another header. If
@@ -90,12 +90,12 @@ who joins between the read and the write cannot receive an unchecked update. If 
 version, reread the guest list to see whether the destinations changed or the action can retry.
 
 To respond to an invitation, require the account's attendee entry and an organizer. Treat the
-organizer as both destination and reply target, check the organizer again and use the same version
-precondition. Preserve the other attendees when patching the account's response, including when
-Google returned only part of the attendee list. When running a queued cancellation, you can treat a
-missing or cancelled event as done. After an uncertain write, look for the creation ID, private
-action markers, cancellation state or the account's response, depending on the write. If the check
-finds no match for a write that emails people, bring the action to the user.
+organizer as the destination, check the organizer again and use the same version precondition.
+Preserve the other attendees when patching the account's response, including when Google returned
+only part of the attendee list. When running a queued cancellation, you can treat a missing or
+cancelled event as done. After an uncertain write, look for the creation ID, private action markers,
+cancellation state or the account's response, depending on the write. If the check finds no match
+for a write that emails people, bring the action to the user.
 
 ## Drive files
 

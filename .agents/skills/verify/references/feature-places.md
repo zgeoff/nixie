@@ -1,24 +1,24 @@
 # places
 
 The places directory lists the websites, addresses, mail domains and numbers that nixie deals with,
-each at one level: Blocked, Known, Read or Act. Every tool reads the same entry, so the user trusts
-a site once. The user manages the directory on the places page, and can also trust a place from the
-card of a held call.
+each shown at one level: Blocked, Known, Read or Act. The directory holds a mark, known or self, and
+the level comes from the place rules `place-blocked`, `place-read` and `place-act`, so the user
+trusts a site once and the rules decide every tool. The user manages the directory on the places
+page, and can also trust a place from the card of a held call.
 
 ## Sub-features
 
 - places-page: `/places` shows the form "Add a place", with the textbox "Place", the radio group
   "Level" and the textbox "Name", and the list "Places". Each entry shows its kind, a radio group
   "Level of <place>", a "Remove <place>" button, and who added it and when a call last used it.
-- levels: a raise to Act, an unblock and a key that covers subdomains take a passkey. Known and Read
-  take none.
+- levels: a block takes no passkey. A raise to Known, Read or Act, and an unblock, take one.
+- place-rules: a site at Read sits in the rule `place-read`, a site at Act in `place-read` and
+  `place-act`, and a blocked site in `place-blocked`, as changes of the user's own.
 - one-answer: once a site is at Read, `web.fetch` and `computer.browser_open` on it both run with no
-  card, and one entry allowed both.
+  card, and one rule allowed both.
 - trust-card: the card of a held call on a site offers "Trust this place to read" and "Trust this
-  place to act" beside the approval. "Trust this place to read" approves the call and adds the site
-  at Read, with no rule.
-- acted-line: once a site is at Act, a screen click on it runs with no card, and the conversation
-  shows the region "places acted" with a heading per site and tool.
+  place to act" beside the approval. Both take a passkey. "Trust this place to read" approves the
+  call and adds the site to `place-read`.
 
 ## How a user reaches it
 
@@ -28,16 +28,17 @@ card of a held call.
 
 ## How to drive it
 
-Add, raise and remove an entry on the page, at the levels that take no passkey, and read the
-directory after each press:
+Add and remove an entry at the level Blocked, which takes no passkey, and read the directory and the
+rules after each press:
 
 ```wringer
 bun verify browser goto /places
 bun verify browser type --role textbox --name Place --value library.example.org
 bun verify browser type --role textbox --name Name --value Library
+bun verify browser click --role radio --name 'Add at Blocked'
 bun verify browser click --role button --name 'Add place'
-bun verify browser click --role radio --name 'Read for library.example.org'
 bun verify db query "select domain, trust, name, removed_sequence from places"
+bun verify db query "select rule_id, rule_hash from rules where rule_id like 'place-%'"
 ```
 
 Press `Remove library.example.org` the same way. On `local`, trust the test build's site, then have
@@ -49,11 +50,10 @@ bun verify action use-computer --kind fetch-and-open --text 'The assistant fetch
 bun verify db query "select payload, decision from records where kind = 'tool_called' order by sequence desc limit 2"
 ```
 
-For the acted line, raise the site with `action trust-site --domain pages.test --trust act`, run
-`action use-computer --kind screen`, and read the conversation page and
-`select payload from records where kind = 'places.acted'`. For the trust card, run
-`use-computer --kind screen` on a site at Read or below, and answer its card as the
-[computer map](feature-computer.md) says.
+For a site at Act, raise it with `action trust-site --domain pages.test --trust act`, run
+`action use-computer --kind screen`, and read the decision of the call, which names `place-act`. For
+the trust card, run `use-computer --kind screen` on a site at Read or below, and answer its card as
+the [computer map](feature-computer.md) says.
 
 ## Gotchas
 

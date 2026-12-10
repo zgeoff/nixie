@@ -65,6 +65,22 @@ The source is a trust boundary. Because the user controls what reaches the direc
 apply repo policy changes that widen what nixie can do. The user must approve any proposed increase
 in permissions that comes from inside nixie. See [rules](../policy/rules.md).
 
+## Places
+
+`places.yaml` lists sites and mail domains, each with the trust `known`, `read`, `act` or `blocked`.
+The seed adds each entry to the directory with the mark `known`, or with no mark for a blocked
+entry, and reads the trust into the place rules: `read` into `place-read`, `act` into `place-read`
+and `place-act`, and `blocked` into `place-blocked`. A rules file that holds a place rule's ID wins
+over the file's entries, and `known` takes no rule. The seed logs `definitions.place_trust_moved`
+for each entry whose trust is a place rule, because that trust belongs in a rules file. An address,
+a number or a handle never comes from the repo.
+
+The snapshot lists each marked place by its ID and mark, never its key, so a call decides under the
+marks it started with. The snapshot also lists the allow rules that the seed still reads with their
+old meaning, as [the decision point](../policy/decision-point.md#rules-from-an-earlier-release)
+says. A snapshot that lacks that list comes from before the marks, and the seed that replaces it
+writes the place rules once from the levels that the directory still holds.
+
 ## Task definitions
 
 Use the task folder's name as the definition ID. Set the brief and any trigger in the task

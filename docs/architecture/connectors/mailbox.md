@@ -92,9 +92,9 @@ unavailable. See [outbound requests](./outbound-requests.md).
 ## Sends and replies
 
 Resolve recipients before policy checks the call. `mail.reply` keeps the original mail thread. It
-addresses the stored sender for incoming mail or the first recipient for sent mail. For policy, mark
-the sender as a reply target only when the assistant replies to incoming mail in the current turn's
-wake inputs, including arrivals that triggers group. Refuse a reply attempt if the original is
+addresses the stored sender for incoming mail or the first recipient for sent mail. That address is
+the call's destination, and the rules decide it as they decide any send: a reply to a sender that no
+allow rule covers asks, and the ask names the sender. Refuse a reply attempt if the original is
 unavailable, and refuse a send or reply with an address or Message-ID that cannot go in a header.
 Validate attachments against the calling task or conversation before queueing and read their bytes
 again when the action runs. See [the decision point](../policy/decision-point.md).

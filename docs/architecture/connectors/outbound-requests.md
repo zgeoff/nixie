@@ -77,16 +77,19 @@ slow server or compressed response cannot consume the queue or guest memory with
 
 When deciding whether to allow the tool call, use the host in the original HTTP or HTTPS URL. Before
 checking the cache or starting a sandbox, have the server check the URL it would fetch for secrets
-and blocked places. Apply those checks to rewrites to raw content or an API. If the rewritten
+and blocked sites. Apply those checks to rewrites to raw content or an API. If the rewritten
 destination is missing or rate-limited, check the original URL before falling back to it. On a gated
 fetch, have the guest ask the server before resolving a redirect so the server can refuse the
-redirect before the guest looks up an address or connects. Use the blocked places from the call's
-policy snapshot for those checks. The user can exempt a secret match on the initial request by
-typing the named URL. The deployment can extend that exemption to redirects. The address check still
-applies. Skill-file reads use the fetcher's address checks without the web tool's server-side scans.
+redirect before the guest looks up an address or connects.
+
+A deny rule with only destinations, such as the rule that holds the places the user blocked, blocks
+a site. Use the deny rules from the call's policy snapshot for those checks. The user can exempt a
+secret match on the initial request by typing the named URL. The deployment can extend that
+exemption to redirects. The address check still applies. Skill-file reads use the fetcher's address
+checks without the web tool's server-side scans.
 
 When fetching a URL or link, look up a recent successful text response by the URL sent or the final
-URL. Before reusing the page, check its final URL against blocked places so a block on the landing
+URL. Before reusing the page, check its final URL against those deny rules so a block on the landing
 host still applies. Skip the cache for a fresh fetch and honor any pause for the host. Wait outside
 the sandbox queue so a slow host does not delay other hosts. The server shares the pauses with
 declared device fetches and can pause both the sent and final hosts after a redirect. Never serve a

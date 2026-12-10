@@ -30,11 +30,11 @@ on an ask or deny rule matches with the allow semantics, so the block must cover
 way, a call that a block covers only in part gets the stricter outcome. Nixie refuses a block with
 no field, because that block would skip every call.
 
-To give a destination permission through an allow rule, cover it in the rule's destination field. A
-rule that matches the call gives no permission to a destination it doesn't cover. A wildcard pattern
-covers an email address like any other destination: `*` covers every address, and `*@example.org`
-covers each address at that domain. With `*` in a rule, nixie can write to anyone, so narrow the
-rule to the domains you want.
+Name the destinations a rule covers in `destinations`, with patterns and the keywords `@known`,
+`@self` and `@task`. [The decision point](decision-point.md#destinations) says what each covers. An
+allow rule covers a call only when every destination the call declares matches, and a rule that
+lists destinations covers a call that declares none. With `*` in a rule, nixie can write to anyone,
+so narrow the rule to the domains you want.
 
 ## Conditions
 
@@ -62,9 +62,15 @@ Compare the authority of both versions before calling a change a narrowing. When
 the same, count a proven restriction on which calls match as reducing authority under an allow rule
 and increasing it under an ask or deny rule. Treat a change to the CEL expression of an existing
 rule as a widening because nixie cannot prove that one expression implies another. Check whether an
-exact tool name or an exact email address grants extra authority. A pattern never gives a
-destination permission. An exception carves calls out of its rule, so removing a block narrows an
-ask or deny rule, adding one narrows an allow rule, and any other change to the blocks widens.
+exact tool name grants extra authority.
+
+A destination change narrows an allow rule only when the new destinations lie inside the old ones,
+and narrows a deny or an ask rule only when the old lie inside the new, each judged by what the
+matchers of that rule cover. Adding a keyword to an allow rule widens it, and so does any change
+that the check cannot prove.
+
+An exception carves calls out of its rule, so removing a block narrows an ask or deny rule, adding
+one narrows an allow rule, and any other change to the blocks widens.
 
 ## Repo conflicts
 
@@ -74,7 +80,8 @@ allow with an unknown top-level field and drops the field from an ask or deny. K
 so a release cannot grant wider authority by ignoring a restriction it does not understand. Nixie
 refuses a rules file that uses a retired name: the field `definitions` or `jobs`, the context `job`,
 or the condition variable `definition`. Each fault gives the rename, such as
-`rename definitions to tasks`.
+`rename definitions to tasks`. Nixie also refuses a rules file with a destination that starts with
+`@` and is no keyword, and the fault names it.
 
 Nixie gives a change made inside nixie priority over the repo entry with the same ID, even if the
 change removes the rule. Nixie drops its separate change when the loaded repo rules match the
@@ -90,11 +97,14 @@ settle the conflict.
 ## Proposed rules
 
 Create a rule and approve the action when nixie accepts the user's **Always allow** choice on an
-action proposal. Nixie can separately suggest a standing allow rule after enough recent one-time
-approvals of calls recorded with the ask reason `no_rule`. Nixie groups those calls by tool name and
-variant, call context, and destination set, so approvals for one set of recipients do not count for
-another. Within each group, nixie skips a new suggestion if the user declined a call in the window,
-a suggestion is still open, or the wait after a declined or lapsed suggestion has yet to end. If the
+action proposal. A rule for an action with no destination lists `@task`, so the tool reaches no
+destination of its own.
+
+Nixie can separately suggest a standing allow rule after enough recent one-time approvals of calls
+recorded with the ask reason `no_rule`. Nixie groups those calls by tool name and variant, call
+context, and destination set, so approvals for one set of recipients do not count for another.
+Within each group, nixie skips a new suggestion if the user declined a call in the window, a
+suggestion is still open, or the wait after a declined or lapsed suggestion has yet to end. If the
 user later declines a call in the group, nixie withdraws the group's open suggestion. Nixie skips
 forgotten examples and uses shared scalar arguments as checks, leaving out lists and declared free
 text.
@@ -114,7 +124,8 @@ card with the cause `task_rules`.
 - On each ask rule that a job run's call always meets, matched on tools, effects, contexts, tasks or
   expiry only, the card adds an `except` block that names the job.
 - For each tool that no allow rule covers, the card adds an allow rule `task-<short ID>` for the
-  job, the tool and its effects.
+  job, the tool, its effects and `@task`, so the job's calls reach the destinations that its
+  definition lists.
 - The card never names `skill.write`, or another tool that grants more, in an allow rule, and never
   excepts it from an ask rule. It lists each tool whose calls may still ask, and why.
 - The card never changes a deny rule, or a rule whose match depends on arguments, destinations,
