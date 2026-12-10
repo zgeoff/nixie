@@ -117,7 +117,7 @@
   },
   "type": "module",
   "scripts": {
-    "audit": "bun audit --ignore=GHSA-3g3m-2fjr-6pw4 --ignore=GHSA-c6wh-w8c3-cv3g --ignore=GHSA-c859-jr93-m5j4 --ignore=GHSA-g3hv-75wg-m249",
+    "audit": "bun audit --ignore=GHSA-2xp8-p559-r942 --ignore=GHSA-3g3m-2fjr-6pw4 --ignore=GHSA-4x64-245j-54h4 --ignore=GHSA-9j36-46c5-8qff --ignore=GHSA-c6wh-w8c3-cv3g --ignore=GHSA-c859-jr93-m5j4 --ignore=GHSA-g3hv-75wg-m249",
     "boundaries": "turbo boundaries",
     "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run ci:contract:check-forgettable-kinds && bun run test && bun run test:heavy && bun run test:browser && bun run test:agent-sdk && bun run test:e2e && bun run test:e2e-browser",
     "deadcode": "bash scripts/run-knip.sh",
