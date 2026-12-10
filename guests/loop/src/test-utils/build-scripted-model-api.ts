@@ -1,7 +1,10 @@
+// One server-sent event of a model API, named by its type
+export type StreamEvent = Readonly<Record<string, unknown>> & { readonly type: string };
+
 // A stream of the API's own events, which can stay open until the client aborts
 export interface ScriptedStream {
   readonly kind: 'stream';
-  readonly events: readonly { readonly type: string }[];
+  readonly events: readonly StreamEvent[];
   readonly isHeldOpen?: boolean;
 }
 
@@ -48,14 +51,19 @@ export function buildScriptedModelAPI(answers: readonly ScriptedAnswer[]): Scrip
 
       return answer.kind === 'error'
         ? Response.json(answer.body, { status: answer.status })
-        : renderStream(answer.events, answer.isHeldOpen === true);
+        : renderStream(answer.events, answer.isHeldOpen === true, request.signal);
     },
   };
 }
 
 const encoder = new TextEncoder();
 
-function renderStream(events: readonly { readonly type: string }[], isHeldOpen: boolean): Response {
+// A held stream ends with an error when the client aborts, as a socket the client closes does.
+function renderStream(
+  events: readonly StreamEvent[],
+  isHeldOpen: boolean,
+  signal: AbortSignal,
+): Response {
   const text = events
     .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
     .join('');
@@ -66,7 +74,11 @@ function renderStream(events: readonly { readonly type: string }[], isHeldOpen: 
 
       if (!isHeldOpen) {
         controller.close();
+
+        return;
       }
+
+      signal.addEventListener('abort', () => controller.error(signal.reason), { once: true });
     },
   });
 

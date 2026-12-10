@@ -1,4 +1,4 @@
-import type { ScriptedStream } from './build-scripted-model-api';
+import type { ScriptedStream, StreamEvent } from './build-scripted-model-api';
 
 export type MessagesBlock =
   | { readonly type: 'text'; readonly text: string }
@@ -78,7 +78,7 @@ export function buildMessagesStream(parts: MessagesStreamParts): ScriptedStream 
   return { kind: 'stream', events: [start, ...blocks, ...end] };
 }
 
-function buildBlockEvents(block: MessagesBlock, index: number): { readonly type: string }[] {
+function buildBlockEvents(block: MessagesBlock, index: number): StreamEvent[] {
   const stop = { type: 'content_block_stop', index };
 
   if (block.type === 'text') {

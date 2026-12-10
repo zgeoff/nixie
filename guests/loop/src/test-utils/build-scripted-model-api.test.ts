@@ -44,6 +44,24 @@ test('it answers a scripted error with its status and body', async () => {
   expect([response.status, body]).toStrictEqual([401, { error: { type: 'authentication_error' } }]);
 });
 
+test('it ends a held stream with an error when the client aborts', async () => {
+  const abort = new AbortController();
+
+  const api = buildScriptedModelAPI([
+    { kind: 'stream', events: [{ type: 'message_start' }], isHeldOpen: true },
+  ]);
+
+  const response = await api.answerRequest(
+    new Request('https://loop-model.test/v1/messages', { method: 'POST', signal: abort.signal }),
+  );
+
+  const reading = response.text();
+
+  abort.abort();
+
+  expect(reading).rejects.toThrow();
+});
+
 test('it answers 500 once the script has no answer left', async () => {
   const api = buildScriptedModelAPI([]);
 
