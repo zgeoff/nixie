@@ -224,5 +224,9 @@ async function runRequestEnd(loop: LoopStep, sent: SentRequest, end: RequestEnd)
     detail: end.frame.detail,
   });
 
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.request.failed');
+  }
+
   throw buildFailedRequestError(loop, end.frame);
 }

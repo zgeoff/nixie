@@ -57,6 +57,7 @@ const faultPointTexts: Readonly<Record<FaultPointID, string>> = {
   'loop.result.before': 'loop.result.before',
   'loop.result.stored': 'loop.result.stored',
   'loop.round.settled': 'loop.round.settled',
+  'loop.request.failed': 'loop.request.failed',
 };
 
 export const testBuildIDs: readonly string[] = [
