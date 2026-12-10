@@ -57,6 +57,8 @@ const faultPointTexts: Readonly<Record<FaultPointID, string>> = {
   'loop.result.before': 'loop.result.before',
   'loop.result.stored': 'loop.result.stored',
   'loop.round.settled': 'loop.round.settled',
+  'loop.request.failed': 'loop.request.failed',
+  'loop.step.threw': 'loop.step.threw',
 };
 
 export const testBuildIDs: readonly string[] = [
@@ -92,5 +94,7 @@ export const testBuildIDs: readonly string[] = [
   'NIXIE_TEST_LOOP_HARNESS',
   'addLoopReplies',
   'readLoopInputs',
+  'killLoopGuests',
+  'countLoopGuests',
   'http://broker.test/anthropic',
 ];
