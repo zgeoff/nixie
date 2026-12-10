@@ -1,0 +1,91 @@
+import { expect, test } from 'bun:test';
+import { brokerPlaceholder } from '@heynixie/wire/guest';
+import type { LoopHostFrame } from '@heynixie/wire/loop';
+import { buildMessagesStream } from '../test-utils/build-messages-stream';
+import { buildMockRequestFrame } from '../test-utils/build-mock-request-frame';
+import { serveScriptedModelAPI } from '../test-utils/serve-scripted-model-api';
+import { anthropicPlanAdapter } from './anthropic-plan-adapter';
+
+type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
+
+function setupTest() {
+  const abort = new AbortController();
+
+  return {
+    requestAnswer: (frame: RequestFrame) =>
+      anthropicPlanAdapter.request(frame.input, frame.profile, abort.signal, frame.output),
+  };
+}
+
+test('it sends the plan stand-in as a bearer token to the base URL, with no API key', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({ profile: { credential: { kind: 'claude_plan' } } }),
+  );
+
+  const [request] = api.requests;
+  const body: Record<string, unknown> = JSON.parse(request?.body ?? '');
+
+  expect({
+    url: request?.url,
+    apiKey: request?.headers['x-api-key'],
+    authorization: request?.headers['authorization'],
+    hasFallbacks: Object.hasOwn(body, 'fallbacks'),
+  }).toStrictEqual({
+    url: 'https://loop-model.test/v1/messages?beta=true',
+    apiKey: undefined,
+    authorization: `Bearer sk-ant-oat-${brokerPlaceholder}`,
+    hasFallbacks: false,
+  });
+});
+
+test('it answers a call by the name of the tool the input gave, whatever its case', async () => {
+  const ctx = setupTest();
+
+  serveScriptedModelAPI([
+    buildMessagesStream({
+      blocks: [{ type: 'tool_use', id: 'toolu_1', name: 'Read', input: { bed: 3 } }],
+      stopReason: 'tool_use',
+    }),
+  ]);
+
+  const answer = await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: { credential: { kind: 'claude_plan' } },
+      input: {
+        tools: [{ name: 'read', description: 'Reads a bed log.', inputSchema: { type: 'object' } }],
+      },
+    }),
+  );
+
+  expect(answer).toMatchObject({
+    message: { content: [{ type: 'call', id: 'toolu_1', name: 'read', input: { bed: 3 } }] },
+    stop: 'calls',
+  });
+});
+
+// The package marks a plan request with a first system block of its own, and sends the input's
+// system prompt as the second.
+test('it sends the system prompt after the package block that a plan request starts with', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({ profile: { credential: { kind: 'claude_plan' } } }),
+  );
+
+  const body: { system: { text: string }[] } = JSON.parse(api.requests[0]?.body ?? '');
+
+  expect(body.system.map((block) => block.text)).toStrictEqual([
+    expect.any(String),
+    'You tend the garden log.',
+  ]);
+});

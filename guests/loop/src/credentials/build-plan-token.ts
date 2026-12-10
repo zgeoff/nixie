@@ -1,11 +1,13 @@
+import { brokerPlaceholder } from '@heynixie/wire/guest';
+
 export interface PlanLogin {
   readonly accountID: string;
   readonly planType: string;
 }
 
 // The unsigned token that the provider package reads a ChatGPT plan's account from. It holds no
-// secret and no time: the broker replaces it with the route key, and the gateway holds the login.
-// The package decodes the payload with atob, so the payload is standard base64, not base64url.
+// secret and no time, and the broker replaces it. The package decodes the payload with atob, so the
+// payload is standard base64, not base64url.
 export function buildPlanToken(login: PlanLogin): string {
   const header = { alg: 'none', typ: 'JWT' };
 
@@ -16,7 +18,7 @@ export function buildPlanToken(login: PlanLogin): string {
     },
   };
 
-  return `${encodeSegment(header)}.${encodeSegment(payload)}.placeholder`;
+  return `${encodeSegment(header)}.${encodeSegment(payload)}.${brokerPlaceholder}`;
 }
 
 function encodeSegment(value: object): string {
