@@ -146,7 +146,12 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
 
       return runToolCall(
         { ...request, toolUseID: null },
-        { ...run, tools: live.names, turnStepKeys: step.turnStepKeys },
+        {
+          ...run,
+          tools: live.names,
+          turnStepKeys: step.turnStepKeys,
+          requireUncut: step.requireUncut,
+        },
         buildStepCallOptions(spec.options, step),
       );
     },
@@ -155,7 +160,7 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
 
       await settleOpenCall(
         called,
-        { ...run, turnStepKeys: step.turnStepKeys },
+        { ...run, turnStepKeys: step.turnStepKeys, requireUncut: step.requireUncut },
         buildStepCallOptions(spec.options, step),
       );
     },

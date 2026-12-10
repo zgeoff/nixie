@@ -605,3 +605,147 @@ test('it holds a step whose tool round a forget cut between 2 calls, and the nex
     openings: ['forget'],
   });
 });
+
+test('it queues no action from a step that a forget cut while its queued call waited to commit, and the step ends held', async () => {
+  const ctx = await setupTest();
+
+  const usage = {
+    uncachedInputTokens: 300,
+    cacheReadTokens: 0,
+    cacheWrite5mTokens: 0,
+    cacheWrite1hTokens: 0,
+    outputTokens: 20,
+  };
+
+  const source = { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' };
+  const first = ctx.nixie.harness.start();
+
+  await first.ready;
+
+  await ctx.nixie.waitForQueueCheck();
+  await ctx.nixie.markKnownPlace('team');
+
+  ctx.nixie.provider.addReplies({ kind: 'success', result: { sent: 'the hedge notes' } });
+
+  await first.request('deliverText', {
+    from: '+61400000002',
+    body: 'Your parcel is at the depot.',
+  });
+
+  const received = await ctx.nixie.advanceUntilRecord(
+    10_000,
+    6,
+    (record) => record.kind === 'phone.text_received',
+  );
+
+  const forgetAnswer = {
+    kind: 'answer' as const,
+    answer: {
+      type: 'answer' as const,
+      stop: 'calls' as const,
+      message: {
+        role: 'assistant' as const,
+        content: [
+          {
+            type: 'call' as const,
+            id: 'toolu_1',
+            name: 'phone.forget',
+            input: { text: String(received.payload['shortID']) },
+          },
+        ],
+        source,
+      },
+      usage,
+    },
+  };
+
+  const sendAnswer = {
+    kind: 'answer' as const,
+    answer: {
+      type: 'answer' as const,
+      stop: 'calls' as const,
+      message: {
+        role: 'assistant' as const,
+        content: [
+          {
+            type: 'call' as const,
+            id: 'toolu_2',
+            name: 'test.send',
+            input: { to: 'team', body: 'The hedge notes.' },
+          },
+        ],
+        source,
+      },
+      usage,
+    },
+  };
+
+  const textAnswer = {
+    kind: 'answer' as const,
+    answer: {
+      type: 'answer' as const,
+      stop: 'end' as const,
+      message: {
+        role: 'assistant' as const,
+        content: [{ type: 'text' as const, text: 'Done.' }],
+        source,
+      },
+      usage,
+    },
+  };
+
+  await first.request('arm', { point: 'erasure.turn_inputs_removed', times: 1 });
+  await first.request('addLoopReplies', { replies: [forgetAnswer, textAnswer] });
+
+  void first.request('sendMessage', { thread: 'conversation', text: 'Forget the parcel text.' });
+
+  const forgetEnded = await ctx.nixie.advanceUntilRecord(
+    10_000,
+    6,
+    (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
+  );
+
+  const erasure = await first.waitForArrival('erasure.turn_inputs_removed');
+
+  await first.request('arm', { point: 'queue.commit.before', times: 1 });
+  await first.request('addLoopReplies', { replies: [sendAnswer, textAnswer] });
+
+  void first.request('sendMessage', { thread: 'conversation', text: 'Send the hedge notes.' });
+
+  const queuing = await first.waitForArrival('queue.commit.before');
+
+  first.release(erasure);
+
+  const finished = await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'erasure.finished' && record.payload['kind'] === 'text',
+  );
+
+  first.release(queuing);
+
+  const sendEnded = await ctx.nixie.advanceUntilRecord(
+    10_000,
+    6,
+    (record) =>
+      record.kind === 'model.turn_ended' &&
+      record.thread === 'conversation' &&
+      record.sequence > forgetEnded.sequence,
+  );
+
+  await first.kill();
+
+  const allRecords = await ctx.nixie.readRecords();
+  const allActions = await ctx.nixie.readActions();
+
+  const records = allRecords.filter(
+    (record) => record.thread === 'conversation' && record.sequence > forgetEnded.sequence,
+  );
+
+  expect({
+    finishedInTurn: finished.sequence < sendEnded.sequence,
+    held: records
+      .filter((record) => record.kind === 'task.step_interrupted')
+      .map((record) => record.payload['isHeld']),
+    actions: allActions.filter((action) => action.taskID === 'conversation').length,
+    sends: ctx.nixie.provider.calls.length,
+  }).toStrictEqual({ finishedInTurn: true, held: [true], actions: 0, sends: 0 });
+});

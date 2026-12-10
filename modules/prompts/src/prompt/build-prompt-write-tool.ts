@@ -130,6 +130,8 @@ async function runPromptWrite(
   });
 
   const proposed = await withWriteTransaction(context.log.writer, async (tx) => {
+    await run.requireUncut?.(tx);
+
     const created = await proposeInTransaction(deps, tx, {
       family: 'prompt',
       kind: 'internal_change',

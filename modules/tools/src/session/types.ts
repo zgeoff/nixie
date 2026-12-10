@@ -1,3 +1,4 @@
+import type { WriteTransaction } from '@heynixie/log/records';
 import type { RuleContext, RuleSource } from '@heynixie/policy/rules';
 import type { ToolImage } from '../types';
 
@@ -43,6 +44,11 @@ export interface ToolRun {
   // The key of each step of the turn so far, the running one included. An equal call that any of
   // them queued gets that action back in place of a new one.
   readonly turnStepKeys?: readonly string[];
+
+  // Throws when the step that made the call may store nothing more, as after a forget's finish. A
+  // write the call makes outside its own call records, such as a queued action or a proposal, runs
+  // it after its lease check. Absent for a step that no forget cuts.
+  readonly requireUncut?: (tx: WriteTransaction) => Promise<void>;
 }
 
 // A conversation session as a tool call sees it: its random key, which a store that lasts a session

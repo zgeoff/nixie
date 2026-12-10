@@ -343,6 +343,44 @@ test('it returns a proposal with the sentence for its reason, not an error, for 
   expect(tool.parseOutput(outcome.result)).toStrictEqual({ isValid: true });
 });
 
+test("it writes no proposal when the calling step's own check refuses", async () => {
+  const ctx = await setupTest();
+
+  const tool = ctx.registry.findTool('memory.remember');
+
+  invariant(tool);
+
+  const outcome = await tool.definition
+    .run(
+      {
+        callID: 'call-1',
+        tool: 'memory.remember',
+        input: { gist: 'a gist', topic: 'a topic', text: 'Allergic to hazelnuts' },
+        toolUseID: null,
+      },
+      {
+        callSequence: 1,
+        run: {
+          runID: 'run-1',
+          thread: 'conversation',
+          logThread: 'conversation',
+          tools: [],
+          model: { model: 'test-model', profile: 'standard' },
+          requireUncut: () =>
+            Promise.reject(new Error('a forget finished after the step claimed the task')),
+        },
+      },
+    )
+    .catch((error: unknown) => error);
+
+  const proposals = await readRecords(ctx.memory.log, {
+    afterSequence: 0,
+    kinds: ['memory.proposed'],
+  });
+
+  expect({ outcome, proposals }).toStrictEqual({ outcome: expect.any(Error), proposals: [] });
+});
+
 test('it returns a proposal with the photo sentence for a fact from an image of the owner', async () => {
   const ctx = await setupTest();
 

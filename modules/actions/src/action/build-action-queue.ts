@@ -56,6 +56,9 @@ export function buildActionQueue(
           ...(action.run.turnStepKeys === undefined
             ? {}
             : { turnStepKeys: action.run.turnStepKeys }),
+          ...(action.run.requireUncut === undefined
+            ? {}
+            : { requireUncut: action.run.requireUncut }),
         });
 
         return { status: 'queued', actionID: queued.actionID };
