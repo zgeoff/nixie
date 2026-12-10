@@ -6,6 +6,7 @@ export const imageNames = [
   'computer',
   'render',
   'codex',
+  'loop',
   'backup',
   'web',
   'nixie',

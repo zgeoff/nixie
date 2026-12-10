@@ -22,6 +22,10 @@ test('it holds the codex task row', () => {
   expect(sandboxSizes.codexTask).toStrictEqual({ vcpus: 1, memoryMiB: 384, diskMiB: 4096 });
 });
 
+test('it holds the loop row', () => {
+  expect(sandboxSizes.loop).toStrictEqual({ vcpus: 1, memoryMiB: 384, diskMiB: 4096 });
+});
+
 test('it gives every row an even memory figure of 128 MiB or more', () => {
   const rows = Object.values(sandboxSizes);
 
