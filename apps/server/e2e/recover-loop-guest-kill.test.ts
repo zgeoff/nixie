@@ -1,0 +1,368 @@
+import { expect, test } from 'bun:test';
+import { serializeInput } from '@heynixie/models';
+import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
+import { z } from 'zod';
+
+async function setupTest() {
+  const nixie = await startE2ENixie({ isLoopHarness: true });
+
+  const inputSchema = z.object({
+    cacheKey: z.string(),
+    system: z.string(),
+    tools: z.array(z.json()),
+    messages: z.array(z.json()),
+  });
+
+  return { nixie, inputsSchema: z.array(inputSchema) };
+}
+
+// The scenario of the host-kill rows, with the guest killed in place of the host, which stays up.
+// The host starts a guest for each request and stops it when the request ends, so only a kill at
+// K1 or K2 finds a guest to kill: there the script's own close kills it, and elsewhere none lives.
+test.each([
+  {
+    row: 'K1',
+    point: 'loop.request.stored',
+    arrival: 2,
+    dying: [{ kind: 'close' as const, at: 'start' as const }],
+    requests: 4,
+    ends: ['failed:guest estimated'],
+    repeated: 1,
+    unknown: 0,
+  },
+  {
+    row: 'K2',
+    point: 'loop.request.sent',
+    arrival: 2,
+    dying: [{ kind: 'close' as const }],
+    requests: 4,
+    ends: ['failed:guest estimated'],
+    repeated: 1,
+    unknown: 0,
+  },
+  {
+    row: 'K4',
+    point: 'loop.answer.arrived',
+    arrival: 2,
+    dying: [],
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K5',
+    point: 'loop.message.stored',
+    arrival: 1,
+    dying: [],
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K6',
+    point: 'time.now.running',
+    arrival: 1,
+    dying: [],
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K7',
+    point: 'loop.result.before',
+    arrival: 1,
+    dying: [],
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K8',
+    point: 'loop.result.stored',
+    arrival: 1,
+    dying: [],
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K9',
+    point: 'loop.round.settled',
+    arrival: 1,
+    dying: [],
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K9b',
+    point: 'step.commit.after',
+    workID: 'conversation',
+    arrival: 1,
+    dying: [],
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+])(
+  'it ends the turn on the final text, runs each call once, stores each call once and keeps each reply after a guest kill at $row',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const usage = {
+      uncachedInputTokens: 300,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 20,
+    };
+
+    const source = { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' };
+
+    const roundAnswer = {
+      kind: 'answer' as const,
+      answer: {
+        type: 'answer' as const,
+        stop: 'calls' as const,
+        message: {
+          role: 'assistant' as const,
+          content: [
+            { type: 'text' as const, text: 'I will read the clock twice and send the bed notes.' },
+            { type: 'call' as const, id: 'toolu_1', name: 'time.now', input: {} },
+            { type: 'call' as const, id: 'toolu_2', name: 'time.now', input: {} },
+            {
+              type: 'call' as const,
+              id: 'toolu_3',
+              name: 'test.send',
+              input: { to: 'team', body: 'The bed notes.' },
+            },
+          ],
+          source,
+        },
+        usage,
+      },
+    };
+
+    const sendAnswer = {
+      kind: 'answer' as const,
+      answer: {
+        type: 'answer' as const,
+        stop: 'calls' as const,
+        message: {
+          role: 'assistant' as const,
+          content: [
+            {
+              type: 'call' as const,
+              id: 'toolu_4',
+              name: 'test.send',
+              input: { to: 'team', body: 'The harvest summary.' },
+            },
+          ],
+          source,
+        },
+        usage,
+      },
+    };
+
+    const textAnswer = {
+      kind: 'answer' as const,
+      answer: {
+        type: 'answer' as const,
+        stop: 'end' as const,
+        message: {
+          role: 'assistant' as const,
+          content: [{ type: 'text' as const, text: 'Both are queued.' }],
+          source,
+        },
+        usage,
+      },
+    };
+
+    const laterAnswer = {
+      kind: 'answer' as const,
+      answer: {
+        type: 'answer' as const,
+        stop: 'end' as const,
+        message: {
+          role: 'assistant' as const,
+          content: [{ type: 'text' as const, text: 'I sent the bed notes and the summary.' }],
+          source,
+        },
+        usage,
+      },
+    };
+
+    const nixie = ctx.nixie.harness.start();
+
+    await nixie.ready;
+
+    await ctx.nixie.waitForQueueCheck();
+    await ctx.nixie.markKnownPlace('team');
+
+    ctx.nixie.provider.addReplies(
+      { kind: 'success', result: { sent: 'the bed notes' } },
+      { kind: 'success', result: { sent: 'the harvest summary' } },
+    );
+
+    await nixie.request('arm', {
+      point: row.point,
+      times: row.arrival,
+      ...('workID' in row ? { workID: row.workID } : {}),
+    });
+
+    await nixie.request('addLoopReplies', {
+      replies: [roundAnswer, ...row.dying, sendAnswer, textAnswer, laterAnswer],
+    });
+
+    void nixie.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
+    const released = { count: 0 };
+
+    while (released.count < row.arrival - 1) {
+      const arrival = await nixie.waitForArrival(row.point);
+
+      nixie.release(arrival);
+
+      released.count += 1;
+    }
+
+    const killed = await nixie.waitForArrival(row.point);
+    const readBefore = await nixie.request('readLoopInputs', null);
+
+    const sentBefore = ctx.inputsSchema.parse(readBefore);
+
+    const liveGuests = await nixie.request('killLoopGuests', null);
+
+    nixie.release(killed);
+
+    const turnEnded = await ctx.nixie.advanceUntilRecord(
+      10_000,
+      6,
+      (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
+    );
+
+    const readAfter = await nixie.request('readLoopInputs', null);
+
+    const sentAfter = ctx.inputsSchema.parse(readAfter).slice(sentBefore.length);
+
+    await nixie.request('forgetNoteBeside', null);
+
+    await ctx.nixie.advanceUntilRecord(
+      10_000,
+      6,
+      (record) => record.kind === 'model.session_invalidated' && record.thread === 'conversation',
+    );
+
+    void nixie.request('sendMessage', { thread: 'conversation', text: 'What did you send?' });
+
+    await ctx.nixie.advanceUntilRecord(
+      10_000,
+      6,
+      (record) =>
+        record.kind === 'model.turn_ended' &&
+        record.thread === 'conversation' &&
+        record.sequence > turnEnded.sequence,
+    );
+
+    const readLater = await nixie.request('readLoopInputs', null);
+
+    const laterInput = JSON.stringify(ctx.inputsSchema.parse(readLater).at(-1)?.messages ?? []);
+
+    await nixie.kill();
+
+    const allRecords = await ctx.nixie.readRecords();
+    const actions = await ctx.nixie.readActions();
+
+    const records = allRecords.filter((record) => record.thread === 'conversation');
+    const lastSent = sentBefore.at(-1);
+    const firstAfter = sentAfter.at(0);
+    const sentPrefix = serializeInput(lastSent?.messages ?? []).slice(0, -1);
+    const lastInput = JSON.stringify(ctx.inputsSchema.parse(readAfter).at(-1)?.messages ?? []);
+
+    expect({
+      liveGuests,
+      facts: collectLoopFacts(records),
+      sends: ctx.nixie.provider.calls.map((call) => call.body),
+      actions: actions
+        .filter((action) => action.taskID === 'conversation')
+        .map((action) => action.tool),
+      unknown: lastInput.split('nixie does not know whether it ran').length - 1,
+      sendCallsInInput: lastInput.split('toolu_4').length - 1,
+      resumed: {
+        sentBefore: sentPrefix.length > 1,
+        prefix: serializeInput(firstAfter?.messages ?? []).startsWith(sentPrefix),
+        frame: [firstAfter?.cacheKey, firstAfter?.system, serializeInput(firstAfter?.tools ?? [])],
+      },
+      openings: records
+        .filter((record) => record.kind === 'model.transcript_opened')
+        .map((record) => record.payload['reason']),
+      laterHistory: [
+        laterInput.includes('I will read the clock twice and send the bed notes.'),
+        laterInput.includes('Both are queued.'),
+      ],
+    }).toStrictEqual({
+      liveGuests: 0,
+      facts: {
+        calls: [
+          {
+            callKey: expect.any(String),
+            tool: 'time.now',
+            results: 1,
+            inputs: 1,
+            hasAction: false,
+          },
+          {
+            callKey: expect.any(String),
+            tool: 'time.now',
+            results: 1,
+            inputs: 1,
+            hasAction: false,
+          },
+          {
+            callKey: expect.any(String),
+            tool: 'test.send',
+            results: 1,
+            inputs: 1,
+            hasAction: true,
+          },
+          {
+            callKey: expect.any(String),
+            tool: 'test.send',
+            results: 1,
+            inputs: 1,
+            hasAction: true,
+          },
+        ],
+        strayResults: 0,
+        strayInputs: 0,
+        requests: row.requests + 1,
+        repeatedRequests: row.repeated,
+        messages: 4,
+        requestEnds: row.ends,
+        turnEnds: ['finished', 'finished'],
+        keptReplies: 3,
+        voidedKeptReplies: 0,
+      },
+      sends: [
+        { to: 'team', body: 'The bed notes.' },
+        { to: 'team', body: 'The harvest summary.' },
+      ],
+      actions: ['test.send', 'test.send'],
+      unknown: row.unknown,
+      sendCallsInInput: 1,
+      resumed: {
+        sentBefore: true,
+        prefix: true,
+        frame: [lastSent?.cacheKey, lastSent?.system, serializeInput(lastSent?.tools ?? [])],
+      },
+      openings: ['first', 'forget'],
+      laterHistory: [true, true],
+    });
+  },
+);
