@@ -350,9 +350,12 @@ Forgetting and expiry:
   their sandboxes. A restart can remove that sandbox first, so the server also runs the removal for
   every ended task at start, before its restart sweep removes sandboxes. A thread whose keys are
   gone costs a read of the thread and one of the key store, and no write.
-- The key store is a database of its own, so a key removal commits before the invalidation that goes
-  with it. A step that reads a transcript record with no key opens a new transcript with the reason
-  `forget` and the notice, as it does after an invalidation.
+- The session cleanup and the removal of an ended task's keys commit their invalidation before they
+  remove a key. The transcript invalidation at a forget's finish removes the keys inside the
+  transaction that writes its invalidations, and the key store is a database of its own, so that
+  removal commits first. A finish that fails after the removal leaves the keys gone with no
+  invalidation. A step that reads a transcript record with no key opens a new transcript with the
+  reason `forget` and the notice, as it does after an invalidation.
 - A thread's first step after the expiry age opens a new transcript, so no request sends the copy of
   a result that the sweep took.
 - Every forget invalidates every live transcript. A tool can copy a record's text into a transcript
