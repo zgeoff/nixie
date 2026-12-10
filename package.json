@@ -92,7 +92,6 @@
       "fake-indexeddb": "6.2.8",
       "fast-check": "4.11.0",
       "gunshi": "1.0.0-rc.9",
-      "css-what": "8.1.0",
       "happy-dom": "21.0.4",
       "kysely": "0.29.9",
       "msw": "3.0.4",
