@@ -206,6 +206,30 @@ async function setupTest() {
       await runNextStep(tasks.context, runner.runStep);
     },
     runNextStep: (runner: Runner) => runNextStep(tasks.context, runner.runStep),
+
+    // the record that ends a forget of one record, as the erasure runner writes it
+    writeForgetFinished: () =>
+      writeRecords(tasks.context.log, [
+        {
+          kind: erasureFinishedCodec.kind,
+          definitions: { snapshotHash: 'sha256:test' },
+          payload: erasureFinishedCodec.encode({
+            erasureID: crypto.randomUUID(),
+            kind: 'record',
+            targetID: 'record-kale',
+            shortID: null,
+            by: 'user',
+            removedKeys: 1,
+          }),
+        },
+      ]),
+
+    // every record of the log after the sequence, read with its erasable fields
+    readAllAfter: async (sequence: number) => {
+      const entries = await readRecords(tasks.context.log, { afterSequence: sequence });
+
+      return entries.map((entry) => entry.record);
+    },
     writeTaskEndInvalidation: () =>
       writeRecords(tasks.context.log, [
         {
@@ -750,20 +774,7 @@ test("it holds the commit of a step with nothing unread once a forget finishes a
     interrupt: new AbortController().signal,
   });
 
-  await writeRecords(ctx.context.log, [
-    {
-      kind: erasureFinishedCodec.kind,
-      definitions: { snapshotHash: 'sha256:test' },
-      payload: erasureFinishedCodec.encode({
-        erasureID: crypto.randomUUID(),
-        kind: 'record',
-        targetID: 'record-kale',
-        shortID: null,
-        by: 'user',
-        removedKeys: 1,
-      }),
-    },
-  ]);
+  await ctx.writeForgetFinished();
 
   const isHeld = await withWriteTransaction(ctx.context.log.writer, (tx) =>
     Promise.all(holds.map((hold) => hold(tx))),
@@ -801,4 +812,56 @@ test('it ends a failed step held, with no step error, when a session cleanup abo
   expect(records.map((record) => [record.kind, record.payload['isHeld'] ?? null])).toStrictEqual([
     ['task.step_interrupted', true],
   ]);
+});
+
+test("it stores no step error of a failed conversation step once a forget finishes before the step error, and no later record holds the guest's detail", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: {
+        type: 'failed',
+        error: 'invalid_request',
+        detail: 'the seed catalogue is too long',
+      },
+    },
+  ]);
+
+  const finished: number[] = [];
+
+  setFaultPointHandler(async (id, fault) => {
+    if (id === 'loop.step.threw' && fault.id === 'conversation') {
+      const [written] = await ctx.writeForgetFinished();
+
+      invariant(written !== undefined, 'the finish was written');
+
+      finished.push(written.sequence);
+    }
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const [finishedAt] = finished;
+
+  invariant(finishedAt !== undefined, 'the forget finished during the step');
+
+  const after = await ctx.readAllAfter(finishedAt);
+  const progress = await readTestTaskProgress(ctx.context, 'conversation');
+
+  expect({
+    state: progress.state,
+    kinds: after.map((record) => record.kind),
+    holdsDetail: after.some((record) =>
+      JSON.stringify(record).includes('the seed catalogue is too long'),
+    ),
+  }).toStrictEqual({
+    state: 'ready',
+    kinds: ['task.step_interrupted', 'task.lease_expired'],
+    holdsDetail: false,
+  });
 });

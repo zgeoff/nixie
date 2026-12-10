@@ -51,6 +51,7 @@ const faultPointTexts: Readonly<Record<FaultPointID, string>> = {
   'backup.set.copied': 'backup.set.copied',
   'session.checked': 'session.checked',
   'rule_change.started': 'rule_change.started',
+  'loop.request.before': 'loop.request.before',
   'loop.request.stored': 'loop.request.stored',
   'loop.request.sent': 'loop.request.sent',
   'loop.answer.arrived': 'loop.answer.arrived',

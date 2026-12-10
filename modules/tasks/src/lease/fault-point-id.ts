@@ -49,6 +49,7 @@ export type FaultPointID =
   | 'backup.set.copied'
   | 'session.checked'
   | 'rule_change.started'
+  | 'loop.request.before'
   | 'loop.request.stored'
   | 'loop.request.sent'
   | 'loop.answer.arrived'

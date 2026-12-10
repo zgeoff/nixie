@@ -39,6 +39,10 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
     throw buildRefusedError(loop, refused.detail);
   }
 
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.request.before');
+  }
+
   const request = await writeRequestStart(loop, inputHash, inputBytes);
 
   if (NIXIE_TEST_BUILD) {
