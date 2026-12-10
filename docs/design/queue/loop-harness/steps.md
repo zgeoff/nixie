@@ -353,8 +353,8 @@ A forget during a step:
 - The step waits at most 5 seconds for a guest's stop, once for each guest, however many places stop
   it. The stop goes on after the wait, and the code that started the guest removes its sandbox. A
   guest that never stops then holds no cleanup and no later forget.
-- A task has work until its first turn ends, so a step held after it wrote the task's first opening
-  leaves the task with work.
+- A task has work while it has no opening, or no `model.turn_ended` after its newest opening. A step
+  held after it wrote an opening therefore leaves the task with work.
 
 Compaction and overflow:
 
@@ -417,7 +417,10 @@ Compaction and overflow:
 - **The kill points hold with the rounds walked by task steps.** The spike resumed at each of 11
   points, on a log table of its own and with no second holder. Before any role uses the harness, the
   builder runs the same points as crash tests on the real step, and one test with a stale holder.
-  When one repeats a tool by nixie's own choice, the builder stops and reports it.
+  When one repeats a tool by nixie's own choice, the builder stops and reports it. The real step
+  runs the calls of one answer one at a time, so at most one call is running at the spike's K6 and
+  K8. The host stops the guest as soon as its request ends, so no guest is alive at K4 to K8, and
+  those points kill only the host.
 - **A new guest process per step keeps the prompt cache.** The spike read 0, 8,046 and 8,338 cached
   tokens on the 3 requests of one turn, outside a sandbox. The builder checks the same in a real
   sandbox, and keeps one guest for the steps of a turn when the cache misses.
