@@ -4427,7 +4427,7 @@ test('it fails a task on the loop harness at the third death of its guest, each 
   });
 });
 
-test('it fails a task on the loop harness at once on a refused input, and sends that input again to no guest', async () => {
+test("it fails a task on the loop harness at once on a refused input, sends that input again to no guest, and keeps the model API's reason in an erasable field only", async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
 
@@ -4469,6 +4469,10 @@ test('it fails a task on the loop harness at once on a refused input, and sends 
 
   const progress = await readTestTaskProgress(ctx.context, taskID);
   const errors = await ctx.readKinds('task.step_errored');
+  const ends = await ctx.readKinds('model.request_ended');
+
+  const end = ends.find((record) => record.thread === taskID);
+  const payloads = JSON.stringify([...errors, ...ends].map((record) => record.payload));
 
   expect({
     state: progress.state,
@@ -4476,7 +4480,18 @@ test('it fails a task on the loop harness at once on a refused input, and sends 
     errors: errors
       .filter((record) => record.thread === taskID)
       .map((record) => record.payload['reason']),
-  }).toStrictEqual({ state: 'failed', requests: 1, errors: ['invalid_request'] });
+    endErasable: end?.erasable,
+    isDetailInAPayload: payloads.includes('names a block type'),
+  }).toStrictEqual({
+    state: 'failed',
+    requests: 1,
+    errors: ['invalid_request'],
+    endErasable: {
+      status: 'readable',
+      fields: { detail: 'messages.0.content names a block type the model cannot read' },
+    },
+    isDetailInAPayload: false,
+  });
 });
 
 test("it keeps an interrupted task turn on the loop harness ready with the mark on its turn's record, and the next step sends a new request", async () => {
