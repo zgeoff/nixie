@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeThreadRecordInTransaction } from '../inbox/write-thread-record-in-transaction';
+import { createTask } from '../task/create-task';
 import { claimTask } from '../task/projection/claim-task';
 import { runTaskStep } from '../task/run-task-step';
 import { createTestClaim } from '../test-utils/create-test-claim';
@@ -57,16 +58,15 @@ test('it reads the proposals that the task raised after its step started, in ord
 
 test('it leaves out a proposal that the task raised before its step started', async () => {
   const ctx = await setupTest();
-  const claim = await createTestClaim(ctx.context, 'tidy the notes');
-
-  const taskID = claim.lease.workID;
+  const taskID = await createTask(ctx.context, 'tidy the notes');
 
   await ctx.writeProposed(taskID, 'proposal-a');
 
-  const awaited2 = await readRaisedProposals(ctx.context, taskID, {
-    stepKey: 'a step with no start',
-    startSequence: Number.MAX_SAFE_INTEGER,
-  });
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+
+  const awaited2 = await readRaisedProposals(ctx.context, taskID, claim);
 
   expect(awaited2).toStrictEqual([]);
 });
@@ -101,36 +101,53 @@ test('it reads the proposals that an earlier attempt of the step raised when tha
   expect(awaited).toStrictEqual(['proposal-a', 'proposal-b']);
 });
 
-test('it leaves out the proposals of an earlier attempt of the step that failed', async () => {
+test('it reads the proposals of every earlier attempt of the step, one held and one failed', async () => {
   const ctx = await setupTest();
-  const failed = await createTestClaim(ctx.context, 'tidy the notes');
+  const held = await createTestClaim(ctx.context, 'tidy the notes');
 
-  const taskID = failed.lease.workID;
+  const taskID = held.lease.workID;
 
-  await runTaskStep(ctx.context, failed, {
-    runStep: async () => {
-      await ctx.writeProposed(taskID, 'proposal-a');
-
-      throw new Error('the model API refused the request');
-    },
+  const options = {
     leaseMs: 60_000,
     logger: () => {},
     maxStepErrors: 3,
     retryDelayMs: 0,
     maxRetryDelayMs: 0,
+  };
+
+  await runTaskStep(ctx.context, held, {
+    ...options,
+    runStep: async () => {
+      await ctx.writeProposed(taskID, 'proposal-a');
+
+      return { next: 'continue', records: [], acknowledged: [], isHeld: true };
+    },
+  });
+
+  const failed = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(failed);
+
+  await runTaskStep(ctx.context, failed, {
+    ...options,
+    runStep: async () => {
+      await ctx.writeProposed(taskID, 'proposal-b');
+
+      throw new Error('the model API refused the request');
+    },
   });
 
   const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
 
   invariant(claim);
 
-  await ctx.writeProposed(taskID, 'proposal-b');
+  await ctx.writeProposed(taskID, 'proposal-c');
 
   const awaited = await readRaisedProposals(ctx.context, taskID, claim);
 
   expect({ stepKey: claim.stepKey, awaited }).toStrictEqual({
-    stepKey: failed.stepKey,
-    awaited: ['proposal-b'],
+    stepKey: held.stepKey,
+    awaited: ['proposal-a', 'proposal-b', 'proposal-c'],
   });
 });
 
