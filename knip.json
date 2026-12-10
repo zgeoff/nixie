@@ -76,6 +76,7 @@
     // the image build bundles the guest's entry and runs the bundle script by its path, so no import
     // reaches them
     "guests/codex": { "entry": ["src/main.ts", "src/write-guest-bundle.ts"] },
+    "guests/loop": { "entry": ["src/main.ts", "src/write-guest-bundle.ts"] },
     // an eval run is a script a contributor runs by its path
     "modules/memory": { "entry": ["evals/*/run-*-eval.ts"] },
     // TanStack Router loads each route file by its path, and Vite loads the PostCSS config by its

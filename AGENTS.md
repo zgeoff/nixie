@@ -119,6 +119,7 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the pa
 - ONNX Runtime and its tokenizer: `adapters/encoder-onnx`.
 - The CEL library: `modules/policy`.
 - `web-push`: `adapters/push-webpush`.
+- The provider package `@earendil-works/pi-ai`: `guests/loop`.
 
 ## Working here
 

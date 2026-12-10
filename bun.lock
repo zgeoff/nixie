@@ -498,6 +498,21 @@
         "@heynixie/testing": "workspace:*",
       },
     },
+    "guests/loop": {
+      "name": "@heynixie/loop",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/mock-server": "workspace:*",
+        "@heynixie/testing": "workspace:*",
+        "msw": "catalog:",
+      },
+    },
     "guests/render": {
       "name": "@heynixie/render",
       "version": "0.0.0",
@@ -1937,6 +1952,8 @@
     "@heynixie/log": ["@heynixie/log@workspace:modules/log"],
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
+
+    "@heynixie/loop": ["@heynixie/loop@workspace:guests/loop"],
 
     "@heynixie/mail": ["@heynixie/mail@workspace:modules/mail"],
 

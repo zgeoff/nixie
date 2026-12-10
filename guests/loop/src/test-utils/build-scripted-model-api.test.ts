@@ -1,0 +1,53 @@
+import { expect, test } from 'bun:test';
+import { buildScriptedModelAPI } from './build-scripted-model-api';
+
+test('it answers with the scripted events as a stream and records the request', async () => {
+  const api = buildScriptedModelAPI([
+    { kind: 'stream', events: [{ type: 'message_start' }, { type: 'message_stop' }] },
+  ]);
+
+  const response = await api.answerRequest(
+    new Request('https://loop-model.test/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': 'stand-in' },
+      body: '{"model":"claude-sonnet-4-5"}',
+    }),
+  );
+
+  const text = await response.text();
+
+  expect({
+    contentType: response.headers.get('content-type'),
+    text,
+    requests: api.requests,
+  }).toStrictEqual({
+    contentType: 'text/event-stream',
+    text: 'event: message_start\ndata: {"type":"message_start"}\n\nevent: message_stop\ndata: {"type":"message_stop"}\n\n',
+    requests: [
+      {
+        url: 'https://loop-model.test/v1/messages',
+        headers: expect.objectContaining({ 'x-api-key': 'stand-in' }),
+        body: '{"model":"claude-sonnet-4-5"}',
+      },
+    ],
+  });
+});
+
+test('it answers a scripted error with its status and body', async () => {
+  const api = buildScriptedModelAPI([
+    { kind: 'error', status: 401, body: { error: { type: 'authentication_error' } } },
+  ]);
+
+  const response = await api.answerRequest(new Request('https://loop-model.test/v1/messages'));
+  const body: unknown = await response.json();
+
+  expect([response.status, body]).toStrictEqual([401, { error: { type: 'authentication_error' } }]);
+});
+
+test('it answers 500 once the script has no answer left', async () => {
+  const api = buildScriptedModelAPI([]);
+
+  const response = await api.answerRequest(new Request('https://loop-model.test/v1/responses'));
+
+  expect(response.status).toBe(500);
+});

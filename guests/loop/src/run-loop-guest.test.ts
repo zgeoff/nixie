@@ -1,0 +1,173 @@
+import { expect, test } from 'bun:test';
+import { waitForCondition } from '@heynixie/testing';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import type { LoopGuestFrame, ModelAnswer } from '@heynixie/wire/loop';
+import { loopGuestFrameSchema } from '@heynixie/wire/loop';
+import { runLoopGuest } from './run-loop-guest';
+import { buildMockModelAnswer } from './test-utils/build-mock-model-answer';
+import { buildMockRequestFrame } from './test-utils/build-mock-request-frame';
+import type { ModelAdapter } from './types';
+
+function setupTest() {
+  const input = new TransformStream<Uint8Array, Uint8Array>();
+
+  const inputWriter = input.writable.getWriter();
+  const frames: LoopGuestFrame[] = [];
+  const decode = makeFrameDecoder(1 << 24);
+
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+
+  return {
+    frames,
+    sendFrame: (frame: unknown) => {
+      const bytes = encoder.encode(JSON.stringify(frame));
+
+      return inputWriter.write(encodeFrame(bytes));
+    },
+    endInput: () => inputWriter.close(),
+    runGuest: (adapter: ModelAdapter) =>
+      runLoopGuest({
+        input: input.readable,
+        write: (bytes) => {
+          for (const message of decode(bytes)) {
+            const frame: unknown = JSON.parse(decoder.decode(message));
+
+            frames.push(loopGuestFrameSchema.parse(frame));
+          }
+
+          return Promise.resolve();
+        },
+        pickAdapter: () => adapter,
+      }),
+  };
+}
+
+test('it answers a request with one frame that holds the same request', async () => {
+  const ctx = setupTest();
+  const running = ctx.runGuest({ request: () => Promise.resolve(buildMockModelAnswer('Kale.')) });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 31 }));
+  await ctx.endInput();
+
+  await running;
+
+  expect(ctx.frames).toStrictEqual([{ request: 31, ...buildMockModelAnswer('Kale.') }]);
+});
+
+test('it answers a second request while the first is still open', async () => {
+  const ctx = setupTest();
+  const first = Promise.withResolvers<ModelAnswer>();
+
+  const running = ctx.runGuest({
+    request: (input) =>
+      input.cacheKey === 'first' ? first.promise : Promise.resolve(buildMockModelAnswer('Second.')),
+  });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 1, input: { cacheKey: 'first' } }));
+  await ctx.sendFrame(buildMockRequestFrame({ request: 2, input: { cacheKey: 'second' } }));
+
+  await waitForCondition(() => ctx.frames.length === 1);
+
+  first.resolve(buildMockModelAnswer('First.'));
+
+  await ctx.endInput();
+
+  await running;
+
+  expect(ctx.frames).toStrictEqual([
+    { request: 2, ...buildMockModelAnswer('Second.') },
+    { request: 1, ...buildMockModelAnswer('First.') },
+  ]);
+});
+
+test('it answers an aborted request as failed with the error aborted', async () => {
+  const ctx = setupTest();
+
+  const running = ctx.runGuest({
+    request: (_input, _profile, signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('the request was aborted')));
+      }),
+  });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 5 }));
+  await ctx.sendFrame({ type: 'abort', request: 5 });
+  await ctx.endInput();
+
+  await running;
+
+  expect(ctx.frames).toStrictEqual([
+    { request: 5, type: 'failed', error: 'aborted', detail: 'Error: the request was aborted' },
+  ]);
+});
+
+test('it answers a request whose adapter throws as failed with the error guest', async () => {
+  const ctx = setupTest();
+
+  const running = ctx.runGuest({
+    request: () => Promise.reject(new Error('the adapter broke')),
+  });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 9 }));
+  await ctx.endInput();
+
+  await running;
+
+  expect(ctx.frames).toStrictEqual([
+    { request: 9, type: 'failed', error: 'guest', detail: 'Error: the adapter broke' },
+  ]);
+});
+
+test('it passes the output schema of a check to the adapter', async () => {
+  const ctx = setupTest();
+  const outputs: unknown[] = [];
+
+  const running = ctx.runGuest({
+    request: (_input, _profile, _signal, output) => {
+      outputs.push(output);
+
+      return Promise.resolve(buildMockModelAnswer('{}'));
+    },
+  });
+
+  await ctx.sendFrame(buildMockRequestFrame({ output: { type: 'object' } }));
+  await ctx.endInput();
+
+  await running;
+
+  expect(outputs).toStrictEqual([{ type: 'object' }]);
+});
+
+test('it rejects a frame that fails its schema and aborts the open requests', async () => {
+  const ctx = setupTest();
+  const aborted: boolean[] = [];
+
+  const running = ctx.runGuest({
+    request: (_input, _profile, signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener('abort', () => {
+          aborted.push(true);
+
+          resolve(buildMockModelAnswer('Late.'));
+        });
+      }),
+  });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 3 }));
+  await ctx.sendFrame({ type: 'request', request: 4 });
+
+  await expect(running).toReject();
+
+  expect(aborted).toStrictEqual([true]);
+});
+
+test('it rejects a request that reuses the number of an open request', async () => {
+  const ctx = setupTest();
+  const running = ctx.runGuest({ request: () => new Promise<ModelAnswer>(() => {}) });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 6 }));
+  await ctx.sendFrame(buildMockRequestFrame({ request: 6 }));
+
+  expect(running).rejects.toThrowWithMessage(Error, /request 6 while it is open/u);
+});
