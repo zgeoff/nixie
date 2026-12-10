@@ -4713,6 +4713,173 @@ test("it stores nothing more of a task step on the loop harness once a forget fi
   });
 });
 
+test("it holds the rerun of a task step on the loop harness that asked for its report when a forget finishes before the rerun's commit", async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest: scripted.startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  await ctx.runNextStep(runner);
+
+  const [opened] = await ctx.readKinds('task.run_opened');
+
+  invariant(opened);
+
+  const runID = opened.payload['runID'];
+
+  invariant(typeof runID === 'string', 'a task run opens with a run ID');
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'task.run_report_requested',
+      definitions: ctx.context.definitions(),
+      thread: taskID,
+      payload: { taskID, runID, stepKey: `${taskID}:2`, reportID: 'rep0000001' },
+      erasable: { summary: 'Done.' },
+    },
+  ]);
+
+  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
+
+  const forget = { isDone: false };
+
+  setFaultPointHandler(async (id, context) => {
+    if (id === 'step.commit.before' && context.id === taskID && !forget.isDone) {
+      forget.isDone = true;
+
+      await ctx.finishForget('record');
+    }
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  const committedBefore = await ctx.readKinds('task.step_committed');
+
+  await ctx.runNextStep(runner);
+
+  const committed = await ctx.readKinds('task.step_committed');
+  const interrupted = await ctx.readKinds('task.step_interrupted');
+
+  expect({
+    commits: committed.length - committedBefore.length,
+    interrupted: interrupted
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['isHeld'] ?? null),
+  }).toStrictEqual({ commits: 0, interrupted: [true] });
+});
+
+test('it settles the calls of a round that a task step on the loop harness left open before its rerun takes the report shortcut, and sends no request', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const answer = buildMockLoopAnswer('I will read the clock.');
+
+  invariant(answer.type === 'answer');
+
+  const scripted = buildScriptedLoopGuest([
+    {
+      kind: 'answer',
+      answer: {
+        ...answer,
+        stop: 'calls',
+        message: {
+          ...answer.message,
+          content: [{ type: 'call', id: 'call-1', name: 'time.now', input: {} }],
+        },
+      },
+    },
+  ]);
+
+  const calls = { count: 0 };
+
+  const tools = buildStubToolEndpoint({
+    onCall: () => {
+      calls.count += 1;
+    },
+  });
+
+  const runner = await ctx.startRunner({
+    tools: tools.endpoint,
+    loop: {
+      startGuest: scripted.startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  await ctx.runNextStepWithNoRetryDelay(runner);
+
+  const [opened] = await ctx.readKinds('task.run_opened');
+
+  invariant(opened);
+
+  const runID = opened.payload['runID'];
+
+  invariant(typeof runID === 'string', 'a task run opens with a run ID');
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'task.run_report_requested',
+      definitions: ctx.context.definitions(),
+      thread: taskID,
+      payload: { taskID, runID, stepKey: `${taskID}:2`, reportID: 'rep0000001' },
+      erasable: { summary: 'Done.' },
+    },
+  ]);
+
+  const callsBefore = calls.count;
+  const requestsBefore = scripted.sent.filter((frame) => frame.type === 'request').length;
+
+  await ctx.runNextStepWithNoRetryDelay(runner);
+
+  expect({
+    calls: calls.count - callsBefore,
+    requests: scripted.sent.filter((frame) => frame.type === 'request').length - requestsBefore,
+  }).toStrictEqual({ calls: 1, requests: 0 });
+});
+
 test('it stores no failure of a task step on the loop harness that fails after a forget finished during it', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();

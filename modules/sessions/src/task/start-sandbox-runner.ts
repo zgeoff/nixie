@@ -23,10 +23,10 @@ import {
 import invariant from 'tiny-invariant';
 import type { Actor } from 'xstate';
 import { createActor } from 'xstate';
+import { probeForgetFinished } from '../loop/probe-forget-finished';
 import type { TaskImp, TaskImpParts } from '../sandbox/task-imp-machine';
 import { taskImpMachine } from '../sandbox/task-imp-machine';
 import { runConversationStep } from '../step/run-conversation-step';
-import { voidLostReplies } from '../step/void-lost-replies';
 import type { SessionCleanupCause } from '../types';
 import { createWorkerSandbox } from '../utils/create-worker-sandbox';
 import type { SessionGuard } from '../utils/make-session-guard';
@@ -55,6 +55,7 @@ import { readStartedRun } from './read-started-run';
 import { releaseTaskImp } from './release-task-imp';
 import { removeEndedTaskKeys } from './remove-ended-task-keys';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
+import { runReportRerun } from './run-report-rerun';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
 
 export interface SandboxRunner {
@@ -345,18 +346,17 @@ async function runGuardedStep(
   invariant(input.run !== null, `the sandbox runner runs a task run, and ${input.taskID} has none`);
 
   const taskRun = input.run;
+  const isLoop = runner.options.loop !== undefined;
 
-  // The rerun of a step that asked for its report runs no model turn, and it voids the replies the
-  // attempt that died left, unless the loop harness, which keeps each reply, wrote them.
-  if (taskRun.reportID !== null) {
-    await (runner.options.loop === undefined ? voidLostReplies({ context }, input) : undefined);
+  // a loop step that ends before its turn, the report's rerun included, ends held after a forget
+  if (isLoop) {
+    input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
+  }
 
-    return {
-      next: 'wait',
-      records: [],
-      acknowledged: [],
-      sessionBoundary: input.sessionBoundary,
-    };
+  const rerun = taskRun.reportID === null ? null : await runReportRerun({ context, isLoop }, input);
+
+  if (rerun !== null) {
+    return rerun;
   }
 
   const run = await readStartedRun(runner, input.taskID);

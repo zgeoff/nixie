@@ -1,7 +1,6 @@
-import { erasureFinishedCodec } from '@heynixie/log/erasure';
 import type { KeyStoreTables, LogRecord, LogTables, WriteTransaction } from '@heynixie/log/records';
 import { modelTranscriptOpenedCodec } from '@heynixie/models';
-import { sql } from 'kysely';
+import { probeForgetFinished } from './probe-forget-finished';
 import type { LoopStep } from './types';
 
 // True when a forget other than an expiry finished after the step's claim, or when the key of the
@@ -11,22 +10,14 @@ export async function probeStepCut(
   tx: WriteTransaction,
   loop: Pick<LoopStep, 'step' | 'records'>,
 ): Promise<boolean> {
-  const records = tx.$extendTables<LogTables>();
+  const isFinished = await probeForgetFinished(tx, loop.step.input.startSequence);
 
-  const finished = await records
-    .selectFrom('records')
-    .select('sequence')
-    .where('sequence', '>', loop.step.input.startSequence)
-    .where('kind', '=', erasureFinishedCodec.kind)
-    .where(sql`json_extract(payload, '$.kind')`, '!=', 'expiry')
-    .limit(1)
-    .executeTakeFirst();
-
-  if (finished !== undefined) {
+  if (isFinished) {
     return true;
   }
 
-  const opening = await records
+  const opening = await tx
+    .$extendTables<LogTables>()
     .selectFrom('records')
     .select(['sequence', 'key_id'])
     .where('thread', '=', loop.step.input.taskID)

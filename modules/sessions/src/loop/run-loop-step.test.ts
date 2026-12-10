@@ -24,8 +24,9 @@ import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
 import type { ScriptedReply } from '../test-utils/build-scripted-loop-guest';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
+import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
 import { runNextStep } from '../test-utils/run-next-step';
-import type { ImageTally, InStepActions } from '../types';
+import type { ImageTally, InStepActions, TurnStop } from '../types';
 import type { StartLoopGuest } from './types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
@@ -33,6 +34,7 @@ type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 interface RunnerOptions {
   readonly imageBudget?: ImageTally;
   readonly startGuest?: StartLoopGuest;
+  readonly spend?: TurnStop;
 }
 
 async function setupTest() {
@@ -142,6 +144,7 @@ async function setupTest() {
 
       const runner = await startConversationRunner({
         ...(options.imageBudget === undefined ? {} : { imageBudget: options.imageBudget }),
+        ...(options.spend === undefined ? {} : { spend: options.spend }),
         context: tasks.context,
         profile: { profile: buildMockModelProfile(), credential: buildMockCredentialRef() },
         store: credentials.store,
@@ -749,6 +752,35 @@ test('it refuses the first opening of a step that a forget cut before it wrote a
   });
 });
 
+test('it ends a step held with no step error when its spend check fails after a forget finished', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+    {
+      spend: buildStubTurnStop({
+        checkTurns: async () => {
+          await ctx.writeForgetFinished();
+
+          throw new Error('the turn count read failed');
+        },
+      }),
+    },
+  );
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const endings = await ctx.readKinds([
+    'task.step_committed',
+    'task.step_errored',
+    'task.step_interrupted',
+  ]);
+
+  expect(endings.map((record) => [record.kind, record.payload['isHeld'] ?? null])).toStrictEqual([
+    ['task.step_interrupted', true],
+  ]);
+});
+
 test('it stores the records of a step claimed after a forget finished, with no hold', async () => {
   const ctx = await setupTest();
 
@@ -890,6 +922,7 @@ test("it holds the commit of a step with nothing unread once a forget finishes a
   const ctx = await setupTest();
   const started = await ctx.startRunner([]);
 
+  // a later call replaces an earlier one, as the task runner keeps it
   const holds: Parameters<StepInput['holdEndingsWhen']>[0][] = [];
 
   const result = await started.runner.runStep({
@@ -898,7 +931,7 @@ test("it holds the commit of a step with nothing unread once a forget finishes a
     stepKey: 'conversation:4',
     startSequence: 1,
     holdEndingsWhen: (hold) => {
-      holds.push(hold);
+      holds.splice(0, holds.length, hold);
     },
     lease: {
       kind: 'task',
