@@ -11,6 +11,8 @@ test('it builds a default step input', () => {
     'lease',
     'inbox',
     'wake',
+    'startSequence',
+    'holdEndingsWhen',
     'sessionBoundary',
     'signal',
     'interrupt',
@@ -32,6 +34,7 @@ test('it builds a default step input', () => {
     },
     inbox: [],
     wake: { hop: 0, cause: { kind: 'owner' } },
+    startSequence: 1,
     sessionBoundary: null,
   });
 });
