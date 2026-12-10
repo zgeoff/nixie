@@ -36,6 +36,8 @@ import {
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildCountAnswer } from '../test-utils/build-count-answer';
+import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
+import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildStubMemory } from '../test-utils/build-stub-memory';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
@@ -152,6 +154,7 @@ async function setupTest(
         | 'skills'
         | 'skillMountTools'
         | 'skillMountToolsOff'
+        | 'loop'
       >
     > = {},
   ) => {
@@ -190,6 +193,7 @@ async function setupTest(
       },
       ...(parts.inStepActions === undefined ? {} : { inStepActions: parts.inStepActions }),
       ...(parts.skills === undefined ? {} : { skills: parts.skills }),
+      ...(parts.loop === undefined ? {} : { loop: parts.loop }),
     });
 
     host.defer(() => runner.stop());
@@ -4360,5 +4364,182 @@ test('it runs the next step of a task on a new imp that holds the replaced key, 
     before: [secretNames.get('not-a-real-stored-key-1')],
     after: [secretNames.get('not-a-real-stored-key-2')],
     turnSandboxes: [...before, ...after].map((sandbox) => sandbox.id),
+  });
+});
+
+test('it fails a task on the loop harness at the third death of its guest, each a request with no answer', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'close' },
+    { kind: 'close' },
+    { kind: 'close' },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest: scripted.startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  await ctx.runNextStepWithNoRetryDelay(runner);
+  await ctx.runNextStepWithNoRetryDelay(runner);
+  await ctx.runNextStepWithNoRetryDelay(runner);
+
+  const progress = await readTestTaskProgress(ctx.context, taskID);
+  const ends = await ctx.readKinds('model.request_ended');
+  const errors = await ctx.readKinds('task.step_errored');
+
+  expect({
+    state: progress.state,
+    ends: ends
+      .filter((record) => record.thread === taskID)
+      .map((record) => [record.payload['outcome'], record.payload['error']]),
+    errors: errors
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['reason']),
+  }).toStrictEqual({
+    state: 'failed',
+    ends: [
+      ['failed', 'guest'],
+      ['failed', 'guest'],
+      ['failed', 'guest'],
+    ],
+    errors: ['guest', 'guest', 'guest'],
+  });
+});
+
+test('it fails a task on the loop harness at once on a refused input, and sends that input again to no guest', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    {
+      kind: 'answer',
+      answer: {
+        type: 'failed',
+        error: 'invalid_request',
+        detail: 'messages.0.content names a block type the model cannot read',
+      },
+    },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest: scripted.startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  await ctx.runNextStepWithNoRetryDelay(runner);
+
+  const progress = await readTestTaskProgress(ctx.context, taskID);
+  const errors = await ctx.readKinds('task.step_errored');
+
+  expect({
+    state: progress.state,
+    requests: scripted.sent.filter((frame) => frame.type === 'request').length,
+    errors: errors
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['reason']),
+  }).toStrictEqual({ state: 'failed', requests: 1, errors: ['invalid_request'] });
+});
+
+test("it keeps an interrupted task turn on the loop harness ready with the mark on its turn's record, and the next step sends a new request", async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.'), when: 'on_abort' },
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at 12:40.') },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest: scripted.startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  const cut = ctx.runNextStep(runner);
+
+  await waitForCondition(() => scripted.sent.some((frame) => frame.type === 'request'));
+  await writeTaskControl(ctx.context, { taskID, control: 'interrupt' });
+  await cut;
+
+  const progress = await readTestTaskProgress(ctx.context, taskID);
+
+  await ctx.runNextStep(runner);
+
+  const turns = await ctx.readKinds('model.turn_ended');
+  const ends = await ctx.readKinds('model.request_ended');
+
+  expect({
+    stateAfterCut: progress.state,
+    turns: turns
+      .filter((record) => record.thread === taskID)
+      .map((record) => [record.payload['outcome'], record.payload['isInterrupted'] ?? null]),
+    ends: ends
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['outcome']),
+    requests: scripted.sent.filter((frame) => frame.type === 'request').length,
+  }).toStrictEqual({
+    stateAfterCut: 'ready',
+    turns: [
+      ['interrupted', true],
+      ['finished', null],
+    ],
+    ends: ['aborted'],
+    requests: 2,
   });
 });
