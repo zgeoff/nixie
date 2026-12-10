@@ -18,7 +18,7 @@ export interface DestinationFacts {
   readonly isTask: boolean;
 }
 
-export const noDestinationFacts: DestinationFacts = {
+const noDestinationFacts: DestinationFacts = {
   isKnown: false,
   isSelf: false,
   isTask: false,

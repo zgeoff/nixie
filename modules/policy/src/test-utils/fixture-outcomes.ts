@@ -1,7 +1,7 @@
 // The calls of fixtureCalls through the decision point of the release before the places directory
 // held marks, which held each place at a level, and through today's, which holds the marks and the
 // place rules that the upgrade writes. The first outcome was recorded from that release.
-export type FixtureOutcome = 'allow' | 'ask' | 'deny';
+type FixtureOutcome = 'allow' | 'ask' | 'deny';
 
 export interface FixtureOutcomeRow {
   readonly title: string;

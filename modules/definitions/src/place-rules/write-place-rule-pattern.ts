@@ -10,7 +10,7 @@ import type { Transaction } from 'kysely';
 import { readCurrentRule } from '../runtime/read-current-rule';
 import { writeRuntimeRuleInTransaction } from '../runtime/write-runtime-rule';
 
-export type PlaceRuleBase = 'blocked' | 'read' | 'act';
+type PlaceRuleBase = 'blocked' | 'read' | 'act';
 
 export interface PlaceRulePattern {
   readonly base: PlaceRuleBase;

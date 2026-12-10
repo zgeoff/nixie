@@ -22,14 +22,6 @@ import { writePlaceRulePattern } from './write-place-rule-pattern';
 
 export type PlaceLevelContext = PlaceWriteContext;
 
-export function toRuleContext(context: PlaceLevelContext): ProposalContext {
-  return {
-    log: context.log,
-    clock: context.log.writer.clock,
-    definitions: context.definitions,
-  };
-}
-
 // Gives the place of a key the level: it adds or marks the entry and lists the key in the place
 // rules that give the level, in the caller's transaction. A level never lowers unless the write
 // says so, and a block never lifts unless it says so.
@@ -106,6 +98,14 @@ export async function writePlaceLevelInTransaction(
   const raised = move === 'widening' ? 'raised' : 'lowered';
 
   return { status: entry === undefined ? 'added' : raised, placeID };
+}
+
+function toRuleContext(context: PlaceLevelContext): ProposalContext {
+  return {
+    log: context.log,
+    clock: context.log.writer.clock,
+    definitions: context.definitions,
+  };
 }
 
 // Takes the key out of every place rule, for a place that leaves the directory. The caller runs

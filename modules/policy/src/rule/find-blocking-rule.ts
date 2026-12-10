@@ -1,23 +1,18 @@
 import type { RuleCall, RuleEntry } from '../types';
 import { isRuleMatch } from './is-rule-match';
 
-// A deny rule with only destinations speaks for a place alone, wherever a call reaches it: the
-// fields that narrow a rule to a tool, an effect, a task or a condition are all absent.
+// The fields that a rule may hold and still speak for a place alone: what a rule says about which
+// calls it matches beyond its destinations would narrow it to a tool, an effect or a condition.
+const placeDenyFields = new Set(['id', 'outcome', 'destinations', 'note', 'expires', 'mandate']);
+
+// A deny rule with only destinations speaks for a place alone, wherever a call reaches it.
 export function isPlaceDenyRule(entry: RuleEntry): boolean {
   const rule = entry.rule;
 
   return (
     rule.outcome === 'deny' &&
     rule.destinations !== undefined &&
-    rule.tools === undefined &&
-    rule.effects === undefined &&
-    rule.contexts === undefined &&
-    rule.tasks === undefined &&
-    rule.checks === undefined &&
-    rule.sources === undefined &&
-    rule.vaultGroups === undefined &&
-    rule.except === undefined &&
-    rule.cel === undefined
+    Object.keys(rule).every((field) => placeDenyFields.has(field))
   );
 }
 
