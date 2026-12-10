@@ -5,7 +5,8 @@
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
 This part is for the builder of the records, part 1 of the [build order](README.md#readiness). It
-also holds the image rules of part 4, and the notice and the log view's switch of part 6.
+also holds the image rules of part 4, the invalidation at a forget's finish of part 6, and the
+notice and the log view's switch of part 7.
 
 The harness stores every message of a turn request, sent or answered, as a record on the task's
 thread. The input builder reads only those records, so 2 builds from the same records give the same
@@ -336,7 +337,7 @@ Forgetting and expiry:
   | -------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
   | a step, after it writes an opening record and before it sends a request                      | those before the opening                              |
   | the session cleanup of a forget, where it sends the purge frame today                        | all on each thread it visits                          |
-  | the transcript invalidation of a forget, on each thread that the session cleanup left        | those before the invalidation that it writes          |
+  | the transcript invalidation at a forget's finish, on every thread that holds a transcript    | all on each such thread                               |
   | the removal of an ended task's keys, in the sandbox runner's sweep and at the server's start | those before the invalidation that the removal writes |
 
 - The function deletes the keys in chunks with one checkpoint. The log's `removeRecordKey` costs a
@@ -349,21 +350,25 @@ Forgetting and expiry:
   their sandboxes. A restart can remove that sandbox first, so the server also runs the removal for
   every ended task at start, before its restart sweep removes sandboxes. A thread whose keys are
   gone costs a read of the thread and one of the key store, and no write.
-- The cleanup writes `model.session_invalidated` before it removes a key, and the next step opens a
-  new transcript. A live transcript therefore never holds a record without its key.
+- The key store is a database of its own, so a key removal commits before the invalidation that goes
+  with it. A step that reads a transcript record with no key opens a new transcript with the reason
+  `forget` and the notice, as it does after an invalidation.
 - A thread's first step after the expiry age opens a new transcript, so no request sends the copy of
   a result that the sweep took.
 - Every forget invalidates every live transcript. A tool can copy a record's text into a transcript
   on a thread that the record never woke, and nixie keeps no list of which thread read which record.
+- An expiry is not a forget. Its finish invalidates no transcript.
 - The session cleanup runs for the same causes as today, and it alone removes a thread's summaries
-  and web fetch links. `cleanErasure` in the log's erasure tree then calls a second effect,
-  `invalidateTranscripts`, for every forget, including the cause `sessions: 'none'` and a cause with
-  no wake.
-- `invalidateTranscripts` visits the conversation and every open task whose thread still holds a
-  transcript key, which `probeTranscriptKeys` reads. On each it waits for the step in flight, as the
-  session cleanup does. It then writes `model.session_invalidated` with `scope: 'transcript'` and no
-  cause field, and removes the keys of the transcript records before that record. It removes nothing
-  else, and a second call finds no key and writes nothing.
+  and web fetch links. The runner's `invalidateTranscripts` effect runs in the transaction that
+  writes `erasure.finished`, for every erasure but an expiry, including the cause
+  `sessions: 'none'`, a cause with no wake and each child of a tree. It waits for no step.
+- The effect removes the key of every transcript record on every thread, ended tasks included, and
+  writes `model.session_invalidated` with `scope: 'transcript'` and no cause field on each thread
+  that held a key, or whose newest opening is newer than its newest invalidation. It removes nothing
+  else. A second call writes nothing, and a repeat that finds `erasure.finished` written calls no
+  effect.
+- That `erasure.finished` record is the gate for a loop step in flight, as [the steps](./steps.md)
+  say.
 
 What the client shows:
 

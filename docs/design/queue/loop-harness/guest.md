@@ -5,7 +5,7 @@
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
 This part is for the builder of the guest and its profile, and of tool search, parts 3 and 5 of the
-[build order](README.md#readiness). It also holds the roles and the checker, of part 6.
+[build order](README.md#readiness). It also holds the roles and the checker, of part 7.
 
 The guest takes one model input in a frame, sends it to the model API through the provider package,
 and answers with the model's message. It stores nothing, calls no tool and retries nothing. Pick the
