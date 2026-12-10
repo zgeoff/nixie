@@ -81,6 +81,11 @@ async function setupTest() {
         return [];
       }
 
+      // the attempt's start, which runs the step's check after its lease check
+      await withWriteTransaction(tasks.context.log.writer, async (tx) => {
+        await request.requireUncut?.(tx);
+      });
+
       approval.isPending = false;
 
       await request.runCall({

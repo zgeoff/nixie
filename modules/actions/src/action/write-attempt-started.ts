@@ -1,3 +1,4 @@
+import type { WriteTransaction } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { requireLease, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
@@ -26,6 +27,10 @@ export interface AttemptStartOptions {
   // hold that began since the check rolls the write back, and a hold that begins after the
   // admission waits for the call.
   readonly admitTool?: AdmitTool | undefined;
+
+  // The check of the step that runs the attempt, after the lease check. When it throws, the
+  // transaction writes no attempt, so the action stays pending for the next step.
+  readonly requireUncut?: ((tx: WriteTransaction) => Promise<void>) | undefined;
 }
 
 export function isPastDeadline(action: Pick<ActionRow, 'deadline_at'>, now: number): boolean {
@@ -100,6 +105,8 @@ function readAndWriteStart(
     const now = context.clock.now();
 
     await requireLease(tx, attempt.lease, now);
+
+    await options.requireUncut?.(tx);
 
     const action = await tx
       .$extendTables<ActionsTables>()

@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { readRecords, withWriteTransaction } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { buildStepRunID, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { StepResult } from '@heynixie/tasks/task';
 import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
@@ -173,9 +173,8 @@ function pickTurnFacts(loop: LoopStep): TurnFacts {
   };
 }
 
-// An approved call that no step ran goes before the request, and its outcome joins the inbox the
-// request reads. The action queue writes the call's records outside the step's checked writes, so
-// the step checks its cut before any call runs: a cut step runs none, and the next step runs each.
+// An approved call that no step ran goes before the request, and its outcome joins the inbox. Each
+// attempt's start checks the step's cut, so a cut step starts none and the next step runs each.
 async function runApprovedBeforeRequest(loop: LoopStep): Promise<void> {
   const run = loop.step.run;
   const actions = run.inStepActions;
@@ -184,12 +183,11 @@ async function runApprovedBeforeRequest(loop: LoopStep): Promise<void> {
     return;
   }
 
-  await withWriteTransaction(run.context.log.writer, (tx) => requireStepUncut(tx, loop));
-
   const input = await runApprovedOnToken(run, {
     actions,
     input: loop.step.input,
     token: loop.token,
+    requireUncut: (tx) => requireStepUncut(tx, loop),
   });
 
   loop.step = { ...loop.step, input };

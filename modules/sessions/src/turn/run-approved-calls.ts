@@ -1,3 +1,4 @@
+import type { WriteTransaction } from '@heynixie/log/records';
 import { readInbox } from '@heynixie/tasks/inbox';
 import { buildStepRunID, markBeforeTurnFailure } from '@heynixie/tasks/runner';
 import type { StepInput } from '@heynixie/tasks/task';
@@ -52,6 +53,9 @@ export interface HeldApprovedRun {
 
   // the token of the step that holds the task, which its caller stops
   readonly token: string;
+
+  // the loop step's own check, which each attempt's start runs after its lease check
+  readonly requireUncut?: (tx: WriteTransaction) => Promise<void>;
 }
 
 // Runs each pending call under a step token its caller holds, and gives the input with the inbox as
@@ -66,6 +70,7 @@ export async function runApprovedOnToken(
     .run({
       lease: input.lease,
       runCall: (request) => run.endpoint.runApproved(held.token, request),
+      ...(held.requireUncut === undefined ? {} : { requireUncut: held.requireUncut }),
     })
     .catch((error: unknown) => {
       markBeforeTurnFailure(error);

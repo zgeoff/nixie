@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log/records';
+import type { JSONObject, WriteTransaction } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Lease } from '@heynixie/tasks/runner';
@@ -33,6 +33,10 @@ export interface InStepActionsOptions {
 
   // the lapse of each family, which a proposal that holds an action takes
   readonly proposalConfig?: ProposalConfig | undefined;
+
+  // The step's own check, in each transaction that starts or refuses an attempt, after the lease
+  // check. A step that a forget cut starts no attempt, and the next step runs the action.
+  readonly requireUncut?: ((tx: WriteTransaction) => Promise<void>) | undefined;
 }
 
 // An action the step settled: the outcome record it wrote, and what its call returned, which no
@@ -143,6 +147,8 @@ async function runInStepAction(
     const [sequence] = await withWriteTransaction(context.log.writer, async (tx) => {
       await requireLease(tx, attempt.lease, context.clock.now());
 
+      await options.requireUncut?.(tx);
+
       return writeRefusalInTransaction(tx, context, {
         attempt,
         step,
@@ -163,6 +169,7 @@ async function runInStepAction(
     resetWhenBarred: false,
     readHeldToolPrefixes: options.readHeldToolPrefixes,
     admitTool: options.admitTool,
+    requireUncut: options.requireUncut,
   });
 
   if (start.kind === 'past_deadline') {
