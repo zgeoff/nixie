@@ -51,8 +51,8 @@ flowchart LR
 
 The owner has answered every question of the design, and what stays open is a measurement.
 
-- Part 1 is built: the records, the input builder, the recorder's lease check and hook, and the key
-  removal. Part 2 is in build. The guest of part 3 has no question left to wait for.
+- Parts 1, 2 and 6 are built: the records, the step with its recovery and a crash test for each kill
+  point, and the forgets in flight. The guest of part 3 has no question left to wait for.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.

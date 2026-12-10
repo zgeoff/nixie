@@ -355,12 +355,14 @@ Forgetting and expiry:
   transaction that writes its invalidations, and the key store is a database of its own, so that
   removal commits first. A finish that fails after the removal leaves the keys gone with no
   invalidation. A step that reads a transcript record with no key opens a new transcript with the
-  reason `forget` and the notice, as it does after an invalidation.
+  reason `forget`, and writes the notice, because only a forget whose finish has not committed
+  leaves that state.
 - A thread's first step after the expiry age opens a new transcript, so no request sends the copy of
   a result that the sweep took.
-- Every forget invalidates every live transcript. A tool can copy a record's text into a transcript
-  on a thread that the record never woke, and nixie keeps no list of which thread read which record.
-- An expiry is not a forget. Its finish invalidates no transcript.
+- The finish of every erasure except an expiry invalidates every live transcript. A tool can copy a
+  record's text into a transcript on a thread that the record never woke, and nixie keeps no list of
+  which thread read which record.
+- The finish of an expiry invalidates no transcript.
 - The session cleanup runs for the same causes as today, and it alone removes a thread's summaries
   and web fetch links. The runner's `invalidateTranscripts` effect runs in the transaction that
   writes `erasure.finished`, for every erasure but an expiry, including the cause
@@ -375,11 +377,12 @@ Forgetting and expiry:
 
 What the client shows:
 
-- The step writes `model.session_opened` in the transaction of an opening record only when the
-  opening's reason is `forget` and a forget wrote the invalidation it answers. The removal of an
-  ended task's keys writes its invalidation with `scope: 'task_end'`, and no forget writes that
-  scope. A task that opens again after that removal therefore gets a new transcript with the reason
-  `forget` and no notice.
+- The step writes `model.session_opened`, the notice, in the transaction of an opening record only
+  when the opening's reason is `forget`, and then in 2 cases: the invalidation the opening answers
+  has a scope other than `task_end`, or a transcript record lost its key and no invalidation follows
+  the opening. The removal of an ended task's keys writes its invalidation with `scope: 'task_end'`,
+  and no forget writes that scope. A task that opens again after that removal therefore gets a new
+  transcript with the reason `forget` and no notice.
 - That `model.session_opened` holds the kind `rebuild` and the reason `forget`, which the API's
   `toRebuild` turns into the client's notice. An opening for any other reason writes none.
 - The client marks a summary as erased when a `model.session_invalidated` record is newer than the

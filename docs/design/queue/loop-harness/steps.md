@@ -349,7 +349,8 @@ A forget during a step:
   held the same way.
 - A held interruption counts nothing toward the restart rule.
 - A transcript with a record that lost its key is not live. The next step opens a new transcript
-  with the reason `forget` and the notice, and stores the open request as `interrupted`.
+  with the reason `forget`, writes the notice as [the records](./records.md#constraints) say, and
+  stores the open request as `interrupted`.
 - The step waits at most 5 seconds for a guest's stop, once for each guest, however many places stop
   it. The stop goes on after the wait, and the code that started the guest removes its sandbox. A
   guest that never stops then holds no cleanup and no later forget.
@@ -418,10 +419,11 @@ Compaction and overflow:
   points, on a log table of its own and with no second holder. Before any role uses the harness, the
   builder runs the same points as crash tests on the real step, and one test with a stale holder.
   When one repeats a tool by nixie's own choice, the builder stops and reports it. A step runs the
-  calls of one answer one at a time, so at most one call is running at the spike's
-  [kill points](../../../../research/loop-harness-steps/results.md#kill-points) K6 and K8. The host
-  has stopped the guest by K4, under the rules for one request at a time, so K4 to K8 kill only the
-  host.
+  calls of one answer one at a time, so at most one call is running at 2 of the spike's
+  [kill points](../../../../research/loop-harness-steps/results.md#kill-points): K6, where every
+  intent is stored and no result is, and K8, where one result is stored and the other calls are not.
+  The host has stopped the guest by K4, where the model's whole answer has arrived and no call has
+  started, under the rules for one request at a time. K4 to K8 therefore kill only the host.
 - **A new guest process per step keeps the prompt cache.** The spike read 0, 8,046 and 8,338 cached
   tokens on the 3 requests of one turn, outside a sandbox. The builder checks the same in a real
   sandbox, and keeps one guest for the steps of a turn when the cache misses.
