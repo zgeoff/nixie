@@ -109,51 +109,29 @@ test('it sends the next try after a reused client action ID under a new one', as
   expect(new Set(ctx.clientActionIDs).size).toBe(2);
 });
 
-test('it sends a trust to read with its place hash and asks for no passkey', async () => {
-  const ctx = setupTest();
+test.each(['read', 'act'] as const)(
+  'it takes the passkey check for a trust to %s, though the row lists no passkey choice',
+  async (trust) => {
+    const ctx = setupTest();
 
-  await createDeviceSession();
+    await createDeviceSession();
 
-  act(() => {
-    ctx.hook.result.current.send({
-      proposalID: 'proposal-1',
-      actionHash: 'sha256:abc',
-      choice: 'approve',
-      trust: 'read',
-      placeHash: 'sha256:place-read',
+    act(() => {
+      ctx.hook.result.current.send({
+        proposalID: 'proposal-1',
+        actionHash: 'sha256:abc',
+        choice: 'approve',
+        trust,
+        placeHash: `sha256:place-${trust}`,
+      });
     });
-  });
 
-  await waitFor(() => {
-    expect(ctx.outcomes).toHaveLength(1);
-  });
-
-  expect({ windows: ctx.windows, answers: ctx.answers }).toMatchObject({
-    windows: [],
-    answers: [{ json: { trust: 'read', placeHash: 'sha256:place-read' } }],
-  });
-});
-
-test('it takes the passkey check for a trust to act, though the row lists no passkey choice', async () => {
-  const ctx = setupTest();
-
-  await createDeviceSession();
-
-  act(() => {
-    ctx.hook.result.current.send({
-      proposalID: 'proposal-1',
-      actionHash: 'sha256:abc',
-      choice: 'approve',
-      trust: 'act',
-      placeHash: 'sha256:place-act',
+    await waitFor(() => {
+      expect(ctx.outcomes).toHaveLength(1);
     });
-  });
 
-  await waitFor(() => {
-    expect(ctx.outcomes).toHaveLength(1);
-  });
-
-  expect(ctx.windows).toMatchObject([
-    { json: { for: { kind: 'answer', trust: 'act', placeHash: 'sha256:place-act' } } },
-  ]);
-});
+    expect(ctx.windows).toMatchObject([
+      { json: { for: { kind: 'answer', trust, placeHash: `sha256:place-${trust}` } } },
+    ]);
+  },
+);

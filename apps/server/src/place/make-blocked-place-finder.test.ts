@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { readSnapshotPolicy } from '@heynixie/definitions';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { readPlaces, writePlaceChanged } from '@heynixie/policy/place';
+import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import { startPlacesHarness } from '../test-utils/start-places-harness';
 import { readPolicyPlaces } from '../utils/read-policy-places';
 import { makeBlockedPlaceFinder } from './make-blocked-place-finder';
@@ -44,6 +47,12 @@ async function setupTest() {
         throw new Error('the seed failed');
       }),
     readPlaces: () => readPlaces(harness.log),
+    writeRepoRule: async (yaml: string) => {
+      await writeFile(join(harness.root, 'nixie.yaml'), 'format: 7\n');
+      await mkdir(join(harness.root, 'rules'), { recursive: true });
+      await writeFile(join(harness.root, 'rules', 'block.yaml'), yaml);
+      await runDefinitionsSeed(harness.parts);
+    },
   };
 }
 
@@ -166,4 +175,37 @@ test('it keeps no block and the same snapshot in force when the seed fails after
     isSnapshotKept: true,
     decision: 'ask',
   });
+});
+
+test('it finds a deny rule that the repo wrote with only destinations, for the host of a hop', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRepoRule(
+    'block-evil:\n  outcome: deny\n  destinations: ["evil.example", "*.evil.example"]\n',
+  );
+
+  const callSequence = await ctx.recordCall();
+
+  const find = ctx.startFinder(callSequence);
+
+  const found = await Promise.all([
+    find('https://evil.example/'),
+    find('https://cdn.evil.example/a'),
+    find('https://good.example/'),
+  ]);
+
+  expect(found).toStrictEqual(['block-evil', 'block-evil', null]);
+});
+
+test('it never takes a deny rule that names a tool as a block of the site', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRepoRule(
+    'deny-evil-mail:\n  outcome: deny\n  tools: [mail.send]\n  destinations: ["evil.example"]\n',
+  );
+
+  const callSequence = await ctx.recordCall();
+  const found = await ctx.startFinder(callSequence)('https://evil.example/');
+
+  expect(found).toBeNull();
 });

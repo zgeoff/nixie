@@ -98,6 +98,7 @@ export async function startPlacesHarness() {
 
   return {
     log,
+    root,
     places,
     parts,
     readSnapshotHash: () => context.apiContext.definitions().snapshotHash,

@@ -59,7 +59,8 @@ export async function writePlaceLevelInTransaction(
 
   const move = pickLevelMove(current, write.level);
 
-  if (move === 'same' || (move === 'narrowing' && !write.isLowering)) {
+  // an entry that is new has nothing to lower
+  if (move === 'same' || (move === 'narrowing' && !write.isLowering && entry !== undefined)) {
     return { status: 'unchanged', placeID: entry?.placeID ?? null };
   }
 

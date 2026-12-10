@@ -46,7 +46,7 @@ export function pickPlaceLevel(entry: MarkedPlace, lists: PlaceRuleLists): Deriv
 
 const ranks: Readonly<Record<DerivedLevel, number>> = {
   blocked: 0,
-  none: 1,
+  none: 0.5,
   known: 1,
   read: 2,
   act: 3,

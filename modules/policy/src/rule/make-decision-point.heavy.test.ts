@@ -1501,3 +1501,209 @@ test('it asks at stage 9 for an address in another domain than the one a rule co
 
   expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9, cause: 'no_rule' });
 });
+
+test.each([
+  { keyword: '@known', mark: 'known', isCovered: true },
+  { keyword: '@known', mark: 'self', isCovered: false },
+  { keyword: '@known', mark: null, isCovered: false },
+  { keyword: '@self', mark: 'self', isCovered: true },
+  { keyword: '@self', mark: 'known', isCovered: false },
+  { keyword: '@self', mark: null, isCovered: false },
+] as const)(
+  'it lets $keyword in an allow rule cover a destination that holds the mark $mark: $isCovered',
+  async (row) => {
+    const ctx = buildTestDecisionPoint({
+      places: [{ id: 'p1', key: { kind: 'address', address: 'sam@example.org' }, mark: row.mark }],
+      rules: [
+        buildRuleEntry('allow-sends', {
+          outcome: 'allow',
+          effects: ['send'],
+          destinations: [row.keyword],
+        }),
+      ],
+    });
+
+    const decided = await ctx.decide(
+      buildPolicyCall({ destinations: [{ value: 'Sam@Example.org' }] }),
+    );
+
+    const expected = row.isCovered ? { outcome: 'allow', stage: 7 } : { outcome: 'ask', stage: 9 };
+
+    expect(decided.decision).toMatchObject(expected);
+  },
+);
+
+test.each([
+  { hash: 'weekly-hash', listed: ['sam@example.org'], isCovered: true },
+  { hash: 'weekly-hash', listed: ['kim@example.org'], isCovered: false },
+  { hash: undefined, listed: ['sam@example.org'], isCovered: false },
+] as const)(
+  'it lets @task in an allow rule cover a destination for a run whose definition hash is $hash and lists $listed: $isCovered',
+  async (row) => {
+    const ctx = buildTestDecisionPoint({
+      taskDestinations: row.listed,
+      rules: [
+        buildRuleEntry('allow-sends', {
+          outcome: 'allow',
+          effects: ['send'],
+          destinations: ['@task'],
+        }),
+      ],
+    });
+
+    const decided = await ctx.decide(
+      buildPolicyCall({
+        destinations: [{ value: 'sam@example.org' }],
+        ...(row.hash === undefined ? {} : { definitionHash: row.hash }),
+      }),
+    );
+
+    const expected = row.isCovered ? 'allow' : 'ask';
+
+    expect(decided.decision.outcome).toBe(expected);
+  },
+);
+
+test('it never lets a wildcard in the definition of a task cover an email address through @task', async () => {
+  const ctx = buildTestDecisionPoint({
+    taskDestinations: ['*'],
+    rules: [
+      buildRuleEntry('allow-sends', {
+        outcome: 'allow',
+        effects: ['send'],
+        destinations: ['@task'],
+      }),
+    ],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      destinations: [{ value: 'sam@example.org' }],
+      definitionHash: 'weekly-hash',
+    }),
+  );
+
+  expect(decided.decision.outcome).toBe('ask');
+});
+
+test('it lets @known in an ask rule ask for a call to a place you know, past an allow rule', async () => {
+  const ctx = buildTestDecisionPoint({
+    places: [{ id: 'p1', key: { kind: 'address', address: 'sam@example.org' }, mark: 'known' }],
+    rules: [
+      buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'], destinations: ['*'] }),
+      buildRuleEntry('ask-known', { outcome: 'ask', effects: ['send'], destinations: ['@known'] }),
+    ],
+  });
+
+  const known = await ctx.decide(buildPolicyCall({ destinations: [{ value: 'sam@example.org' }] }));
+
+  const stranger = await ctx.decide(
+    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
+  );
+
+  expect({
+    known: [known.decision.outcome, known.decision.rule?.id],
+    stranger: [stranger.decision.outcome, stranger.decision.rule?.id],
+  }).toStrictEqual({
+    known: ['ask', 'ask-known'],
+    stranger: ['allow', 'allow-sends'],
+  });
+});
+
+test('it lets @self in a deny rule refuse a call to one of your own places', async () => {
+  const ctx = buildTestDecisionPoint({
+    places: [{ id: 'p1', key: { kind: 'address', address: 'me@example.org' }, mark: 'self' }],
+    rules: [
+      buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'], destinations: ['*'] }),
+      buildRuleEntry('deny-self', { outcome: 'deny', effects: ['send'], destinations: ['@self'] }),
+    ],
+  });
+
+  const own = await ctx.decide(buildPolicyCall({ destinations: [{ value: 'me@example.org' }] }));
+  const other = await ctx.decide(buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }));
+
+  expect([own.decision.outcome, other.decision.outcome]).toStrictEqual(['deny', 'allow']);
+});
+
+test('it lets @task in a deny rule refuse a call to a destination that the task lists', async () => {
+  const ctx = buildTestDecisionPoint({
+    taskDestinations: ['sam@example.org'],
+    rules: [
+      buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'], destinations: ['*'] }),
+      buildRuleEntry('deny-task', { outcome: 'deny', effects: ['send'], destinations: ['@task'] }),
+    ],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      destinations: [{ value: 'sam@example.org' }],
+      definitionHash: 'weekly-hash',
+    }),
+  );
+
+  expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['deny', 3]);
+});
+
+test('it reads an allow rule with no destinations as the 3 keywords for a send, and as written for a read, while its snapshot says so', async () => {
+  const ctx = buildTestDecisionPoint({
+    places: [{ id: 'p1', key: { kind: 'address', address: 'sam@example.org' }, mark: 'known' }],
+    declaration: buildTestDeclaration({ effects: ['send'], destinations: ['to'] }),
+    inputs: { legacyRules: ['allow-all'] },
+    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
+  });
+
+  const known = await ctx.decide(buildPolicyCall({ destinations: [{ value: 'sam@example.org' }] }));
+
+  const stranger = await ctx.decide(
+    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
+  );
+
+  const reader = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['read'], destinations: ['to'] }),
+    inputs: { legacyRules: ['allow-all'] },
+    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
+  });
+
+  const reading = await reader.decide(
+    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
+  );
+
+  expect({
+    known: known.decision.outcome,
+    stranger: stranger.decision.outcome,
+    reading: reading.decision.outcome,
+  }).toStrictEqual({ known: 'allow', stranger: 'ask', reading: 'allow' });
+});
+
+test('it lets a rule with no destinations mean what it says once its snapshot lists no old rule', async () => {
+  const ctx = buildTestDecisionPoint({
+    inputs: { legacyRules: [] },
+    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
+  );
+
+  expect(decided.decision.outcome).toBe('allow');
+});
+
+test('it lets an allow rule that lists destinations cover a call that declares none', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
+    rules: [
+      buildRuleEntry('allow-writes', {
+        outcome: 'allow',
+        effects: ['write'],
+        destinations: ['@known', '@self', '@task'],
+      }),
+    ],
+  });
+
+  const decided = await ctx.decide(buildPolicyCall({ destinations: [] }));
+
+  expect([decided.decision.outcome, decided.decision.rule?.id]).toStrictEqual([
+    'allow',
+    'allow-writes',
+  ]);
+});

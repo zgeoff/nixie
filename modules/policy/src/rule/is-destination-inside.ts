@@ -31,6 +31,11 @@ export function isDestinationInside(
     return true;
   }
 
+  // A pattern with no wildcard matches only its own text, which parses as the place it names
+  if (!rule.isAllow && !inner.includes('*') && isPlaceInside(inner, outer)) {
+    return true;
+  }
+
   return !rule.isAllow && isUniversal(outer);
 }
 
