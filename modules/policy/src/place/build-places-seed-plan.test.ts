@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildPlacesSeedPlan } from './build-places-seed-plan';
 
-test('it adds each place of the file that no entry holds', () => {
+test('it adds each place of the file that no entry holds, marked known unless the file blocks it', () => {
   const plan = buildPlacesSeedPlan(
     [
       {
@@ -9,15 +9,23 @@ test('it adds each place of the file that no entry holds', () => {
         trust: 'read',
         name: null,
       },
+      {
+        key: { kind: 'site', domain: 'evil.example', subdomains: false },
+        trust: 'blocked',
+        name: null,
+      },
     ],
     [],
   );
 
   expect({
-    adds: plan.adds.map((add) => [add.key, add.trust]),
+    adds: plan.adds.map((add) => [add.key.domain, add.mark]),
     removes: plan.removes,
   }).toStrictEqual({
-    adds: [[{ kind: 'site', domain: 'library.example.org', subdomains: true }, 'read']],
+    adds: [
+      ['library.example.org', 'known'],
+      ['evil.example', null],
+    ],
     removes: [],
   });
 });
@@ -29,7 +37,7 @@ test('it removes an entry that it added and the file no longer lists', () => {
       {
         placeID: 'p1',
         key: { kind: 'site', domain: 'library.example.org', subdomains: false },
-        trust: 'read',
+        mark: 'known',
         name: null,
         addedBy: 'seed',
         isChanged: false,
@@ -46,11 +54,11 @@ test('it leaves an entry that you added or changed where it is', () => {
   const plan = buildPlacesSeedPlan(
     [{ key, trust: 'blocked', name: 'The library' }],
     [
-      { placeID: 'yours', key, trust: 'act', name: null, addedBy: 'you', isChanged: false },
+      { placeID: 'yours', key, mark: 'known', name: null, addedBy: 'you', isChanged: false },
       {
         placeID: 'edited',
         key: { kind: 'site', domain: 'other.example.org', subdomains: false },
-        trust: 'act',
+        mark: 'known',
         name: null,
         addedBy: 'seed',
         isChanged: true,
@@ -61,18 +69,18 @@ test('it leaves an entry that you added or changed where it is', () => {
   expect(plan).toStrictEqual({ adds: [], removes: [] });
 });
 
-test('it replaces an entry that it added when the file changes its level', () => {
+test('it replaces an entry that it added when the file changes its mark', () => {
   const key = { kind: 'mail_domain', domain: 'example.org', subdomains: false } as const;
 
   const plan = buildPlacesSeedPlan(
     [{ key, trust: 'blocked', name: null }],
-    [{ placeID: 'p1', key, trust: 'known', name: null, addedBy: 'seed', isChanged: false }],
+    [{ placeID: 'p1', key, mark: 'known', name: null, addedBy: 'seed', isChanged: false }],
   );
 
   expect({
-    adds: plan.adds.map((add) => add.trust),
+    adds: plan.adds.map((add) => add.mark),
     removes: plan.removes,
-  }).toStrictEqual({ adds: ['blocked'], removes: ['p1'] });
+  }).toStrictEqual({ adds: [null], removes: ['p1'] });
 });
 
 test('it replaces an entry that it added when the file changes only its name', () => {
@@ -80,21 +88,21 @@ test('it replaces an entry that it added when the file changes only its name', (
 
   const plan = buildPlacesSeedPlan(
     [{ key, trust: 'read', name: 'The town library' }],
-    [{ placeID: 'p1', key, trust: 'read', name: 'The library', addedBy: 'seed', isChanged: false }],
+    [{ placeID: 'p1', key, mark: 'known', name: 'The library', addedBy: 'seed', isChanged: false }],
   );
 
   expect({
-    adds: plan.adds.map((add) => [add.trust, add.name]),
+    adds: plan.adds.map((add) => [add.mark, add.name]),
     removes: plan.removes,
-  }).toStrictEqual({ adds: [['read', 'The town library']], removes: ['p1'] });
+  }).toStrictEqual({ adds: [['known', 'The town library']], removes: ['p1'] });
 });
 
-test('it changes nothing for a file that the entries already match', () => {
+test('it leaves the entry alone when the file only moves it between read and act', () => {
   const key = { kind: 'site', domain: 'library.example.org', subdomains: false } as const;
 
   const plan = buildPlacesSeedPlan(
-    [{ key, trust: 'read', name: 'The library' }],
-    [{ placeID: 'p1', key, trust: 'read', name: 'The library', addedBy: 'seed', isChanged: false }],
+    [{ key, trust: 'act', name: 'The library' }],
+    [{ placeID: 'p1', key, mark: 'known', name: 'The library', addedBy: 'seed', isChanged: false }],
   );
 
   expect(plan).toStrictEqual({ adds: [], removes: [] });

@@ -1,28 +1,21 @@
 import { expect, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log/records';
-import { startTestLog } from '@heynixie/log/test-utils';
-import { placesProjection, writePlaceAdded } from '@heynixie/policy/place';
+import { readPlaces } from '@heynixie/policy/place';
 import type { PlaceKey } from '@heynixie/policy/place';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
+import { startPlacesHarness } from '../test-utils/start-places-harness';
 import { buildPlacesListTool } from './build-places-list-tool';
 
 async function setupTest() {
-  const started = await startTestLog();
+  const harness = await startPlacesHarness();
 
-  const log = { ...started.log, projections: [...started.log.projections, placesProjection] };
+  const tool = buildPlacesListTool(() => harness.places);
 
-  const context = {
-    log,
-    definitions: () => ({ snapshotHash: 'snapshot-1' }),
-    runInForce: () => Promise.resolve(),
-  };
+  const add = async (key: PlaceKey, level: 'known' | 'read' | 'act', name: string | null) => {
+    const placeID = await harness.setLevel({ key, level, ...(name === null ? {} : { name }) });
+    const [held] = await readPlaces(harness.log, { placeIDs: [placeID] });
 
-  const tool = buildPlacesListTool(() => context);
-
-  const add = async (key: PlaceKey, trust: 'known' | 'read' | 'act', name: string | null) => {
-    const added = await writePlaceAdded(context, { key, trust, name, addedBy: 'you' });
-
-    return added.status === 'added' ? added.shortID : 'missing';
+    return held?.shortID ?? 'missing';
   };
 
   return {

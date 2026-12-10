@@ -54,7 +54,7 @@ async function setupTest() {
   };
 }
 
-test('it reads the contacts of an older snapshot as places at known', async () => {
+test('it reads the contacts of an older snapshot as places marked known', async () => {
   const ctx = await setupTest();
   const hash = await ctx.runPolicySeed(false);
 
@@ -63,7 +63,7 @@ test('it reads the contacts of an older snapshot as places at known', async () =
   const read = await ctx.readPolicy(hash);
 
   expect(read.places).toStrictEqual([
-    { placeID: 'c-1', trust: 'known' },
-    { placeID: 'c-2', trust: 'known' },
+    { placeID: 'c-1', mark: 'known' },
+    { placeID: 'c-2', mark: 'known' },
   ]);
 });

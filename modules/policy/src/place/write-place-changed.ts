@@ -2,27 +2,27 @@ import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/r
 import type { Log, WriteTransaction } from '@heynixie/log/records';
 import type { PlaceKeyFault } from './check-place-key';
 import { checkPlaceKey } from './check-place-key';
-import type { PlaceContext } from './place-context';
+import type { PlaceWriteContext } from './place-context';
 import { placesChangedCodec } from './places-changed-codec';
 import { readPlaces } from './read-places';
-import type { Trust } from './types';
+import type { DirectoryMark } from './types';
 
 export interface PlaceChange {
   readonly placeID: string;
-  readonly trust?: Trust;
+  readonly mark?: DirectoryMark | null;
   readonly name?: string | null;
 }
 
 export type PlaceChangeResult =
-  | { readonly status: 'changed'; readonly trust: Trust }
+  | { readonly status: 'changed'; readonly mark: DirectoryMark | null }
   | { readonly status: 'not_found' }
   | { readonly status: 'refused'; readonly fault: PlaceKeyFault };
 
-// Changes the level or the name of an entry that is still in the directory. A personal place
+// Changes the mark or the name of an entry that is still in the directory. A personal place
 // repeats its whole name in the erasable fields, so the latest record holds it. The snapshot that
 // holds the change goes in force in the same transaction.
 export function writePlaceChanged(
-  context: PlaceContext,
+  context: PlaceWriteContext,
   change: PlaceChange,
 ): Promise<PlaceChangeResult> {
   return withWriteTransaction(context.log.writer, (tx) =>
@@ -33,7 +33,7 @@ export function writePlaceChanged(
 // Changes an entry inside the caller's write transaction, which an approval's answer holds.
 export async function writePlaceChangedInTransaction(
   tx: WriteTransaction,
-  context: PlaceContext,
+  context: PlaceWriteContext,
   change: PlaceChange,
 ): Promise<PlaceChangeResult> {
   const inTransaction: Log = { ...context.log, writer: { ...context.log.writer, db: tx } };
@@ -44,8 +44,8 @@ export async function writePlaceChangedInTransaction(
     return { status: 'not_found' };
   }
 
-  const trust = change.trust ?? place.trust;
-  const fault = checkPlaceKey(place.key, trust, place.addedBy);
+  const mark = change.mark === undefined ? place.mark : change.mark;
+  const fault = checkPlaceKey(place.key, mark ?? 'known', place.addedBy);
 
   if (fault !== null && fault !== 'raw_key') {
     return { status: 'refused', fault };
@@ -62,7 +62,7 @@ export async function writePlaceChangedInTransaction(
       definitions: context.definitions(),
       payload: placesChangedCodec.encode({
         placeID: place.placeID,
-        ...(change.trust === undefined ? {} : { trust: change.trust }),
+        ...(change.mark === undefined ? {} : { mark: change.mark ?? 'none' }),
         ...(change.name === undefined || isPersonal ? {} : { name }),
       }),
       ...(isPersonal ? { erasable: { name } } : {}),
@@ -71,5 +71,5 @@ export async function writePlaceChangedInTransaction(
 
   await context.runInForce(tx);
 
-  return { status: 'changed', trust };
+  return { status: 'changed', mark };
 }

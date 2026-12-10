@@ -9,9 +9,6 @@ export interface ReplyPlan {
 
   // every recipient, which the decision point checks as a destination
   readonly destinations: readonly string[];
-
-  // the recipients that the message itself named as its sender: at most the one address of From
-  readonly replyTargets: readonly string[];
   readonly subject: string;
 
   // the Message-ID header of the message answered, without angle brackets
@@ -24,7 +21,7 @@ export interface ReplyPlan {
 
 // Where a reply goes, from the message and never from the model: Reply-To, else From, and with
 // `isReplyAll` the To and Cc too, without the account's own address. A reply to the account's own
-// message goes to its To. The sender is a reply target unless the message sits in Spam or Trash.
+// message goes to its To. The rules decide whether a reply to those addresses runs.
 export function planReply(message: GmailMessage, account: string, isReplyAll: boolean): ReplyPlan {
   const headers = message.payload.headers;
   const own = account.normalize('NFC').toLowerCase();
@@ -42,7 +39,6 @@ export function planReply(message: GmailMessage, account: string, isReplyAll: bo
     : [];
 
   const destinations = [...to, ...cc];
-  const isAllowed = !isOwn && !message.labels.includes('SPAM') && !message.labels.includes('TRASH');
   const messageID = stripAngleBrackets(headers.get('message-id'));
   const subject = decodeHeaderWords(headers.get('subject') ?? '');
 
@@ -50,7 +46,6 @@ export function planReply(message: GmailMessage, account: string, isReplyAll: bo
     to,
     cc,
     destinations,
-    replyTargets: isAllowed && destinations.includes(from) ? [from] : [],
     subject: /^re:/iu.test(subject) ? subject : `Re: ${subject}`,
     inReplyTo: messageID,
     references: [

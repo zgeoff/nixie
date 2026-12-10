@@ -5,8 +5,6 @@ export type AttemptStep =
   | {
       readonly kind: 'go';
       readonly destinations: readonly string[];
-      readonly replyTargets: readonly string[];
-      readonly writeActs?: () => Promise<void>;
     }
   | { readonly kind: 'tap' }
   | { readonly kind: 'deny'; readonly verdict: Extract<AttemptVerdict, { kind: 'deny' }> }
@@ -23,8 +21,6 @@ export function pickAttemptStep(
     return {
       kind: 'go',
       destinations: verdict.destinations,
-      replyTargets: verdict.replyTargets ?? [],
-      ...(verdict.writeActs === undefined ? {} : { writeActs: verdict.writeActs }),
     };
   }
 
@@ -43,7 +39,6 @@ export function pickAttemptStep(
     ? {
         kind: 'go',
         destinations: verdict.destinations,
-        replyTargets: verdict.replyTargets ?? [],
       }
     : { kind: 'hold', verdict };
 }

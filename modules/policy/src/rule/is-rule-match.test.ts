@@ -65,8 +65,20 @@ test.each<[string, Rule, Partial<RuleCall>, boolean]>([
     false,
   ],
   [
-    'an allow leaves a call with no destination',
+    'an allow covers a call with no destination',
     { id: 'allow-team-mail', outcome: 'allow', destinations: ['*@example.com'] },
+    { tool: 'files.remove', destinations: [] },
+    true,
+  ],
+  [
+    'a place rule leaves a call with no destination',
+    { id: 'place-act', outcome: 'allow', destinations: ['@self', 'library.example.org'] },
+    { tool: 'files.remove', destinations: [] },
+    false,
+  ],
+  [
+    'an ask leaves a call with no destination',
+    { id: 'ask-net-mail', outcome: 'ask', destinations: ['*.net'] },
     { tool: 'files.remove', destinations: [] },
     false,
   ],

@@ -1,3 +1,4 @@
+import { readPlaceRuleLists, removePlaceFromRules } from '@heynixie/definitions';
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { Log } from '@heynixie/log/records';
 import type {
@@ -8,10 +9,11 @@ import type {
   StoredPlace,
 } from '@heynixie/policy/place';
 import {
+  formatPlaceKey,
   parsePlacePattern,
   pickPlaceGate,
+  pickPlaceLevel,
   readPlaces,
-  writePlaceAddedInTransaction,
   writePlaceChangedInTransaction,
   writePlaceRemovedInTransaction,
 } from '@heynixie/policy/place';
@@ -58,7 +60,7 @@ export type PlaceChangeRun =
   | { readonly status: 'not_found' }
   | {
       readonly status: 'not_allowed';
-      readonly reason: 'self_entry' | 'raises_destination' | 'key_refused';
+      readonly reason: 'self_entry' | 'key_refused';
       readonly fault?: PlaceKeyFault | 'key_held';
     }
   | { readonly status: 'no_passkey' }
@@ -235,9 +237,13 @@ async function checkChange(check: PlaceCheck): Promise<Refusal | null> {
   }
 
   const stored = await readPlaces(toTransactionLog(check.places, check.tx));
+  const lists = await readPlaceRuleLists(check.tx);
 
-  const live = stored.filter((place: StoredPlace) => !place.isRemoved);
-  const gate = pickPlaceGate(live, write);
+  const leveled = stored
+    .filter((place: StoredPlace) => !place.isRemoved)
+    .map((place) => ({ placeID: place.placeID, level: pickPlaceLevel(place, lists) }));
+
+  const gate = pickPlaceGate(leveled, write);
 
   if (gate.status === 'refused') {
     return gate.reason === 'not_found'
@@ -272,12 +278,12 @@ function toPlaceWrite(request: PlaceRequest): PlaceWrite | 'invalid_place' {
   if (request.action === 'add') {
     const key = parsePlacePattern(request.place);
 
-    return key === null ? 'invalid_place' : { kind: 'add', key, trust: request.trust };
+    return key === null ? 'invalid_place' : { kind: 'add', key, level: request.trust };
   }
 
   return request.action === 'remove'
     ? { kind: 'remove', placeID: request.placeID }
-    : { kind: 'change', placeID: request.placeID, trust: request.trust };
+    : { kind: 'change', placeID: request.placeID, level: request.trust };
 }
 
 function toBinding(request: PlaceRequest): ChallengeFor {
@@ -309,35 +315,80 @@ async function writeChange(
       return { status: 'invalid_place' };
     }
 
-    const added = await writePlaceAddedInTransaction(tx, places, {
+    const stored = await readPlaces(toTransactionLog(places, tx));
+
+    const keyText = formatPlaceKey(key);
+
+    if (
+      stored.some((place) => place.key.kind === key.kind && formatPlaceKey(place.key) === keyText)
+    ) {
+      return { status: 'key_refused', fault: 'key_held' };
+    }
+
+    const added = await places.writeLevel(tx, {
       key,
-      trust: request.trust,
-      name: request.name ?? null,
+      level: request.trust,
       addedBy: 'you',
+      isUnblocking: true,
+      isLowering: true,
+      name: request.name ?? null,
     });
 
-    return added.status === 'added'
-      ? { status: 'done', placeID: added.placeID }
-      : { status: 'key_refused', fault: added.fault };
+    if (added.status === 'refused') {
+      return { status: 'key_refused', fault: added.fault };
+    }
+
+    return added.status === 'blocked' || added.placeID === null
+      ? { status: 'not_found' }
+      : { status: 'done', placeID: added.placeID };
   }
 
   if (request.action === 'remove') {
+    const [held] = await readPlaces(toTransactionLog(places, tx), { placeIDs: [request.placeID] });
+
+    if (held !== undefined && !held.isRemoved) {
+      await removePlaceFromRules(tx, places, held.key);
+    }
+
     const isRemoved = await writePlaceRemovedInTransaction(tx, places, request.placeID);
 
     return isRemoved ? { status: 'done', placeID: request.placeID } : { status: 'not_found' };
   }
 
-  const changed = await writePlaceChangedInTransaction(tx, places, {
-    placeID: request.placeID,
-    ...(request.trust === undefined ? {} : { trust: request.trust }),
-    ...(request.name === undefined ? {} : { name: request.name }),
-  });
+  const [held] = await readPlaces(toTransactionLog(places, tx), { placeIDs: [request.placeID] });
 
-  if (changed.status === 'not_found') {
+  if (held === undefined || held.isRemoved) {
     return { status: 'not_found' };
   }
 
-  return changed.status === 'refused'
-    ? { status: 'not_allowed', reason: 'key_refused', fault: changed.fault }
-    : { status: 'done', placeID: request.placeID };
+  if (request.trust !== undefined) {
+    const leveled = await places.writeLevel(tx, {
+      key: held.key,
+      level: request.trust,
+      addedBy: 'you',
+      isUnblocking: true,
+      isLowering: true,
+    });
+
+    if (leveled.status === 'refused') {
+      return { status: 'not_allowed', reason: 'key_refused', fault: leveled.fault };
+    }
+  }
+
+  if (request.name !== undefined) {
+    const changed = await writePlaceChangedInTransaction(tx, places, {
+      placeID: request.placeID,
+      name: request.name,
+    });
+
+    if (changed.status === 'not_found') {
+      return { status: 'not_found' };
+    }
+
+    if (changed.status === 'refused') {
+      return { status: 'not_allowed', reason: 'key_refused', fault: changed.fault };
+    }
+  }
+
+  return { status: 'done', placeID: request.placeID };
 }

@@ -1,18 +1,13 @@
-import type { DecisionPlace, DestinationPermission } from '@heynixie/log/records';
 import { alwaysAskEffects } from '../effect/always-ask-effects';
 import { isActionHeldMemoryTool } from '../memory/is-action-held-memory-tool';
 import { pickEntriesOfCall } from '../memory/pick-entries-of-call';
-import { findPlace } from '../place/find-place';
-import { isPlaceAllowing } from '../place/is-place-allowing';
 import { isReadingCall } from '../place/is-reading-call';
-import { parsePlace } from '../place/parse-place';
 import type {
   AllowingRule,
   AskCause,
   ConditionError,
   DecisionDetail,
   DecisionPoint,
-  Effect,
   EffectDeclaration,
   NamingRule,
   PolicyCall,
@@ -26,12 +21,13 @@ import type {
   RuleOutcome,
   StageProgress,
 } from '../types';
+import { collectDestinationFacts } from './collect-destination-facts';
 import { findConnectionDenial } from './find-connection-denial';
 import { getFixedRules } from './get-fixed-rules';
+import type { DestinationFacts } from './is-rule-destination-match';
 import { isRuleMatch, matchRule } from './is-rule-match';
 import { isToolNamed } from './is-tool-named';
-import type { FoundDestination } from './pick-destination-permissions';
-import { pickDestinationPermissions } from './pick-destination-permissions';
+import { legacyDestinations } from './legacy-destinations';
 import { pickRuleOutcome } from './pick-rule-outcome';
 import { renderDenySentence } from './render-deny-sentence';
 
@@ -94,10 +90,7 @@ function buildStageDenial(call: PolicyCall, stage: PolicyStage, sentence: string
       outcome: 'deny',
       stage,
       rule: null,
-      destinations: call.destinations.map((destination) => ({
-        value: destination.value,
-        permission: null,
-      })),
+      destinations: call.destinations.map((destination) => ({ value: destination.value })),
       snapshot: call.snapshot,
     },
     sentence,
@@ -115,35 +108,34 @@ interface StageInput {
 interface StageRun extends StageInput {
   readonly entries: readonly RuleEntry[];
   readonly ruleCall: RuleCall;
-  readonly found: readonly FoundDestination[];
 }
 
 async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   const call = input.call;
   const declaration = input.declaration;
   const progress = input.progress;
-  const entries = pickEntriesOfCall([...getFixedRules(), ...input.inputs.rules], call);
-  const ruleCall = buildRuleCall(input);
-  const found = collectDestinations(call, input.inputs);
-  const run: StageRun = { ...input, entries, ruleCall, found };
+
+  const legacy = new Set(input.inputs.legacyRules);
+
+  // an allow rule that names no destinations and that an older release read as the three keywords
+  // keeps that reading for a call that does more than read
+  const isReading = isReadingCall(declaration.effects);
+
+  const entries = pickEntriesOfCall([...getFixedRules(), ...input.inputs.rules], call).map(
+    (entry) => (legacy.has(entry.id) && !isReading ? toLegacyEntry(entry) : entry),
+  );
+
+  const taskDestinations =
+    call.definitionHash === undefined || call.definitionHash === null
+      ? []
+      : await input.options.readTaskDestinations(call.definitionHash);
+
+  const facts = collectDestinationFacts(call.destinations, input.inputs.places, taskDestinations);
+  const ruleCall = buildRuleCall(input, facts);
+  const run: StageRun = { ...input, entries, ruleCall };
   const pickEntry = makeEntryPicker(entries, ruleCall);
 
   progress.stage = 3;
-
-  // a blocked place beats every rule and mandate
-  const blocked = found.find((entry) => entry.place?.trust === 'blocked');
-
-  if (blocked?.place !== undefined && blocked.place !== null) {
-    return buildDecision(
-      run,
-      3,
-      {
-        outcome: 'deny',
-        places: [{ placeID: blocked.place.placeID, shortID: blocked.place.shortID }],
-      },
-      renderPlaceDenySentence(blocked.place.shortID),
-    );
-  }
 
   const denied = pickEntry('deny');
 
@@ -164,27 +156,6 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
     return buildDecision(run, 4, { outcome: 'ask', cause: 'always_ask' }, null);
   }
 
-  progress.stage = 5;
-
-  const allowing = entries.filter(
-    (entry) => entry.rule.outcome === 'allow' && isRuleMatch(entry.rule, ruleCall),
-  );
-
-  const permissions = pickDestinationPermissions(found, {
-    isReadingCall: isReadingCall(declaration.effects),
-    taskDestinations:
-      call.definitionHash === undefined || call.definitionHash === null
-        ? []
-        : await run.options.readTaskDestinations(call.definitionHash),
-    allowRules: allowing,
-  });
-
-  const hasUncovered = permissions.some((permission) => permission === null);
-
-  if (hasUncovered) {
-    return buildDecision(run, 5, { outcome: 'ask', cause: 'outside_steering', permissions }, null);
-  }
-
   progress.stage = 6;
 
   // a deny whose condition errored never refuses the call unseen: this stage counts it as an ask
@@ -199,7 +170,6 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
         outcome: 'ask',
         cause: asked.isErroredDeny ? 'condition_error' : 'ask_rule',
         verdict: asked.verdict,
-        permissions,
       },
       null,
     );
@@ -207,37 +177,32 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
 
   progress.stage = 7;
 
-  const isDestinationless = declaration.requiresDestination === true && found.length === 0;
-  const allowingPlaces = isDestinationless ? null : pickAllowingPlaces(found, declaration.effects);
-
-  if (allowingPlaces !== null) {
-    return buildDecision(run, 7, { outcome: 'allow', permissions, places: allowingPlaces }, null);
-  }
+  // a tool whose act lands where its destination says is never allowed with no destination
+  const isDestinationless =
+    declaration.requiresDestination === true && call.destinations.length === 0;
 
   const allowed = isDestinationless ? null : pickEntry('allow');
 
   if (allowed !== null) {
-    return buildDecision(run, 7, { outcome: 'allow', verdict: allowed, permissions }, null);
+    return buildDecision(run, 7, { outcome: 'allow', verdict: allowed }, null);
   }
 
   progress.stage = 8;
 
-  if (declaration.effects.includes('memory_write')) {
-    if (!isActionHeldMemoryTool(call.tool)) {
-      return buildDecision(run, 8, { outcome: 'gate' }, null);
-    }
-
-    progress.stage = 9;
-
-    return buildDecision(run, 9, { outcome: 'ask', cause: 'no_rule', permissions }, null);
+  if (declaration.effects.includes('memory_write') && !isActionHeldMemoryTool(call.tool)) {
+    return buildDecision(run, 8, { outcome: 'gate' }, null);
   }
 
   progress.stage = 9;
 
-  return buildDecision(run, 9, { outcome: 'ask', cause: 'no_rule', permissions }, null);
+  return buildDecision(run, 9, { outcome: 'ask', cause: 'no_rule' }, null);
 }
 
-function buildRuleCall(run: StageInput): RuleCall {
+function toLegacyEntry(entry: RuleEntry): RuleEntry {
+  return { ...entry, rule: { ...entry.rule, destinations: [...legacyDestinations] } };
+}
+
+function buildRuleCall(run: StageInput, facts: readonly DestinationFacts[]): RuleCall {
   return {
     tool: run.call.tool,
     effects: run.declaration.effects,
@@ -246,22 +211,11 @@ function buildRuleCall(run: StageInput): RuleCall {
     args: run.call.args,
     contentArgs: run.declaration.content.map((name) => name.split(/[.[]/u, 1)[0] ?? name),
     destinations: run.call.destinations.map((destination) => destination.value),
+    destinationFacts: facts,
     sources: run.call.sources,
     ...(run.call.entryGroup === undefined ? {} : { entryGroup: run.call.entryGroup }),
     at: run.call.at,
   };
-}
-
-function collectDestinations(call: PolicyCall, inputs: PolicyInputs): readonly FoundDestination[] {
-  return call.destinations.map((destination) => {
-    const parsed = parsePlace(destination.value);
-
-    return {
-      destination,
-      isParsed: parsed !== null,
-      place: findPlace(inputs.places, { parsed, raw: destination.value }),
-    };
-  });
 }
 
 interface EntryVerdict {
@@ -289,8 +243,6 @@ interface Verdict {
   readonly outcome: PolicyOutcome;
   readonly verdict?: EntryVerdict;
   readonly cause?: AskCause;
-  readonly permissions?: readonly (DestinationPermission | null)[];
-  readonly places?: readonly DecisionPlace[];
 }
 
 function buildDecision(
@@ -314,11 +266,7 @@ function buildDecision(
             others: verdict.verdict.others,
           },
     ...(verdict.cause === undefined ? {} : { cause: verdict.cause }),
-    destinations: call.destinations.map((destination, index) => ({
-      value: destination.value,
-      permission: verdict.permissions?.[index] ?? null,
-    })),
-    ...(verdict.places === undefined ? {} : { places: verdict.places }),
+    destinations: call.destinations.map((destination) => ({ value: destination.value })),
     snapshot: call.snapshot,
     ...(conditionErrors.length === 0 ? {} : { conditionErrors }),
   };
@@ -395,10 +343,6 @@ function listAllowingRules(run: StageRun): readonly AllowingRule[] {
   }));
 }
 
-function renderPlaceDenySentence(shortID: string): string {
-  return `Not allowed: you blocked the place ${shortID}.`;
-}
-
 interface AskVerdict {
   readonly verdict: EntryVerdict;
   readonly isErroredDeny: boolean;
@@ -430,28 +374,4 @@ function pickAskVerdict(entries: readonly RuleEntry[], ruleCall: RuleCall): AskV
 
 function compareByID(left: RuleEntry, right: RuleEntry): number {
   return left.id < right.id ? -1 : 1;
-}
-
-// Every destination's place allows the call, and a call with no destination never passes. Each
-// place is listed once.
-function pickAllowingPlaces(
-  found: readonly FoundDestination[],
-  effects: readonly Effect[],
-): readonly DecisionPlace[] | null {
-  const places = found.map((entry) => entry.place);
-
-  if (places.length === 0 || places.some((place) => place === null)) {
-    return null;
-  }
-
-  const held = places.filter((place) => place !== null);
-
-  if (!held.every((place) => isPlaceAllowing(place.trust, effects))) {
-    return null;
-  }
-
-  return [...new Map(held.map((place) => [place.placeID, place])).values()].map((place) => ({
-    placeID: place.placeID,
-    shortID: place.shortID,
-  }));
 }

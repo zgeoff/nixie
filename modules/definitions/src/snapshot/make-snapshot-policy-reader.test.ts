@@ -109,6 +109,14 @@ test('it reads a snapshot that is stored after a read found none', async () => {
   const stored = await ctx.readStoredPolicy(hash);
   const read = await ctx.readPolicy(hash);
 
-  expect(missed).toStrictEqual({ rules: [], tools: new Map(), places: [] });
+  expect(missed).toStrictEqual({
+    rules: [],
+    tools: new Map(),
+    places: [],
+    legacyPlaces: [],
+    legacyRules: [],
+    isBeforeMarks: false,
+  });
+
   expect(read).toStrictEqual(stored);
 });

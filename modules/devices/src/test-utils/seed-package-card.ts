@@ -45,7 +45,7 @@ export async function seedPackageCard(context: APIContext): Promise<{ readonly s
     effects: ['install_package'],
     cause: 'always_ask',
     input,
-    destinations: [{ value: 'registry.npmjs.org', replyTarget: false }],
+    destinations: [{ value: 'registry.npmjs.org' }],
   });
 
   await writeRecords(context.log, [proposed.record]);

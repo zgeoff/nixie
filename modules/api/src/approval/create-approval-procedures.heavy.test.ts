@@ -183,7 +183,7 @@ async function setupTest() {
           effects: ['send'],
           cause: 'no_rule',
           input: { to: 'harbour@example.org' },
-          destinations: [{ value: 'harbour@example.org', replyTarget: false }],
+          destinations: [{ value: 'harbour@example.org' }],
         },
       ),
     );
@@ -724,7 +724,7 @@ test('#approvals.listItems lists the open rows in the digest order, and leaves o
       effects: cause === 'always_ask' ? ['spend'] : ['send'],
       cause,
       input: { to },
-      destinations: [{ value: to, replyTarget: false }],
+      destinations: [{ value: to }],
     });
 
   const routine = ask('reports', 'no_rule', 'harbour@example.org');
@@ -801,7 +801,7 @@ test('#approvals.answerProposal puts the note of a declined action in the inbox 
     effects: ['send'],
     cause: 'no_rule',
     input: { to: 'harbour@example.org' },
-    destinations: [{ value: 'harbour@example.org', replyTarget: false }],
+    destinations: [{ value: 'harbour@example.org' }],
   });
 
   await writeRecords(ctx.api.context.log, [proposed.record]);
@@ -888,7 +888,7 @@ test('#approvals.answerProposal puts a defer and its note in the inbox of the ta
     effects: ['send'],
     cause: 'no_rule',
     input: { to: 'harbour@example.org' },
-    destinations: [{ value: 'harbour@example.org', replyTarget: false }],
+    destinations: [{ value: 'harbour@example.org' }],
   });
 
   await writeRecords(ctx.api.context.log, [proposed.record]);
@@ -1005,7 +1005,7 @@ test('#runProposalLapses lapses a proposal deferred past its deadline at the dea
     effects: ['send'],
     cause: 'no_rule',
     input: { to: 'harbour@example.org' },
-    destinations: [{ value: 'harbour@example.org', replyTarget: false }],
+    destinations: [{ value: 'harbour@example.org' }],
   });
 
   await writeRecords(ctx.api.context.log, [
@@ -1282,7 +1282,7 @@ test('#approvals.listItems shows each photo that an image.draw ask names, and no
     effects: ['fetch', 'send'],
     cause: 'ask_rule',
     input: { prompt: 'a cartoon of this', from: 'photoaaaaa', references: ['drawnbbbbb'] },
-    destinations: [{ value: 'openai', replyTarget: false }],
+    destinations: [{ value: 'openai' }],
   });
 
   await writeRecords(ctx.api.context.log, [proposed.record]);

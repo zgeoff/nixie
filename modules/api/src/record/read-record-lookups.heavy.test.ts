@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
-import { writePlaceActed, writePlaceAdded } from '@heynixie/policy/place';
+import { writePlaceAdded } from '@heynixie/policy/place';
 import { writeReminderVersion } from '@heynixie/reminders';
 import { createConversationTask, writeTaskControl } from '@heynixie/tasks/task';
 import { seedDefinitionTask, seedEndedDefinitionRun } from '@heynixie/tasks/test-utils';
@@ -73,7 +73,6 @@ test('it reads the actions each stop cancelled and the names of the started task
     actions: new Map(),
     cancelledActionIDs: new Set(),
     definitionNotices: new Map(),
-    placeActs: new Map(),
     placeNarrowings: new Map(),
     proposals: new Map(),
     reminders: new Map(),
@@ -356,62 +355,6 @@ test('it reads the reason that a void gives for each reply on the page', async (
   expect([...lookups.voidedReplies]).toStrictEqual([[reply.sequence, 'attempt_failed']]);
 });
 
-test('it reads the key of the place that each act record names, for a site and for an address', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const placeContext = {
-    log: ctx.context.log,
-    definitions: ctx.context.definitions,
-    runInForce: () => Promise.resolve(),
-  };
-
-  const site = await writePlaceAdded(placeContext, {
-    key: { kind: 'site', domain: 'tickets.example.com', subdomains: false },
-    trust: 'act',
-    name: null,
-    addedBy: 'you',
-  });
-
-  const address = await writePlaceAdded(placeContext, {
-    key: { kind: 'address', address: 'sam@example.org' },
-    trust: 'act',
-    name: null,
-    addedBy: 'you',
-  });
-
-  invariant(site.status === 'added' && address.status === 'added');
-
-  await writePlaceActed(placeContext, {
-    placeID: site.placeID,
-    shortID: site.shortID,
-    callID: 'call-1',
-    tool: 'computer.browser_click',
-    thread: 'conversation',
-  });
-
-  await writePlaceActed(placeContext, {
-    placeID: address.placeID,
-    shortID: address.shortID,
-    callID: 'call-2',
-    tool: 'mail.send',
-    thread: 'conversation',
-  });
-
-  const entries = await readRecords(ctx.context.log, {
-    afterSequence: 0,
-    kinds: ['places.acted'],
-  });
-
-  const lookups = await readRecordLookups(
-    ctx.context,
-    entries.map((entry) => entry.record),
-  );
-
-  expect([...lookups.placeActs.values()]).toStrictEqual(['tickets.example.com', 'sam@example.org']);
-});
-
 test('it reads the key of a narrowed place, and the short ID of one the directory no longer holds', async () => {
   const ctx = await setupTest();
 
@@ -425,7 +368,7 @@ test('it reads the key of a narrowed place, and the short ID of one the director
 
   const site = await writePlaceAdded(placeContext, {
     key: { kind: 'site', domain: 'tickets.example.com', subdomains: false },
-    trust: 'act',
+    mark: 'known',
     name: null,
     addedBy: 'you',
   });
@@ -437,7 +380,7 @@ test('it reads the key of a narrowed place, and the short ID of one the director
       kind: 'places.narrowed',
       definitions: ctx.context.definitions(),
       thread: 'conversation',
-      payload: { shortID: site.shortID, callID: 'call-1', trust: 'read' },
+      payload: { shortID: site.shortID, callID: 'call-1', mark: 'known' },
     },
     {
       kind: 'places.narrowed',

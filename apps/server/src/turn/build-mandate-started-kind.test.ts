@@ -26,7 +26,7 @@ async function setupTest() {
   const sendCall = {
     tool: 'test.send',
     args: { to: 'sam@example.org', body: 'Hello', account: 'work' },
-    destinations: [{ value: 'sam@example.org', replyTarget: false }],
+    destinations: [{ value: 'sam@example.org' }],
   };
 
   const startMandate = async (expires?: string) => {

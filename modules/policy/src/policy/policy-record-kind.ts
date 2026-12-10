@@ -8,6 +8,8 @@ export type PolicyRecordKind =
   | 'places.changed'
   | 'places.removed'
   | 'places.narrowed'
+
+  // an earlier release wrote it, and nothing writes it now
   | 'places.acted';
 
 type PolicyErasableRecordKind =

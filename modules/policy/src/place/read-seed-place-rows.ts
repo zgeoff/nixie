@@ -1,7 +1,8 @@
 import type { Transaction } from 'kysely';
 import type { PolicyTables } from '../policy/policy-tables';
+import { toMark } from './read-places';
 import type { SeedPlaceRow } from './types';
-import { trustLevels } from './types';
+import { placeLevels } from './types';
 
 // The site and mail domain entries that are in the directory now, which hold their key in the
 // projection. An address, a number or a handle never comes from the definitions repo.
@@ -17,9 +18,9 @@ export async function readSeedPlaceRows(
     .execute();
 
   return rows.flatMap((row): SeedPlaceRow[] => {
-    const trust = trustLevels.find((level) => level === row.trust);
+    const level = placeLevels.find((candidate) => candidate === row.trust);
 
-    if (trust === undefined || row.domain === null) {
+    if (level === undefined || row.domain === null) {
       return [];
     }
 
@@ -33,7 +34,7 @@ export async function readSeedPlaceRows(
       {
         placeID: row.place_id,
         key,
-        trust,
+        mark: toMark(level),
         name: row.name,
         addedBy: row.added_by,
         isChanged: row.name_sequence !== null,

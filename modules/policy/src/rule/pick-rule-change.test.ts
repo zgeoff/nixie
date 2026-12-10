@@ -77,7 +77,7 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
     'narrowing',
   ],
   [
-    'an exact address in place of a pattern on an allow, which grants the address permission',
+    'an exact address in place of a pattern on an allow',
     {
       id: 'allow-team-mail',
       outcome: 'allow',
@@ -90,7 +90,7 @@ test.each<[string, Rule | null, Rule | null, RuleChange]>([
       tools: ['mail.send'],
       destinations: ['pat@example.com'],
     },
-    'widening',
+    'narrowing',
   ],
   [
     'an exact address dropped from an allow',

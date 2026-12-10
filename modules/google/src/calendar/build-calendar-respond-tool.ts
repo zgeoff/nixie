@@ -78,7 +78,6 @@ export function buildCalendarRespondTool(deps: GoogleDeps): ToolDefinition {
 
       return {
         destinations: [read.event.organizer],
-        replyTargets: [read.event.organizer],
         attachments: [
           buildCardAttachment(buildEventCard(read.event, { response: parsed.data.response })),
         ],

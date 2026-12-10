@@ -3,7 +3,7 @@
 
 allow-reads:
   outcome: allow
-  effects: [read, fetch]
+  effects: [read, fetch] # no destinations: a read goes anywhere that no deny rule blocks
   note: Reading and fetching change nothing.
 
 allow-notes:
@@ -13,12 +13,14 @@ allow-notes:
 allow-service-writes:
   outcome: allow
   effects: [write]
+  destinations: ['@known', '@self', '@task']
   note: The service can restore what a write changes.
 
 allow-sends-within-limits:
   outcome: allow
   effects: [send]
-  note: The destination limits still bound every send.
+  destinations: ['@known', '@self', '@task'] # a send to anyone else asks, a reply included
+  note: A send to someone you know, to yourself or to a place of the task goes. Any other asks.
 
 allow-sandboxed-code:
   outcome: allow

@@ -1,16 +1,20 @@
 import type { Kysely } from 'kysely';
+import { z } from 'zod';
 import type { PolicyTables } from '../policy/policy-tables';
-import type { Trust } from './types';
-import { trustLevels } from './types';
+import { toMark } from './read-places';
+import type { DirectoryMark } from './types';
+import { placeLevels } from './types';
 
-// The place ID and the level of each entry in the directory now, by ID: the list that a definitions
-// snapshot holds. It never holds a key. nameSequence names the change record the entry's name came
-// from, when a change set it.
+// The place ID and the mark of each marked entry in the directory now, by ID: the list that a
+// definitions snapshot holds, never a key. nameSequence names the change record the entry's name
+// came from. An entry with no mark holds no keyword, so the list leaves it out.
 export interface PlaceRef {
   readonly placeID: string;
-  readonly trust: Trust;
+  readonly mark: DirectoryMark;
   readonly nameSequence?: number;
 }
+
+const levelSchema = z.enum(placeLevels);
 
 export async function readPlaceRefs(db: Kysely<unknown>): Promise<readonly PlaceRef[]> {
   const rows = await db
@@ -24,14 +28,14 @@ export async function readPlaceRefs(db: Kysely<unknown>): Promise<readonly Place
     .execute();
 
   return rows.flatMap((row) => {
-    const trust = trustLevels.find((level) => level === row.trust);
+    const mark = toMark(levelSchema.parse(row.trust));
 
-    return trust === undefined
+    return mark === null
       ? []
       : [
           {
             placeID: row.place_id,
-            trust,
+            mark,
             ...(row.name_sequence === null ? {} : { nameSequence: row.name_sequence }),
           },
         ];

@@ -12,6 +12,8 @@ import { buildDefinitionRule } from '../definition/build-definition-rule';
 import { buildDefinitionsSnapshot } from '../definition/build-definitions-snapshot';
 import { parseDefinitions } from '../definition/parse-definitions';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
+import type { PlaceTrustWarning } from '../place-rules/place-trust-warning';
+import { runPlacesUpgrade } from '../place-rules/run-places-upgrade';
 import { buildTaskSeedRecords } from '../runtime-task/build-task-seed-records';
 import { readTaskSeedInput } from '../runtime-task/read-task-seed-input';
 import type { SelfPlacesReader } from '../seed/read-seed-policy';
@@ -78,6 +80,17 @@ export interface SeedOptions {
 
   // the accounts that are you, which the snapshot lists as places at self
   readonly readSelfPlaces?: SelfPlacesReader;
+
+  // Takes each place rule that the repo holds, which the upgrade of the place levels then leaves
+  // as the repo wrote it.
+  readonly onPlaceRuleKept?: (ruleID: string) => void;
+
+  // Takes each entry of places.yaml whose trust is a place rule, which belongs in a rules file.
+  readonly onPlaceTrust?: (warning: PlaceTrustWarning) => void;
+
+  // Takes the IDs of the allow rules that name no destinations and that the seed still reads as the
+  // keywords @known, @self and @task for a call that does more than read.
+  readonly onLegacyRules?: (ruleIDs: readonly string[]) => void;
 }
 
 export type SeedResult =
@@ -127,6 +140,10 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
     options.onSectionProblem?.(problem);
   }
 
+  for (const warning of read.parsed.placeTrusts) {
+    options.onPlaceTrust?.(warning);
+  }
+
   return withWriteTransaction(options.log.writer, async (tx) => {
     const inForce = await readDefinitionsInForce(tx);
 
@@ -135,6 +152,15 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
       conversationSkills: read.parsed.conversationSkills,
       written: await readWrittenSkills(tx),
     });
+
+    const keptRuleIDs = await runPlacesUpgrade(tx, {
+      log: options.log,
+      repoRuleIDs: new Set(read.parsed.rules.map((entry) => entry.rule.id)),
+    });
+
+    for (const ruleID of keptRuleIDs) {
+      options.onPlaceRuleKept?.(ruleID);
+    }
 
     const store = await readRuleStore(tx);
 
@@ -168,10 +194,15 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
       rules: revisions.inForce,
       places: placesPlan,
       selfPlaces: selfPlaces ?? [],
+      previousSnapshotHash: inForce?.snapshotHash ?? null,
     });
 
     if (policy.status === 'refused') {
       return { status: 'refused', error: policy.error, inForce };
+    }
+
+    if ((policy.policy.legacyRules ?? []).length > 0) {
+      options.onLegacyRules?.(policy.policy.legacyRules ?? []);
     }
 
     const pending = await readPendingRuleProposals(tx, now);

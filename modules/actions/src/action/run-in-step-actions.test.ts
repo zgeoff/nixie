@@ -355,7 +355,7 @@ test('it holds the action and runs no call when policy asks again of a routine a
       effects: ['send'],
       cause: 'always_ask',
       input: { to: 'team' },
-      destinations: [{ value: 'team', replyTarget: false }],
+      destinations: [{ value: 'team' }],
     },
   };
 

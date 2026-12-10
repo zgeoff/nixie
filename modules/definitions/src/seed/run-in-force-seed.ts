@@ -9,6 +9,7 @@ import { buildDefinitionsSnapshot } from '../definition/build-definitions-snapsh
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import { readDefinitionsSkills } from '../definition/read-definitions-skills';
 import { renameEffectTools } from '../definition/rename-effect-tools';
+import { runPlacesUpgrade } from '../place-rules/run-places-upgrade';
 import { readPendingRuleProposals } from '../rule/read-pending-rule-proposals';
 import type { SeedResult } from '../rule/run-seed';
 import { buildTaskSeedRecords } from '../runtime-task/build-task-seed-records';
@@ -17,7 +18,7 @@ import { writeAdoptedSkills } from '../skill/write-adopted-skills';
 import { readTaskRuleChangeIDs } from '../task-rules/read-task-rule-change-ids';
 import type { TaskHooksContext } from '../task/write-task-hooks';
 import { writeTaskHooks } from '../task/write-task-hooks';
-import type { SnapshotPolicy } from '../types';
+import type { DefinitionsTables, SnapshotPolicy } from '../types';
 import type { BudgetBase } from '../utils/build-budget-seed-plan';
 import { buildBudgetSeedPlan } from '../utils/build-budget-seed-plan';
 import { buildRuleRevisions } from '../utils/build-rule-revisions';
@@ -68,6 +69,17 @@ export async function runInForceSeedInTransaction(
     written: await readWrittenSkills(tx),
   });
 
+  const repoRules = await tx
+    .$extendTables<DefinitionsTables>()
+    .selectFrom('definition_rules')
+    .select('rule_id')
+    .execute();
+
+  await runPlacesUpgrade(tx, {
+    log: options.log,
+    repoRuleIDs: new Set(repoRules.map((row) => row.rule_id)),
+  });
+
   const store = await readRuleStore(tx);
 
   const rules = buildRuleSeedPlan({
@@ -97,6 +109,7 @@ export async function runInForceSeedInTransaction(
     rules: revisions.inForce,
     places: { adds: [], removes: [] },
     selfPlaces: selfPlaces ?? [],
+    previousSnapshotHash: inForce.snapshotHash,
   });
 
   if (policy.status === 'refused') {

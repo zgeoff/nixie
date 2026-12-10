@@ -23,6 +23,7 @@ test('it reads the format version and the persona, and lists every other file un
   ).toStrictEqual({
     effects: new Map(),
     places: [],
+    placeTrusts: [],
     formatVersion: 2,
     persona: '# Persona\n',
     skills: [],
@@ -199,6 +200,7 @@ test('it ignores the prompts map under format 2 and lists its part files as unap
   ).toStrictEqual({
     effects: new Map(),
     places: [],
+    placeTrusts: [],
     formatVersion: 2,
     persona: '# Persona\n',
     skills: [],
@@ -257,6 +259,7 @@ test('it reads each skill under format 2, and lists none of its files as unappli
   ).toStrictEqual({
     effects: new Map(),
     places: [],
+    placeTrusts: [],
     formatVersion: 2,
     persona: '# Persona\n',
     skills: [
@@ -430,6 +433,7 @@ test('it reads a part override from its file and a template inline under format 
   ).toStrictEqual({
     effects: new Map(),
     places: [],
+    placeTrusts: [],
     formatVersion: 3,
     persona: '# Persona\n',
     skills: [],

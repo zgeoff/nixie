@@ -37,7 +37,7 @@ export function buildProposedRule(
     contexts: [first.context],
     ...(definitionID === null ? {} : { tasks: [definitionID] }),
     ...(checks.length === 0 ? {} : { checks }),
-    ...(first.destinations.length === 0 ? {} : { destinations: [...first.destinations] }),
+    destinations: first.destinations.length === 0 ? ['@task'] : [...first.destinations],
     ...(sources.length === 0 ? {} : { sources }),
   };
 }

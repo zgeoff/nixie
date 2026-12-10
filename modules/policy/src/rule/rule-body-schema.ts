@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { budgetIDPattern } from '../budget/budget-id-pattern';
 import { effectNames } from '../utils/effect-names';
-import { destinationPatternSchema } from './destination-pattern-schema';
+import { destinationPatternSchema, ruleDestinationSchema } from './destination-pattern-schema';
 import { ruleContextSchema } from './rule-contexts';
 import { ruleIDPattern } from './rule-id-pattern';
 import { ruleSources } from './rule-sources';
@@ -97,13 +97,15 @@ const matchFields = {
         '[{"arg": "subject", "op": "eq", "value": "self"}]. Leave it out to check none.',
     ),
   destinations: z
-    .array(destinationPatternSchema)
+    .array(ruleDestinationSchema)
     .min(1)
     .optional()
     .describe(
-      'The destinations the rule matches, such as sam@example.org or *.example.org. A pattern ' +
-        'never gives a mail address permission, so name each address. Leave it out to match ' +
-        'any destination.',
+      'The destinations the rule matches, such as sam@example.org, *@example.org or ' +
+        '*.example.org, or a keyword: @known for a place you know, @self for your own places, ' +
+        'and @task for the destinations of the task definition that makes the call. An allow ' +
+        'rule covers a call only when every destination it declares matches. Leave it out to ' +
+        'match any destination.',
     ),
   sources: z
     .array(z.enum(ruleSources))

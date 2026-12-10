@@ -3486,7 +3486,7 @@ test('it resolves the host of a URL as the destination of the call', async () =>
 
   expect(resolved).toStrictEqual({
     status: 'ok',
-    destinations: [{ value: 'library.example.org', replyTarget: false }],
+    destinations: [{ value: 'library.example.org' }],
   });
 });
 
@@ -3533,7 +3533,7 @@ test('it resolves the host of a link that the session showed as the destination 
 
   expect(resolved).toStrictEqual({
     status: 'ok',
-    destinations: [{ value: 'other.test', replyTarget: false }],
+    destinations: [{ value: 'other.test' }],
   });
 });
 

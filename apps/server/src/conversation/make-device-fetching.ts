@@ -58,7 +58,7 @@ export function makeDeviceFetching(options: DeviceFetchingOptions): DeviceFetchi
         context: stored.inputs.context,
         definitionID: stored.inputs.definitionID,
         args: stored.input,
-        destinations: hosts.map((host) => ({ value: host, replyTarget: false })),
+        destinations: hosts.map((host) => ({ value: host })),
         effects: ['read'],
         sources: stored.inputs.sources,
         at: options.clock.now(),

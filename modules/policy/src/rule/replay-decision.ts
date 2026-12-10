@@ -1,4 +1,4 @@
-import type { Decision, DestinationPermission, JSONObject } from '@heynixie/log/records';
+import type { Decision, JSONObject } from '@heynixie/log/records';
 import type { CallDestination, Effect, PolicyDecision } from '../types';
 import { effectNames } from '../utils/effect-names';
 import type { DecisionPointOptions } from './make-decision-point';
@@ -21,8 +21,8 @@ export interface ReplayRecord {
 }
 
 // Runs every stage again from the record. A record from before the consent checker went, and a
-// record whose stages now end elsewhere, such as a send that a rule covers since the upgrade,
-// replay as the decision they recorded. A record from before the full decision point has no replay.
+// record whose stages now end elsewhere, such as a reply that no rule covers since the upgrade or
+// a call that a place let through, replay as the decision they recorded. A record from before the full decision point has no replay.
 export async function replayDecision(
   options: ReplayOptions,
   record: ReplayRecord,
@@ -69,13 +69,9 @@ export async function replayDecision(
 
 const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
-const askCauses = [
-  'outside_steering',
-  'always_ask',
-  'ask_rule',
-  'no_rule',
-  'condition_error',
-] as const;
+// A record of the stage that gave permission to a destination holds the cause outside_steering,
+// which no stage gives now, so such a record replays with no cause.
+const askCauses = ['always_ask', 'ask_rule', 'no_rule', 'condition_error'] as const;
 
 // The decision a record stored, with the destinations the call named.
 function buildRecordedDecision(record: ReplayRecord): PolicyDecision | null {
@@ -95,23 +91,11 @@ function buildRecordedDecision(record: ReplayRecord): PolicyDecision | null {
           ? null
           : { ...record.decision.rule, others: record.decision.ruleOthers ?? [] },
       ...(cause === undefined ? {} : { cause }),
-      destinations: record.destinations.map((destination, index) => ({
-        value: destination.value,
-        permission: pickRecordedPermission(record.decision.permissions?.[index]),
-      })),
-      ...(record.decision.places === undefined ? {} : { places: record.decision.places }),
+      destinations: record.destinations.map((destination) => ({ value: destination.value })),
       snapshot: record.snapshot,
     },
     sentence: null,
   };
-}
-
-// A permission that a record holds as one of the first release's strings names no place or rule, so
-// it stays unset.
-function pickRecordedPermission(
-  stored: NonNullable<Decision['permissions']>[number] | undefined,
-): DestinationPermission | null {
-  return stored === undefined || stored === null || typeof stored === 'string' ? null : stored;
 }
 
 function isEffect(name: string): name is Effect {

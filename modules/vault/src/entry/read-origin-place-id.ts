@@ -16,5 +16,5 @@ export async function readOriginPlaceID(
 
   const found = findPlace(places, { parsed: parsePlace(origin), raw: origin });
 
-  return found === null || found.trust === 'blocked' ? null : found.placeID;
+  return found === null || found.mark === null ? null : found.placeID;
 }

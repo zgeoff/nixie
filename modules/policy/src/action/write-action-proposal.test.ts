@@ -25,7 +25,7 @@ async function setupTest() {
           effects: ['send'],
           cause: 'no_rule',
           input: { to },
-          destinations: [{ value: to, replyTarget: false }],
+          destinations: [{ value: to }],
         }),
       ),
   };

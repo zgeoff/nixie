@@ -8,11 +8,11 @@ function setupTest() {
 }
 
 test.each([
-  ['no_rule', 'no rule covers it yet.'],
+  ['no_rule', 'no rule of yours covers it, or where it goes, yet.'],
   ['condition_error', 'the condition of a rule failed to run, so the call asks.'],
   ['ask_rule', 'a rule of yours asks before it.'],
   ['always_ask', 'this kind of action always asks.'],
-  ['outside_steering', 'no place, task or rule of yours covers where it goes.'],
+  ['outside_steering', 'no rule of yours covers where it goes.'],
   ['skill_write', 'nixie wants to change one of its skills.'],
   ['proposed_rule', 'you approved this kind of action 3 times, so nixie suggests a rule for it.'],
   ['mandate', 'a mandate lets nixie act on its own until it ends.'],

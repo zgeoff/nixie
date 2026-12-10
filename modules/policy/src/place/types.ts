@@ -23,10 +23,18 @@ export const placeKeyKinds = [
   'raw',
 ] as const satisfies readonly PlaceKey['kind'][];
 
-export const trustLevels = ['blocked', 'known', 'read', 'act', 'self'] as const;
+// The levels that an older release gave each entry. A stored record or snapshot of that release
+// still holds one, and the upgrade turns each into a mark and a place rule.
+export const placeLevels = ['blocked', 'known', 'read', 'act', 'self'] as const;
 
-// self is one of your own addresses, numbers or handles: as act, with no notice
-export type Trust = (typeof trustLevels)[number];
+export type PlaceLevel = (typeof placeLevels)[number];
+
+// What the directory records about an entry: a fact that a rule's keyword reads, never a level.
+// known is a place you know, such as a contact, and self is one of your own addresses, numbers or
+// handles.
+export const directoryMarks = ['known', 'self'] as const;
+
+export type DirectoryMark = (typeof directoryMarks)[number];
 
 export const placeAddedByValues = ['you', 'proposal', 'card', 'seed', 'nixie_own'] as const;
 
@@ -36,7 +44,7 @@ export interface Place {
   readonly placeID: string;
   readonly shortID: string;
   readonly key: PlaceKey;
-  readonly trust: Trust;
+  readonly mark: DirectoryMark | null;
   readonly name: string | null;
   readonly addedBy: PlaceAddedBy;
 }
@@ -51,7 +59,7 @@ export interface DestinationText {
 export interface SeedPlaceRow {
   readonly placeID: string;
   readonly key: Extract<PlaceKey, { kind: 'site' | 'mail_domain' }>;
-  readonly trust: Trust;
+  readonly mark: DirectoryMark | null;
   readonly name: string | null;
   readonly addedBy: string;
 
@@ -63,7 +71,7 @@ export interface PlacesSeedAdd {
   readonly placeID: string;
   readonly shortID: string;
   readonly key: Extract<PlaceKey, { kind: 'site' | 'mail_domain' }>;
-  readonly trust: Exclude<Trust, 'self'>;
+  readonly mark: 'known' | null;
   readonly name: string | null;
 }
 
@@ -77,5 +85,5 @@ export interface PlaceEntry {
   readonly placeID: string;
   readonly shortID: string;
   readonly key: PlaceKey;
-  readonly trust: Trust;
+  readonly mark: DirectoryMark | null;
 }

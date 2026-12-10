@@ -27,10 +27,6 @@ export type AttemptVerdict =
   | {
       readonly kind: 'go';
       readonly destinations: readonly string[];
-      readonly replyTargets?: readonly string[];
-
-      // runs once the attempt is admitted, so a call that never started leaves no record of an act
-      readonly writeActs?: () => Promise<void>;
     }
   | {
       // the action reads a secret that only its owner's fresh tap opens, and no tap is held for it
@@ -45,7 +41,6 @@ export type AttemptVerdict =
       readonly kind: 'ask';
       readonly cause: AskCause;
       readonly destinations: readonly string[];
-      readonly replyTargets?: readonly string[];
       readonly proposalID: string;
 
       // the version of the tool the question is asked about, which an approval then covers

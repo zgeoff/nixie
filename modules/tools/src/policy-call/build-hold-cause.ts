@@ -25,16 +25,12 @@ export function buildHoldCause(policy: PolicyDecision): string | null {
     return `Held because the effect ${asking.join(', ')} always asks, and no allow rule lifts it.`;
   }
 
-  if (decision.cause === 'outside_steering') {
-    const uncovered = decision.destinations
-      .filter((destination) => destination.permission === null)
-      .map((destination) => destination.value);
-
-    return `Held because no place, task or allow rule covers the destination ${renderOutside(uncovered.join(', '))}.`;
-  }
-
   if (decision.cause === 'no_rule') {
-    return `Held because no allow rule matched. The call's effects are ${effectList}.`;
+    const reached = decision.destinations.map((destination) => destination.value);
+
+    return reached.length === 0
+      ? `Held because no allow rule matched. The call's effects are ${effectList}.`
+      : `Held because no allow rule covers every destination of the call, ${renderOutside(reached.join(', '))}. The call's effects are ${effectList}.`;
   }
 
   return null;

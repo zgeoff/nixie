@@ -1,5 +1,6 @@
-import type { NarrowRefusal, NarrowRequest, PlaceContext } from '@heynixie/policy/place';
-import { writePlaceNarrowed } from '@heynixie/policy/place';
+import type { NarrowRefusal, NarrowRequest } from '@heynixie/definitions';
+import { writePlaceNarrowed } from '@heynixie/definitions';
+import type { PlaceContext } from '@heynixie/policy/place';
 import { defineTool, trueOnly } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
@@ -11,12 +12,10 @@ const refusalSentences: Readonly<Record<NarrowRefusal, string>> = {
   not_lower: 'the place is already at that level or lower; narrow only lowers a level',
   blocked_remove: 'a blocked place cannot be removed, because that would make it free to read',
   self_entry: 'one of your own places cannot be narrowed',
-  raises_destination:
-    'the change would leave a place that the entry covers at a higher level than before, because another entry covers it',
 };
 
-// Declares policy_narrow, so a call applies at once. The notice record on the call's thread is what
-// the conversation shows.
+// Declares policy_narrow, so a call applies at once. It edits the place rules, which only narrows
+// them. The notice record on the call's thread is what the conversation shows.
 export function buildPlacesNarrowTool(readContext: () => PlaceContext): ToolDefinition {
   return defineTool({
     name: 'place.narrow',

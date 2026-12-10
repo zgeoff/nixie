@@ -36,7 +36,6 @@ async function setupTest() {
       snapshotHash: 'sha256:test',
       idempotencyKey: 'key-1',
       destinations: prepared.destinations,
-      replyTargets: prepared.replyTargets ?? [],
       attemptStartedAt: ctx.clock.now(),
       actionHash: 'hash-1',
       deadlineAt: null,
@@ -49,14 +48,11 @@ async function setupTest() {
   return { ...ctx, prepare, attempt, addMessage };
 }
 
-test('it takes the recipient of a reply from the message, with its sender as the reply target', async () => {
+test('it takes the recipient of a reply from the message', async () => {
   const ctx = await setupTest();
   const prepared = await ctx.prepare({ message: ctx.addMessage() });
 
-  expect([prepared.destinations, prepared.replyTargets]).toStrictEqual([
-    ['sam@example.org'],
-    ['sam@example.org'],
-  ]);
+  expect(prepared.destinations).toStrictEqual(['sam@example.org']);
 });
 
 test('it adds the other recipients without the account itself when the reply answers all', async () => {
@@ -70,37 +66,28 @@ test('it adds the other recipients without the account itself when the reply ans
     replyAll: true,
   });
 
-  expect([prepared.destinations, prepared.replyTargets]).toStrictEqual([
-    ['sam@example.org', 'lee@example.org', 'kim@example.org'],
-    ['sam@example.org'],
+  expect(prepared.destinations).toStrictEqual([
+    'sam@example.org',
+    'lee@example.org',
+    'kim@example.org',
   ]);
 });
 
-test('it makes a Reply-To address a destination with no reply target', async () => {
+test('it makes a Reply-To address the destination', async () => {
   const ctx = await setupTest();
   const prepared = await ctx.prepare({ message: ctx.addMessage({ replyTo: 'other@example.org' }) });
 
-  expect([prepared.destinations, prepared.replyTargets]).toStrictEqual([['other@example.org'], []]);
+  expect(prepared.destinations).toStrictEqual(['other@example.org']);
 });
 
-test.each([
-  { title: 'Spam', labels: ['SPAM'] },
-  { title: 'Trash', labels: ['TRASH'] },
-])('it marks no reply target for a message in $title', async (row) => {
-  const ctx = await setupTest();
-  const prepared = await ctx.prepare({ message: ctx.addMessage({ labels: row.labels }) });
-
-  expect([prepared.destinations, prepared.replyTargets]).toStrictEqual([['sam@example.org'], []]);
-});
-
-test('it marks no reply target for a message of the account itself, and answers its recipients', async () => {
+test('it answers the recipients of a message of the account itself', async () => {
   const ctx = await setupTest();
 
   const prepared = await ctx.prepare({
     message: ctx.addMessage({ from: 'me@example.test', to: ['sam@example.org'], labels: ['SENT'] }),
   });
 
-  expect([prepared.destinations, prepared.replyTargets]).toStrictEqual([['sam@example.org'], []]);
+  expect(prepared.destinations).toStrictEqual(['sam@example.org']);
 });
 
 test('it fails the call of a message that does not exist', async () => {

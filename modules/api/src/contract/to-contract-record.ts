@@ -38,7 +38,6 @@ import { forgetToolName } from '../proposal/read-forget-body-fields';
 import { messageRecordKinds } from './message-record-kinds';
 import { toContractAudio } from './to-contract-audio';
 import { toGap } from './to-gap';
-import { toPlaceActed } from './to-place-acted';
 import { toPlaceNarrowed } from './to-place-narrowed';
 import { toRebuild } from './to-rebuild';
 
@@ -50,7 +49,6 @@ export interface RecordLookups {
   readonly definitionNotices: ReadonlyMap<number, DefinitionNotice>;
 
   // the key of the place that each places.acted record names, keyed by its record's sequence
-  readonly placeActs: ReadonlyMap<number, string>;
 
   // the key of the place that each places.narrowed record names, or its short ID once a forget took
   // the key, keyed by its record's sequence
@@ -77,7 +75,6 @@ const noLookups: RecordLookups = {
   actions: new Map(),
   cancelledActionIDs: new Set(),
   definitionNotices: new Map(),
-  placeActs: new Map(),
   placeNarrowings: new Map(),
   proposals: new Map(),
   reminders: new Map(),
@@ -109,11 +106,6 @@ export function toContractRecord(
   const recall = record.kind === 'memory.recalled' ? toRecall(record) : undefined;
   const moment = record.kind === 'moment_kept' ? toKeptMoment(record) : undefined;
 
-  const placeActed =
-    record.kind === 'places.acted'
-      ? toPlaceActed(record, lookups.placeActs.get(record.sequence))
-      : undefined;
-
   const placeNarrowed =
     record.kind === 'places.narrowed'
       ? toPlaceNarrowed(record, lookups.placeNarrowings.get(record.sequence))
@@ -136,7 +128,6 @@ export function toContractRecord(
     kind: record.kind,
     ...(message === undefined ? {} : { message }),
     ...(moment === undefined ? {} : { moment }),
-    ...(placeActed === undefined ? {} : { placeActed }),
     ...(placeNarrowed === undefined ? {} : { placeNarrowed }),
     ...(proposal === undefined ? {} : { proposal }),
     ...(reminder === undefined ? {} : { reminder }),

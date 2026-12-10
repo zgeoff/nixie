@@ -81,7 +81,7 @@ async function setupTest() {
         effects: ['send'],
         cause,
         input: { to: 'team' },
-        destinations: [{ value: 'team', replyTarget: false }],
+        destinations: [{ value: 'team' }],
         reopen: { proposalID, actionID },
       }) satisfies ActionProposalFacts,
   };

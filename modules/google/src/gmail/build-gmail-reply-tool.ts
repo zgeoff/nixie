@@ -95,7 +95,6 @@ export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
 
       return {
         destinations: plan.destinations,
-        replyTargets: plan.replyTargets,
         attachments: [
           buildCardAttachment({
             from: account.account,

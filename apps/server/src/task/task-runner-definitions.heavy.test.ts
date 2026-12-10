@@ -431,7 +431,6 @@ test('it starts the task run of a fire untrusted, holds it to its version tools 
   expect(calls.listed).toStrictEqual(['task.list', 'test.send']);
 
   expect(session.policy).toStrictEqual({
-    arrivedMails: [],
     context: 'task',
     definitionHash: 'hash-1',
     definitionID: 'water-the-tomatoes',

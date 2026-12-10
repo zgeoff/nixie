@@ -1,5 +1,6 @@
+import { readPlaceRuleLists } from '@heynixie/definitions';
 import type { PlaceContext } from '@heynixie/policy/place';
-import { collectPlacesList, placeKeyKinds, readPlaces, trustLevels } from '@heynixie/policy/place';
+import { collectPlacesList, placeKeyKinds, placeLevels, readPlaces } from '@heynixie/policy/place';
 import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
@@ -22,7 +23,7 @@ export function buildPlacesListTool(readContext: () => PlaceContext): ToolDefini
       'When nextAfter is present, more places are left.',
     input: z.strictObject({
       trust: z
-        .enum([...trustLevels])
+        .enum([...placeLevels, 'none'])
         .exactOptional()
         .describe(`Only places at one level: ${trustLevelNote} Leave it out for every level.`),
       kind: z
@@ -75,10 +76,12 @@ export function buildPlacesListTool(readContext: () => PlaceContext): ToolDefini
     execution: 'direct',
     run: async (call) => {
       const input = call.input;
+      const context = readContext();
 
-      const stored = await readPlaces(readContext().log);
+      const stored = await readPlaces(context.log);
+      const lists = await readPlaceRuleLists(context.log.writer.db);
 
-      const list = collectPlacesList(stored, input);
+      const list = collectPlacesList(stored, input, lists);
 
       if (list.status === 'unknown_after') {
         return {

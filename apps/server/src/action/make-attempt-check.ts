@@ -6,7 +6,6 @@ import type {
 } from '@heynixie/actions';
 import type { Clock } from '@heynixie/clock';
 import type { Definitions, Log } from '@heynixie/log/records';
-import { collectActedPlaces, readActedPlaceIDs, writePlaceActed } from '@heynixie/policy/place';
 import type {
   AskCause,
   CallDestination,
@@ -22,7 +21,6 @@ import invariant from 'tiny-invariant';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import { buildReplayArguments } from './build-replay-arguments';
 import { isCallVersionMoved } from './is-call-version-moved';
-import type { StoredCall } from './read-stored-call';
 import { readStoredCall } from './read-stored-call';
 
 export interface AttemptCheckOptions {
@@ -106,7 +104,6 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
       frame: stored.inputs,
       isMoved,
       currentVersion,
-      writeActs: () => writeActedPlaces(options, { policy, stored, declaration }),
     });
   };
 }
@@ -168,7 +165,7 @@ function collectRunnerDestinations(
   return declaration.destinations.flatMap((argument) => {
     const value = input.arguments[argument];
 
-    return typeof value === 'string' ? [{ value: value.normalize('NFC'), replyTarget: false }] : [];
+    return typeof value === 'string' ? [{ value: value.normalize('NFC') }] : [];
   });
 }
 
@@ -179,7 +176,6 @@ interface VerdictFacts {
   readonly input: AttemptCheckInput;
   readonly destinations: readonly CallDestination[];
   readonly frame: Pick<PolicyCall, 'context' | 'definitionID' | 'sources'>;
-  readonly writeActs?: () => Promise<void>;
 
   // true when the tool has another version than the call loaded, so an allow asks instead
   readonly isMoved?: boolean;
@@ -202,18 +198,12 @@ function buildVerdict(options: AttemptCheckOptions, facts: VerdictFacts): Attemp
     };
   }
 
-  const replyTargets = facts.destinations
-    .filter((destination) => destination.replyTarget)
-    .map((destination) => destination.value);
-
   const isAsked = decision.outcome === 'ask' || facts.isMoved === true;
 
   if (!isAsked || facts.declaration === null) {
     return {
       kind: 'go',
       destinations,
-      replyTargets,
-      ...(facts.writeActs === undefined ? {} : { writeActs: facts.writeActs }),
     };
   }
 
@@ -224,7 +214,6 @@ function buildVerdict(options: AttemptCheckOptions, facts: VerdictFacts): Attemp
     kind: 'ask',
     cause,
     destinations,
-    replyTargets,
     proposalID: facts.input.proposalID,
     ...(facts.currentVersion === undefined ? {} : { version: facts.currentVersion }),
     proposal: {
@@ -260,57 +249,4 @@ function invariantSequence(sequence: number | null): number {
 
 function isEffect(name: string): name is Effect {
   return effectNames.some((effect) => effect === name);
-}
-
-interface ActedFacts {
-  readonly policy: PolicyDecision;
-  readonly stored: StoredCall;
-  readonly declaration: EffectDeclaration | null;
-}
-
-// A queued call that an act place allowed owes the place one record once its attempt is admitted. A
-// retry of the same call writes no second one.
-async function writeActedPlaces(options: AttemptCheckOptions, facts: ActedFacts): Promise<void> {
-  const decision = facts.policy.decision;
-
-  const owed = collectActedPlaces(
-    {
-      outcome: decision.outcome,
-      permissions: decision.destinations.map((destination) => destination.permission),
-      places: decision.places,
-    },
-    pickStoredEffects(facts.stored, facts.declaration),
-  );
-
-  if (owed.length === 0 || facts.stored.thread === null) {
-    return;
-  }
-
-  const written = await readActedPlaceIDs(options.log, {
-    thread: facts.stored.thread,
-    callID: facts.stored.callID,
-    afterSequence: facts.stored.sequence,
-  });
-
-  for (const place of owed.filter((candidate) => !written.has(candidate.placeID))) {
-    await writePlaceActed(
-      { log: options.log, definitions: options.definitions },
-      {
-        placeID: place.placeID,
-        shortID: place.shortID,
-        callID: facts.stored.callID,
-        tool: facts.stored.tool,
-        thread: facts.stored.thread,
-      },
-    );
-  }
-}
-
-function pickStoredEffects(
-  stored: StoredCall,
-  declaration: EffectDeclaration | null,
-): readonly Effect[] {
-  const added = stored.inputs.effects?.filter((name) => isEffect(name)) ?? [];
-
-  return [...new Set([...(declaration?.effects ?? []), ...added])];
 }

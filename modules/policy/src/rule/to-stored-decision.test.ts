@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { buildPolicyCall } from '../test-utils/build-policy-call';
 import { toStoredDecision } from './to-stored-decision';
 
-test('it stores the rule without its others, the permissions in order and the inputs a replay needs', () => {
+test('it stores the rule without its others, and the inputs a replay needs', () => {
   const call = buildPolicyCall({
     toolList: ['mail.send', 'memory.recall'],
     context: 'task',
@@ -11,16 +11,16 @@ test('it stores the rule without its others, the permissions in order and the in
     sources: ['own_data'],
     turnMessageSequence: null,
     onBehalfOf: [4, 9],
-    destinations: [{ value: 'sam@example.org', replyTarget: false }],
+    destinations: [{ value: 'sam@example.org' }],
   });
 
   const stored = toStoredDecision(
     {
       outcome: 'ask',
-      stage: 5,
+      stage: 6,
       rule: { id: 'ask-sends', revision: 2, others: ['ask-more'] },
-      cause: 'outside_steering',
-      destinations: [{ value: 'sam@example.org', permission: null }],
+      cause: 'ask_rule',
+      destinations: [{ value: 'sam@example.org' }],
       snapshot: 'snapshot-1',
     },
     call,
@@ -28,11 +28,10 @@ test('it stores the rule without its others, the permissions in order and the in
 
   expect(stored).toStrictEqual({
     outcome: 'ask',
-    stage: 5,
+    stage: 6,
     rule: { id: 'ask-sends', revision: 2 },
     ruleOthers: ['ask-more'],
-    cause: 'outside_steering',
-    permissions: [null],
+    cause: 'ask_rule',
     inputs: {
       toolList: ['mail.send', 'memory.recall'],
       context: 'task',
@@ -50,7 +49,7 @@ test('it writes neither of the keys the first release wrote for destinations and
       outcome: 'allow',
       stage: 7,
       rule: null,
-      destinations: [{ value: 'sam@example.org', permission: null }],
+      destinations: [{ value: 'sam@example.org' }],
       snapshot: 'snapshot-1',
     },
     buildPolicyCall(),
@@ -77,7 +76,7 @@ test('it stores a decision that the schema of the first release parses', () => {
       stage: 9,
       rule: null,
       cause: 'no_rule',
-      destinations: [{ value: 'sam@example.org', permission: null }],
+      destinations: [{ value: 'sam@example.org' }],
       snapshot: 'snapshot-1',
     },
     buildPolicyCall(),

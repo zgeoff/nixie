@@ -1,4 +1,5 @@
 import type { DefinitionsExportSweep } from '@heynixie/definitions';
+import { writePlaceLevelInTransaction } from '@heynixie/definitions';
 import type { PlaceContext } from '@heynixie/policy/place';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { makePlaceSeed } from './make-place-seed';
@@ -13,9 +14,14 @@ export function readPlaceContext(
     return null;
   }
 
-  return {
+  const writing = {
     log: parts.context.log,
     definitions: parts.context.definitions,
     runInForce: makePlaceSeed(parts, exports),
+  };
+
+  return {
+    ...writing,
+    writeLevel: (tx, write) => writePlaceLevelInTransaction(tx, writing, write),
   };
 }

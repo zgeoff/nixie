@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { checkPlaceKey } from './check-place-key';
 import { formatPlaceKey } from './format-place-key';
 import { parsePlacePattern } from './parse-place-pattern';
-import type { PlaceKey, Trust } from './types';
+import type { PlaceKey, PlaceLevel } from './types';
 
 export interface PlaceFileEntry {
   readonly key: PlaceKey;
-  readonly trust: Exclude<Trust, 'self'>;
+  readonly trust: Exclude<PlaceLevel, 'self'>;
   readonly name: string | null;
 }
 

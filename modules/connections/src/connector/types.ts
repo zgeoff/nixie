@@ -39,9 +39,6 @@ export interface ActionAttempt {
   // the destinations the policy checked for the call
   readonly destinations: readonly string[];
 
-  // the destinations among them that the message being answered named, which only that reply may reach
-  readonly replyTargets?: readonly string[];
-
   // epoch ms when the attempt began; a check of an earlier attempt gets the time of that attempt
   readonly attemptStartedAt?: number;
 

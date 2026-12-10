@@ -32,7 +32,7 @@ import { seedClosedRuleProposal } from '../test-utils/seed-closed-rule-proposal'
 import { seedOldRuleNames } from '../test-utils/seed-old-rule-names';
 import { startTestLog } from '../test-utils/start-test-log';
 import { buildStartState } from '../utils/build-start-state';
-import { readSnapshotPlaces } from '../utils/read-snapshot-places';
+import { readPolicyPlaces } from '../utils/read-policy-places';
 import { runDefinitionsSeed } from './run-definitions-seed';
 
 async function setupTest() {
@@ -355,16 +355,17 @@ test("it adds the phone section's number to the directory as nixie's own place",
   const seeded = await runDefinitionsSeed(parts);
   const places = await readPlaces(ctx.context.apiContext.log);
 
-  expect(places.map((place) => [place.key, place.trust, place.addedBy])).toStrictEqual([
-    [{ kind: 'phone', e164: '+61455501234' }, 'act', 'nixie_own'],
+  expect(places.map((place) => [place.key, place.mark, place.addedBy])).toStrictEqual([
+    [{ kind: 'phone', e164: '+61455501234' }, 'self', 'nixie_own'],
   ]);
 
   const snapshotHash = seeded.inForce?.snapshotHash ?? '';
 
-  const inSnapshot = await readSnapshotPlaces(ctx.context.apiContext.log, snapshotHash);
+  const read = await readSnapshotPolicy(ctx.context.apiContext.log.writer.db, snapshotHash);
+  const inSnapshot = await readPolicyPlaces(ctx.context.apiContext.log, read.places);
 
-  expect(inSnapshot.map((place) => [place.key, place.trust])).toStrictEqual([
-    [{ kind: 'phone', e164: '+61455501234' }, 'act'],
+  expect(inSnapshot.map((place) => [place.key, place.mark])).toStrictEqual([
+    [{ kind: 'phone', e164: '+61455501234' }, 'self'],
   ]);
 });
 

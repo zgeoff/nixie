@@ -1,26 +1,17 @@
 import { expect, test } from 'bun:test';
-import { startTestLog } from '@heynixie/log/test-utils';
-import { placesProjection, writePlaceAdded } from '@heynixie/policy/place';
+import { readPlaces } from '@heynixie/policy/place';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
-import invariant from 'tiny-invariant';
+import { startPlacesHarness } from '../test-utils/start-places-harness';
 import { buildPlacesProposeTool } from './build-places-propose-tool';
 
 async function setupTest() {
-  const started = await startTestLog();
+  const harness = await startPlacesHarness();
 
-  const log = { ...started.log, projections: [...started.log.projections, placesProjection] };
-
-  const context = {
-    log,
-    definitions: () => ({ snapshotHash: 'snapshot-1' }),
-    runInForce: () => Promise.resolve(),
-  };
-
-  const tool = buildPlacesProposeTool(() => context);
+  const tool = buildPlacesProposeTool(() => harness.places);
 
   return {
     tool,
-    context,
+    harness,
     clear: (places: readonly Record<string, string>[]) =>
       tool.clear?.({ places: [...places] }, buildMockToolContext()),
     run: (places: readonly Record<string, string>[]) =>
@@ -62,14 +53,12 @@ test('it lets a proposal of real places go to the card', async () => {
 test('it reports each place as trusted once the approval has added it', async () => {
   const ctx = await setupTest();
 
-  const added = await writePlaceAdded(ctx.context, {
+  const placeID = await ctx.harness.setLevel({
     key: { kind: 'site', domain: 'tickets.example.com', subdomains: false },
-    trust: 'act',
-    name: null,
-    addedBy: 'proposal',
+    level: 'act',
   });
 
-  invariant(added.status === 'added', 'the place is added');
+  const [added] = await readPlaces(ctx.harness.log, { placeIDs: [placeID] });
 
   const outcome = await ctx.run([
     { place: 'tickets.example.com', trust: 'act', why: 'You book here every week.' },
@@ -84,7 +73,7 @@ test('it reports each place as trusted once the approval has added it', async ()
           place: 'tickets.example.com',
           status: 'trusted',
           trust: 'act',
-          place_id: added.shortID,
+          place_id: added?.shortID,
         },
         { place: 'news.example.net', status: 'not_trusted' },
       ],

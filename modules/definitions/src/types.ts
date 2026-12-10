@@ -10,6 +10,7 @@ import type {
 } from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { Generated, Kysely, Transaction } from 'kysely';
+import type { PlaceTrustWarning } from './place-rules/place-trust-warning';
 import type { TaskDefinition, TaskDefinitionWarning } from './task/types';
 
 export interface DefinitionsSource {
@@ -47,13 +48,17 @@ export interface SnapshotPolicy {
   readonly rules: readonly PolicyRule[];
   readonly tools: readonly ToolDeclaration[];
 
-  // Each place of the directory by ID and level, never its key, and the record its name came from
-  // when a change set the name, so a later rename leaves the snapshot's name as it was.
+  // Each marked place of the directory by ID and mark, never its key, and the record its name came
+  // from when a change set the name, so a later rename leaves the snapshot's name as it was.
   readonly places?: readonly {
     readonly placeID: string;
-    readonly trust: string;
+    readonly mark: string;
     readonly nameSequence?: number;
   }[];
+
+  // The allow rules, by ID, that name no destinations and that the snapshot still reads as the 3
+  // keywords for a call that does more than read. Absent for a snapshot of a release before.
+  readonly legacyRules?: readonly string[];
 }
 
 export interface DefinitionsSnapshot {
@@ -126,6 +131,9 @@ export interface ParsedDefinitions {
 
   // the sites and mail domains that places.yaml sets, with their levels
   readonly places: readonly PlaceFileEntry[];
+
+  // each entry of places.yaml whose trust is a place rule, which belongs in a rules file
+  readonly placeTrusts: readonly PlaceTrustWarning[];
 
   readonly tasks: readonly TaskDefinition[];
   readonly taskWarnings: readonly TaskDefinitionWarning[];

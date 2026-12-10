@@ -1,8 +1,9 @@
+import { readPlaceRuleLists } from '@heynixie/definitions';
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { PlaceContext } from '@heynixie/policy/place';
 import {
-  pickPlaceGate,
+  pickPlaceLevel,
   readPlaces,
   writePlaceMarked,
   writePlaceRemovedInTransaction,
@@ -25,8 +26,9 @@ export function createHostPlaceProcedures(readContext: () => PlaceContext | null
       }
 
       const stored = await readPlaces(context.log);
+      const lists = await readPlaceRuleLists(context.log.writer.db);
 
-      return stored.map((place) => toPlaceEntry(place));
+      return stored.map((place) => toPlaceEntry(place, lists));
     }),
 
     markKnown: places.markKnown.handler(async (options) => {
@@ -52,7 +54,9 @@ export function createHostPlaceProcedures(readContext: () => PlaceContext | null
 
       invariant(place, 'a marked place is in the directory');
 
-      return { place: toPlaceEntry(place), isNew: marked.isNew };
+      const lists = await readPlaceRuleLists(context.log.writer.db);
+
+      return { place: toPlaceEntry(place, lists), isNew: marked.isNew };
     }),
 
     unmark: places.unmark.handler(async (options) => {
@@ -64,24 +68,18 @@ export function createHostPlaceProcedures(readContext: () => PlaceContext | null
 
       const placeID = options.input.placeID;
 
-      // The gate reads the directory in the write transaction, so a concurrent entry that holds the
-      // destination higher is seen before the removal.
       const outcome = await withWriteTransaction(
         context.log.writer,
-        async (tx): Promise<'removed' | 'not_found' | 'raises_destination'> => {
+        async (tx): Promise<'removed' | 'not_found'> => {
           const inTransaction = { ...context.log, writer: { ...context.log.writer, db: tx } };
 
           const stored = await readPlaces(inTransaction);
+          const lists = await readPlaceRuleLists(tx);
 
-          const live = stored.filter((entry) => !entry.isRemoved);
-          const place = live.find((entry) => entry.placeID === placeID);
+          const place = stored.find((entry) => !entry.isRemoved && entry.placeID === placeID);
 
-          if (place === undefined || place.trust !== 'known') {
+          if (place === undefined || pickPlaceLevel(place, lists) !== 'known') {
             return 'not_found';
-          }
-
-          if (pickPlaceGate(live, { kind: 'remove', placeID }).status === 'refused') {
-            return 'raises_destination';
           }
 
           const isRemoved = await writePlaceRemovedInTransaction(tx, context, placeID);
@@ -92,10 +90,6 @@ export function createHostPlaceProcedures(readContext: () => PlaceContext | null
 
       if (outcome === 'not_found') {
         throw options.errors.NOT_FOUND({ message: 'no place at known has that ID' });
-      }
-
-      if (outcome === 'raises_destination') {
-        throw options.errors.RAISES_DESTINATION();
       }
 
       return { placeID };

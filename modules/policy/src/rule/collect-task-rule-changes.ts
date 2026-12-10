@@ -133,6 +133,9 @@ function buildAllowRule(task: string, tool: TaskTool): Rule {
     tasks: [task],
     tools: [tool.name],
     ...(tool.effects.length === 0 ? {} : { effects: [...tool.effects] }),
+
+    // the destinations that the job's definition lists, and none at all
+    destinations: ['@task'],
   };
 }
 

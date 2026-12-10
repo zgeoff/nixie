@@ -12,3 +12,5 @@ export type { ContactSeed, ContactSeedContext } from './seed-contact-marked';
 export { seedContactMarked, seedContactUnmarked } from './seed-contact-marked';
 export { readScenarioRunner, scenarioStartMs } from './read-scenario-runner';
 export type { ScenarioStep } from './read-scenario-runner';
+export type { PlaceActedSeed, PlaceActedSeedContext } from './seed-place-acted';
+export { seedPlaceActed } from './seed-place-acted';

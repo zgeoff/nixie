@@ -1,12 +1,14 @@
 import { findPlace } from './find-place';
 import { formatPlaceKey } from './format-place-key';
 import { parsePlace } from './parse-place';
+import type { DerivedLevel, PlaceRuleLists } from './pick-place-level';
+import { pickPlaceLevel } from './pick-place-level';
 import type { StoredPlace } from './read-places';
-import type { PlaceKey, Trust } from './types';
+import type { PlaceKey } from './types';
 
 // Every filter is optional.
 export interface PlacesListInput {
-  readonly trust?: Trust | undefined;
+  readonly trust?: DerivedLevel | undefined;
   readonly kind?: PlaceKey['kind'] | undefined;
 
   // matches the key or the name, in any case
@@ -29,7 +31,7 @@ export interface ListedPlace {
   // the short ID
   readonly place: string;
   readonly key: string;
-  readonly trust: Trust;
+  readonly trust: DerivedLevel;
   readonly name: string | null;
   readonly addedBy?: string;
   readonly lastUsedAt?: string | null;
@@ -49,10 +51,12 @@ export type PlacesList =
 const defaultLimit = 50;
 
 // The places that match every filter, in the order they were added, one page of them. `total`
-// counts every match, whatever the limit and the page.
+// counts every match, whatever the limit and the page. A place's trust is the level that its mark
+// and the place rules give it.
 export function collectPlacesList(
   places: readonly StoredPlace[],
   input: PlacesListInput,
+  lists: PlaceRuleLists,
 ): PlacesList {
   const live = places.filter((place) => !place.isRemoved);
 
@@ -66,7 +70,7 @@ export function collectPlacesList(
   const matches = live
     .filter(
       (place) =>
-        (input.trust === undefined || place.trust === input.trust) &&
+        (input.trust === undefined || pickPlaceLevel(place, lists) === input.trust) &&
         (input.kind === undefined || place.key.kind === input.kind) &&
         (covering === null ? input.place === undefined : place.placeID === covering.placeID) &&
         (query === undefined ||
@@ -87,7 +91,7 @@ export function collectPlacesList(
   return {
     status: 'ok',
     total: matches.length,
-    places: page.map((place) => toListedPlace(place, input.detail === true)),
+    places: page.map((place) => toListedPlace(place, input.detail === true, lists)),
     nextAfter: end < matches.length ? (page.at(-1)?.shortID ?? null) : null,
   };
 }
@@ -102,11 +106,15 @@ function pickStart(matches: readonly StoredPlace[], after: string | undefined): 
   return index === -1 ? null : index + 1;
 }
 
-function toListedPlace(place: StoredPlace, isDetailed: boolean): ListedPlace {
+function toListedPlace(
+  place: StoredPlace,
+  isDetailed: boolean,
+  lists: PlaceRuleLists,
+): ListedPlace {
   return {
     place: place.shortID,
     key: formatPlaceKey(place.key),
-    trust: place.trust,
+    trust: pickPlaceLevel(place, lists),
     name: place.name,
     ...(isDetailed
       ? {

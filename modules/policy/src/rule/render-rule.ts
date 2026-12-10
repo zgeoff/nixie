@@ -104,9 +104,20 @@ function renderCheck(check: RuleCheck): string {
 }
 
 function renderDestinations(destinations: readonly string[], isAllow: boolean): string {
-  const listed = joinOr(destinations.map((destination) => renderCode(destination)));
+  const listed = joinOr(destinations.map((destination) => renderDestination(destination)));
 
   return isAllow ? `every destination matches ${listed}` : `a destination matches ${listed}`;
+}
+
+const keywordWords: Readonly<Record<string, string>> = {
+  '@known': 'a place you know',
+  '@self': 'one of your own',
+  '@task': 'a destination of the task',
+};
+
+// A keyword in words, and a pattern as code.
+function renderDestination(destination: string): string {
+  return keywordWords[destination] ?? `\`${destination}\``;
 }
 
 const sourceNames: Readonly<Record<RuleSource, string>> = {

@@ -1,7 +1,7 @@
 import { readLiveAddressRefs, readOwnerAddress } from '@heynixie/connections/runtime';
 import type { Log } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
-import type { StoredPlace } from '@heynixie/policy/place';
+import type { PlaceRuleLists, StoredPlace } from '@heynixie/policy/place';
 import { parsePlace } from '@heynixie/policy/place';
 import { toPlaceEntry } from '../utils/to-place-entry';
 
@@ -11,6 +11,7 @@ import { toPlaceEntry } from '../utils/to-place-entry';
 export async function readOwnPlaceEntries(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   stored: readonly StoredPlace[],
+  lists: PlaceRuleLists,
 ): Promise<readonly ReturnType<typeof toPlaceEntry>[]> {
   const live = await withWriteTransaction(log.writer, (tx) => readLiveAddressRefs(tx));
 
@@ -35,17 +36,21 @@ export async function readOwnPlaceEntries(
     const parsed = parsePlace(address);
 
     return [
-      toPlaceEntry({
-        placeID: owned.reference,
-        shortID: 'self',
-        key: parsed?.kind === 'address' ? parsed : { kind: 'raw', value: address },
-        trust: 'self',
-        name: null,
-        addedBy: 'nixie_own',
-        isRemoved: false,
-        addedSequence: 0,
-        lastUsedAt: null,
-      }),
+      toPlaceEntry(
+        {
+          placeID: owned.reference,
+          shortID: 'self',
+          key: parsed?.kind === 'address' ? parsed : { kind: 'raw', value: address },
+          mark: 'self',
+          storedLevel: 'self',
+          name: null,
+          addedBy: 'nixie_own',
+          isRemoved: false,
+          addedSequence: 0,
+          lastUsedAt: null,
+        },
+        lists,
+      ),
     ];
   });
 }

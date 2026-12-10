@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import type { Rule, RuleCheck } from '../types';
 import { isCommandMatch } from './is-command-match';
+import { isDestinationInside } from './is-destination-inside';
 import { isPatternInside } from './is-pattern-inside';
 import { isPatternMatch } from './is-pattern-match';
 import { toRuleForm } from './to-rule-form';
@@ -18,7 +19,9 @@ export function isRuleMatchInside(inner: Rule, outer: Rule): boolean {
     isSetInside(inner.tasks, outer.tasks) &&
     isSetInside(inner.sources, outer.sources) &&
     isSetInside(inner.vaultGroups, outer.vaultGroups) &&
-    isPatternListInside(inner.destinations, outer.destinations, isPatternInside) &&
+    isPatternListInside(inner.destinations, outer.destinations, (pattern, wide) =>
+      isDestinationInside(pattern, wide, { id: inner.id, isAllow: inner.outcome === 'allow' }),
+    ) &&
     (outer.checks ?? []).every((weak) =>
       (inner.checks ?? []).some((strong) => isCheckImplied(strong, weak)),
     ) &&
