@@ -330,8 +330,7 @@ Forgetting and expiry:
 - The 4 transcript kinds with erasable fields join the `unforgettable` list of
   `recordErasableDescriptor` in the API module, so no forget names one of them. They stay out of
   `expirableKinds`, the expiry sweep's list.
-- A transcript record loses its key in 4 places only. Each calls one function, which removes the key
-  of every transcript record on a thread before a given sequence:
+- A transcript record loses its key in 5 places only. Each deletes the keys in chunks:
 
   | Where                                                                                        | Which records                                         |
   | -------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -339,9 +338,10 @@ Forgetting and expiry:
   | the session cleanup of a forget, where it sends the purge frame today                        | all on each thread it visits                          |
   | the transcript invalidation at a forget's finish, on every thread that holds a transcript    | all on each such thread                               |
   | the removal of an ended task's keys, in the sandbox runner's sweep and at the server's start | those before the invalidation that the removal writes |
+  | the conversation reset, before its finish                                                    | all on the conversation's thread                      |
 
-- The function deletes the keys in chunks with one checkpoint. The log's `removeRecordKey` costs a
-  transaction and a checkpoint for each key.
+- The log's `removeRecordKey` costs a transaction and a checkpoint for each key, so none of these
+  calls it.
 - The removal of an ended task's keys checks in one write transaction that the task is still ended,
   and writes `model.session_invalidated` there, with `scope: 'task_end'`. It then removes the keys
   of the records before that invalidation. A definition that is withdrawn and restored keeps its
