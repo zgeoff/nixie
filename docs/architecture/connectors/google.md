@@ -7,8 +7,9 @@ checks destinations and rechecks those it reads from Google. Gmail also has a re
 wakes work when incoming mail matches a rule.
 
 Each connection corresponds to one Google account. A destination is an address that can receive an
-email. A reply target is a destination the connector can verify from the message or invitation being
-answered. Use a wake rule to choose which mail can wake the conversation or a task.
+email. A reply is a send like any other, so the user's rules decide its recipients, and the
+connector marks no recipient as safe. Use a wake rule to choose which mail can wake the conversation
+or a task.
 
 First check which account nixie uses and which scopes the tool or poll needs. For a tool change,
 trace the call through any queued attempt. For a poll change, follow incoming mail from the Gmail

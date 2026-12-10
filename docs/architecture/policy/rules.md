@@ -33,8 +33,9 @@ no field, because that block would skip every call.
 Name the destinations a rule covers in `destinations`, with patterns and the keywords `@known`,
 `@self` and `@task`. [The decision point](decision-point.md#destinations) says what each covers. An
 allow rule covers a call only when every destination the call declares matches, and a rule that
-lists destinations covers a call that declares none. With `*` in a rule, nixie can write to anyone,
-so narrow the rule to the domains you want.
+lists destinations covers a call that declares none, except a place rule, which covers only a call
+to the places it lists. With `*` in a rule, nixie can write to anyone, so narrow the rule to the
+domains you want.
 
 ## Conditions
 
@@ -75,18 +76,21 @@ one narrows an allow rule, and any other change to the blocks widens.
 ## Repo conflicts
 
 When nixie loads rule edits from the user's repo, it can apply wider permissions without a second
-approval because it treats those edits as authorized. In otherwise valid rule files, nixie skips an
-allow with an unknown top-level field and drops the field from an ask or deny. Keep that distinction
-so a release cannot grant wider authority by ignoring a restriction it does not understand. Nixie
-refuses a rules file that uses a retired name: the field `definitions` or `jobs`, the context `job`,
-or the condition variable `definition`. Each fault gives the rename, such as
-`rename definitions to tasks`. Nixie also refuses a rules file with a destination that starts with
-`@` and is no keyword, and the fault names it.
+approval because it treats those edits as authorized. This holds for the repo only: the user must
+still approve an increase in permissions that a change inside nixie proposes. In otherwise valid
+rule files, nixie skips an allow with an unknown top-level field and drops the field from an ask or
+deny. Keep that distinction so a release cannot grant wider authority by ignoring a restriction it
+does not understand. Nixie refuses a rules file that uses a retired name: the field `definitions` or
+`jobs`, the context `job`, or the condition variable `definition`. Each fault gives the rename, such
+as `rename definitions to tasks`. Nixie also refuses a rules file with a destination that starts
+with `@` and is no keyword, and the fault names it.
 
 Nixie gives a change made inside nixie priority over the repo entry with the same ID, even if the
-change removes the rule. Nixie drops its separate change when the loaded repo rules match the
-change. Until then, nixie reports a conflict if the loaded repo version differs from the version the
-change was based on. Nixie keeps the change in force so a repo edit cannot silently reverse it.
+change removes the rule. The one exception is a job's rule change, which a seed retires when the
+repo moves its rule, as [A job's rule changes](#a-jobs-rule-changes) describes. Nixie drops its
+separate change when the loaded repo rules match the change. Until then, nixie reports a conflict if
+the loaded repo version differs from the version the change was based on. Nixie keeps the change in
+force so a repo edit cannot silently reverse it.
 
 If the user keeps nixie's version, nixie uses the current repo version as the new base for its
 change. If the user keeps the repo's version, nixie retires its change and applies the repo version
