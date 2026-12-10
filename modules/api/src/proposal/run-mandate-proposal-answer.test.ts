@@ -101,11 +101,11 @@ test('it allows each invite while an approved day mandate lasts, and asks again 
   const afterApproval = await readInvites();
 
   expect([beforeApproval, afterApproval]).toStrictEqual([
-    Array.from({ length: 3 }, () => 'calendar.invite: ask at stage 5 (outside_steering)'),
+    Array.from({ length: 3 }, () => 'calendar.invite: ask at stage 9 (no_rule)'),
     [
       'calendar.invite: allow at stage 7',
       'calendar.invite: allow at stage 7',
-      'calendar.invite: ask at stage 5 (outside_steering)',
+      'calendar.invite: ask at stage 9 (no_rule)',
     ],
   ]);
 });

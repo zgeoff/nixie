@@ -493,21 +493,6 @@
                               "shortID"
                             ]
                           },
-                          "placeActed": {
-                            "type": "object",
-                            "properties": {
-                              "place": {
-                                "type": "string"
-                              },
-                              "tool": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "place",
-                              "tool"
-                            ]
-                          },
                           "placeNarrowed": {
                             "type": "object",
                             "properties": {
@@ -1308,21 +1293,6 @@
                               "required": [
                                 "momentID",
                                 "shortID"
-                              ]
-                            },
-                            "placeActed": {
-                              "type": "object",
-                              "properties": {
-                                "place": {
-                                  "type": "string"
-                                },
-                                "tool": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "place",
-                                "tool"
                               ]
                             },
                             "placeNarrowed": {
@@ -54306,6 +54276,7 @@
                           "trust": {
                             "enum": [
                               "blocked",
+                              "none",
                               "known",
                               "read",
                               "act",
@@ -55338,7 +55309,6 @@
                             "reason": {
                               "enum": [
                                 "self_entry",
-                                "raises_destination",
                                 "key_refused"
                               ],
                               "type": "string"
@@ -55898,7 +55868,6 @@
                             "reason": {
                               "enum": [
                                 "self_entry",
-                                "raises_destination",
                                 "key_refused"
                               ],
                               "type": "string"
@@ -57762,21 +57731,6 @@
                                       "required": [
                                         "momentID",
                                         "shortID"
-                                      ]
-                                    },
-                                    "placeActed": {
-                                      "type": "object",
-                                      "properties": {
-                                        "place": {
-                                          "type": "string"
-                                        },
-                                        "tool": {
-                                          "type": "string"
-                                        }
-                                      },
-                                      "required": [
-                                        "place",
-                                        "tool"
                                       ]
                                     },
                                     "placeNarrowed": {

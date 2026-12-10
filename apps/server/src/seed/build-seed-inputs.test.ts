@@ -60,8 +60,8 @@ test("it puts the coding runner's queued actions in the policy and the task tool
 });
 
 test.each([
-  ['Marisol', '5be8575694da4a03dc0bf4e5f2220d7f82d64165ae8a5997cf206ca1f99bdf6f'],
-  ['your human', 'ce7d1be5d895e5076242b9750a6908b9eb5a95ee8ca8401551d70c93472b65b5'],
+  ['Marisol', '064bebdbec40c8e49197351c720e2eb7ba3058e735722812830af2000fb1c303'],
+  ['your human', 'b582f6c5520cd5066d438bf554c1be4883e187308db8be2f94e448e3ff060a1a'],
 ])(
   'it builds the pinned policy hash from the built-in checker prompts for the owner name %s when no prompt has an override',
   (name, policyHash) => {
@@ -157,7 +157,7 @@ test.each([
   });
 
   expect(snapshot.policyHash).not.toBe(
-    '5be8575694da4a03dc0bf4e5f2220d7f82d64165ae8a5997cf206ca1f99bdf6f',
+    '064bebdbec40c8e49197351c720e2eb7ba3058e735722812830af2000fb1c303',
   );
 });
 
@@ -188,7 +188,7 @@ test('it keeps the policy hash when only a prompt other than the checkers has an
   });
 
   expect(snapshot.policyHash).toBe(
-    '5be8575694da4a03dc0bf4e5f2220d7f82d64165ae8a5997cf206ca1f99bdf6f',
+    '064bebdbec40c8e49197351c720e2eb7ba3058e735722812830af2000fb1c303',
   );
 });
 
