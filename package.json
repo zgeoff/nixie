@@ -207,7 +207,7 @@
     "@zgeoff/commitlint-config": "0.1.2",
     "@zgeoff/diet": "0.3.10",
     "@zgeoff/format-codemod": "0.4.0",
-    "@zgeoff/oxlint-config": "0.15.5",
+    "@zgeoff/oxlint-config": "0.16.7",
     "@zgeoff/rig": "catalog:",
     "@zgeoff/testing": "catalog:",
     "knip": "6.48.0",
