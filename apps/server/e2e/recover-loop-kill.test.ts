@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { serializeInput } from '@heynixie/models';
-import { startE2ENixie } from '@heynixie/server/test-utils';
+import { collectLoopFacts, startE2ENixie } from '@heynixie/server/test-utils';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -99,14 +99,109 @@ test('it sends the same input again after a host kill between the first request 
 });
 
 // 2 clock reads, safe to repeat, beside a queued send that is not, then a send alone, then text.
-// A kill at K1 lands on the second request, after the first round, so the model answers that
-// request again. `arrival` is the arrival at the point the kill lands on.
+// The step runs a round's calls one at a time, so a call after the kill has no intent and runs new.
+// `arrival` counts arrivals at the point; a second request arrival cuts the send alone's request.
 test.each([
-  { row: 'K1', point: 'loop.request.stored', arrival: 2, requests: 4, unknown: 0 },
-  { row: 'K5', point: 'loop.message.stored', arrival: 1, requests: 3, unknown: 0 },
-  { row: 'K7 at a direct call', point: 'loop.result.before', arrival: 1, requests: 3, unknown: 1 },
-  { row: 'K7 at a queued call', point: 'loop.result.before', arrival: 3, requests: 3, unknown: 0 },
-  { row: 'K9', point: 'loop.round.settled', arrival: 1, requests: 3, unknown: 0 },
+  {
+    row: 'K1',
+    point: 'loop.request.stored',
+    arrival: 2,
+    requests: 4,
+    ends: ['interrupted estimated'],
+    repeated: 1,
+    unknown: 0,
+  },
+  {
+    row: 'K2',
+    point: 'loop.request.sent',
+    arrival: 2,
+    requests: 4,
+    ends: ['interrupted estimated'],
+    repeated: 1,
+    unknown: 0,
+  },
+  {
+    row: 'K4',
+    point: 'loop.answer.arrived',
+    arrival: 2,
+    requests: 4,
+    ends: ['interrupted estimated'],
+    repeated: 1,
+    unknown: 0,
+  },
+  {
+    row: 'K5',
+    point: 'loop.message.stored',
+    arrival: 1,
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K6 at a direct call',
+    point: 'time.now.running',
+    arrival: 1,
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 1,
+  },
+  {
+    row: 'K6 at a queued call',
+    point: 'queue.commit.after',
+    arrival: 1,
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K7 at a direct call',
+    point: 'loop.result.before',
+    arrival: 1,
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 1,
+  },
+  {
+    row: 'K7 at a queued call',
+    point: 'loop.result.before',
+    arrival: 3,
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K8',
+    point: 'loop.result.stored',
+    arrival: 1,
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K9',
+    point: 'loop.round.settled',
+    arrival: 1,
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
+  {
+    row: 'K9b',
+    point: 'step.commit.after',
+    workID: 'conversation',
+    arrival: 1,
+    requests: 3,
+    ends: [],
+    repeated: 0,
+    unknown: 0,
+  },
 ])(
   'it ends the turn on the final text, runs each send once, stores each call once and keeps each reply after a host kill at $row',
   async (row) => {
@@ -207,7 +302,12 @@ test.each([
       { kind: 'success', result: { sent: 'the harvest summary' } },
     );
 
-    await first.request('arm', { point: row.point, times: row.arrival });
+    await first.request('arm', {
+      point: row.point,
+      times: row.arrival,
+      ...('workID' in row ? { workID: row.workID } : {}),
+    });
+
     await first.request('addLoopReplies', { replies: [roundAnswer, sendAnswer, textAnswer] });
 
     void first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
@@ -271,68 +371,22 @@ test.each([
     await second.kill();
 
     const allRecords = await ctx.nixie.readRecords();
+    const actions = await ctx.nixie.readActions();
 
     const records = allRecords.filter((record) => record.thread === 'conversation');
-    const called = records.filter((record) => record.kind === 'tool_called');
-
-    const keyOfCall = new Map(
-      called.map((record) => [record.payload['callID'], String(record.payload['callKey'])]),
-    );
-
-    const resultKeys = records
-      .filter((record) => record.kind === 'tool_result')
-      .map((record) => keyOfCall.get(record.payload['callID']) ?? 'no tool_called');
-
-    const inputKeys = records
-      .filter(
-        (record) => record.kind === 'model.input_added' && record.payload['source'] === 'tool',
-      )
-      .map((record) => String(record.payload['callKey']));
-
-    const sendCalls = new Set(
-      called
-        .filter((record) => record.payload['tool'] === 'test.send')
-        .map((record) => record.payload['callID']),
-    );
-
-    const replies = records.filter(
-      (record) => record.kind === 'model.reply' && record.payload['isKept'] === true,
-    );
-
-    const voided = new Set(
-      records
-        .filter((record) => record.kind === 'model.reply_voided')
-        .map((record) => record.payload['replySequence']),
-    );
-
     const lastSent = sentBefore.at(-1);
     const firstAfter = sentAfter.at(0);
     const sentPrefix = serializeInput(lastSent?.messages ?? []).slice(0, -1);
     const lastInput = JSON.stringify(sentAfter.at(-1)?.messages ?? []);
 
     expect({
-      ended: records
-        .filter((record) => record.kind === 'model.turn_ended')
-        .map((record) => record.payload['outcome']),
+      facts: collectLoopFacts(records),
       sends: ctx.nixie.provider.calls.map((call) => call.body),
-      perCallKey: called.map((record) => {
-        const key = String(record.payload['callKey']);
-
-        return {
-          results: resultKeys.filter((resultKey) => resultKey === key).length,
-          inputs: inputKeys.filter((inputKey) => inputKey === key).length,
-        };
-      }),
-      callKeys: new Set(called.map((record) => record.payload['callKey'])).size,
-      results: resultKeys.length,
-      toolInputs: inputKeys.length,
-      sendResultsWithAction: records
-        .filter(
-          (record) => record.kind === 'tool_result' && sendCalls.has(record.payload['callID']),
-        )
-        .map((record) => typeof record.payload['actionID'] === 'string'),
+      actions: actions
+        .filter((action) => action.taskID === 'conversation')
+        .map((action) => action.tool),
       unknown: lastInput.split('nixie does not know whether it ran').length - 1,
-      requests: records.filter((record) => record.kind === 'model.request_started').length,
+      sendCallsInInput: lastInput.split('toolu_4').length - 1,
       resumed: {
         sentBefore: sentPrefix.length > 1,
         prefix: serializeInput(firstAfter?.messages ?? []).startsWith(sentPrefix),
@@ -341,38 +395,65 @@ test.each([
       openings: records
         .filter((record) => record.kind === 'model.transcript_opened')
         .map((record) => record.payload['reason']),
-      keptReplies: replies.length,
-      voidedKeptReplies: replies.filter((record) => voided.has(record.sequence)).length,
       laterHistory: [
         laterInput.includes('I will read the clock twice and send the bed notes.'),
         laterInput.includes('Both are queued.'),
       ],
     }).toStrictEqual({
-      ended: ['finished', 'finished'],
+      facts: {
+        calls: [
+          {
+            callKey: expect.any(String),
+            tool: 'time.now',
+            results: 1,
+            inputs: 1,
+            hasAction: false,
+          },
+          {
+            callKey: expect.any(String),
+            tool: 'time.now',
+            results: 1,
+            inputs: 1,
+            hasAction: false,
+          },
+          {
+            callKey: expect.any(String),
+            tool: 'test.send',
+            results: 1,
+            inputs: 1,
+            hasAction: true,
+          },
+          {
+            callKey: expect.any(String),
+            tool: 'test.send',
+            results: 1,
+            inputs: 1,
+            hasAction: true,
+          },
+        ],
+        strayResults: 0,
+        strayInputs: 0,
+        requests: row.requests + 1,
+        repeatedRequests: row.repeated,
+        messages: 4,
+        requestEnds: row.ends,
+        turnEnds: ['finished', 'finished'],
+        keptReplies: 3,
+        voidedKeptReplies: 0,
+      },
       sends: [
         { to: 'team', body: 'The bed notes.' },
         { to: 'team', body: 'The harvest summary.' },
       ],
-      perCallKey: [
-        { results: 1, inputs: 1 },
-        { results: 1, inputs: 1 },
-        { results: 1, inputs: 1 },
-        { results: 1, inputs: 1 },
-      ],
-      callKeys: 4,
-      results: 4,
-      toolInputs: 4,
-      sendResultsWithAction: [true, true],
+      actions: ['test.send', 'test.send'],
       unknown: row.unknown,
-      requests: row.requests + 1,
+      sendCallsInInput: 1,
       resumed: {
         sentBefore: true,
         prefix: true,
         frame: [lastSent?.cacheKey, lastSent?.system, serializeInput(lastSent?.tools ?? [])],
       },
       openings: ['first', 'forget'],
-      keptReplies: 3,
-      voidedKeptReplies: 0,
       laterHistory: [true, true],
     });
   },

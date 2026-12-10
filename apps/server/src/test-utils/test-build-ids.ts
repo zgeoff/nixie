@@ -92,5 +92,6 @@ export const testBuildIDs: readonly string[] = [
   'NIXIE_TEST_LOOP_HARNESS',
   'addLoopReplies',
   'readLoopInputs',
+  'killLoopGuests',
   'http://broker.test/anthropic',
 ];

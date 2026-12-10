@@ -485,3 +485,43 @@ test('it ends its frames for a waiting reader when the host stops it', async () 
 
   expect(result).toStrictEqual({ done: true, value: undefined });
 });
+
+test('it starts a guest that refuses its request when the script closes it at the start', async () => {
+  const scripted = buildScriptedLoopGuest([{ kind: 'close', at: 'start' }]);
+
+  const started = await scripted.startGuest();
+
+  expect(
+    started.send({
+      type: 'request',
+      request: 4810,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'high',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      input: { cacheKey: 'cache-1', system: 'You keep the garden log.', tools: [], messages: [] },
+    }),
+  ).rejects.toThrowWithMessage(Error, 'the guest channel is closed');
+});
+
+test('it closes each guest that has not stopped on a kill, and counts them', async () => {
+  const scripted = buildScriptedLoopGuest([]);
+
+  const first = await scripted.startGuest();
+
+  await first.stop();
+
+  const second = await scripted.startGuest();
+
+  expect(scripted.killGuests()).toBe(1);
+
+  expect(second.send({ type: 'abort', request: 4810 })).rejects.toThrowWithMessage(
+    Error,
+    'the guest channel is closed',
+  );
+});

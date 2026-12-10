@@ -2,8 +2,8 @@ import type { LoopGuestFrame, LoopHostFrame, ModelAnswer } from '@heynixie/wire/
 import type { LoopGuest, StartLoopGuest } from '../loop/types';
 
 // One reply for each request frame, in order, whichever guest gets the request. An answer goes out
-// at once, on a release or on an abort of its request. A stale request number sends one frame under
-// that number first. A close ends the channel with no answer, as a guest that died does.
+// at once, on a release or on an abort of its request; a stale request number sends a frame first.
+// A close ends the channel with no answer, as a guest that died does, at its request or its start.
 export type ScriptedReply =
   | {
       readonly kind: 'answer';
@@ -11,7 +11,7 @@ export type ScriptedReply =
       readonly when?: 'at_once' | 'on_release' | 'on_abort';
       readonly staleRequest?: number;
     }
-  | { readonly kind: 'close' };
+  | { readonly kind: 'close'; readonly at?: 'request' | 'start' };
 
 export interface ScriptedLoopGuest {
   // the guest that the first start gives
@@ -28,6 +28,10 @@ export interface ScriptedLoopGuest {
 
   // queues replies after the ones the guest started with
   readonly addReplies: (replies: readonly ScriptedReply[]) => void;
+
+  // closes the channel of every guest that has not stopped, as a kill of the guest does, and gives
+  // how many it closed
+  readonly killGuests: () => number;
 }
 
 interface Channel {
@@ -48,10 +52,11 @@ interface Script {
   readonly sent: LoopHostFrame[];
   readonly pending: ScriptedReply[];
   readonly held: HeldAnswer[];
+  readonly channels: Channel[];
 }
 
 export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): ScriptedLoopGuest {
-  const script: Script = { sent: [], pending: [...replies], held: [] };
+  const script: Script = { sent: [], pending: [...replies], held: [], channels: [] };
   const guest = buildGuest(script);
   const starts = { count: 0 };
 
@@ -62,6 +67,12 @@ export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): Scrip
       starts.count += 1;
 
       const started = starts.count === 1 ? guest : buildGuest(script);
+      const [next] = script.pending;
+
+      if (next?.kind === 'close' && next.at === 'start') {
+        script.pending.shift();
+        script.channels.at(-1)?.close();
+      }
 
       return Promise.resolve(started);
     },
@@ -80,11 +91,22 @@ export function buildScriptedLoopGuest(replies: readonly ScriptedReply[]): Scrip
     addReplies: (added) => {
       script.pending.push(...added);
     },
+    killGuests: () => {
+      const live = script.channels.filter((channel) => !channel.isClosed());
+
+      for (const channel of live) {
+        channel.close();
+      }
+
+      return live.length;
+    },
   };
 }
 
 function buildGuest(script: Script): LoopGuest {
   const channel = buildChannel();
+
+  script.channels.push(channel);
 
   const sendAnswer = (request: number, answer: ModelAnswer) => {
     channel.push({ request, ...answer });

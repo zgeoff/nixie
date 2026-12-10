@@ -37,7 +37,11 @@ export function buildNixieOperationSchemas() {
   });
 
   const loopAnswerReplySchema = z.object({ kind: z.literal('answer'), answer: modelAnswerSchema });
-  const loopCloseReplySchema = z.object({ kind: z.literal('close') });
+
+  const loopCloseReplySchema = z.object({
+    kind: z.literal('close'),
+    at: z.enum(['request', 'start']).exactOptional(),
+  });
 
   const loopReplySchema = z.discriminatedUnion('kind', [
     loopAnswerReplySchema,
@@ -157,6 +161,9 @@ export function buildNixieOperationSchemas() {
 
     // the input of each request frame that the scripted loop guest took, in order
     readLoopInputs: z.null(),
+
+    // a kill of each loop guest that has not stopped, which returns how many it killed
+    killLoopGuests: z.null(),
 
     connectCredential: credentialProviderSchema,
     refreshCredential: credentialProviderSchema,
