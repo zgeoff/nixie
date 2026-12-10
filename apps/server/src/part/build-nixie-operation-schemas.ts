@@ -36,7 +36,12 @@ export function buildNixieOperationSchemas() {
     isInterruptedByYou: z.boolean(),
   });
 
-  const loopAnswerReplySchema = z.object({ kind: z.literal('answer'), answer: modelAnswerSchema });
+  // an answer held for an abort goes out only when the host aborts its request
+  const loopAnswerReplySchema = z.object({
+    kind: z.literal('answer'),
+    answer: modelAnswerSchema,
+    when: z.enum(['at_once', 'on_abort']).exactOptional(),
+  });
 
   const loopCloseReplySchema = z.object({
     kind: z.literal('close'),
