@@ -18,7 +18,7 @@ import { getBackupStagingDir, startBackupSchedule } from '@heynixie/backup';
 import { writeTestBackupReceipt } from '@heynixie/backup/test-utils';
 import type { HostContractClient } from '@heynixie/contract';
 import { makeErasureRunner } from '@heynixie/log/erasure';
-import { logProjections } from '@heynixie/log/records';
+import { logProjections, readRecords } from '@heynixie/log/records';
 import { localDataStorage } from '@heynixie/log/storage';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import {
@@ -35,6 +35,7 @@ import {
   startTestMemoryStore,
   writeOwnerMessageRecord,
 } from '@heynixie/memory/test-utils';
+import { seedTranscriptRecords } from '@heynixie/models/test-utils';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { conversationTaskID, tasksProjections } from '@heynixie/tasks/task';
 import {
@@ -333,6 +334,23 @@ function setupTest() {
           });
 
           await capture.close({ callFrames: counter });
+        },
+        writeTranscript: (thread: string) => seedTranscriptRecords(context, thread),
+
+        // each transcript record and invalidation of the thread, with its scope or its status
+        readTranscript: async (thread: string) => {
+          const records = await readRecords(context.log, {
+            afterSequence: 0,
+            thread,
+            kinds: ['model.transcript_opened', 'model.message', 'model.session_invalidated'],
+          });
+
+          return records.map((read) => [
+            read.record.kind,
+            read.record.kind === 'model.session_invalidated'
+              ? read.record.payload['scope']
+              : read.record.erasable.status,
+          ]);
         },
         readStates: async () => {
           const list = await inputs.turnInputs.list(20);
@@ -979,4 +997,61 @@ test('it purges the memory items that quote a record of the conversation when it
   await ctx.runner.forgetConversation.finish(conversationTaskID);
 
   expect(ctx.finishPurges.mock.calls).toStrictEqual([[{ recordSequence }]]);
+});
+
+test("it shreds the transcript of a task that a forgotten memory item's cause does not name, and invalidates its thread", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startRunnerInputs();
+  const starter = await ctx.seed.conversationStep();
+
+  const other = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Bin days',
+    brief: 'Find the bin days for March.',
+    options: { memory: 'none' },
+  });
+
+  await ctx.writeTranscript(other);
+
+  const item = await createMemoryItem(ctx.memory, { text: 'Keeps bees on the roof' });
+
+  await ctx.memory.forget({
+    target: item,
+    provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
+  });
+
+  const transcript = await ctx.readTranscript(other);
+
+  expect(transcript).toStrictEqual([
+    ['model.transcript_opened', 'shredded'],
+    ['model.message', 'shredded'],
+    ['model.session_invalidated', 'transcript'],
+  ]);
+});
+
+test('it shreds the transcript of a task when it resets the conversation', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startRunnerInputs();
+  const starter = await ctx.seed.conversationStep();
+
+  const task = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Bin days',
+    brief: 'Find the bin days for March.',
+    options: { memory: 'none' },
+  });
+
+  await ctx.writeTranscript(task);
+  await ctx.runner.forgetConversation.begin({ mode: 'conversations' }, { by: 'user' });
+  await ctx.runner.forgetConversation.finish(conversationTaskID);
+
+  const transcript = await ctx.readTranscript(task);
+
+  expect(transcript).toStrictEqual([
+    ['model.transcript_opened', 'shredded'],
+    ['model.message', 'shredded'],
+    ['model.session_invalidated', 'transcript'],
+  ]);
 });
