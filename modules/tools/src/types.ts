@@ -587,6 +587,10 @@ export interface StepCallHooks {
     callKey: string,
     written: WrittenResult,
   ) => Promise<void>;
+
+  // runs after the lease check in each transaction that writes the call or its result, and throws
+  // when the step may store nothing more
+  readonly requireUncut: (tx: WriteTransaction) => Promise<void>;
 }
 
 interface StepToken {

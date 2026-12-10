@@ -5039,6 +5039,89 @@ test.each([
   },
 );
 
+test("it writes no acted record and runs no tool for a keyed call whose step check refuses after the call's intent", async () => {
+  const runs = { count: 0 };
+  const checks = { count: 0 };
+
+  const ctx = await setupTest({
+    tools: [
+      buildMockJsonToolDefinition({
+        name: 'test.send',
+        input: { properties: { to: { type: 'string' } }, required: ['to'] },
+        declaration: { effects: ['note'], destinations: ['to'] },
+        run: () => {
+          runs.count += 1;
+
+          return Promise.resolve({ status: 'ok', result: { text: 'sent' } });
+        },
+      }),
+    ],
+    requireStepHeld: () => {
+      checks.count += 1;
+
+      return checks.count === 1
+        ? Promise.resolve()
+        : Promise.reject(new Error('a forget finished after the step began'));
+    },
+  });
+
+  const added = await writePlaceAdded(
+    {
+      log: ctx.log,
+      definitions: () => ({ snapshotHash: 'sha256:test' }),
+      runInForce: () => Promise.resolve(),
+    },
+    {
+      key: { kind: 'address', address: 'sam@example.org' },
+      trust: 'act',
+      name: null,
+      addedBy: 'you',
+    },
+  );
+
+  invariant(added.status === 'added');
+
+  const point = buildTestDecisionPoint({
+    places: [
+      { id: added.placeID, key: { kind: 'address', address: 'sam@example.org' }, trust: 'act' },
+    ],
+    declaration: {
+      effects: ['note'],
+      destinations: ['to'],
+      amount: null,
+      content: [],
+      results: {},
+    },
+  });
+
+  await Promise.allSettled([
+    runToolCall(
+      {
+        tool: 'test.send',
+        input: { query: 'hi', to: 'sam@example.org' },
+        toolUseID: null,
+        callKey: '14:0',
+      },
+      {
+        runID: 'run-1',
+        thread: 'task-1',
+        logThread: 'task-1',
+        tools: ['test.send'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+      },
+      { ...ctx.options, decide: point.decide },
+    ),
+  ]);
+
+  const entries = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect({
+    called: entries.filter((entry) => entry.record.kind === 'tool_called').length,
+    acted: entries.filter((entry) => entry.record.kind === 'places.acted').length,
+    runs: runs.count,
+  }).toStrictEqual({ called: 1, acted: 0, runs: 0 });
+});
+
 test('it sets the last use of a known place whose permission a call that then asks recorded', async () => {
   const ctx = await setupTest({
     tools: [

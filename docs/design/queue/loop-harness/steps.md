@@ -5,7 +5,8 @@
 - **Decision records:** [0060](../../../decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 
 This part is for the builder of a task step and its recovery, parts 2 and 4 of the
-[build order](README.md#readiness). It also holds `isKept`, of part 6.
+[build order](README.md#readiness). It also holds the forgets in flight of part 6, and `isKept`, of
+part 7.
 
 A task step on this harness sends at most one turn request that a model answers, and runs the tool
 calls of that answer. It also sends at most one compaction request. The step stores each record as
@@ -332,6 +333,31 @@ Messages that arrive while a step works:
   writes `task.stopped`. The step sends the `abort` frame, stops its guest and stores nothing more.
   The step that runs after a restart recovers the turn under the rules after a kill.
 
+A forget during a step:
+
+- The `erasure.finished` record of a forget is the gate. Each write of a loop step, and each write
+  of its calls with a call key, checks 2 things after its lease check, in its own transaction: an
+  `erasure.finished` of a kind other than `expiry` newer than the step's claim, and a missing key on
+  the thread's newest opening when the step read that opening with its text. An opening that a
+  forget had shredded before the step read it passes, because the step opens a new transcript in its
+  place.
+- Once the gate trips, the step stores nothing more and ends held: one `task.step_interrupted` with
+  `isHeld`, the task ready and the lease free, with no commit, no step error and no task run ending.
+  The task runner and the conversation's runner check the gate again before each ending they write,
+  so a step that fails after the gate trips stores no failure text, and a commit never hides an open
+  request.
+- A cleanup that the session guard runs for a forget aborts the step's signal, and the step ends
+  held the same way.
+- A held interruption counts nothing toward the restart rule.
+- A transcript with a record that lost its key is not live. The next step opens a new transcript
+  with the reason `forget`, writes the notice as [the records](./records.md#constraints) say, and
+  stores the open request as `interrupted`.
+- The step waits at most 5 seconds for a guest's stop, once for each guest, however many places stop
+  it. The stop goes on after the wait, and the code that started the guest removes its sandbox. A
+  guest that never stops then holds no cleanup and no later forget.
+- A task has work while it has no opening, or no `model.turn_ended` after its newest opening. A step
+  held after it wrote an opening therefore leaves the task with work.
+
 Compaction and overflow:
 
 - A step that starts a turn compacts first when the newest `model.message` after the transcript's
@@ -393,7 +419,12 @@ Compaction and overflow:
 - **The kill points hold with the rounds walked by task steps.** The spike resumed at each of 11
   points, on a log table of its own and with no second holder. Before any role uses the harness, the
   builder runs the same points as crash tests on the real step, and one test with a stale holder.
-  When one repeats a tool by nixie's own choice, the builder stops and reports it.
+  When one repeats a tool by nixie's own choice, the builder stops and reports it. A step runs the
+  calls of one answer one at a time, so at most one call is running at 2 of the spike's
+  [kill points](../../../../research/loop-harness-steps/results.md#kill-points): K6, where every
+  intent is stored and no result is, and K8, where one result is stored and the other calls are not.
+  The host has stopped the guest by K4, where the model's whole answer has arrived and no call has
+  started, under the rules for one request at a time. K4 to K8 therefore kill only the host.
 - **A new guest process per step keeps the prompt cache.** The spike read 0, 8,046 and 8,338 cached
   tokens on the 3 requests of one turn, outside a sandbox. The builder checks the same in a real
   sandbox, and keeps one guest for the steps of a turn when the cache misses.

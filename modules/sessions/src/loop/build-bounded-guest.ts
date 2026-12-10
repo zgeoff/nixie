@@ -1,0 +1,62 @@
+import type { Clock } from '@heynixie/clock';
+import { abortWaitMs } from './constants';
+import type { LoopGuest } from './types';
+
+export interface BoundedGuestOptions {
+  readonly clock: Pick<Clock, 'sleep'>;
+  readonly log: (event: string, fields: Readonly<Record<string, string | number>>) => void;
+}
+
+// The guest with a stop that calls the guest's own stop once and waits for it at most abortWaitMs,
+// however many callers wait. A guest that never stops then holds no session guard and no forget; its
+// stop goes on, and a late failure of it is logged and dropped.
+export function buildBoundedGuest(guest: LoopGuest, options: BoundedGuestOptions): LoopGuest {
+  const state: { stopped: Promise<void> | null } = { stopped: null };
+
+  return {
+    send: guest.send,
+    frames: guest.frames,
+    stop: () => {
+      state.stopped ??= waitForStop(guest, options);
+
+      return state.stopped;
+    },
+  };
+}
+
+async function waitForStop(guest: LoopGuest, options: BoundedGuestOptions): Promise<void> {
+  const limit = new AbortController();
+
+  const first = await Promise.race([
+    runGuestStop(guest, options),
+    waitForLimit(options.clock, limit.signal),
+  ]);
+
+  limit.abort();
+
+  if (first === 'waited') {
+    options.log('loop_guest.stop_abandoned', { waitedMs: abortWaitMs });
+  }
+}
+
+async function runGuestStop(guest: LoopGuest, options: BoundedGuestOptions): Promise<'stopped'> {
+  try {
+    await guest.stop();
+  } catch (error) {
+    options.log('loop_guest.stop_failed', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  return 'stopped';
+}
+
+async function waitForLimit(clock: Pick<Clock, 'sleep'>, signal: AbortSignal): Promise<'waited'> {
+  try {
+    await clock.sleep(abortWaitMs, signal);
+  } catch {
+    // the guest stopped first and aborted the wait
+  }
+
+  return 'waited';
+}

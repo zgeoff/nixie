@@ -31,6 +31,45 @@ async function setupTest() {
   return { log: { writer, deploymentKey, projections: [] } };
 }
 
+test("it records no proposal when the calling step's own check refuses", async () => {
+  const ctx = await setupTest();
+
+  const tool = buildPromptWriteTool({
+    log: ctx.log,
+    clock: createFakeClock({ startMs: 0 }),
+    readInForce: () => ({ snapshotHash: 'snapshot-a', personaVersion: 'persona-a', prompts: {} }),
+    checkProposal: () => [],
+  });
+
+  const outcome = await tool
+    .run(
+      buildMockToolCall({
+        callID: 'call-1',
+        tool: 'prompt.write',
+        input: {
+          id: 'compaction',
+          entry: { safety: 'prompts/compaction-safety.md' },
+          files: [
+            { path: 'prompts/compaction-safety.md', text: 'Answer with the summary alone.\n' },
+          ],
+          reason: 'The summaries ramble past the word target.',
+        },
+      }),
+      buildMockToolContext({
+        run: {
+          runID: 'run-1',
+          requireUncut: () =>
+            Promise.reject(new Error('a forget finished after the step claimed the task')),
+        },
+      }),
+    )
+    .catch((error: unknown) => error);
+
+  const records = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect({ outcome, records }).toStrictEqual({ outcome: expect.any(Error), records: [] });
+});
+
 test("it records a proposal on the caller's thread and returns its short ID", async () => {
   const ctx = await setupTest();
 

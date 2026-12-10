@@ -90,6 +90,8 @@ async function setupTest() {
     run: null,
     taskID: 'call-task',
     stepKey: 'call-task:2',
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: {
       kind: 'task',
       workID: 'call-task',

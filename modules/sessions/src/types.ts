@@ -1,6 +1,11 @@
 import type { Clock } from '@heynixie/clock';
 import type { CompactionSettings } from '@heynixie/compaction';
-import type { ContentSource, LogRecord, RecordInput } from '@heynixie/log/records';
+import type {
+  ContentSource,
+  LogRecord,
+  RecordInput,
+  WriteTransaction,
+} from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { Harness, PlanLoginsHolder, ResolvedProfile } from '@heynixie/models';
 import type { RuleSource } from '@heynixie/policy/rules';
@@ -235,6 +240,9 @@ export interface InStepActions {
 export interface InStepRunRequest {
   readonly lease: StepInput['lease'];
   readonly runCall: (request: ApprovedCallRequest) => Promise<ApprovedRun>;
+
+  // the loop step's own check, in each transaction that starts an attempt, after the lease check
+  readonly requireUncut?: (tx: WriteTransaction) => Promise<void>;
 }
 
 export interface LoopHarness {

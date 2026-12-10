@@ -31,6 +31,8 @@ export async function createAllowedAction(
   const queued = await withWriteTransaction(context.log.writer, async (tx) => {
     await requireLease(tx, call.step.lease, context.clock.now());
 
+    await call.requireUncut?.(tx);
+
     // an action queued before the hash covered the destinations holds the older hash
     const earlier = await readRepeat(tx, {
       taskID,

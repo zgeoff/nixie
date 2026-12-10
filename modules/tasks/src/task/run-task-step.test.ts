@@ -6,8 +6,10 @@ import { createConversationTask } from '../conversation/create-conversation-task
 import { markBeforeTurnFailure } from '../step/mark-before-turn-failure';
 import { markHoldRefusal } from '../step/mark-hold-refusal';
 import { readTestLeases } from '../test-utils/read-test-leases';
+import { seedDefinitionTask } from '../test-utils/seed-definition-task';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { useStubHold } from '../test-utils/use-stub-hold';
+import { writeTestTriggerFire } from '../test-utils/write-test-trigger-fire';
 import type { StepInput, StepResult, TasksTables } from '../types';
 import { claimTask } from './projection/claim-task';
 import { writeInboxRecords } from './projection/write-inbox-records';
@@ -558,4 +560,258 @@ test('it counts no step error when the gateway refused the step, though the rout
 
   expect(errored).toBeNull();
   expect(task).toMatchObject({ state: 'ready', step_errors: 0 });
+});
+
+test('it ends a failed step held, with no step error, when the hold the step set gives true', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'what is on today?' },
+    },
+  ]);
+
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+
+  const errored = await runTaskStep(ctx.context, claim, {
+    runStep: (input) => {
+      input.holdEndingsWhen(() => Promise.resolve(true));
+
+      return Promise.reject(new Error('the guest failed with the forgotten text'));
+    },
+    leaseMs: 60_000,
+    logger: () => {},
+    maxStepErrors: 3,
+    retryDelayMs: 30_000,
+    maxRetryDelayMs: 300_000,
+  });
+
+  const task = await ctx.db
+    .selectFrom('tasks')
+    .select(['state', 'step_errors', 'read_cursor'])
+    .executeTakeFirstOrThrow();
+
+  const records = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    kinds: ['task.step_errored', 'task.step_interrupted'],
+  });
+
+  expect(errored).toBeNull();
+  expect(task).toStrictEqual({ state: 'ready', step_errors: 0, read_cursor: 0 });
+
+  expect(records.map((entry) => [entry.record.kind, entry.record.payload])).toStrictEqual([
+    ['task.step_interrupted', { taskID: 'conversation', stepKey: 'conversation:1', isHeld: true }],
+  ]);
+});
+
+test('it ends a step held, with no step error, when a read before the runner fails and the setup hold gives true', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await seedDefinitionTask(ctx, {
+    definitionID: 'water-the-tomatoes',
+    definitionHash: 'hash-1',
+  });
+
+  await writeTestTriggerFire(ctx.context, taskID, { definitionHash: 'hash-missing' });
+
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+
+  const runStep = mock<(input: StepInput) => Promise<StepResult>>(() =>
+    Promise.resolve({ next: 'wait', records: [], acknowledged: [] }),
+  );
+
+  const errored = await runTaskStep(ctx.context, claim, {
+    runStep,
+    holdSetupEndingsWhen: () => () => Promise.resolve(true),
+    leaseMs: 60_000,
+    logger: () => {},
+    maxStepErrors: 3,
+    retryDelayMs: 30_000,
+    maxRetryDelayMs: 300_000,
+  });
+
+  const records = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    thread: taskID,
+    kinds: ['task.step_errored', 'task.step_interrupted'],
+  });
+
+  expect({
+    errored,
+    calls: runStep.mock.calls.length,
+    endings: records.map((entry) => [entry.record.kind, entry.record.payload['isHeld']]),
+  }).toStrictEqual({
+    errored: null,
+    calls: 0,
+    endings: [['task.step_interrupted', true]],
+  });
+});
+
+test("it drops the setup hold once the runner's step starts, and commits a step whose runner set none", async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'is the bakery open?' },
+    },
+  ]);
+
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+
+  await runTaskStep(ctx.context, claim, {
+    runStep: () => Promise.resolve({ next: 'wait', records: [], acknowledged: [2] }),
+    holdSetupEndingsWhen: () => () => Promise.resolve(true),
+    leaseMs: 60_000,
+    logger: () => {},
+    maxStepErrors: 3,
+    retryDelayMs: 30_000,
+    maxRetryDelayMs: 300_000,
+  });
+
+  const task = await ctx.db.selectFrom('tasks').select('state').executeTakeFirstOrThrow();
+
+  expect(task).toStrictEqual({ state: 'waiting' });
+});
+
+test('it ends a step held and commits nothing of its result when the hold the step set gives true', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'what is on today?' },
+    },
+  ]);
+
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+
+  await runTaskStep(ctx.context, claim, {
+    runStep: (input) => {
+      input.holdEndingsWhen(() => Promise.resolve(true));
+
+      return Promise.resolve({ next: 'wait', records: [], acknowledged: [2] });
+    },
+    leaseMs: 60_000,
+    logger: () => {},
+    maxStepErrors: 3,
+    retryDelayMs: 30_000,
+    maxRetryDelayMs: 300_000,
+  });
+
+  const task = await ctx.db
+    .selectFrom('tasks')
+    .select(['state', 'committed_steps', 'read_cursor'])
+    .executeTakeFirstOrThrow();
+
+  const leases = await readTestLeases(ctx.writer);
+
+  expect(task).toStrictEqual({ state: 'ready', committed_steps: 0, read_cursor: 0 });
+
+  expect(leases).toContainEqual({
+    kind: 'task',
+    workID: 'conversation',
+    holder: null,
+    generation: 1,
+  });
+});
+
+test('it writes no empty commit for a step that failed under the spending stop when the hold the step set gives true', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'what is on today?' },
+    },
+  ]);
+
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+  useStubHold('spend').hold();
+
+  await runTaskStep(ctx.context, claim, {
+    runStep: (input) => {
+      input.holdEndingsWhen(() => Promise.resolve(true));
+
+      return Promise.reject(new Error('the model API refused the request'));
+    },
+    leaseMs: 60_000,
+    logger: () => {},
+    maxStepErrors: 3,
+    retryDelayMs: 30_000,
+    maxRetryDelayMs: 300_000,
+  });
+
+  const records = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    kinds: ['task.step_committed', 'task.step_errored', 'task.step_interrupted'],
+  });
+
+  expect(records.map((entry) => entry.record.kind)).toStrictEqual(['task.step_interrupted']);
+});
+
+test('it commits a step whose hold gives false', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'what is on today?' },
+    },
+  ]);
+
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+
+  await runTaskStep(ctx.context, claim, {
+    runStep: (input) => {
+      input.holdEndingsWhen(() => Promise.resolve(false));
+
+      return Promise.resolve({ next: 'wait', records: [], acknowledged: [2] });
+    },
+    leaseMs: 60_000,
+    logger: () => {},
+    maxStepErrors: 3,
+    retryDelayMs: 30_000,
+    maxRetryDelayMs: 300_000,
+  });
+
+  const task = await ctx.db
+    .selectFrom('tasks')
+    .select(['state', 'committed_steps', 'read_cursor'])
+    .executeTakeFirstOrThrow();
+
+  expect(task).toStrictEqual({ state: 'waiting', committed_steps: 1, read_cursor: 2 });
 });

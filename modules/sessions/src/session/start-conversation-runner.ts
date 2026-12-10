@@ -10,6 +10,7 @@ import type { Harness, ModelMeter, ResolvedProfile } from '@heynixie/models';
 import type { RunStep, TaskMessaging, TasksContext } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ToolEndpoint, ToolRunModel } from '@heynixie/tools/definition';
+import { probeForgetFinished } from '../loop/probe-forget-finished';
 import { runConversationStep } from '../step/run-conversation-step';
 import type {
   ConversationMemory,
@@ -143,6 +144,12 @@ export async function startConversationRunner(
     runStep: async (input) => {
       if (input.taskID !== conversationTaskID) {
         throw new Error(`the conversation runner runs the conversation only, not ${input.taskID}`);
+      }
+
+      // a loop step that ends before its turn, a failed spend check included, ends held after a
+      // forget finished; the loop step's own check replaces this one
+      if (options.loop !== undefined) {
+        input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
       }
 
       const run = await hold.read();

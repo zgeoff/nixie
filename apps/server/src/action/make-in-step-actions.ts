@@ -29,6 +29,7 @@ export function makeInStepActions(parts: ServerParts): InStepActions {
       const settled = await runInStepActions(parts.context, request.lease, {
         checkAttempt,
         runCall: request.runCall,
+        requireUncut: request.requireUncut,
         proposalConfig: buildProposalConfig(parts.config),
         ...(parts.tools.actions.readHeldToolPrefixes === undefined
           ? {}

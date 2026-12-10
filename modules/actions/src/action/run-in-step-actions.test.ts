@@ -139,6 +139,40 @@ test('it runs nothing for a second run of an action it already settled', async (
   expect(ctx.calls).toHaveLength(1);
 });
 
+test("it starts no attempt once the step's check refuses between 2 actions, and a later step runs the skipped one once", async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.inStepAction({ step: ctx.step, arguments: { query: 'tomatoes' } });
+
+  const skipped = await ctx.seed.inStepAction({ step: ctx.step, arguments: { query: 'leeks' } });
+
+  const run = ctx.runCall({ status: 'done', resultSequence: 7, result: {}, images: [] });
+
+  const cut = await ctx
+    .runStep({
+      runCall: run,
+      requireUncut: () =>
+        ctx.calls.length === 0
+          ? Promise.resolve()
+          : Promise.reject(new Error('a forget finished after the step claimed the task')),
+    })
+    .catch((error: unknown) => error);
+
+  const afterCut = await readTestAction(ctx.writer, skipped.action_id);
+
+  await ctx.runStep({ runCall: run, requireUncut: () => Promise.resolve() });
+
+  expect({
+    cut,
+    afterCut: { status: afterCut.status, attempts: afterCut.attempt_count },
+    queries: ctx.calls.map((call) => call.input['query']),
+  }).toStrictEqual({
+    cut: expect.any(Error),
+    afterCut: { status: 'pending', attempts: 0 },
+    queries: ['tomatoes', 'leeks'],
+  });
+});
+
 test('it fails the action when the tool failed, and names the result of the failure', async () => {
   const ctx = await setupTest();
   const queued = await ctx.seed.inStepAction({ step: ctx.step });
@@ -254,6 +288,54 @@ test('it fails the action deadline_passed and runs no call once its deadline pas
 
   expect(ctx.calls).toStrictEqual([]);
   expect(action).toMatchObject({ status: 'failed', reason: 'deadline_passed' });
+});
+
+test("it settles no action past its deadline when the step's check refuses, and leaves it pending", async () => {
+  const ctx = await setupTest();
+  const queued = await ctx.seed.inStepAction({ step: ctx.step, deadlineAt: 1_005_000 });
+
+  ctx.clock.advance(10_000);
+
+  const cut = await ctx
+    .runStep({
+      runCall: ctx.runCall({ status: 'done', resultSequence: 7, result: {}, images: [] }),
+      requireUncut: () =>
+        Promise.reject(new Error('a forget finished after the step claimed the task')),
+    })
+    .catch((error: unknown) => error);
+
+  const action = await readTestAction(ctx.writer, queued.action_id);
+
+  expect({ cut, status: action.status, calls: ctx.calls }).toStrictEqual({
+    cut: expect.any(Error),
+    status: 'pending',
+    calls: [],
+  });
+});
+
+test("it settles no attempt that a crash left open when the step's check refuses, and leaves it open", async () => {
+  const ctx = await setupTest();
+  const queued = await ctx.seed.inStepAction({ step: ctx.step });
+
+  await Promise.allSettled([
+    ctx.runStep({ runCall: () => Promise.reject(new Error('the process died')) }),
+  ]);
+
+  const cut = await ctx
+    .runStep({
+      runCall: ctx.runCall({ status: 'done', resultSequence: 7, result: {}, images: [] }),
+      requireUncut: () =>
+        Promise.reject(new Error('a forget finished after the step claimed the task')),
+    })
+    .catch((error: unknown) => error);
+
+  const action = await readTestAction(ctx.writer, queued.action_id);
+
+  expect({ cut, status: action.status, open: action.attempt_open }).toStrictEqual({
+    cut: expect.any(Error),
+    status: 'pending',
+    open: 1,
+  });
 });
 
 test('it holds the action and runs no call when policy asks again of a routine approval', async () => {

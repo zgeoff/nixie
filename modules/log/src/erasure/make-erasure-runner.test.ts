@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { createRecordKey } from '../record/create-record-key';
 import { parseJSONObject } from '../record/parse-json-object';
 import { buildTestErasable } from '../test-utils/build-test-erasable';
@@ -12,6 +13,7 @@ import type { ErasableKind } from './erasable-kind';
 import type { ErasureFaultPoint } from './erasure-effects';
 import { makeErasureRunner } from './make-erasure-runner';
 import { readOpenErasures } from './read-open-erasures';
+import { writeErasureFinished } from './write-erasure-finished';
 
 async function setupTest() {
   const testLog = await startTestLog();
@@ -162,6 +164,7 @@ test('it holds capture closed from the first step to the last and releases it be
     'cleanupSessions',
     'removeTurnInputs',
     'releaseCaptures',
+    'invalidateTranscripts',
     'writeBackupFloor',
   ]);
 });
@@ -771,4 +774,147 @@ test('it rolls erasure.finished back when the store write in its transaction fai
   const records = await ctx.readErasureRecords();
 
   expect(records.map((record) => record.kind)).toStrictEqual(['erasure.started']);
+});
+
+test('it invalidates the transcripts once, in the transaction of erasure.finished, for a forget that names no session', async () => {
+  const ctx = await setupTest();
+
+  const note = ctx.register('note', 'image', [
+    { id: 'a', keyIDs: [], childIDs: [], sessionCause: { sessions: 'none' } },
+  ]);
+
+  await note.begin({ id: 'a' }, { by: 'user' });
+
+  ctx.crashAt('erasure.transcripts_invalidated');
+
+  await Promise.allSettled([note.finish('a')]);
+
+  const atCrash = await ctx.readErasureRecords();
+
+  const kindsAtCrash = atCrash.map((record) => record.kind);
+
+  await note.finish('a');
+
+  const erasures = await ctx.readErasureRecords();
+
+  const kinds = erasures.map((record) => record.kind);
+
+  expect({
+    kindsAtCrash,
+    kinds,
+    calls: ctx.calls.filter((call) => call === 'invalidateTranscripts'),
+  }).toStrictEqual({
+    kindsAtCrash: ['erasure.started'],
+    kinds: ['erasure.started', 'erasure.finished'],
+    calls: ['invalidateTranscripts', 'invalidateTranscripts'],
+  });
+});
+
+test('it invalidates the transcripts once for a text forget whose text woke no task', async () => {
+  const ctx = await setupTest();
+
+  const text = ctx.register('text', 'image', [
+    { id: 't1', keyIDs: [], childIDs: [], sessionCause: { textID: 't1', wakeSequences: [] } },
+  ]);
+
+  await text.begin({ id: 't1' }, { by: 'user' });
+  await text.finish('t1');
+
+  expect(ctx.calls.filter((call) => call === 'invalidateTranscripts')).toStrictEqual([
+    'invalidateTranscripts',
+  ]);
+});
+
+test('it invalidates the transcripts at the finish of each erasure of a tree', async () => {
+  const ctx = await setupTest();
+
+  const record = ctx.register('record', 'image', [
+    { id: 'p', keyIDs: [], childIDs: ['i1', 'i2', 'i3'] },
+  ]);
+
+  ctx.register('image', 'image', [
+    { id: 'i1', keyIDs: [], childIDs: [] },
+    { id: 'i2', keyIDs: [], childIDs: [] },
+    { id: 'i3', keyIDs: [], childIDs: [] },
+  ]);
+
+  await record.begin({ id: 'p' }, { by: 'user' });
+  await record.finish('p');
+
+  const erasures = await ctx.readErasureRecords();
+
+  const finished = erasures.filter((entry) => entry.kind === 'erasure.finished');
+
+  expect({
+    finished: finished.length,
+    calls: ctx.calls.filter((call) => call === 'invalidateTranscripts').length,
+  }).toStrictEqual({ finished: 4, calls: 4 });
+});
+
+test('it never invalidates the transcripts at a finish that a repeat finds already written', async () => {
+  const ctx = await setupTest();
+
+  const note = ctx.register('note', 'image', [{ id: 'a', keyIDs: [], childIDs: [] }]);
+
+  await note.begin({ id: 'a' }, { by: 'user' });
+
+  const [open] = await readOpenErasures(ctx.log);
+
+  invariant(open, 'the note forget is open');
+
+  await note.finish('a');
+
+  await writeErasureFinished(
+    { log: ctx.log, definitions: () => ({ snapshotHash: 'sha256:test' }), effects: ctx.effects },
+    open,
+    { writeFinished: () => Promise.resolve(), readLateKeyIDs: () => Promise.resolve([]) },
+  );
+
+  expect(ctx.calls.filter((call) => call === 'invalidateTranscripts')).toStrictEqual([
+    'invalidateTranscripts',
+  ]);
+});
+
+test('it never invalidates the transcripts at the finish of an expiry', async () => {
+  const ctx = await setupTest();
+
+  const expiry = ctx.register('expiry', 'image', [
+    { id: 'sweep-1', keyIDs: [await ctx.createKey()], childIDs: [] },
+  ]);
+
+  await expiry.begin({ id: 'sweep-1' }, { by: 'system' });
+  await expiry.finish('sweep-1');
+
+  const erasures = await ctx.readErasureRecords();
+
+  const kinds = erasures.map((record) => record.kind);
+
+  expect({
+    kinds,
+    calls: ctx.calls.filter((call) => call === 'invalidateTranscripts'),
+  }).toStrictEqual({ kinds: ['erasure.started', 'erasure.finished'], calls: [] });
+});
+
+test('it invalidates the transcripts again and finishes at the next start when a kill cut the finish after the invalidation', async () => {
+  const ctx = await setupTest();
+
+  const note = ctx.register('note', 'image', [
+    { id: 'a', keyIDs: [await ctx.createKey()], childIDs: [] },
+  ]);
+
+  await note.begin({ id: 'a' }, { by: 'user' });
+
+  ctx.crashAt('erasure.transcripts_invalidated');
+
+  await Promise.allSettled([note.finish('a')]);
+
+  const openAtKill = await ctx.readOpenCount();
+
+  await ctx.runner.finishOpen();
+
+  expect({
+    openAtKill,
+    open: await ctx.readOpenCount(),
+    calls: ctx.calls.filter((call) => call === 'invalidateTranscripts').length,
+  }).toStrictEqual({ openAtKill: 1, open: 0, calls: 2 });
 });

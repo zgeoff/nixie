@@ -106,6 +106,10 @@ export interface CallRecorder {
     settle?: (called: CalledRecord) => Settled | null,
   ) => Promise<WrittenCall>;
   readonly writeSettled: (callSequence: number, settled: Settled) => Promise<WrittenResult>;
+
+  // the step check that each write of a keyed call runs in its transaction; it does nothing for a
+  // call with no call key
+  readonly requireKeyedStepHeld: (tx: WriteTransaction) => Promise<void>;
 }
 
 export interface CallRecordFields {
@@ -197,6 +201,7 @@ export function makeCallRecorder(
   };
 
   return {
+    requireKeyedStepHeld,
     writeCall: async (decided, settle) => {
       const guarded = settle === undefined ? [] : await readGuardedValues(options);
       const proposed: { shortID: string | null } = { shortID: null };

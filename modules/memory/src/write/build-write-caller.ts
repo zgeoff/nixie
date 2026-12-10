@@ -12,6 +12,7 @@ export function buildWriteCaller(context: Pick<ToolContext, 'run'>, toolName: st
     runID: run.runID,
     model: run.model.model,
     ...(run.stepRunID === undefined ? {} : { stepRunID: run.stepRunID }),
+    ...(run.requireUncut === undefined ? {} : { requireUncut: run.requireUncut }),
     ...buildTypedEvidence(run.session?.policy),
   };
 

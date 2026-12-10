@@ -1,12 +1,20 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { startTestActions } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
+import { erasureFinishedCodec } from '@heynixie/log/erasure';
 import type { RecordKind } from '@heynixie/log/records';
-import { readRecords, removeThreadKindKeys, writeRecords } from '@heynixie/log/records';
-import { modelSessionInvalidatedCodec } from '@heynixie/models';
+import {
+  readRecords,
+  removeThreadKindKeys,
+  withWriteTransaction,
+  writeRecords,
+} from '@heynixie/log/records';
+import { modelSessionInvalidatedCodec, writeTranscriptInvalidations } from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { setFaultPointHandler } from '@heynixie/tasks/runner';
+import type { StepInput } from '@heynixie/tasks/task';
 import { createConversationTask, taskStepErroredCodec } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
@@ -16,8 +24,9 @@ import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
 import type { ScriptedReply } from '../test-utils/build-scripted-loop-guest';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
+import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
 import { runNextStep } from '../test-utils/run-next-step';
-import type { ImageTally, InStepActions } from '../types';
+import type { ImageTally, InStepActions, TurnStop } from '../types';
 import type { StartLoopGuest } from './types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
@@ -25,6 +34,7 @@ type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 interface RunnerOptions {
   readonly imageBudget?: ImageTally;
   readonly startGuest?: StartLoopGuest;
+  readonly spend?: TurnStop;
 }
 
 async function setupTest() {
@@ -72,6 +82,11 @@ async function setupTest() {
       if (!approval.isPending) {
         return [];
       }
+
+      // the attempt's start, which runs the step's check after its lease check
+      await withWriteTransaction(tasks.context.log.writer, async (tx) => {
+        await request.requireUncut?.(tx);
+      });
 
       approval.isPending = false;
 
@@ -129,6 +144,7 @@ async function setupTest() {
 
       const runner = await startConversationRunner({
         ...(options.imageBudget === undefined ? {} : { imageBudget: options.imageBudget }),
+        ...(options.spend === undefined ? {} : { spend: options.spend }),
         context: tasks.context,
         profile: { profile: buildMockModelProfile(), credential: buildMockCredentialRef() },
         store: credentials.store,
@@ -198,6 +214,30 @@ async function setupTest() {
       await runNextStep(tasks.context, runner.runStep);
     },
     runNextStep: (runner: Runner) => runNextStep(tasks.context, runner.runStep),
+
+    // the record that ends a forget of one record, as the erasure runner writes it
+    writeForgetFinished: () =>
+      writeRecords(tasks.context.log, [
+        {
+          kind: erasureFinishedCodec.kind,
+          definitions: { snapshotHash: 'sha256:test' },
+          payload: erasureFinishedCodec.encode({
+            erasureID: crypto.randomUUID(),
+            kind: 'record',
+            targetID: 'record-kale',
+            shortID: null,
+            by: 'user',
+            removedKeys: 1,
+          }),
+        },
+      ]),
+
+    // every record of the log after the sequence, read with its erasable fields
+    readAllAfter: async (sequence: number) => {
+      const entries = await readRecords(tasks.context.log, { afterSequence: sequence });
+
+      return entries.map((entry) => entry.record);
+    },
     writeTaskEndInvalidation: () =>
       writeRecords(tasks.context.log, [
         {
@@ -208,6 +248,15 @@ async function setupTest() {
         },
       ]),
     writeForgetInvalidation: () => writeSessionInvalidated(tasks.context, { itemID: 'item-kale' }),
+
+    // the effect that a forget's finish runs in its transaction
+    writeTranscriptInvalidations: () =>
+      withWriteTransaction(tasks.context.log.writer, (tx) =>
+        writeTranscriptInvalidations(
+          { log: tasks.context.log, definitions: () => ({ snapshotHash: 'sha256:test' }) },
+          tx,
+        ),
+      ),
     readKinds: async (kinds: readonly RecordKind[]) => {
       const entries = await readRecords(tasks.context.log, {
         afterSequence: 0,
@@ -631,6 +680,162 @@ test('it runs an approved call before its request, sends its outcome, and leaves
   });
 });
 
+test('it runs no approved call in a step that a forget cut after its claim, and the next step runs the call once', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('The clock call failed.') },
+  ]);
+
+  ctx.approval.isPending = true;
+
+  ctx.insideGuard.run = async () => {
+    ctx.insideGuard.run = () => Promise.resolve();
+
+    await ctx.writeForgetFinished();
+  };
+
+  await ctx.sendMessage(started.runner, 'Did the clock call run?');
+
+  const approvedInCut = ctx.tools.approved.length;
+
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds(['task.step_errored', 'task.step_interrupted']);
+
+  expect({
+    approvedInCut,
+    approved: ctx.tools.approved.length,
+    endings: records.map((record) => [record.kind, record.payload['isHeld'] ?? null]),
+  }).toStrictEqual({
+    approvedInCut: 0,
+    approved: 1,
+    endings: [['task.step_interrupted', true]],
+  });
+});
+
+test('it refuses the first opening of a step that a forget cut before it wrote any, ends the step held, and the next step opens the transcript', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  ctx.insideGuard.run = async () => {
+    ctx.insideGuard.run = () => Promise.resolve();
+
+    await ctx.writeForgetFinished();
+  };
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const cut = await ctx.readKinds([
+    'model.transcript_opened',
+    'task.step_errored',
+    'task.step_interrupted',
+  ]);
+
+  const sentInCut = started.scripted.sent.length;
+
+  await ctx.runNextStep(started.runner);
+
+  const openings = await ctx.readKinds(['model.transcript_opened']);
+
+  expect({
+    cut: cut.map((record) => [record.kind, record.payload['isHeld'] ?? null]),
+    sentInCut,
+    openings: openings.map((record) => record.payload['reason']),
+  }).toStrictEqual({
+    cut: [['task.step_interrupted', true]],
+    sentInCut: 0,
+    openings: ['first'],
+  });
+});
+
+test('it ends a step held with no step error when its spend check fails after a forget finished', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+    {
+      spend: buildStubTurnStop({
+        checkTurns: async () => {
+          await ctx.writeForgetFinished();
+
+          throw new Error('the turn count read failed');
+        },
+      }),
+    },
+  );
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const endings = await ctx.readKinds([
+    'task.step_committed',
+    'task.step_errored',
+    'task.step_interrupted',
+  ]);
+
+  expect(endings.map((record) => [record.kind, record.payload['isHeld'] ?? null])).toStrictEqual([
+    ['task.step_interrupted', true],
+  ]);
+});
+
+test('it stores the records of a step claimed after a forget finished, with no hold', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  await ctx.writeForgetFinished();
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds([
+    'model.transcript_opened',
+    'model.message',
+    'model.reply',
+    'model.turn_ended',
+    'task.step_interrupted',
+    'task.step_committed',
+  ]);
+
+  expect(records.map((record) => record.kind)).toStrictEqual([
+    'model.transcript_opened',
+    'model.message',
+    'model.reply',
+    'model.turn_ended',
+    'task.step_committed',
+  ]);
+});
+
+test("it keeps a turn's kept reply readable after a forget's finish shreds the transcript, and the next transcript's history holds it", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.writeTranscriptInvalidations();
+  await ctx.writeForgetFinished();
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const [reply] = await ctx.readKinds(['model.reply']);
+  const [message] = await ctx.readKinds(['model.message']);
+
+  expect({
+    reply: reply?.erasable.status === 'readable' ? reply.erasable.fields : null,
+    message: message?.erasable.status,
+    isInHistory: JSON.stringify(started.scripted.sent.at(1)).includes('Bed 3 holds kale.'),
+  }).toStrictEqual({
+    reply: expect.objectContaining({ text: 'Bed 3 holds kale.' }),
+    message: 'shredded',
+    isInHistory: true,
+  });
+});
+
 test('it removes the keys before the newest opening when a kill cut the step that wrote it', async () => {
   const ctx = await setupTest();
 
@@ -711,4 +916,126 @@ test('it stores the request as failed with the guest error and fails the step wh
     ['model.request_ended', { outcome: 'failed', error: 'guest' }],
     ['task.step_errored', { reason: 'guest' }],
   ]);
+});
+
+test("it holds the commit of a step with nothing unread once a forget finishes after the step's claim", async () => {
+  const ctx = await setupTest();
+  const started = await ctx.startRunner([]);
+
+  // a later call replaces an earlier one, as the task runner keeps it
+  const holds: Parameters<StepInput['holdEndingsWhen']>[0][] = [];
+
+  const result = await started.runner.runStep({
+    run: null,
+    taskID: 'conversation',
+    stepKey: 'conversation:4',
+    startSequence: 1,
+    holdEndingsWhen: (hold) => {
+      holds.splice(0, holds.length, hold);
+    },
+    lease: {
+      kind: 'task',
+      workID: 'conversation',
+      holder: 'runner-1',
+      generation: 1,
+      epoch: 1,
+      expiresAt: Date.now() + 60_000,
+    },
+    inbox: [],
+    wake: { hop: 0, cause: { kind: 'carried' } },
+    sessionBoundary: null,
+    signal: new AbortController().signal,
+    interrupt: new AbortController().signal,
+  });
+
+  await ctx.writeForgetFinished();
+
+  const isHeld = await withWriteTransaction(ctx.context.log.writer, (tx) =>
+    Promise.all(holds.map((hold) => hold(tx))),
+  );
+
+  expect({ next: result.next, isHeld }).toStrictEqual({ next: 'wait', isHeld: [true] });
+});
+
+test('it ends a failed step held, with no step error, when a session cleanup aborts it after the step checked its own signal', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.startRunner([{ kind: 'close' }]);
+
+  const cleanups: Promise<void>[] = [];
+
+  setFaultPointHandler(async (id, fault) => {
+    if (id === 'loop.step.threw' && fault.id === 'conversation') {
+      cleanups.push(started.runner.cleanupSessions({ itemID: 'item-kale' }));
+
+      // the cleanup aborts the step once its read of the held sandbox resolves, a microtask later
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+    }
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await Promise.all(cleanups);
+
+  const records = await ctx.readKinds(['task.step_errored', 'task.step_interrupted']);
+
+  expect(records.map((record) => [record.kind, record.payload['isHeld'] ?? null])).toStrictEqual([
+    ['task.step_interrupted', true],
+  ]);
+});
+
+test("it stores no step error of a failed conversation step once a forget finishes before the step error, and no later record holds the guest's detail", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: {
+        type: 'failed',
+        error: 'invalid_request',
+        detail: 'the seed catalogue is too long',
+      },
+    },
+  ]);
+
+  const finished: number[] = [];
+
+  setFaultPointHandler(async (id, fault) => {
+    if (id === 'loop.step.threw' && fault.id === 'conversation') {
+      const [written] = await ctx.writeForgetFinished();
+
+      invariant(written !== undefined, 'the finish was written');
+
+      finished.push(written.sequence);
+    }
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const [finishedAt] = finished;
+
+  invariant(finishedAt !== undefined, 'the forget finished during the step');
+
+  const after = await ctx.readAllAfter(finishedAt);
+  const progress = await readTestTaskProgress(ctx.context, 'conversation');
+
+  expect({
+    state: progress.state,
+    kinds: after.map((record) => record.kind),
+    holdsDetail: after.some((record) =>
+      JSON.stringify(record).includes('the seed catalogue is too long'),
+    ),
+  }).toStrictEqual({
+    state: 'ready',
+    kinds: ['task.step_interrupted', 'task.lease_expired'],
+    holdsDetail: false,
+  });
 });

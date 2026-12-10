@@ -21,6 +21,9 @@ export type FailedFrame = Extract<LoopGuestFrame, { type: 'failed' }>;
 export interface LoopGuest {
   readonly send: (frame: LoopHostFrame) => Promise<void>;
   readonly frames: AsyncIterable<unknown>;
+
+  // Safe to call again, and safe to abandon: the step waits a bounded time and goes on, so the code
+  // that started the guest removes its sandbox when the stop never ends.
   readonly stop: () => Promise<void>;
 }
 
