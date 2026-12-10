@@ -56,6 +56,42 @@ test('it removes a defined definition and returns its ID and the short change ID
   });
 });
 
+test("it removes nothing when the calling step's own check refuses", async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed();
+
+  await requestDefinitionChange(ctx.context, {
+    kind: 'define',
+    input: buildTestDefineInput({}),
+  });
+
+  const refused = await ctx.tool
+    .run(
+      buildMockToolCall({
+        tool: 'task.undefine',
+        input: { definitionID: 'water-the-tomatoes' },
+      }),
+      buildMockToolContext({
+        run: {
+          requireUncut: () =>
+            Promise.reject(new Error('a forget finished after the step claimed the task')),
+        },
+      }),
+    )
+    .catch((error: unknown) => error);
+
+  const outcome = await ctx.undefine({ definitionID: 'water-the-tomatoes' });
+
+  expect({ refused, outcome }).toStrictEqual({
+    refused: expect.any(Error),
+    outcome: {
+      status: 'ok',
+      result: { definitionID: 'water-the-tomatoes', changeID: expect.any(String) },
+    },
+  });
+});
+
 test('it returns NOT_FOUND for a definition that does not exist', async () => {
   const ctx = await setupTest();
 
