@@ -4,6 +4,7 @@ import { buildStepRunID, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { StepResult } from '@heynixie/tasks/task';
 import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
 import type { LoopHarness, SessionStep } from '../types';
+import { SessionInvalidatedError } from '../utils/session-invalidated-error';
 import { buildLoopResult } from './build-loop-result';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectSinceCommit } from './collect-since-commit';
@@ -14,9 +15,11 @@ import { pickRestartFailure } from './pick-restart-failure';
 import { pickStepState } from './pick-step-state';
 import type { TurnFacts } from './pick-turn-end';
 import { pickTurnEnd } from './pick-turn-end';
+import { probeStepCut } from './probe-step-cut';
 import { readLoopRecords } from './read-loop-records';
 import { runOpenRound } from './run-open-round';
 import { runTurnRequest } from './run-turn-request';
+import { StepCutError } from './step-cut-error';
 import type { LoopStep } from './types';
 import { writeInterruptedEnd } from './write-interrupted-end';
 import { writeTurnInput } from './write-turn-input';
@@ -50,9 +53,19 @@ export async function runLoopStep(
     buildTaskRun(step.input),
   );
 
+  const loopStep: LoopStep = { step, loop, token: token.token, records };
+
+  // the runner checks the cut before each ending it writes, so a step that fails after a forget
+  // finished stores no failure text and hides no open request behind a commit
+  step.input.holdEndingsWhen((tx) => probeStepCut(tx, loopStep));
+
   try {
-    return await runTokenStep({ step, loop, token: token.token, records });
+    return await runTokenStep(loopStep);
   } catch (error) {
+    if (isStepCut(error, loopStep)) {
+      return buildHeldResult(loopStep);
+    }
+
     if (NIXIE_TEST_BUILD) {
       await waitAtFaultPoint('loop.step.threw', { kind: 'task', id: step.input.taskID });
     }
@@ -167,4 +180,27 @@ async function runApprovedBeforeRequest(loop: LoopStep): Promise<void> {
   });
 
   loop.step = { ...loop.step, input };
+}
+
+// A forget's finish refused one of the step's writes, or a session cleanup aborted the step.
+function isStepCut(error: unknown, loop: LoopStep): boolean {
+  const signal = loop.step.signal;
+
+  return (
+    error instanceof StepCutError ||
+    error instanceof SessionInvalidatedError ||
+    (signal.aborted && signal.reason instanceof SessionInvalidatedError)
+  );
+}
+
+// The step ends with no commit, and the next step reads every record again and recovers what this
+// one left, as after a kill.
+function buildHeldResult(loop: LoopStep): StepResult {
+  return {
+    next: 'continue',
+    records: [],
+    acknowledged: [],
+    sessionBoundary: loop.step.input.sessionBoundary,
+    isHeld: true,
+  };
 }

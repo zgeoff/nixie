@@ -43,6 +43,22 @@ test.each<[string, LogRecord[], RestartFailure | null]>([
     { reason: 'interrupted' },
   ],
   [
+    'no failure for 3 interruptions of a step that each ended held',
+    [10, 12, 14].map((sequence) =>
+      buildMockLogRecord({
+        sequence,
+        kind: 'task.step_interrupted',
+        thread: 'task-tides',
+        payload: taskStepInterruptedCodec.encode({
+          taskID: 'task-tides',
+          stepKey: 'task-tides:4',
+          isHeld: true,
+        }),
+      }),
+    ),
+    null,
+  ],
+  [
     'no failure when a step error came after the second interruption',
     [
       buildMockLogRecord({

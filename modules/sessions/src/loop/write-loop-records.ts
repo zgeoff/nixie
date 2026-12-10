@@ -5,18 +5,29 @@ import { requireLease } from '@heynixie/tasks/runner';
 import type { StepInput, TasksContext } from '@heynixie/tasks/task';
 import { sql } from 'kysely';
 
-// Writes the records in one transaction that first checks the step's lease. With `openRequest`,
-// it writes them only while no message and no end names that request, so a request ends once
-// whichever step started it; it gives null when the request has ended.
+export interface LoopWrite {
+  // throws when the step may store nothing more; it runs after the lease check
+  readonly requireUncut: (tx: WriteTransaction) => Promise<void>;
+
+  // with it, the records go in only while no message and no end names that request
+  readonly openRequest?: number;
+}
+
+// Writes the records in one transaction that first checks the step's lease and its cut. With
+// `openRequest`, a request ends once whichever step started it; it gives null when the request has
+// ended.
 export function writeLoopRecords(
   context: Pick<TasksContext, 'clock' | 'log'>,
   input: Pick<StepInput, 'lease' | 'taskID'>,
   records: readonly RecordInput[],
-  openRequest?: number,
+  write: LoopWrite,
 ): Promise<readonly LogRecord[] | null> {
   return withWriteTransaction(context.log.writer, async (tx) => {
     await requireLease(tx, input.lease, context.clock.now());
 
+    await write.requireUncut(tx);
+
+    const openRequest = write.openRequest;
     const isEnded = openRequest === undefined ? false : await probeRequestEnded(tx, openRequest);
 
     if (isEnded) {

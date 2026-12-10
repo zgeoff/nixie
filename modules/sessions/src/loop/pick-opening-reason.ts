@@ -1,5 +1,9 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { modelSessionInvalidatedCodec, modelTranscriptOpenedCodec } from '@heynixie/models';
+import {
+  modelSessionInvalidatedCodec,
+  modelTranscriptOpenedCodec,
+  transcriptKeyKinds,
+} from '@heynixie/models';
 
 export interface OpeningFacts {
   // true when the turn has sent no request yet
@@ -21,9 +25,9 @@ export interface OpeningReason {
   readonly isNotice: boolean;
 }
 
-// Takes the thread's records back to its newest opening, in sequence order. Only a forget's
-// invalidation, never the removal of an ended task's keys, asks for a notice. An opening past the
-// expiry age gives way at any step, so no request sends a copy of a result the sweep took.
+// Takes the thread's records back to its newest opening, in sequence order. Only a forget, never
+// the removal of an ended task's keys, asks for a notice; a lost key is a forget not yet committed.
+// An opening past the expiry age gives way at any step, so no request sends a result the sweep took.
 export function pickOpeningReason(
   records: readonly LogRecord[],
   facts: OpeningFacts,
@@ -45,6 +49,10 @@ export function pickOpeningReason(
     return { reason: 'forget', isNotice: scope !== 'task_end' };
   }
 
+  if (hasShreddedTranscript(records, opening.sequence)) {
+    return { reason: 'forget', isNotice: true };
+  }
+
   if (facts.nowMs - opening.recordedAt.getTime() > facts.expireAfterMs) {
     return { reason: 'age', isNotice: false };
   }
@@ -64,4 +72,15 @@ export function pickOpeningReason(
   }
 
   return null;
+}
+
+const keyKinds: ReadonlySet<string> = new Set(transcriptKeyKinds);
+
+function hasShreddedTranscript(records: readonly LogRecord[], opening: number): boolean {
+  return records.some(
+    (record) =>
+      record.sequence >= opening &&
+      keyKinds.has(record.kind) &&
+      record.erasable.status === 'shredded',
+  );
 }

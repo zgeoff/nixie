@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
 import { buildMockInputAddedRecord } from '../test-utils/build-mock-input-added-record';
 import { buildMockMessageRecord } from '../test-utils/build-mock-message-record';
+import { buildMockRequestEndedRecord } from '../test-utils/build-mock-request-ended-record';
+import { buildMockRequestStartedRecord } from '../test-utils/build-mock-request-started-record';
 import { buildMockTranscriptOpenedRecord } from '../test-utils/build-mock-transcript-opened-record';
 import { buildInput } from './build-input';
 import { modelRequestEndedCodec } from './model-request-ended-codec';
@@ -81,6 +83,26 @@ test('it answers no_opening for a thread with no opening record', () => {
       buildMockMessageRecord({ sequence: 3 }),
     ]),
   ).toStrictEqual({ status: 'no_opening' });
+});
+
+test('it builds the input of a transcript whose interrupted request end holds no erasable field', () => {
+  expect(
+    buildInput([
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      { ...buildMockRequestStartedRecord({ sequence: 2 }), erasable: { status: 'none' } },
+      { ...buildMockRequestEndedRecord({ sequence: 3, request: 2 }), erasable: { status: 'none' } },
+    ]),
+  ).toStrictEqual({
+    status: 'ready',
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [
+        { name: 'beds.read', description: 'Reads one bed.', inputSchema: { type: 'object' } },
+      ],
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'The garden log so far.' }] }],
+    },
+  });
 });
 
 test('it ignores every record before the newest opening', () => {

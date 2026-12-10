@@ -25,8 +25,8 @@ const turnKinds: ReadonlySet<string> = new Set([
 ]);
 
 // A step has work when it has new work, when the turn its records hold is still open, when an
-// interrupt cut a task's turn, or when a task has yet to open its first transcript: a started
-// task's brief arrives in no inbox record.
+// interrupt cut a task's turn, or when a task has yet to end its first turn: a started task's brief
+// arrives in no inbox record, and a step held after it wrote the first opening left no input.
 export function hasStepWork(records: readonly LogRecord[], facts: WorkFacts): boolean {
   if (facts.hasNewWork) {
     return true;
@@ -42,7 +42,7 @@ export function hasStepWork(records: readonly LogRecord[], facts: WorkFacts): bo
     return true;
   }
 
-  return facts.isTask && !records.some((record) => record.kind === modelTranscriptOpenedCodec.kind);
+  return facts.isTask && !hasTurnEndedSinceOpening(records);
 }
 
 // the task carries on the work its interrupt cut, as the older step does
@@ -52,5 +52,17 @@ function isTurnCut(records: readonly LogRecord[]): boolean {
   return (
     ended !== undefined &&
     modelTurnEndedCodec.tryDecodePartial(ended.payload)?.isInterrupted === true
+  );
+}
+
+// reads kinds only, so a removed key changes nothing
+function hasTurnEndedSinceOpening(records: readonly LogRecord[]): boolean {
+  const opening = records.findLast((record) => record.kind === modelTranscriptOpenedCodec.kind);
+
+  return (
+    opening !== undefined &&
+    records.some(
+      (record) => record.kind === modelTurnEndedCodec.kind && record.sequence > opening.sequence,
+    )
   );
 }

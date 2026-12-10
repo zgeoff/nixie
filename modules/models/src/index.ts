@@ -24,6 +24,7 @@ export { modelSessionRebuiltCodec } from './session/model-session-rebuilt-codec'
 export { modelSessionSummarizedCodec } from './session/model-session-summarized-codec';
 export { modelTurnEndedCodec } from './session/model-turn-ended-codec';
 export type { BuiltInput } from './transcript/build-input';
+export { transcriptKeyKinds } from './transcript/constants';
 export { buildInput } from './transcript/build-input';
 export { countInputBytes } from './transcript/count-input-bytes';
 export { isAnswerToKey } from './transcript/is-answer-to-key';

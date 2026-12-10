@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { LogRecord } from '@heynixie/log/records';
 import {
+  buildMockInputAddedRecord,
+  buildMockRequestEndedRecord,
+  buildMockRequestStartedRecord,
   buildMockSessionInvalidatedRecord,
   buildMockTranscriptOpenedRecord,
 } from '@heynixie/models/test-utils';
@@ -10,6 +13,31 @@ import { pickOpeningReason } from './pick-opening-reason';
 test.each<[string, LogRecord[], Partial<OpeningFacts>, OpeningReason | null]>([
   ['a thread with no opening', [], {}, { reason: 'first', isNotice: false }],
   ['an opening that still stands', [buildMockTranscriptOpenedRecord({ sequence: 1 })], {}, null],
+  [
+    'an opening that lost its key with no invalidation',
+    [{ ...buildMockTranscriptOpenedRecord({ sequence: 1 }), erasable: { status: 'shredded' } }],
+    {},
+    { reason: 'forget', isNotice: true },
+  ],
+  [
+    'a record after the opening that lost its key with no invalidation',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      { ...buildMockInputAddedRecord({ sequence: 2 }), erasable: { status: 'shredded' } },
+    ],
+    {},
+    { reason: 'forget', isNotice: true },
+  ],
+  [
+    'an interrupted request end that holds no erasable field',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockRequestStartedRecord({ sequence: 2 }),
+      { ...buildMockRequestEndedRecord({ sequence: 3, request: 2 }), erasable: { status: 'none' } },
+    ],
+    {},
+    null,
+  ],
   [
     "a forget's invalidation after the opening",
     [

@@ -2,10 +2,21 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { readLedger } from '@heynixie/budgets';
 import { readLinkTarget } from '@heynixie/connectors/web';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
+import { erasureFinishedCodec } from '@heynixie/log/erasure';
 import type { Definitions, JSONObject, RecordInput } from '@heynixie/log/records';
-import { writeRecords } from '@heynixie/log/records';
+import {
+  withWriteTransaction,
+  writeRecords,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
+import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import type { ModelMeter } from '@heynixie/models';
-import { buildTaskRunLimits, modelsConfigSchema, withSandboxCounts } from '@heynixie/models';
+import {
+  buildTaskRunLimits,
+  modelsConfigSchema,
+  withSandboxCounts,
+  writeTranscriptInvalidations,
+} from '@heynixie/models';
 import { buildStubModelMeter, seedTranscriptRecords } from '@heynixie/models/test-utils';
 import type { SecretSpec } from '@heynixie/sandbox';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
@@ -35,6 +46,7 @@ import {
 } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import type { StartLoopGuest } from '../loop/types';
 import { buildCountAnswer } from '../test-utils/build-count-answer';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
@@ -301,6 +313,29 @@ async function setupTest(
         return briefID;
       });
     },
+
+    // the finish of a forget of one record, or of an expiry, as the erasure runner writes it
+    finishForget: (kind: 'record' | 'expiry') =>
+      withWriteTransaction(host.context.log.writer, async (tx) => {
+        if (kind !== 'expiry') {
+          await writeTranscriptInvalidations(host.context, tx);
+        }
+
+        await writeRecordsInTransaction(tx, host.context.log, [
+          {
+            kind: erasureFinishedCodec.kind,
+            definitions: host.context.definitions(),
+            payload: erasureFinishedCodec.encode({
+              erasureID: crypto.randomUUID(),
+              kind,
+              targetID: 'record-hives',
+              shortID: null,
+              by: 'user',
+              removedKeys: 1,
+            }),
+          },
+        ]);
+      }),
     writeLegacyOpening: (taskID: string) =>
       writeRecords(host.context.log, [
         {
@@ -4577,4 +4612,311 @@ test("it keeps an interrupted task turn on the loop harness ready with the mark 
     ends: ['aborted'],
     requests: 2,
   });
+});
+
+test("it stores nothing more of a task step on the loop harness once a forget finishes during its request, and the next step opens a new transcript with the forget's notice", async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.'), when: 'on_release' },
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at 12:40.') },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest: scripted.startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  const cut = ctx.runNextStep(runner);
+
+  await waitForCondition(() => scripted.sent.some((frame) => frame.type === 'request'));
+
+  await ctx.finishForget('record');
+
+  scripted.releaseAnswer();
+
+  await cut;
+
+  const progress = await readTestTaskProgress(ctx.context, taskID);
+
+  await ctx.runNextStep(runner);
+
+  const interrupted = await ctx.readKinds('task.step_interrupted');
+  const errors = await ctx.readKinds('task.step_errored');
+  const openings = await ctx.readKinds('model.transcript_opened');
+  const messages = await ctx.readKinds('model.message');
+  const ends = await ctx.readKinds('model.request_ended');
+
+  expect({
+    stateAfterCut: progress.state,
+    interrupted: interrupted
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['isHeld'] ?? null),
+    errors: errors.filter((record) => record.thread === taskID),
+    openings: openings
+      .filter((record) => record.thread === taskID)
+      .map((record) => [record.payload['reason'], record.erasable.status]),
+    messages: messages
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.erasable.status),
+    ends: ends
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['outcome']),
+  }).toStrictEqual({
+    stateAfterCut: 'ready',
+    interrupted: [true],
+    errors: [],
+    openings: [
+      ['first', 'shredded'],
+      ['forget', 'readable'],
+    ],
+    messages: ['readable'],
+    ends: ['interrupted'],
+  });
+});
+
+test('it stores no failure of a task step on the loop harness that fails after a forget finished during it', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'invalid_request', detail: 'the tide table is too long' },
+    },
+  ]);
+
+  const startGuest: StartLoopGuest = async () => {
+    await ctx.finishForget('record');
+
+    return scripted.startGuest();
+  };
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  await ctx.runNextStepWithNoRetryDelay(runner);
+
+  const progress = await readTestTaskProgress(ctx.context, taskID);
+  const errors = await ctx.readKinds('task.step_errored');
+  const interrupted = await ctx.readKinds('task.step_interrupted');
+
+  expect({
+    state: progress.state,
+    errors: errors.filter((record) => record.thread === taskID),
+    interrupted: interrupted
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['isHeld'] ?? null),
+  }).toStrictEqual({ state: 'ready', errors: [], interrupted: [true] });
+});
+
+test('it ends a task step on the loop harness held when the key of the opening it wrote is removed with no finished forget', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.'), when: 'on_release' },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest: scripted.startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  const cut = ctx.runNextStep(runner);
+
+  await waitForCondition(() => scripted.sent.some((frame) => frame.type === 'request'));
+
+  const openings = await ctx.readKinds('model.transcript_opened');
+
+  const opening = openings.find((record) => record.thread === taskID);
+
+  invariant(opening !== undefined, 'the step opened a transcript');
+
+  await removeTestRecordKey(ctx.context.log, opening.sequence);
+
+  scripted.releaseAnswer();
+
+  await cut;
+
+  const messages = await ctx.readKinds('model.message');
+  const interrupted = await ctx.readKinds('task.step_interrupted');
+
+  expect({
+    messages: messages.filter((record) => record.thread === taskID),
+    interrupted: interrupted
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['isHeld'] ?? null),
+  }).toStrictEqual({ messages: [], interrupted: [true] });
+});
+
+test('it keeps a task on the loop harness ready after 3 steps that forgets cut, and the fourth step ends its turn', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at 12:40.') },
+  ]);
+
+  const starts = { count: 0 };
+
+  const startGuest: StartLoopGuest = async () => {
+    starts.count += 1;
+
+    if (starts.count <= 3) {
+      await ctx.finishForget('record');
+    }
+
+    return scripted.startGuest();
+  };
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  await ctx.runNextStepWithNoRetryDelay(runner);
+  await ctx.runNextStepWithNoRetryDelay(runner);
+  await ctx.runNextStepWithNoRetryDelay(runner);
+
+  const progress = await readTestTaskProgress(ctx.context, taskID);
+
+  await ctx.runNextStepWithNoRetryDelay(runner);
+
+  const turns = await ctx.readKinds('model.turn_ended');
+
+  expect({
+    stateAfterCuts: progress.state,
+    turns: turns
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['outcome']),
+  }).toStrictEqual({ stateAfterCuts: 'ready', turns: ['finished'] });
+});
+
+test('it runs a task step on the loop harness to its end when an expiry finishes during it', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+  ]);
+
+  const startGuest: StartLoopGuest = async () => {
+    await ctx.finishForget('expiry');
+
+    return scripted.startGuest();
+  };
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  await ctx.runNextStep(runner);
+
+  const turns = await ctx.readKinds('model.turn_ended');
+  const interrupted = await ctx.readKinds('task.step_interrupted');
+
+  expect({
+    turns: turns
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['outcome']),
+    interrupted: interrupted.filter((record) => record.thread === taskID),
+  }).toStrictEqual({ turns: ['finished'], interrupted: [] });
 });

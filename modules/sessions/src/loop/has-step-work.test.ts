@@ -20,6 +20,21 @@ test.each<[string, LogRecord[], { hasNewWork: boolean; isTask: boolean }, boolea
   ],
   ['no new work on a task with no opening', [], { hasNewWork: false, isTask: true }, true],
   [
+    'no new work on a task whose first opening has no input after it',
+    [buildMockTranscriptOpenedRecord({ sequence: 1 })],
+    { hasNewWork: false, isTask: true },
+    true,
+  ],
+  [
+    'no new work on a task whose turn ended after its opening',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockLogRecord({ sequence: 2, kind: 'model.turn_ended', thread: 'conversation' }),
+    ],
+    { hasNewWork: false, isTask: true },
+    false,
+  ],
+  [
     'no new work and a turn whose round ran',
     [
       buildMockTranscriptOpenedRecord({ sequence: 1 }),

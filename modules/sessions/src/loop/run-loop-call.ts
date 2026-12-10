@@ -7,6 +7,7 @@ import { toResultMessage } from '@heynixie/tools/run';
 import type { InputMessage } from '@heynixie/wire/loop';
 import { mintBlockID } from '@heynixie/wire/text';
 import { collectTurnStepKeys } from './collect-turn-step-keys';
+import { requireStepUncut } from './require-step-uncut';
 import type { AnswerFrame, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
 
@@ -29,11 +30,13 @@ export async function runLoopCall(
 }
 
 // The turn's step keys reach the action queue's lookup, and each result's input record goes in the
-// result's own transaction, so a call is answered once both are stored.
+// result's own transaction, so a call is answered once both are stored. Each write of the call
+// checks the step's cut, as each of the step's own writes does.
 export function buildCallHooks(loop: LoopStep): StepCallHooks {
   return {
     turnStepKeys: [...collectTurnStepKeys(loop.records), loop.step.input.stepKey],
     writeBesideResult: (tx, callKey, written) => writeToolInput(loop, tx, callKey, written),
+    requireUncut: (tx) => requireStepUncut(tx, loop),
   };
 }
 

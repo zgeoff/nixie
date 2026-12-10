@@ -79,12 +79,17 @@ function isUnanswered(records: readonly LogRecord[], request: number): boolean {
   return payload.outcome === 'interrupted' || payload.error === 'guest';
 }
 
+// A step that ended held, as one a forget cut does, was not killed, so it counts nothing.
 function isInterruptedAgain(records: readonly LogRecord[], stepKey: string): boolean {
-  const interruptions = records.filter(
-    (record) =>
-      record.kind === 'task.step_interrupted' &&
-      taskStepInterruptedCodec.decode(record.payload).stepKey === stepKey,
-  );
+  const interruptions = records.filter((record) => {
+    if (record.kind !== 'task.step_interrupted') {
+      return false;
+    }
+
+    const payload = taskStepInterruptedCodec.decode(record.payload);
+
+    return payload.stepKey === stepKey && payload.isHeld !== true;
+  });
 
   const newestError = records.findLast(
     (record) =>
