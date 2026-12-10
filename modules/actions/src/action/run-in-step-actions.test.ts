@@ -290,6 +290,54 @@ test('it fails the action deadline_passed and runs no call once its deadline pas
   expect(action).toMatchObject({ status: 'failed', reason: 'deadline_passed' });
 });
 
+test("it settles no action past its deadline when the step's check refuses, and leaves it pending", async () => {
+  const ctx = await setupTest();
+  const queued = await ctx.seed.inStepAction({ step: ctx.step, deadlineAt: 1_005_000 });
+
+  ctx.clock.advance(10_000);
+
+  const cut = await ctx
+    .runStep({
+      runCall: ctx.runCall({ status: 'done', resultSequence: 7, result: {}, images: [] }),
+      requireUncut: () =>
+        Promise.reject(new Error('a forget finished after the step claimed the task')),
+    })
+    .catch((error: unknown) => error);
+
+  const action = await readTestAction(ctx.writer, queued.action_id);
+
+  expect({ cut, status: action.status, calls: ctx.calls }).toStrictEqual({
+    cut: expect.any(Error),
+    status: 'pending',
+    calls: [],
+  });
+});
+
+test("it settles no attempt that a crash left open when the step's check refuses, and leaves it open", async () => {
+  const ctx = await setupTest();
+  const queued = await ctx.seed.inStepAction({ step: ctx.step });
+
+  await Promise.allSettled([
+    ctx.runStep({ runCall: () => Promise.reject(new Error('the process died')) }),
+  ]);
+
+  const cut = await ctx
+    .runStep({
+      runCall: ctx.runCall({ status: 'done', resultSequence: 7, result: {}, images: [] }),
+      requireUncut: () =>
+        Promise.reject(new Error('a forget finished after the step claimed the task')),
+    })
+    .catch((error: unknown) => error);
+
+  const action = await readTestAction(ctx.writer, queued.action_id);
+
+  expect({ cut, status: action.status, open: action.attempt_open }).toStrictEqual({
+    cut: expect.any(Error),
+    status: 'pending',
+    open: 1,
+  });
+});
+
 test('it holds the action and runs no call when policy asks again of a routine approval', async () => {
   const ctx = await setupTest();
   const queued = await ctx.seed.inStepAction({ step: ctx.step });
