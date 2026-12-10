@@ -35,12 +35,16 @@ interface WrittenChange {
 }
 
 // Only the 2 write tools call it, so its caller is always the conversation. The calling step's own
-// check runs first in the write, so a step that a forget cut changes nothing.
+// check runs before the seed and again in the write, so a step that a forget cut changes nothing.
 export async function requestDefinitionChange(
   context: DefinitionsContext,
   request: DefinitionChangeRequest,
   requireUncut?: (tx: WriteTransaction) => Promise<void>,
 ): Promise<DefinitionChangeResult> {
+  if (requireUncut !== undefined) {
+    await withWriteTransaction(context.log.writer, requireUncut);
+  }
+
   if (request.kind === 'undefine') {
     await runSeedBeforeDecision(context);
   }
