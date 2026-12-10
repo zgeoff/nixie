@@ -4795,7 +4795,7 @@ test("it holds the rerun of a task step on the loop harness that asked for its r
   }).toStrictEqual({ commits: 0, interrupted: [true] });
 });
 
-test('it settles the calls of a round that a task step on the loop harness left open before its rerun takes the report shortcut, and sends no request', async () => {
+test('it settles the round that a task step on the loop harness left open in place of the report shortcut, and sends no request in that step', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
 
@@ -4824,15 +4824,43 @@ test('it settles the calls of a round that a task step on the loop harness left 
   ]);
 
   const calls = { count: 0 };
+  const stub = buildStubToolEndpoint();
 
-  const tools = buildStubToolEndpoint({
-    onCall: () => {
-      calls.count += 1;
+  // the first call fails, and each later one stores its result's input as the tools module does
+  const tools: typeof stub.endpoint = {
+    startRun: async (run) => {
+      const started = await stub.endpoint.startRun(run);
+
+      return {
+        ...started,
+        runCall: async (_token, request, hooks) => {
+          calls.count += 1;
+
+          if (calls.count === 1) {
+            throw new Error('the tool socket closed');
+          }
+
+          await withWriteTransaction(ctx.context.log.writer, (tx) =>
+            hooks.writeBesideResult(tx, request.callKey, {
+              sequence: 1,
+              settled: {
+                outcome: 'result',
+                actionID: null,
+                sources: { message: 'owner_data' },
+                content: { message: 'It is noon.' },
+                reply: { kind: 'text', text: 'It is noon.', isError: false },
+              },
+            }),
+          );
+
+          return { content: [{ type: 'text', text: 'It is noon.' }] };
+        },
+      };
     },
-  });
+  };
 
   const runner = await ctx.startRunner({
-    tools: tools.endpoint,
+    tools,
     loop: {
       startGuest: scripted.startGuest,
       profile: {
@@ -4872,12 +4900,29 @@ test('it settles the calls of a round that a task step on the loop harness left 
   const callsBefore = calls.count;
   const requestsBefore = scripted.sent.filter((frame) => frame.type === 'request').length;
 
+  const commitsBefore = await ctx.readKinds('task.step_committed');
+
   await ctx.runNextStepWithNoRetryDelay(runner);
+
+  const commits = await ctx.readKinds('task.step_committed');
+  const inputs = await ctx.readKinds('model.input_added');
 
   expect({
     calls: calls.count - callsBefore,
     requests: scripted.sent.filter((frame) => frame.type === 'request').length - requestsBefore,
-  }).toStrictEqual({ calls: 1, requests: 0 });
+    commits: commits
+      .filter((record) => record.thread === taskID)
+      .slice(commitsBefore.filter((record) => record.thread === taskID).length)
+      .map((record) => record.payload['nextState']),
+    toolInputs: inputs
+      .filter((record) => record.thread === taskID && record.payload['source'] === 'tool')
+      .map((record) => record.payload['callKey']),
+  }).toStrictEqual({
+    calls: 1,
+    requests: 0,
+    commits: ['ready'],
+    toolInputs: [expect.stringMatching(/^\d+:0$/u)],
+  });
 });
 
 test('it stores no failure of a task step on the loop harness that fails after a forget finished during it', async () => {

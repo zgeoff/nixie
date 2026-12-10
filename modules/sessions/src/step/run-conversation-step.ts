@@ -10,7 +10,6 @@ import { match } from 'ts-pattern';
 import { runCompactionStep } from '../compaction/run-compaction-step';
 import { isToldWaitNotice } from '../inbox/is-told-wait-notice';
 import { runInboxStep } from '../inbox/run-inbox-step';
-import { probeForgetFinished } from '../loop/probe-forget-finished';
 import { runLoopStep } from '../loop/run-loop-step';
 import { canSessionTake } from '../session/can-session-take';
 import { isSessionLive } from '../session/is-session-live';
@@ -39,10 +38,6 @@ export async function runConversationStep(
   // turn it aborted as kept. The loop harness keeps each reply it writes, so it voids none.
   if (conversation.loop === undefined) {
     await conversation.session.withTurn(() => voidLostReplies(conversation, input));
-  } else {
-    // a loop step that ends before it reads its records, a spend check that throws included, ends
-    // held after a forget finished; the loop step's own check replaces this one
-    input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
   }
 
   const stopped = await runSpendCheck(conversation, input);
