@@ -663,6 +663,40 @@ test('it runs an approved call before its request, sends its outcome, and leaves
   });
 });
 
+test('it runs no approved call in a step that a forget cut after its claim, and the next step runs the call once', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('The clock call failed.') },
+  ]);
+
+  ctx.approval.isPending = true;
+
+  ctx.insideGuard.run = async () => {
+    ctx.insideGuard.run = () => Promise.resolve();
+
+    await ctx.writeForgetFinished();
+  };
+
+  await ctx.sendMessage(started.runner, 'Did the clock call run?');
+
+  const approvedInCut = ctx.tools.approved.length;
+
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds(['task.step_errored', 'task.step_interrupted']);
+
+  expect({
+    approvedInCut,
+    approved: ctx.tools.approved.length,
+    endings: records.map((record) => [record.kind, record.payload['isHeld'] ?? null]),
+  }).toStrictEqual({
+    approvedInCut: 0,
+    approved: 1,
+    endings: [['task.step_interrupted', true]],
+  });
+});
+
 test('it removes the keys before the newest opening when a kill cut the step that wrote it', async () => {
   const ctx = await setupTest();
 

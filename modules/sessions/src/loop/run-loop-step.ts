@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildStepRunID, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { StepResult } from '@heynixie/tasks/task';
 import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
@@ -17,6 +17,7 @@ import type { TurnFacts } from './pick-turn-end';
 import { pickTurnEnd } from './pick-turn-end';
 import { probeStepCut } from './probe-step-cut';
 import { readLoopRecords } from './read-loop-records';
+import { requireStepUncut } from './require-step-uncut';
 import { runOpenRound } from './run-open-round';
 import { runTurnRequest } from './run-turn-request';
 import { StepCutError } from './step-cut-error';
@@ -173,7 +174,8 @@ function pickTurnFacts(loop: LoopStep): TurnFacts {
 }
 
 // An approved call that no step ran goes before the request, and its outcome joins the inbox the
-// request reads.
+// request reads. The action queue writes the call's records outside the step's checked writes, so
+// the step checks its cut before any call runs: a cut step runs none, and the next step runs each.
 async function runApprovedBeforeRequest(loop: LoopStep): Promise<void> {
   const run = loop.step.run;
   const actions = run.inStepActions;
@@ -181,6 +183,8 @@ async function runApprovedBeforeRequest(loop: LoopStep): Promise<void> {
   if (actions === undefined || !(await actions.probePending(loop.step.input.taskID))) {
     return;
   }
+
+  await withWriteTransaction(run.context.log.writer, (tx) => requireStepUncut(tx, loop));
 
   const input = await runApprovedOnToken(run, {
     actions,
