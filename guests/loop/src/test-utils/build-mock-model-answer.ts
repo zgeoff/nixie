@@ -7,7 +7,7 @@ export function buildMockModelAnswer(text: string): ModelAnswer {
     message: {
       role: 'assistant',
       content: [{ type: 'text', text }],
-      source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-sonnet-4-5' },
+      source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-sonnet-5-5' },
     },
     stop: 'end',
     usage: {

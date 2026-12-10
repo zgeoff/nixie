@@ -10,7 +10,7 @@ test('it builds an answer that the wire schema accepts and that holds the text',
     message: {
       role: 'assistant',
       content: [{ type: 'text', text: 'Chard.' }],
-      source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-sonnet-4-5' },
+      source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-sonnet-5-5' },
     },
     stop: 'end',
     usage: {

@@ -1,11 +1,13 @@
-// One scripted answer: a stream of the API's own events, which can stay open until the client
-// aborts, or an error response before any stream.
+// A stream of the API's own events, which can stay open until the client aborts
+export interface ScriptedStream {
+  readonly kind: 'stream';
+  readonly events: readonly { readonly type: string }[];
+  readonly isHeldOpen?: boolean;
+}
+
+// One scripted answer: a stream, or an error response before any stream
 export type ScriptedAnswer =
-  | {
-      readonly kind: 'stream';
-      readonly events: readonly { readonly type: string }[];
-      readonly isHeldOpen?: boolean;
-    }
+  | ScriptedStream
   | { readonly kind: 'error'; readonly status: number; readonly body: unknown };
 
 export interface ScriptedRequest {
