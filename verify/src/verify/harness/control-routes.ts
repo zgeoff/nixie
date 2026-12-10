@@ -269,7 +269,6 @@ export const controlRoutes = {
         'install',
         'package',
         'approve',
-        'approve-install',
       ]),
       text: z.string().min(1),
     }),

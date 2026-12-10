@@ -1,6 +1,6 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
-import { buildStepRunID } from '@heynixie/tasks/runner';
+import { buildStepRunID, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { StepResult } from '@heynixie/tasks/task';
 import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
 import type { LoopHarness, SessionStep } from '../types';
@@ -52,6 +52,12 @@ export async function runLoopStep(
 
   try {
     return await runTokenStep({ step, loop, token: token.token, records });
+  } catch (error) {
+    if (NIXIE_TEST_BUILD) {
+      await waitAtFaultPoint('loop.step.threw', { kind: 'task', id: step.input.taskID });
+    }
+
+    throw error;
   } finally {
     await token.stop();
   }

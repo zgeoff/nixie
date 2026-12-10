@@ -15,8 +15,9 @@ export interface PackageCallSource {
   readonly thread: string;
 }
 
-// Installs the package of an approved call: it downloads only the hash that the call's card showed
-// the owner, and stores the files once they match it.
+// Installs the package of an allowed call: it downloads only the hash that the call's card holds,
+// which the owner saw or a rule allowed, and stores the files once they match it. A call whose card
+// is gone installs nothing.
 export async function runPackageInstall(
   options: DeviceToolOptions,
   input: unknown,
@@ -35,7 +36,7 @@ export async function runPackageInstall(
   const approved = await readPackageCard(options.log, source.callSequence);
 
   if (approved === null) {
-    return { status: 'error', message: 'the call holds no card of the approved package' };
+    return { status: 'ok', ...refuseDevice('PACKAGE_DETAILS_GONE') };
   }
 
   if (approved.integrity !== found.metadata.integrity) {
@@ -53,7 +54,13 @@ export async function runPackageInstall(
   }
 
   if (download.status === 'refused') {
-    return { status: 'ok', ...refuseDevice('BAD_PACKAGE', download.reason) };
+    return {
+      status: 'ok',
+      ...refuseDevice(
+        'BAD_PACKAGE',
+        `${download.reason}; nothing was installed. Call again later, or choose another version.`,
+      ),
+    };
   }
 
   const outcome = await writeDevicePackage(options, {

@@ -54,9 +54,6 @@ export interface SnapshotPolicy {
     readonly trust: string;
     readonly nameSequence?: number;
   }[];
-
-  // the consent checker's definition: its prompt hash and the model profile of its role
-  readonly consent?: JSONObject;
 }
 
 export interface DefinitionsSnapshot {

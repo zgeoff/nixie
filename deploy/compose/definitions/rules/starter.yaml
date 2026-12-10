@@ -114,6 +114,12 @@ allow-shell-which:
   checks:
     - { arg: command, op: matches, value: 'which *' }
 
+allow-package-installs:
+  outcome: allow
+  tools: [device.add_package]
+  destinations: ['*'] # the registry host needs no place entry, so no install asks about it
+  note: The tool installs an exact version and checks its hash against the registry.
+
 allow-narrowing:
   outcome: allow
   effects: [policy_narrow, budget_lower]

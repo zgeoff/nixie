@@ -1,5 +1,4 @@
-import type { ConsentCheck, DecisionPlace, DestinationPermission } from '@heynixie/log/records';
-import type { ConsentFacts } from '../consent/check-consent';
+import type { DecisionPlace, DestinationPermission } from '@heynixie/log/records';
 import { alwaysAskEffects } from '../effect/always-ask-effects';
 import { isActionHeldMemoryTool } from '../memory/is-action-held-memory-tool';
 import { pickEntriesOfCall } from '../memory/pick-entries-of-call';
@@ -43,7 +42,6 @@ export interface DecisionPointOptions {
 
   // the destination patterns of the job definition version that a task run started on
   readonly readTaskDestinations: (definitionHash: string) => Promise<readonly string[]>;
-  readonly readConsent: (call: PolicyCall, facts: ConsentFacts) => Promise<ConsentCheck | null>;
 }
 
 export function makeDecisionPoint(options: DecisionPointOptions): DecisionPoint {
@@ -129,7 +127,6 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   const found = collectDestinations(call, input.inputs);
   const run: StageRun = { ...input, entries, ruleCall, found };
   const pickEntry = makeEntryPicker(entries, ruleCall);
-  const answers = makeConsentReader(run);
 
   progress.stage = 3;
 
@@ -185,16 +182,7 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   const hasUncovered = permissions.some((permission) => permission === null);
 
   if (hasUncovered) {
-    const consent = await answers.read();
-
-    if (!isConsentGiven(consent, declaration)) {
-      return buildDecision(
-        run,
-        5,
-        { outcome: 'ask', cause: 'outside_steering', permissions, consent },
-        null,
-      );
-    }
+    return buildDecision(run, 5, { outcome: 'ask', cause: 'outside_steering', permissions }, null);
   }
 
   progress.stage = 6;
@@ -212,7 +200,6 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
         cause: asked.isErroredDeny ? 'condition_error' : 'ask_rule',
         verdict: asked.verdict,
         permissions,
-        consent: answers.peek(),
       },
       null,
     );
@@ -224,23 +211,13 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   const allowingPlaces = isDestinationless ? null : pickAllowingPlaces(found, declaration.effects);
 
   if (allowingPlaces !== null) {
-    return buildDecision(
-      run,
-      7,
-      { outcome: 'allow', permissions, consent: answers.peek(), places: allowingPlaces },
-      null,
-    );
+    return buildDecision(run, 7, { outcome: 'allow', permissions, places: allowingPlaces }, null);
   }
 
   const allowed = isDestinationless ? null : pickEntry('allow');
 
   if (allowed !== null) {
-    return buildDecision(
-      run,
-      7,
-      { outcome: 'allow', verdict: allowed, permissions, consent: answers.peek() },
-      null,
-    );
+    return buildDecision(run, 7, { outcome: 'allow', verdict: allowed, permissions }, null);
   }
 
   progress.stage = 8;
@@ -255,15 +232,9 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
     return buildDecision(run, 9, { outcome: 'ask', cause: 'no_rule', permissions }, null);
   }
 
-  const consent = await answers.read();
-
-  if (!isDestinationless && isConsentGiven(consent, declaration)) {
-    return buildDecision(run, 8, { outcome: 'allow', permissions, consent }, null);
-  }
-
   progress.stage = 9;
 
-  return buildDecision(run, 9, { outcome: 'ask', cause: 'no_rule', permissions, consent }, null);
+  return buildDecision(run, 9, { outcome: 'ask', cause: 'no_rule', permissions }, null);
 }
 
 function buildRuleCall(run: StageInput): RuleCall {
@@ -314,36 +285,11 @@ function makeEntryPicker(
   };
 }
 
-interface ConsentReader {
-  readonly read: () => Promise<ConsentCheck | null>;
-  readonly peek: () => ConsentCheck | null;
-}
-
-// Stage 5 and stage 8 share one answer, so the checker runs at most once per call.
-function makeConsentReader(run: StageRun): ConsentReader {
-  let held: { readonly consent: ConsentCheck | null } | null = null;
-
-  const facts: ConsentFacts = {
-    declaration: run.declaration,
-    places: run.inputs.places,
-  };
-
-  return {
-    read: async () => {
-      held ??= { consent: await run.options.readConsent(run.call, facts) };
-
-      return held.consent;
-    },
-    peek: () => held?.consent ?? null,
-  };
-}
-
 interface Verdict {
   readonly outcome: PolicyOutcome;
   readonly verdict?: EntryVerdict;
   readonly cause?: AskCause;
   readonly permissions?: readonly (DestinationPermission | null)[];
-  readonly consent?: ConsentCheck | null;
   readonly places?: readonly DecisionPlace[];
 }
 
@@ -368,14 +314,10 @@ function buildDecision(
             others: verdict.verdict.others,
           },
     ...(verdict.cause === undefined ? {} : { cause: verdict.cause }),
-    ...(isDirectRequest(verdict, stage) ? { defect: 'direct_request' as const } : {}),
     destinations: call.destinations.map((destination, index) => ({
       value: destination.value,
       permission: verdict.permissions?.[index] ?? null,
     })),
-    ...(verdict.consent === undefined || verdict.consent === null
-      ? {}
-      : { consent: verdict.consent }),
     ...(verdict.places === undefined ? {} : { places: verdict.places }),
     snapshot: call.snapshot,
     ...(conditionErrors.length === 0 ? {} : { conditionErrors }),
@@ -426,18 +368,6 @@ function collectConditionErrors(
     });
 }
 
-// An ask at stage 5 or 9 that the owner's own words should have settled.
-function isDirectRequest(verdict: Verdict, stage: PolicyStage): boolean {
-  return (
-    verdict.outcome === 'ask' &&
-    (stage === 5 || stage === 9) &&
-    verdict.consent !== undefined &&
-    verdict.consent !== null &&
-    verdict.consent.codeCheck === 'pass' &&
-    verdict.consent.checker !== 'yes'
-  );
-}
-
 // A pattern such as * matches every tool, so only the exact name lets a rule speak for one tool.
 function listNamingRules(run: StageRun): readonly NamingRule[] {
   return listMatchedAllowEntries(run)
@@ -467,17 +397,6 @@ function listAllowingRules(run: StageRun): readonly AllowingRule[] {
 
 function renderPlaceDenySentence(shortID: string): string {
   return `Not allowed: you blocked the place ${shortID}.`;
-}
-
-// A purchase needs a rule that allows it, or an answer on an approval card, so consent never
-// allows a call that spends.
-function isConsentGiven(consent: ConsentCheck | null, declaration: EffectDeclaration): boolean {
-  return (
-    !declaration.effects.includes('spend') &&
-    consent !== null &&
-    consent.codeCheck === 'pass' &&
-    consent.checker === 'yes'
-  );
 }
 
 interface AskVerdict {

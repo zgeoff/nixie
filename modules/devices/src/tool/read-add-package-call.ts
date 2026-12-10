@@ -25,7 +25,7 @@ export async function readAddPackageCall(
   const parsed = packageInputSchema.safeParse(input);
 
   if (!parsed.success) {
-    return { status: 'invalid', message: z.prettifyError(parsed.error) };
+    return { status: 'invalid', message: buildInvalidMessage(input, parsed.error) };
   }
 
   const fetching = options.fetching;
@@ -56,4 +56,21 @@ export async function readAddPackageCall(
   }
 
   return { status: 'ready', fetching, metadata: read.metadata };
+}
+
+// A version that is no exact one gets its own sentence, because the schema's message does not say
+// what to pass in its place.
+function buildInvalidMessage(input: unknown, error: z.ZodError): string {
+  const isVersionWrong = error.issues.some((issue) => issue.path[0] === 'version');
+  const version = z.object({ version: z.string() }).safeParse(input);
+
+  if (!isVersionWrong || !version.success) {
+    return z.prettifyError(error);
+  }
+
+  return (
+    `The version "${version.data.version}" is not an exact version. device.add_package installs one exact ` +
+    'version, such as 4.4.6, and takes no range such as ^4.4.0 and no tag such as latest. Look ' +
+    'up the exact version you want, then call again with it.'
+  );
 }

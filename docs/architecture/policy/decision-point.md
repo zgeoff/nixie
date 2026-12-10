@@ -1,7 +1,7 @@
 # The policy decision point
 
 Nixie evaluates tool policy on the host. Even for a tool on the caller's list, nixie checks the
-call's effects and resolved destinations before granting authority by rule or consent. Before
+call's effects and resolved destinations before granting authority by rule or place. Before
 attempting queued work with recorded policy inputs, nixie checks policy again so a policy change can
 still stop the action.
 
@@ -50,18 +50,20 @@ changed while the decision was pending.
 
 ## Destination permission
 
-The evaluator denies the call before any ask or allow if a deny rule matches or a place is blocked.
-The evaluator denies it even if a more specific place is trusted. A tool can require an ask. The
-evaluator also requires an ask for effects that widen policy, raise a budget, add a vault origin or
-install a device package. See [spending](spending.md) for the budget charge.
+If a deny rule matches or a place is blocked, the evaluator denies the call before any ask or allow,
+even when a more specific place is trusted. A tool can require an ask. The evaluator also requires
+an ask for the always-ask set, the effects that widen policy, raise a budget or add a vault origin.
+A device package install is outside that set, so an allow rule can cover it. Without one, the call
+asks. See [spending](spending.md) for the budget charge.
 
 Check permission for each destination before deciding whether the call can act. The evaluator can
 cover a destination through a directory entry, a reply target set by the host, or a pattern from the
 task's pinned definition or a matching allow rule. The evaluator can also cover a parseable
 destination outside the directory if the call only reads or fetches. A wildcard pattern from a task
-or rule cannot grant permission for an email address written without whitespace. An allow rule must
-name destinations to grant destination permission. If a destination lacks permission, the call needs
-consent to reach the later checks.
+cannot grant permission for an email address written without whitespace. A wildcard pattern in an
+allow rule can: `*` covers every address, and `*@example.org` covers each address at that domain. An
+allow rule must name destinations to grant destination permission. If a destination lacks
+permission, the call asks.
 
 ## Permission to act
 
@@ -71,21 +73,14 @@ error in an ask or deny rule as an ask so the user can decide.
 
 Use place trust to authorize a call only when it has destinations and every destination's place
 trusts all of the call's effects. The evaluator can use a known place to grant destination
-permission alone. Read trust covers calls made up of reads or fetches. Act trust and self trust,
-which marks the user's own places, cover broader effects subject to the earlier checks. Spending,
-creating a vault account or adding a vault origin requires authority beyond place trust. If place
-trust falls short, the evaluator can authorize the call by rule. If neither place trust nor a rule
-authorizes it, the evaluator can use consent. When the declaration requires a destination, the
-evaluator needs one before allowing the call by rule or consent.
-
-The consent checker is a separate model that checks whether the user requested the call. It reads
-the user message for the turn or recent user messages linked to a task. Before asking the checker,
-nixie verifies that the user's typed words cover the destinations. The user can cover a destination
-by typing its place or a name unique to that place. Nixie ignores pasted text when checking
-destinations. Both checks must pass. When only consent can authorize the call, the evaluator asks if
-the checker is unavailable or unsure. If nixie checked consent for a destination, reuse the result
-when checking permission to act so the call gets one answer. If nixie holds an action for approval,
-the user must answer its proposal even when consent covers a permission gap.
+permission without authorizing the call. Read trust covers calls made up of reads or fetches. Act
+trust and self trust, which marks the user's own places, cover broader effects subject to the
+earlier checks. Spending, creating a vault account or adding a vault origin requires authority
+beyond place trust. If place trust falls short, the evaluator can authorize the call by rule. If
+neither place trust nor a rule authorizes it, the call asks. When the tool's declaration requires a
+destination, the evaluator needs one before allowing the call by rule. No model decides whether the
+user asked for a call: the user's rules are the consent, as
+[decision 0059](../../decisions/0059-the-rules-are-the-consent.md) records.
 
 If neither place trust nor a rule authorizes a memory write, nixie can send it to the
 [memory gate](../core/memory.md) for its own checks. Nixie can also send an ask from a matching
@@ -95,17 +90,20 @@ authorize a self-note move by rule, check the subject explicitly.
 
 ## Recorded decisions and attempts
 
-Record the stage that decided the call and the evidence for the verdict, such as the rule revision,
-destination permissions or consent result. When replaying a decision, the helper uses the recorded
-snapshot, time and consent result without asking the checker again.
+Record the stage that decided the call and the evidence for the verdict, such as the rule revision
+or the destination permissions. A decision recorded while a consent checker still ran keeps its
+consent result, and replays as the outcome it recorded, because no stage can reproduce a model's
+answer. A record whose stages now end in another outcome, stage or cause, such as a send that a `*`
+rule covers since the upgrade, also replays as what it recorded, with the destination permissions
+and places it recorded. Read the history as what nixie decided at the time.
 
-To recheck a queued call, nixie uses current policy and time with the recorded scope, destinations
-and consent result. Nixie evaluates the queued arguments, including edits made during approval, and
-can reuse the recorded lift amount. Nixie stops a denied action even if the user approved it. If the
-check returns a new ask, nixie holds an action queued without approval. An existing approval covers
-an ordinary ask. If the check returns an always-ask verdict and the user gave routine approval,
-nixie asks again. Changing a pinned tool's form or declaration can turn an allow into an always-ask
-verdict.
+To recheck a queued call, nixie uses current policy and time with the recorded scope and
+destinations. Nixie evaluates the queued arguments, including edits made during approval, and can
+reuse the recorded lift amount. Nixie stops a denied action even if the user approved it. If the
+check now asks about an action that was queued without approval, nixie holds the action. An existing
+approval covers an ordinary ask. If the check returns an always-ask verdict and the user gave
+routine approval, nixie asks again. Changing a pinned tool's form or declaration can turn an allow
+into an always-ask verdict.
 
 A task runner can queue an action without a tool call. At the attempt check, evaluate the action in
 task context and include its declared effects so the evaluator checks them even when the queueing

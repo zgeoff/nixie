@@ -7,6 +7,9 @@ import type { DeviceFetching } from '../tool/device-tool-options';
 // a package of the fake registry: the files it holds, and what its document says
 export interface TestPackage {
   readonly files: Readonly<Record<string, string>>;
+
+  // the files of the tarball, when the registry serves other bytes than its document's hash states
+  readonly tarballFiles?: Readonly<Record<string, string>>;
   readonly publisher?: string;
   readonly description?: string;
 }
@@ -111,7 +114,9 @@ export function buildTestFetching(options: TestFetchingOptions) {
         return Promise.resolve({ kind: 'failed', reason: 'no such tarball', isGated: true });
       }
 
-      if (toTestIntegrity(found.files) !== request.integrity) {
+      const served = found.tarballFiles ?? found.files;
+
+      if (toTestIntegrity(served) !== request.integrity) {
         return Promise.resolve({
           kind: 'refused',
           reason: 'the tarball does not match the integrity that was approved',
@@ -122,7 +127,7 @@ export function buildTestFetching(options: TestFetchingOptions) {
       return Promise.resolve({
         kind: 'package',
         url,
-        files: Object.entries(found.files).map(([path, text]) => ({
+        files: Object.entries(served).map(([path, text]) => ({
           path,
           base64: Buffer.from(text).toString('base64'),
         })),

@@ -1,5 +1,5 @@
 // The SDK writes the note into its system prompt, as a paragraph of its own. A user message that
-// quotes the note, such as a consent check's, is not read.
+// quotes the note, such as a side request's, is not read.
 const deferredNotePattern =
   /(?:^|\n\n)The following deferred tools are now available via ToolSearch[^\n]*\n(?<names>(?:mcp__[^\n]+\n?)+)/u;
 

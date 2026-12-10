@@ -171,21 +171,6 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the code check of a policy decision, a check that code runs and no sandbox',
     },
     {
-      where: 'modules/policy/src/consent/check-consent.ts',
-      names: ['code'],
-      reason: 'the code check of a policy decision, a check that code runs and no sandbox',
-    },
-    {
-      where: 'modules/policy/src/rule/make-decision-point.ts',
-      names: ['code'],
-      reason: 'the code check of a policy decision, a check that code runs and no sandbox',
-    },
-    {
-      where: 'modules/policy/src/rule/to-stored-decision.ts',
-      names: ['code'],
-      reason: 'the code check of a policy decision, a check that code runs and no sandbox',
-    },
-    {
       where: 'modules/policy/src/condition/build-condition-view.ts',
       names: ['code'],
       reason: 'the part of a condition shown as code on a card, text and no sandbox',

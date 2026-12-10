@@ -8,7 +8,6 @@ import { buildRuleEntry } from '../test-utils/build-rule-entry';
 import {
   buildTestDecisionPoint,
   buildTestDeclaration,
-  buildTypedMessage,
 } from '../test-utils/build-test-decision-point';
 import type { Effect } from '../types';
 import { replayDecision } from './replay-decision';
@@ -80,7 +79,7 @@ test('it prefers the declaration in the snapshot to the one in code', async () =
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['read'] }),
     inputs: {
-      tools: new Map([['mail.send', buildTestDeclaration({ effects: ['install_package'] })]]),
+      tools: new Map([['mail.send', buildTestDeclaration({ effects: ['account_origin'] })]]),
     },
   });
 
@@ -137,7 +136,22 @@ test('it denies at stage 3 with the rule sentence when a deny rule matches', asy
   });
 });
 
-test('it asks at stage 4 for a tool that installs a package, whatever the rules allow', async () => {
+test('it lets an allow rule allow a tool that installs a package at stage 7', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['install_package'], destinations: [] }),
+    rules: [buildRuleEntry('allow-install', { outcome: 'allow', effects: ['install_package'] })],
+  });
+
+  const decided = await ctx.decide(buildPolicyCall());
+
+  expect(decided.decision).toMatchObject({
+    outcome: 'allow',
+    stage: 7,
+    rule: { id: 'allow-install' },
+  });
+});
+
+test('it lets an ask rule ask for a tool that installs a package at stage 6', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['install_package'], destinations: [] }),
     rules: [
@@ -148,14 +162,17 @@ test('it asks at stage 4 for a tool that installs a package, whatever the rules 
 
   const decided = await ctx.decide(buildPolicyCall());
 
-  expect(decided.decision).toStrictEqual({
-    outcome: 'ask',
-    stage: 4,
-    rule: null,
-    cause: 'always_ask',
-    destinations: [],
-    snapshot: 'snapshot-1',
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 6, cause: 'ask_rule' });
+});
+
+test('it asks at stage 9 for a tool that installs a package when no rule allows it', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['install_package'], destinations: [] }),
   });
+
+  const decided = await ctx.decide(buildPolicyCall());
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9, cause: 'no_rule' });
 });
 
 test('it asks at stage 4 for a call that a tool marks always asked, whatever the rules allow', async () => {
@@ -356,7 +373,7 @@ test.each([
   },
 );
 
-test.each(['policy_widen', 'budget_raise', 'install_package', 'account_origin'] as const)(
+test.each(['policy_widen', 'budget_raise', 'account_origin'] as const)(
   'it asks at stage 4 for the effect %s',
   async (effect) => {
     const ctx = buildTestDecisionPoint({
@@ -453,29 +470,28 @@ test('it allows at stage 7 with the allow rule when no ask rule matches', async 
   });
 });
 
-test('it allows at stage 8 when the owner asked for the call in typed words and no rule matches', async () => {
-  const ctx = buildTestDecisionPoint({
-    messages: [buildTypedMessage(7, 'Send Sam the report at sam@example.org', 1_794_550_000_000)],
-  });
+test('it asks at stage 5 for an address no rule covers, even when the owner typed it', async () => {
+  const ctx = buildTestDecisionPoint();
 
   const decided = await ctx.decide(
     buildPolicyCall({
       destinations: [{ value: 'sam@example.org', replyTarget: false }],
+      sources: ['owner'],
       turnMessageSequence: 7,
     }),
   );
 
   expect(decided.decision).toStrictEqual({
-    outcome: 'allow',
-    stage: 8,
+    outcome: 'ask',
+    stage: 5,
     rule: null,
+    cause: 'outside_steering',
     destinations: [{ value: 'sam@example.org', permission: null }],
-    consent: { messageSequences: [7], codeCheck: 'pass', checker: 'yes' },
     snapshot: 'snapshot-1',
   });
 });
 
-test('it asks at stage 9 when no rule matches and the owner did not ask', async () => {
+test('it asks at stage 9 when no rule matches', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
   });
@@ -488,27 +504,6 @@ test('it asks at stage 9 when no rule matches and the owner did not ask', async 
     rule: null,
     cause: 'no_rule',
     destinations: [],
-    snapshot: 'snapshot-1',
-  });
-});
-
-test('it marks an ask at stage 9 a direct request when the checker did not agree after the code check passed', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
-    messages: [buildTypedMessage(7, 'Tidy my notes', 1_794_550_000_000)],
-    answer: { verdict: 'unsure', failure: null },
-  });
-
-  const decided = await ctx.decide(buildPolicyCall({ turnMessageSequence: 7 }));
-
-  expect(decided.decision).toStrictEqual({
-    outcome: 'ask',
-    stage: 9,
-    rule: null,
-    cause: 'no_rule',
-    defect: 'direct_request',
-    destinations: [],
-    consent: { messageSequences: [7], codeCheck: 'pass', checker: 'unsure' },
     snapshot: 'snapshot-1',
   });
 });
@@ -815,29 +810,13 @@ test('it meets stage 5 on a task call with a destination when the run read outsi
   expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['ask', 5]);
 });
 
-test('it refuses a note whose destination is not word for word in the typed message', async () => {
-  const ctx = buildTestDecisionPoint({
-    messages: [buildTypedMessage(7, 'Tell Sam about the ferry', 1_794_550_000_000)],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      destinations: [{ value: 'sam@example.org', replyTarget: false }],
-      turnMessageSequence: 7,
-    }),
-  );
-
-  expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['ask', 5]);
-});
-
-test('it gates a memory write at stage 8 when no rule decides it, and never reads consent', async () => {
+test('it gates a memory write at stage 8 when no rule decides it', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
-    messages: [buildTypedMessage(7, 'Remember that I take tea', 1_794_550_000_000)],
     rules: [buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] })],
   });
 
-  const decided = await ctx.decide(buildPolicyCall({ turnMessageSequence: 7 }));
+  const decided = await ctx.decide(buildPolicyCall());
 
   expect(decided).toStrictEqual({
     decision: {
@@ -850,8 +829,6 @@ test('it gates a memory write at stage 8 when no rule decides it, and never read
     sentence: null,
     memoryWrite: { allowing: [] },
   });
-
-  expect(ctx.asked).toStrictEqual([]);
 });
 
 test('it allows a memory write at stage 7 and lists every allow rule that matched, by ID', async () => {
@@ -902,23 +879,17 @@ test('it asks at stage 6 for a memory write that an ask rule names', async () =>
   });
 });
 
-test('it asks at stage 9 for a re-file that no rule decides, and never reads consent', async () => {
+test('it asks at stage 9 for a re-file that no rule decides', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
-    messages: [buildTypedMessage(7, 'Move my lines topic to diary', 1_794_550_000_000)],
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'memory.retopic',
-      toolList: ['memory.retopic'],
-      turnMessageSequence: 7,
-    }),
+    buildPolicyCall({ tool: 'memory.retopic', toolList: ['memory.retopic'] }),
   );
 
   expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9, cause: 'no_rule' });
   expect(decided.memoryWrite).toStrictEqual({ allowing: [], holdsAsAction: true });
-  expect(ctx.asked).toStrictEqual([]);
 });
 
 test('it lets an allow rule that names memory.edit allow a re-file, and tells the tool which rule', async () => {
@@ -1033,29 +1004,7 @@ test('it leaves a call that declares note to the rules on note when a rule asks 
   expect(decided.memoryWrite).toBeUndefined();
 });
 
-test('it allows a task.define at stage 8 when the owner asked for the schedule in typed words', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['schedule'], destinations: [] }),
-    messages: [
-      buildTypedMessage(7, 'Remind me to water the tomatoes every Friday', 1_794_550_000_000),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'task.define', toolList: ['task.define'], turnMessageSequence: 7 }),
-  );
-
-  expect(decided.decision).toStrictEqual({
-    outcome: 'allow',
-    stage: 8,
-    rule: null,
-    destinations: [],
-    consent: { messageSequences: [7], codeCheck: 'pass', checker: 'yes' },
-    snapshot: 'snapshot-1',
-  });
-});
-
-test('it asks for a task.define at stage 9 when the owner did not ask for it', async () => {
+test('it asks for a task.define at stage 9 when no rule allows it', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['schedule'], destinations: [] }),
   });
@@ -1761,16 +1710,15 @@ test('it does not let an allow rule cover a call that requires a destination and
   expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9 });
 });
 
-test('it asks at stage 9 for a call that requires a destination and has none, even when the owner asked for it in typed words', async () => {
+test('it asks at stage 9 for a call that requires a destination and has none', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: {
       ...buildTestDeclaration({ effects: ['send'], destinations: [], content: [] }),
       requiresDestination: true,
     },
-    messages: [buildTypedMessage(7, 'Click the middle of the screen', 1_794_550_000_000)],
   });
 
-  const decided = await ctx.decide(buildPolicyCall({ destinations: [], turnMessageSequence: 7 }));
+  const decided = await ctx.decide(buildPolicyCall({ destinations: [] }));
 
   expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9 });
 });
@@ -1864,4 +1812,53 @@ test('it lets a vault group rule allow a sign-in on an entry of one of its group
     elsewhere.decision.outcome,
     noEntry.decision.outcome,
   ]).toStrictEqual(['allow', 'ask', 'ask']);
+});
+
+test.each([
+  ['a bare wildcard', '*'],
+  ['a whole mail domain', '*@example.org'],
+])(
+  'it allows at stage 7 a send to an address that a rule with %s as its destination covers',
+  async (_title, pattern) => {
+    const ctx = buildTestDecisionPoint({
+      rules: [
+        buildRuleEntry('allow-sends', {
+          outcome: 'allow',
+          effects: ['send'],
+          destinations: [pattern],
+        }),
+      ],
+    });
+
+    const decided = await ctx.decide(
+      buildPolicyCall({ destinations: [{ value: 'sam@example.org', replyTarget: false }] }),
+    );
+
+    expect(decided.decision).toMatchObject({
+      outcome: 'allow',
+      stage: 7,
+      rule: { id: 'allow-sends' },
+      destinations: [
+        { value: 'sam@example.org', permission: { by: 'rule', ruleID: 'allow-sends' } },
+      ],
+    });
+  },
+);
+
+test('it asks at stage 5 for an address in another domain than the one a rule covers', async () => {
+  const ctx = buildTestDecisionPoint({
+    rules: [
+      buildRuleEntry('allow-sends', {
+        outcome: 'allow',
+        effects: ['send'],
+        destinations: ['*@example.org'],
+      }),
+    ],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({ destinations: [{ value: 'sam@example.net', replyTarget: false }] }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 5, cause: 'outside_steering' });
 });
