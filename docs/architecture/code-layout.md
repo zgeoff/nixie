@@ -93,6 +93,7 @@ assistant stays on the sandbox side.
 | ONNX Runtime and its tokenizer | `adapters/encoder-onnx` |
 | CEL                            | `modules/policy`        |
 | `web-push`                     | `adapters/push-webpush` |
+| `@earendil-works/pi-ai`        | `guests/loop`           |
 
 In tests alongside database migrations, Oxlint blocks imports of the migration runner or its entry
 file. Use the migrated test database helper so the test starts from a copy of a template. Read
