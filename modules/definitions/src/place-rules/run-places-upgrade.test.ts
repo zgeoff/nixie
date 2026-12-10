@@ -57,9 +57,15 @@ async function setupTest() {
       log,
       source: createPathSource({ directory: root }),
       buildPolicy: () => ({ rules: [], tools: [] }),
-      onPlaceRuleKept: (ruleID) => warnings.kept.push(ruleID),
-      onPlaceTrust: (warning) => warnings.trusts.push(`${warning.place} ${warning.trust}`),
-      onLegacyRules: (ruleIDs) => warnings.legacy.push(ruleIDs),
+      onPlaceRuleKept: (ruleID) => {
+        warnings.kept.push(ruleID);
+      },
+      onPlaceTrust: (warning) => {
+        warnings.trusts.push(`${warning.place} ${warning.trust}`);
+      },
+      onLegacyRules: (ruleIDs) => {
+        warnings.legacy.push(ruleIDs);
+      },
     });
 
   return {
