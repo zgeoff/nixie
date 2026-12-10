@@ -7,7 +7,8 @@ export type ErasureFaultPoint =
   | 'erasure.revoked'
   | 'erasure.keys_removed'
   | 'erasure.cleaned'
-  | 'erasure.turn_inputs_removed';
+  | 'erasure.turn_inputs_removed'
+  | 'erasure.transcripts_invalidated';
 
 export type ErasureSessionCause = ErasureCapture['sessionCause'];
 
@@ -46,6 +47,11 @@ export interface ErasureEffects {
   readonly finishPurges: (recordSequence: number) => Promise<void>;
 
   readonly removeTurnInputs: (scope: ErasureTurnInputScope) => Promise<void>;
+
+  // runs in the transaction that writes erasure.finished, before the record, for every erasure but
+  // an expiry: removes the key of every transcript record on every thread and invalidates each
+  // thread it took a key from. A second call finds no key and writes nothing.
+  readonly invalidateTranscripts: (tx: WriteTransaction) => Promise<void>;
 
   // runs in the transaction that writes erasure.finished, after the record: no backup set that
   // started before it may publish from then on

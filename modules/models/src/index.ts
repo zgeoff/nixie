@@ -53,6 +53,8 @@ export {
 export { probeTranscriptKeys } from './transcript/probe-transcript-keys';
 export { removeTranscriptKeys } from './transcript/remove-transcript-keys';
 export { serializeInput } from './transcript/serialize-input';
+export type { TranscriptInvalidationContext } from './transcript/write-transcript-invalidations';
+export { writeTranscriptInvalidations } from './transcript/write-transcript-invalidations';
 
 export {
   collectGatewayPriceIssues,

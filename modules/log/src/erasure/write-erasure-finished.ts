@@ -12,7 +12,12 @@ import type { ErasureEntry, ErasureLogContext } from './types';
 // it writes, it removes the keys of any record that the target gained since the last scan, in the
 // same transaction, so no write can land between that scan and the finish.
 export function writeErasureFinished(
-  context: ErasureLogContext & { readonly effects: Pick<ErasureEffects, 'writeBackupFloor'> },
+  context: ErasureLogContext & {
+    readonly effects: Pick<
+      ErasureEffects,
+      'writeBackupFloor' | 'invalidateTranscripts' | 'reachFaultPoint'
+    >;
+  },
   erasure: OpenErasure,
   entry: Pick<ErasureEntry, 'writeFinished' | 'readLateKeyIDs'>,
 ): Promise<void> {
@@ -39,6 +44,15 @@ export function writeErasureFinished(
 
     if (late.length > 0) {
       await removeKeyIDs(context.log, late);
+    }
+
+    // a tool can copy the target's text into a transcript on any thread
+    if (started.kind !== 'expiry') {
+      await context.effects.invalidateTranscripts(tx);
+    }
+
+    if (NIXIE_TEST_BUILD) {
+      await context.effects.reachFaultPoint('erasure.transcripts_invalidated', started.erasureID);
     }
 
     await writeRecordsInTransaction(tx, context.log, [

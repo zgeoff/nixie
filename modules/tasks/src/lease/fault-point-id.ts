@@ -45,6 +45,7 @@ export type FaultPointID =
   | 'erasure.keys_removed'
   | 'erasure.cleaned'
   | 'erasure.turn_inputs_removed'
+  | 'erasure.transcripts_invalidated'
   | 'backup.set.copied'
   | 'session.checked'
   | 'rule_change.started'
