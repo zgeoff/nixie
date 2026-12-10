@@ -50,12 +50,13 @@ test('it holds the conversation for you on a refused input, keeps the reason out
   await second.kill();
 
   const allRecords = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
   const tasks = await ctx.nixie.readTasks();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
 
   expect({
-    facts: collectLoopFacts(records),
+    facts: collectLoopFacts(records, actions),
     errors: records
       .filter((record) => record.kind === 'task.step_errored')
       .map((record) => record.payload['reason']),
@@ -69,6 +70,7 @@ test('it holds the conversation for you on a refused input, keeps the reason out
       calls: [],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 1,
       repeatedRequests: 0,
       messages: 0,
@@ -138,11 +140,12 @@ test.each(['refusal', 'output_cap'] as const)(
     await second.kill();
 
     const allRecords = await ctx.nixie.readRecords();
+    const actions = await ctx.nixie.readActions();
 
     const records = allRecords.filter((record) => record.thread === 'conversation');
 
     expect({
-      facts: collectLoopFacts(records),
+      facts: collectLoopFacts(records, actions),
       stopReason: records.find((record) => record.kind === 'model.turn_ended')?.payload[
         'stopReason'
       ],
@@ -151,6 +154,7 @@ test.each(['refusal', 'output_cap'] as const)(
         calls: [],
         strayResults: 0,
         strayInputs: 0,
+        missingActions: 0,
         requests: 1,
         repeatedRequests: 0,
         messages: 1,

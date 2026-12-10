@@ -79,6 +79,7 @@ test('it stores nothing after a stop mid-request, stops the guest, and ends the 
   await nixie.kill();
 
   const allRecords = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
   const threadAtStop = recordsAtStop.filter((record) => record.thread === 'conversation');
@@ -88,9 +89,9 @@ test('it stores nothing after a stop mid-request, stops the guest, and ends the 
     afterStop: threadAtStop
       .filter((record) => record.sequence > Number(stopped))
       .map((record) => record.kind),
-    factsAtStop: collectLoopFacts(threadAtStop).requests,
-    endsAtStop: collectLoopFacts(threadAtStop).requestEnds,
-    facts: collectLoopFacts(records),
+    factsAtStop: collectLoopFacts(threadAtStop, actions).requests,
+    endsAtStop: collectLoopFacts(threadAtStop, actions).requestEnds,
+    facts: collectLoopFacts(records, actions),
   }).toStrictEqual({
     liveGuests: 0,
     afterStop: [],
@@ -100,6 +101,7 @@ test('it stores nothing after a stop mid-request, stops the guest, and ends the 
       calls: [],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 2,
       repeatedRequests: 1,
       messages: 1,
@@ -165,12 +167,12 @@ test('it stores nothing after a stop while a tool runs, stops the guest, and set
 
   const running = await nixie.waitForArrival('time.now.running');
   const stopped = await nixie.request('controlTask', { taskID: 'conversation', control: 'stop' });
+  const liveGuests = await nixie.request('killLoopGuests', null);
 
   nixie.release(running);
 
   await ctx.nixie.harness.advance(10_000, { settle: true, settleTimeoutMs: 10_000 });
 
-  const liveGuests = await nixie.request('killLoopGuests', null);
   const recordsAtStop = await ctx.nixie.readRecords();
 
   await nixie.request('controlTask', { taskID: 'conversation', control: 'restart' });
@@ -186,6 +188,7 @@ test('it stores nothing after a stop while a tool runs, stops the guest, and set
   await nixie.kill();
 
   const allRecords = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
   const threadAtStop = recordsAtStop.filter((record) => record.thread === 'conversation');
@@ -198,7 +201,7 @@ test('it stores nothing after a stop while a tool runs, stops the guest, and set
     afterStop: threadAtStop
       .filter((record) => record.sequence > Number(stopped))
       .map((record) => record.kind),
-    facts: collectLoopFacts(records),
+    facts: collectLoopFacts(records, actions),
     unknown: lastInput.split('nixie does not know whether it ran').length - 1,
   }).toStrictEqual({
     liveGuests: 0,
@@ -209,6 +212,7 @@ test('it stores nothing after a stop while a tool runs, stops the guest, and set
       ],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 2,
       repeatedRequests: 0,
       messages: 2,

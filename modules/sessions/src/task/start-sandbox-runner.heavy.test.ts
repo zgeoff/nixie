@@ -4479,13 +4479,24 @@ test("it fails a task on the loop harness at once on a refused input, sends that
     requests: scripted.sent.filter((frame) => frame.type === 'request').length,
     errors: errors
       .filter((record) => record.thread === taskID)
-      .map((record) => record.payload['reason']),
+      .map((record) => [record.payload['reason'], record.erasable]),
     endErasable: end?.erasable,
     isDetailInAPayload: payloads.includes('names a block type'),
   }).toStrictEqual({
     state: 'failed',
     requests: 1,
-    errors: ['invalid_request'],
+    errors: [
+      [
+        'invalid_request',
+        {
+          status: 'readable',
+          fields: {
+            message:
+              'the loop step failed: invalid_request: messages.0.content names a block type the model cannot read',
+          },
+        },
+      ],
+    ],
     endErasable: {
       status: 'readable',
       fields: { detail: 'messages.0.content names a block type the model cannot read' },

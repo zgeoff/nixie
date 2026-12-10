@@ -96,7 +96,7 @@ test('it queues one action for an equal queued call 2 steps after a host kill be
   const records = allRecords.filter((record) => record.thread === 'conversation');
 
   expect({
-    facts: collectLoopFacts(records),
+    facts: collectLoopFacts(records, actions),
     actions: actions
       .filter((action) => action.taskID === 'conversation')
       .map((action) => action.tool),
@@ -109,6 +109,7 @@ test('it queues one action for an equal queued call 2 steps after a host kill be
       ],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 3,
       repeatedRequests: 0,
       messages: 3,

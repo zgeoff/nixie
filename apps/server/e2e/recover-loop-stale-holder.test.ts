@@ -26,6 +26,7 @@ test('it drops the answer of a step that lost its lease mid-request, and the ste
   const nixie = ctx.nixie.harness.start([
     { point: 'renew.after', kind: 'task', workID: 'conversation' },
     { point: 'loop.request.sent', times: 1 },
+    { point: 'loop.step.threw', times: 1 },
   ]);
 
   await nixie.ready;
@@ -81,6 +82,10 @@ test('it drops the answer of a step that lost its lease mid-request, and the ste
   nixie.release(staleRequest);
   nixie.release(renewal);
 
+  const refused = await nixie.waitForArrival('loop.step.threw');
+
+  nixie.release(refused);
+
   await ctx.nixie.waitForRecord(
     (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
   );
@@ -92,11 +97,12 @@ test('it drops the answer of a step that lost its lease mid-request, and the ste
   await nixie.kill();
 
   const allRecords = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
 
   expect({
-    facts: collectLoopFacts(records),
+    facts: collectLoopFacts(records, actions),
     generations: records
       .filter((record) => record.kind === 'task.step_started')
       .map((record) => record.payload['generation']),
@@ -106,6 +112,7 @@ test('it drops the answer of a step that lost its lease mid-request, and the ste
       calls: [],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 2,
       repeatedRequests: 1,
       messages: 1,
@@ -135,6 +142,7 @@ test('it stores no result of a direct tool that a step was running when it lost 
   const nixie = ctx.nixie.harness.start([
     { point: 'renew.after', kind: 'task', workID: 'conversation' },
     { point: 'time.now.running', times: 1 },
+    { point: 'loop.step.threw', times: 1 },
   ]);
 
   await nixie.ready;
@@ -193,6 +201,10 @@ test('it stores no result of a direct tool that a step was running when it lost 
   nixie.release(staleTool);
   nixie.release(renewal);
 
+  const refused = await nixie.waitForArrival('loop.step.threw');
+
+  nixie.release(refused);
+
   await ctx.nixie.waitForRecord(
     (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
   );
@@ -204,12 +216,13 @@ test('it stores no result of a direct tool that a step was running when it lost 
   await nixie.kill();
 
   const allRecords = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
   const lastInput = JSON.stringify(inputs.at(-1)?.messages ?? []);
 
   expect({
-    facts: collectLoopFacts(records),
+    facts: collectLoopFacts(records, actions),
     generations: records
       .filter((record) => record.kind === 'task.step_started')
       .map((record) => record.payload['generation']),
@@ -221,6 +234,7 @@ test('it stores no result of a direct tool that a step was running when it lost 
       ],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 2,
       repeatedRequests: 0,
       messages: 2,

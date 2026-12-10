@@ -16,16 +16,19 @@ async function setupTest() {
   return { nixie, inputsSchema: z.array(inputSchema) };
 }
 
-// The scenario of the host-kill rows, with the guest killed in place of the host, which stays up.
-// The host starts a guest for each request and stops it when the request ends, so only a kill at
-// K1 or K2 finds a guest to kill: there the script's own close kills it, and elsewhere none lives.
+// The host-kill scenario with the guest killed instead. The host stops each guest when its request
+// ends, so only K2 finds one alive; at K1 the script closes the guest as it starts, and from K4 on
+// the rows show that the host finishes the round alone with no guest.
 test.each([
   {
     row: 'K1',
     point: 'loop.request.stored',
     arrival: 2,
-    dying: [{ kind: 'close' as const, at: 'start' as const }],
+    cut: 'close_at_start' as const,
+    liveGuests: 0,
     requests: 4,
+    frames: 4,
+    isResent: false,
     ends: ['failed:guest estimated'],
     repeated: 1,
     unknown: 0,
@@ -34,8 +37,11 @@ test.each([
     row: 'K2',
     point: 'loop.request.sent',
     arrival: 2,
-    dying: [{ kind: 'close' as const }],
+    cut: 'held' as const,
+    liveGuests: 1,
     requests: 4,
+    frames: 5,
+    isResent: true,
     ends: ['failed:guest estimated'],
     repeated: 1,
     unknown: 0,
@@ -44,8 +50,11 @@ test.each([
     row: 'K4',
     point: 'loop.answer.arrived',
     arrival: 2,
-    dying: [],
+    cut: 'none' as const,
+    liveGuests: 0,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -54,8 +63,11 @@ test.each([
     row: 'K5',
     point: 'loop.message.stored',
     arrival: 1,
-    dying: [],
+    cut: 'none' as const,
+    liveGuests: 0,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -64,8 +76,11 @@ test.each([
     row: 'K6',
     point: 'time.now.running',
     arrival: 1,
-    dying: [],
+    cut: 'none' as const,
+    liveGuests: 0,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -74,18 +89,24 @@ test.each([
     row: 'K7',
     point: 'loop.result.before',
     arrival: 1,
-    dying: [],
+    cut: 'none' as const,
+    liveGuests: 0,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
   },
   {
     row: 'K8',
-    point: 'loop.result.stored',
-    arrival: 1,
-    dying: [],
+    point: 'time.now.running',
+    arrival: 2,
+    cut: 'none' as const,
+    liveGuests: 0,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -94,8 +115,11 @@ test.each([
     row: 'K9',
     point: 'loop.round.settled',
     arrival: 1,
-    dying: [],
+    cut: 'none' as const,
+    liveGuests: 0,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -105,8 +129,11 @@ test.each([
     point: 'step.commit.after',
     workID: 'conversation',
     arrival: 1,
-    dying: [],
+    cut: 'none' as const,
+    liveGuests: 0,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -185,6 +212,34 @@ test.each([
       },
     };
 
+    const cutAnswer = {
+      kind: 'answer' as const,
+      when: 'on_abort' as const,
+      answer: {
+        type: 'answer' as const,
+        stop: 'calls' as const,
+        message: {
+          role: 'assistant' as const,
+          content: [
+            {
+              type: 'call' as const,
+              id: 'toolu_cut',
+              name: 'test.send',
+              input: { to: 'team', body: 'The cut summary.' },
+            },
+          ],
+          source,
+        },
+        usage,
+      },
+    };
+
+    const cuts = {
+      none: [],
+      close_at_start: [{ kind: 'close' as const, at: 'start' as const }],
+      held: [cutAnswer],
+    };
+
     const laterAnswer = {
       kind: 'answer' as const,
       answer: {
@@ -218,7 +273,7 @@ test.each([
     });
 
     await nixie.request('addLoopReplies', {
-      replies: [roundAnswer, ...row.dying, sendAnswer, textAnswer, laterAnswer],
+      replies: [roundAnswer, ...cuts[row.cut], sendAnswer, textAnswer, laterAnswer],
     });
 
     void nixie.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
@@ -272,7 +327,8 @@ test.each([
 
     const readLater = await nixie.request('readLoopInputs', null);
 
-    const laterInput = JSON.stringify(ctx.inputsSchema.parse(readLater).at(-1)?.messages ?? []);
+    const laterInputs = ctx.inputsSchema.parse(readLater);
+    const laterInput = JSON.stringify(laterInputs.at(-1)?.messages ?? []);
 
     await nixie.kill();
 
@@ -284,10 +340,14 @@ test.each([
     const firstAfter = sentAfter.at(0);
     const sentPrefix = serializeInput(lastSent?.messages ?? []).slice(0, -1);
     const lastInput = JSON.stringify(ctx.inputsSchema.parse(readAfter).at(-1)?.messages ?? []);
+    const firstAfterBytes = serializeInput(firstAfter?.messages ?? []);
 
     expect({
       liveGuests,
-      facts: collectLoopFacts(records),
+      facts: collectLoopFacts(records, actions),
+      frames: laterInputs.length,
+      isResent: firstAfterBytes === serializeInput(lastSent?.messages ?? []),
+      cutInInput: JSON.stringify(laterInputs).includes('toolu_cut'),
       sends: ctx.nixie.provider.calls.map((call) => call.body),
       actions: actions
         .filter((action) => action.taskID === 'conversation')
@@ -307,7 +367,7 @@ test.each([
         laterInput.includes('Both are queued.'),
       ],
     }).toStrictEqual({
-      liveGuests: 0,
+      liveGuests: row.liveGuests,
       facts: {
         calls: [
           {
@@ -341,6 +401,7 @@ test.each([
         ],
         strayResults: 0,
         strayInputs: 0,
+        missingActions: 0,
         requests: row.requests + 1,
         repeatedRequests: row.repeated,
         messages: 4,
@@ -349,6 +410,9 @@ test.each([
         keptReplies: 3,
         voidedKeptReplies: 0,
       },
+      frames: row.frames,
+      isResent: row.isResent,
+      cutInInput: false,
       sends: [
         { to: 'team', body: 'The bed notes.' },
         { to: 'team', body: 'The harvest summary.' },

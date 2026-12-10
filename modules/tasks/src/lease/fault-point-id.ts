@@ -55,4 +55,5 @@ export type FaultPointID =
   | 'loop.result.before'
   | 'loop.result.stored'
   | 'loop.round.settled'
-  | 'loop.request.failed';
+  | 'loop.request.failed'
+  | 'loop.step.threw';

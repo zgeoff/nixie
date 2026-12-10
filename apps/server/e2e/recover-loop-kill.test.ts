@@ -98,15 +98,18 @@ test('it sends the same input again after a host kill between the first request 
   });
 });
 
-// 2 clock reads, safe to repeat, beside a queued send that is not, then a send alone, then text.
-// The step runs a round's calls one at a time, so a call after the kill has no intent and runs new.
-// `arrival` counts arrivals at the point; a second request arrival cuts the send alone's request.
+// 2 clock reads beside a queued send, then a send alone, then text. The step runs calls one at a
+// time, so K8 kills the second clock read once the first one's result is stored. `isResent` marks
+// a row whose first frame after the kill holds the exact input of the cut request's frame.
 test.each([
   {
     row: 'K1',
     point: 'loop.request.stored',
     arrival: 2,
+    cutWhen: 'at_once' as const,
     requests: 4,
+    frames: 4,
+    isResent: false,
     ends: ['interrupted estimated'],
     repeated: 1,
     unknown: 0,
@@ -115,7 +118,10 @@ test.each([
     row: 'K2',
     point: 'loop.request.sent',
     arrival: 2,
+    cutWhen: 'on_abort' as const,
     requests: 4,
+    frames: 5,
+    isResent: true,
     ends: ['interrupted estimated'],
     repeated: 1,
     unknown: 0,
@@ -124,7 +130,10 @@ test.each([
     row: 'K4',
     point: 'loop.answer.arrived',
     arrival: 2,
+    cutWhen: 'at_once' as const,
     requests: 4,
+    frames: 5,
+    isResent: true,
     ends: ['interrupted estimated'],
     repeated: 1,
     unknown: 0,
@@ -133,7 +142,10 @@ test.each([
     row: 'K5',
     point: 'loop.message.stored',
     arrival: 1,
+    cutWhen: 'at_once' as const,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -142,7 +154,10 @@ test.each([
     row: 'K6 at a direct call',
     point: 'time.now.running',
     arrival: 1,
+    cutWhen: 'at_once' as const,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 1,
@@ -151,7 +166,10 @@ test.each([
     row: 'K6 at a queued call',
     point: 'queue.commit.after',
     arrival: 1,
+    cutWhen: 'at_once' as const,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -160,7 +178,10 @@ test.each([
     row: 'K7 at a direct call',
     point: 'loop.result.before',
     arrival: 1,
+    cutWhen: 'at_once' as const,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 1,
@@ -169,25 +190,34 @@ test.each([
     row: 'K7 at a queued call',
     point: 'loop.result.before',
     arrival: 3,
+    cutWhen: 'at_once' as const,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
   },
   {
     row: 'K8',
-    point: 'loop.result.stored',
-    arrival: 1,
+    point: 'time.now.running',
+    arrival: 2,
+    cutWhen: 'at_once' as const,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
-    unknown: 0,
+    unknown: 1,
   },
   {
     row: 'K9',
     point: 'loop.round.settled',
     arrival: 1,
+    cutWhen: 'at_once' as const,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -197,7 +227,10 @@ test.each([
     point: 'step.commit.after',
     workID: 'conversation',
     arrival: 1,
+    cutWhen: 'at_once' as const,
     requests: 3,
+    frames: 4,
+    isResent: false,
     ends: [],
     repeated: 0,
     unknown: 0,
@@ -262,6 +295,28 @@ test.each([
       },
     };
 
+    const cutAnswer = {
+      kind: 'answer' as const,
+      when: row.cutWhen,
+      answer: {
+        type: 'answer' as const,
+        stop: 'calls' as const,
+        message: {
+          role: 'assistant' as const,
+          content: [
+            {
+              type: 'call' as const,
+              id: 'toolu_cut',
+              name: 'test.send',
+              input: { to: 'team', body: 'The cut summary.' },
+            },
+          ],
+          source,
+        },
+        usage,
+      },
+    };
+
     const textAnswer = {
       kind: 'answer' as const,
       answer: {
@@ -308,7 +363,7 @@ test.each([
       ...('workID' in row ? { workID: row.workID } : {}),
     });
 
-    await first.request('addLoopReplies', { replies: [roundAnswer, sendAnswer, textAnswer] });
+    await first.request('addLoopReplies', { replies: [roundAnswer, cutAnswer] });
 
     void first.request('sendMessage', { thread: 'conversation', text: 'Send the bed notes.' });
     const released = { count: 0 };
@@ -366,7 +421,8 @@ test.each([
 
     const readLater = await second.request('readLoopInputs', null);
 
-    const laterInput = JSON.stringify(ctx.inputsSchema.parse(readLater).at(-1)?.messages ?? []);
+    const laterInputs = ctx.inputsSchema.parse(readLater);
+    const laterInput = JSON.stringify(laterInputs.at(-1)?.messages ?? []);
 
     await second.kill();
 
@@ -378,9 +434,13 @@ test.each([
     const firstAfter = sentAfter.at(0);
     const sentPrefix = serializeInput(lastSent?.messages ?? []).slice(0, -1);
     const lastInput = JSON.stringify(sentAfter.at(-1)?.messages ?? []);
+    const firstAfterBytes = serializeInput(firstAfter?.messages ?? []);
 
     expect({
-      facts: collectLoopFacts(records),
+      facts: collectLoopFacts(records, actions),
+      frames: sentBefore.length + laterInputs.length,
+      isResent: firstAfterBytes === serializeInput(lastSent?.messages ?? []),
+      cutInInput: JSON.stringify(laterInputs).includes('toolu_cut'),
       sends: ctx.nixie.provider.calls.map((call) => call.body),
       actions: actions
         .filter((action) => action.taskID === 'conversation')
@@ -433,6 +493,7 @@ test.each([
         ],
         strayResults: 0,
         strayInputs: 0,
+        missingActions: 0,
         requests: row.requests + 1,
         repeatedRequests: row.repeated,
         messages: 4,
@@ -441,6 +502,9 @@ test.each([
         keptReplies: 3,
         voidedKeptReplies: 0,
       },
+      frames: row.frames,
+      isResent: row.isResent,
+      cutInInput: false,
       sends: [
         { to: 'team', body: 'The bed notes.' },
         { to: 'team', body: 'The harvest summary.' },

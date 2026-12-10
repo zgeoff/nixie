@@ -93,6 +93,7 @@ test("it ends an interrupted request as aborted and the turn as interrupted unde
   const inputs = ctx.inputsSchema.parse(readInputs);
 
   const allRecords = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
   const cutPrefix = serializeInput(inputs.at(0)?.messages ?? []).slice(0, -1);
@@ -100,7 +101,7 @@ test("it ends an interrupted request as aborted and the turn as interrupted unde
   const firstCommit = records.find((record) => record.kind === 'task.step_committed');
 
   expect({
-    facts: collectLoopFacts(records),
+    facts: collectLoopFacts(records, actions),
     afterCut: records
       .filter(
         (record) =>
@@ -119,6 +120,7 @@ test("it ends an interrupted request as aborted and the turn as interrupted unde
       calls: [],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 2,
       repeatedRequests: 0,
       messages: 1,
@@ -174,7 +176,10 @@ test("it ends the turn as finished when an interrupt lands after the model's las
 
   const stored = await nixie.waitForArrival('loop.message.stored');
 
-  await nixie.request('controlTask', { taskID: 'conversation', control: 'interrupt' });
+  const interrupted = await nixie.request('controlTask', {
+    taskID: 'conversation',
+    control: 'interrupt',
+  });
 
   nixie.release(stored);
 
@@ -187,19 +192,30 @@ test("it ends the turn as finished when an interrupt lands after the model's las
   await nixie.kill();
 
   const allRecords = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
+  const turnEnd = records.find((record) => record.kind === 'model.turn_ended');
 
-  expect(collectLoopFacts(records)).toStrictEqual({
-    calls: [],
-    strayResults: 0,
-    strayInputs: 0,
-    requests: 1,
-    repeatedRequests: 0,
-    messages: 1,
-    requestEnds: [],
-    turnEnds: ['finished'],
-    keptReplies: 1,
-    voidedKeptReplies: 0,
+  expect({
+    control: allRecords
+      .filter((record) => record.sequence === interrupted)
+      .map((record) => [record.kind, record.sequence < Number(turnEnd?.sequence)]),
+    facts: collectLoopFacts(records, actions),
+  }).toStrictEqual({
+    control: [['task.interrupted', true]],
+    facts: {
+      calls: [],
+      strayResults: 0,
+      strayInputs: 0,
+      missingActions: 0,
+      requests: 1,
+      repeatedRequests: 0,
+      messages: 1,
+      requestEnds: [],
+      turnEnds: ['finished'],
+      keptReplies: 1,
+      voidedKeptReplies: 0,
+    },
   });
 });

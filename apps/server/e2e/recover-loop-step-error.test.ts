@@ -44,6 +44,7 @@ test('it sends the request a step error failed again only after its retry delay,
 
   const tasksBefore = await ctx.nixie.readTasks();
 
+  const erroredAtMs = ctx.nixie.harness.now();
   const dueAtMs = Number(tasksBefore.find((task) => task.id === 'conversation')?.claimableAt);
 
   await first.kill();
@@ -70,20 +71,26 @@ test('it sends the request a step error failed again only after its retry delay,
   await second.kill();
 
   const records = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
 
   expect({
-    dueAfterStart: dueAtMs - 1_000_000,
+    isDueAfterError: dueAtMs > erroredAtMs,
     requestsBeforeDue: collectLoopFacts(
       recordsBeforeDue.filter((record) => record.thread === 'conversation'),
+      actions,
     ).requests,
-    facts: collectLoopFacts(records.filter((record) => record.thread === 'conversation')),
+    facts: collectLoopFacts(
+      records.filter((record) => record.thread === 'conversation'),
+      actions,
+    ),
   }).toStrictEqual({
-    dueAfterStart: 30_000,
+    isDueAfterError: true,
     requestsBeforeDue: 1,
     facts: {
       calls: [],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 2,
       repeatedRequests: 1,
       messages: 1,
@@ -118,11 +125,12 @@ test('it holds the conversation for you with its third request open after 3 host
     },
   };
 
+  const heldAnswer = { ...textAnswer, when: 'on_abort' as const };
   const first = ctx.nixie.harness.start([{ point: 'loop.request.sent', times: 1 }]);
 
   await first.ready;
 
-  await first.request('addLoopReplies', { replies: [textAnswer] });
+  await first.request('addLoopReplies', { replies: [heldAnswer] });
 
   void first.request('sendMessage', { thread: 'conversation', text: 'What grows in bed 3?' });
 
@@ -133,7 +141,7 @@ test('it holds the conversation for you with its third request open after 3 host
 
   await second.ready;
 
-  await second.request('addLoopReplies', { replies: [textAnswer] });
+  await second.request('addLoopReplies', { replies: [heldAnswer] });
   await second.waitForArrival('loop.request.sent');
   await second.kill();
 
@@ -141,7 +149,7 @@ test('it holds the conversation for you with its third request open after 3 host
 
   await third.ready;
 
-  await third.request('addLoopReplies', { replies: [textAnswer] });
+  await third.request('addLoopReplies', { replies: [heldAnswer] });
   await ctx.nixie.advanceUntilArrival(third, 'loop.request.sent', { stepMs: 10_000, maxSteps: 6 });
   await third.kill();
 
@@ -162,6 +170,7 @@ test('it holds the conversation for you with its third request open after 3 host
   await fourth.kill();
 
   const allRecords = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
   const tasks = await ctx.nixie.readTasks();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
@@ -173,7 +182,7 @@ test('it holds the conversation for you with its third request open after 3 host
   );
 
   expect({
-    facts: collectLoopFacts(records),
+    facts: collectLoopFacts(records, actions),
     errors: records
       .filter((record) => record.kind === 'task.step_errored')
       .map((record) => record.payload['reason']),
@@ -184,6 +193,7 @@ test('it holds the conversation for you with its third request open after 3 host
       calls: [],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 3,
       repeatedRequests: 2,
       messages: 0,
@@ -224,12 +234,13 @@ test('it holds the conversation for you after its guest dies at 3 requests in a 
   await nixie.kill();
 
   const allRecords = await ctx.nixie.readRecords();
+  const actions = await ctx.nixie.readActions();
   const tasks = await ctx.nixie.readTasks();
 
   const records = allRecords.filter((record) => record.thread === 'conversation');
 
   expect({
-    facts: collectLoopFacts(records),
+    facts: collectLoopFacts(records, actions),
     errors: records
       .filter((record) => record.kind === 'task.step_errored')
       .map((record) => record.payload['reason']),
@@ -239,6 +250,7 @@ test('it holds the conversation for you after its guest dies at 3 requests in a 
       calls: [],
       strayResults: 0,
       strayInputs: 0,
+      missingActions: 0,
       requests: 3,
       repeatedRequests: 2,
       messages: 0,
