@@ -342,9 +342,10 @@ A forget during a step:
   forget had shredded before the step read it passes, because the step opens a new transcript in its
   place.
 - Once the gate trips, the step stores nothing more and ends held: one `task.step_interrupted` with
-  `isHeld`, the task ready and the lease free, with no commit, no step error and no run end. The
-  task runner and the conversation's runner check the gate again before each ending they write, so a
-  step that fails after the gate stores no failure text, and a commit never hides an open request.
+  `isHeld`, the task ready and the lease free, with no commit, no step error and no task run ending.
+  The task runner and the conversation's runner check the gate again before each ending they write,
+  so a step that fails after the gate trips stores no failure text, and a commit never hides an open
+  request.
 - A cleanup that the session guard runs for a forget aborts the step's signal, and the step ends
   held the same way.
 - A held interruption counts nothing toward the restart rule.

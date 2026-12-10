@@ -378,10 +378,10 @@ Forgetting and expiry:
 What the client shows:
 
 - The step writes `model.session_opened`, the notice, in the transaction of an opening record only
-  when the opening's reason is `forget`, and then in 2 cases: the invalidation the opening answers
-  has a scope other than `task_end`, or a transcript record lost its key and no invalidation follows
-  the opening. The removal of an ended task's keys writes its invalidation with `scope: 'task_end'`,
-  and no forget writes that scope. A task that opens again after that removal therefore gets a new
+  when the opening's reason is `forget` and either the invalidation the opening answers has a scope
+  other than `task_end`, or a transcript record lost its key and no invalidation follows the
+  opening. The removal of an ended task's keys writes its invalidation with `scope: 'task_end'`, and
+  no forget writes that scope. A task that opens again after that removal therefore gets a new
   transcript with the reason `forget` and no notice.
 - That `model.session_opened` holds the kind `rebuild` and the reason `forget`, which the API's
   `toRebuild` turns into the client's notice. An opening for any other reason writes none.

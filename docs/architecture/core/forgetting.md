@@ -78,7 +78,7 @@ runner can resume open work or reuse a completed result.
 
 Follow the places where nixie copied the content when you change a forget's scope.
 
-The finish of every erasure except an expiry removes the key of every transcript record on every
+When any erasure but an expiry finishes, nixie removes the key of every transcript record on every
 thread, and invalidates each such thread, because a tool can copy the forgotten text into a
 transcript on any thread.
 
