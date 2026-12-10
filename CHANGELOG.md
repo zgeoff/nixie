@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.153.0](https://github.com/zgeoff/nixie/compare/v0.152.0...v0.153.0) (2026-12-10)
+
+
+### Features
+
+* **sessions:** add the loop harness's task step and its recovery ([#1923](https://github.com/zgeoff/nixie/issues/1923)) ([b617c2f](https://github.com/zgeoff/nixie/commit/b617c2f32cc1dce65232d200cbdabb046fe0fbd7))
+
 ## [0.152.0](https://github.com/zgeoff/nixie/compare/v0.151.0...v0.152.0) (2026-12-09)
 
 

@@ -15,6 +15,18 @@ older release's compatibility with the database, configuration and shared format
    `coding.start` to `coding.spawn` in the allow rule. The old allow rule lets nixie join a coding
    session without approval after the upgrade.
 
+   If you upgrade to the release in which rules can allow package installs, check each allow rule
+   whose `destinations` holds a pattern with `*`. From that release, `*` covers every email address,
+   and `*@example.org` covers each address at that domain. With `*` in a rule, nixie can write to
+   anyone, so narrow each rule that covers more addresses than you want. At each start, nixie logs
+   `policy.rules_cover_addresses` with the ID of each such rule in force, including the rules you
+   accepted through an approval.
+
+   For the same release, copy `allow-package-installs` from
+   [`starter.yaml`](../../deploy/compose/definitions/rules/starter.yaml) into your rules. Without
+   that rule, each `device.add_package` call asks for your approval, and nixie logs
+   `policy.package_installs_ask` at each start.
+
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see
    [local backup and restore](restore.md#restore-from-a-local-copy).

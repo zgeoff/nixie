@@ -22,22 +22,12 @@ export function toStoredDecision(detail: DecisionDetail, call: PolicyCall): Deci
             code: error.code,
           })),
         }),
-    ...(detail.defect === undefined ? {} : { defect: detail.defect }),
     ...(detail.destinations.length > 0
       ? { permissions: detail.destinations.map((entry) => entry.permission) }
       : {}),
     ...(detail.places === undefined
       ? {}
       : { places: detail.places.map((place) => ({ ...place })) }),
-    ...(detail.consent === undefined
-      ? {}
-      : {
-          consentCheck: {
-            messageSequences: [...detail.consent.messageSequences],
-            codeCheck: detail.consent.codeCheck,
-            checker: detail.consent.checker,
-          },
-        }),
     ...(detail.fault === undefined ? {} : { fault: detail.fault }),
     inputs: {
       toolList: [...call.toolList],

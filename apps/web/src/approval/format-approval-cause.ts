@@ -9,7 +9,7 @@ interface CauseFacts {
 const causes: Readonly<Record<string, string>> = {
   direct_request: 'you asked for it, and a rule asks first.',
   repeat: 'it repeats an action you answered before.',
-  outside_steering: 'it follows something nixie read outside your own words.',
+  outside_steering: 'no place, task or rule of yours covers where it goes.',
   always_ask: 'this kind of action always asks.',
   ask_rule: 'a rule of yours asks before it.',
   no_rule: 'no rule covers it yet.',

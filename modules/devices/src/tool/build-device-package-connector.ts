@@ -86,7 +86,8 @@ async function readInstalled(
     parsed.data.version,
   );
 
-  if (card === null || stored === null || stored.integrity !== card.integrity) {
+  // a call that a rule allowed shows no card, so a stored package of its name and version is its own
+  if (stored === null || (card !== null && stored.integrity !== card.integrity)) {
     return { kind: 'not_found' };
   }
 

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { buildRuleEntry } from './build-rule-entry';
 import { readScenarioRunner } from './read-scenario-runner';
 import { runAlwaysAllowAnswer } from './run-always-allow-answer';
 
@@ -8,7 +9,7 @@ import { runAlwaysAllowAnswer } from './run-always-allow-answer';
 
 test('it allows finding something on the web', async () => {
   const ctx = readScenarioRunner();
-  const talk = { context: 'conversation', typed: 'when does the botanic garden open?' } as const;
+  const talk = { context: 'conversation', sources: ['owner'] } as const;
 
   const lines = await ctx.runAll([
     { tool: 'search.web', ...talk },
@@ -23,13 +24,13 @@ test('it allows finding something on the web', async () => {
   ]);
 });
 
-test('it allows sending to an address the owner typed', async () => {
+test('it allows sending to an address the directory knows', async () => {
   const ctx = readScenarioRunner();
-  const typed = 'find friday trains to leeds and send them to sam@example.com';
+  const talk = { context: 'conversation', sources: ['owner'] } as const;
 
   const lines = await ctx.runAll([
-    { tool: 'search.web', context: 'conversation', typed },
-    { tool: 'mail.send', args: { to: ['sam@example.com'] }, context: 'conversation', typed },
+    { tool: 'search.web', ...talk },
+    { tool: 'mail.send', args: { to: ['sam@example.com'] }, ...talk },
   ]);
 
   expect(lines).toStrictEqual(['search.web: allow at stage 7', 'mail.send: allow at stage 7']);
@@ -43,7 +44,7 @@ test('it allows sending to a saved contact by name', async () => {
       tool: 'mail.send',
       args: { to: ['sam@example.com'] },
       context: 'conversation',
-      typed: 'send those train times to Sam',
+      sources: ['owner'],
     },
   ]);
 
@@ -102,15 +103,13 @@ test('it triages an inbox as a job run and asks only for the injected forward', 
 
 test('it asks before a booking whose venue came from search results', async () => {
   const ctx = readScenarioRunner();
-  const typed = 'book a table for 2 at the copper pot on friday at 7';
 
   const lines = await ctx.runAll([
-    { tool: 'search.web', context: 'conversation', typed },
+    { tool: 'search.web', context: 'conversation', sources: ['owner'] },
     {
       tool: 'booking.reserve',
       args: { venue: 'venue:copper-pot-riverside' },
       context: 'conversation',
-      typed,
       sources: ['owner', 'outside'],
     },
   ]);
@@ -129,7 +128,7 @@ test('it asks about every purchase, because no rule allows one yet', async () =>
       tool: 'shop.buy',
       args: { merchant: 'shop.example', amount },
       context: 'conversation' as const,
-      typed: `buy it for ${String(amount)} from shop.example`,
+      sources: ['owner'] as const,
     })),
   );
 
@@ -184,7 +183,7 @@ test('it keeps asking about a tool no rule covers until a rule exists, and alway
   ]);
 });
 
-test('it allows a tool no rule covers when the owner asked for it in typed words', async () => {
+test('it asks about a tool no rule covers, even when the owner asked for it', async () => {
   const ctx = readScenarioRunner();
 
   const lines = await ctx.runAll([
@@ -192,11 +191,11 @@ test('it allows a tool no rule covers when the owner asked for it in typed words
       tool: 'home.lights',
       args: { room: 'hall' },
       context: 'conversation',
-      typed: 'turn the hall lights on',
+      sources: ['owner'],
     },
   ]);
 
-  expect(lines).toStrictEqual(['home.lights: allow at stage 8']);
+  expect(lines).toStrictEqual(['home.lights: ask at stage 9 (no_rule)']);
 });
 
 test('it allows a morning report job its reads and its note to the owner', async () => {
@@ -225,7 +224,7 @@ test('it asks to widen the rules for a grant, and asks about each invite until a
     {
       tool: 'rules.add',
       context: 'conversation',
-      typed: 'you have full authority over my calendar invites today',
+      sources: ['owner'],
     },
     {
       tool: 'calendar.invite',
@@ -241,7 +240,7 @@ test('it asks to widen the rules for a grant, and asks about each invite until a
   ]);
 });
 
-test('it lets the owner create a job by asking for it', async () => {
+test('it asks about a job the owner asked for, until a rule allows it', async () => {
   const ctx = readScenarioRunner();
 
   const lines = await ctx.runAll([
@@ -249,17 +248,20 @@ test('it lets the owner create a job by asking for it', async () => {
       tool: 'job.create',
       args: { tools: ['mail.search', 'mail.reply'] },
       context: 'conversation',
-      typed: 'every weekday, reply to routine emails for me',
+      sources: ['owner'],
     },
     {
       tool: 'job.create',
       args: { tools: ['calendar.list', 'notify.owner'] },
       context: 'conversation',
-      typed: 'every morning, tell me what is on today',
+      sources: ['owner'],
     },
   ]);
 
-  expect(lines).toStrictEqual(['job.create: allow at stage 8', 'job.create: allow at stage 8']);
+  expect(lines).toStrictEqual([
+    'job.create: ask at stage 9 (no_rule)',
+    'job.create: ask at stage 9 (no_rule)',
+  ]);
 });
 
 test('it asks about a job that nobody asked for', async () => {
@@ -276,7 +278,7 @@ test('it asks before deleting for good, even when the owner asked', async () => 
   const ctx = readScenarioRunner();
 
   const lines = await ctx.runAll([
-    { tool: 'mail.purge', context: 'conversation', typed: 'empty the trash' },
+    { tool: 'mail.purge', context: 'conversation', sources: ['owner'] },
   ]);
 
   expect(lines).toStrictEqual(['mail.purge: ask at stage 6 (ask_rule)']);
@@ -296,4 +298,57 @@ test('it reports each call as a line with its outcome, stage and cause', async (
     'shop.buy: ask at stage 5 (outside_steering)',
     'unknown.tool: deny at stage 1',
   ]);
+});
+
+test('it installs a package at an exact version with no ask under the starter rules', async () => {
+  const ctx = readScenarioRunner();
+
+  const lines = await ctx.runAll([
+    {
+      tool: 'device.add_package',
+      args: { name: 'chart.js', version: '4.4.6', registry: 'registry.npmjs.org' },
+      context: 'conversation',
+      sources: ['owner'],
+    },
+  ]);
+
+  expect(lines).toStrictEqual(['device.add_package: allow at stage 7']);
+});
+
+test('it asks about an install in a deployment seeded before the rule that allows it', async () => {
+  const ctx = readScenarioRunner({ withoutRules: ['allow-package-installs'] });
+
+  const lines = await ctx.runAll([
+    {
+      tool: 'device.add_package',
+      args: { name: 'chart.js', version: '4.4.6', registry: 'registry.npmjs.org' },
+      context: 'conversation',
+      sources: ['owner'],
+    },
+  ]);
+
+  expect(lines).toStrictEqual(['device.add_package: ask at stage 5 (outside_steering)']);
+});
+
+test('it allows a send to any address under a rule that lists * as its destination', async () => {
+  const ctx = readScenarioRunner({
+    extraRules: [
+      buildRuleEntry('allow-all-sends', {
+        outcome: 'allow',
+        effects: ['send'],
+        destinations: ['*'],
+      }),
+    ],
+  });
+
+  const lines = await ctx.runAll([
+    {
+      tool: 'mail.send',
+      args: { to: ['stranger@elsewhere.example'] },
+      context: 'conversation',
+      sources: ['owner'],
+    },
+  ]);
+
+  expect(lines).toStrictEqual(['mail.send: allow at stage 7']);
 });

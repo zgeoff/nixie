@@ -50,11 +50,7 @@ export function makeDeviceFetching(options: DeviceFetchingOptions): DeviceFetchi
         return false;
       }
 
-      const decide = makeFaultSafeDecisionPoint(
-        options.makeDecide(options.findDeclaration, {
-          readConsent: () => Promise.resolve(stored.consentCheck),
-        }),
-      );
+      const decide = makeFaultSafeDecisionPoint(options.makeDecide(options.findDeclaration));
 
       const policy = await decide({
         tool: stored.tool,

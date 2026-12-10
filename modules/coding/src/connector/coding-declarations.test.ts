@@ -16,10 +16,6 @@ function setupTest() {
 
   return {
     decide: readStarterDecisionPoint(findDeclaration),
-    decideWithConsent: readStarterDecisionPoint(findDeclaration, {
-      readConsent: () =>
-        Promise.resolve({ messageSequences: [3], codeCheck: 'pass', checker: 'yes' }),
-    }),
   };
 }
 
@@ -113,12 +109,11 @@ test.each([
 test('it asks before a coding start that the user asked for in the message that started the turn', async () => {
   const ctx = setupTest();
 
-  const decided = await ctx.decideWithConsent(
+  const decided = await ctx.decide(
     buildPolicyCall({
       tool: 'coding.start',
       toolList: ['coding.start'],
       sources: ['owner'],
-      turnMessageSequence: 3,
       args: { name: 'Login fix', brief: 'Fix it.', session: 'cs4k' },
     }),
   );

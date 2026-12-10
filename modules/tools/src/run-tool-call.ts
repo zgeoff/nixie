@@ -279,6 +279,7 @@ export async function runToolCall(
         policyTool,
         declaration: pickCallDeclaration(registered, effects),
         ...(prepared?.attachments === undefined ? {} : { attachments: prepared.attachments }),
+        ...(prepared?.isKeptWhenAllowed === true ? { isKeptWhenAllowed: true } : {}),
         ...(plan === undefined ? {} : { paid: plan }),
       },
       settle,

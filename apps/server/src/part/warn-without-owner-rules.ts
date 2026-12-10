@@ -1,7 +1,7 @@
 import { readRulesInForce } from '@heynixie/definitions';
 import type { ServerParts } from '../types';
 
-// With no rule of yours in force, every call that consent does not allow asks, so the start says so.
+// With no rule of yours in force, every call asks, so the start says so.
 export async function warnWithoutOwnerRules(
   parts: Pick<ServerParts, 'context' | 'log'>,
 ): Promise<void> {

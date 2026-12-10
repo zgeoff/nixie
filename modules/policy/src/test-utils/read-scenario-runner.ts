@@ -1,7 +1,5 @@
-import { checkConsent } from '../consent/check-consent';
 import { makeDecisionPoint } from '../rule/make-decision-point';
 import type { Effect, EffectDeclaration, RuleEntry, RuleSource } from '../types';
-import { buildTypedMessage } from './build-test-decision-point';
 import { readStarterRules } from './read-starter-rules';
 
 export interface ScenarioStep {
@@ -11,9 +9,6 @@ export interface ScenarioStep {
 
   // the definition ID of a task run
   readonly task?: string;
-
-  // the text the owner typed in the message that started the turn
-  readonly typed?: string;
 
   // the reply target of the call, which a task run's reply may use
   readonly replyTarget?: string;
@@ -28,12 +23,21 @@ export const scenarioStartMs = 1_794_550_000_000;
 
 interface ScenarioOptions {
   readonly extraRules?: readonly RuleEntry[];
+
+  // starter rules that a deployment seeded before the rule existed does not hold, by ID
+  readonly withoutRules?: readonly string[];
 }
 
-// Runs scripted calls through the real decision point, and reports each as one line, with the starter rules in force, the owner
-// known by the destination `owner`, a partner as a known contact and a checker that agrees.
+// Runs scripted calls through the real decision point, and reports each as one line, with the
+// starter rules in force, the owner known by the destination `owner` and a partner as a known
+// contact.
 export function readScenarioRunner(options: ScenarioOptions = {}) {
-  const rules = [...readStarterRules(), ...(options.extraRules ?? [])];
+  const withoutRules = options.withoutRules ?? [];
+
+  const rules = [
+    ...readStarterRules().filter((entry) => !withoutRules.includes(entry.id)),
+    ...(options.extraRules ?? []),
+  ];
 
   const decide = makeDecisionPoint({
     findDeclaration: (tool) => findScenarioDeclaration(tool),
@@ -66,23 +70,6 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
         tools: new Map(),
       }),
     readTaskDestinations: () => Promise.resolve([]),
-    readConsent: (call, facts) =>
-      checkConsent(
-        {
-          readOwnerMessages: (sequences) =>
-            Promise.resolve(
-              sequences.map((sequence) =>
-                buildTypedMessage(sequence, String(call.args['typed']), call.at),
-              ),
-            ),
-          isTypedText: (message, text) => message.text.includes(text),
-          collectTypedSegments: (message) => [message.text],
-          runCheck: () => Promise.resolve({ verdict: 'asserted', failure: null }),
-          getLinkMaxAgeMs: () => 24 * 3_600_000,
-        },
-        call,
-        facts,
-      ),
   });
 
   const run = async (step: ScenarioStep): Promise<string> => {
@@ -101,11 +88,11 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
       toolList: step.toolList ?? [step.tool],
       context: step.context,
       definitionID: step.task ?? null,
-      args: step.typed === undefined ? args : { ...args, typed: step.typed },
+      args,
       destinations,
-      sources: step.sources ?? (step.typed === undefined ? ['own_data'] : ['owner']),
+      sources: step.sources ?? ['own_data'],
       at: step.at ?? scenarioStartMs,
-      turnMessageSequence: step.typed === undefined ? null : 1,
+      turnMessageSequence: null,
       onBehalfOf: [],
       snapshot: 'snapshot-1',
     });
@@ -144,6 +131,7 @@ const scenarioTools: ReadonlyMap<string, readonly [readonly Effect[], readonly s
     ['job.create', [['schedule'], []]],
     ['home.lights', [['device'], []]],
     ['rules.add', [['policy_widen'], []]],
+    ['device.add_package', [['install_package'], ['registry']]],
   ],
 );
 

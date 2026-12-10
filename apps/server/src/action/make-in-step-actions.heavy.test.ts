@@ -52,12 +52,11 @@ async function setupTest() {
     definitions: api.context.definitions,
     registry: buildToolRegistry([postNote], testToolTextValues),
     findRunnerDeclaration: (tool) => codingActionDeclarations.get(tool) ?? null,
-    decisions: (findDeclaration, overrides) =>
+    decisions: (findDeclaration) =>
       makeDecisionPoint({
         findDeclaration,
         readInputs: () => Promise.resolve({ rules: [], places: [], tools: new Map() }),
         readTaskDestinations: () => Promise.resolve([]),
-        readConsent: overrides?.readConsent ?? (() => Promise.resolve(null)),
       }),
   });
 

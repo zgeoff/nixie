@@ -1,4 +1,4 @@
-import type { Decision, JSONObject } from '@heynixie/log/records';
+import type { Decision, DestinationPermission, JSONObject } from '@heynixie/log/records';
 import type { CallDestination, Effect, PolicyDecision } from '../types';
 import { effectNames } from '../utils/effect-names';
 import type { DecisionPointOptions } from './make-decision-point';
@@ -20,10 +20,10 @@ export interface ReplayRecord {
   readonly at: number;
 }
 
-// Runs every stage again from the record. The checker is a model, so the code check and the
-// checker's answer come from the record. A record from before the full decision point holds no
-// inputs, and has no replay.
-export function replayDecision(
+// Runs every stage again from the record. A record from before the consent checker went, and a
+// record whose stages now end elsewhere, such as a send that a rule covers since the upgrade,
+// replay as the decision they recorded. A record from before the full decision point has no replay.
+export async function replayDecision(
   options: ReplayOptions,
   record: ReplayRecord,
 ): Promise<PolicyDecision | null> {
@@ -31,17 +31,16 @@ export function replayDecision(
 
   // today's rules hold no lift, so a decision that one allowed has no replay
   if (inputs === undefined || record.decision.lift !== undefined) {
-    return Promise.resolve(null);
+    return null;
   }
 
-  const recorded = record.decision.consentCheck ?? null;
+  if (record.decision.consentCheck !== undefined) {
+    return buildRecordedDecision(record);
+  }
 
-  const decide = makeDecisionPoint({
-    ...options,
-    readConsent: () => Promise.resolve(recorded),
-  });
+  const decide = makeDecisionPoint(options);
 
-  return decide({
+  const replayed = await decide({
     tool: record.tool,
     toolList: inputs.toolList,
     context: inputs.context,
@@ -59,6 +58,60 @@ export function replayDecision(
     onBehalfOf: inputs.onBehalfOf,
     snapshot: record.snapshot,
   });
+
+  const isSame =
+    replayed.decision.outcome === record.decision.outcome &&
+    replayed.decision.stage === record.decision.stage &&
+    replayed.decision.cause === record.decision.cause;
+
+  return isSame ? replayed : buildRecordedDecision(record);
+}
+
+const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+const askCauses = [
+  'outside_steering',
+  'always_ask',
+  'ask_rule',
+  'no_rule',
+  'condition_error',
+] as const;
+
+// The decision a record stored, with the destinations the call named.
+function buildRecordedDecision(record: ReplayRecord): PolicyDecision | null {
+  const stage = stages.find((candidate) => candidate === record.decision.stage);
+  const cause = askCauses.find((candidate) => candidate === record.decision.cause);
+
+  if (stage === undefined) {
+    return null;
+  }
+
+  return {
+    decision: {
+      outcome: record.decision.outcome,
+      stage,
+      rule:
+        record.decision.rule === null
+          ? null
+          : { ...record.decision.rule, others: record.decision.ruleOthers ?? [] },
+      ...(cause === undefined ? {} : { cause }),
+      destinations: record.destinations.map((destination, index) => ({
+        value: destination.value,
+        permission: pickRecordedPermission(record.decision.permissions?.[index]),
+      })),
+      ...(record.decision.places === undefined ? {} : { places: record.decision.places }),
+      snapshot: record.snapshot,
+    },
+    sentence: null,
+  };
+}
+
+// A permission that a record holds as one of the first release's strings names no place or rule, so
+// it stays unset.
+function pickRecordedPermission(
+  stored: NonNullable<Decision['permissions']>[number] | undefined,
+): DestinationPermission | null {
+  return stored === undefined || stored === null || typeof stored === 'string' ? null : stored;
 }
 
 function isEffect(name: string): name is Effect {

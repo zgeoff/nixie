@@ -327,7 +327,7 @@ test('it gives a mandate that lets an always-ask effect through the lifting risk
 
   const proposed = await ctx.proposeMandate({
     title: 'Install freely',
-    rules: [{ outcome: 'allow', tools: ['shop.buy'], effects: ['install_package'] }],
+    rules: [{ outcome: 'allow', tools: ['shop.buy'], effects: ['account_origin'] }],
   });
 
   invariant(proposed.status === 'proposed', 'the mandate was proposed');

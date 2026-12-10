@@ -134,7 +134,6 @@ test('it leaves a queued Gmail send pending while google is off', async () => {
   const nixie = await startE2ENixie({
     googleURL: google.url,
     googleAPI: google.api,
-    isCheckerScripted: true,
   });
 
   const first = nixie.harness.start();
@@ -147,10 +146,6 @@ test('it leaves a queued Gmail send pending while google is off', async () => {
 
   await first.request('arm', { point: 'claim.before', kind: 'action', times: 1000 });
   await nixie.markKnownPlace('sam@example.org');
-
-  nixie.checkerModel.addReplies({
-    toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
-  });
 
   nixie.model.addReplies({
     when: makeHasTool('mcp__nixie__gmail_send'),
@@ -207,7 +202,12 @@ test('it holds a Gmail match that waits in its window while google is off, and w
   const nixie = await startE2ENixie({
     googleURL: google.url,
     googleAPI: google.api,
-    isCheckerScripted: true,
+    extraRulesText: [
+      'allow-gmail-wake-set:',
+      '  outcome: allow',
+      '  tools: [gmail.wake_set]',
+      '',
+    ].join('\n'),
     extraConfig: ['google:', '  gmail:', '    poll_interval: 1m'],
   });
 
@@ -230,10 +230,6 @@ test('it holds a Gmail match that waits in its window while google is off, and w
 
   // the first poll reads the account's place in its history, so the mail below is new
   await nixie.harness.advance(61_000);
-
-  nixie.checkerModel.addReplies({
-    toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
-  });
 
   nixie.model.addReplies(
     {

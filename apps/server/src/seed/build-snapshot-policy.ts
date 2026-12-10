@@ -1,5 +1,4 @@
 import type { SnapshotPolicy } from '@heynixie/definitions';
-import type { JSONObject } from '@heynixie/log/records';
 import type { RuleEntry } from '@heynixie/policy/rules';
 import { renderRule, toRuleForm } from '@heynixie/policy/rules';
 import type { ToolDefinition } from '@heynixie/tools/definition';
@@ -7,7 +6,6 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 export function buildSnapshotPolicy(
   rules: readonly RuleEntry[],
   tools: readonly ToolDefinition[],
-  consent: JSONObject,
 ): SnapshotPolicy {
   return {
     rules: rules.map((entry) => ({
@@ -26,6 +24,5 @@ export function buildSnapshotPolicy(
       ...(tool.declaration.requiresDestination === true ? { requiresDestination: true } : {}),
     })),
     places: [],
-    consent,
   };
 }

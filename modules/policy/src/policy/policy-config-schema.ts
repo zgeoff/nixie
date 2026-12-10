@@ -21,7 +21,7 @@ export const policyConfigSchema = z
           .positive()
           .default(24)
           .describe(
-            'Hours from when you typed a message. A message that a task passes on carries your consent for this long.',
+            'Hours from when you typed a message. A message that a task passes on counts as typed by you for this long, when memory checks a quote against your words.',
           ),
       })
       .default({ link_max_age: 24 }),

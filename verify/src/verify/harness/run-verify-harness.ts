@@ -20,7 +20,6 @@ import {
 } from '@heynixie/server/test-utils';
 import type { ScriptedModel } from '@heynixie/testing';
 import { createBuiltWeb, createFrontProxy, readWebBuild } from '@heynixie/web/test-utils';
-import { approveHeldInstall } from './approve-held-install';
 import { approveHeldMandate } from './approve-held-mandate';
 import { approveHeldMcp } from './approve-held-mcp';
 import { approveHeldRegion } from './approve-held-region';
@@ -356,10 +355,6 @@ export async function runVerifyHarness(): Promise<void> {
       // the owner's answers, which the browser that `bun verify` drives holds a device session too narrow to give
       if (layout.step === 'approve') {
         return approveHeldRegion(api.client);
-      }
-
-      if (layout.step === 'approve-install') {
-        return approveHeldInstall((operation, args) => server.request(operation, args));
       }
 
       return runDeviceLayout(api.client, nixie.model, { ...layout, step: layout.step });

@@ -56,7 +56,6 @@ function setupTest() {
           findDeclaration: () => forget.tool.declaration,
           readInputs: () => Promise.resolve({ rules, places: [], tools: new Map() }),
           readTaskDestinations: () => Promise.resolve([]),
-          readConsent: () => Promise.resolve(null),
         });
 
       const callTool = (record: string) =>

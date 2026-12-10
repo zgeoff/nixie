@@ -5,7 +5,12 @@ import { setupSignedInBrowser, waitForPage } from '@heynixie/web/test-utils';
 import { startWebJourney } from '../src/test-utils/start-web-journey';
 
 async function setupTest() {
-  const journey = await startWebJourney();
+  const journey = await startWebJourney({
+    extraRulesText: ['allow-task-define:', '  outcome: allow', '  tools: [task.define]', ''].join(
+      '\n',
+    ),
+  });
+
   const api = await createTestClient(journey.server);
 
   await setupSignedInBrowser(journey.view, { appURL: journey.appURL, token: api.token });
@@ -18,7 +23,6 @@ test('it lists a definition that a turn made with the record that created it, an
 
   const text = 'Remind me every Friday at 08:00 to water the tomatoes.';
 
-  // the second reply answers the consent checker, which reads the owner's typed words
   ctx.nixie.model.addReplies(
     {
       toolUse: {
@@ -36,7 +40,6 @@ test('it lists a definition that a turn made with the record that created it, an
         },
       },
     },
-    { toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } } },
     { text: 'I set that reminder for every Friday at 08:00.' },
   );
 

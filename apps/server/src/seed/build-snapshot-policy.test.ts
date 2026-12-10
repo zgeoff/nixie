@@ -29,7 +29,6 @@ test('it lists each rule and each tool declaration in plain JSON', () => {
         run: () => Promise.reject(new Error('unused')),
       }),
     ],
-    { prompt: 'sha256:aa', profile: 'checker-direct' },
   );
 
   expect(policy).toStrictEqual({
@@ -52,6 +51,5 @@ test('it lists each rule and each tool declaration in plain JSON', () => {
       },
     ],
     places: [],
-    consent: { prompt: 'sha256:aa', profile: 'checker-direct' },
   });
 });

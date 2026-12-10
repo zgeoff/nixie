@@ -49,7 +49,6 @@ export function buildDefinitionsSnapshot(input: DefinitionsSnapshotInput): Defin
       'placeID',
       (place) => place.placeID,
     ),
-    consent: input.policy.consent ?? {},
   };
 
   const skills = sortUniqueBy(input.skills.map(buildSkillForm), 'name', (skill) => skill.name);
