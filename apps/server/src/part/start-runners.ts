@@ -2,6 +2,7 @@ import { startActionRunners } from '@heynixie/actions';
 import { codingActionDeclarations } from '@heynixie/coding';
 import { toErrorFields } from '@heynixie/logger';
 import type { Mcp } from '@heynixie/mcp';
+import { probeForgetFinished } from '@heynixie/sessions/runner';
 import type { RunStep } from '@heynixie/tasks/task';
 import { startTaskClaimPools } from '@heynixie/tasks/task';
 import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
@@ -53,6 +54,9 @@ export async function startRunners(
         }
       : {}),
     unclaimedRunners: options.unclaimedRunners,
+
+    // a step whose read before its runner fails after a forget finished ends held, for a retry
+    holdSetupEndingsWhen: (claim) => (tx) => probeForgetFinished(tx, claim.startSequence),
     onStepErrored: (errored) => {
       logStepError(errored);
       markConversationFailure(errored);

@@ -6,8 +6,10 @@ import { createConversationTask } from '../conversation/create-conversation-task
 import { markBeforeTurnFailure } from '../step/mark-before-turn-failure';
 import { markHoldRefusal } from '../step/mark-hold-refusal';
 import { readTestLeases } from '../test-utils/read-test-leases';
+import { seedDefinitionTask } from '../test-utils/seed-definition-task';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { useStubHold } from '../test-utils/use-stub-hold';
+import { writeTestTriggerFire } from '../test-utils/write-test-trigger-fire';
 import type { StepInput, StepResult, TasksTables } from '../types';
 import { claimTask } from './projection/claim-task';
 import { writeInboxRecords } from './projection/write-inbox-records';
@@ -607,6 +609,84 @@ test('it ends a failed step held, with no step error, when the hold the step set
   expect(records.map((entry) => [entry.record.kind, entry.record.payload])).toStrictEqual([
     ['task.step_interrupted', { taskID: 'conversation', stepKey: 'conversation:1', isHeld: true }],
   ]);
+});
+
+test('it ends a step held, with no step error, when a read before the runner fails and the setup hold gives true', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await seedDefinitionTask(ctx, {
+    definitionID: 'water-the-tomatoes',
+    definitionHash: 'hash-1',
+  });
+
+  await writeTestTriggerFire(ctx.context, taskID, { definitionHash: 'hash-missing' });
+
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+
+  const runStep = mock<(input: StepInput) => Promise<StepResult>>(() =>
+    Promise.resolve({ next: 'wait', records: [], acknowledged: [] }),
+  );
+
+  const errored = await runTaskStep(ctx.context, claim, {
+    runStep,
+    holdSetupEndingsWhen: () => () => Promise.resolve(true),
+    leaseMs: 60_000,
+    logger: () => {},
+    maxStepErrors: 3,
+    retryDelayMs: 30_000,
+    maxRetryDelayMs: 300_000,
+  });
+
+  const records = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    thread: taskID,
+    kinds: ['task.step_errored', 'task.step_interrupted'],
+  });
+
+  expect({
+    errored,
+    calls: runStep.mock.calls.length,
+    endings: records.map((entry) => [entry.record.kind, entry.record.payload['isHeld']]),
+  }).toStrictEqual({
+    errored: null,
+    calls: 0,
+    endings: [['task.step_interrupted', true]],
+  });
+});
+
+test("it drops the setup hold once the runner's step starts, and commits a step whose runner set none", async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text: 'is the bakery open?' },
+    },
+  ]);
+
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+
+  await runTaskStep(ctx.context, claim, {
+    runStep: () => Promise.resolve({ next: 'wait', records: [], acknowledged: [2] }),
+    holdSetupEndingsWhen: () => () => Promise.resolve(true),
+    leaseMs: 60_000,
+    logger: () => {},
+    maxStepErrors: 3,
+    retryDelayMs: 30_000,
+    maxRetryDelayMs: 300_000,
+  });
+
+  const task = await ctx.db.selectFrom('tasks').select('state').executeTakeFirstOrThrow();
+
+  expect(task).toStrictEqual({ state: 'waiting' });
 });
 
 test('it ends a step held and commits nothing of its result when the hold the step set gives true', async () => {

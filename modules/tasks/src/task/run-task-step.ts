@@ -32,6 +32,10 @@ export interface TaskStepOptions extends StepErrorOptions {
   readonly runStep: RunStep;
   readonly leaseMs: number;
   readonly logger: Logger;
+
+  // The check for each ending before the runner's step starts, such as a failed read of the inbox.
+  // The runner's step drops it, and registers its own.
+  readonly holdSetupEndingsWhen?: (claim: StartedClaim) => StepEndingHold;
 }
 
 // the check the step registered for its endings, if any
@@ -46,7 +50,7 @@ export async function runTaskStep(
 ): Promise<StepErrored | null> {
   const renewal = startLeaseRenewal(context, claim.lease, options.leaseMs);
   const controls = startStepControlWatch(context, claim);
-  const endings: StepEndings = { hold: undefined };
+  const endings: StepEndings = { hold: options.holdSetupEndingsWhen?.(claim) };
 
   try {
     const signal = AbortSignal.any([renewal.signal, controls.ended]);
@@ -190,6 +194,8 @@ async function runOrHoldStep(
       };
     }
   }
+
+  options.endings.hold = undefined;
 
   return options.runStep({
     run: read.run,
