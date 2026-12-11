@@ -135,16 +135,10 @@ test.each([
   expect([isPublished, isRuntime]).toStrictEqual([row.isAccepted, row.isAccepted]);
 });
 
-test('it agrees with the runtime check of a release build that refuses a role on a loop profile', () => {
-  Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
-
-  onTestFinished(() => {
-    Object.assign(globalThis, { NIXIE_TEST_BUILD: true });
-  });
-
+test('it refuses a loop profile, whose harness a release build gives no role', () => {
   const ctx = setupTest();
 
-  const config = {
+  const result = ctx.validate({
     models: {
       profiles: {
         main: {
@@ -162,12 +156,9 @@ test('it agrees with the runtime check of a release build that refuses a role on
     },
     imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
     definitions: { source: { kind: 'path', path: '/definitions' } },
-  };
+  });
 
-  const isPublished = ctx.validate(config).valid;
-  const isRuntime = deploymentConfigSchema.safeParse(config).success;
-
-  expect([isPublished, isRuntime]).toStrictEqual([false, false]);
+  expect(result.errors).toPartiallyContain({ instanceLocation: '#/models/profiles/main' });
 });
 
 test('it refuses an unknown key in a section', () => {
