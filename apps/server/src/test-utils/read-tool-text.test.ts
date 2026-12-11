@@ -61,6 +61,35 @@ test('it reads no worker.run, because nixie has no workers', async () => {
   expect(ctx.tools.map((tool) => tool.name)).not.toContain('worker.run');
 });
 
+test('it registers no tool whose whole name is one that the provider package renames on a Claude plan token', async () => {
+  const ctx = await setupTest();
+
+  // the tool names that @earendil-works/pi-ai 1.8.0 renames, in any case, on a plan token
+  const renamed = new Set([
+    'read',
+    'write',
+    'edit',
+    'bash',
+    'grep',
+    'glob',
+    'askuserquestion',
+    'enterplanmode',
+    'exitplanmode',
+    'killshell',
+    'notebookedit',
+    'skill',
+    'task',
+    'taskoutput',
+    'todowrite',
+    'webfetch',
+    'websearch',
+  ]);
+
+  expect(
+    ctx.tools.map((tool) => tool.name).filter((name) => renamed.has(name.toLowerCase())),
+  ).toStrictEqual([]);
+});
+
 test('it finds no tool text that breaks a rule, beyond the fields in the exemption list', async () => {
   const ctx = await setupTest();
 
