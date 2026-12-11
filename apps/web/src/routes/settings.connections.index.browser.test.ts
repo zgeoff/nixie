@@ -37,6 +37,19 @@ async function setupTest() {
 
   return {
     clickAt,
+
+    // the sign-in of a new connection takes a tap, which an earlier tap's open window covers, so the
+    // return finishes the sign-in with no stop on the page that asks for the tap
+    writeOpenPasskeyWindow: async (): Promise<void> => {
+      await store.passkeyRows.create({});
+
+      await store.passkeyChecks.create({
+        challenge: 'earlier',
+        choice: 'approve',
+        credentialID: 'credential',
+        proposalID: 'earlier',
+      });
+    },
     appURL: app.url,
     view,
     waitForPage: waitOnPage,
@@ -81,6 +94,7 @@ async function setupTest() {
 test('it registers a client and connects through the return route to the connection page', async () => {
   const ctx = await setupTest();
 
+  await ctx.writeOpenPasskeyWindow();
   await ctx.registerClient();
 
   const text = await ctx.readText();
@@ -102,6 +116,7 @@ test('it shows the missing scopes on the connection page and in the list, and ne
 
   connectionStore.answers.grantedScopes = ['calendar.events', 'drive'];
 
+  await ctx.writeOpenPasskeyWindow();
   await ctx.registerClient();
   await ctx.connect();
 
