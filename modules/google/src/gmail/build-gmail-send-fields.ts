@@ -1,18 +1,11 @@
-import type { JSONObject, StoredDestinationPermission } from '@heynixie/log/records';
+import type { JSONObject } from '@heynixie/log/records';
 import type { BodyFields } from '@heynixie/policy/action';
-import { annotateRecipients } from './annotate-recipients';
 import type { GmailCard } from './gmail-card';
 import { gmailToolNames } from './gmail-tool-names';
 
-// The card of a send, from the facts that `prepare` read, with each recipient beside the permission
-// the decision gave it. A send's subject and a mail's HTML come from the call's input, so a reopened
-// card shows the user's edit. An empty field leaves the card.
-export function buildGmailSendFields(
-  tool: string,
-  card: GmailCard,
-  permissions: ReadonlyMap<string, StoredDestinationPermission | null>,
-  input: JSONObject,
-): BodyFields {
+// The card of a send, from the facts that `prepare` read. A send's subject and a mail's HTML come
+// from the call's input, so a reopened card shows the user's edit. An empty field leaves the card.
+export function buildGmailSendFields(tool: string, card: GmailCard, input: JSONObject): BodyFields {
   const isDraft = tool === gmailToolNames.sendDraft;
   const inputSubject = input['subject'];
   const cardSubject = typeof inputSubject === 'string' && !isDraft ? inputSubject : card['subject'];
@@ -25,9 +18,9 @@ export function buildGmailSendFields(
   const fields = Object.fromEntries(
     [
       ['from', card['from']],
-      ['to', annotateRecipients(card['to'], permissions)],
-      ['cc', annotateRecipients(card['cc'], permissions)],
-      ['bcc', annotateRecipients(card['bcc'], permissions)],
+      ['to', card['to']],
+      ['cc', card['cc']],
+      ['bcc', card['bcc']],
       ['subject', cardSubject],
       ['inReplyTo', card['inReplyTo']],
       ['text', card['text']],

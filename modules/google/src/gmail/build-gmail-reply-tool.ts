@@ -18,8 +18,7 @@ import { editedOutput, replyArgumentsSchema, replyInputSchema } from './send-arg
 import type { GmailDeps } from './types';
 
 // gmail.reply: an answer to one message of the account, in its thread. The recipients come from the
-// message, read live in `prepare`, and never from the model. The sender of the message is the reply
-// target, except for a message in Spam or Trash or one the account wrote.
+// message, read live in `prepare`, and never from the model.
 export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
   return defineTool({
     name: gmailToolNames.reply,

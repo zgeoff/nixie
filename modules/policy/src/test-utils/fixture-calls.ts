@@ -5,9 +5,6 @@ export interface FixtureCall {
   readonly tool: string;
   readonly effects: readonly Effect[];
   readonly destinations: readonly string[];
-
-  // the destination the call replies to, in the old decision point
-  readonly replyTarget?: string;
   readonly task?: { readonly id: string; readonly destinations: readonly string[] };
 }
 
@@ -145,21 +142,18 @@ export const fixtureCalls: readonly FixtureCall[] = [
     tool: 'mail.reply',
     effects: ['send'],
     destinations: ['stranger@elsewhere.test'],
-    replyTarget: 'stranger@elsewhere.test',
   },
   {
     title: 'reply to a known contact',
     tool: 'mail.reply',
     effects: ['send'],
     destinations: ['sam@example.com'],
-    replyTarget: 'sam@example.com',
   },
   {
     title: 'reply to an address at read',
     tool: 'mail.reply',
     effects: ['send'],
     destinations: ['ro@example.com'],
-    replyTarget: 'ro@example.com',
   },
   {
     title: 'send from a task that lists the stranger',

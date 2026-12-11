@@ -104,7 +104,7 @@ test.each([
   });
 });
 
-test('it shows a create with guests with each guest and the times of the event, with no permission named before a decision', async () => {
+test('it shows a create with guests with each guest and the times of the event', async () => {
   const ctx = await setupTest();
 
   const fields = await ctx.read(
