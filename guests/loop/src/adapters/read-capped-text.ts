@@ -18,7 +18,14 @@ export async function readCappedText(response: Response, maxBytes: number): Prom
       return text + decoder.decode();
     }
 
-    bytes += read.value.byteLength;
+    const chunk: unknown = read.value;
+
+    // Bun types a response body's chunks as any
+    if (!(chunk instanceof Uint8Array)) {
+      throw new TypeError('a response body gave a chunk that is not bytes');
+    }
+
+    bytes += chunk.byteLength;
 
     if (bytes > maxBytes) {
       await reader.cancel();
@@ -26,6 +33,6 @@ export async function readCappedText(response: Response, maxBytes: number): Prom
       return null;
     }
 
-    text += decoder.decode(read.value, { stream: true });
+    text += decoder.decode(chunk, { stream: true });
   }
 }
