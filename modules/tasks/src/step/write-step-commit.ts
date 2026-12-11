@@ -105,7 +105,8 @@ async function commitStep(
       hasReport && (result.isTurnOpen !== true || result.run?.limit !== undefined);
 
     // A started task that reported waits for its starter's next message, and is never done, unless
-    // its runner says that the task is over. A limit that a report ends at keeps no work for a raise.
+    // its runner says that the task is over. A limit that a report ends at keeps no work for a raise,
+    // and holds the task whatever settled while the step ran, so no fresh task run opens on it.
     const reportedNext = pickReportedNext(result, hasReport, isReportEnd);
 
     const isDefinitionTask = await probeDefinitionTask(tx, taskID);
@@ -251,8 +252,8 @@ function pickReportedNext(
   hasReport: boolean,
   isReportEnd: boolean,
 ): StepResult['next'] {
-  if (isReportEnd && result.next === 'continue' && result.run?.limit !== undefined) {
-    return 'wait';
+  if (isReportEnd && result.run?.limit !== undefined && result.isFinal !== true) {
+    return 'hold';
   }
 
   return hasReport && result.next === 'done' && result.isFinal !== true ? 'wait' : result.next;

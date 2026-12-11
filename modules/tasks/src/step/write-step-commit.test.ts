@@ -1,7 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readInbox } from '../inbox/read-inbox';
+import { writeThreadRecordInTransaction } from '../inbox/write-thread-record-in-transaction';
 import { setFaultPointHandler } from '../lease/set-fault-point-handler';
 import { claimTask } from '../task/projection/claim-task';
 import { writeInboxRecords } from '../task/projection/write-inbox-records';
@@ -609,6 +610,77 @@ test.each([
       ended: ended.map((record) => record.payload['cause']),
       currentState,
     }).toStrictEqual({ ended: ['reported'], currentState: 'waiting' });
+  },
+);
+
+test.each([
+  { name: 'in the task inbox', thread: 'task' },
+  { name: 'on the conversation thread', thread: 'conversation' },
+])(
+  'it leaves a task that reaches a limit after a report unclaimable when a wait settles $name during that step',
+  async (row) => {
+    const ctx = await setupTest();
+    const task = await ctx.startTask(false);
+
+    await writeStepCommit(ctx.context, task.claim, {
+      next: 'continue',
+      isTurnOpen: true,
+      records: [],
+      acknowledged: task.brief,
+      waits: [{ proposalID: 'proposal-a' }],
+      run: { activity: 'worked', report: { summary: 'Low tide is at 12:55.' } },
+    });
+
+    const next = await claimTask(ctx.context, {
+      holder: 'runner-a',
+      leaseMs: 60_000,
+      taskID: task.taskID,
+    });
+
+    invariant(next, 'the task is ready for the turn to go on');
+
+    await withWriteTransaction(ctx.writer, (tx) =>
+      writeThreadRecordInTransaction(tx, ctx.context, {
+        kind: 'proposals.settled',
+        definitions: ctx.context.definitions(),
+        thread: row.thread === 'task' ? task.taskID : 'conversation',
+        payload: {
+          proposalID: 'proposal-a',
+          shortID: 'proposal-a',
+          family: 'skill',
+          outcome: 'approved',
+          answeredBy: null,
+          usedBy: null,
+          detail: null,
+          task: null,
+          replaced: null,
+          byProposer: false,
+        },
+      }),
+    );
+
+    await writeStepCommit(ctx.context, next, {
+      next: 'continue',
+      isTurnOpen: true,
+      records: [],
+      acknowledged: [],
+      run: { activity: 'worked', limit: { meter: 'dollars', used: 5, limit: 5 } },
+    });
+
+    const claimed = await claimTask(ctx.context, {
+      holder: 'runner-a',
+      leaseMs: 60_000,
+      taskID: task.taskID,
+    });
+
+    const ended = await ctx.readKinds('task.run_ended');
+    const currentState = await ctx.readState(task.taskID);
+
+    expect({
+      claimed,
+      ended: ended.map((record) => record.payload['cause']),
+      currentState,
+    }).toStrictEqual({ claimed: null, ended: ['reported'], currentState: 'waiting' });
   },
 );
 
