@@ -97,7 +97,7 @@
       "kysely": "0.29.9",
       "msw": "3.0.4",
       "onnxruntime-node": "1.31.1",
-      "playwright-core": "1.65.1",
+      "playwright-core": "1.65.2",
       "re2js": "2.10.0",
       "rrule-temporal": "2.3.0",
       "react": "19.3.1",
