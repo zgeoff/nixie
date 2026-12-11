@@ -5,6 +5,12 @@ export interface PlainAttachment {
 
 const IV_BYTES = 12;
 
+// AES-GCM's default tag, which follows the ciphertext
+const TAG_BYTES = 16;
+
+// what sealing adds to an attachment's bytes: the IV before the ciphertext, and the tag after it
+export const sealedOverheadBytes = IV_BYTES + TAG_BYTES;
+
 export async function encodeAttachment(
   key: CryptoKey,
   keyID: string,

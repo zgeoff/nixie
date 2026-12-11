@@ -12,6 +12,10 @@ export interface StepFailure {
   // what the owner reads in place of the reason, when the failure has text for them
   readonly causeText?: string;
 
+  // the sequences of the records the step refused, which the step error's payload keeps so a later
+  // step reads which records a refusal covered
+  readonly refused?: readonly number[];
+
   readonly records: readonly RecordInput[];
 }
 
@@ -24,6 +28,8 @@ export class StepFailedError extends Error {
 
   readonly causeText: string | undefined;
 
+  readonly refused: readonly number[] | undefined;
+
   readonly records: readonly RecordInput[];
 
   constructor(message: string, failure: StepFailure) {
@@ -34,6 +40,7 @@ export class StepFailedError extends Error {
     this.isWaitingForOwner = failure.isWaitingForOwner;
     this.isFinal = failure.isFinal;
     this.causeText = failure.causeText;
+    this.refused = failure.refused;
     this.records = failure.records;
   }
 }

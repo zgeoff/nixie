@@ -55,6 +55,7 @@ import { readStartedRun } from './read-started-run';
 import { releaseTaskImp } from './release-task-imp';
 import { removeEndedTaskKeys } from './remove-ended-task-keys';
 import { removeForgottenThreadSummaries } from './remove-forgotten-thread-summaries';
+import { removeTaskReplies } from './remove-task-replies';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
 import { runOpenRound } from './run-open-round';
 import { runReportRerun } from './run-report-rerun';
@@ -589,6 +590,14 @@ async function runTaskSessionCleanup(
             });
           },
         });
+
+        // a reply can hold the images of what the forget removed, and a turn then reads the
+        // record. The task's step has ended, so it keeps no reply after this.
+        const replies = runner.options.inStepActions?.replies;
+
+        if (replies !== undefined) {
+          await removeTaskReplies(runner.options.context, replies, taskID);
+        }
       });
     }
   } finally {

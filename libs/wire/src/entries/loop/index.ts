@@ -23,6 +23,8 @@ export { loopGuestFrameSchema } from '../../loop/loop-guest-frame';
 export { loopGuestEnvironment } from '../../loop/loop-guest-environment';
 export type { LoopHostFrame } from '../../loop/loop-host-frame';
 export { loopHostFrameSchema } from '../../loop/loop-host-frame';
+export type { ImageMediaType } from '../../utils/image-media-types';
+export { imageMediaTypes } from '../../utils/image-media-types';
 export type { LoopTurnProfile } from '../../utils/loop-turn-profile';
 export { loopTurnProfileSchema } from '../../utils/loop-turn-profile';
 export type { ModelAnswer, Stop } from '../../loop/model-answer';

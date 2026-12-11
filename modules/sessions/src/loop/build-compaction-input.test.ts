@@ -165,3 +165,59 @@ test('it keeps every result whole at the threshold', () => {
     ].join('\n'),
   });
 });
+
+test('it writes a line of text in place of each image of a message or a result', () => {
+  const input: ModelInput = {
+    cacheKey: '00000000-0000-4000-8000-000000000001',
+    system: 'You keep the garden log.',
+    tools: [],
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'The plan for bed 3.' },
+          { type: 'image', mediaType: 'image/png', sha256: 'a'.repeat(64), bytes: 2048 },
+        ],
+      },
+      {
+        role: 'assistant',
+        content: [{ type: 'call', id: 'call-1', name: 'beds.photo', input: { bed: 3 } }],
+        source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
+      },
+      {
+        role: 'result',
+        call: 0,
+        isError: false,
+        content: [
+          { type: 'text', text: 'One photo.' },
+          { type: 'image', mediaType: 'image/jpeg', sha256: 'b'.repeat(64), bytes: 4096 },
+        ],
+      },
+    ],
+  };
+
+  const built = buildCompactionInput(input, {
+    trigger: 'threshold',
+    instruction: 'Sum up the conversation.',
+    mint: () => 'f',
+  });
+
+  expect(built.messages.at(0)?.content.at(0)).toStrictEqual({
+    type: 'text',
+    text: [
+      '<transcript-message role="user" fence="f">',
+      'The plan for bed 3.',
+      '[An image was here. The summary input holds no image.]',
+      '</transcript-message fence="f">',
+      '',
+      '<transcript-message role="assistant" fence="f">',
+      'Called beds.photo with {"bed":3}',
+      '</transcript-message fence="f">',
+      '',
+      '<transcript-message role="result" fence="f">',
+      'One photo.',
+      '[An image was here. The summary input holds no image.]',
+      '</transcript-message fence="f">',
+    ].join('\n'),
+  });
+});

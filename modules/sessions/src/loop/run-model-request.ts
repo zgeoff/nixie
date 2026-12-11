@@ -1,9 +1,18 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import { countInputBytes, modelRequestStartedCodec } from '@heynixie/models';
 import type { TurnProfile } from '@heynixie/wire/guest';
-import type { FrameInput, LoopHostFrame, LoopTurnProfile, ModelInput } from '@heynixie/wire/loop';
+import { hostFrameLimitBytes } from '@heynixie/wire/guest';
+import type {
+  FrameBlock,
+  FrameInput,
+  LoopHostFrame,
+  LoopTurnProfile,
+  ModelInput,
+} from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
+import { buildLoopStepError } from './build-loop-step-error';
+import { countFrameBytes } from './count-frame-bytes';
 import { probeStepCut } from './probe-step-cut';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { RequestEnd, RequestWatch } from './run-loop-request';
@@ -21,6 +30,9 @@ export interface ModelRequest {
   // the input as serializeInput gives it, which the request's start counts, and its hash
   readonly serialized: string;
   readonly inputHash: string;
+
+  // the bytes in base64 of each image the input sends, in the order of its image blocks
+  readonly images: readonly string[];
 }
 
 export interface SentRequest {
@@ -44,6 +56,15 @@ export async function runModelRequest(
   if (loop.loop.isSandboxAbandoned(sandboxID)) {
     throw new SandboxAbandonedError(sandboxID);
   }
+
+  const run = loop.step.run;
+
+  const body = {
+    profile: pickLoopTurnProfile(run.turnProfile),
+    input: toFrameInput(model.input, model.images),
+  };
+
+  requireFrameWithinLimit(loop, body);
 
   const inputBytes = countInputBytes(model.serialized);
 
@@ -70,14 +91,7 @@ export async function runModelRequest(
   }
 
   const guest = bindGuestStop(loop, started.guest, log);
-  const run = loop.step.run;
-
-  const frame = {
-    type: 'request' as const,
-    request,
-    profile: pickLoopTurnProfile(run.turnProfile),
-    input: toFrameInput(model.input),
-  };
+  const frame = { type: 'request' as const, request, ...body };
 
   const end = await runGuestRequest(loop, guest, frame, {
     interrupt: input.interrupt,
@@ -94,6 +108,72 @@ export async function runModelRequest(
   });
 
   return { request, inputBytes, end };
+}
+
+// The run's turn profile, after the model gateway's route and a plan's login filled it. Only a
+// harness with roles runs the loop step, and its turn profile is a loop profile.
+function pickLoopTurnProfile(turnProfile: TurnProfile): LoopTurnProfile {
+  invariant(
+    turnProfile.harness === 'loop',
+    `the loop step runs on a ${turnProfile.harness} profile`,
+  );
+
+  return turnProfile;
+}
+
+// The frame carries each image's bytes, in base64, in place of its digest.
+function toFrameInput(input: ModelInput, images: readonly string[]): FrameInput {
+  let next = 0;
+
+  const messages = input.messages.map((message) => {
+    if (message.role === 'assistant') {
+      return message;
+    }
+
+    const content = message.content.map((block): FrameBlock => {
+      if (block.type === 'text') {
+        return block;
+      }
+
+      const data = images[next];
+
+      invariant(data !== undefined, `the step read no bytes for image block ${String(next)}`);
+
+      next += 1;
+
+      return { type: 'image', mediaType: block.mediaType, data };
+    });
+
+    return { ...message, content };
+  });
+
+  return { ...input, messages };
+}
+
+type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
+
+// The guest's decoder refuses a frame past its limit, so the step sends no request whose frame
+// passes it. The widest request number stands in for the one not stored yet, so the check bounds
+// the frame that leaves.
+function requireFrameWithinLimit(
+  loop: LoopStep,
+  body: Omit<RequestFrame, 'type' | 'request'>,
+): void {
+  const limitBytes = loop.loop.frameLimitBytes ?? hostFrameLimitBytes;
+
+  const frameBytes = countFrameBytes({
+    type: 'request',
+    request: Number.MAX_SAFE_INTEGER,
+    ...body,
+  });
+
+  if (frameBytes > limitBytes) {
+    throw buildLoopStepError(loop, 'frame_over_limit', {
+      isWaitingForOwner: true,
+      isFinal: true,
+      causeText: `This request holds ${String(frameBytes)} bytes, more than the ${String(limitBytes)} bytes the guest reads in one frame, so nixie sent nothing.`,
+    });
+  }
 }
 
 interface RequestStart {
@@ -185,38 +265,6 @@ function buildNoGuestEnd(error: unknown): RequestEnd {
     usage: null,
   };
 }
-
-// The run's turn profile, after the model gateway's route and a plan's login filled it. Only a
-// harness with roles runs the loop step, and its turn profile is a loop profile.
-function pickLoopTurnProfile(turnProfile: TurnProfile): LoopTurnProfile {
-  invariant(
-    turnProfile.harness === 'loop',
-    `the loop step runs on a ${turnProfile.harness} profile`,
-  );
-
-  return turnProfile;
-}
-
-// The loop step stores no image yet, so each block it sends is text.
-function toFrameInput(input: ModelInput): FrameInput {
-  const messages = input.messages.map((message) => {
-    if (message.role === 'assistant') {
-      return message;
-    }
-
-    const content = message.content.map((block) => {
-      invariant(block.type === 'text', 'the loop step sends no image');
-
-      return block;
-    });
-
-    return { ...message, content };
-  });
-
-  return { ...input, messages };
-}
-
-type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
 
 // The guest answers one request and the host runs every tool, so the guest stops as soon as the
 // request ends, before its answer is stored or a call runs, and a stalled tool spends nothing. The

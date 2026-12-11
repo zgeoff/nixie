@@ -63,4 +63,6 @@ export type FaultPointID =
   | 'loop.compaction.arrived'
   | 'loop.compaction.stored'
   | 'loop.compaction.keys_removed'
+  | 'loop.images.before'
+  | 'loop.images.stored'
   | 'loop.step.threw';

@@ -26,3 +26,14 @@ test('it keys the session by the fallback key before any opening', () => {
 
   expect(session.key).toBe('run-1');
 });
+
+test('it grants each image and each hold for an image that a tool asks for', () => {
+  const session = buildLinkSession({ records: [], fallbackKey: 'run-1', invalidatedThrough: 0 });
+
+  expect({
+    isReserved: session.reserveImages?.([
+      { mediaType: 'image/png', bytes: new Uint8Array(6).fill(1) },
+    ]),
+    isHeld: session.holdImageRoom?.('call-1'),
+  }).toStrictEqual({ isReserved: true, isHeld: true });
+});

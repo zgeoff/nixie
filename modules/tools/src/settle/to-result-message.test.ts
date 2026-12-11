@@ -107,7 +107,7 @@ test('it fences an error whose source is untrusted', () => {
   ]);
 });
 
-test('it gives the images after the text in their order, each named by the digest of its bytes', () => {
+test('it gives the images after the text in their order, each named by the digest and count of its bytes', () => {
   const first = new Uint8Array([1, 2, 3]);
   const second = new Uint8Array([4, 5]);
 
@@ -134,16 +134,46 @@ test('it gives the images after the text in their order, each named by the diges
       type: 'image',
       mediaType: 'image/png',
       sha256: '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81',
+      bytes: 3,
     },
     {
       type: 'image',
       mediaType: 'image/jpeg',
       sha256: '2fa1b377bf67309f65e5e7bc9d924345ca648dec4e601a398a9cb497dcba3765',
+      bytes: 2,
     },
   ]);
 
   expect(rendered.images).toStrictEqual([first, second]);
   expect(resultMessageSchema.safeParse(rendered.message).success).toBe(true);
+});
+
+test('it leaves out an image whose type a model input does not carry', () => {
+  const photo = new Uint8Array([1, 2, 3]);
+
+  const settled: Settled = {
+    outcome: 'result',
+    actionID: null,
+    sources: { caption: 'owner_data' },
+    content: { caption: 'the harbour' },
+    reply: {
+      kind: 'typed',
+      result: { caption: 'the harbour' },
+      images: [
+        { mediaType: 'text/html', bytes: new Uint8Array([60, 98, 62]) },
+        { mediaType: 'image/png', bytes: photo },
+      ],
+    },
+  };
+
+  const rendered = toResultMessage(settled, 0, () => 'f00d');
+
+  expect({
+    types: rendered.message.content.map((block) =>
+      block.type === 'image' ? block.mediaType : block.type,
+    ),
+    images: rendered.images,
+  }).toStrictEqual({ types: ['text', 'image/png'], images: [photo] });
 });
 
 test('it leaves out the image room fields of a typed result', () => {

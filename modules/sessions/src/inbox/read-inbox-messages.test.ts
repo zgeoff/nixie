@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { writeReminderVersion } from '@heynixie/reminders';
+import { z } from 'zod';
 import { buildMockTaskMessageView } from '../test-utils/build-mock-task-message-view';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readTurnBatch } from '../turn/read-turn-batch';
@@ -386,7 +387,7 @@ test('it renders no message for an approval that queued an action, and takes its
     imageBudget: { bytes: 1024, count: 100 },
   });
 
-  expect(read).toStrictEqual({ records, messages: [], silent: records });
+  expect(read).toStrictEqual({ records, messages: [], silent: records, leftOut: [] });
 });
 
 test('it names the approval time and the command output in the message of an approved action that settled done', async () => {
@@ -503,6 +504,107 @@ test('it sends the picture an approved action settled done with beside its resul
       ],
     },
   ]);
+});
+
+test('it opens only the pictures of a type a model input carries in the result of an action settled done', async () => {
+  const ctx = await setupTest();
+
+  const picture = new Uint8Array([137, 80, 78, 71]);
+
+  const records = await writeRecords(ctx.log, [
+    {
+      kind: 'action.outcome',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        actionID: 'b-uuid',
+        tool: 'computer.screen_click',
+        status: 'done',
+        attempt: 1,
+        reason: null,
+      },
+      erasable: {
+        result: { focus: { kind: 'terminal' }, isWatched: false },
+        imageTypes: ['image/png', 'image/tiff'],
+      },
+      attachments: [picture, new Uint8Array(200_000).fill(9)],
+    },
+  ]);
+
+  const decrypt = spyOn(crypto.subtle, 'decrypt');
+
+  onTestFinished(() => {
+    decrypt.mockRestore();
+  });
+
+  const read = await readInboxMessages(ctx.context, records, {
+    times: { defaultZone: 'Australia/Sydney', now: new Date('2027-03-09T03:30:00Z') },
+    view: buildMockTaskMessageView(),
+    imageBudget: { bytes: 1024, count: 100 },
+  });
+
+  // an attachment's sealed bytes name its position after the key's ID, and an erasable's do not
+  const opened = decrypt.mock.calls.filter(([algorithm]) => {
+    const parsed = z.object({ additionalData: z.instanceof(Uint8Array) }).safeParse(algorithm);
+
+    return parsed.success && /#\d+$/u.test(new TextDecoder().decode(parsed.data.additionalData));
+  });
+
+  expect({
+    opened: opened.length,
+    images: read.messages.flatMap((message) => message.images ?? []),
+  }).toStrictEqual({
+    opened: 1,
+    images: [
+      {
+        marker: expect.toStartWith('<tool-image id='),
+        mediaType: 'image/png',
+        data: picture.toBase64(),
+      },
+    ],
+  });
+});
+
+test('it leaves out the pictures of an action settled done whose pictures alone pass the budget, keeping a marker for each', async () => {
+  const ctx = await setupTest();
+
+  const records = await writeRecords(ctx.log, [
+    {
+      kind: 'action.outcome',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        actionID: 'b-uuid',
+        tool: 'computer.screen_click',
+        status: 'done',
+        attempt: 1,
+        reason: null,
+      },
+      erasable: {
+        result: { focus: { kind: 'terminal' }, isWatched: false },
+        imageTypes: ['image/png', 'image/png'],
+      },
+      attachments: [new Uint8Array([137, 80, 78, 71]), new Uint8Array([137, 80, 78, 72])],
+    },
+  ]);
+
+  const read = await readInboxMessages(ctx.context, records, {
+    times: { defaultZone: 'Australia/Sydney', now: new Date('2027-03-09T03:30:00Z') },
+    view: buildMockTaskMessageView(),
+    imageBudget: { bytes: 1024, count: 1 },
+    isOversizedLeftOut: true,
+  });
+
+  expect({
+    leftOut: read.leftOut,
+    images: read.messages.flatMap((message) => message.images ?? []),
+  }).toStrictEqual({
+    leftOut: [0],
+    images: [
+      { marker: expect.toStartWith('<tool-image id='), mediaType: 'image/png', data: '' },
+      { marker: expect.toStartWith('<tool-image id='), mediaType: 'image/png', data: '' },
+    ],
+  });
 });
 
 test('it names the approval time and the reason in the message of an approved action that failed', async () => {

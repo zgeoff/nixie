@@ -17,10 +17,15 @@ import {
   transcriptOpenedFieldsSchema,
 } from './model-transcript-opened-codec';
 
+// The record that holds an image the input sends, and the image's place among that record's
+// images. A ready input names one for each of its image blocks, in block order, so the frame takes
+// each image's bytes from its own record.
+export type ImageRef = Record<'record' | 'place', number>;
+
 // no_marker names an image that the newest images record leaves out and gives no marker: the record
 // that holds the image, and the image's place among that record's images.
 export type BuiltInput =
-  | { status: 'ready'; input: ModelInput }
+  | { status: 'ready'; input: ModelInput; images: ImageRef[] }
   | { status: 'open_round'; message: number }
   | { status: 'no_marker'; record: number; image: number }
   | { status: 'no_opening' };
@@ -32,10 +37,16 @@ interface MessageEntry {
   message: AnswerMessage;
 }
 
+interface ShownMarker {
+  place: number;
+  text: string;
+}
+
 interface InputPart {
   kind: 'input';
   sequence: number;
   messages: readonly InputMessage[];
+  shown: readonly ShownMarker[];
 }
 
 type TranscriptPart = MessageEntry | InputPart;
@@ -56,7 +67,7 @@ export function buildInput(records: readonly LogRecord[]): BuiltInput {
   const openingFields = transcriptOpenedFieldsSchema.parse(getReadableFields(opening));
 
   const parts: TranscriptPart[] = [
-    { kind: 'input', sequence: opening.sequence, messages: openingFields.messages },
+    { kind: 'input', sequence: opening.sequence, messages: openingFields.messages, shown: [] },
   ];
 
   for (const entry of entries) {
@@ -87,6 +98,7 @@ export function buildInput(records: readonly LogRecord[]): BuiltInput {
       tools: openingFields.tools,
       messages: rendered.messages,
     },
+    images: rendered.images,
   };
 }
 
@@ -104,6 +116,9 @@ interface InputEntry {
   payload: InputAddedPayload;
   messages: InputMessage[];
   markers: Marker[];
+
+  // the markers the host wrote beside this record's own images
+  shown: ShownMarker[];
 }
 
 type TranscriptEntry = MessageEntry | InputEntry;
@@ -135,12 +150,13 @@ function collectTranscriptEntries(records: readonly LogRecord[]): TranscriptEntr
           sequence: record.sequence,
           payload,
           ...match(payload.source)
-            .with('images', () => imagesFieldsSchema.parse(fields))
-            .with('tool', () => ({ ...toolFieldsSchema.parse(fields), markers: [] }))
-            .with('inbox', 'notice', () => ({
-              ...inputAddedFieldsSchema.parse(fields),
-              markers: [],
-            }))
+            .with('images', () => ({ ...imagesFieldsSchema.parse(fields), shown: [] }))
+            .with('tool', () => ({ ...toolFieldsSchema.parse(fields), markers: [], shown: [] }))
+            .with('inbox', 'notice', () => {
+              const parsed = inputAddedFieldsSchema.parse(fields);
+
+              return { messages: parsed.messages, markers: [], shown: parsed.markers };
+            })
             .exhaustive(),
         },
       ];
@@ -210,7 +226,7 @@ interface ImageCut {
 }
 
 type Rendered<Message> =
-  | { status: 'rendered'; messages: Message[] }
+  | { status: 'rendered'; messages: Message[]; images: ImageRef[] }
   | Extract<BuiltInput, { status: 'no_marker' }>;
 
 function renderParts(
@@ -218,65 +234,73 @@ function renderParts(
   cut: ImageCut | null,
 ): Rendered<ModelInput['messages'][number]> {
   const messages: ModelInput['messages'] = [];
+  const images: ImageRef[] = [];
 
   for (const part of parts) {
     if (part.kind === 'message') {
       messages.push(part.message);
     } else {
-      const rendered = renderMessages(part.sequence, part.messages, cut);
+      const rendered = renderMessages(part, cut);
 
       if (rendered.status === 'no_marker') {
         return rendered;
       }
 
       messages.push(...rendered.messages);
+      images.push(...rendered.images);
     }
   }
 
-  return { status: 'rendered', messages };
+  return { status: 'rendered', messages, images };
 }
 
 // A marker names its image by the record that holds it and the image's place among that record's
 // images, so the order in which records are rendered changes no marker.
-function renderMessages(
-  sequence: number,
-  messages: readonly InputMessage[],
-  cut: ImageCut | null,
-): Rendered<InputMessage> {
-  if (cut === null || sequence >= cut.from) {
-    return { status: 'rendered', messages: [...messages] };
-  }
-
+function renderMessages(part: InputPart, cut: ImageCut | null): Rendered<InputMessage> {
+  const sequence = part.sequence;
+  const isCut = cut !== null && sequence < cut.from;
   const rendered: InputMessage[] = [];
+  const images: ImageRef[] = [];
   let place = 0;
 
-  for (const message of messages) {
+  for (const message of part.messages) {
     const content: InputBlock[] = [];
 
     for (const block of message.content) {
-      if (block.type === 'image') {
+      if (block.type !== 'image') {
+        content.push(block);
+      } else if (isCut) {
         const marker = findMarker(cut.markers, sequence, place);
 
         if (marker === undefined) {
           return { status: 'no_marker', record: sequence, image: place };
         }
 
-        content.push({ type: 'text', text: marker.text });
-
-        place += 1;
+        if (!isMarkerShown(part.shown, place, marker.text)) {
+          content.push({ type: 'text', text: marker.text });
+        }
       } else {
         content.push(block);
+        images.push({ record: sequence, place });
       }
+
+      place += block.type === 'image' ? 1 : 0;
     }
 
     rendered.push({ ...message, content });
   }
 
-  return { status: 'rendered', messages: rendered };
+  return { status: 'rendered', messages: rendered, images };
 }
 
 function findMarker(markers: readonly Marker[], record: number, place: number): Marker | undefined {
   return markers.find((candidate) => candidate.record === record && candidate.place === place);
+}
+
+// An inbox record names the marker the host wrote beside each image, as your message and an
+// approved call's result show one, so a left-out image keeps that one marker.
+function isMarkerShown(shown: readonly ShownMarker[], place: number, marker: string): boolean {
+  return shown.some((entry) => entry.place === place && entry.text === marker);
 }
 
 // Only the newest images record counts, because each one keeps the markers of the one before it.

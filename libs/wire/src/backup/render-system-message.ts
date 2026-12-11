@@ -6,6 +6,7 @@ export type SystemMessageType =
   | 'status'
   | 'summary'
   | 'compaction'
+  | 'images'
   | 'recent-turns'
   | 'events'
   | 'retrieved-memory'

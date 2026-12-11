@@ -3,11 +3,18 @@ import type { SealedAttachment } from './decode-attachment';
 import { decodeAttachment } from './decode-attachment';
 import { readRecordKeys } from './read-record-keys';
 
+export interface AttachmentRead {
+  // reads and opens only the attachments at these positions of each record, in position order, so
+  // a caller that shows some of a record's attachments decrypts none of the rest
+  readonly positions?: readonly number[];
+}
+
 export async function readRecordAttachments(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   sequences: readonly number[],
+  read: AttachmentRead = {},
 ): Promise<ReadonlyMap<number, RecordAttachments>> {
-  if (sequences.length === 0) {
+  if (sequences.length === 0 || read.positions?.length === 0) {
     return new Map();
   }
 
@@ -23,6 +30,9 @@ export async function readRecordAttachments(
       'records.key_id',
     ])
     .where('record_attachments.sequence', 'in', sequences)
+    .$if(read.positions !== undefined, (query) =>
+      query.where('record_attachments.position', 'in', read.positions ?? []),
+    )
     .orderBy('record_attachments.sequence')
     .orderBy('record_attachments.position')
     .execute();
