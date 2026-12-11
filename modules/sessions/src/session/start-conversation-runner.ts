@@ -7,6 +7,7 @@ import {
   readStoredFingerprint,
 } from '@heynixie/models';
 import type { Harness, ModelMeter, ResolvedProfile } from '@heynixie/models';
+import type { Sandbox } from '@heynixie/sandbox';
 import type { RunStep, TaskMessaging, TasksContext } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ToolEndpoint, ToolRunModel } from '@heynixie/tools/definition';
@@ -138,13 +139,15 @@ export async function startConversationRunner(
     () => createRun({ options, harness, endpoint, model, session, loop, abandoned }),
   );
 
-  // A guest whose stop never ended takes its sandbox with it, and the next step makes a new run in
-  // a new sandbox, whether or not the removal has ended.
+  // A guest whose stop never ended, or a forget of a loop thread, takes its sandbox with it, and
+  // the next step makes a new run in a new sandbox, whether or not the removal has ended.
+  const retireSandbox = (sandbox: Pick<Sandbox, 'id' | 'destroy'>) => {
+    hold.drop();
+    abandoned.remove(sandbox);
+  };
+
   const loop = buildLoopHarness(harness, options, {
-    remove: (sandbox) => {
-      hold.drop();
-      abandoned.remove(sandbox);
-    },
+    remove: retireSandbox,
     isAbandoned: abandoned.isAbandoned,
   });
 
@@ -182,6 +185,7 @@ export async function startConversationRunner(
           context: options.context,
           harness,
           sandbox: run?.sandbox ?? null,
+          retireSandbox,
           command: options.command,
           session,
           clearFetchPauses: options.clearFetchPauses,

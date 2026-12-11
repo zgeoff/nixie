@@ -14,13 +14,7 @@ export interface GuestPurgeSpec {
   readonly command: GuestCommand;
 }
 
-// The loop step's guest keeps no session state, because the host holds its transcript, so a
-// harness record with roles has nothing in its sandbox to purge.
 export async function runGuestPurge(spec: GuestPurgeSpec): Promise<void> {
-  if (spec.harness.roles !== null) {
-    return;
-  }
-
   const stream = await spec.sandbox.spawn({
     argv: spec.command.argv,
     env: spec.command.env,

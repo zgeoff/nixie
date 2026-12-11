@@ -69,15 +69,8 @@ export async function runModelRequest(
     return { request, inputBytes, end: buildNoGuestEnd(started.error) };
   }
 
+  const guest = bindGuestStop(loop, started.guest, log);
   const run = loop.step.run;
-
-  const guest = buildBoundedGuest(started.guest, {
-    clock: run.context.clock,
-    log,
-    onAbandoned: () => {
-      loop.loop.removeSandbox(run.sandbox);
-    },
-  });
 
   const frame = {
     type: 'request' as const,
@@ -137,20 +130,17 @@ type GuestStart =
   | { readonly guest: LoopGuest; readonly error: null }
   | { readonly guest: null; readonly error: unknown };
 
+type GuestLog = (event: string, fields: Readonly<Record<string, string | number>>) => void;
+
 // A stop stores nothing more and leaves no wait for the start, and a guest that starts after it is
-// stopped; nothing waits for that stop, so its failure is logged.
-async function startRequestGuest(
-  loop: LoopStep,
-  log: (event: string, fields: Readonly<Record<string, string | number>>) => void,
-): Promise<GuestStart> {
+// stopped through the same bounded stop; nothing waits for that stop.
+async function startRequestGuest(loop: LoopStep, log: GuestLog): Promise<GuestStart> {
   const stop = loop.step.signal;
 
   const started = await resolveBeforeAbort(resolveGuestStart(loop), stop, (late) => {
-    late.guest?.stop().catch((error: unknown) => {
-      log('loop_guest.stop_failed', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
+    if (late.guest !== null) {
+      void bindGuestStop(loop, late.guest, log).stop();
+    }
   });
 
   if (started.kind === 'aborted') {
@@ -170,6 +160,19 @@ async function resolveGuestStart(loop: LoopStep): Promise<GuestStart> {
   } catch (error) {
     return { guest: null, error };
   }
+}
+
+// The guest behind a bounded stop. A stop that fails or never ends retires the step's sandbox.
+function bindGuestStop(loop: LoopStep, guest: LoopGuest, log: GuestLog): LoopGuest {
+  const run = loop.step.run;
+
+  return buildBoundedGuest(guest, {
+    clock: run.context.clock,
+    log,
+    onAbandoned: () => {
+      loop.loop.removeSandbox(run.sandbox);
+    },
+  });
 }
 
 // A guest that never starts answers nothing, so the request ends as one whose channel closed.

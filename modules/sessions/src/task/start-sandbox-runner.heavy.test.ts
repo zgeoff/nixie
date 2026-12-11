@@ -4606,6 +4606,83 @@ test("it starts the next step of a task on the loop harness in a new sandbox onc
   }).toStrictEqual({ starts: 2, isNewSandbox: true, destroys: startedIn.slice(0, 1) });
 });
 
+test('it retires the sandbox of a task on the loop harness on a forget, with no wait for its removal, and the next step starts its guest in a new sandbox', async () => {
+  const ctx = await setupTest({ taskHarness: 'loop' });
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+    options: { persona: 'default', memory: 'read' },
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The morning tide is at 06:10.') },
+  ]);
+
+  // every destroy waits on a removal that the test never ends
+  const removal = Promise.withResolvers<void>();
+  const destroys: string[] = [];
+
+  const holdDestroy = (sandbox: Sandbox): Sandbox => ({
+    ...sandbox,
+    destroy: async () => {
+      destroys.push(sandbox.id);
+
+      await removal.promise;
+
+      await sandbox.destroy();
+    },
+  });
+
+  const sandboxes: SandboxAdapter = {
+    ...ctx.sandboxes,
+    create: async (spec) => {
+      const created = await ctx.sandboxes.create(spec);
+
+      return holdDestroy(created);
+    },
+    read: async (id) => {
+      const read = await ctx.sandboxes.read(id);
+
+      return read === null ? null : holdDestroy(read);
+    },
+    list: async (owner) => {
+      const listed = await ctx.sandboxes.list(owner);
+
+      return listed.map((sandbox) => holdDestroy(sandbox));
+    },
+  };
+
+  const startedIn: string[] = [];
+
+  const startGuest: StartLoopGuest = (sandbox) => {
+    startedIn.push(sandbox.id);
+
+    return scripted.startGuest();
+  };
+
+  const runner = await ctx.startRunner({
+    sandboxes,
+    loop: { startGuest, unansweredLimit: 3, expireAfterMs: 365 * 86_400_000 },
+  });
+
+  await ctx.runNextStep(runner);
+  await runner.cleanupSessions({ itemID: 'item-bees' });
+  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
+  await ctx.runNextStep(runner);
+
+  const [forgotten, next] = startedIn;
+
+  expect({
+    starts: startedIn.length,
+    isNewSandbox: next !== forgotten,
+    destroys,
+  }).toStrictEqual({ starts: 2, isNewSandbox: true, destroys: startedIn.slice(0, 1) });
+});
+
 test('it ends a task step on the loop harness held, with no further request in the sandbox of a guest whose stop it abandoned, and the next step sends that request from a new sandbox', async () => {
   const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();

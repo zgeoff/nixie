@@ -33,10 +33,10 @@ import type { SessionGuard } from '../utils/make-session-guard';
 import { makeSessionGuard } from '../utils/make-session-guard';
 import { resolveModelGrant } from '../utils/resolve-model-grant';
 import type { ModelGrantHolder } from '../utils/resolve-model-grant';
-import { runGuestPurge } from '../utils/run-guest-purge';
 import { buildLimitResult } from './build-limit-result';
 import { buildReachedLimit } from './build-reached-limit';
 import { buildTaskRun } from './build-task-run';
+import { cleanTaskSandboxes } from './clean-task-sandboxes';
 import { cleanTaskSession } from './clean-task-session';
 import { collectEndpointTools } from './collect-endpoint-tools';
 import { getHarnessImage } from './get-harness-image';
@@ -580,33 +580,19 @@ async function runTaskSessionCleanup(
         await cleanTaskSession(runner.options, {
           taskID,
           cause,
-          runGuestPurge: () => runTaskGuestPurge(runner, taskID),
+          cleanSandboxes: async (sandboxes) => {
+            await cleanTaskSandboxes({
+              run: await readStartedRun(runner, taskID),
+              sandboxes,
+              abandoned: runner.abandoned,
+              resolveImp: () => resolveTaskImp(runner, taskID),
+            });
+          },
         });
       });
     }
   } finally {
     // A turn that was in flight can set a pause until it drains, so the clear comes last.
     runner.options.clearFetchPauses();
-  }
-}
-
-async function runTaskGuestPurge(runner: TaskRunner, taskID: string): Promise<void> {
-  const imp = resolveTaskImp(runner, taskID);
-  const acquired = Promise.withResolvers<TaskImp>();
-
-  imp.send({ type: 'acquire', reply: acquired });
-
-  const held = await acquired.promise;
-
-  try {
-    const run = await readStartedRun(runner, taskID);
-
-    await runGuestPurge({
-      harness: run.harness,
-      sandbox: held.sandbox,
-      command: run.command,
-    });
-  } finally {
-    await releaseTaskImp(imp);
   }
 }

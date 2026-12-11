@@ -362,6 +362,39 @@ test('it removes the sandbox of a guest whose stop never ends, and the next turn
   });
 });
 
+test("it retires the conversation's sandbox on a forget, with no purge guest, and the next turn starts its guest in a new one", async () => {
+  const ctx = await setupTest();
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  const guestSandboxes: string[] = [];
+
+  const started = await ctx.startRunner([], {
+    startGuest: (sandbox) => {
+      guestSandboxes.push(sandbox.id);
+
+      return scripted.startGuest();
+    },
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await started.runner.cleanupSessions({ itemID: 'item-kale' });
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const [first, second] = guestSandboxes;
+
+  invariant(first !== undefined && second !== undefined, 'two guests started');
+
+  expect({
+    destroyed: ctx.sandboxes.destroyed,
+    purged: ctx.sandboxes.purged,
+    isNewSandbox: first !== second,
+  }).toStrictEqual({ destroyed: [first], purged: [], isNewSandbox: true });
+});
+
 test('it stores an answer that holds no usage with the estimate, marked as estimated, and spends it', async () => {
   const ctx = await setupTest();
 
@@ -1217,7 +1250,7 @@ test("it sends no request frame and ends the step held when a forget finishes wh
   });
 });
 
-test('it drops a failed stop of a guest that starts after a session cleanup aborted the step, and ends the step held', async () => {
+test('it stops a guest that starts after a session cleanup aborted the step, and ends the step held', async () => {
   const ctx = await setupTest();
 
   const scripted = buildScriptedLoopGuest([
@@ -1258,6 +1291,49 @@ test('it drops a failed stop of a guest that starts after a session cleanup abor
     stops: stops.count,
     records: records.map((record) => [record.kind, record.payload['isHeld'] ?? null]),
   }).toStrictEqual({ stops: 1, records: [['task.step_interrupted', true]] });
+});
+
+test('it removes the sandbox of a guest whose stop fails, and the next turn starts its guest in a new one', async () => {
+  const ctx = await setupTest();
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  const guestSandboxes: string[] = [];
+  const stops = { count: 0 };
+
+  const started = await ctx.startRunner([], {
+    startGuest: async (sandbox) => {
+      guestSandboxes.push(sandbox.id);
+
+      const guest = await scripted.startGuest();
+
+      return {
+        ...guest,
+        stop: () => {
+          stops.count += 1;
+
+          return stops.count === 1
+            ? Promise.reject(new Error('the sandbox is gone'))
+            : guest.stop();
+        },
+      };
+    },
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const [first, second] = guestSandboxes;
+
+  invariant(first !== undefined && second !== undefined, 'two guests started');
+
+  expect({ destroyed: ctx.sandboxes.destroyed, isNewSandbox: first !== second }).toStrictEqual({
+    destroyed: [first],
+    isNewSandbox: true,
+  });
 });
 
 test("it stops the request's guest and sends no frame when the cut check before the send fails", async () => {

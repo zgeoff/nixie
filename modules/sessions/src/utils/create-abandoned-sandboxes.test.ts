@@ -36,6 +36,25 @@ test('it marks a sandbox as abandoned before its removal ends, and starts the re
   }).toStrictEqual({ isAbandoned: true, isOtherAbandoned: false, destroys: 1 });
 });
 
+test('it removes a sandbox once however many times it is marked', () => {
+  const ctx = setupTest();
+  const destroys = { count: 0 };
+
+  const sandbox = buildMockSandbox({
+    id: 'imp-tides',
+    destroy: () => {
+      destroys.count += 1;
+
+      return new Promise<void>(() => {});
+    },
+  });
+
+  ctx.abandoned.remove(sandbox);
+  ctx.abandoned.remove(sandbox);
+
+  expect(destroys.count).toBe(1);
+});
+
 test('it logs a removal that fails and keeps the sandbox marked', async () => {
   const ctx = setupTest();
 

@@ -5,7 +5,7 @@ import { removeSandboxes } from '@heynixie/sandbox';
 export interface AbandonedSandboxes {
   // Marks the sandbox at once as one that no step uses or keeps again, then removes it in the
   // background, so no wait of a step or a forget depends on the removal. A failed removal is
-  // logged, and the sandbox stays marked.
+  // logged, and the sandbox stays marked. A sandbox already marked is removed only once.
   readonly remove: (sandbox: Pick<Sandbox, 'id' | 'destroy'>) => void;
 
   readonly isAbandoned: (sandboxID: string) => boolean;
@@ -18,6 +18,10 @@ export function createAbandonedSandboxes(log: Logger): AbandonedSandboxes {
 
   return {
     remove: (sandbox) => {
+      if (abandoned.has(sandbox.id)) {
+        return;
+      }
+
       abandoned.add(sandbox.id);
 
       // removeSandboxes logs each failure and never rejects

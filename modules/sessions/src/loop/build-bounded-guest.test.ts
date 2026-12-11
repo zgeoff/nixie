@@ -75,11 +75,15 @@ test('it gives up on a guest whose stop never ends after 5 seconds, logs it and 
   });
 });
 
-test('it logs and drops a stop of the guest that fails', async () => {
+test('it logs a stop of the guest that fails, and abandons what holds the guest once', async () => {
   const ctx = setupTest();
   const guest = ctx.bound(() => Promise.reject(new Error('the sandbox is gone')));
 
   await guest.stop();
+  await guest.stop();
 
-  expect(ctx.events).toStrictEqual([['loop_guest.stop_failed', { error: 'the sandbox is gone' }]]);
+  expect({ abandons: ctx.abandons.count, events: ctx.events }).toStrictEqual({
+    abandons: 1,
+    events: [['loop_guest.stop_failed', { error: 'the sandbox is gone' }]],
+  });
 });
