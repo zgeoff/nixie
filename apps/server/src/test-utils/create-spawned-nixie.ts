@@ -535,8 +535,7 @@ async function rejectOnStartRetry(nixie: NixieProcess, state: ExitState): Promis
     settled.isDone = true;
   })();
 
-  const readRetryLine = () =>
-    parseLogLines(nixie.readStdout()).find((line) => line['event'] === 'start.retry');
+  const readRetryLine = () => findRetryLine(nixie.readStdout());
 
   await waitForCondition(() => settled.isDone || state.hasExited || readRetryLine() !== undefined, {
     timeoutMs: Number.POSITIVE_INFINITY,
@@ -548,6 +547,27 @@ async function rejectOnStartRetry(nixie: NixieProcess, state: ExitState): Promis
     throw new Error(
       `nixie retried its start step ${String(retry['step'])}: ${String(retry['message'])}`,
     );
+  }
+}
+
+// The watch runs on every start, so it reads only whole lines that name the retry, and a line it
+// cannot parse never fails a start.
+function findRetryLine(stdout: string): LogLine | undefined {
+  const whole = stdout.split('\n').slice(0, -1);
+
+  return whole
+    .filter((line) => line.startsWith('{') && line.includes('"start.retry"'))
+    .map((line) => logLineSchema.safeParse(parseJSONLine(line)).data)
+    .find((line) => line?.['event'] === 'start.retry');
+}
+
+function parseJSONLine(line: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(line);
+
+    return parsed;
+  } catch {
+    return null;
   }
 }
 
