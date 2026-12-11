@@ -2,6 +2,7 @@ import type { GrantSpec } from '@heynixie/sandbox';
 import { listModelAPIGlobs } from '@heynixie/wire/gateway';
 import { buildGrantEnv, harnessCapabilities } from '@heynixie/wire/guest';
 import type { HarnessDefinition } from '../model/harness';
+import { harnessRoles } from '../role/harness-roles';
 import type { ModelProfile, ReasoningEffort } from '../types';
 import { agentSDKProfileSchema } from './agent-sdk-profile-schema';
 import { getCLIContextWindow } from './get-cli-context-window';
@@ -45,6 +46,7 @@ export const agentSDKHarnessDefinition: HarnessDefinition<'agent-sdk', AgentSDKP
     toolCallWaitMs: 900_000,
 
     capabilities: harnessCapabilities['agent-sdk'],
+    roles: harnessRoles['agent-sdk'],
     providerName: 'Claude',
     secretHeader: profile.authHeader,
     contextWindow: profile.contextTokens ?? getCLIContextWindow(profile.model),

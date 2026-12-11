@@ -3,6 +3,7 @@ import { listModelAPIGlobs } from '@heynixie/wire/gateway';
 import type { codexEfforts } from '@heynixie/wire/guest';
 import { codexAPIKeyEnvName, harnessCapabilities } from '@heynixie/wire/guest';
 import type { HarnessDefinition } from '../model/harness';
+import { harnessRoles } from '../role/harness-roles';
 import type { ModelProfile } from '../types';
 import { codexProfileSchema } from './codex-profile-schema';
 
@@ -41,6 +42,7 @@ export const codexHarnessDefinition: HarnessDefinition<'codex', CodexProfile> = 
     // the CLI's per-server tool-call timeout, which the tool-call wait probe proves
     toolCallWaitMs: 900_000,
     capabilities: harnessCapabilities.codex,
+    roles: harnessRoles.codex,
     providerName: 'ChatGPT',
 
     // The ChatGPT plan login confirms this on a real model.

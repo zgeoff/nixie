@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { loopTurnProfileSchema } from '../utils/loop-turn-profile';
 import { frameInputSchema } from './frame-input';
 import { jsonObjectSchema } from './json-object';
-import { loopTurnProfileSchema } from './loop-turn-profile';
 
 // `request` is the sequence of the request's model.request_started record. `output` is a JSON
 // Schema that the answer's text must fit, which only the checker sets.

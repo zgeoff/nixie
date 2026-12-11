@@ -1,0 +1,64 @@
+import { deploymentReference, storedReference } from '@heynixie/credentials';
+import { z } from 'zod';
+import { modelPricesSchema } from '../agent/model-prices-schema';
+import type { LoopProfile } from './loop-harness-definition';
+
+const imagesSchema = z.strictObject({
+  count: z.int().positive(),
+  bytes: z.int().positive(),
+});
+
+const chatgptBaseURL = 'https://chatgpt.com';
+
+// The strict object refuses auth_header: the profile's api and plan_login decide the header.
+export const loopProfileSchema = z
+  .strictObject({
+    harness: z.literal('loop'),
+    api: z.enum(['anthropic-messages', 'openai-responses']),
+    base_url: z.url({ protocol: /^https?$/u }),
+    credential: z.union([deploymentReference, storedReference]),
+    model: z.string().min(1),
+    effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
+    context_window: z.int().positive(),
+    prices: modelPricesSchema.optional(),
+
+    // the most one request carries
+    images: imagesSchema.default({ count: 100, bytes: 25_165_824 }),
+    cache_ttl: z.enum(['5m', '1h']).default('5m'),
+
+    // true when the credential is a plan login
+    plan_login: z.boolean().default(false),
+
+    // false for a model that cannot load a tool inside a conversation
+    tool_search: z.boolean().default(true),
+  })
+  .superRefine((input, ctx) => {
+    // a ChatGPT plan's requests go to the model gateway's plan route of the profile's ID, as a Codex
+    // plan profile's do
+    if (input.plan_login && input.api === 'openai-responses' && !isChatGPTBaseURL(input.base_url)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['base_url'],
+        message: `a profile with plan_login on openai-responses sets base_url to ${chatgptBaseURL}`,
+      });
+    }
+  })
+  .transform((input): Omit<LoopProfile, 'id'> => ({
+    harness: input.harness,
+    api: input.api,
+    baseURL: input.base_url,
+    credential: input.credential,
+    model: input.model,
+    effort: input.effort,
+    contextWindow: input.context_window,
+    prices: input.prices ?? null,
+    images: input.images,
+    cacheTTL: input.cache_ttl,
+    planLogin: input.plan_login,
+    toolSearch: input.tool_search,
+  }));
+
+// the sandbox's path starts after the origin, so the broker's grant on this host covers it
+function isChatGPTBaseURL(baseURL: string): boolean {
+  return baseURL === chatgptBaseURL || baseURL === `${chatgptBaseURL}/`;
+}

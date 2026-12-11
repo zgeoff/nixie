@@ -1,4 +1,5 @@
 export { buildMockCodexProfile } from './build-mock-codex-profile';
+export { buildMockLoopProfile } from './build-mock-loop-profile';
 export { buildMockInputAddedRecord } from './build-mock-input-added-record';
 export { buildMockMessageRecord } from './build-mock-message-record';
 export { buildMockModelProfile } from './build-mock-model-profile';

@@ -67,6 +67,8 @@ export { resolveModelCredentials } from './model/resolve-model-credentials';
 export { getCLIContextWindow } from './agent/get-cli-context-window';
 export type { AgentSDKProfile } from './agent/agent-sdk-harness-definition';
 export type { CodexProfile } from './codex/codex-harness-definition';
+export type { LoopProfile } from './loop/loop-harness-definition';
+export { harnessRoles } from './role/harness-roles';
 export { planLogin } from './codex/plan-login';
 export { bindHarness, harnesses } from './model/bind-harness';
 export type { Harness, HarnessEntry, HarnessGuest, HarnessSession } from './model/harness';
