@@ -91,8 +91,6 @@ async function setupTest() {
         undefined,
         marksSchema,
       ),
-
-    // the path of the route the router last rendered, or null while it is loading one
     readSettledPath: async () => {
       const settled: unknown = await view.evaluate(
         "__TSR_ROUTER__.state.status === 'idle' ? __TSR_ROUTER__.state.resolvedLocation.pathname : null",
@@ -165,7 +163,7 @@ test('it marks the current page in the bar, and its parent on a detail page', as
           settledPath: stop.path,
         });
       },
-      { timeout: 10_000 },
+      { timeout: 8000 },
     );
 
     reached.push(stop.label);
@@ -196,7 +194,7 @@ test('it marks the current page in the bar, and its parent on a detail page', as
 
         expect(marks).toStrictEqual({ marked: [detail.label], path: detail.path });
       },
-      { timeout: 10_000 },
+      { timeout: 8000 },
     );
   }
 });

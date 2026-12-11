@@ -29,8 +29,6 @@ const workerRegistrationSchema = z.object({
 
 const registrationUpdateSchema = z.object({ registrations: z.array(workerRegistrationSchema) });
 
-// Makes the worker's showNotification report when each notice it shows has settled, and arms the
-// promise that the next one resolves.
 const armNoticeWatch = `(() => {
   if (globalThis.harnessShowNotification === undefined) {
     const show = registration.showNotification.bind(registration);
@@ -39,9 +37,11 @@ const armNoticeWatch = `(() => {
 
     registration.showNotification = (...args) => {
       const shown = show(...args);
-      const settle = () => globalThis.harnessSettleNotice();
 
-      shown.then(settle, settle);
+      shown.then(
+        () => globalThis.harnessSettleNotice?.(true),
+        () => globalThis.harnessSettleNotice?.(false),
+      );
 
       return shown;
     };
@@ -52,10 +52,21 @@ const armNoticeWatch = `(() => {
   });
 })()`;
 
-const waitForNextNotice = `Promise.race([
-  globalThis.harnessNextNotice,
-  new Promise((_, reject) => setTimeout(() => reject(new Error('no notice within 5 s')), 5000)),
-])`;
+// A worker that Chrome restarted since the watch was armed has lost it, so the wait fails.
+const waitForNextNotice = `(async () => {
+  if (globalThis.harnessNextNotice === undefined) {
+    throw new Error('the worker restarted and lost the watch');
+  }
+
+  const isShown = await Promise.race([
+    globalThis.harnessNextNotice,
+    new Promise((resolve) => setTimeout(() => resolve(false), 5000)),
+  ]);
+
+  if (!isShown) {
+    throw new Error('no notice shown within 5 s');
+  }
+})()`;
 
 // Lets the view's pages of the app's origin show notices, and follows the service worker that the
 // notices page registers, so a test can deliver a push to it and tap the notice it shows.
@@ -68,9 +79,14 @@ export async function setupBrowserPush(view: Bun.WebView, appURL: string): Promi
   view.addEventListener('ServiceWorker.workerRegistrationUpdated', (event) => {
     const data: unknown = Reflect.get(event, 'data');
     const updated = registrationUpdateSchema.parse(data);
-    const own = updated.registrations.find((one) => one.scopeURL === appScope && !one.isDeleted);
+    const own = updated.registrations.filter((one) => one.scopeURL === appScope);
+    const live = own.find((one) => !one.isDeleted);
 
-    registration.id = own?.registrationId ?? registration.id;
+    const isHeldDeleted = own.some(
+      (one) => one.isDeleted && one.registrationId === registration.id,
+    );
+
+    registration.id = live?.registrationId ?? (isHeldDeleted ? '' : registration.id);
   });
 
   await view.cdp('ServiceWorker.enable');
@@ -112,6 +128,7 @@ export async function setupBrowserPush(view: Bun.WebView, appURL: string): Promi
       const isArmed = await runInWorker(view, appURL, armNoticeWatch);
 
       invariant(isArmed, 'the service worker could not watch for its next notice');
+      invariant(registration.id !== '', 'the app has no service worker registration');
 
       await view.cdp('ServiceWorker.deliverPushMessage', {
         origin: new URL(appURL).origin,
@@ -142,8 +159,6 @@ const evaluateAnswerSchema = z.object({
   result: z.object({ exceptionDetails: z.unknown().optional() }).optional(),
 });
 
-// Runs the expression in the app's service worker, awaits its promise, and says whether it ran
-// without throwing.
 async function runInWorker(
   view: Bun.WebView,
   appURL: string,
@@ -166,7 +181,7 @@ async function runInWorker(
   });
 
   const answered = new Promise<z.output<typeof evaluateAnswerSchema>>((resolve) => {
-    view.addEventListener('Target.receivedMessageFromTarget', (event) => {
+    const onMessage = (event: Event): void => {
       const received = workerMessageSchema.safeParse(Reflect.get(event, 'data'));
 
       if (!received.success || received.data.sessionId !== attached.sessionId) {
@@ -176,9 +191,13 @@ async function runInWorker(
       const answer = evaluateAnswerSchema.safeParse(JSON.parse(received.data.message));
 
       if (answer.success) {
+        view.removeEventListener('Target.receivedMessageFromTarget', onMessage);
+
         resolve(answer.data);
       }
-    });
+    };
+
+    view.addEventListener('Target.receivedMessageFromTarget', onMessage);
   });
 
   await view.cdp('Target.sendMessageToTarget', {
@@ -192,10 +211,12 @@ async function runInWorker(
 
   const answer = await answered;
 
-  return answer.result?.exceptionDetails === undefined;
+  await view.cdp('Target.detachFromTarget', { sessionId: attached.sessionId });
+
+  // a protocol error answers with no result at all
+  return answer.result !== undefined && answer.result.exceptionDetails === undefined;
 }
 
-// The user's tap: the worker's own handler runs on the click event of the notice that links there.
 function buildNoticeTap(link: string): string {
   return `(async () => {
     const notification = (await registration.getNotifications()).find(

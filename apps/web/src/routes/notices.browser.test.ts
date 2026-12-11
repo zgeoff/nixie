@@ -31,12 +31,8 @@ async function setupTest() {
   const push = await setupBrowserPush(view, app.url);
 
   onTestFinished(async () => {
-    // a page of this origin, because a blank page has no service worker API
-    await view.navigate(`${app.url}/service-worker.js`);
-
-    await view.evaluate(
-      `navigator.serviceWorker.getRegistrations().then((all) => Promise.all(all.map((one) => one.unregister())))`,
-    );
+    // through the browser, because the page may still be on its way to a notice's link
+    await view.cdp('ServiceWorker.unregister', { scopeURL: `${app.url}/` });
   });
 
   onTestFinished(() => {
