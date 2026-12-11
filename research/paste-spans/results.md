@@ -2,9 +2,12 @@
 
 This spike records, in a text box, which spans of a message you typed and which arrived by paste,
 drop or another route, and keeps those spans correct through later edits. The memory write rules
-need the record: a quote from a pasted span never counts as your evidence. The page runs the span
-logic that the web client ships in `@heynixie/contract`, wired the way the client's composer wires
-it.
+once needed the record, because a quote from a pasted span never counted as your evidence. Memory
+writes now cite events and quote nothing, so the web client labels only a paste or a drop from
+`inputType`, and counts every other input as typed, undo, prediction and dictation included. The
+findings below describe the earlier client that labelled an input `unknown` when it could not tell.
+The page runs the span logic that the web client ships in `@heynixie/contract`, wired the way the
+client's composer wires it, so it no longer reproduces those `unknown` labels.
 
 ## Question
 
@@ -44,15 +47,16 @@ Drive the keyboard with `adb shell input tap`, `swipe` and `motionevent`, never
 
 ## Answer
 
-On the desktop, all 3 browsers label a paste right and keep the spans right through every edit. On
-Android, 2 Gboard paths insert pasted text as `insertText`, and the client labels it `typed`: the
-clipboard chip and Gboard's own undo. The mapping of that run could not tell them from typing, and
-the client now applies the rule in [the client fix](#the-client-fix). Gboard's voice typing inserts
-each spoken sentence as one composition, and the voice typing run labelled the dictated words
-`typed`, which the memory quote check of the time forbade. The client applies the same rule to a
-composition, as [voice typing](#android-voice-typing) shows, and a dictation of one word still lands
-`typed`, because the keyboard marks no dictation. After a change to the span logic, rerun the spike
-with the commands in [Setup](#setup).
+The client no longer applies the rules that this section calls the client's. On the desktop, all 3
+browsers label a paste right and keep the spans right through every edit. On Android, 2 Gboard paths
+insert pasted text as `insertText`, and the client labels it `typed`: the clipboard chip and
+Gboard's own undo. The mapping of that run could not tell them from typing, and the client now
+applies the rule in [the client fix](#the-client-fix). Gboard's voice typing inserts each spoken
+sentence as one composition, and the voice typing run labelled the dictated words `typed`, which the
+memory quote check of the time forbade. The client applies the same rule to a composition, as
+[voice typing](#android-voice-typing) shows, and a dictation of one word still lands `typed`,
+because the keyboard marks no dictation. After a change to the span logic, rerun the spike with the
+commands in [Setup](#setup).
 
 ### Desktop browsers
 
@@ -75,8 +79,8 @@ Firefox delivers Playwright's `insertText` as `insertCompositionText`, which the
 - **Source:** it comes from `inputType`, not the `paste` event. One mapping covers paste, drop and
   autocorrect. Undo and redo arrive as `historyUndo` and `historyRedo`, which say nothing about
   where the restored text came from, so the mapping labels them `unknown`.
-- **Failing closed:** every input type outside the typed list becomes `unknown`, so evidence under
-  0008 needs an affirmative `typed`.
+- **Failing closed:** every input type outside the typed list, apart from a drop, becomes `unknown`,
+  so evidence under 0008 needs an affirmative `typed`.
 - **Selection:** it pins each edit. Comparing the 2 strings alone is ambiguous next to repeated
   text, and each ambiguity can leave a pasted character labelled typed. Reading the selection and
   the direction of a delete on `beforeinput` resolves each one, and the contract package's unit
