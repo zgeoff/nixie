@@ -9,11 +9,12 @@ export const sandboxImageKeys = [
   'codex',
   'computer',
   'render',
+  'loop',
 ] as const;
 
 // The images that a manifest may hold and no release builds yet. A test build names one from a
 // locally built image or bundle.
-const unreleasedImageKeys = ['loop'] as const;
+const unreleasedImageKeys = [] as const;
 
 export type ReleasedImageKey = (typeof sandboxImageKeys)[number];
 
