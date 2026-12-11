@@ -31,8 +31,8 @@ test('#collectOrderedRows puts the groups in digest order, lifting rows first am
   expect(collectOrderedRows(rows).map((row) => row.id)).toStrictEqual([
     'lifting',
     'always-ask',
-    'routine',
     'memory',
+    'routine',
     'deferred',
   ]);
 });

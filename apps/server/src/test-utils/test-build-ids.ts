@@ -37,7 +37,6 @@ const faultPointTexts: Readonly<Record<FaultPointID, string>> = {
   'memory.recall.ranked': 'memory.recall.ranked',
   'memory.recall.checked': 'memory.recall.checked',
   'memory.lapse.read': 'memory.lapse.read',
-  'memory.approval.opened': 'memory.approval.opened',
   'memory.purge.keys_created': 'memory.purge.keys_created',
   'memory.purge.closed': 'memory.purge.closed',
   'memory.purge.keys_removed': 'memory.purge.keys_removed',
