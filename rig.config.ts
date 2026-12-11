@@ -16,7 +16,9 @@ export default defineRig({
 
     // 150M until the tool route stops leaving garbage per call; then back to rig's 100M default
     unit: { testMemory: '150M' },
-    imp: { limit: '14s', testMemory: '1G' },
+
+    // a loop harness test boots nixie and a VM per sandbox on a real impd, and took 15 s to 30 s there
+    imp: { limit: '60s', start: 'scripts/test-utils/prepare-imp-lane.ts', testMemory: '1G' },
 
     // the shell guest's commands run in their own user namespace, which needs a runner that allows it
     userns: { limit: '5s', testMemory: '1G' },

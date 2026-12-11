@@ -16,7 +16,6 @@ import {
   readTestWriterEpoch,
   writeTestMigratedData,
 } from '@heynixie/log/test-utils';
-import type { LogLevel } from '@heynixie/logger';
 import type { TestMemoryItem } from '@heynixie/memory/test-utils';
 import { readTestMemoryItems } from '@heynixie/memory/test-utils';
 import type { TestLease, TestTask, TestTimer } from '@heynixie/tasks/test-utils';
@@ -47,14 +46,21 @@ import { buildServeArgs } from './build-serve-args';
 import { readDataFiles } from './read-data-files';
 import { readTestBundle } from './read-test-bundle';
 import { readTestRecords } from './read-test-records';
+import { removeCreatedImps } from './remove-created-imps';
 import { runHostCommand } from './run-host-command';
-import type { AdvanceSteps, GoogleAPISite, MatchRecord, SweptState, TestRecord } from './types';
+import type {
+  AdvanceSteps,
+  MatchRecord,
+  SpawnedNixieOptions,
+  SweptState,
+  TestRecord,
+} from './types';
 import { waitForMatch } from './wait-for-match';
 import { waitForQueueCheck } from './wait-for-queue-check';
-import type { BootFileExtras, BootFiles } from './write-boot-files';
+import type { BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
 
-export type { SweptState } from './types';
+export type { SpawnedNixieOptions, SweptState } from './types';
 
 type LogLine = Readonly<Record<string, unknown>>;
 
@@ -146,92 +152,6 @@ export interface SpawnedNixie extends BootFiles {
   readonly readSandboxIDs: () => Promise<readonly string[]>;
 }
 
-interface ModelRoute {
-  readonly baseURL: string;
-  readonly config: readonly string[];
-}
-
-export interface SpawnedNixieOptions {
-  readonly isCheckerScripted?: boolean;
-
-  readonly extraConfig?: readonly string[];
-
-  // the address of a fake Google, which a test build reaches Google's endpoints at
-  readonly googleURL?: string;
-
-  // the URL of a plain-http site on a loopback address, which the fetch sandbox's stand-in reads the
-  // body and the package of a device page's declared fetch and approved package from, in place of
-  // the web
-  readonly fetchSiteURL?: string;
-
-  // the HTTPS site of that fake Google, which the credential store's fetcher sends API requests to
-  readonly googleAPI?: GoogleAPISite;
-
-  // the URL of a double of atc-gateway that the coding runner calls in place of the configured one
-  readonly atcURL?: string;
-
-  // settings of the config's `memory` section beside the checker timeout, by their config names
-  readonly memoryConfig?: Readonly<Record<string, number>>;
-
-  // lines for the secrets file, such as a connector credential
-  readonly extraSecrets?: readonly string[];
-
-  // Puts a proxy in front of the model double: it takes the double's URL and gives back the base
-  // URL the profile names and the config lines the proxy needs.
-  readonly routeModel?: (upstreamURL: string) => Promise<ModelRoute>;
-
-  readonly logLevel?: LogLevel;
-
-  // where the model credential lives: the secrets file, or the sandbox backend, which a deployment
-  // with a spending gateway uses
-  readonly modelCredential?: BootFileExtras['modelCredential'];
-
-  readonly release?: string;
-
-  // leaves the data directory empty, so the first start migrates it from nothing
-  readonly isDataEmpty?: boolean;
-
-  // The entry file of the test bundle to run, where a suite gets it from a rig program; the test
-  // bundle that the unit run builds otherwise
-  readonly entry?: string;
-
-  readonly backups?: boolean;
-
-  // the price of a call in dollars per minute, on the harness's fake speech layer. A test nixie has
-  // calls on at 0.05 a minute unless this says otherwise.
-  readonly voicePricePerMinute?: number;
-
-  // task definitions that the boot files hold, so the first seed arms their triggers
-  readonly taskDefinitions?: BootFileExtras['taskDefinitions'];
-
-  // skills that the boot files hold, which a task definition may list
-  readonly skills?: BootFileExtras['skills'];
-
-  // the text of a rules file beside the starter rules
-  readonly extraRulesText?: string;
-
-  // leaves the computer or the code tool's section out of the config, which turns the feature off
-  readonly isComputerOff?: boolean;
-  readonly isCodeOff?: boolean;
-  readonly isGoogleOff?: boolean;
-  readonly isDevicesOff?: boolean;
-  readonly isMcpOff?: boolean;
-
-  // leaves the voice section out of the config, which turns calls off
-  readonly isVoiceOff?: boolean;
-
-  // runs the conversation on the loop step, with a guest that `addLoopReplies` scripts
-  readonly isLoopHarness?: boolean;
-
-  // the entry file of a loop guest bundle that writeLoopGuestBundle wrote: runs the conversation on
-  // the loop step, with that guest in each step's sandbox
-  readonly loopBundle?: string;
-
-  // the conversation profile's context window, which sets where a compaction starts, and image limit
-  readonly conversationContextTokens?: number;
-  readonly loopImages?: BootFileExtras['loopImages'];
-}
-
 // A turn runs the real SDK in a guest process, which takes a few seconds on a slow host, and each
 // wait ends inside the e2e lane's 15 s limit per test, so a slow turn fails on the wait it missed.
 const recordTimeoutMs = 10_000;
@@ -273,6 +193,12 @@ export async function createSpawnedNixie(
   }
 
   const reader = startLogReader(files.dataDir, stack);
+  const impd = options.impd;
+
+  // after nixie stops, so it creates no imp past the removal, and before the reader closes
+  if (impd !== undefined) {
+    stack.defer(() => removeCreatedImps(impd, reader.readRecords));
+  }
 
   // a start from source transpiles the whole server each time, so each start runs the test bundle
   // that the run builds once
@@ -410,6 +336,7 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
     ...toExactOptional(pick(options, ['conversationContextTokens', 'loopImages'])),
     ...(options.isLoopHarness === true ? { loopGuest: 'scripted' as const } : {}),
     ...(options.loopBundle === undefined ? {} : { loopGuest: 'sandbox' as const }),
+    ...(options.impd === undefined ? {} : { impd: options.impd, loopGuest: 'sandbox' as const }),
   };
 }
 

@@ -252,6 +252,43 @@ test('it selects the adapter it names', async () => {
   expect(config.sandbox).toStrictEqual({ adapter: 'imp' });
 });
 
+test('it points the imp adapter at the impd a test names, with its token and its manifest', async () => {
+  const ctx = await setupTest();
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    impd: {
+      url: 'http://192.0.2.20:7070',
+      token: 'impd-garden-token',
+      manifest: {
+        loop: 'registry.example.com/nixie-loop@sha256:1111111111111111111111111111111111111111111111111111111111111111',
+      },
+    },
+  });
+
+  const config = await loadDeploymentConfig(files.configPath);
+
+  const secrets = await loadSecrets({
+    path: join(ctx.directory, 'secrets.yaml'),
+    sopsArgv: [files.sopsPath],
+  });
+
+  const images = await loadSandboxManifest(files.manifestPath);
+
+  expect({
+    sandbox: config.sandbox,
+    impURL: config.imp?.url,
+    token: secrets.impdToken,
+    images: Object.keys(images),
+  }).toStrictEqual({
+    sandbox: { adapter: 'imp' },
+    impURL: 'http://192.0.2.20:7070',
+    token: 'impd-garden-token',
+    images: ['loop'],
+  });
+});
+
 test('it keeps backups off unless the test asks for them', async () => {
   const ctx = await setupTest();
 

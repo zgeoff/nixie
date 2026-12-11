@@ -31,6 +31,14 @@ interface BootSkill {
   readonly body: string;
 }
 
+export interface TestImpd {
+  readonly url: string;
+  readonly token: string;
+
+  // each image key's reference, pinned by digest
+  readonly manifest: Readonly<Record<string, string>>;
+}
+
 export interface BootFileExtras {
   readonly config: readonly string[];
 
@@ -41,6 +49,10 @@ export interface BootFileExtras {
   readonly logLevel?: LogLevel;
 
   readonly sandboxAdapter?: 'imp' | 'test';
+
+  // a real impd that the imp adapter reaches, and the sandbox manifest whose images it holds or can
+  // pull; left out, the config names an impd that no test runs and a manifest of made-up digests
+  readonly impd?: TestImpd;
 
   // the definitions carry the starter rules, which a test then approves
   readonly hasStarterRules?: boolean;
@@ -115,7 +127,7 @@ export async function writeBootFiles(
     ...buildConfigLines(directory, modelURL, extras),
     ...(extras.definitions ?? []).map((line) => `  ${line}`),
     'sandbox:',
-    `  adapter: ${extras.sandboxAdapter ?? 'test'}`,
+    `  adapter: ${extras.impd === undefined ? (extras.sandboxAdapter ?? 'test') : 'imp'}`,
 
     // a start stages a backup set at once, which copies both databases, so a test that does not ask
     // for backups keeps them off
@@ -205,7 +217,7 @@ async function writeSecrets(
 ): Promise<void> {
   const lines = [
     `deployment_key: ${deploymentKey}`,
-    'impd_token: impd-test-token',
+    `impd_token: ${extras.impd?.token ?? 'impd-test-token'}`,
     ...(extras.modelCredential === 'sandbox-backend' || extras.modelCredential === 'stored'
       ? []
       : ['model_credentials:', '  scripted: scripted-model-key']),
@@ -218,6 +230,12 @@ async function writeSecrets(
 // A manifest of a feature that is off leaves that feature's image out, so a start that still needs
 // the image refuses.
 async function writeManifest(path: string, extras: BootFileExtras): Promise<void> {
+  if (extras.impd !== undefined) {
+    await writeFile(path, JSON.stringify(extras.impd.manifest));
+
+    return;
+  }
+
   const manifest = {
     conversation: `ghcr.io/example/nixie-conversation@sha256:${'c'.repeat(64)}`,
     fetch: `ghcr.io/example/nixie-fetch@sha256:${'f'.repeat(64)}`,
@@ -302,7 +320,7 @@ function buildConfigLines(
         `    ${name}: { profile: selectable-${name}, description: "The ${name} test model" }`,
     ),
     'imp:',
-    '  url: http://127.0.0.1:7070',
+    `  url: ${extras.impd?.url ?? 'http://127.0.0.1:7070'}`,
     ...(extras.isComputerOff === true ? [] : ['computer: {}']),
     ...(extras.isCodeOff === true ? [] : ['code: {}']),
     ...(extras.isGoogleOff === true || extras.config.includes('google:') ? [] : ['google: {}']),
