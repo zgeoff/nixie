@@ -88,8 +88,12 @@ async function setupTest() {
     },
   });
 
-  // one approved call that waits for a step, which writes its outcome to the inbox when it runs
-  const approval = { isPending: false };
+  // one approved call that waits for a step, which writes its outcome to the inbox when it runs; a
+  // test that sets `images` gets a call that ran and returned those images
+  const approval: { isPending: boolean; images: readonly Uint8Array[] | null } = {
+    isPending: false,
+    images: null,
+  };
 
   // runs inside the session guard, after the runner read the inbox and before the step renders it
   const insideGuard = { run: () => Promise.resolve() };
@@ -120,6 +124,51 @@ async function setupTest() {
         callSequence: 1,
         actionHash: 'sha256:any',
       });
+
+      const images = approval.images;
+
+      if (images !== null) {
+        const [result] = await writeRecords(tasks.context.log, [
+          {
+            kind: 'tool_result',
+            definitions: { snapshotHash: 'sha256:test' },
+            thread: 'conversation',
+            payload: {
+              callID: 'call-1',
+              runID: 'conversation',
+              toolUseID: null,
+              outcome: 'result',
+              actionID: 'action-1',
+              sources: { text: 'owner_data' },
+            },
+            erasable: { result: { taken: true } },
+            contentSource: 'owner_data',
+          },
+        ]);
+
+        const [done] = await writeInboxRecords(tasks.context, [
+          {
+            kind: 'action.outcome',
+            definitions: { snapshotHash: 'sha256:test' },
+            thread: 'conversation',
+            payload: {
+              actionID: 'action-1',
+              status: 'done',
+              attempt: 1,
+              reason: null,
+              resultSequence: result?.sequence ?? 0,
+            },
+            erasable: {},
+          },
+        ]);
+
+        const reply = {
+          result: { taken: true },
+          images: images.map((bytes) => ({ mediaType: 'image/png', bytes })),
+        };
+
+        return [{ outcomeSequence: done?.sequence ?? 0, reply }];
+      }
 
       const [outcome] = await writeInboxRecords(tasks.context, [
         {
@@ -1975,6 +2024,32 @@ test('it runs an approved call before its request, sends its outcome, and leaves
     input: expect.stringContaining('the tool is not one nixie knows'),
     state: 'waiting',
   });
+});
+
+test("it sends the images an approved call returned with the call's outcome", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('The photo shows bed 3.') },
+  ]);
+
+  const photo = new Uint8Array(6).fill(7);
+
+  ctx.approval.isPending = true;
+  ctx.approval.images = [photo];
+
+  await ctx.sendMessage(started.runner, 'Did the photo arrive?');
+
+  const sent = started.scripted.sent.at(0);
+
+  const images =
+    sent?.type === 'request'
+      ? sent.input.messages.flatMap((message) =>
+          message.role === 'user' ? message.content.filter((block) => block.type === 'image') : [],
+        )
+      : [];
+
+  expect(images).toStrictEqual([{ type: 'image', mediaType: 'image/png', data: photo.toBase64() }]);
 });
 
 test('it runs no approved call in a step that a forget cut after its claim, and the next step runs the call once', async () => {

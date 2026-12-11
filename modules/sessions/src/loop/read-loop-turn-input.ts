@@ -77,6 +77,7 @@ export async function readLoopTurnInput(
     view,
     imageBudget: loop.images,
     toldWaitNotices: step.toldWaitNotices,
+    ...(run.inStepActions === undefined ? {} : { replies: run.inStepActions.replies }),
   });
 
   const note =
