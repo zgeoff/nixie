@@ -96,7 +96,7 @@ before.
 Ordinary rule precedence applies to place rules: a deny rule beats an ask rule, an ask rule beats an
 allow rule, and a deny or an ask rule beats `place-act`. Blocking a place narrows `place-blocked`
 and needs no tap. Trusting a place, lifting a block and marking a place known widen a rule, so they
-take a passkey check. See [approvals](approvals.md).
+take a passkey check that the window covers. See [approvals](approvals.md).
 
 ## Permission to act
 

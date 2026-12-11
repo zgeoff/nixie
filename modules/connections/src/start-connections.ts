@@ -19,6 +19,7 @@ import { runConnectionCheck, runDailyChecks } from './connection/run-connection-
 import { writeConnectionOff } from './connection/write-connection-off';
 import type { Connector } from './connector/types';
 import { finishConsent } from './consent/finish-consent';
+import { readConsentSignIn } from './consent/read-consent-sign-in';
 import { startConsent } from './consent/start-consent';
 import { sweepConsents } from './consent/sweep-consents';
 import { buildConnectionErasable } from './erasure/build-connection-erasable';
@@ -40,12 +41,14 @@ import { writeRunsWithout } from './status/write-runs-without';
 import type {
   ConnectionContext,
   ConnectionState,
+  ConsentSignIn,
   FinishConsentInput,
   FinishConsentResult,
   ForgetConnectionResult,
   ForgetState,
   ListedConnection,
   OperationAttempt,
+  ReadConsentSignInInput,
   RegisterClientResult,
   RemoveClientResult,
   SetupReply,
@@ -107,6 +110,10 @@ export interface ConnectionsPort {
     attempt?: OperationAttempt<StartConsentResult>,
   ) => Promise<StartConsentResult>;
   readonly finishConsent: (input: FinishConsentInput) => Promise<FinishConsentResult>;
+
+  // Reads whether a consent would make a new connection, without claiming it. Null for a consent
+  // that finishing would not find.
+  readonly readConsentSignIn: (input: ReadConsentSignInInput) => Promise<ConsentSignIn | null>;
   readonly list: () => Promise<ListedConnection[]>;
 
   // Forgets a connection by its short ID, and runs the forget to its end.
@@ -244,6 +251,7 @@ export function startConnections(options: ConnectionsOptions): Connections {
     removeClient: (client, attempt) => removeClient(context, client, attempt),
     startConsent: (input, attempt) => startConsent(context, input, attempt),
     finishConsent: (input) => finishConsent(context, input),
+    readConsentSignIn: (input) => readConsentSignIn(context, input),
     list: () => listConnections(context),
     forgetConnection: (connection) => forgetConnection(context, connection),
     turnConnectionOff: (connection, guard) =>

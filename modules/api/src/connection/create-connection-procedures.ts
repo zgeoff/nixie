@@ -266,12 +266,37 @@ export function createConnectionProcedures(context: APIContext) {
       requireFeature(context, 'google', options.errors.FEATURE_OFF);
 
       const port = requirePort(options.errors.CONNECTIONS_NOT_STARTED);
+      const input = options.input;
+
+      // The tap comes before the claim, so a refusal leaves the consent and its code to use again.
+      // A consent that the provider refused or sent back with no code, or that renews a connection,
+      // makes nothing new.
+      const signIn = await port.readConsentSignIn({
+        deviceSessionID: caller.identityID,
+        state: input.state,
+      });
+
+      if (signIn?.isNew === true && input.error === null && input.code !== null) {
+        const refusal = await checkAdminPasskey(context, {
+          caller,
+          assertion: input.passkey,
+          binding: {
+            kind: 'admin',
+            action: 'finish_connection_sign_in',
+            target: signIn.stateHash,
+          },
+        });
+
+        if (refusal !== null) {
+          throwAdminRefusal(refusal, options.errors);
+        }
+      }
 
       const result = await port.finishConsent({
         deviceSessionID: caller.identityID,
-        state: options.input.state,
-        code: options.input.code,
-        error: options.input.error,
+        state: input.state,
+        code: input.code,
+        error: input.error,
       });
 
       return match(result)
@@ -370,16 +395,6 @@ export function createConnectionProcedures(context: APIContext) {
 
       const port = requirePort(options.errors.CONNECTIONS_NOT_STARTED);
       const input = options.input;
-
-      const refusal = await checkAdminPasskey(context, {
-        caller,
-        assertion: input.passkey,
-        binding: { kind: 'admin', action: 'turn_connection_off', target: input.connection },
-      });
-
-      if (refusal !== null) {
-        throwAdminRefusal(refusal, options.errors);
-      }
 
       const result = await port.turnConnectionOff(
         input.connection,

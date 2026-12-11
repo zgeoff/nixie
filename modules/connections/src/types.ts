@@ -169,6 +169,19 @@ export interface StartConsentInput {
   readonly consentID?: string;
 }
 
+export interface ReadConsentSignInInput {
+  readonly deviceSessionID: string;
+  readonly state: string;
+}
+
+export interface ConsentSignIn {
+  // the hash of the consent's state, which a passkey tap binds to in place of the state
+  readonly stateHash: string;
+
+  // whether the consent names no connection, so finishing it makes a new one
+  readonly isNew: boolean;
+}
+
 export interface FinishConsentInput {
   readonly deviceSessionID: string;
   readonly state: string;

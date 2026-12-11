@@ -955,11 +955,14 @@ export interface NixieTables {
     readonly answered_at: number;
     readonly answered_sequence: number;
   };
+  readonly suggested_rule_checks: {
+    readonly group_hash: string;
+    readonly checked_sequence: number;
+  };
   readonly suggested_rule_groups: {
     readonly group_hash: string;
     readonly quiet_until: number | null;
     readonly proposal_id: string | null;
-    readonly checked_sequence: number | null;
     readonly lapsed_at: number | null;
   };
   readonly task_definition_exports: {

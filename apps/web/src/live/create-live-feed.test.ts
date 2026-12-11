@@ -1,4 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { liveTopicSchema } from '@heynixie/contract';
 import { waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { buildBrowserClient } from '../client/build-browser-client';
@@ -142,7 +143,7 @@ test('it sends a view the records of its thread after the sequence it read at', 
   expect(onRecord.mock.calls[0]?.[0].sequence).toBe(next.sequence);
 });
 
-test('it opens the stream of a new view beside the old one, closes the old one once the new one opens, and reads no topic again', async () => {
+test('it opens the stream of a new view beside the old one, closes the old one once the new one opens, and reads every topic again', async () => {
   const ctx = setupTest();
 
   await createDeviceSession();
@@ -163,7 +164,10 @@ test('it opens the stream of a new view beside the old one, closes the old one o
     expect(mockLive.openCount).toBe(1);
   });
 
-  expect(ctx.invalidate).toHaveBeenCalledOnce();
+  expect(ctx.invalidate.mock.calls).toStrictEqual([
+    [liveTopicSchema.options],
+    [liveTopicSchema.options],
+  ]);
 });
 
 test('it reads every topic again when a new view opens first while the old stream waits to reconnect', async () => {

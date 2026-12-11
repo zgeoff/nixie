@@ -18,12 +18,6 @@ export const mockVaultProcedures = {
 
     const input = options.input;
 
-    await checkMockVaultPasskey(
-      { kind: 'vault_write', target: 'add' },
-      input.passkey,
-      options.errors,
-    );
-
     const group =
       input.group === undefined
         ? vaultStore.groups.findFirst((query) => query.where({ isDefault: true }))
@@ -65,14 +59,17 @@ export const mockVaultProcedures = {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
     const input = options.input;
-
-    await checkMockVaultPasskey(
-      { kind: 'vault_write', target: `update:${input.account}` },
-      input.passkey,
-      options.errors,
-    );
-
     const entry = findEntry(input.account);
+
+    // a new secret on a locked entry takes a tap of its own, which no window covers. A move to
+    // another group takes none, because the mock holds no rule that could widen.
+    if (entry?.isLocked === true && input.secret !== undefined) {
+      await checkMockVaultPasskey(
+        { kind: 'locked_answer', target: `update:${input.account}` },
+        input.passkey,
+        options.errors,
+      );
+    }
 
     if (entry === undefined) {
       throw options.errors.ACCOUNT_NOT_FOUND();
@@ -352,12 +349,6 @@ export const mockVaultProcedures = {
 
       const input = options.input;
 
-      await checkMockVaultPasskey(
-        { kind: 'vault_write', target: `group_add:${input.name}` },
-        input.passkey,
-        options.errors,
-      );
-
       if (findGroupByName(input.name) !== undefined) {
         throw options.errors.GROUP_EXISTS();
       }
@@ -369,17 +360,10 @@ export const mockVaultProcedures = {
       return { shortID };
     }),
 
-    remove: vault.groups.remove.handler(async (options) => {
+    remove: vault.groups.remove.handler((options) => {
       requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const input = options.input;
-
-      await checkMockVaultPasskey(
-        { kind: 'vault_write', target: `group_remove:${input.name}` },
-        input.passkey,
-        options.errors,
-      );
-
       const group = findGroupByName(input.name);
 
       if (group === undefined) {
@@ -405,13 +389,6 @@ export const mockVaultProcedures = {
       requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const input = options.input;
-
-      await checkMockVaultPasskey(
-        { kind: 'vault_write', target: `group_set_default:${input.name}` },
-        input.passkey,
-        options.errors,
-      );
-
       const group = findGroupByName(input.name);
 
       if (group === undefined) {

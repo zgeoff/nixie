@@ -12,33 +12,6 @@ export async function readVaultDigest(key: CryptoKey, request: VaultWriteRequest
 }
 
 async function readCanonicalRequest(key: CryptoKey, request: VaultWriteRequest) {
-  if (request.op === 'add') {
-    const fields = request.fields;
-
-    if (fields.kind === 'card') {
-      return {
-        op: request.op,
-        kind: fields.kind,
-        label: await keyText(key, fields.label),
-        number: await keyText(key, fields.secret.number),
-        expiry: await keyText(key, fields.secret.expiry),
-        code: await keyText(key, fields.secret.code),
-        group: fields.group ?? null,
-      };
-    }
-
-    return {
-      op: request.op,
-      kind: fields.kind,
-      label: await keyText(key, fields.label),
-      origins: fields.origins,
-      username: fields.username,
-      password: await keyText(key, fields.secret.password),
-      group: fields.group ?? null,
-      isAssistantOwned: fields.isAssistantOwned,
-    };
-  }
-
   if (request.op === 'update') {
     const fields = request.fields;
 
@@ -50,11 +23,7 @@ async function readCanonicalRequest(key: CryptoKey, request: VaultWriteRequest) 
     };
   }
 
-  if (request.op === 'forget') {
-    return { op: request.op, account: request.account };
-  }
-
-  return { op: request.op, name: request.name };
+  return { op: request.op, account: request.account };
 }
 
 async function keyText(key: CryptoKey, value: string): Promise<string> {

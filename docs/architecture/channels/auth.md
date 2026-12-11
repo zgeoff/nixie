@@ -100,6 +100,27 @@ eligible requests that omit an assertion and only while the passkey that opened 
 Reusing the window leaves its expiry in place and records no new tap. Require a fresh assertion for
 passkey-authorized registration, client passkey revocation and the vault's `locked_answer` checks.
 
+### What takes a tap
+
+A tap checks that the user is at the device. Ask for one only for a change that a stolen session
+could take or turn against the user: a reveal, a forget that destroys a secret, widening what nixie
+may do, turning a connection on, and passkey management. Everything else runs with no tap.
+
+| Takes               | Changes                                                                                                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A tap or the window | Approving an always-ask proposal, a widened rule or a raised budget; trusting, unblocking or marking a place known; turning a connection on; finishing the sign-in of a new connection; setting a model key; forgetting an unlocked vault entry; moving a vault entry to a widened group                |
+| A fresh tap         | Revealing a secret; unlocking an entry; a new secret on a locked entry; forgetting a locked entry; setting up the vault lock key or replacing its recovery code; registering a passkey with a passkey, or revoking one from the browser; the host registers with its code and revokes with no assertion |
+| No tap              | Adding a password or a card; a new secret on an unlocked entry; adding or removing a vault group; setting the default group; moving an entry to any other group; turning a connection off; blocking a place                                                                                             |
+
+A move widens an entry's group when an in-force allow rule covers some call on the entry in the new
+group that it misses in the current group. That holds when the rule names the new group and not the
+current one, or when one of its except blocks names the current group and not the new one. A rule
+that names no group covers every group, an except block that names a group and nothing else takes
+that group out of the rule, and a rule past its expiry covers none. The vault checks this again
+inside the write, so a move that needed no tap when the call arrived still refuses when the rules or
+the entry's group changed before the write. The tap for a move binds to the update, with a keyed
+digest in place of the secret.
+
 The user can revoke a passkey from the browser using that same passkey, or from the host without an
 assertion. Refuse revocation from either caller when the vault still needs the passkey to open a
 locked secret. When the vault is off, refuse to revoke a passkey that still holds a lock copy or a

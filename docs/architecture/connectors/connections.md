@@ -40,11 +40,20 @@ flowchart LR
 ```
 
 Use a registered client to start consent. Look up the request by hashing the random state the
-browser returns. Claim the request before exchanging the code so a valid return works once, even
-when the user denies consent. Accept the return only from the device session that started the
-request and before the request expires. The server keeps the PKCE verifier sealed so it can prove to
-Google that it started the request. On retry, reuse an unused, unexpired request that still has its
-key. Keep that request's deadline. Start a fresh request if the saved one is unusable.
+browser returns.
+
+When the request names no connection, finishing it makes a new connection, so it takes a passkey tap
+that the passkey window covers, bound to the hash of the state
+([what takes a tap](../channels/auth.md#what-takes-a-tap)). Check the tap before claiming the
+request, so a refusal leaves the request and its code to use again. When the window is shut, the web
+client asks for the tap on a page that keeps the state and the code in the address fragment, out of
+every server and log. A renewal, and a return that holds an error or no code, take no tap.
+
+Claim the request before exchanging the code so a valid return works once, even when the user denies
+consent. Accept the return only from the device session that started the request and before the
+request expires. The server keeps the PKCE verifier sealed so it can prove to Google that it started
+the request. On retry, reuse an unused, unexpired request that still has its key. Keep that
+request's deadline. Start a fresh request if the saved one is unusable.
 
 Take account claims from the ID token received directly from Google's token endpoint. The credential
 store trusts the checked connection to establish where the token came from, then checks its issuer,
@@ -80,9 +89,11 @@ needs consent or is disconnected.
 
 Give the off switch precedence over grant health. When the user turns a connection off, keep the
 grant and account so nixie can reuse the grant if it still works when the user turns the connection
-back on. Bind the passkey assertion to the direction and connection. Check the switch before sending
-each fetch request, even if the caller has resolved the connection. Refuse the request if the
-connection is off.
+back on. Turning a connection on takes a passkey tap, bound to the connection, which the passkey
+window covers. Turning it off takes none, because it only takes access away
+([what takes a tap](../channels/auth.md#what-takes-a-tap)). Check the switch before sending each
+fetch request, even if the caller has resolved the connection. Refuse the request if the connection
+is off.
 
 ## Forget and revocation
 

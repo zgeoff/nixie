@@ -10,8 +10,8 @@ import type { ListedConnection } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { describeAdminError } from './describe-admin-error';
 
-// Turn a connection off without forgetting it, and on again. Off keeps its grant, so on needs no
-// new consent. A forgotten connection has no switch.
+// Turn a connection off without forgetting it, and on again. Off takes no tap and keeps the grant, so
+// on needs no new consent and takes a tap. A forgotten connection has no switch.
 export function ConnectionSwitches(): ReactNode {
   const nixie = useNixieClient();
 
@@ -66,15 +66,7 @@ function ConnectionSwitch(props: ConnectionSwitchProps): ReactNode {
                 ...(passkey === undefined ? {} : { passkey }),
               }),
           )
-        : writeAfterPasskey(
-            nixie.client,
-            { kind: 'admin', action: 'turn_connection_off', target: short },
-            (passkey) =>
-              nixie.client.connections.turnOff({
-                connection: short,
-                ...(passkey === undefined ? {} : { passkey }),
-              }),
-          ),
+        : nixie.client.connections.turnOff({ connection: short }),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: nixie.queryUtils.connections.key() }),
   });

@@ -92,7 +92,7 @@ test('it sends no request to Gmail once the google section is gone, though a con
 
   const api = await createTestClient(first);
 
-  await connectTestGoogle(api);
+  await connectTestGoogle(api, nixie);
 
   // the control: while google is on, a poll reaches Gmail
   const before = google.gmail.requests.length;
@@ -142,7 +142,7 @@ test('it leaves a queued Gmail send pending while google is off', async () => {
 
   await nixie.waitForQueueCheck();
 
-  await connectTestGoogle(api);
+  await connectTestGoogle(api, nixie);
 
   await first.request('arm', { point: 'claim.before', kind: 'action', times: 1000 });
   await nixie.markKnownPlace('sam@example.org');
@@ -215,7 +215,7 @@ test('it holds a Gmail match that waits in its window while google is off, and w
 
   const api = await createTestClient(first);
 
-  await connectTestGoogle(api);
+  await connectTestGoogle(api, nixie);
 
   const isConversationTurn = makeHasTool('mcp__nixie__gmail_wake_set');
 

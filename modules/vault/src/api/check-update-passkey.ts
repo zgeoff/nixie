@@ -20,27 +20,31 @@ interface UpdateCheck {
   readonly isLockedSecret: boolean;
 }
 
+type UpdateVerdict =
+  | { readonly kind: 'refused'; readonly state: 'not_found' | 'forgotten' }
+  | { readonly kind: 'go'; readonly isTapped: boolean };
+
 type UpdateErrors = Parameters<typeof checkOpeningPasskey>[2];
 
 interface UpdateDeps {
   readonly context: APIContext;
-  readonly service: Pick<VaultService, 'bind' | 'readKeyRefusal'>;
+  readonly service: Pick<VaultService, 'bind' | 'readGroupWidening' | 'readKeyRefusal'>;
 }
 
-// The passkey check of an update. A new secret on a locked entry takes a fresh tap bound to that
-// entry, with what opens the entry's key, and any other update takes the tap of a vault write. It
-// returns the state of the entry that the update refuses, or null when the update goes ahead.
+// The passkey check of an update: a fresh tap for a new secret on a locked entry, the tap of a vault
+// write for a move to a widened group, and none for any other update. It returns the state of the
+// entry that the update refuses, or whether the update goes ahead with a tap behind it.
 export async function checkUpdatePasskey(
   deps: UpdateDeps,
   check: UpdateCheck,
   errors: UpdateErrors,
-): Promise<'not_found' | 'forgotten' | null> {
-  const digest = await deps.service.bind({ op: 'update', fields: check.fields });
-
+): Promise<UpdateVerdict> {
   if (check.isLockedSecret) {
     const account = check.fields.account;
 
-    return checkOpeningPasskey(
+    const digest = await deps.service.bind({ op: 'update', fields: check.fields });
+
+    const state = await checkOpeningPasskey(
       deps,
       {
         caller: check.caller,
@@ -52,17 +56,32 @@ export async function checkUpdatePasskey(
       },
       errors,
     );
+
+    return state === null ? { kind: 'go', isTapped: true } : { kind: 'refused', state };
+  }
+
+  const group = check.fields.group;
+
+  if (
+    group === undefined ||
+    !(await deps.service.readGroupWidening({ account: check.fields.account, group }))
+  ) {
+    return { kind: 'go', isTapped: false };
   }
 
   const refusal = await checkAdminPasskey(deps.context, {
     caller: check.caller,
     assertion: check.assertion,
-    binding: { kind: 'vault_write', op: 'update', digest },
+    binding: {
+      kind: 'vault_write',
+      op: 'update',
+      digest: await deps.service.bind({ op: 'update', fields: check.fields }),
+    },
   });
 
   if (refusal !== null) {
     throwAdminRefusal(refusal, errors);
   }
 
-  return null;
+  return { kind: 'go', isTapped: true };
 }

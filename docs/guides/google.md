@@ -18,3 +18,8 @@ Google Drive for you. To learn how consent, refresh and Forget work, read
 Open nixie at your `https://` address. Go to Settings → Connections and follow the steps. Copy the
 JavaScript origin and redirect URI that nixie shows into your OAuth client. Follow the links to the
 Google Cloud pages.
+
+Adding a new account takes a passkey tap, so add a passkey on the Passkeys page first. When Google
+sends you back to nixie, nixie adds the account if you tapped a passkey in the last 10 minutes.
+Otherwise it shows **Finish connecting**. Select it and tap your passkey. Expect: the connection's
+page opens.

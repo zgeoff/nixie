@@ -17,13 +17,18 @@ export async function runSuggestedRuleChecks(
       'suggested_rule_answers.group_hash',
       'suggested_rule_groups.group_hash',
     )
+    .leftJoin(
+      'suggested_rule_checks',
+      'suggested_rule_checks.group_hash',
+      'suggested_rule_groups.group_hash',
+    )
     .select('suggested_rule_groups.group_hash')
     .groupBy('suggested_rule_groups.group_hash')
     .having((eb) =>
       eb(
         eb.fn.max('suggested_rule_answers.answered_sequence'),
         '>',
-        eb.fn.coalesce('suggested_rule_groups.checked_sequence', eb.val(0)),
+        eb.fn.coalesce('suggested_rule_checks.checked_sequence', eb.val(0)),
       ),
     )
     .execute();

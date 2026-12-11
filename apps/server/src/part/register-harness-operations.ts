@@ -151,7 +151,7 @@ export function registerHarnessOperations(
     return parts.phone.deliver(incoming).messageID;
   });
 
-  // An entry in the vault, which the vault page adds only after a passkey tap. It returns the
+  // An entry in the vault, which the vault page adds. It returns the
   // entry's short ID, which the check's scripted model names.
   link.registerOperation('addVaultEntry', schemas.addVaultEntry, async (entry) => {
     if (parts.vault === null) {
@@ -173,7 +173,7 @@ export function registerHarnessOperations(
     return added.account;
   });
 
-  // A card in the vault, which the vault page adds only after a passkey tap. It returns the card's
+  // A card in the vault, which the vault page adds. It returns the card's
   // short ID, which the check's scripted model names.
   link.registerOperation('addVaultCard', schemas.addVaultCard, async (card) => {
     if (parts.vault === null) {

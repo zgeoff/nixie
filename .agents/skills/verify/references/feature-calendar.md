@@ -24,8 +24,9 @@ waits on a card when a guest has no permission, and Google emails the guests onc
 
 ## How to drive it
 
-Connect the account first. Queue a reply that invites a guest to an event with a title no earlier
-check used, send a message as the [chat map](feature-chat.md) says, and wait for the card:
+Connect the account first, with `bun verify action connect-google`. Queue a reply that invites a
+guest to an event with a title no earlier check used, send a message as the
+[chat map](feature-chat.md) says, and wait for the card:
 
 ```wringer
 bun verify action script-reply --text 'The invitation waits for your approval.' --calendar-invite '{"title":"Lunch with Lee","start":"2026-12-02T12:00:00+11:00","end":"2026-12-02T13:00:00+11:00","guest":"lee@example.org"}'

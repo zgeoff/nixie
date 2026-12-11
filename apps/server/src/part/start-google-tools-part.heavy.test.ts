@@ -6,7 +6,12 @@ import {
   queueTestAction,
   startTestActions,
 } from '@heynixie/actions/test-utils';
-import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
+import {
+  buildTestClient,
+  createDeviceSession,
+  seedPasskey,
+  startTestAPI,
+} from '@heynixie/api/test-utils';
 import type { ActionConnector } from '@heynixie/connections/connector';
 import { startGoogleConnections } from '@heynixie/connections/test-utils';
 import { startGmailTools } from '@heynixie/google/test-utils';
@@ -27,6 +32,14 @@ function setupTest() {
 
       const laptop = await createDeviceSession(api.context, 'laptop');
       const phone = await createDeviceSession(api.context, 'phone');
+
+      // the laptop's last tap, which the sign-in of a new connection needs within the window
+      const passkey = await seedPasskey(api.context, { caller: laptop.caller });
+
+      api.context.passkeys.windows.set(laptop.caller.identityID, {
+        passkeyID: passkey.passkeyID,
+        closesAtMs: api.context.clock.now() + 60_000,
+      });
 
       const returnTo = (token: string, query: string) =>
         handleGoogleReturn(

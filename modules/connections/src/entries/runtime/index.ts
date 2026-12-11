@@ -27,6 +27,7 @@ export type {
   ConnectionState,
   ConnectionMissingScope,
   ConnectionTables,
+  ConsentSignIn,
   FinishConsentInput,
   FinishConsentResult,
   ForgetConnectionResult,

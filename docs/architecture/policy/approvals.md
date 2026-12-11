@@ -89,6 +89,9 @@ another card's approval.
 
 ## Passkey taps
 
+[What takes a tap](../channels/auth.md#what-takes-a-tap) lists every change that asks for one. This
+section covers answers to approvals.
+
 A browser approval for an always-ask proposal or one that lifts an always-ask restriction needs a
 passkey check. Require a passkey check when the user trusts a place to read or to act, even on a
 routine card, because the trust adds the place to an allow rule. The user can decline or defer

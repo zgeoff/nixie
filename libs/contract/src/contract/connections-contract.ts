@@ -131,7 +131,13 @@ export const connectionsContract = {
     )
     .output(z.object({ consentURL: z.string(), expiresAt: z.date() })),
 
+  // The sign-in of a new connection takes a passkey tap, which the passkey window covers, and the
+  // tap comes before the consent is claimed, so a refusal leaves the consent and its code to use
+  // again. The sign-in of a connection that exists takes none.
   finishConsent: connectionsProcedure
+    .errors(noPasskeyError)
+    .errors(passkeyFailedError)
+    .errors(passkeyRequiredError)
     .errors({
       CONSENT_NOT_FOUND: {
         message: 'This consent is unknown, used, lapsed, or was started by another session',
@@ -158,6 +164,7 @@ export const connectionsContract = {
         state: z.string().min(1).max(500),
         code: z.string().min(1).max(2000).nullable(),
         error: z.string().max(500).nullable(),
+        passkey: authenticationResponseSchema.optional(),
       }),
     )
     .output(z.object({ connection: z.string(), missing: z.array(missingScopeSchema) })),
@@ -169,19 +176,15 @@ export const connectionsContract = {
     .input(z.object({ clientActionID: z.uuid(), connection: shortIDSchema }))
     .output(forgetStatusSchema),
 
-  // Turns a connection off without forgetting it: it keeps its grant and its keys. Off and on each
-  // ask for a passkey, as a risky approval does.
+  // Turns a connection off without forgetting it: it keeps its grant and its keys. Off takes no tap,
+  // because it only takes access away.
   turnOff: connectionsProcedure
-    .errors(noPasskeyError)
-    .errors(passkeyFailedError)
-    .errors(passkeyRequiredError)
     .errors({ CONNECTION_NOT_FOUND: connectionNotFound })
-    .input(
-      z.object({ connection: shortIDSchema, passkey: authenticationResponseSchema.optional() }),
-    )
+    .input(z.object({ connection: shortIDSchema }))
     .output(z.object({})),
 
-  // Turns a connection that was off back on. The grant is still there, so no consent runs.
+  // Turns a connection that was off back on, after a passkey tap that the passkey window covers. The
+  // grant is still there, so no consent runs.
   turnOn: connectionsProcedure
     .errors(noPasskeyError)
     .errors(passkeyFailedError)

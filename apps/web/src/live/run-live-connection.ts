@@ -4,11 +4,6 @@ import { pickReconnectDelay } from '../conversation/pick-reconnect-delay';
 import type { ReadonlyDeep } from '../types';
 import type { StartTimer } from '../utils/start-platform-timer';
 
-interface LiveOpening {
-  // true on the connection's first open, and false on each reconnect
-  readonly isFirst: boolean;
-}
-
 export interface LiveConnectionOptions {
   readonly client: ContractClient;
 
@@ -20,7 +15,7 @@ export interface LiveConnectionOptions {
   readonly startTimer: StartTimer;
 
   // runs on each `opened` event
-  readonly onOpened: (opening: LiveOpening) => void;
+  readonly onOpened: () => void;
   readonly onRecord: (record: ReadonlyDeep<LogRecord>) => void;
   readonly onChanged: (topics: readonly LiveTopic[]) => void;
 
@@ -31,7 +26,7 @@ export interface LiveConnectionOptions {
 // Follows the stream until the signal aborts, and opens it again after a break from the last
 // record it delivered, so a reconnect misses no record and repeats none.
 export async function runLiveConnection(options: LiveConnectionOptions): Promise<void> {
-  const state = { after: options.afterSequence, failures: 0, opens: 0 };
+  const state = { after: options.afterSequence, failures: 0 };
 
   while (!options.signal.aborted) {
     const wake = startWakeWatch(options.signal);
@@ -83,7 +78,6 @@ function startWakeWatch(outer: AbortSignal): WakeWatch {
 
 interface StreamState {
   after: number | undefined;
-  opens: number;
 }
 
 async function readLiveStream(
@@ -107,9 +101,8 @@ async function readLiveStream(
     for await (const event of events) {
       if (event.kind === 'opened') {
         reading.isConnected = true;
-        state.opens += 1;
 
-        options.onOpened({ isFirst: state.opens === 1 });
+        options.onOpened();
       }
 
       if (event.kind === 'record') {

@@ -41,7 +41,7 @@ async function setupTest() {
 
     await nixie.waitForQueueCheck();
 
-    const connected = await connectTestGoogle(api);
+    const connected = await connectTestGoogle(api, nixie);
 
     const isCallTurn = makeHasTool(call.tool);
 
