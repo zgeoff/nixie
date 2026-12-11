@@ -46,6 +46,7 @@ import {
 } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolSource } from '@heynixie/tools/definition';
+import { toolCalledCodec } from '@heynixie/tools/records';
 import {
   buildMockToolCall,
   buildMockToolContext,
@@ -4801,7 +4802,7 @@ test.each([
   { at: 'the plan before the step', counts: [0.5, 0.5, 3.6] },
   { at: 'the read at the step start', counts: [0.5, 0.5, 0.75, 3.6] },
 ])(
-  'it settles the round that a task step on the loop harness left open before it pauses the task at its dollar limit at $at, and sends no request',
+  'it runs a call with no stored intent once at the dollar limit at $at, so the round a loop task step left open gets its result before the pause, and sends no request',
   async (row) => {
     const ctx = await setupTest({ isGatewayMetered: true });
     const taskID = await ctx.seed.meteredTask(3);
@@ -4902,6 +4903,139 @@ test.each([
         .map((record) => record.payload['callKey']),
     }).toStrictEqual({
       calls: 2,
+      requests: 1,
+      paused: [taskID],
+      toolInputs: [expect.stringMatching(/^\d+:0$/u)],
+    });
+  },
+);
+
+test.each([
+  { at: 'the plan before the step', counts: [0.5, 0.5, 3.6] },
+  { at: 'the read at the step start', counts: [0.5, 0.5, 0.75, 3.6] },
+])(
+  'it settles a call with a stored intent at the dollar limit at $at and never runs it again, so the round a loop task step left open gets its result before the pause, and sends no request',
+  async (row) => {
+    const ctx = await setupTest({ isGatewayMetered: true });
+    const taskID = await ctx.seed.meteredTask(3);
+
+    const gateway = buildStubModelMeter();
+
+    for (const dollars of row.counts) {
+      gateway.readSandbox.mockResolvedValueOnce(buildCountAnswer(dollars));
+    }
+
+    gateway.readSandbox.mockResolvedValue(buildCountAnswer(3.6));
+
+    const answer = buildMockLoopAnswer('I will read the clock.');
+
+    invariant(answer.type === 'answer');
+
+    const scripted = buildScriptedLoopGuest([
+      {
+        kind: 'answer',
+        answer: {
+          ...answer,
+          stop: 'calls',
+          message: {
+            ...answer.message,
+            content: [{ type: 'call', id: 'call-1', name: 'time.now', input: {} }],
+          },
+        },
+      },
+    ]);
+
+    const counts = { calls: 0, settles: 0 };
+    const stub = buildStubToolEndpoint();
+
+    // the call stores its intent, as the tools module does, then fails before its result; the
+    // settle stores the result's input
+    const tools: typeof stub.endpoint = {
+      startRun: async (run) => {
+        const started = await stub.endpoint.startRun(run);
+
+        return {
+          ...started,
+          runCall: async (_token, request) => {
+            counts.calls += 1;
+
+            await writeRecords(ctx.context.log, [
+              {
+                kind: toolCalledCodec.kind,
+                definitions: { snapshotHash: 'sha256:test' },
+                thread: taskID,
+                payload: toolCalledCodec.encode({
+                  callID: crypto.randomUUID(),
+                  runID: run.runID,
+                  toolUseID: 'call-1',
+                  tool: 'time.now',
+                  callKey: request.callKey,
+                }),
+                erasable: { input: {} },
+              },
+            ]);
+
+            throw new Error('the tool socket closed');
+          },
+          settleCall: async (_token, called, hooks) => {
+            counts.settles += 1;
+
+            const callKey = toolCalledCodec.decode(called.payload).callKey;
+
+            invariant(callKey !== undefined, 'the stored intent holds its call key');
+
+            await withWriteTransaction(ctx.context.log.writer, (tx) =>
+              hooks.writeBesideResult(tx, callKey, {
+                sequence: 1,
+                settled: {
+                  outcome: 'result',
+                  actionID: null,
+                  sources: { message: 'owner_data' },
+                  content: { message: 'It is noon.' },
+                  reply: { kind: 'text', text: 'It is noon.', isError: false },
+                },
+              }),
+            );
+          },
+        };
+      },
+    };
+
+    const runner = await ctx.startRunner({
+      tools,
+      gateway,
+      loop: {
+        startGuest: scripted.startGuest,
+        profile: {
+          harness: 'loop',
+          api: 'anthropic-messages',
+          model: 'claude-test-1',
+          baseURL: 'http://broker.test/anthropic',
+          effort: 'medium',
+          cacheLifetime: 'short',
+          credential: { kind: 'api_key' },
+        },
+        unansweredLimit: 3,
+        expireAfterMs: 365 * 86_400_000,
+      },
+    });
+
+    await ctx.runNextStepWithNoRetryDelay(runner);
+    await ctx.runNextStepWithNoRetryDelay(runner);
+
+    const paused = await ctx.readKinds('task.paused');
+    const inputs = await ctx.readKinds('model.input_added');
+
+    expect({
+      ...counts,
+      requests: scripted.sent.filter((frame) => frame.type === 'request').length,
+      paused: paused.map((record) => record.thread),
+      toolInputs: inputs
+        .filter((record) => record.thread === taskID && record.payload['source'] === 'tool')
+        .map((record) => record.payload['callKey']),
+    }).toStrictEqual({
+      calls: 1,
+      settles: 1,
       requests: 1,
       paused: [taskID],
       toolInputs: [expect.stringMatching(/^\d+:0$/u)],
