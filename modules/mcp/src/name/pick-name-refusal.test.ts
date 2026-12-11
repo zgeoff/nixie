@@ -39,3 +39,13 @@ test('it refuses a tool whose model name another tool holds', () => {
     }),
   ).toContain('already holds');
 });
+
+test("it refuses a tool whose model name differs from another tool's only in case", () => {
+  expect(
+    pickNameRefusal({
+      serverID: 'tracker',
+      toolName: 'Item_Get',
+      takenModelNames: new Set(['mcp__nixie__tracker_item_get']),
+    }),
+  ).toBe('another tool already holds its model name mcp__nixie__tracker_Item_Get, apart from case');
+});

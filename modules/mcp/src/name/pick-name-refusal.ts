@@ -30,7 +30,18 @@ export function pickNameRefusal(check: NameCheck): string | null {
     return `another tool already holds its model name ${modelName}`;
   }
 
+  // a provider package can find the tool a model called by its name in any case, first match wins
+  if (isTakenInAnyCase(check.takenModelNames, modelName)) {
+    return `another tool already holds its model name ${modelName}, apart from case`;
+  }
+
   return null;
+}
+
+function isTakenInAnyCase(takenModelNames: ReadonlySet<string>, modelName: string): boolean {
+  const folded = modelName.toLowerCase();
+
+  return [...takenModelNames].some((taken) => taken.toLowerCase() === folded);
 }
 
 export function buildProxiedToolName(serverID: string, toolName: string): string {
