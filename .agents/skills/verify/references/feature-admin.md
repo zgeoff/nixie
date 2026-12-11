@@ -34,7 +34,8 @@ bun verify browser goto /admin
 
 For a connection switch, connect the account as the
 [google-connections map](feature-google-connections.md) says, then press the switch, and read that
-the connection is off, which takes no passkey:
+the connection is off, which takes no passkey. Blocked by the tap: connecting stops on "Finish
+connecting", so a run of `bun verify` has no switch to press. Name the switch in `--not-reached`:
 
 ```wringer
 bun verify browser goto /admin
@@ -44,7 +45,7 @@ bun verify db query "select binding, status, turned_off_at is null as is_on from
 ```
 
 Press "Turn on <account>" to read the refusal that asks for a passkey, and that the connection stays
-off.
+off. The same tap blocks this step.
 
 ## Gotchas
 

@@ -41,7 +41,8 @@ bun verify browser click --role button --name 'Connect a Google account'
 bun verify db query "select binding, status from connections"
 ```
 
-Forget it, and read that the keys are gone:
+Forget it, and read that the keys are gone. Blocked by the tap: a run of `bun verify` never connects
+an account, so the page holds no connection to forget. Name the step in `--not-reached`:
 
 ```wringer
 bun verify browser click --role button --name 'Forget this connection'

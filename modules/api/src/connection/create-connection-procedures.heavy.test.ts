@@ -935,6 +935,21 @@ test('#connections.finishConsent answers a return with no code and no error as a
   expect(outcome).toMatchObject({ code: 'CONSENT_REFUSED' });
 });
 
+test('#connections.finishConsent answers a return that holds an error from Google as a refused consent with no tap, even with no passkey registered', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  ctx.state.isNewConsent = true;
+  ctx.state.finished = { kind: 'consent_refused' };
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.connections.finishConsent({ state: 's1', code: null, error: 'access_denied' }),
+  );
+
+  expect(outcome).toMatchObject({ code: 'CONSENT_REFUSED' });
+});
+
 test('#connections.finishConsent refuses the sign-in of a new connection with no passkey assertion, and claims nothing', async () => {
   const ctx = await setupTest();
 
