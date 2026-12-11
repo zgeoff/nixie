@@ -27,27 +27,23 @@ older release's compatibility with the database, configuration and shared format
    that rule, each `device.add_package` call asks for your approval, and nixie logs
    `policy.package_installs_ask` at each start.
 
-   If you upgrade to the release in which rules decide every destination, read these changes before
-   you deploy:
+   If you upgrade to the release in which
+   [rules decide every destination](../architecture/policy/decision-point.md#destinations), do these
+   steps after you deploy:
 
-   - A rule's `destinations` take the keywords `@known`, `@self` and `@task`, and an allow rule
-     covers a call only when every destination it declares matches. A reply is a send, so a reply to
-     a sender that no allow rule covers asks. Mark the sender known, or write a rule that covers
-     them, and the next reply runs.
-   - An allow rule that names no destinations and covers more than reading keeps its old meaning for
-     a send or a write: it reaches only the places you know, your own places and the places of the
-     task. At each start, nixie logs `definitions.rules_read_with_old_destinations` with the ID of
-     each such rule, and the rules export pull request writes the destinations into its file. Merge
-     it, or write `destinations: ['@known', '@self', '@task']` into each rule yourself, and the old
-     reading ends for good.
-   - The first seed writes your place levels as the rules `place-blocked`, `place-read`,
-     `place-act`, `place-limits` and the same with `-personal`. A place that sits below a place that
-     covers it asks for the effects that the covering place adds, so a few calls ask where they ran.
-     A trust in `places.yaml` other than `known` becomes a place rule, and nixie logs
-     `definitions.place_trust_moved` for each. Move it into a rules file.
-   - The starter rules `allow-service-writes` and `allow-sends-within-limits` list `@known`, `@self`
-     and `@task` as their destinations. Copy them into your rules to match.
-   - A trust answer on an approval card takes a passkey check at read as well as at act.
+   - Copy `allow-service-writes` and `allow-sends-within-limits` from the starter rules into your
+     rules. A reply to a sender that no allow rule covers asks. To let the next reply run, mark the
+     sender known or write a rule that covers them.
+   - Merge the rules export pull request, or write `destinations: ['@known', '@self', '@task']` into
+     each rule that nixie logs in `definitions.rules_read_with_old_destinations`. Until then, those
+     rules keep their
+     [old meaning](../architecture/policy/decision-point.md#rules-from-an-earlier-release).
+   - Move each trust that nixie logs in `definitions.place_trust_moved` from `places.yaml` into a
+     rules file. The first seed writes your place levels as
+     [place rules](../architecture/policy/decision-point.md#place-rules), and a few calls to a place
+     inside a broader trusted place ask where they ran.
+
+   Expect a passkey check when you trust a place from an approval card, at read as well as at act.
 
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see

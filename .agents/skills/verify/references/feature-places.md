@@ -10,7 +10,7 @@ page, and can also trust a place from the card of a held call.
 
 - places-page: `/places` shows the form "Add a place", with the textbox "Place", the radio group
   "Level" and the textbox "Name", and the list "Places". Each entry shows its kind, a radio group
-  "Level of <place>", a "Remove <place>" button, and who added it and when a call last used it.
+  "Level of <place>", a "Remove <place>" button, and who added it.
 - levels: a block takes no passkey. A raise to Known, Read or Act, and an unblock, take one.
 - place-rules: a site at Read sits in the rule `place-read`, a site at Act in `place-read` and
   `place-act`, and a blocked site in `place-blocked`, as changes of the user's own.

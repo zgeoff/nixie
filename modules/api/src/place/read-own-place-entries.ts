@@ -47,7 +47,6 @@ export async function readOwnPlaceEntries(
           addedBy: 'nixie_own',
           isRemoved: false,
           addedSequence: 0,
-          lastUsedAt: null,
         },
         lists,
       ),

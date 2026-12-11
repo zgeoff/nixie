@@ -31,11 +31,9 @@ way, a call that a block covers only in part gets the stricter outcome. Nixie re
 no field, because that block would skip every call.
 
 Name the destinations a rule covers in `destinations`, with patterns and the keywords `@known`,
-`@self` and `@task`. [The decision point](decision-point.md#destinations) says what each covers. An
-allow rule covers a call only when every destination the call declares matches, and a rule that
-lists destinations covers a call that declares none, except a place rule, which covers only a call
-to the places it lists. With `*` in a rule, nixie can write to anyone, so narrow the rule to the
-domains you want.
+`@self` and `@task`. [The decision point](decision-point.md#destinations) says when a rule covers a
+call. With `*` in an allow rule, nixie can write to anyone, so narrow the rule to the domains the
+user wants.
 
 ## Conditions
 

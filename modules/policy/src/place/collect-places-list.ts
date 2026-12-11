@@ -17,7 +17,7 @@ export interface PlacesListInput {
   // a host, address, number or handle; returns only the entry that covers it
   readonly place?: string | undefined;
 
-  // adds addedBy and lastUsedAt to each row
+  // adds addedBy to each row
   readonly detail?: boolean | undefined;
 
   // 50 when unset
@@ -34,7 +34,6 @@ export interface ListedPlace {
   readonly trust: DerivedLevel;
   readonly name: string | null;
   readonly addedBy?: string;
-  readonly lastUsedAt?: string | null;
 }
 
 export type PlacesList =
@@ -116,11 +115,6 @@ function toListedPlace(
     key: formatPlaceKey(place.key),
     trust: pickPlaceLevel(place, lists),
     name: place.name,
-    ...(isDetailed
-      ? {
-          addedBy: place.addedBy,
-          lastUsedAt: place.lastUsedAt === null ? null : new Date(place.lastUsedAt).toISOString(),
-        }
-      : {}),
+    ...(isDetailed ? { addedBy: place.addedBy } : {}),
   };
 }

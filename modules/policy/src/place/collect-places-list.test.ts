@@ -29,7 +29,6 @@ function setupTest() {
       addedBy: 'you',
       isRemoved: false,
       addedSequence: Number(shortID.slice(1)),
-      lastUsedAt: null,
       ...extra,
     }),
   };
@@ -119,18 +118,16 @@ test('#collectPlacesList counts every match in total and pages with after', () =
   }).toStrictEqual({ first: [4, 'p3'], second: [4, null, 1] });
 });
 
-test('#collectPlacesList adds who added a place and when it was last used on request', () => {
+test('#collectPlacesList adds who added a place on request', () => {
   const ctx = setupTest();
 
   const list = collectPlacesList(
-    [ctx.build('p1', { kind: 'phone', e164: '+61420000000' }, 'act', { lastUsedAt: 0 })],
+    [ctx.build('p1', { kind: 'phone', e164: '+61420000000' }, 'act', { addedBy: 'card' })],
     { detail: true },
     { blocked: [], read: [], act: ['+61420000000'] },
   );
 
-  expect(list).toMatchObject({
-    places: [{ addedBy: 'you', lastUsedAt: '1970-01-01T00:00:00.000Z' }],
-  });
+  expect(list).toMatchObject({ places: [{ addedBy: 'card' }] });
 });
 
 test('#collectPlacesList reports an after that no match holds', () => {

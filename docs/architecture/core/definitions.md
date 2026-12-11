@@ -76,10 +76,9 @@ for each entry whose trust is a place rule, because that trust belongs in a rule
 a number or a handle never comes from the repo.
 
 The snapshot lists each marked place by its ID and mark, never its key, so a call decides under the
-marks it started with. The snapshot also lists the allow rules that the seed still reads with their
-old meaning, as [the decision point](../policy/decision-point.md#rules-from-an-earlier-release)
-says. A snapshot that lacks that list comes from before the marks, and the seed that replaces it
-writes the place rules once from the levels that the directory still holds.
+marks it started with. The snapshot also lists the
+[rules from an earlier release](../policy/decision-point.md#rules-from-an-earlier-release) that keep
+their old meaning.
 
 ## Task definitions
 

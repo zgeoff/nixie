@@ -15,6 +15,5 @@ export function toPlaceEntry(place: StoredPlace, lists: PlaceRuleLists) {
     trust: pickPlaceLevel(place, lists),
     name: place.name,
     addedBy: place.addedBy,
-    lastUsedAt: place.lastUsedAt === null ? null : new Date(place.lastUsedAt),
   };
 }

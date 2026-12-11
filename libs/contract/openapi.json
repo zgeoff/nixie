@@ -54303,18 +54303,6 @@
                               "nixie_own"
                             ],
                             "type": "string"
-                          },
-                          "lastUsedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time",
-                                "x-native-type": "date"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
                           }
                         },
                         "required": [
@@ -54325,8 +54313,7 @@
                           "subdomains",
                           "trust",
                           "name",
-                          "addedBy",
-                          "lastUsedAt"
+                          "addedBy"
                         ]
                       }
                     }

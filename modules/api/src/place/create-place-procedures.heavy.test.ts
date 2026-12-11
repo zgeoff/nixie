@@ -119,7 +119,6 @@ test('#places.list lists an added entry with its kind, key, level, name and who 
         trust: 'read',
         name: 'Library',
         addedBy: 'you',
-        lastUsedAt: null,
       },
     ],
   });
@@ -631,7 +630,6 @@ test('#places.list lists the address of a connected Google account at self', asy
         trust: 'self',
         name: null,
         addedBy: 'nixie_own',
-        lastUsedAt: null,
       },
     ],
   });

@@ -14,5 +14,4 @@ export const placeEntrySchema = z.object({
   trust: z.enum(['blocked', 'none', 'known', 'read', 'act', 'self']),
   name: z.string().nullable(),
   addedBy: z.enum(['you', 'proposal', 'card', 'seed', 'nixie_own']),
-  lastUsedAt: z.date().nullable(),
 });

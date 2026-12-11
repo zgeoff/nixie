@@ -7,9 +7,9 @@ checks destinations and rechecks those it reads from Google. Gmail also has a re
 wakes work when incoming mail matches a rule.
 
 Each connection corresponds to one Google account. A destination is an address that can receive an
-email. A reply is a send like any other, so the user's rules decide its recipients, and the
-connector marks no recipient as safe. Use a wake rule to choose which mail can wake the conversation
-or a task.
+email. A reply is a send like any other, so
+[the user's rules decide its recipients](../policy/decision-point.md#destinations). Use a wake rule
+to choose which mail can wake the conversation or a task.
 
 First check which account nixie uses and which scopes the tool or poll needs. For a tool change,
 trace the call through any queued attempt. For a poll change, follow incoming mail from the Gmail
@@ -58,12 +58,10 @@ mail, pass To, Cc and Bcc to the policy check. When drafting, sending new mail o
 the thread and size of named files and read them before writing to Gmail.
 
 For replies, derive recipients from live headers and reject an empty list. Use Reply-To as a
-possible destination. A reply is a send like any other, so the rules decide its recipients and a
-reply to an address that no allow rule covers asks. Before sending, compare the recipients with what
-policy checked, so a change to the message's headers can stop an approved reply. When sending a
-stored draft, bind the raw message digest to the call. Check the digest and require recipients
-before showing the card. Recheck both the recipient set and the digest during the attempt so a
-changed draft needs a fresh decision.
+possible destination. Before sending, compare the recipients with what policy checked, so a change
+to the message's headers can stop an approved reply. When sending a stored draft, bind the raw
+message digest to the call. Check the digest and require recipients before showing the card. Recheck
+both the recipient set and the digest during the attempt so a changed draft needs a fresh decision.
 
 Set the outgoing Message-ID so you can find the mail after an uncertain send. Search by Message-ID
 and fall back to checking recent Sent mail. Gmail can preserve the original ID in another header. If

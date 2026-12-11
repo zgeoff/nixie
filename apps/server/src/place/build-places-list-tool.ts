@@ -50,9 +50,7 @@ export function buildPlacesListTool(readContext: () => PlaceContext): ToolDefini
       detail: z
         .boolean()
         .exactOptional()
-        .describe(
-          'true to add who added each place and when it was last used. Leave it out to skip them.',
-        ),
+        .describe('true to add who added each place. Leave it out to skip it.'),
       limit: wholeNumber()
         .min(1)
         .max(200)

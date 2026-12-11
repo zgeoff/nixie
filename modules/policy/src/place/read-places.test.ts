@@ -68,7 +68,6 @@ test('it keeps the key and the name of a site place in the projection', async ()
       addedBy: 'you',
       isRemoved: false,
       addedSequence: expect.toBeNumber(),
-      lastUsedAt: null,
     },
   ]);
 });
@@ -392,7 +391,6 @@ test('it folds a known contact into a place at known with the short ID its conta
       addedBy: 'you',
       isRemoved: false,
       addedSequence: expect.toBeNumber(),
-      lastUsedAt: null,
     },
   ]);
 });

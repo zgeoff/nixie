@@ -12,7 +12,6 @@ export interface StoredPlace extends Place {
   readonly storedLevel: PlaceLevel;
   readonly isRemoved: boolean;
   readonly addedSequence: number;
-  readonly lastUsedAt: number | null;
 }
 
 export interface ReadPlacesOptions {
@@ -62,7 +61,6 @@ export async function readPlaces(
         addedBy: addedBySchema.parse(row.added_by),
         isRemoved: row.removed_sequence !== null,
         addedSequence: row.added_sequence,
-        lastUsedAt: row.last_used_at,
       },
     ];
   });
