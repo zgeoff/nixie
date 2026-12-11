@@ -237,26 +237,33 @@ Building the input:
 
 Opening records:
 
-- A step fills an opening record from the builders that a new session uses today. `system` is the
-  prompt that `renderSessionPrompt` gives. `messages` is one user message with one text block for
-  each block that `readSessionOpening` returns. `tools` is the list that the `tools/list` handler in
+- A step fills an opening record from the builders that a session uses today. `system` is the prompt
+  that `renderSessionPrompt` gives. `messages` is one user message with one text block for each
+  block that `readSessionOpening` returns. `tools` is the list that the `tools/list` handler in
   `create-run-server.ts` builds today, moved into a function that the handler and the step both
   call. A tool that `isToolDeferred` defers today holds `isDeferred`.
+- `readSessionOpening` renders each opening as the start of the session its reason stands for:
+
+  | Reason                                     | Session start                                                                     |
+  | ------------------------------------------ | --------------------------------------------------------------------------------- |
+  | `first`, on a thread no session has used   | a new session's                                                                   |
+  | `first`, on a thread an older harness used | a rebuilt session's, so it opens with a summary that the older harness left there |
+  | `forget`                                   | a session rebuilt after a forget                                                  |
+  | `age`, `definitions`, `profile`            | a rebuilt session's                                                               |
+  | `compaction`                               | a compaction's, which holds the new summary and no recent turns                   |
+
 - An opening record holds no text of an unread inbox record. The step writes the inbox as a
   `model.input_added` record after it.
-- An opening record with the reason `compaction` holds the summary, and no recent turns.
-- A thread's first opening record is built as a rebuilt session is today, so it opens with a summary
-  that an older harness left on the thread.
 - A step writes an opening record before its request in each of these cases, and in no other:
 
-  | Case                                                                                    | Reason        |
-  | --------------------------------------------------------------------------------------- | ------------- |
-  | the thread has no opening record                                                        | `first`       |
-  | a `model.session_invalidated` record is newer than the opening                          | `forget`      |
-  | the opening is older than the expiry age                                                | `age`         |
-  | at a turn's first step, the prompt or the tool list hashes to a value the opening lacks | `definitions` |
-  | at a turn's first step, the profile or the model differs from the opening's             | `profile`     |
-  | a compaction ends, as in [steps](steps.md#constraints)                                  | `compaction`  |
+  | Case                                                                                                                        | Reason        |
+  | --------------------------------------------------------------------------------------------------------------------------- | ------------- |
+  | the thread has no opening record                                                                                            | `first`       |
+  | a `model.session_invalidated` record is newer than the opening, or a transcript record from the opening on has lost its key | `forget`      |
+  | the opening is older than the expiry age                                                                                    | `age`         |
+  | at a turn's first step, the prompt or the tool list hashes to a value the opening lacks                                     | `definitions` |
+  | at a turn's first step, the profile or the model differs from the opening's                                                 | `profile`     |
+  | a compaction ends, as in [steps](steps.md#constraints)                                                                      | `compaction`  |
 
 Images:
 
@@ -354,13 +361,13 @@ Forgetting and expiry:
   `expirableKinds`, the expiry sweep's list.
 - A transcript record loses its key in 5 places only. Each deletes the keys in chunks:
 
-  | Where                                                                                        | Which records                                         |
-  | -------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-  | a step, after it writes an opening record and before it sends a request                      | those before the opening                              |
-  | the session cleanup of a forget, where it sends the purge frame today                        | all on each thread it visits                          |
-  | the transcript invalidation at a forget's finish, on every thread that holds a transcript    | all on each such thread                               |
-  | the removal of an ended task's keys, in the sandbox runner's sweep and at the server's start | those before the invalidation that the removal writes |
-  | the conversation reset, before its finish                                                    | all on the conversation's thread                      |
+  | Where                                                                                                             | Which records                                         |
+  | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+  | a step, after it writes an opening record and before it sends a request                                           | those before the opening                              |
+  | the session cleanup of a forget, where it sends the purge frame today                                             | all on each thread it visits                          |
+  | the transcript invalidation at the finish of every erasure but an expiry, on every thread that holds a transcript | all on each such thread                               |
+  | the removal of an ended task's keys, in the sandbox runner's sweep and at the server's start                      | those before the invalidation that the removal writes |
+  | the conversation reset, before its finish                                                                         | all on the conversation's thread                      |
 
 - The log's `removeRecordKey` costs a transaction and a checkpoint for each key, so none of these
   calls it.
