@@ -63,8 +63,8 @@ citation. Code reads the merged items' sources, and the rules see them as source
 photo's message counts as a cited event whether or not the call lists it. A restore keeps the
 sources of the version it copies. A write with no cited event, such as a label edit, keeps the
 sources it has. The provenance source is `owner` when every cited event is the user's message, and
-`untrusted` otherwise. Nothing refuses a weak citation: the tool descriptions tell the assistant to
-cite the events a memory rests on, so the user can check it against its origin later.
+`untrusted` otherwise. Code never refuses a weak citation. The tool descriptions ask the assistant
+to cite the events a memory rests on, so the user can check the memory against its origin later.
 
 Refuse a write whose text or labels contain an invisible format character, with an error that names
 the character and its position. Refuse a write that cites an event whose forget has begun. A task
