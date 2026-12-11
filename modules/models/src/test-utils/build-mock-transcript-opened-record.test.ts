@@ -45,3 +45,9 @@ test('it builds an opening record at the time a test gives', () => {
 
   expect(record.recordedAt).toStrictEqual(new Date('2026-03-01T08:00:00Z'));
 });
+
+test('it builds an opening record for the reason a test gives', () => {
+  const record = buildMockTranscriptOpenedRecord({ reason: 'compaction' });
+
+  expect(record.payload['reason']).toBe('compaction');
+});

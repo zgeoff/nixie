@@ -1,0 +1,45 @@
+import type { RecordInput } from '@heynixie/log/records';
+import { modelTranscriptOpenedCodec, serializeInput } from '@heynixie/models';
+import type { InputMessage, ToolDeclaration } from '@heynixie/wire/loop';
+import { hashText } from './hash-text';
+import type { LoopStep } from './types';
+
+// the system prompt and the tool list that the opening holds as sent
+export interface OpeningDefinitions {
+  readonly system: string;
+  readonly tools: readonly ToolDeclaration[];
+}
+
+export interface TranscriptOpening {
+  readonly reason: 'first' | 'compaction' | 'forget' | 'age' | 'definitions' | 'profile';
+
+  // the sequence of the summary record the opening holds, or null for none
+  readonly summary: number | null;
+  readonly sent: OpeningDefinitions;
+  readonly messages: readonly InputMessage[];
+}
+
+// Each opening starts a transcript with a cache key of its own.
+export function buildTranscriptOpened(loop: LoopStep, opening: TranscriptOpening): RecordInput {
+  const run = loop.step.run;
+
+  const payload = modelTranscriptOpenedCodec.parse({
+    ...run.model,
+    reason: opening.reason,
+    summary: opening.summary,
+    cacheKey: crypto.randomUUID(),
+    systemHash: hashText(opening.sent.system),
+    toolsHash: hashText(serializeInput(opening.sent.tools)),
+  });
+
+  return {
+    kind: modelTranscriptOpenedCodec.kind,
+    definitions: run.context.definitions(),
+    payload: modelTranscriptOpenedCodec.encode(payload),
+    erasable: {
+      system: opening.sent.system,
+      tools: opening.sent.tools,
+      messages: opening.messages,
+    },
+  };
+}

@@ -13,17 +13,16 @@ import type { StepWork } from './has-step-work';
 import { hasStepWork } from './has-step-work';
 import { pickRestartFailure } from './pick-restart-failure';
 import { pickStepState } from './pick-step-state';
-import type { TurnFacts } from './pick-turn-end';
 import { pickTurnEnd } from './pick-turn-end';
+import { pickTurnFacts } from './pick-turn-facts';
 import { probeStepCut } from './probe-step-cut';
 import { readLoopRecords } from './read-loop-records';
 import { requireStepUncut } from './require-step-uncut';
+import { runLoopTurn } from './run-loop-turn';
 import { runOpenRound } from './run-open-round';
-import { runTurnRequest } from './run-turn-request';
 import { StepCutError } from './step-cut-error';
 import type { LoopStep } from './types';
 import { writeInterruptedEnd } from './write-interrupted-end';
-import { writeTurnInput } from './write-turn-input';
 
 // One step of a turn on the transcript records: it recovers what an earlier step left, then sends
 // at most one request and runs its tool round. Each record commits in a transaction of its own
@@ -126,8 +125,7 @@ async function runTokenStep(loop: LoopStep): Promise<StepResult> {
 
   if (isRequestDue) {
     await runApprovedBeforeRequest(loop);
-    await writeTurnInput(loop);
-    await runTurnRequest(loop);
+    await runLoopTurn(loop);
   }
 
   // the tools module writes each call's records, so the step reads the thread again; the step keeps
@@ -164,13 +162,6 @@ async function runRestartRule(loop: LoopStep): Promise<void> {
   throw buildLoopStepError(loop, failure.reason, {
     isWaitingForOwner: failure.reason === 'requests_unanswered',
   });
-}
-
-function pickTurnFacts(loop: LoopStep): TurnFacts {
-  return {
-    modelCallLimit: loop.step.run.modelCallLimit ?? null,
-    isInterrupted: loop.step.input.interrupt.aborted,
-  };
 }
 
 // An approved call that no step ran goes before the request, and its outcome joins the inbox. Each

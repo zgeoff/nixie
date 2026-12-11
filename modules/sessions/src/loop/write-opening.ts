@@ -2,25 +2,17 @@ import type { RecordInput } from '@heynixie/log/records';
 import {
   buildModelEventRecord,
   modelSessionOpenedCodec,
-  modelTranscriptOpenedCodec,
   removeTranscriptKeys,
-  serializeInput,
 } from '@heynixie/models';
-import type { InputMessage, ToolDeclaration } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { SessionStart } from '../types';
-import { hashText } from './hash-text';
+import type { OpeningDefinitions } from './build-transcript-opened';
+import { buildTranscriptOpened } from './build-transcript-opened';
 import type { OpeningReason } from './pick-opening-reason';
-import { readLoopTurnInput } from './read-loop-turn-input';
+import { readOpeningMessages } from './read-opening-messages';
 import type { LoopStep } from './types';
 import { writeStepRecords } from './write-step-records';
-
-// the system prompt and the tool list that the opening holds as sent
-export interface OpeningDefinitions {
-  readonly system: string;
-  readonly tools: readonly ToolDeclaration[];
-}
 
 // The opening record and the rebuild notice that a forget's invalidation asks for share one
 // transaction. The keys of the transcript records before the opening go after it. Gives how the
@@ -34,15 +26,7 @@ export async function writeOpening(
   const source = { definitions: run.context.definitions, model: run.model };
   const start = pickOpeningStart(loop, reason);
 
-  // An opening holds no text of an inbox record the step has, so it renders as of that inbox.
-  const rendered = await readLoopTurnInput(loop.step, loop.step.input.inbox, {
-    start,
-    isOpening: true,
-  });
-
-  const opening = rendered.opening;
-
-  invariant(opening !== null, 'an opening read no opening');
+  const opening = await readOpeningMessages(loop, start);
 
   const definitions = run.getDefinitions();
 
@@ -58,27 +42,13 @@ export async function writeOpening(
       ]
     : [];
 
-  const messages: InputMessage[] =
-    opening.blocks.length === 0
-      ? []
-      : [{ role: 'user', content: opening.blocks.map((text) => ({ type: 'text', text })) }];
-
-  const payload = modelTranscriptOpenedCodec.parse({
-    ...run.model,
-    reason: reason.reason,
-    summary: null,
-    cacheKey: crypto.randomUUID(),
-    systemHash: hashText(sent.system),
-    toolsHash: hashText(serializeInput(sent.tools)),
-  });
-
   const written = await writeStepRecords(loop, [
-    {
-      kind: modelTranscriptOpenedCodec.kind,
-      definitions: source.definitions(),
-      payload: modelTranscriptOpenedCodec.encode(payload),
-      erasable: { system: sent.system, tools: sent.tools, messages },
-    },
+    buildTranscriptOpened(loop, {
+      reason: reason.reason,
+      summary: null,
+      sent,
+      messages: opening.messages,
+    }),
     ...notice,
   ]);
 

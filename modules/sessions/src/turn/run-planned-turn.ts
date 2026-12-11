@@ -93,10 +93,12 @@ export async function runPlannedTurn(
   return { completed, opening: opening?.record ?? null };
 }
 
+// `summary` is the text of a summary not yet stored, which the opening holds alone
 export async function readOpening(
   turn: SessionTurn,
   start: SessionStart,
   times: MessageTimeOptions,
+  summary?: string,
 ): Promise<SessionOpening> {
   const index = turn.run.memory === undefined ? null : await turn.run.memory().readIndex();
 
@@ -123,6 +125,7 @@ export async function readOpening(
     model: turn.run.profile.profile.model,
     status: turn.run.status,
     ...(turn.run.readTurnNote === undefined ? {} : { readTurnNote: turn.run.readTurnNote }),
+    ...(summary === undefined ? {} : { summary }),
   });
 }
 

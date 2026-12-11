@@ -69,6 +69,10 @@ export interface SessionOpeningQuery {
 
   // mints the ID of each system message block; a step passes none, and a test fixes it
   readonly mintBlockID?: () => string;
+
+  // the text of a summary not yet stored, which the opening holds in place of the thread's newest
+  // and with no recent turns, as a compaction opens a transcript
+  readonly summary?: string;
 }
 
 export interface OpeningRecord {
@@ -109,19 +113,23 @@ export async function readSessionOpening(
 
   const at = formatMessageTime(openedAt, query.zone, query.times);
 
-  const found = await readSessionSummary(context, query.taskID);
+  const found =
+    query.summary === undefined ? await readSessionSummary(context, query.taskID) : null;
 
   const since = query.afterSequence ?? 0;
   const summary = found !== null && found.sequence > since ? found : null;
 
-  const recent = await readRecentTurns(context, {
-    taskID: query.taskID,
-    beforeSequence: query.beforeSequence,
-    afterSequence: Math.max(since, summary?.throughSequence ?? 0),
-    tokens: query.rebuildTokens,
-    times: query.times,
-    messaging: query.messaging,
-  });
+  const recent =
+    query.summary === undefined
+      ? await readRecentTurns(context, {
+          taskID: query.taskID,
+          beforeSequence: query.beforeSequence,
+          afterSequence: Math.max(since, summary?.throughSequence ?? 0),
+          tokens: query.rebuildTokens,
+          times: query.times,
+          messaging: query.messaging,
+        })
+      : [];
 
   const brief = pickPinnedBrief({
     brief: query.brief,
@@ -163,7 +171,8 @@ export async function readSessionOpening(
     mint,
   );
 
-  const summaryBody = summary === null ? null : `${summary.text}\n${summaryCue}`;
+  const summaryText = query.summary ?? summary?.text ?? null;
+  const summaryBody = summaryText === null ? null : `${summaryText}\n${summaryCue}`;
 
   const blocks = [
     statusBlock,
