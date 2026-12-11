@@ -8,7 +8,7 @@ import type { ImageBlock, LoopStep } from './types';
 
 // One image of a transcript record, with its bytes. `place` is its place among the record's images,
 // across every message of the record, as an images record's marker names it.
-export interface TranscriptImage {
+interface TranscriptImage {
   readonly place: number;
   readonly block: ImageBlock;
   readonly bytes: Uint8Array<ArrayBuffer>;
