@@ -136,14 +136,12 @@ function pickEndUsage(end: RequestEnd): ModelCallUsage | null {
     .exhaustive();
 }
 
-// what failed the request, for a request that ended with no answer
+// The error of a request that ended with no answer. Its detail is the guest's or the provider's free
+// text, which the loop step keeps only in an erasable field, so the log leaves it out.
 function pickEndFailure(end: RequestEnd | null): Readonly<Record<string, string>> {
   return match(end)
-    .with({ kind: 'failed' }, (failed) => ({
-      error: failed.frame.error,
-      detail: failed.frame.detail,
-    }))
-    .with({ kind: 'guest_failed' }, (failed) => ({ error: 'guest', detail: failed.detail }))
+    .with({ kind: 'failed' }, (failed) => ({ error: failed.frame.error }))
+    .with({ kind: 'guest_failed' }, () => ({ error: 'guest' }))
     .with({ kind: 'answer' }, { kind: 'aborted' }, null, () => ({}))
     .exhaustive();
 }

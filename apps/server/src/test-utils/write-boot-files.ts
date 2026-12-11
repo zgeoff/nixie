@@ -360,8 +360,9 @@ function pickConversationCredential(extras: BootFileExtras): string {
 // a window so wide that no test's transcript reaches a compaction
 const loopWindowTokens = 10_000_000;
 
-// The loop conversation's profile, and an agent-sdk profile for the roles that the loop harness
-// serves none of, or whose runner needs agent-sdk.
+// The loop conversation's profile, and an agent-sdk profile for the call role, which the loop
+// harness never serves, and for the checker, so no check takes a reply the conversation's guest
+// queued.
 function buildLoopProfileLines(
   modelURL: string,
   extras: BootFileExtras,
