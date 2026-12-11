@@ -1,14 +1,25 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { buildHostHeldName } from '@heynixie/credentials';
-import { buildImpPort } from '@heynixie/sandbox-imp';
+import { makeKeyedFetch } from '@heynixie/egress/test-utils';
+import { bindHarness, buildGatewayBaseURL } from '@heynixie/models';
+import { buildMockLoopProfile } from '@heynixie/models/test-utils';
+import type { SandboxAdapter } from '@heynixie/sandbox';
+import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
+import { buildImpPort, buildImpSandboxAdapter, parseImpConfig } from '@heynixie/sandbox-imp';
+import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
+import { buildGuestCommand, startLoopGuest } from '@heynixie/sessions/runner';
+import { createSpendGateway } from '@heynixie/spend-model-gateway';
 import { waitForCondition } from '@heynixie/testing';
+import type { FrameInput, LoopGuestFrame, LoopTurnProfile } from '@heynixie/wire/loop';
+import { loopGuestFrameSchema } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { collectLoopFacts } from '../test-utils/collect-loop-facts';
 import { collectRecordsHolding } from '../test-utils/collect-records-holding';
 import { startSpawnedNixie } from '../test-utils/start-spawned-nixie';
 import type { MatchRecord, TestRecord } from '../test-utils/types';
+import { loadSandboxManifest } from './load-sandbox-manifest';
 
 // These tests need a real impd on a host with /dev/kvm, a sandbox manifest whose loop and
 // conversation images impd holds or can pull, and a relay imp that sends the broker's model requests
@@ -20,147 +31,420 @@ const hasImpHost =
   (process.env['NIXIE_IMP_TEST_LOOP_RELAY'] ?? '') !== '' &&
   (process.env['NIXIE_IMP_TEST_LOOP_MODEL_PORT'] ?? '') !== '';
 
-async function setupTest() {
+// The live rows send real requests that spend from the credential's account, so they run only when
+// NIXIE_IMP_LIVE_LOOP is 1. The runbook's "Run the live rows by hand" section names their variables.
+const isLive =
+  process.env['NIXIE_IMP_LIVE_LOOP'] === '1' &&
+  (process.env['NIXIE_IMP_TEST_URL'] ?? '') !== '' &&
+  (process.env['NIXIE_IMP_TEST_TOKEN'] ?? '') !== '' &&
+  (process.env['NIXIE_IMP_TEST_LOOP_MANIFEST'] ?? '') !== '' &&
+  (process.env['NIXIE_IMP_LIVE_LOOP_API'] ?? '') !== '' &&
+  (process.env['NIXIE_IMP_LIVE_LOOP_BASE_URL'] ?? '') !== '' &&
+  (process.env['NIXIE_IMP_LIVE_LOOP_MODEL'] ?? '') !== '';
+
+const hasHeldSecret = isLive && (process.env['NIXIE_IMP_LIVE_LOOP_SECRET'] ?? '') !== '';
+
+const hasPlanGateway =
+  isLive &&
+  (process.env['NIXIE_IMP_TEST_CODEX_PLAN_GATEWAY'] ?? '') !== '' &&
+  (process.env['NIXIE_IMP_TEST_CODEX_PLAN_CONTROL'] ?? '') !== '' &&
+  (process.env['NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN'] ?? '') !== '' &&
+  (process.env['NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY'] ?? '') !== '';
+
+interface GrantedSecret {
+  readonly name: string;
+  readonly host: string;
+}
+
+function setupTest() {
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
 
-  const url = process.env['NIXIE_IMP_TEST_URL'] ?? '';
-  const token = process.env['NIXIE_IMP_TEST_TOKEN'] ?? '';
-  const port = buildImpPort({ url, token });
+  const config = parseImpConfig({
+    IMP_URL: process.env['NIXIE_IMP_TEST_URL'],
+    IMP_TOKEN: process.env['NIXIE_IMP_TEST_TOKEN'],
+    IMP_HOST_ADDRESSES: process.env['NIXIE_IMP_TEST_HOST_ADDRESSES'],
+    IMP_EGRESS_DENY: process.env['NIXIE_IMP_TEST_EGRESS_DENY'],
+  });
 
-  const manifestText = await readFile(process.env['NIXIE_IMP_TEST_LOOP_MANIFEST'] ?? '', 'utf8');
+  const port = buildImpPort(config);
+  const manifestPath = process.env['NIXIE_IMP_TEST_LOOP_MANIFEST'] ?? '';
 
-  const manifest = z.record(z.string(), z.string()).parse(JSON.parse(manifestText));
+  // Boots a test build whose conversation and task roles run on a loop profile on this impd.
+  const startNixie = async () => {
+    const manifestText = await readFile(manifestPath, 'utf8');
 
-  // The broker answers only a host name, and an imp resolves only a granted one, so the model host
-  // is a name of its own that the secret's upstream sends to the relay.
-  const modelHost = `models-${crypto.randomUUID().slice(0, 8)}.example.com`;
-  const secretValue = `nixie-test-${crypto.randomUUID()}`;
+    const manifest = z.record(z.string(), z.string()).parse(JSON.parse(manifestText));
 
-  // Each profile names a credential that the secrets file lacks, so nixie grants the secret that
-  // impd holds under the profile's own name, and adds none of its own: the loop profile, and the
-  // Agent SDK profile of the roles that the loop harness does not serve.
-  for (const profileID of ['scripted', 'scripted-direct']) {
-    const secretName = buildHostHeldName({ profileID, header: 'x-api-key', host: modelHost });
+    // The broker answers only a host name, and an imp resolves only a granted one, so the model
+    // host is a name of its own that the secret's upstream sends to the relay.
+    const modelHost = `models-${crypto.randomUUID().slice(0, 8)}.example.com`;
+    const secretValue = `nixie-test-${crypto.randomUUID()}`;
+
+    // Each profile names a credential that the secrets file lacks, so nixie grants the secret that
+    // impd holds under the profile's own name, and adds none of its own: the loop profile, and the
+    // Agent SDK profile of the roles that the loop harness does not serve.
+    for (const profileID of ['scripted', 'scripted-direct']) {
+      const secretName = buildHostHeldName({ profileID, header: 'x-api-key', host: modelHost });
+
+      await port.addSecret({
+        name: secretName,
+        value: secretValue,
+        host: modelHost,
+        header: 'x-api-key',
+        scheme: 'raw',
+        upstream: process.env['NIXIE_IMP_TEST_LOOP_RELAY'] ?? '',
+      });
+
+      stack.defer(() => port.removeSecret(secretName));
+    }
+
+    const nixie = await startSpawnedNixie({
+      impd: { url: config.url, token: config.token, manifest },
+      modelCredential: 'sandbox-backend',
+      isComputerOff: true,
+      isCodeOff: true,
+      isGoogleOff: true,
+      isDevicesOff: true,
+      isMcpOff: true,
+      isVoiceOff: true,
+      routeModel: (upstreamURL) => {
+        const answerRequest = (request: Request): Promise<Response> => {
+          const target = new URL(request.url);
+
+          return fetch(`${upstreamURL}${target.pathname}${target.search}`, {
+            method: request.method,
+            headers: request.headers,
+            body: request.body,
+          });
+        };
+
+        const relayed = Bun.serve({
+          hostname: '127.0.0.1',
+          port: Number(process.env['NIXIE_IMP_TEST_LOOP_MODEL_PORT']),
+          fetch: answerRequest,
+        });
+
+        stack.defer(() => relayed.stop(true));
+
+        return Promise.resolve({ baseURL: `https://${modelHost}`, config: [] });
+      },
+    });
+
+    // Kills the loop guest's process in each imp that nixie created, and leaves the imp running.
+    // The loop image has no pkill, and the bracket keeps the pattern from matching the script.
+    const killGuestScript = [
+      'for dir in /proc/[0-9]*; do',
+      String.raw`  if tr '\0' ' ' < "$dir/cmdline" 2>/dev/null | grep -q 'loop/mai[n][.]js'; then`,
+      '    kill -KILL "$(basename "$dir")"',
+      '  fi',
+      'done',
+    ].join('\n');
+
+    const killGuests = async (): Promise<void> => {
+      const records = await nixie.readRecords();
+
+      const imps = records.flatMap((record) =>
+        record.kind === 'sandbox.created' && typeof record.payload['sandboxID'] === 'string'
+          ? [record.payload['sandboxID']]
+          : [],
+      );
+
+      await Promise.all(
+        imps.map(async (imp) => {
+          const exec = await port.openExec(imp, ['sh', '-c', killGuestScript], {
+            env: {},
+            killGraceMs: 1000,
+            requireBroker: false,
+          });
+
+          await exec.exit;
+        }),
+      );
+    };
+
+    // Each sandbox here is a VM that impd boots, and each request starts a guest in it, so a turn
+    // outlasts the spawned harness's own wait.
+    const waitForRecord = async (matches: MatchRecord): Promise<TestRecord> => {
+      const found: { record: TestRecord | null } = { record: null };
+
+      await waitForCondition(
+        async () => {
+          const records = await nixie.readRecords();
+
+          found.record = records.find((record) => matches(record)) ?? null;
+
+          return found.record !== null;
+        },
+        { timeoutMs: 40_000 },
+      );
+
+      invariant(found.record !== null, 'the wait ends only on a matching record');
+
+      return found.record;
+    };
+
+    return { nixie, secretValue, killGuests, waitForRecord };
+  };
+
+  // A gateway route takes its ID from the profile's, so a live profile carries the plan route's ID.
+  const routeID = process.env['NIXIE_IMP_TEST_CODEX_PLAN_ROUTE'] ?? 'gpt-6-luna';
+
+  const readLiveProfile = () =>
+    buildMockLoopProfile({
+      id: routeID,
+      api: z
+        .enum(['anthropic-messages', 'openai-responses'])
+        .parse(process.env['NIXIE_IMP_LIVE_LOOP_API']),
+      baseURL: process.env['NIXIE_IMP_LIVE_LOOP_BASE_URL'] ?? '',
+      model: process.env['NIXIE_IMP_LIVE_LOOP_MODEL'] ?? '',
+      planLogin: process.env['NIXIE_IMP_LIVE_LOOP_PLAN_LOGIN'] === '1',
+      effort: 'low',
+    });
+
+  // Starts the guest of the loop image in a sandbox whose grant names the secret, as a step does,
+  // and gives a function that runs one turn with a tool call on it: a request that offers the tool,
+  // then the tool's result.
+  const startLiveGuest = async (
+    adapter: SandboxAdapter,
+    secret: GrantedSecret,
+    toTurnProfile: (sandboxID: string, profile: LoopTurnProfile) => Promise<LoopTurnProfile>,
+  ) => {
+    const images = await loadSandboxManifest(manifestPath);
+
+    const image = images.loop;
+
+    invariant(image !== undefined, 'the sandbox manifest names the loop image');
+
+    const harness = bindHarness(readLiveProfile());
+
+    await adapter.addImage(image);
+
+    const sandbox = await adapter.create(
+      buildSandboxSpec({
+        kind: 'conversation',
+        image: image.name,
+        owner: 'loop_live_check',
+        limits: sandboxSizes.loop,
+        modelGrant: harness.buildGrant({ ...secret, header: harness.secretHeader }),
+      }),
+    );
+
+    stack.defer(() => sandbox.destroy());
+
+    const guest = await startLoopGuest(sandbox, buildGuestCommand(adapter, harness.guest));
+
+    stack.defer(() => guest.stop());
+
+    const frames = guest.frames[Symbol.asyncIterator]();
+    const bound = harness.toTurnProfile('kept');
+
+    invariant(bound.harness === 'loop', 'a loop profile binds the loop harness');
+
+    const profile = await toTurnProfile(sandbox.id, bound);
+
+    const readAnswer = async (request: number): Promise<LoopGuestFrame> => {
+      const next = await frames.next();
+
+      invariant(next.done !== true, `the guest closed before it answered request ${request}`);
+
+      const frame = loopGuestFrameSchema.parse(next.value);
+
+      invariant(frame.request === request, `the guest answered ${frame.request}, not ${request}`);
+
+      return frame;
+    };
+
+    const runToolTurn = async () => {
+      const input: FrameInput = {
+        cacheKey: crypto.randomUUID(),
+        system: 'You answer in one short sentence.',
+        tools: [
+          {
+            name: 'read_tide',
+            description: 'Reads the time of the next high tide at a harbour.',
+            inputSchema: {
+              type: 'object',
+              properties: { harbour: { type: 'string' } },
+              required: ['harbour'],
+            },
+          },
+        ],
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'When is the next high tide at Port Elm? Use the tool.' },
+            ],
+          },
+        ],
+      };
+
+      await guest.send({ type: 'request', request: 1, profile, input });
+
+      const first = await readAnswer(1);
+
+      invariant(first.type === 'answer', `the first request failed: ${JSON.stringify(first)}`);
+
+      await guest.send({
+        type: 'request',
+        request: 2,
+        profile,
+        input: {
+          ...input,
+          messages: [
+            ...input.messages,
+            first.message,
+            {
+              role: 'result',
+              call: 0,
+              isError: false,
+              content: [{ type: 'text', text: 'High tide at Port Elm is at 06:42.' }],
+            },
+          ],
+        },
+      });
+
+      const second = await readAnswer(2);
+
+      const answers = [first, second];
+
+      // what a turn with one tool call shows, whatever words the model picks
+      return {
+        types: answers.map((answer) => answer.type),
+        stops: answers.map((answer) => (answer.type === 'answer' ? answer.stop : answer.error)),
+        calls: answers.flatMap((answer) =>
+          answer.type === 'answer'
+            ? answer.message.content.flatMap((block) => (block.type === 'call' ? [block.name] : []))
+            : [],
+        ),
+        isResultStated:
+          second.type === 'answer' &&
+          second.message.content.some(
+            (block) => block.type === 'text' && block.text.includes('06:42'),
+          ),
+        hasUsage: answers.map((answer) => (answer.usage?.outputTokens ?? 0) > 0),
+      };
+    };
+
+    return { runToolTurn };
+  };
+
+  // The guest of a sandbox whose grant names a secret that impd already holds for the API's host.
+  const startHeldSecretGuest = async () => {
+    const secretName = process.env['NIXIE_IMP_LIVE_LOOP_SECRET'] ?? '';
+
+    const hosts = await port.readSecretHosts(secretName);
+
+    invariant(hosts?.[0] !== undefined, `impd holds the secret ${secretName} for a host`);
+
+    const recorder = await setupTestRecorder();
+
+    const adapter = buildImpSandboxAdapter({
+      port,
+      recorder: recorder.recorder,
+      config,
+      toolTarget: () => ({ path: '/nonexistent/tools.sock' }),
+    });
+
+    return startLiveGuest(adapter, { name: secretName, host: hosts[0] }, (_sandboxID, profile) =>
+      Promise.resolve(profile),
+    );
+  };
+
+  // The guest of a sandbox whose requests go through the model gateway's plan route, with the
+  // route key as the secret, as a deployment with spendStop set runs one.
+  const startPlanGuest = async () => {
+    const spend = createSpendGateway({
+      url: process.env['NIXIE_IMP_TEST_CODEX_PLAN_CONTROL'] ?? '',
+      fetch: makeKeyedFetch(
+        'authorization',
+        `Bearer ${process.env['NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN'] ?? ''}`,
+      ),
+    });
+
+    const logins = await spend.readPlanLogins();
+
+    invariant(logins.kind === 'ok', 'the gateway answered for its plan logins');
+
+    const login = logins.value[routeID];
+
+    invariant(login?.status === 'active', 'the plan route holds an active login');
+
+    const accountID = login.accountID;
+    const planType = login.planType;
+
+    invariant(accountID !== null && planType !== null, 'the login names its account');
+
+    const modelURL = process.env['NIXIE_IMP_TEST_CODEX_PLAN_GATEWAY'] ?? '';
+    const secretName = `nixie-test-${crypto.randomUUID().slice(0, 8)}`;
+
+    const host = new URL(readLiveProfile().baseURL).hostname;
 
     await port.addSecret({
       name: secretName,
-      value: secretValue,
-      host: modelHost,
-      header: 'x-api-key',
-      scheme: 'raw',
-      upstream: process.env['NIXIE_IMP_TEST_LOOP_RELAY'] ?? '',
+      value: process.env['NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY'] ?? '',
+      host,
+      header: 'authorization',
+      scheme: 'bearer',
+      upstream: modelURL,
     });
 
     stack.defer(() => port.removeSecret(secretName));
-  }
 
-  const nixie = await startSpawnedNixie({
-    impd: { url, token, manifest },
-    modelCredential: 'sandbox-backend',
-    isComputerOff: true,
-    isCodeOff: true,
-    isGoogleOff: true,
-    isDevicesOff: true,
-    isMcpOff: true,
-    isVoiceOff: true,
-    routeModel: (upstreamURL) => {
-      const answerRequest = (request: Request): Promise<Response> => {
-        const target = new URL(request.url);
+    const recorder = await setupTestRecorder();
 
-        return fetch(`${upstreamURL}${target.pathname}${target.search}`, {
-          method: request.method,
-          headers: request.headers,
-          body: request.body,
-        });
-      };
+    const adapter = buildImpSandboxAdapter({
+      port,
+      recorder: recorder.recorder,
+      config,
+      toolTarget: () => ({ path: '/nonexistent/tools.sock' }),
+      modelGateway: { modelURL },
+    });
 
-      const relayed = Bun.serve({
-        hostname: '127.0.0.1',
-        port: Number(process.env['NIXIE_IMP_TEST_LOOP_MODEL_PORT']),
-        fetch: answerRequest,
+    return startLiveGuest(adapter, { name: secretName, host }, async (sandboxID, profile) => {
+      const registered = await spend.putSandbox(sandboxID, null);
+
+      invariant(registered.kind === 'ok', 'the gateway took the sandbox');
+
+      stack.defer(async () => {
+        await spend.removeSandbox(sandboxID);
       });
 
-      stack.defer(() => relayed.stop(true));
-
-      return Promise.resolve({ baseURL: `https://${modelHost}`, config: [] });
-    },
-  });
-
-  // Kills the loop guest's process in each imp that nixie created, and leaves the imp running. The
-  // loop image has no pkill, and the bracket keeps the pattern from matching the script itself.
-  const killGuestScript = [
-    'for dir in /proc/[0-9]*; do',
-    String.raw`  if tr '\0' ' ' < "$dir/cmdline" 2>/dev/null | grep -q 'loop/mai[n][.]js'; then`,
-    '    kill -KILL "$(basename "$dir")"',
-    '  fi',
-    'done',
-  ].join('\n');
-
-  const killGuests = async (): Promise<void> => {
-    const records = await nixie.readRecords();
-
-    const imps = records.flatMap((record) =>
-      record.kind === 'sandbox.created' && typeof record.payload['sandboxID'] === 'string'
-        ? [record.payload['sandboxID']]
-        : [],
-    );
-
-    await Promise.all(
-      imps.map(async (imp) => {
-        const exec = await port.openExec(imp, ['sh', '-c', killGuestScript], {
-          env: {},
-          killGraceMs: 1000,
-          requireBroker: false,
-        });
-
-        await exec.exit;
-      }),
-    );
+      return {
+        ...profile,
+        baseURL: buildGatewayBaseURL(profile.baseURL, {
+          sandboxName: sandboxID,
+          profileID: routeID,
+        }),
+        credential: { kind: 'chatgpt_plan', accountID, planType },
+      };
+    });
   };
 
-  // Each sandbox here is a VM that impd boots, and each request starts a guest in it, so a turn
-  // outlasts the spawned harness's own wait.
-  const waitForRecord = async (matches: MatchRecord): Promise<TestRecord> => {
-    const found: { record: TestRecord | null } = { record: null };
-
-    await waitForCondition(
-      async () => {
-        const records = await nixie.readRecords();
-
-        found.record = records.find((record) => matches(record)) ?? null;
-
-        return found.record !== null;
-      },
-      { timeoutMs: 40_000 },
-    );
-
-    invariant(found.record !== null, 'the wait ends only on a matching record');
-
-    return found.record;
-  };
-
-  return { nixie, secretValue, killGuests, waitForRecord };
+  return { startNixie, startHeldSecretGuest, startPlanGuest };
 }
 
 test.skipIf(!hasImpHost)(
   'it runs a conversation turn with a tool call on the loop profile in an imp, through the broker',
   async () => {
-    const ctx = await setupTest();
+    const ctx = setupTest();
 
-    const server = ctx.nixie.harness.start();
+    const booted = await ctx.startNixie();
+
+    const server = booted.nixie.harness.start();
 
     await server.ready;
 
-    ctx.nixie.model.addReplies(
+    booted.nixie.model.addReplies(
       { toolUse: { name: 'time.now', input: {} } },
       { text: 'It is a fine morning for the beds.' },
     );
 
     await server.request('sendMessage', { thread: 'conversation', text: 'What time is it?' });
 
-    await ctx.waitForRecord(
+    await booted.waitForRecord(
       (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
     );
 
@@ -190,9 +474,9 @@ test.skipIf(!hasImpHost)(
         .filter((record) => record.kind === 'model.reply')
         .map((record) => record.payload['isKept']),
       facts: collectLoopFacts(conversation, []),
-      keys: ctx.nixie.model.requests.map((request) => request.headers['x-api-key']),
-      paths: ctx.nixie.model.requests.map((request) => request.path),
-      keyHolders: collectRecordsHolding(records, ctx.secretValue),
+      keys: booted.nixie.model.requests.map((request) => request.headers['x-api-key']),
+      paths: booted.nixie.model.requests.map((request) => request.path),
+      keyHolders: collectRecordsHolding(records, booted.secretValue),
       replyHolders: collectRecordsHolding(records, 'It is a fine morning for the beds.'),
     }).toStrictEqual({
       kinds: [
@@ -231,7 +515,7 @@ test.skipIf(!hasImpHost)(
         keptReplies: 1,
         voidedKeptReplies: 0,
       },
-      keys: [ctx.secretValue, ctx.secretValue],
+      keys: [booted.secretValue, booted.secretValue],
       paths: ['/v1/messages', '/v1/messages'],
       keyHolders: [],
       replyHolders: expect.arrayContaining(['model.reply']),
@@ -242,14 +526,16 @@ test.skipIf(!hasImpHost)(
 test.skipIf(!hasImpHost)(
   'it runs a started task on the loop profile in an imp, through the broker, to its end',
   async () => {
-    const ctx = await setupTest();
+    const ctx = setupTest();
 
-    const server = ctx.nixie.harness.start();
+    const booted = await ctx.startNixie();
+
+    const server = booted.nixie.harness.start();
 
     await server.ready;
 
     // A started task's prompt names the task, and the conversation's names none.
-    ctx.nixie.model.addReplies(
+    booted.nixie.model.addReplies(
       {
         toolUse: {
           name: 'task.start',
@@ -277,9 +563,9 @@ test.skipIf(!hasImpHost)(
 
     await server.request('sendMessage', { thread: 'conversation', text: 'Draft the seed order.' });
 
-    const closed = await ctx.waitForRecord((record) => record.kind === 'task.closed');
+    const closed = await booted.waitForRecord((record) => record.kind === 'task.closed');
 
-    await ctx.waitForRecord(
+    await booted.waitForRecord(
       (record) =>
         record.kind === 'model.turn_ended' &&
         record.thread === 'conversation' &&
@@ -315,8 +601,8 @@ test.skipIf(!hasImpHost)(
       reports: records
         .filter((record) => record.kind === 'task_message' && record.thread === 'conversation')
         .map((record) => record.payload['kind']),
-      keys: ctx.nixie.model.requests.map((request) => request.headers['x-api-key']),
-      keyHolders: collectRecordsHolding(records, ctx.secretValue),
+      keys: booted.nixie.model.requests.map((request) => request.headers['x-api-key']),
+      keyHolders: collectRecordsHolding(records, booted.secretValue),
       replyHolders: collectRecordsHolding(records, 'The seed order is drafted.'),
     }).toStrictEqual({
       ends: ['reported'],
@@ -344,7 +630,7 @@ test.skipIf(!hasImpHost)(
         voidedKeptReplies: 0,
       },
       reports: ['report'],
-      keys: Array.from({ length: 5 }, () => ctx.secretValue),
+      keys: Array.from({ length: 5 }, () => booted.secretValue),
       keyHolders: [],
       replyHolders: expect.arrayContaining(['model.reply']),
     });
@@ -354,15 +640,17 @@ test.skipIf(!hasImpHost)(
 test.skipIf(!hasImpHost)(
   'it ends the request of a guest killed in its imp after a tool call as failed, and the next step answers without running the call again',
   async () => {
-    const ctx = await setupTest();
+    const ctx = setupTest();
 
-    const server = ctx.nixie.harness.start();
+    const booted = await ctx.startNixie();
+
+    const server = booted.nixie.harness.start();
 
     await server.ready;
 
     const held = Promise.withResolvers<void>();
 
-    ctx.nixie.model.addReplies(
+    booted.nixie.model.addReplies(
       { toolUse: { name: 'time.now', input: {} } },
       { text: 'It is a fine morning for the beds.', gate: held.promise },
       { text: 'It is a fine morning for the beds.' },
@@ -370,7 +658,7 @@ test.skipIf(!hasImpHost)(
 
     await server.request('sendMessage', { thread: 'conversation', text: 'What time is it?' });
 
-    await ctx.waitForRecord(
+    await booted.waitForRecord(
       (record) =>
         record.kind === 'tool_result' &&
         record.thread === 'conversation' &&
@@ -379,22 +667,22 @@ test.skipIf(!hasImpHost)(
 
     await waitForCondition(
       async () => {
-        const current = await ctx.nixie.readRecords();
+        const current = await booted.nixie.readRecords();
 
         const started = current.filter(
           (record) => record.kind === 'model.request_started' && record.thread === 'conversation',
         );
 
-        return started.length === 2 && ctx.nixie.model.requests.length === 2;
+        return started.length === 2 && booted.nixie.model.requests.length === 2;
       },
       { timeoutMs: 40_000 },
     );
 
-    await ctx.killGuests();
+    await booted.killGuests();
 
     held.resolve();
 
-    await ctx.nixie.advanceUntilRecord(
+    await booted.nixie.advanceUntilRecord(
       10_000,
       4,
       (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -406,7 +694,7 @@ test.skipIf(!hasImpHost)(
 
     const records = exited.records;
     const conversation = records.filter((record) => record.thread === 'conversation');
-    const [, second, third] = ctx.nixie.model.requests;
+    const [, second, third] = booted.nixie.model.requests;
 
     expect({
       errors: conversation
@@ -418,8 +706,8 @@ test.skipIf(!hasImpHost)(
       calls: conversation.filter((record) => record.kind === 'tool_called').length,
       facts: collectLoopFacts(conversation, []),
       isResent: JSON.stringify(second?.body) === JSON.stringify(third?.body),
-      keys: ctx.nixie.model.requests.map((request) => request.headers['x-api-key']),
-      keyHolders: collectRecordsHolding(records, ctx.secretValue),
+      keys: booted.nixie.model.requests.map((request) => request.headers['x-api-key']),
+      keyHolders: collectRecordsHolding(records, booted.secretValue),
       replyHolders: collectRecordsHolding(records, 'It is a fine morning for the beds.'),
     }).toStrictEqual({
       errors: ['guest'],
@@ -447,9 +735,45 @@ test.skipIf(!hasImpHost)(
         voidedKeptReplies: 0,
       },
       isResent: true,
-      keys: [ctx.secretValue, ctx.secretValue, ctx.secretValue],
+      keys: [booted.secretValue, booted.secretValue, booted.secretValue],
       keyHolders: [],
       replyHolders: expect.arrayContaining(['model.reply']),
+    });
+  },
+);
+
+test.skipIf(!hasHeldSecret)(
+  'it runs a live turn with a tool call on the loop guest in an imp, with a credential that impd holds and its broker adds',
+  async () => {
+    const ctx = setupTest();
+
+    const guest = await ctx.startHeldSecretGuest();
+    const turn = await guest.runToolTurn();
+
+    expect(turn).toStrictEqual({
+      types: ['answer', 'answer'],
+      stops: ['calls', 'end'],
+      calls: ['read_tide'],
+      isResultStated: true,
+      hasUsage: [true, true],
+    });
+  },
+);
+
+test.skipIf(!hasPlanGateway)(
+  "it runs a live turn with a tool call on the loop guest in an imp, on a ChatGPT plan through the model gateway's plan route",
+  async () => {
+    const ctx = setupTest();
+
+    const guest = await ctx.startPlanGuest();
+    const turn = await guest.runToolTurn();
+
+    expect(turn).toStrictEqual({
+      types: ['answer', 'answer'],
+      stops: ['calls', 'end'],
+      calls: ['read_tide'],
+      isResultStated: true,
+      hasUsage: [true, true],
     });
   },
 );
