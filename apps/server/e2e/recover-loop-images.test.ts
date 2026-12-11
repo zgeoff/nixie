@@ -5,10 +5,11 @@ import { startE2ENixie } from '@heynixie/server/test-utils';
 import { z } from 'zod';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({
-    isLoopHarness: true,
-    loopImages: { count: 2, bytes: 1_000_000 },
-  });
+  const options = { isLoopHarness: true, loopImages: { count: 2, bytes: 1_000_000 } };
+
+  // the same turns with no kill, whose input the recovered one must equal
+  const nixie = await startE2ENixie(options);
+  const control = await startE2ENixie(options);
 
   const source = { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' };
 
@@ -58,21 +59,52 @@ async function setupTest() {
         : value;
     });
 
+  // the random IDs a run mints: the transcript's cache key, and each block ID
+  const randomIDs = [
+    [/"cacheKey":"[^"]+"/gu, '"cacheKey":"cache"'],
+    [/\b[0-9a-f]{12}\b/gu, 'block'],
+  ] as const;
+
+  // the input as JSON, with a fixed word in place of each random ID
+  const maskIDs = (input: unknown) =>
+    randomIDs.reduce(
+      (text, [pattern, mask]) => text.replaceAll(pattern, mask),
+      JSON.stringify(input),
+    );
+
   return {
     nixie,
+    control,
+    maskIDs,
     inputsSchema: z.array(inputSchema),
     toStoredInput,
     replies: { first: buildAnswer('Bed 3 holds kale.'), second: buildAnswer('Bed 4 holds leeks.') },
+    messages: {
+      first: {
+        thread: 'conversation',
+        text: 'Bed 3.',
+        images: [
+          { mediaType: 'image/png', data: new Uint8Array(6).fill(1).toBase64() },
+          { mediaType: 'image/png', data: new Uint8Array(6).fill(2).toBase64() },
+        ],
+      },
+      second: {
+        thread: 'conversation',
+        text: 'Bed 4.',
+        images: [{ mediaType: 'image/png', data: new Uint8Array(6).fill(3).toBase64() }],
+      },
+    },
   };
 }
 
 // The second turn's image puts the input past the 2-image limit, so the step leaves the first turn's
-// 2 images out before its request.
+// 2 images out before its request. Each run mints its own cache key and block IDs, so the check
+// compares the 2 inputs with those in place of the random IDs.
 test.each([
   { row: 'I1, before the images record', point: 'loop.images.before' },
   { row: 'I2, the images record and its notice stored', point: 'loop.images.stored' },
 ] as const)(
-  'it stores one images record and one notice, and sends the input its stored hash names, after a host kill at $row',
+  'it stores one images record and one notice, and sends the input its stored hash names, which equals the input of a run with no kill, after a host kill at $row',
   async (row) => {
     const ctx = await setupTest();
 
@@ -82,14 +114,7 @@ test.each([
 
     await first.request('addLoopReplies', { replies: [ctx.replies.first] });
 
-    void first.request('sendMessage', {
-      thread: 'conversation',
-      text: 'Bed 3.',
-      images: [
-        { mediaType: 'image/png', data: new Uint8Array(6).fill(1).toBase64() },
-        { mediaType: 'image/png', data: new Uint8Array(6).fill(2).toBase64() },
-      ],
-    });
+    void first.request('sendMessage', ctx.messages.first);
 
     const firstEnd = await ctx.nixie.waitForRecord(
       (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
@@ -97,11 +122,7 @@ test.each([
 
     await first.request('arm', { point: row.point, times: 1 });
 
-    void first.request('sendMessage', {
-      thread: 'conversation',
-      text: 'Bed 4.',
-      images: [{ mediaType: 'image/png', data: new Uint8Array(6).fill(3).toBase64() }],
-    });
+    void first.request('sendMessage', ctx.messages.second);
 
     await first.waitForArrival(row.point);
     await first.kill();
@@ -129,6 +150,35 @@ test.each([
 
     const exit = await second.waitForExit();
 
+    const unkilled = ctx.control.harness.start();
+
+    await unkilled.ready;
+
+    await unkilled.request('addLoopReplies', { replies: [ctx.replies.first, ctx.replies.second] });
+
+    void unkilled.request('sendMessage', ctx.messages.first);
+
+    const controlFirstEnd = await ctx.control.waitForRecord(
+      (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
+    );
+
+    void unkilled.request('sendMessage', ctx.messages.second);
+
+    await ctx.control.advanceUntilRecord(
+      10_000,
+      6,
+      (record) =>
+        record.kind === 'model.turn_ended' &&
+        record.thread === 'conversation' &&
+        record.sequence > controlFirstEnd.sequence,
+    );
+
+    const controlRead = await unkilled.request('readLoopInputs', null);
+
+    const controlSent = ctx.inputsSchema.parse(controlRead);
+
+    await unkilled.kill();
+
     const records = exit.records.filter(
       (record) => record.thread === 'conversation' && record.sequence > firstEnd.sequence,
     );
@@ -147,10 +197,12 @@ test.each([
         .map((record) => record.payload['source']),
       requests: sent.length,
       isStoredHash: sentHash === started?.inputHash,
+      input: ctx.maskIDs(firstSent),
     }).toStrictEqual({
       sources: ['inbox', 'images', 'notice'],
       requests: 1,
       isStoredHash: true,
+      input: ctx.maskIDs(controlSent.at(-1)),
     });
   },
 );
