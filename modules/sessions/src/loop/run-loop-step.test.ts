@@ -2379,6 +2379,33 @@ test('it refuses a message whose images alone pass the limit with a final step e
   ]);
 });
 
+test('it refuses the next message too while a message whose images alone pass the limit stays unread', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+    { images: { count: 1, bytes: 1_000_000 } },
+  );
+
+  await ctx.sendImages(started.runner, 'Two plans for bed 3.', [
+    new Uint8Array(6).fill(1),
+    new Uint8Array(6).fill(2),
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds([
+    'model.input_added',
+    'model.request_started',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload['reason']])).toStrictEqual([
+    ['task.step_errored', 'images_over_limit'],
+    ['task.step_errored', 'images_over_limit'],
+  ]);
+});
+
 test('it leaves the oldest images out with an images record and its notice once the input passes the count, and sends their markers', async () => {
   const ctx = await setupTest();
 
@@ -2692,11 +2719,16 @@ test('it sends the input before an images record again byte for byte at the star
   await ctx.sendImages(started.runner, 'Bed 4.', [new Uint8Array(6).fill(3)]);
   await ctx.sendMessage(started.runner, 'What about bed 5?');
 
-  const [, cut, next] = started.scripted.sent.map((frame) =>
-    frame.type === 'request' ? frame.input.messages : [],
+  const [, cut, next] = started.scripted.sent.flatMap((frame) =>
+    frame.type === 'request' ? [frame.input.messages] : [],
   );
 
-  expect(JSON.stringify(next?.slice(0, cut?.length ?? 0))).toBe(JSON.stringify(cut));
+  const cutText = JSON.stringify(cut);
+
+  expect({
+    hasMarker: cutText.includes('<dropped-image'),
+    prefix: JSON.stringify(next?.slice(0, cut?.length ?? 0)),
+  }).toStrictEqual({ hasMarker: true, prefix: cutText });
 });
 
 test('it stores neither the images record nor its notice and ends the step held when a forget finishes before they are written', async () => {
