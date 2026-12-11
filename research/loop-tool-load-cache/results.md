@@ -5,8 +5,8 @@ adapters at `a022f60f4`. Each request came from a new guest process. The host st
 each sequence on disk and built each input again from what the disk held. A local stand-in for the
 credential broker put the real credential on each request, and wrote the design's tool shapes into
 the body the package built. In the design, each adapter writes these shapes itself, in the package's
-payload hook inside the guest, as the
-[guest's constraints](../../docs/design/queue/loop-harness/guest.md#constraints) say.
+payload hook inside the guest, as set out in the
+[guest's constraints](../../docs/design/queue/loop-harness/guest.md#constraints).
 
 Each route ran one completed load, with one model, and each count below comes from one request.
 
@@ -58,7 +58,7 @@ plan route reports no write. Uncached is the rest of the input.
 | ChatGPT plan, `gpt-6-luna`      | load 2    | `mcp__nixie__tide_read`   | 368      | 2,816 | none  |
 | ChatGPT plan, `gpt-6-luna`      | load 3    | text, the right time      | 175      | 3,072 | none  |
 
-What the table shows on each route:
+The table shows these results on each route:
 
 - **The load is accepted.** No route refused a shape, and in each load 2 the model called the tool
   the search loaded.
@@ -76,8 +76,8 @@ What the table shows on each route:
   2 on the Claude plan, and 208 more on the OpenAI API. The 2 sequences replayed different first
   answers and different results, so each difference includes the replayed turn as well as the load.
 
-A by-hand check of the model gateway's log found that its count for the ChatGPT plan sandbox matched
-the usage of each of its 5 answers.
+In a by-hand check of the model gateway's log, its count for the ChatGPT plan sandbox matched the
+usage of each of its 5 answers.
 
 ## Equal bytes
 
@@ -108,7 +108,7 @@ The comparison allows for 2 things the package moves on each request:
 
 ## What the payloads hold
 
-These are what each adapter of part 5 must expect from the package.
+Build each adapter of part 5 to expect these from the package.
 
 - **Messages API, Claude plan:** the tool list is at the top level, in the input's order. The
   package renamed no tool on the plan login, so each `tool_reference` holds the tool's name from the
@@ -142,7 +142,7 @@ with no text. Every request held the block, so the spike does not show what the 
 
 The model also called a deferred tool that no result had loaded. In the Claude plan's control 2,
 after a result that loaded nothing, `claude-haiku-5-5` called `mcp__nixie__tide_read`, and the API
-accepted the call. That one response is enough to require the host's refusal of such a call on that
+accepted the call. That one response is enough reason for the host to refuse such a call on that
 route.
 
 ## Requests
@@ -162,7 +162,7 @@ sent both requests.
 
 Tool search is part 5 of the [loop harness](../../docs/design/queue/loop-harness/README.md), and its
 rules are in the [guest's constraints](../../docs/design/queue/loop-harness/guest.md#constraints).
-These results add to those rules on the 3 routes that ran. The Anthropic API key route stays open in
+On the 3 routes that ran, follow these rules as well. The Anthropic API key route stays open in
 [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979).
 
 - On the Responses API, take each deferred tool out of the package's `additional_tools` item as well

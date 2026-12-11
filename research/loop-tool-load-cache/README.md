@@ -14,7 +14,7 @@ after a load read from the cache? Does the model call the search from the block 
 ## Answer
 
 The spike sent one completed load on each of 3 routes, with one model on each route and effort `low`
-requested. Each count comes from one request, and the [results](results.md) hold every table.
+requested. Each count comes from one request, and every table is in the [results](results.md).
 
 - The OpenAI API and both plan logins accepted the shapes. After the load, the model called the
   loaded tool on each route.

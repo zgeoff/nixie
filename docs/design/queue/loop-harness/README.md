@@ -61,8 +61,8 @@ The owner has answered every question of the design, and what stays open is a me
 - [A spike](../../../../research/loop-tool-load-cache/README.md) sent one completed load of part 5's
   shapes to the OpenAI API and to each plan login, with one model on each route and effort `low`
   requested. Each route took the shapes. The request after the load read from the cache every token
-  that the earlier requests read or wrote on 2 routes, and 3,072 of 3,184 input tokens on the
-  ChatGPT plan. No spike sent a load with an Anthropic API key.
+  that the earlier requests read or wrote on the OpenAI API and the Claude plan, and 3,072 of 3,184
+  input tokens on the ChatGPT plan. No spike sent a load with an Anthropic API key.
 - Nothing has run in a real sandbox or behind nixie's credential broker. Those measurements are in
   [Linear](https://linear.app/zgeoff/issue/GEO-2979), and the harness serves no role in a release
   build until they pass.
