@@ -95,6 +95,57 @@ test.each<Row>([
     ],
     expected: true,
   },
+  {
+    title: 'an allow rule names no group and excepts the old group',
+    rules: [
+      {
+        tools: ['account.sign_in'],
+        id: 'allow-all',
+        outcome: 'allow',
+        except: [{ vaultGroups: ['harbour'] }],
+      },
+    ],
+    expected: true,
+  },
+  {
+    title: 'an allow rule names the new group and excepts it',
+    rules: [
+      {
+        tools: ['account.sign_in'],
+        id: 'allow-club',
+        outcome: 'allow',
+        vaultGroups: ['club'],
+        except: [{ vaultGroups: ['club'] }],
+      },
+    ],
+    expected: false,
+  },
+  {
+    title: 'an allow rule names the new group and excepts the old group',
+    rules: [
+      {
+        tools: ['account.sign_in'],
+        id: 'allow-both',
+        outcome: 'allow',
+        vaultGroups: ['club', 'harbour'],
+        except: [{ vaultGroups: ['harbour'] }],
+      },
+    ],
+    expected: true,
+  },
+  {
+    title: 'an allow rule names the new group and excepts one tool in it',
+    rules: [
+      {
+        tools: ['account.sign_in'],
+        id: 'allow-club',
+        outcome: 'allow',
+        vaultGroups: ['club'],
+        except: [{ vaultGroups: ['club'], tools: ['account.sign_up'] }],
+      },
+    ],
+    expected: true,
+  },
   { title: 'no rule is in force', rules: [], expected: false },
 ])('#isGroupWidening returns $expected when $title', (row) => {
   const ctx = setupTest();

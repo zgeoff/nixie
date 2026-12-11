@@ -17,8 +17,8 @@ for it. Forget there revokes the grant and deletes the connection's keys.
   scopes granted and the button "Forget this connection". The list under "Your connections" links
   it.
 - finish: with no tap covering the consent, Google's return opens `/settings/connections/finish`,
-  which shows the button "Finish connecting". A nixie with no passkey set up refuses the consent
-  with `NO_PASSKEY`, and keeps it to use again.
+  which shows the button "Finish connecting". A nixie with no passkey set up lands there too, and
+  the button answers with how to add the first passkey, keeping the consent to use again.
 - forget: "Forget this connection", then "Forget for good", revokes the grant and removes the keys.
   The page then shows the erasure, the revocation and the key backups apart.
 

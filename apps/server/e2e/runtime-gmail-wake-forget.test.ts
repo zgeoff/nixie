@@ -48,7 +48,7 @@ async function setupTest() {
   const server = nixie.harness.start();
 
   const api = await createTestClient(server);
-  const connected = await connectTestGoogle(api);
+  const connected = await connectTestGoogle(api, nixie);
 
   const inputSchema = z.object({ inputID: z.string() });
   const listedSchema = z.object({ inputs: z.array(inputSchema) });

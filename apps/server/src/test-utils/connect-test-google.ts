@@ -1,12 +1,19 @@
+import { buildTestClient, createTestAuthenticator } from '@heynixie/api/test-utils';
 import type { ContractClient } from '@heynixie/contract';
 import { clientHeaderName } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import invariant from 'tiny-invariant';
+import { runHostCommand } from './run-host-command';
 
 interface SignedInClient {
   readonly url: string;
   readonly token: string;
+}
+
+interface TestHost {
+  // the config of the running nixie, which prints the code that registers the first passkey
+  readonly configPath: string;
 }
 
 export interface ConnectedGoogle {
@@ -15,9 +22,12 @@ export interface ConnectedGoogle {
 }
 
 // Registers an OAuth client and connects the one account of the fake Google site, as the owner does
-// from the connections page. The page's origin is the server's own, which a test build accepts over
-// plain HTTP.
-export async function connectTestGoogle(signedIn: SignedInClient): Promise<ConnectedGoogle> {
+// from the connections page, over plain HTTP, which a test build accepts. The sign-in takes a tap, so
+// it registers the first passkey of a nixie that has none.
+export async function connectTestGoogle(
+  signedIn: SignedInClient,
+  host: TestHost,
+): Promise<ConnectedGoogle> {
   const client = createORPCClient<ContractClient>(
     new RPCLink({
       url: `${signedIn.url}/rpc`,
@@ -47,11 +57,43 @@ export async function connectTestGoogle(signedIn: SignedInClient): Promise<Conne
 
   invariant(state !== null, 'the consent URL holds a state');
 
-  const finished = await client.connections.finishConsent({
+  // a passkey needs an https origin with a domain name, which the page's own origin is not
+  const origin = 'https://nixie.example.org';
+  const tapClient = buildTestClient(signedIn.url, signedIn.token, origin);
+
+  const authenticator = await createTestAuthenticator();
+  const issued = await runHostCommand(host.configPath, ['passkey-code']);
+
+  const registration = await tapClient.passkeys.registrationOptions({
+    code: issued.stdout.split('\n')[0] ?? '',
+  });
+
+  await tapClient.passkeys.register({
+    clientActionID: crypto.randomUUID(),
+    response: await authenticator.register(registration.options, { origin }),
+  });
+
+  const challenge = await tapClient.passkeys.challenge({
+    for: {
+      kind: 'admin',
+      action: 'finish_connection_sign_in',
+      target: await hashState(state),
+    },
+  });
+
+  const finished = await tapClient.connections.finishConsent({
     state,
     code: 'e2e-code',
     error: null,
+    passkey: await authenticator.assert(challenge.options, { origin }),
   });
 
   return { connection: finished.connection };
+}
+
+// The SHA-256 of the state as hex, which the tap for the sign-in binds to
+async function hashState(state: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(state));
+
+  return new Uint8Array(digest).toHex();
 }

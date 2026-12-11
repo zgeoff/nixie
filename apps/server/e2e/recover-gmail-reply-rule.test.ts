@@ -37,7 +37,7 @@ test('it keeps one reply rule and settles the send as done when nixie dies after
 
   await ctx.nixie.waitForQueueCheck();
 
-  await connectTestGoogle(api);
+  await connectTestGoogle(api, ctx.nixie);
 
   await first.request('arm', { point: 'attempt.result.before' });
   await ctx.nixie.markKnownPlace('sam@example.org');

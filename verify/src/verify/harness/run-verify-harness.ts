@@ -253,7 +253,7 @@ export async function runVerifyHarness(): Promise<void> {
   let api = await createTestClient(server);
 
   if (isGoogleDropped) {
-    await connectTestGoogle(api);
+    await connectTestGoogle(api, nixie);
 
     await server.sendStopSignal();
     await server.waitForExit();

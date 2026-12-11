@@ -23,6 +23,12 @@ type Client = ReturnType<typeof buildTestClient>;
 
 type Binding = Parameters<Client['passkeys']['challenge']>[0]['for'];
 
+interface UpdateWrite {
+  readonly account: string;
+  readonly group: string;
+  readonly isTapped: boolean;
+}
+
 async function setupTest() {
   const origin = 'https://nixie.example.org';
   const password = 'Zk3-plain-password-77';
@@ -318,6 +324,16 @@ async function setupTest() {
       return listed.entries.find((entry) => entry.account === account)?.group;
     },
     groupAdd: (name: string) => client.vault.groups.add({ name }),
+
+    // the write of an update, as the procedure runs it once its passkey check has passed
+    writeUpdate: (request: UpdateWrite) =>
+      api.vault.updateEntry({
+        account: request.account,
+        group: request.group,
+        password: undefined,
+        isTapped: request.isTapped,
+        guard: () => Promise.resolve(true),
+      }),
 
     // puts allow rules in force that each name the groups they cover, by short ID
     writeAllowRules: async (rules: Readonly<Record<string, readonly string[]>>) => {
@@ -759,6 +775,29 @@ test('it moves an entry to a group that an allow rule covers with an assertion, 
   expect({ withoutTap, group }).toMatchObject({
     withoutTap: { code: 'PASSKEY_REQUIRED' },
     group: 'club',
+  });
+});
+
+test('it refuses the write of a move that a rule widens after the passkey check passed with no tap', async () => {
+  const ctx = await setupTest();
+  const club = await ctx.groupAdd('club');
+  const added = await ctx.addWithoutTap();
+
+  await ctx.writeAllowRules({ 'allow-club': [club.shortID] });
+
+  const untapped = await ctx.writeUpdate({
+    account: added.account,
+    group: 'club',
+    isTapped: false,
+  });
+
+  const groupAfterRefusal = await ctx.readGroupOf(added.account);
+  const tapped = await ctx.writeUpdate({ account: added.account, group: 'club', isTapped: true });
+
+  expect({ untapped, groupAfterRefusal, tapped }).toMatchObject({
+    untapped: { kind: 'tap_required' },
+    groupAfterRefusal: 'household',
+    tapped: { kind: 'updated' },
   });
 });
 

@@ -66,10 +66,13 @@ export async function handleGoogleReturn(apiURL: string, request: Request): Prom
       headers: { ...returnHeaders, location: `/settings/connections/${finished.connection}` },
     });
   } catch (error) {
-    // The sign-in of a new connection needs a tap that no window covers. The consent is still
-    // there, so the page that asks for the tap gets the state and the code in a fragment, which no
-    // server or log ever sees.
-    if (error instanceof ORPCError && error.code === 'PASSKEY_REQUIRED') {
+    // The sign-in of a new connection needs a tap that no window covers, or a passkey that is not
+    // set up yet. The consent is still there, so the page that asks for the tap gets the state and
+    // the code in a fragment, which no server or log ever sees, and says what to set up.
+    if (
+      error instanceof ORPCError &&
+      (error.code === 'PASSKEY_REQUIRED' || error.code === 'NO_PASSKEY')
+    ) {
       return toTapResponse(state, query.get('code'));
     }
 

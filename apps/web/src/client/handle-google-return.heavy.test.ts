@@ -154,6 +154,23 @@ test('it sends the browser to the page that asks for a tap, with the state and t
   ]);
 });
 
+test('it sends the browser to the page that asks for a tap when no passkey is set up yet', async () => {
+  const ctx = await setupTest();
+
+  await connectionStore.consents.create({
+    state: 'abc',
+    sessionID: ctx.sessionID,
+    connection: null,
+  });
+
+  const response = await ctx.handleReturn('?state=abc&code=4%2F0Ab', ctx.cookie);
+
+  expect([response.status, response.headers.get('location')]).toStrictEqual([
+    303,
+    '/settings/connections/finish#state=abc&code=4%2F0Ab',
+  ]);
+});
+
 test('it finishes the sign-in of a new connection when the passkey window is open', async () => {
   const ctx = await setupTest();
 

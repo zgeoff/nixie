@@ -15,12 +15,12 @@ async function setupTest() {
 
   const api = await createTestClient(server);
 
-  return { api };
+  return { api, nixie };
 }
 
 test('it connects the account of the fake Google, and returns the connection that the list shows', async () => {
   const ctx = await setupTest();
-  const connected = await connectTestGoogle(ctx.api);
+  const connected = await connectTestGoogle(ctx.api, ctx.nixie);
   const listed = await ctx.api.client.connections.list();
 
   expect(listed).toStrictEqual([

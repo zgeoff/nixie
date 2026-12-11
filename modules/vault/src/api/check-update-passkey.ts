@@ -20,6 +20,10 @@ interface UpdateCheck {
   readonly isLockedSecret: boolean;
 }
 
+type UpdateVerdict =
+  | { readonly kind: 'refused'; readonly state: 'not_found' | 'forgotten' }
+  | { readonly kind: 'go'; readonly isTapped: boolean };
+
 type UpdateErrors = Parameters<typeof checkOpeningPasskey>[2];
 
 interface UpdateDeps {
@@ -28,19 +32,19 @@ interface UpdateDeps {
 }
 
 // The passkey check of an update: a fresh tap for a new secret on a locked entry, the tap of a vault
-// write for a move to a group that an allow rule widens, and none for any other update. It returns the
-// state of the entry that the update refuses, or null when the update goes ahead.
+// write for a move to a widened group, and none for any other update. It returns the state of the
+// entry that the update refuses, or whether the update goes ahead with a tap behind it.
 export async function checkUpdatePasskey(
   deps: UpdateDeps,
   check: UpdateCheck,
   errors: UpdateErrors,
-): Promise<'not_found' | 'forgotten' | null> {
+): Promise<UpdateVerdict> {
   if (check.isLockedSecret) {
     const account = check.fields.account;
 
     const digest = await deps.service.bind({ op: 'update', fields: check.fields });
 
-    return checkOpeningPasskey(
+    const state = await checkOpeningPasskey(
       deps,
       {
         caller: check.caller,
@@ -52,6 +56,8 @@ export async function checkUpdatePasskey(
       },
       errors,
     );
+
+    return state === null ? { kind: 'go', isTapped: true } : { kind: 'refused', state };
   }
 
   const group = check.fields.group;
@@ -60,7 +66,7 @@ export async function checkUpdatePasskey(
     group === undefined ||
     !(await deps.service.readGroupWidening({ account: check.fields.account, group }))
   ) {
-    return null;
+    return { kind: 'go', isTapped: false };
   }
 
   const refusal = await checkAdminPasskey(deps.context, {
@@ -77,5 +83,5 @@ export async function checkUpdatePasskey(
     throwAdminRefusal(refusal, errors);
   }
 
-  return null;
+  return { kind: 'go', isTapped: true };
 }

@@ -109,22 +109,27 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       // the key fields count only beside the assertion of a tap that was bound to this locked entry
       const keyAnswer = isLockedSecret ? readKeyAnswer(passkey, { prf, entryKey }) : undefined;
 
-      const refusedState = await checkUpdatePasskey(
+      const verdict = await checkUpdatePasskey(
         { context, service },
         { caller, assertion: passkey, fields, keyAnswer, isLockedSecret },
         options.errors,
       );
 
       const result =
-        refusedState === null
+        verdict.kind === 'go'
           ? await service.updateEntry({
               account: fields.account,
               group: fields.group,
               password: fields.secret?.password,
               ...(keyAnswer === undefined ? {} : { keyAnswer }),
+              isTapped: verdict.isTapped,
               guard: makeAdminGuard(context, caller),
             })
-          : { kind: refusedState };
+          : { kind: verdict.state };
+
+      if (result.kind === 'tap_required') {
+        throw options.errors.PASSKEY_REQUIRED();
+      }
 
       if (result.kind === 'refused' || result.kind === 'changed') {
         throw options.errors.UNAUTHORIZED();

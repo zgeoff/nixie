@@ -269,13 +269,14 @@ export function createConnectionProcedures(context: APIContext) {
       const input = options.input;
 
       // The tap comes before the claim, so a refusal leaves the consent and its code to use again.
-      // A consent that the provider refused, or that renews a connection, makes nothing new.
+      // A consent that the provider refused or sent back with no code, or that renews a connection,
+      // makes nothing new.
       const signIn = await port.readConsentSignIn({
         deviceSessionID: caller.identityID,
         state: input.state,
       });
 
-      if (signIn?.isNew === true && input.error === null) {
+      if (signIn?.isNew === true && input.error === null && input.code !== null) {
         const refusal = await checkAdminPasskey(context, {
           caller,
           assertion: input.passkey,
