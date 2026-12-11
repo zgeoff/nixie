@@ -41,13 +41,14 @@ async function setupTest() {
 
       return result.rows;
     },
-    readGroups: async () => {
-      const result =
-        await sql`select group_hash, checked_sequence from suggested_rule_groups order by group_hash`.execute(
-          db,
-        );
+    readGroupColumns: async () => {
+      const columns = await readQueryRows(
+        sql`select name from pragma_table_info('suggested_rule_groups')`,
+        db,
+        z.object({ name: z.string() }),
+      );
 
-      return result.rows;
+      return columns.map((column) => column.name);
     },
     readChangeRows: async () => {
       const result =
@@ -76,18 +77,21 @@ test('it moves the last check of each checked group into its own table', async (
   expect(checks).toStrictEqual([{ group_hash: 'group-kettle', checked_sequence: 43 }]);
 });
 
-test('it clears the last check in the groups table and keeps the column for an older build', async () => {
+test('it drops the last check from the groups table', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeGroup('group-kettle', 43);
   await ctx.upgrade();
 
-  const groups = await ctx.readGroups();
+  const columns = await ctx.readGroupColumns();
 
-  expect(groups).toStrictEqual([{ group_hash: 'group-kettle', checked_sequence: null }]);
+  expect(columns).toStrictEqual(['group_hash', 'quiet_until', 'proposal_id', 'lapsed_at']);
 });
 
-test('it clears the last check in the change rows of the groups', async () => {
+test('it raises the oldest reader to this migration, because an older build reads the dropped column', () => {
+  expect(nixieSchema.oldestReader).toBeGreaterThanOrEqual(125);
+});
+
+test('it drops the last check from the change rows of the groups', async () => {
   const ctx = await setupTest();
 
   await ctx.writeChange('group-kettle', {
@@ -108,7 +112,6 @@ test('it clears the last check in the change rows of the groups', async () => {
         group_hash: 'group-kettle',
         quiet_until: null,
         proposal_id: null,
-        checked_sequence: null,
         lapsed_at: null,
       }),
     },

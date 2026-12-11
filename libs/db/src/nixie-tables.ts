@@ -963,7 +963,6 @@ export interface NixieTables {
     readonly group_hash: string;
     readonly quiet_until: number | null;
     readonly proposal_id: string | null;
-    readonly checked_sequence: number | null;
     readonly lapsed_at: number | null;
   };
   readonly task_definition_exports: {
