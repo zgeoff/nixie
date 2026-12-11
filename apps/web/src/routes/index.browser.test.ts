@@ -592,3 +592,53 @@ test('it lets the Menu button take a click while a toast is open on a short scre
 
   expect(topmostIsMenu).toBe(true);
 });
+
+test('it keeps the switch for what the model was sent on across a reload of the page', async () => {
+  const ctx = await setupTest();
+  const session = await store.sessions.create({});
+
+  await store.records.create({ kind: 'owner_message', message: { text: 'Is the gate shut?' } });
+
+  await store.records.create({
+    kind: 'task.step_started',
+    task: { stepKey: 'step-1', taskID: 'conversation' },
+  });
+
+  await store.records.create({ kind: 'model.transcript_opened' });
+  await store.records.create({ kind: 'model.request_started' });
+  await store.records.create({ kind: 'model.message' });
+  await store.records.create({ kind: 'model.reply', message: { text: 'It is shut.' } });
+  await store.records.create({ kind: 'task.step_committed' });
+
+  await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
+
+  const transcriptSwitch = `[...document.querySelectorAll('label')].find((label) => label.textContent.includes('Show what the model was sent'))?.querySelector('input')`;
+
+  // the box answers only once React has hydrated it, which attaches the props to its node
+  await waitForPage(
+    ctx.view,
+    `Object.keys(${transcriptSwitch} ?? {}).some((key) => key.startsWith('__reactProps'))`,
+    10_000,
+  );
+
+  await ctx.view.evaluate(`${transcriptSwitch}.click()`);
+
+  await waitForPage(ctx.view, `${transcriptSwitch}?.checked === true`);
+
+  await ctx.view.navigate(ctx.appURL);
+
+  await waitForPage(
+    ctx.view,
+    `document.body.textContent.includes('events: started, transcript_opened')`,
+    10_000,
+  );
+
+  const reloaded = await ctx.view.evaluate(
+    `({ checked: ${transcriptSwitch}?.checked, line: [...document.querySelectorAll('p')].find((line) => line.textContent.includes('events:'))?.textContent })`,
+  );
+
+  expect(reloaded).toStrictEqual({
+    checked: true,
+    line: 'task conversation · step step-1 · events: started, transcript_opened, request_started, message, committed',
+  });
+});

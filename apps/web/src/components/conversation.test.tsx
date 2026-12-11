@@ -1020,50 +1020,6 @@ test('it shows the records of what the model was sent in a step once the switch 
   );
 });
 
-test('it keeps the switch on across a reload of the page', async () => {
-  const ctx = setupTest();
-
-  await createDeviceSession();
-
-  await store.records.create({ kind: 'owner_message', message: { text: 'Is the gate shut?' } });
-
-  await store.records.create({
-    kind: 'task.step_started',
-    task: { stepKey: 'step-1', taskID: 'conversation' },
-  });
-
-  for (const kind of [
-    'model.transcript_opened',
-    'model.input_added',
-    'model.request_started',
-    'model.request_ended',
-    'model.request_started',
-    'model.message',
-  ]) {
-    await store.records.create({ kind });
-  }
-
-  await store.records.create({ kind: 'model.reply', message: { text: 'It is shut.' } });
-  await store.records.create({ kind: 'task.step_committed' });
-
-  const first = render(<Conversation thread="conversation" />);
-
-  await first.findByText(/events:/u);
-  await ctx.user.click(first.getByRole('checkbox', { name: 'Show what the model was sent' }));
-
-  first.unmount();
-
-  const rendered = render(<Conversation thread="conversation" />);
-
-  const line = await rendered.findByText(/events:/u);
-
-  expect(line).toHaveTextContent(
-    'task conversation · step step-1 · events: started, transcript_opened, input_added, request_started, request_ended, request_started, message, committed',
-  );
-
-  expect(rendered.getByRole('checkbox', { name: 'Show what the model was sent' })).toBeChecked();
-});
-
 test('it names the records of what the model was sent in each part of a split step once the switch is on', async () => {
   const ctx = setupTest();
 
