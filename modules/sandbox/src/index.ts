@@ -26,7 +26,6 @@ export {
   manifestImageKeys,
   sandboxImageKeys,
   sandboxImageRecords,
-  unreleasedImageKeys,
 } from './sandbox/sandbox-image-keys';
 
 export { requireSandboxSpec } from './process/require-sandbox-spec';
