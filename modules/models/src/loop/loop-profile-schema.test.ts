@@ -123,6 +123,13 @@ test.each([
   },
 );
 
+test('it refuses a base_url that is not a URL with one issue on the key, and never throws', () => {
+  const ctx = setupTest();
+  const result = loopProfileSchema.safeParse(ctx.buildInput({ base_url: 'models example' }));
+
+  expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([['base_url']]);
+});
+
 test('it reads a base_url with a path into the profile unchanged', () => {
   const ctx = setupTest();
 

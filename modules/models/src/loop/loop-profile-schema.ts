@@ -68,7 +68,12 @@ export const loopProfileSchema = z
 // frame carries the whole URL, so a credential in it would reach the sandbox. Each message names
 // the key and never the value.
 function pickBaseURLProblem(baseURL: string): string | null {
-  const url = new URL(baseURL);
+  // zod runs this check after its own URL error too, and that error already names the key
+  const url = URL.parse(baseURL);
+
+  if (url === null) {
+    return null;
+  }
 
   if (url.username !== '' || url.password !== '') {
     return 'base_url holds a user name or password: name the credential in credential instead';
