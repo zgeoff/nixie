@@ -8,6 +8,7 @@ import {
   buildTestDecisionPoint,
   buildTestDeclaration,
 } from '../test-utils/build-test-decision-point';
+import { readStarterDecisionPoint } from '../test-utils/read-starter-decision-point';
 import { replayDecision } from './replay-decision';
 import { toStoredDecision } from './to-stored-decision';
 
@@ -732,29 +733,17 @@ test('it asks at stage 9 for a memory write that no rule decides', async () => {
   });
 });
 
-test('it allows a memory write at stage 7 that an allow rule on the tool covers', async () => {
-  const ctx = buildTestDecisionPoint({
-    declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
-    rules: [
-      buildRuleEntry('allow-memory-writes', {
-        outcome: 'allow',
-        tools: ['memory.remember', 'memory.edit', 'memory.retire', 'memory.pin', 'memory.retopic'],
-      }),
-    ],
-  });
+test.each(['memory.remember', 'memory.edit', 'memory.retire', 'memory.pin', 'memory.retopic'])(
+  'it allows %s at stage 7 under the shipped starter rules',
+  async (tool) => {
+    const declaration = buildTestDeclaration({ effects: ['memory_write'], destinations: [] });
+    const decide = readStarterDecisionPoint(() => declaration);
 
-  const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'memory.remember', toolList: ['memory.remember'] }),
-  );
+    const decided = await decide(buildPolicyCall({ tool, toolList: [tool] }));
 
-  expect(decided.decision).toStrictEqual({
-    outcome: 'allow',
-    stage: 7,
-    rule: { id: 'allow-memory-writes', revision: 2, others: [] },
-    destinations: [],
-    snapshot: 'snapshot-1',
-  });
-});
+    expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['allow', 7]);
+  },
+);
 
 test('it asks at stage 6 for a memory write that an ask rule names', async () => {
   const ctx = buildTestDecisionPoint({
