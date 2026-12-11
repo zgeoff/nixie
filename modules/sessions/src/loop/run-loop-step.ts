@@ -11,9 +11,10 @@ import { collectSinceCommit } from './collect-since-commit';
 import { collectTurnRecords } from './collect-turn-records';
 import type { StepWork } from './has-step-work';
 import { hasStepWork } from './has-step-work';
+import { isRequestDue } from './is-request-due';
+import { pickCompactionFacts } from './pick-compaction-facts';
 import { pickRestartFailure } from './pick-restart-failure';
 import { pickStepState } from './pick-step-state';
-import { pickTurnEnd } from './pick-turn-end';
 import { pickTurnFacts } from './pick-turn-facts';
 import { probeStepCut } from './probe-step-cut';
 import { readLoopRecords } from './read-loop-records';
@@ -119,11 +120,12 @@ async function runTokenStep(loop: LoopStep): Promise<StepResult> {
     await writeInterruptedEnd(loop, state.openRequest);
   }
 
-  const isRequestDue =
-    state.kind === 'needs_request' &&
-    pickTurnEnd(state, collectTurnRecords(loop.records), pickTurnFacts(loop)) === null;
+  const isDue = isRequestDue(state, loop.records, {
+    turn: pickTurnFacts(loop),
+    compaction: pickCompactionFacts(loop),
+  });
 
-  if (isRequestDue) {
+  if (isDue) {
     await runApprovedBeforeRequest(loop);
     await runLoopTurn(loop);
   }

@@ -2,9 +2,8 @@ import type { SessionStart } from '../types';
 import { buildLoopStepError } from './build-loop-step-error';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { collectTurnRecords } from './collect-turn-records';
-import { isTurnRequest } from './is-turn-request';
 import { pickCompaction } from './pick-compaction';
-import { pickContextWindow } from './pick-context-window';
+import { pickCompactionFacts } from './pick-compaction-facts';
 import { pickTurnEnd } from './pick-turn-end';
 import { pickTurnFacts } from './pick-turn-facts';
 import { readLoopSystemPrompt } from './read-loop-system-prompt';
@@ -83,13 +82,7 @@ async function runCompactedRequest(loop: LoopStep, state: TurnState): Promise<vo
 // A threshold compaction that fails leaves the turn on the transcript it has, and one for an
 // overflow throws the failure's step error.
 async function runDueCompaction(loop: LoopStep, sent: OpeningDefinitions): Promise<DueCompaction> {
-  const run = loop.step.run;
-
-  const need = pickCompaction(loop.records, {
-    isTurnStart: !collectTurnRecords(loop.records).some((record) => isTurnRequest(record)),
-    threshold: run.compaction.threshold,
-    contextWindow: pickContextWindow(run.profile.profile),
-  });
+  const need = pickCompaction(loop.records, pickCompactionFacts(loop));
 
   if (need === null) {
     return { kind: 'none' };
