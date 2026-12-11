@@ -698,7 +698,7 @@ test("it sends nothing and holds the turn again when the newest transcript's fir
   ]);
 });
 
-test('it holds the turn with overflow_after_compaction when the compaction request itself overflows, and writes no failed compaction', async () => {
+test('it holds the turn with overflow_after_compaction when the compaction request itself overflows, and writes a failed compaction', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
@@ -726,7 +726,96 @@ test('it holds the turn with overflow_after_compaction when the compaction reque
     ['model.request_ended', { error: 'overflow' }],
     ['model.request_started', { purpose: 'compaction' }],
     ['model.request_ended', { error: 'overflow' }],
+    ['model.compaction_failed', { trigger: 'overflow', failures: 1 }],
     ['task.step_errored', { reason: 'overflow_after_compaction', nextState: 'waiting' }],
+  ]);
+});
+
+test('it sends no compaction again and holds the turn when the next step finds the compaction for an overflow overflowed', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the summary input passed the window' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('You asked what grows in bed 3.') },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'Did that arrive?');
+
+  const records = await ctx.readKinds(['model.request_started', 'task.step_errored']);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.request_started', { purpose: 'compaction' }],
+    ['task.step_errored', { reason: 'overflow_after_compaction' }],
+    ['task.step_errored', { reason: 'overflow_after_compaction' }],
+  ]);
+});
+
+test("it sends no threshold compaction again, and sends the turn, when a step that died after the compaction's refusal was stored runs again", async () => {
+  const ctx = await setupTest();
+
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+      },
+      {
+        kind: 'answer',
+        answer: { type: 'failed', error: 'invalid_request', detail: 'messages.1: empty' },
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+    ],
+    { contextTokens: 200_000 },
+  );
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  setFaultPointHandler((id, fault) => {
+    if (id === 'loop.request.before' && fault.id === 'conversation') {
+      setFaultPointHandler(null);
+
+      return Promise.reject(new Error('the host stopped'));
+    }
+
+    return Promise.resolve();
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.compaction_failed',
+    'model.turn_ended',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished' }],
+    ['model.request_started', { purpose: 'compaction' }],
+    ['model.compaction_failed', { trigger: 'threshold', failures: 1 }],
+    ['task.step_errored', {}],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished', turns: 2 }],
   ]);
 });
 

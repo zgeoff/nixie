@@ -96,6 +96,8 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
   }
 
   if (end.kind === 'failed' && end.frame.error === 'overflow') {
+    await writeCompactionFailed(loop, plan, 'the compaction request overflowed the context window');
+
     return { kind: 'overflowed' };
   }
 

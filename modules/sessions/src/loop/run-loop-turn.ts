@@ -1,9 +1,12 @@
 import type { SessionStart } from '../types';
 import { buildLoopStepError } from './build-loop-step-error';
+import { buildRefusedError } from './build-refused-error';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { collectTurnRecords } from './collect-turn-records';
 import { pickCompaction } from './pick-compaction';
 import { pickCompactionFacts } from './pick-compaction-facts';
+import type { CompactionRefusal } from './pick-compaction-refusal';
+import { pickCompactionRefusal } from './pick-compaction-refusal';
 import { pickTurnEnd } from './pick-turn-end';
 import { pickTurnFacts } from './pick-turn-facts';
 import { readLoopSystemPrompt } from './read-loop-system-prompt';
@@ -92,6 +95,14 @@ async function runDueCompaction(loop: LoopStep, sent: OpeningDefinitions): Promi
     throw buildOverflowAfterCompaction(loop);
   }
 
+  // A compaction the model API refused is never sent again on the same transcript, so a step that a
+  // kill or a step error cut ends as the step that stored the refusal did.
+  const refusal = pickCompactionRefusal(loop.records);
+
+  if (refusal !== null) {
+    return pickRefusedEnd(loop, refusal, need.trigger);
+  }
+
   if (isRequestStopped(loop)) {
     return { kind: 'stopped' };
   }
@@ -115,6 +126,26 @@ async function runDueCompaction(loop: LoopStep, sent: OpeningDefinitions): Promi
 
 function buildOverflowAfterCompaction(loop: LoopStep): Error {
   return buildLoopStepError(loop, 'overflow_after_compaction', { isWaitingForOwner: true });
+}
+
+// An overflow and a refusal for an overflow throw, and a refusal at the threshold leaves the turn on
+// the transcript it has.
+function pickRefusedEnd(
+  loop: LoopStep,
+  refusal: CompactionRefusal,
+  trigger: 'threshold' | 'overflow',
+): DueCompaction {
+  if (refusal.error === 'overflow') {
+    throw buildOverflowAfterCompaction(loop);
+  }
+
+  const error = buildRefusedError(loop, refusal.request);
+
+  if (trigger === 'overflow') {
+    throw error;
+  }
+
+  return { kind: 'failed', error };
 }
 
 // true when the turn may send no more requests: it is at the request limit, or an interrupt cut it
