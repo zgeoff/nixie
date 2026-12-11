@@ -80,8 +80,10 @@ the views read both forms.
 
 An older release held writes for review as memory proposals. nixie keeps their tables so the history
 reads as before, and nothing writes a new one. At the upgrade, each proposal still open lapses
-through the shared settlement, which tells its proposer, and the start-up notice lists each one with
-its text so the user can ask for it again.
+through the shared settlement. The settlement note on the proposer's thread holds the fact's text,
+so the assistant can read the fact there and write it again. The start-up notice lists each proposal
+by its short ID and the kind of change, with no text. The upgrade closes each memory proposal whose
+shared row is gone, and logs its ID.
 
 ## Memory in a session
 

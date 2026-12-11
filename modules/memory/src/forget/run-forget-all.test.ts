@@ -120,7 +120,10 @@ test('it leaves an open proposal open and readable', async () => {
   const open = await ctx.memory.store.listOpenProposals();
 
   expect(forgotten).toStrictEqual([item.itemID]);
-  expect(open).toStrictEqual([{ shortID: proposal.shortID, operation: 'remember' }]);
+
+  expect(open).toStrictEqual([
+    { proposalID: proposal.proposalID, shortID: proposal.shortID, operation: 'remember' },
+  ]);
 });
 
 test('it forgets nothing and runs no session cleanup when memory holds no item', async () => {

@@ -56,8 +56,9 @@ older release's compatibility with the database, configuration and shared format
    - Copy `allow-memory-writes` from the starter rules into your rules. Without it, each memory
      write asks for your approval, and nixie logs `policy.memory_writes_ask` at each start.
    - Read the `memory.proposals_lapsed` line that nixie logs at the first start. Each memory
-     proposal that was still open lapses, and the line lists each one with its text. Ask nixie to
-     write again each fact you still want.
+     proposal that was still open lapses, and the line lists each one by its short ID and the kind
+     of change, with no text. The lapse note in the conversation holds each fact's text. Ask nixie
+     to write again each fact you still want.
    - Remove the keys that the release no longer reads, such as `owner.pronouns`, the memory options
      for the checker and the write limits, and `policy.consent`. nixie logs `config.unknown_key` for
      each one that remains.

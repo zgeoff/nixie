@@ -3,6 +3,7 @@ import { readRulesInForce } from '@heynixie/definitions';
 import type { LapsedMemoryProposal } from '@heynixie/memory';
 import { isAddressPattern, isToolMatch } from '@heynixie/policy/rules';
 import type { ServerParts } from '../types';
+import type { Tools } from './tools';
 
 interface UpgradedMemory {
   readonly listOpenProposals: () => Promise<readonly LapsedMemoryProposal[]>;
@@ -13,12 +14,16 @@ interface UpgradedMemory {
 // until a rule allows them, and which memory proposals the upgrade lapsed. Rules that arrived
 // through an approval are in force too, so they are listed.
 export async function warnUpgradedRules(
-  parts: Pick<ServerParts, 'context' | 'log'>,
+  parts: Pick<ServerParts, 'context' | 'log'> & { readonly tools: Pick<Tools, 'definitions'> },
   memory: UpgradedMemory,
 ): Promise<void> {
   const rules = await readRulesInForce(parts.context.log.writer.db);
 
-  const findings = collectUpgradedRules(rules);
+  const memoryWriteTools = parts.tools.definitions
+    .filter((definition) => definition.declaration.effects.includes('memory_write'))
+    .map((definition) => definition.name);
+
+  const findings = collectUpgradedRules(rules, memoryWriteTools);
 
   if (findings.addressRuleIDs.length > 0) {
     parts.log(
@@ -49,14 +54,32 @@ export async function warnUpgradedRules(
 
   // The notice goes first, so a stop between the two leaves the proposals open and the next start
   // lists them again. The lines hold no proposal text, since a log line holds envelope fields only.
-  const open = await memory.listOpenProposals();
+  const listed = await memory.listOpenProposals();
+
+  const open = listed.flatMap((proposal) =>
+    proposal.shortID === null ? [] : [`${proposal.shortID} ${proposal.operation}`],
+  );
+
+  const orphaned = listed.filter((proposal) => proposal.shortID === null);
 
   if (open.length > 0) {
     parts.log(
       'memory.proposals_lapsed',
       {
-        proposals: open.map((proposal) => `${proposal.shortID} ${proposal.operation}`).join('; '),
-        action: 'Ask nixie to write each fact again if you still want it kept',
+        proposals: open.join('; '),
+        action:
+          'Read the note each lapse left in the conversation, which holds the fact to write again',
+      },
+      'warn',
+    );
+  }
+
+  if (orphaned.length > 0) {
+    parts.log(
+      'memory.proposals_closed',
+      {
+        proposalIDs: orphaned.map((proposal) => proposal.proposalID).join(', '),
+        action: 'None: nixie closed each memory proposal whose approval row was gone',
       },
       'warn',
     );
@@ -79,17 +102,12 @@ interface UpgradedRuleFindings {
 
 const installTool = 'device.add_package';
 
-const memoryWriteTools = [
-  'memory.remember',
-  'memory.edit',
-  'memory.retire',
-  'memory.pin',
-  'memory.retopic',
-];
-
 // What the upgrade changed for the rules in force: a `*` pattern in an allow rule covers addresses
 // now, and an install and a memory write each need a rule that allows them.
-function collectUpgradedRules(rules: readonly RuleInForceEntry[]): UpgradedRuleFindings {
+function collectUpgradedRules(
+  rules: readonly RuleInForceEntry[],
+  memoryWriteTools: readonly string[],
+): UpgradedRuleFindings {
   const allowing = rules.filter((entry) => entry.rule.rule.outcome === 'allow');
 
   return {

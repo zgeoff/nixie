@@ -50,6 +50,7 @@ export {
   seedQuotedProposal,
 } from './seed-memory-proposal';
 
+export { seedOrphanedMemoryProposal } from './seed-orphaned-memory-proposal';
 export type { ToolResultRecord } from './write-tool-result-record';
 export { writeToolResultRecord } from './write-tool-result-record';
 export type { TaskMessageRecord } from './write-task-message-record';

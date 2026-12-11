@@ -11,7 +11,12 @@ export async function removeClosedProposalKeys(parts: StoreParts): Promise<numbe
     .$extendTables<MemoryTables>()
     .selectFrom('memory_proposals')
     .select('item_id')
-    .where(buildProposalStateFilter({ state: 'closed' }))
+    .where((eb) =>
+      eb.or([
+        buildProposalStateFilter({ state: 'closed' }),
+        eb('resolved_sequence', 'is not', null),
+      ]),
+    )
     .where('is_new_item', '=', 1)
     .where((eb) =>
       eb.not(

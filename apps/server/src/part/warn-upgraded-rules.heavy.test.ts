@@ -3,8 +3,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { startMemoryStore } from '@heynixie/memory';
-import { seedMemoryProposal } from '@heynixie/memory/test-utils';
+import { buildMemoryTools, startMemoryStore } from '@heynixie/memory';
+import { seedMemoryProposal, seedOrphanedMemoryProposal } from '@heynixie/memory/test-utils';
+import type { ToolDefinition } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
+import { z } from 'zod';
 import { startTestServer } from '../test-utils/start-test-server';
 import { warnUpgradedRules } from './warn-upgraded-rules';
 
@@ -28,11 +31,22 @@ async function setupTest() {
   await writeFile(join(root, 'nixie.yaml'), 'format: 3\n');
   await writeFile(join(root, 'persona.md'), '# Persona\n');
 
+  const tools = {
+    definitions: buildMemoryTools(memory, {
+      clock: server.context.clock,
+      ownerName: 'the owner',
+      defaultZone: 'UTC',
+    }),
+  };
+
   return {
     log,
     context: server.context,
+    tools,
     memory,
     writeProposal: (text: string) => seedMemoryProposal({ log: server.context.log }, { text }),
+    writeOrphanedProposal: (text: string) =>
+      seedOrphanedMemoryProposal({ log: server.context.log }, { text }),
     runSeed: () =>
       runSeed({
         tasks: buildTestTaskSeed(),
@@ -41,7 +55,9 @@ async function setupTest() {
         buildPolicy: () => ({ rules: [], tools: [] }),
       }),
     writeRules: (text: string) => writeFile(join(root, 'rules', 'starter.yaml'), text),
-    warn: () => warnUpgradedRules({ context: server.context, log }, memory),
+    warn: () => warnUpgradedRules({ context: server.context, log, tools }, memory),
+    warnWithTools: (definitions: readonly ToolDefinition[]) =>
+      warnUpgradedRules({ context: server.context, log, tools: { definitions } }, memory),
   };
 }
 
@@ -195,7 +211,7 @@ test('it lists a proposal again at the next start when the first start stopped b
   const stopped = new Error('the process stopped');
 
   const first = warnUpgradedRules(
-    { context: ctx.context, log: ctx.log },
+    { context: ctx.context, log: ctx.log, tools: ctx.tools },
     { ...ctx.memory, lapseOpenProposals: () => Promise.reject(stopped) },
   );
 
@@ -239,6 +255,70 @@ test('it logs nothing when an allow rule covers a memory write with a pattern st
   await ctx.warn();
 
   expect(ctx.log).not.toHaveBeenCalled();
+});
+
+test('it logs nothing when an allow rule names a tool whose declaration writes memory', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRules(
+    [
+      'allow-package-installs:',
+      '  outcome: allow',
+      '  tools: [device.add_package]',
+      'allow-merging:',
+      '  outcome: allow',
+      '  tools: [memory.merge]',
+    ].join('\n'),
+  );
+
+  await ctx.runSeed();
+
+  const merge = defineTool({
+    name: 'memory.merge',
+    description: 'Merges two notes into one.',
+    input: z.strictObject({}),
+    output: z.object({ status: z.string() }),
+    declaration: {
+      effects: ['memory_write'],
+      destinations: [],
+      amount: null,
+      content: [],
+      results: { status: 'owner_data' },
+    },
+    execution: 'direct',
+    run: () => Promise.resolve({ status: 'ok', result: { status: 'merged' } }),
+  });
+
+  await ctx.warnWithTools([merge]);
+
+  expect(ctx.log).not.toHaveBeenCalled();
+});
+
+test('it logs each memory proposal it closed because its approval row was gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRules(
+    [
+      'allow-package-installs:',
+      '  outcome: allow',
+      '  tools: [device.add_package]',
+      'allow-memory-writes:',
+      '  outcome: allow',
+      '  effects: [memory_write]',
+    ].join('\n'),
+  );
+
+  await ctx.runSeed();
+
+  const proposal = await ctx.writeOrphanedProposal('Keeps a rowing boat at the lake');
+
+  await ctx.warn();
+
+  expect(ctx.log).toHaveBeenCalledExactlyOnceWith(
+    'memory.proposals_closed',
+    { proposalIDs: proposal.proposalID, action: expect.any(String) },
+    'warn',
+  );
 });
 
 test('it names the missing memory rule when the only memory rule allows recall', async () => {
