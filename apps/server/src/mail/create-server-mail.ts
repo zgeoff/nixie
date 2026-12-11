@@ -75,10 +75,11 @@ function createFastmailHost(mail: MailConfig, credentials: CredentialAccess): Ma
   const sessionURL = mail.session_url ?? fastmailAPI.sessionURL;
 
   const sessionOrigin = new URL(sessionURL).origin;
+  const fastmailSessionOrigin = new URL(fastmailAPI.sessionURL).origin;
 
-  if (!fastmailAPI.origins.some((origin) => origin === sessionOrigin)) {
+  if (sessionOrigin !== fastmailSessionOrigin) {
     throw new Error(
-      `mail.session_url names ${sessionOrigin}, which is not a Fastmail origin, so nixie would send the token to it: leave mail.session_url unset or point it at ${fastmailAPI.origins.join(' or ')}`,
+      `mail.session_url names ${sessionOrigin}, which is not Fastmail's session origin, so nixie would send the token to it: leave mail.session_url unset or point it at ${fastmailSessionOrigin}`,
     );
   }
 

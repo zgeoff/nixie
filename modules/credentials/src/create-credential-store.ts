@@ -5,6 +5,7 @@ import { makeAddressCheck } from '@heynixie/egress/address';
 import type { WriteGuard } from '@heynixie/log/records';
 import type { SecretSpec } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
+import { parse } from 'tldts';
 import { createCredentialFetcher } from './fetch/create-credential-fetcher';
 import { waitForAbort } from './fetch/wait-for-abort';
 import { waitForCallerAbort } from './fetch/wait-for-caller-abort';
@@ -328,9 +329,6 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
         spec: binding?.spec ?? null,
         readValue,
         origins: allowed,
-        ...(binding?.spec.hostSuffixes === undefined
-          ? {}
-          : { hostSuffixes: binding.spec.hostSuffixes }),
         options: fetchOptions,
         ...(binding?.spec.provider === undefined
           ? {}
@@ -563,12 +561,15 @@ function freezeSpec(spec: CredentialSpec): CredentialSpec {
   });
 }
 
-// A suffix of 2 or more whole lowercase labels after a leading dot, so it can never take in a whole
-// top-level domain or match part of a label.
+// A suffix of whole lowercase labels after a leading dot, inside one registrable domain, so it never
+// takes in a public suffix such as .co.uk or .github.io, whose hosts belong to unrelated parties.
 function requireHostSuffix(suffix: string): string {
-  if (!/^(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?){2,}$/u.test(suffix)) {
+  const isWellFormed = /^(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?){2,}$/u.test(suffix);
+  const registered = parse(suffix.slice(1), { allowPrivateDomains: true }).domain;
+
+  if (!isWellFormed || registered === null) {
     throw new Error(
-      `${suffix} is not a host suffix: write a dot and 2 or more lowercase labels, such as .api.example.com`,
+      `${suffix} is not a host suffix: write a dot and lowercase labels inside one registrable domain, such as .api.example.com`,
     );
   }
 

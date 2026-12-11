@@ -67,6 +67,9 @@ const hooks: {
 
   // the download URL that the session names in place of the mock's own
   sessionDownloadURL: string | null;
+
+  // the upload URL that the session names in place of the mock's own
+  sessionUploadURL: string | null;
 } = {
   failFirst: [],
   methodErrors: new Map(),
@@ -80,6 +83,7 @@ const hooks: {
   mismatch: null,
   sessionAPIURL: null,
   sessionDownloadURL: null,
+  sessionUploadURL: null,
 };
 
 let state = 0;
@@ -191,6 +195,7 @@ export const jmapStore = {
     hooks.mismatch = null;
     hooks.sessionAPIURL = null;
     hooks.sessionDownloadURL = null;
+    hooks.sessionUploadURL = null;
     state = 0;
     nextID = 1;
     forgottenBefore = 0;

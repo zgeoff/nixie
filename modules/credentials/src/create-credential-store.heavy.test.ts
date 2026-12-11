@@ -418,16 +418,20 @@ test.each([
   );
 });
 
-test.each([['api.service.test'], ['.test'], ['.API.service.test'], ['.api..test']])(
-  'it refuses to register the host suffix %s',
-  async (suffix) => {
-    const ctx = await setupTest();
+test.each([
+  ['api.service.test'],
+  ['.test'],
+  ['.API.service.test'],
+  ['.api..test'],
+  ['.co.uk'],
+  ['.github.io'],
+])('it refuses to register the host suffix %s', async (suffix) => {
+  const ctx = await setupTest();
 
-    expect(() =>
-      ctx.store.register(ctx.ref, { ...ctx.spec([ctx.origin]), hostSuffixes: [suffix] }),
-    ).toThrow(`${suffix} is not a host suffix`);
-  },
-);
+  expect(() =>
+    ctx.store.register(ctx.ref, { ...ctx.spec([ctx.origin]), hostSuffixes: [suffix] }),
+  ).toThrow(`${suffix} is not a host suffix`);
+});
 
 test('it returns a redirect unfollowed when redirects is none', async () => {
   const ctx = await setupTest();

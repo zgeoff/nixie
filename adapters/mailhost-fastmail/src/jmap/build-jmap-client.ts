@@ -52,11 +52,22 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
     }
   };
 
+  // A failed request to a URL that the session named drops the session, so the next call reads it
+  // again and picks up a session that Fastmail has since corrected.
+  const sendOnSession = async (url: string, init: RequestInit): Promise<Response> => {
+    try {
+      return await send(options, url, init);
+    } catch (error) {
+      cachedSession = null;
+      throw error;
+    }
+  };
+
   return {
     call: async (method, args, schema) => {
       const open = await readOpenSession();
 
-      const response = await send(options, open.session.apiUrl, {
+      const response = await sendOnSession(open.session.apiUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -102,7 +113,7 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
         .replace('{name}', 'message.eml')
         .replace('{type}', encodeURIComponent('message/rfc822'));
 
-      const response = await send(options, url, { method: 'GET' });
+      const response = await sendOnSession(url, { method: 'GET' });
       const bytes = await response.arrayBuffer();
 
       return new Uint8Array(bytes);
@@ -112,7 +123,7 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
 
       const url = open.session.uploadUrl.replace('{accountId}', encodeURIComponent(open.accountID));
 
-      const response = await send(options, url, {
+      const response = await sendOnSession(url, {
         method: 'POST',
         headers: { 'content-type': 'message/rfc822' },
         body: raw,
@@ -172,10 +183,24 @@ async function send(options: JMAPClientOptions, url: string, init: RequestInit):
   });
 }
 
-// The fetch's own failure, such as a refused origin or a timeout, which the fetch keeps free of the
-// token. A failure before any answer holds no text the server wrote.
+const systemErrorCode = /^E[A-Z_]+$/u;
+
+// The fetch's own failure. A refusal is nixie's text, which names the refused origin; any other
+// error shows only its name and system code, because its message can quote a URL from the session.
 function describeFetchFailure(error: unknown): string {
-  return error instanceof Error ? `${error.name}: ${error.message}` : 'the fetch failed';
+  if (!(error instanceof Error)) {
+    return 'the fetch failed';
+  }
+
+  if (error.name === 'CredentialRefusalError') {
+    return `${error.name}: ${error.message}`;
+  }
+
+  const code: unknown = Reflect.get(error, 'code');
+
+  return typeof code === 'string' && systemErrorCode.test(code)
+    ? `${error.name} ${code}`
+    : error.name;
 }
 
 function readRetryAfterMs(headers: Headers): number | null {

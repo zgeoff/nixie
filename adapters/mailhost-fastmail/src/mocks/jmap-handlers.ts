@@ -19,7 +19,7 @@ export const jmapHandlers = [
       state: jmapStore.hooks.sessionState,
       apiUrl: jmapStore.hooks.sessionAPIURL ?? jmapAPIURL,
       downloadUrl: jmapStore.hooks.sessionDownloadURL ?? jmapDownloadURL,
-      uploadUrl: jmapUploadURL,
+      uploadUrl: jmapStore.hooks.sessionUploadURL ?? jmapUploadURL,
       primaryAccounts: { 'urn:ietf:params:jmap:mail': accountID },
     });
   }),

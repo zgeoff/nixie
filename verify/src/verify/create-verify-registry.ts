@@ -21,6 +21,7 @@ import { gmailRequestsCommand } from './gmail-requests-command';
 import { gmailSentCommand } from './gmail-sent-command';
 import { controlRoutes } from './harness/control-routes';
 import { liveOpensCommand } from './live-opens-command';
+import { mailboxRoundTripCommand } from './mailbox/mailbox-round-trip-command';
 import { modelInputCommand } from './model-input-command';
 import { postControl } from './post-control';
 import { checkPreviewCommit } from './preview/check-preview-commit';
@@ -33,6 +34,7 @@ import { buildProdEndpoints } from './prod/build-prod-endpoints';
 import { readProdCall } from './prod/read-prod-call';
 import { readProdErrors } from './prod/read-prod-errors';
 import { readProdHealth } from './prod/read-prod-health';
+import { readProdMail } from './prod/read-prod-mail';
 import { readProdVersion } from './prod/read-prod-version';
 import { readConversationTurn } from './read-conversation-turn';
 import { readHarnessReady } from './read-harness-ready';
@@ -132,6 +134,7 @@ export function createVerifyRegistry(): Wringer {
     )
     .secret('NIXIE_PREVIEW_SSH', 'NIXIE_PREVIEW_IMP_EXEC')
     .secret('NIXIE_PROD_TOKEN', 'NIXIE_PROD_KUBECONFIG')
+    .secret('NIXIE_FASTMAIL_TOKEN')
     .action({
       name: 'pause-from-host',
       summary: 'Pause nixie with `nixie pause`, or resume it with `nixie resume`',
@@ -395,6 +398,22 @@ export function createVerifyRegistry(): Wringer {
     .command(gmailRequestsCommand)
     .command(gmailSentCommand)
     .command(liveOpensCommand)
+    .command(mailboxRoundTripCommand)
+    .command({
+      path: ['prod', 'mail'],
+      summary:
+        "Read from prod's log that its mail source runs and failed no read since a round trip's check mail was sent",
+      effect: 'read',
+      args: z.strictObject({
+        since: z.iso.datetime().describe("the round trip's sentAt"),
+      }),
+      data: z.strictObject({ health: z.string().nullable(), failedReads: z.int().nonnegative() }),
+      run: (args, ctx) => {
+        refuseOffProd(ctx.target, 'prod mail');
+
+        return readProdMail(env, Date.parse(args.since));
+      },
+    })
     .command({
       path: ['prod', 'conversation'],
       summary:

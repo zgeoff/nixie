@@ -21,5 +21,6 @@ export type { WebFetch, WebFetchOptions } from './part/start-web-fetch';
 export { fetchImageArgv, startWebFetch } from './part/start-web-fetch';
 export type { ServerRecordKind } from './part/server-record-kind';
 export { buildMailPorts } from './mail/build-mail-ports';
+export { createServerMail } from './mail/create-server-mail';
 export { makeAttemptCheck } from './action/make-attempt-check';
 export { runJobConnectionStatus } from './connection/run-job-connection-status';
