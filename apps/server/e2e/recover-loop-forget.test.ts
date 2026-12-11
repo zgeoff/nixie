@@ -749,3 +749,129 @@ test('it queues no action from a step that a forget cut while its queued call wa
     sends: ctx.nixie.provider.calls.length,
   }).toStrictEqual({ finishedInTurn: true, held: [true], actions: 0, sends: 0 });
 });
+
+test("it leaves only the session cleanup's unscoped invalidation on the conversation after a message forget, and the next step opens for the forget", async () => {
+  const ctx = await setupTest();
+
+  const usage = {
+    uncachedInputTokens: 300,
+    cacheReadTokens: 0,
+    cacheWrite5mTokens: 0,
+    cacheWrite1hTokens: 0,
+    outputTokens: 20,
+  };
+
+  const source = { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' };
+
+  const textAnswer = {
+    kind: 'answer' as const,
+    answer: {
+      type: 'answer' as const,
+      stop: 'end' as const,
+      message: {
+        role: 'assistant' as const,
+        content: [{ type: 'text' as const, text: 'Done.' }],
+        source,
+      },
+      usage,
+    },
+  };
+
+  const first = ctx.nixie.harness.start();
+
+  await first.ready;
+
+  await first.request('addLoopReplies', { replies: [textAnswer] });
+
+  const toldSequence = await first.request('sendMessage', {
+    thread: 'conversation',
+    text: 'The kiln key is blue.',
+  });
+
+  const told = Number(toldSequence);
+
+  const toldEnded = await ctx.nixie.advanceUntilRecord(
+    10_000,
+    6,
+    (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
+  );
+
+  const forgetAnswer = {
+    kind: 'answer' as const,
+    answer: {
+      type: 'answer' as const,
+      stop: 'calls' as const,
+      message: {
+        role: 'assistant' as const,
+        content: [
+          {
+            type: 'call' as const,
+            id: 'toolu_1',
+            name: 'forget.message',
+            input: { record: String(told) },
+          },
+        ],
+        source,
+      },
+      usage,
+    },
+  };
+
+  await first.request('addLoopReplies', { replies: [forgetAnswer, textAnswer] });
+
+  void first.request('sendMessage', { thread: 'conversation', text: 'Forget the kiln key.' });
+
+  const proposed = await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'policy.action_proposed',
+  );
+
+  const forgetEnded = await ctx.nixie.advanceUntilRecord(
+    10_000,
+    6,
+    (record) =>
+      record.kind === 'model.turn_ended' &&
+      record.thread === 'conversation' &&
+      record.sequence > toldEnded.sequence,
+  );
+
+  await runHostCommand(ctx.nixie.configPath, [
+    'proposals',
+    'approve',
+    String(proposed.payload['shortID']),
+  ]);
+
+  const finished = await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'erasure.finished' && record.payload['kind'] === 'record',
+  );
+
+  await first.request('addLoopReplies', { replies: [textAnswer] });
+
+  void first.request('sendMessage', { thread: 'conversation', text: 'Is the kiln on?' });
+
+  await ctx.nixie.advanceUntilRecord(
+    10_000,
+    6,
+    (record) =>
+      record.kind === 'model.turn_ended' &&
+      record.thread === 'conversation' &&
+      record.sequence > Math.max(forgetEnded.sequence, finished.sequence),
+  );
+
+  await first.kill();
+
+  const allRecords = await ctx.nixie.readRecords();
+
+  const records = allRecords.filter((record) => record.thread === 'conversation');
+
+  expect({
+    invalidations: records
+      .filter((record) => record.kind === 'model.session_invalidated')
+      .map((record) => record.payload),
+    openings: records
+      .filter((record) => record.kind === 'model.transcript_opened')
+      .map((record) => record.payload['reason']),
+  }).toStrictEqual({
+    invalidations: [{ recordSequence: told }],
+    openings: ['first', 'forget'],
+  });
+});

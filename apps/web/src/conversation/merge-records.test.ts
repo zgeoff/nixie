@@ -163,3 +163,92 @@ test('it drops the content of a tool record that an expiry names, and marks it e
     toolCall: { callID: 'call-1', outcome: 'ok', tool: 'web.fetch' },
   });
 });
+
+test('it leaves a kept reply that a void record names as sent', () => {
+  const reply = buildMockLogRecord({
+    kind: 'model.reply',
+    message: { isKept: true, text: 'The seed trays are on the sill.' },
+    sequence: 4,
+  });
+
+  const voidRecord = buildMockLogRecord({
+    kind: 'model.reply_voided',
+    sequence: 5,
+    voidedReply: { sequence: 4, reason: 'attempt_failed' },
+  });
+
+  const merged = mergeRecords([reply, voidRecord], []);
+
+  expect(merged.records.at(0)?.message).toStrictEqual({
+    isKept: true,
+    text: 'The seed trays are on the sill.',
+  });
+});
+
+test('it keeps the text of a summary written after a transcript opened later than the last invalidation', () => {
+  const invalidated = buildMockLogRecord({ kind: 'model.session_invalidated', sequence: 3 });
+  const opened = buildMockLogRecord({ kind: 'model.transcript_opened', sequence: 5 });
+
+  const summary = buildMockLogRecord({
+    kind: 'model.session_summarized',
+    sequence: 8,
+    summary: { summaryTokens: 700, text: 'Open threads: the hose timer.', trigger: 'threshold' },
+  });
+
+  const merged = mergeRecords([invalidated, opened, summary], []);
+
+  expect(merged.records.at(-1)?.summary).toStrictEqual({
+    summaryTokens: 700,
+    text: 'Open threads: the hose timer.',
+    trigger: 'threshold',
+  });
+});
+
+test.each([['task_end' as const], ['transcript' as const]])(
+  'it keeps the text of a summary after an invalidation with the scope %s',
+  (scope) => {
+    const opened = buildMockLogRecord({ kind: 'model.transcript_opened', sequence: 2 });
+
+    const summary = buildMockLogRecord({
+      kind: 'model.session_summarized',
+      sequence: 4,
+      summary: { summaryTokens: 700, text: 'Open threads: the compost bin.', trigger: 'threshold' },
+    });
+
+    const invalidated = buildMockLogRecord({
+      invalidation: { scope },
+      kind: 'model.session_invalidated',
+      sequence: 6,
+    });
+
+    const merged = mergeRecords([opened, summary, invalidated], []);
+
+    expect(merged.records.at(1)?.summary).toStrictEqual({
+      summaryTokens: 700,
+      text: 'Open threads: the compost bin.',
+      trigger: 'threshold',
+    });
+  },
+);
+
+test('it drops the text of a summary after an invalidation with no scope, past a scoped one', () => {
+  const opened = buildMockLogRecord({ kind: 'model.transcript_opened', sequence: 2 });
+
+  const summary = buildMockLogRecord({
+    kind: 'model.session_summarized',
+    sequence: 4,
+    summary: { summaryTokens: 700, text: 'Open threads: the compost bin.', trigger: 'threshold' },
+  });
+
+  const forgotten = buildMockLogRecord({ kind: 'model.session_invalidated', sequence: 6 });
+
+  const ended = buildMockLogRecord({
+    invalidation: { scope: 'task_end' },
+    kind: 'model.session_invalidated',
+    sequence: 8,
+  });
+
+  const merged = mergeRecords([opened, summary, forgotten, ended], []);
+
+  expect(merged.records.at(1)?.summary).toStrictEqual({ summaryTokens: 700, trigger: 'threshold' });
+});

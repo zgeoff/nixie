@@ -100,7 +100,7 @@ bun verify action call-step --step hang-up
 - The browser call's steps act on the first call since `up`. Drive a browser call before any
   `--step start`, or run `up --restart`.
 - `--step prepare` queues replies for the conversation's turns alone. Queue the closing turn's reply
-  with `action script-reply` before you press "Hang up", or the closing turn waits for one.
+  with `action script-reply` before you press "Hang up", or the closing turn fails.
 - Replies stay queued after a browser call, and a later turn takes what is left. Run `up --restart`
   before a check that queues replies.
 - `data.speech` lists every utterance of the call so far, not only the step's own.

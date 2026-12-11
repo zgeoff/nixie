@@ -20,6 +20,7 @@ import { enrolCodeCommand } from './enrol-code-command';
 import { gmailRequestsCommand } from './gmail-requests-command';
 import { gmailSentCommand } from './gmail-sent-command';
 import { controlRoutes } from './harness/control-routes';
+import { keptReplyKillAction } from './kept-reply-kill-action';
 import { liveOpensCommand } from './live-opens-command';
 import { mailboxRoundTripCommand } from './mailbox/mailbox-round-trip-command';
 import { modelInputCommand } from './model-input-command';
@@ -203,6 +204,7 @@ export function createVerifyRegistry(): Wringer {
       data: controlRoutes.showOnDevice.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.showOnDevice, input),
     })
+    .action(keptReplyKillAction)
     .action({
       name: 'listen-to-audio',
       summary:

@@ -12,6 +12,12 @@ question and for a follow-up.
 - turn-details: the collapsed group names the session, the tools the turn called, its token count
   and its time. Expanded, it holds the groups "Step", "Context" and "Tools", which shows each call's
   input and result.
+- transcript-switch: the conversation's header holds the checkbox "Show what the model was sent",
+  unticked by default. Ticked, the "Step" line of each turn on the loop harness also names the
+  records of what the model was sent, such as `transcript_opened` and `request_started`. The box
+  keeps its state on the device across a reload.
+- kept-reply: on the loop harness, a reply that nixie stored before a step was interrupted shows as
+  sent, with no "Not sent" label.
 - audio: an audio message shows an "Audio" list under its text, with each file's name and length.
   The turn's details name each listen call with its question.
 - forget: each message and reply has a "Forget" button, which erases it from the conversation.
@@ -55,6 +61,33 @@ call's outcome beyond the page:
 ```wringer
 bun verify db query "select kind, payload from records where kind = 'tool_result' order by sequence desc limit 2"
 ```
+
+Run the conversation on the loop harness with `NIXIE_VERIFY_LOOP=1 bun verify up --restart`. On the
+first turn of a transcript, nixie writes `transcript_opened`, `input_added`, `request_started` and
+`message`. On a later turn of the same transcript, nixie writes the same records except
+`transcript_opened`. A run keeps the rows of earlier checks, so read the line of the turn you sent.
+Open the turn's group, then its "Step" group, and read its line with the box unticked and ticked.
+nixie writes `request_ended` only for a request that gets no answer. To see one, send a message with
+no reply queued, which fails the turn, as [Drive this app](../SKILL.md#drive-this-app) says.
+
+For a kept reply, start the loop harness again with `NIXIE_VERIFY_LOOP=1 bun verify up --restart`,
+and queue an answer that nixie keeps with `action script-kept-reply-kill`. The action kills nixie
+once the step stores that answer. `bun verify` then starts nixie again, and nixie ends the killed
+step as interrupted:
+
+```wringer
+bun verify sign-in
+bun verify use --feature chat
+bun verify action script-kept-reply-kill --text 'I have watered the beans.' --closing 'The beans are done for today.'
+bun verify browser goto /
+bun verify browser type --role textbox --name Message --value 'Water the beans, then tell me the time.'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'The beans are done for today.'
+bun verify db query "select sequence, kind, json_extract(payload, '$.isKept') as kept from records where thread = 'conversation' order by sequence desc limit 20"
+```
+
+Expect: the page shows "I have watered the beans." with no "Not sent" label. In the query's rows,
+the last `model.reply` before `task.step_interrupted` holds `kept` 1.
 
 ## Gotchas
 

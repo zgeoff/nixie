@@ -48,6 +48,7 @@ const messageSchema = z.object({
   clientMessageId: z.uuid().optional(),
   images: z.array(imageSchema).optional(),
   audio: z.array(mockAudioSchema).optional(),
+  isKept: z.literal(true).optional(),
   isVoided: z.literal(true).optional(),
   spans: z.array(spanSchema).optional(),
   text: z.string().default(() => faker.lorem.sentence()),
@@ -104,6 +105,7 @@ const rebuildSchema = z.object({
 });
 
 const forgetSchema = z.object({ sequence: z.int() });
+const invalidationSchema = z.object({ scope: z.enum(['task_end', 'transcript']) });
 
 const answerSchema = z.object({
   answer: z.enum(['approved', 'edited', 'rejected']),
@@ -175,6 +177,7 @@ const records = new Collection({
     exchangeNotice: exchangeNoticeSchema.optional(),
 
     forget: forgetSchema.optional(),
+    invalidation: invalidationSchema.optional(),
     isRemoved: z.literal(true).optional(),
     kind: z.string().default('owner_message'),
     message: messageSchema.optional(),

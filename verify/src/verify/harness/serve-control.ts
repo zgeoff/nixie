@@ -7,6 +7,10 @@ export interface ControlHandlers {
 
   readonly addReply: (reply: z.output<typeof controlRoutes.addReply.input>) => number;
 
+  readonly addKeptReplyKill: (
+    reply: z.output<typeof controlRoutes.addKeptReplyKill.input>,
+  ) => Promise<number>;
+
   readonly showOnDevice: (
     show: z.output<typeof controlRoutes.showOnDevice.input>,
   ) => Promise<number>;
@@ -107,6 +111,11 @@ export function serveControl(handlers: ControlHandlers): Bun.Server<undefined> {
       [controlRoutes.showOnDevice.path]: {
         POST: makeRouteHandler(controlRoutes.showOnDevice, async (show) => ({
           replies: await handlers.showOnDevice(show),
+        })),
+      },
+      [controlRoutes.addKeptReplyKill.path]: {
+        POST: makeRouteHandler(controlRoutes.addKeptReplyKill, async (reply) => ({
+          replies: await handlers.addKeptReplyKill(reply),
         })),
       },
       [controlRoutes.listenToAudio.path]: {

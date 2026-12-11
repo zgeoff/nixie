@@ -138,3 +138,55 @@ test('it copies the void flag and reason of a reply', async () => {
     thread: 'conversation',
   });
 });
+
+test('it copies the kept mark of a reply', async () => {
+  const record = await store.records.create({
+    kind: 'model.reply',
+    message: { isKept: true, text: 'The peas are up.' },
+    recordedAt: new Date('2026-10-10T12:00:00Z'),
+    sequence: 5,
+    thread: 'conversation',
+  });
+
+  expect(toLogRecord(record)).toStrictEqual({
+    kind: 'model.reply',
+    message: { isKept: true, text: 'The peas are up.' },
+    recordedAt: new Date('2026-10-10T12:00:00Z'),
+    sequence: 5,
+    thread: 'conversation',
+  });
+});
+
+test('it copies the scope of an invalidation', async () => {
+  const record = await store.records.create({
+    invalidation: { scope: 'task_end' },
+    kind: 'model.session_invalidated',
+    recordedAt: new Date('2026-10-10T12:00:00Z'),
+    sequence: 6,
+    thread: 'conversation',
+  });
+
+  expect(toLogRecord(record)).toStrictEqual({
+    invalidation: { scope: 'task_end' },
+    kind: 'model.session_invalidated',
+    recordedAt: new Date('2026-10-10T12:00:00Z'),
+    sequence: 6,
+    thread: 'conversation',
+  });
+});
+
+test('it copies a transcript record as its kind alone', async () => {
+  const record = await store.records.create({
+    kind: 'model.request_started',
+    recordedAt: new Date('2026-10-10T12:00:00Z'),
+    sequence: 7,
+    thread: 'conversation',
+  });
+
+  expect(toLogRecord(record)).toStrictEqual({
+    kind: 'model.request_started',
+    recordedAt: new Date('2026-10-10T12:00:00Z'),
+    sequence: 7,
+    thread: 'conversation',
+  });
+});

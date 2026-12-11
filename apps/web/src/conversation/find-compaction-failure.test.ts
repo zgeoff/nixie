@@ -63,3 +63,24 @@ test('it keeps the failure across the turns that ran on the old session after it
 
   expect(findCompactionFailure([failed, reply])).toBe(2);
 });
+
+test('it keeps the failure across the requests a loop thread sends on its transcript after it', () => {
+  const opened = buildMockLogRecord({ kind: 'model.transcript_opened', sequence: 2 });
+
+  const failed = buildMockLogRecord({
+    compactionFailure: { failures: 1 },
+    kind: 'model.compaction_failed',
+    sequence: 4,
+  });
+
+  const later = [
+    buildMockLogRecord({ kind: 'model.input_added', sequence: 5 }),
+    buildMockLogRecord({ kind: 'model.request_started', sequence: 6 }),
+    buildMockLogRecord({ kind: 'model.message', sequence: 7 }),
+    buildMockLogRecord({ kind: 'model.reply', sequence: 8 }),
+    buildMockLogRecord({ kind: 'model.request_started', sequence: 9 }),
+    buildMockLogRecord({ kind: 'model.request_ended', sequence: 10 }),
+  ];
+
+  expect(findCompactionFailure([opened, failed, ...later])).toBe(1);
+});

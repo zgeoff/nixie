@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ThreadApprovalToasts } from '../approval/thread-approval-toasts';
 import { useThreadApprovals } from '../approval/use-thread-approvals';
 import { hasTaskMessage } from '../conversation/has-task-message';
+import { isTranscriptRecord } from '../conversation/is-transcript-record';
 import { useConversationRecords } from '../conversation/use-conversation-records';
+import { useTranscriptSwitch } from '../conversation/use-transcript-switch';
 import { isFeatureOn } from '../features/is-feature-on';
 import { useFeatures } from '../features/use-features';
 import { useMemoryNotices } from '../memory/use-memory-notices';
@@ -16,6 +18,7 @@ import { ConversationFailureNotice } from './conversation-failure-notice';
 import { ConversationList } from './conversation-list';
 import { ConversationScroller } from './conversation-scroller';
 import { ThemePicker } from './theme-picker';
+import { TranscriptSwitch } from './transcript-switch';
 import { VoiceTypingControl } from './voice-typing-control';
 
 export interface ConversationProps {
@@ -127,6 +130,7 @@ export function Conversation(props: ConversationProps): ReactNode {
   const [sends, setSends] = useState(0);
   const notices = useMemoryNotices(props.thread, conversation.records);
   const approvals = useThreadApprovals(conversation.records);
+  const transcript = useTranscriptSwitch();
 
   if (conversation.status === 'pending') {
     return <p>Loading the conversation…</p>;
@@ -137,6 +141,11 @@ export function Conversation(props: ConversationProps): ReactNode {
   }
 
   const records = conversation.records;
+
+  const logged = transcript.isOn
+    ? records
+    : records.filter((record) => !isTranscriptRecord(record));
+
   const entries = outbox.entries.filter((entry) => entry.message.thread === props.thread);
 
   return (
@@ -145,6 +154,7 @@ export function Conversation(props: ConversationProps): ReactNode {
         <div className={headerRow}>
           <div className={headerControls}>
             <VoiceTypingControl />
+            <TranscriptSwitch isOn={transcript.isOn} onChange={transcript.setOn} />
             <ThemePicker />
           </div>
         </div>
@@ -188,7 +198,7 @@ export function Conversation(props: ConversationProps): ReactNode {
           notices={notices.notices}
           onDiscard={outbox.discard}
           onRetry={outbox.retry}
-          records={records}
+          records={logged}
           taskMessageLayout={props.thread === 'conversation' ? 'line' : 'block'}
         />
       </ConversationScroller>

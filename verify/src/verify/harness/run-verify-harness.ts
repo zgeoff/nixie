@@ -25,21 +25,19 @@ import { approveHeldMcp } from './approve-held-mcp';
 import { approveHeldRegion } from './approve-held-region';
 import { buildAccountHandlers } from './build-account-handlers';
 import { buildFrontHeadScript } from './build-front-head-script';
+import { buildGoogleReadHandlers } from './build-google-read-handlers';
 import { buildScriptedReplies } from './build-scripted-replies';
 import { buildVaultConfigLines } from './build-vault-config-lines';
 import { collectActionProposals } from './collect-action-proposals';
-import { collectGuestAddresses } from './collect-guest-addresses';
-import { hasSentHTML } from './has-sent-html';
 import { jobSkillDefinitions } from './job-skill-definitions';
 import { localMemoryConfig } from './local-memory-config';
-import { parseSentSubject } from './parse-sent-subject';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input';
-import { readSentText } from './read-sent-text';
 import type { CallState } from './run-call-step';
 import { runCallStep } from './run-call-step';
 import { runComputerSession } from './run-computer-session';
 import { runDeviceLayout } from './run-device-layout';
 import { runDeviceShow } from './run-device-show';
+import { runKeptReplyKill } from './run-kept-reply-kill';
 import { runListenToAudio } from './run-listen-to-audio';
 import { sendSpendProbe } from './send-spend-probe';
 import { serveControl } from './serve-control';
@@ -49,6 +47,7 @@ import { startHarnessCheckout } from './start-harness-checkout';
 import { startHarnessSite } from './start-harness-site';
 import { trustSite } from './trust-site';
 import { writeRecordLines } from './write-record-lines';
+import { writeVerifyLoopBundle } from './write-verify-loop-bundle';
 
 interface RunningState {
   isRunning: boolean;
@@ -151,11 +150,17 @@ export async function runVerifyHarness(): Promise<void> {
   // one skill and fires every 5 minutes.
   const isJobSkillsOn = process.env['NIXIE_VERIFY_JOB_SKILLS'] === '1';
 
+  // A start with NIXIE_VERIFY_LOOP=1 runs the conversation on the loop harness, with the loop guest
+  // in each step's sandbox.
+  const loopBundle =
+    process.env['NIXIE_VERIFY_LOOP'] === '1' ? await writeVerifyLoopBundle(stack) : null;
+
   // the ring's link names a host of its own, because the step reads the link and opens no browser
   const push = buildPushConfig('https://nixie.test');
 
   const nixie = await createSpawnedNixie(stack, {
     isDataEmpty: true,
+    ...(loopBundle === null ? {} : { loopBundle }),
     ...(isJobSkillsOn ? jobSkillDefinitions : {}),
     ...(isComputerOff ? { isComputerOff: true } : {}),
     ...(isDevicesOff ? { isDevicesOff: true } : {}),
@@ -337,6 +342,11 @@ export async function runVerifyHarness(): Promise<void> {
 
       return replies.length;
     },
+    addKeptReplyKill: (reply) =>
+      runKeptReplyKill(
+        { model: nixie.model, readServer: () => server, isLoopOn: loopBundle !== null },
+        reply,
+      ),
     useComputer: (use) =>
       runComputerSession(api.client, nixie.model, {
         input: use,
@@ -451,36 +461,7 @@ export async function runVerifyHarness(): Promise<void> {
       return { proposals: collectActionProposals(listed.items, records) };
     },
     readLiveOpens: () => liveOpens.count,
-    readCalendarWrites: () => ({
-      writes: google.calendar.writes.map((write) => {
-        const event = google.calendar.events.get(write.calendar)?.get(write.id);
-
-        return {
-          method: write.method,
-          sendUpdates: write.sendUpdates,
-          title: typeof event?.['summary'] === 'string' ? event['summary'] : '',
-          guests: collectGuestAddresses(event?.['attendees']),
-        };
-      }),
-    }),
-    readDriveFiles: () => ({
-      files: [...google.drive.files.values()].map((file) => ({
-        name: file.name,
-        mimeType: file.mimeType,
-        text: new TextDecoder().decode(file.bytes),
-      })),
-    }),
-    readGmailSent: () => ({
-      sent: google.gmail.sent.map((mail) => ({
-        to: mail.headers.find(([name]) => name.toLowerCase() === 'to')?.[1] ?? '',
-        messageID: mail.headers.find(([name]) => name.toLowerCase() === 'message-id')?.[1] ?? '',
-        subject: parseSentSubject(
-          mail.headers.find(([name]) => name.toLowerCase() === 'subject')?.[1] ?? '',
-        ),
-        text: readSentText(mail.root),
-        hasHTML: hasSentHTML(mail.root),
-      })),
-    }),
+    ...buildGoogleReadHandlers(google),
   });
 
   stack.defer(() => control.stop(true));

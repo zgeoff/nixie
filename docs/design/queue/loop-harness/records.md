@@ -396,6 +396,10 @@ Forgetting and expiry:
   that held a key, or whose newest opening is newer than its newest invalidation. It removes nothing
   else. A second call writes nothing, and a repeat that finds `erasure.finished` written calls no
   effect.
+- A thread that a forget's session cleanup visits gets only the cleanup's
+  `model.session_invalidated`, with no scope. The cleanup removes that thread's transcript keys
+  before the finish, and its invalidation is newer than the thread's newest opening, so the effect
+  writes no `scope: 'transcript'` there. The thread's next step opens with the reason `forget`.
 - That `erasure.finished` record is the gate for a loop step in flight, as [the steps](./steps.md)
   say.
 
@@ -418,8 +422,11 @@ What the client shows:
   summary.
 - The client's notice of a failed compaction reads `model.compaction_failed`, which
   [steps](steps.md#constraints) writes.
-- The log view leaves the 5 transcript kinds out unless its one switch for them is on. The switch is
-  the client's: the API returns records of all 5 kinds whatever the switch says.
+- The log view is each step's list of records on the conversation and task pages. It leaves the 5
+  transcript kinds out unless its one switch for them, "Show what the model was sent", is on. The
+  owner chose that label, that the switch starts off, and that the client keeps its state on the
+  device, never on the server. The API returns records of all 5 kinds whether the switch is on or
+  off.
 
 ## Designer's calls and assumptions
 
@@ -488,7 +495,6 @@ What the client shows:
 
 - Whether the step reads the thread's records once and passes them to `buildInput`, or keeps a
   cursor inside one step.
-- The label of the log view's switch, and where the client keeps its state.
 
 ## Out of scope
 
