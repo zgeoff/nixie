@@ -6,6 +6,7 @@ import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { collectLoopFacts } from '../test-utils/collect-loop-facts';
+import { collectRecordsHolding } from '../test-utils/collect-records-holding';
 import { startSpawnedNixie } from '../test-utils/start-spawned-nixie';
 import type { MatchRecord, TestRecord } from '../test-utils/types';
 
@@ -163,8 +164,11 @@ test.skipIf(!hasImpHost)(
       (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
     );
 
-    const records = await ctx.nixie.readRecords();
+    await server.sendStopSignal();
 
+    const exited = await server.waitForExit();
+
+    const records = exited.records;
     const conversation = records.filter((record) => record.thread === 'conversation');
 
     const usage = {
@@ -188,7 +192,8 @@ test.skipIf(!hasImpHost)(
       facts: collectLoopFacts(conversation, []),
       keys: ctx.nixie.model.requests.map((request) => request.headers['x-api-key']),
       paths: ctx.nixie.model.requests.map((request) => request.path),
-      isKeyLogged: JSON.stringify(records).includes(ctx.secretValue),
+      keyHolders: collectRecordsHolding(records, ctx.secretValue),
+      replyHolders: collectRecordsHolding(records, 'It is a fine morning for the beds.'),
     }).toStrictEqual({
       kinds: [
         'model.transcript_opened',
@@ -228,7 +233,8 @@ test.skipIf(!hasImpHost)(
       },
       keys: [ctx.secretValue, ctx.secretValue],
       paths: ['/v1/messages', '/v1/messages'],
-      isKeyLogged: false,
+      keyHolders: [],
+      replyHolders: expect.arrayContaining(['model.reply']),
     });
   },
 );
@@ -280,8 +286,11 @@ test.skipIf(!hasImpHost)(
         record.sequence > closed.sequence,
     );
 
-    const records = await ctx.nixie.readRecords();
+    await server.sendStopSignal();
 
+    const exited = await server.waitForExit();
+
+    const records = exited.records;
     const task = records.filter((record) => record.thread === closed.thread);
 
     const usage = {
@@ -307,7 +316,8 @@ test.skipIf(!hasImpHost)(
         .filter((record) => record.kind === 'task_message' && record.thread === 'conversation')
         .map((record) => record.payload['kind']),
       keys: ctx.nixie.model.requests.map((request) => request.headers['x-api-key']),
-      isKeyLogged: JSON.stringify(records).includes(ctx.secretValue),
+      keyHolders: collectRecordsHolding(records, ctx.secretValue),
+      replyHolders: collectRecordsHolding(records, 'The seed order is drafted.'),
     }).toStrictEqual({
       ends: ['reported'],
       usage: [usage, usage],
@@ -335,13 +345,14 @@ test.skipIf(!hasImpHost)(
       },
       reports: ['report'],
       keys: Array.from({ length: 5 }, () => ctx.secretValue),
-      isKeyLogged: false,
+      keyHolders: [],
+      replyHolders: expect.arrayContaining(['model.reply']),
     });
   },
 );
 
 test.skipIf(!hasImpHost)(
-  'it ends the request of a guest killed in its imp mid-request as failed, and the next step answers with the call run once',
+  'it ends the request of a guest killed in its imp after a tool call as failed, and the next step answers without running the call again',
   async () => {
     const ctx = await setupTest();
 
@@ -352,14 +363,32 @@ test.skipIf(!hasImpHost)(
     const held = Promise.withResolvers<void>();
 
     ctx.nixie.model.addReplies(
-      { toolUse: { name: 'time.now', input: {} }, gate: held.promise },
       { toolUse: { name: 'time.now', input: {} } },
+      { text: 'It is a fine morning for the beds.', gate: held.promise },
       { text: 'It is a fine morning for the beds.' },
     );
 
     await server.request('sendMessage', { thread: 'conversation', text: 'What time is it?' });
 
-    await waitForCondition(() => ctx.nixie.model.requests.length === 1, { timeoutMs: 40_000 });
+    await ctx.waitForRecord(
+      (record) =>
+        record.kind === 'tool_result' &&
+        record.thread === 'conversation' &&
+        record.payload['outcome'] === 'result',
+    );
+
+    await waitForCondition(
+      async () => {
+        const current = await ctx.nixie.readRecords();
+
+        const started = current.filter(
+          (record) => record.kind === 'model.request_started' && record.thread === 'conversation',
+        );
+
+        return started.length === 2 && ctx.nixie.model.requests.length === 2;
+      },
+      { timeoutMs: 40_000 },
+    );
 
     await ctx.killGuests();
 
@@ -371,10 +400,13 @@ test.skipIf(!hasImpHost)(
       (record) => record.kind === 'model.turn_ended' && record.thread === 'conversation',
     );
 
-    const records = await ctx.nixie.readRecords();
+    await server.sendStopSignal();
 
+    const exited = await server.waitForExit();
+
+    const records = exited.records;
     const conversation = records.filter((record) => record.thread === 'conversation');
-    const [first, second] = ctx.nixie.model.requests;
+    const [, second, third] = ctx.nixie.model.requests;
 
     expect({
       errors: conversation
@@ -383,13 +415,16 @@ test.skipIf(!hasImpHost)(
       replies: conversation
         .filter((record) => record.kind === 'model.reply')
         .map((record) => record.payload['isKept']),
+      calls: conversation.filter((record) => record.kind === 'tool_called').length,
       facts: collectLoopFacts(conversation, []),
-      isResent: JSON.stringify(first?.body) === JSON.stringify(second?.body),
+      isResent: JSON.stringify(second?.body) === JSON.stringify(third?.body),
       keys: ctx.nixie.model.requests.map((request) => request.headers['x-api-key']),
-      isKeyLogged: JSON.stringify(records).includes(ctx.secretValue),
+      keyHolders: collectRecordsHolding(records, ctx.secretValue),
+      replyHolders: collectRecordsHolding(records, 'It is a fine morning for the beds.'),
     }).toStrictEqual({
       errors: ['guest'],
       replies: [true],
+      calls: 1,
       facts: {
         calls: [
           {
@@ -413,7 +448,8 @@ test.skipIf(!hasImpHost)(
       },
       isResent: true,
       keys: [ctx.secretValue, ctx.secretValue, ctx.secretValue],
-      isKeyLogged: false,
+      keyHolders: [],
+      replyHolders: expect.arrayContaining(['model.reply']),
     });
   },
 );
