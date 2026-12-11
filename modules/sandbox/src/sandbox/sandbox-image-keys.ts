@@ -7,7 +7,6 @@ export const sandboxImageKeys = [
   'codex',
   'computer',
   'render',
-  'loop',
 ] as const;
 
 export type SandboxImageKey = (typeof sandboxImageKeys)[number];
@@ -27,5 +26,4 @@ export const sandboxImageRecords: Readonly<Record<SandboxImageKey, SandboxImageR
   codex: { repository: 'nixie-codex', dockerfile: 'guests/codex/Dockerfile' },
   computer: { repository: 'nixie-computer', dockerfile: 'guests/computer/Dockerfile' },
   render: { repository: 'nixie-render', dockerfile: 'guests/render/Dockerfile' },
-  loop: { repository: 'nixie-loop', dockerfile: 'guests/loop/Dockerfile' },
 };
