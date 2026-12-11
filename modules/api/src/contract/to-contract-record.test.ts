@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
+import { buildMockSessionInvalidatedRecord } from '@heynixie/models/test-utils';
 import { messageRecordKinds } from './message-record-kinds';
 import type { RecordLookups } from './to-contract-record';
 import { toContractRecord } from './to-contract-record';
@@ -96,6 +97,55 @@ test('it carries the model reply with its text', () => {
     message: { text: 'Hello.' },
     recordedAt: new Date('2026-10-10T12:00:01Z'),
     sequence: 9,
+    thread: 'conversation',
+  });
+});
+
+test('it marks a model reply that stands whatever becomes of its step as kept', () => {
+  const ctx = setupTest();
+
+  const record = buildMockLogRecord({
+    sequence: 9,
+    recordedAt: new Date('2026-10-10T12:00:01Z'),
+    kind: 'model.reply',
+    thread: 'conversation',
+    payload: { model: 'claude-test-1', profile: 'loop-test', messageID: 'm-1', isKept: true },
+    erasable: { status: 'readable', fields: { text: 'The beans go in the east bed.' } },
+  });
+
+  expect(toContractRecord(record, ctx.noLookups)).toStrictEqual({
+    kind: 'model.reply',
+    message: { isKept: true, text: 'The beans go in the east bed.' },
+    recordedAt: new Date('2026-10-10T12:00:01Z'),
+    sequence: 9,
+    thread: 'conversation',
+  });
+});
+
+test.each(['task_end' as const, 'transcript' as const])(
+  'it carries the scope %s of an invalidation',
+  (scope) => {
+    const ctx = setupTest();
+    const record = buildMockSessionInvalidatedRecord({ sequence: 14, scope });
+
+    expect(toContractRecord(record, ctx.noLookups)).toStrictEqual({
+      invalidation: { scope },
+      kind: 'model.session_invalidated',
+      recordedAt: expect.any(Date),
+      sequence: 14,
+      thread: 'conversation',
+    });
+  },
+);
+
+test('it carries no invalidation for an invalidation with no scope', () => {
+  const ctx = setupTest();
+  const record = buildMockSessionInvalidatedRecord({ sequence: 14 });
+
+  expect(toContractRecord(record, ctx.noLookups)).toStrictEqual({
+    kind: 'model.session_invalidated',
+    recordedAt: expect.any(Date),
+    sequence: 14,
     thread: 'conversation',
   });
 });

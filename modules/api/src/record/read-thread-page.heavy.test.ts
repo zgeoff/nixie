@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
 import {
+  readRecords,
   withWriteTransaction,
   writeRecords,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
+import { writeTranscriptInvalidations } from '@heynixie/models';
+import { seedTranscriptRecords } from '@heynixie/models/test-utils';
 import { createConversationTask, writeTaskControl } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { writeOwnerMessage } from '../kept/write-owner-message';
@@ -15,7 +18,14 @@ import { readThreadPage } from './read-thread-page';
 async function setupTest() {
   const api = await startTestAPI();
 
-  return { ...api, seed: buildSeeder(api) };
+  return {
+    ...api,
+    seed: buildSeeder(api),
+    invalidateTranscripts: () =>
+      withWriteTransaction(api.context.log.writer, (tx) =>
+        writeTranscriptInvalidations(api.context, tx),
+      ),
+  };
 }
 
 test('it reads the page before a sequence, newest last', async () => {
@@ -438,4 +448,193 @@ test('it answers null for a thread with no records', async () => {
   const result = await readThreadPage(ctx.context, { thread: 'task-404' });
 
   expect(result).toBeNull();
+});
+
+test.each([
+  { read: 'whole', clipPayloads: undefined },
+  { read: 'clipped', clipPayloads: true },
+])('it marks each kept reply as kept in a $read read of the thread', async (row) => {
+  const ctx = await setupTest();
+  const step = await ctx.seed.conversationStep();
+
+  const first = await ctx.seed.keptReply({
+    claim: step.claim,
+    thread: 'conversation',
+    text: 'Water the tomatoes first.',
+  });
+
+  const second = await ctx.seed.keptReply({
+    claim: step.claim,
+    thread: 'conversation',
+    text: 'The beans go in the east bed.',
+  });
+
+  const page = await readThreadPage(ctx.context, {
+    thread: 'conversation',
+    clipPayloads: row.clipPayloads,
+  });
+
+  expect(page).toStrictEqual({
+    hasEarlier: false,
+    readAtSequence: second.sequence,
+    records: [
+      {
+        kind: 'task.created',
+        recordedAt: expect.any(Date),
+        sequence: expect.any(Number),
+        task: { taskID: 'conversation' },
+        thread: 'conversation',
+      },
+      {
+        kind: 'owner_message',
+        message: { text: 'Please look into this for me.' },
+        recordedAt: expect.any(Date),
+        sequence: expect.any(Number),
+        thread: 'conversation',
+      },
+      {
+        kind: 'task.step_started',
+        recordedAt: expect.any(Date),
+        sequence: step.claim.startSequence,
+        task: { stepKey: step.claim.stepKey, taskID: 'conversation' },
+        thread: 'conversation',
+      },
+      {
+        kind: 'model.request_started',
+        recordedAt: expect.any(Date),
+        sequence: expect.any(Number),
+        thread: 'conversation',
+      },
+      {
+        kind: 'model.message',
+        recordedAt: expect.any(Date),
+        sequence: expect.any(Number),
+        thread: 'conversation',
+      },
+      {
+        kind: 'model.reply',
+        message: { isKept: true, text: 'Water the tomatoes first.' },
+        recordedAt: first.recordedAt,
+        sequence: first.sequence,
+        thread: 'conversation',
+      },
+      {
+        kind: 'model.request_started',
+        recordedAt: expect.any(Date),
+        sequence: expect.any(Number),
+        thread: 'conversation',
+      },
+      {
+        kind: 'model.message',
+        recordedAt: expect.any(Date),
+        sequence: expect.any(Number),
+        thread: 'conversation',
+      },
+      {
+        kind: 'model.reply',
+        message: { isKept: true, text: 'The beans go in the east bed.' },
+        recordedAt: second.recordedAt,
+        sequence: second.sequence,
+        thread: 'conversation',
+      },
+    ],
+    lastStepEnd: null,
+  });
+});
+
+test('it marks a kept reply as kept in a paged read of the thread', async () => {
+  const ctx = await setupTest();
+  const step = await ctx.seed.conversationStep();
+
+  await ctx.seed.keptReply({
+    claim: step.claim,
+    thread: 'conversation',
+    text: 'Water the tomatoes first.',
+  });
+
+  const reply = await ctx.seed.keptReply({
+    claim: step.claim,
+    thread: 'conversation',
+    text: 'The beans go in the east bed.',
+  });
+
+  const page = await readThreadPage(ctx.context, { thread: 'conversation', limit: 1 });
+
+  expect(page).toStrictEqual({
+    hasEarlier: true,
+    readAtSequence: reply.sequence,
+    records: [
+      {
+        kind: 'model.reply',
+        message: { isKept: true, text: 'The beans go in the east bed.' },
+        recordedAt: reply.recordedAt,
+        sequence: reply.sequence,
+        thread: 'conversation',
+      },
+    ],
+    lastStepEnd: null,
+  });
+});
+
+test("it carries the transcript scope of a forget's invalidation in a read of the thread", async () => {
+  const ctx = await setupTest();
+
+  await seedTranscriptRecords(ctx.context, 'conversation');
+
+  await ctx.invalidateTranscripts();
+
+  const [invalidation] = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    kinds: ['model.session_invalidated'],
+  });
+
+  invariant(invalidation, 'the forget invalidated the transcript');
+
+  const page = await readThreadPage(ctx.context, { thread: 'conversation', limit: 1 });
+
+  expect(page).toStrictEqual({
+    hasEarlier: true,
+    readAtSequence: invalidation.record.sequence,
+    records: [
+      {
+        invalidation: { scope: 'transcript' },
+        kind: 'model.session_invalidated',
+        recordedAt: invalidation.record.recordedAt,
+        sequence: invalidation.record.sequence,
+        thread: 'conversation',
+      },
+    ],
+    lastStepEnd: null,
+  });
+});
+
+test("it carries the task_end scope of an ended task's invalidation in a read of its thread", async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.doneTask({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  await seedTranscriptRecords(ctx.context, taskID);
+
+  const invalidation = await ctx.seed.taskEndInvalidation(taskID);
+  const page = await readThreadPage(ctx.context, { thread: taskID, limit: 1 });
+
+  expect(page).toStrictEqual({
+    hasEarlier: true,
+    readAtSequence: invalidation.sequence,
+    records: [
+      {
+        invalidation: { scope: 'task_end' },
+        kind: 'model.session_invalidated',
+        recordedAt: invalidation.recordedAt,
+        sequence: invalidation.sequence,
+        thread: taskID,
+      },
+    ],
+    lastStepEnd: expect.anything(),
+  });
 });

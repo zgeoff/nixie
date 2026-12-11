@@ -409,6 +409,9 @@ What the client shows:
   transcript with the reason `forget` and no notice.
 - That `model.session_opened` holds the kind `rebuild` and the reason `forget`, which the API's
   `toRebuild` turns into the client's notice. An opening for any other reason writes none.
+- The API sets the optional `invalidation: { scope }` on a record of the published contract from the
+  payload of a `model.session_invalidated` that holds a scope. It sets it in a live record and in a
+  list of a thread's records, whole or paged.
 - The client marks a summary as erased when a `model.session_invalidated` record is newer than the
   opening before that summary. It counts a `model.transcript_opened` record as an opening there, as
   it counts `model.session_opened`, and it skips an invalidation with a `scope`, which removes no
@@ -416,7 +419,7 @@ What the client shows:
 - The client's notice of a failed compaction reads `model.compaction_failed`, which
   [steps](steps.md#constraints) writes.
 - The log view leaves the 5 transcript kinds out unless its one switch for them is on. The switch is
-  the client's, and `toContractRecord` and the API return every record as before.
+  the client's: the API returns records of all 5 kinds whatever the switch says.
 
 ## Designer's calls and assumptions
 

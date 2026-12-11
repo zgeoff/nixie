@@ -1,7 +1,20 @@
 import type { LogRecord } from '@heynixie/log/records';
 import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
+import type { StepInput, TasksContext } from '@heynixie/tasks/task';
 import type { InputBlock, LoopGuestFrame, LoopHostFrame } from '@heynixie/wire/loop';
-import type { LoopHarness, SessionStep } from '../types';
+import type { ConversationRun, LoopHarness, SessionStep } from '../types';
+
+// The part of a loop step that its record writes read: a claimed step needs no guest or sandbox to
+// store a request's start or its answer.
+export interface StepWriter {
+  readonly step: {
+    readonly run: Pick<ConversationRun, 'model'> & {
+      readonly context: Pick<TasksContext, 'clock' | 'log' | 'definitions'>;
+    };
+    readonly input: Pick<StepInput, 'lease' | 'stepKey' | 'wake' | 'taskID' | 'startSequence'>;
+  };
+  records: LogRecord[];
+}
 
 // One run of the loop step: its session step, whose inbox an approved call's outcome joins, its
 // harness, the token of its tool run, and the thread's records it has read or written, in sequence
