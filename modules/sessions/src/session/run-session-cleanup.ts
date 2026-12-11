@@ -10,7 +10,13 @@ import { writeSessionInvalidated } from './write-session-invalidated';
 type CleanupRun = Pick<
   ConversationRun,
   'context' | 'harness' | 'command' | 'session' | 'clearFetchPauses'
-> & { readonly sandbox: ConversationRun['sandbox'] | null };
+> & {
+  readonly sandbox: ConversationRun['sandbox'] | null;
+
+  // marks each listed sandbox of the conversation as never used again and removes it in the
+  // background
+  readonly retireSandboxes: () => Promise<void>;
+};
 
 export function runSessionCleanup(run: CleanupRun, cause: SessionCleanupCause): Promise<void> {
   return run.session.withInvalidation(async (lastStep, stopping) => {
@@ -28,7 +34,12 @@ export function runSessionCleanup(run: CleanupRun, cause: SessionCleanupCause): 
     await writeSessionInvalidated(run.context, cause);
     await removeSessionCopies(run.context.log, conversationTaskID);
 
-    if (run.sandbox !== null) {
+    // A loop guest keeps no session state, but one that outside text took over can leave files in
+    // its sandbox, and an older sandbox whose removal failed still lists, so each sandbox retires
+    // with no wait for its removal.
+    if (run.harness.roles !== null) {
+      await run.retireSandboxes();
+    } else if (run.sandbox !== null) {
       await runGuestPurge({ harness: run.harness, sandbox: run.sandbox, command: run.command });
     }
 

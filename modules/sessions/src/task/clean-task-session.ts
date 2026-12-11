@@ -1,5 +1,6 @@
 import { writeRecords } from '@heynixie/log/records';
 import { modelSessionCleanupCompletedCodec, modelSessionInvalidatedCodec } from '@heynixie/models';
+import type { Sandbox } from '@heynixie/sandbox';
 import type { SessionCleanupCause } from '../types';
 import { removeSessionCopies } from '../utils/remove-session-copies';
 import { isGuestPurged } from './pick-cleaned-task-ids';
@@ -8,7 +9,9 @@ import type { SandboxRunnerOptions } from './sandbox-runner-options';
 export interface TaskSessionCleanup {
   readonly taskID: string;
   readonly cause: SessionCleanupCause;
-  readonly runGuestPurge: () => Promise<void>;
+
+  // purges the guest's session state, or retires the listed sandboxes of a guest that keeps none
+  readonly cleanSandboxes: (sandboxes: readonly Sandbox[]) => Promise<void>;
 }
 
 // The invalidation goes in even before the task's first session opens, because the step whose turn
@@ -33,7 +36,7 @@ export async function cleanTaskSession(
   const sandboxes = await options.sandboxes.list(cleanup.taskID);
 
   if (isGuestPurged(sandboxes.length)) {
-    await cleanup.runGuestPurge();
+    await cleanup.cleanSandboxes(sandboxes);
   }
 
   await writeRecords(context.log, [

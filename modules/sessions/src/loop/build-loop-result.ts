@@ -4,7 +4,6 @@ import type { StepResult } from '@heynixie/tasks/task';
 import type { ConversationRun } from '../types';
 import { collectTurnEnded } from './collect-turn-ended';
 import { collectTurnRecords } from './collect-turn-records';
-import { pickContextWindow } from './pick-context-window';
 import type { TurnFacts } from './pick-turn-end';
 import { pickTurnEnd } from './pick-turn-end';
 import type { StepState } from './types';
@@ -13,6 +12,7 @@ import type { StepState } from './types';
 export interface LoopResultSource {
   readonly run: Pick<ConversationRun, 'frame' | 'model' | 'profile'> & {
     readonly context: Pick<ConversationRun['context'], 'definitions'>;
+    readonly harness: Pick<ConversationRun['harness'], 'contextWindow'>;
   };
   readonly inbox: readonly LogRecord[];
   readonly records: readonly LogRecord[];
@@ -41,7 +41,7 @@ export function buildLoopResult(
             {
               ...collectTurnEnded(turn, end, {
                 prices: run.profile.profile.prices,
-                contextWindow: pickContextWindow(run.profile.profile),
+                contextWindow: run.harness.contextWindow,
               }),
               ...(isCut ? { isInterrupted: true as const } : {}),
             },

@@ -563,7 +563,8 @@ test('it refuses a profile that names no harness, and names the profile and the 
   expect(result.error?.issues).toStrictEqual([
     expect.objectContaining({
       path: ['profiles', 'chat-direct', 'harness'],
-      message: 'the profile chat-direct names no harness; add harness: agent-sdk or harness: codex',
+      message:
+        'the profile chat-direct names no harness; add harness: agent-sdk, harness: codex, or harness: loop',
     }),
   ]);
 });
@@ -586,7 +587,7 @@ test('it refuses a profile on a harness that has no record', () => {
     expect.objectContaining({
       path: ['profiles', 'chat-direct', 'harness'],
       message:
-        'the profile chat-direct names the harness gemini, which nixie does not run; use harness: agent-sdk or harness: codex',
+        'the profile chat-direct names the harness gemini, which nixie does not run; use harness: agent-sdk, harness: codex, or harness: loop',
     }),
   ]);
 });

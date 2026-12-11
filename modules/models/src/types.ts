@@ -7,6 +7,7 @@ import type {
 import type { HarnessID } from '@heynixie/wire/guest';
 import type { AgentSDKProfile } from './agent/agent-sdk-harness-definition';
 import type { CodexProfile } from './codex/codex-harness-definition';
+import type { LoopProfile } from './loop/loop-harness-definition';
 import type { modelRoles } from './role/model-roles';
 
 export type ModelRole = (typeof modelRoles)[number];
@@ -41,7 +42,7 @@ export interface ModelProfile {
 }
 
 // The union of each definition's profile type.
-export type HarnessProfile = AgentSDKProfile | CodexProfile;
+export type HarnessProfile = AgentSDKProfile | CodexProfile | LoopProfile;
 
 export interface SelectableModel {
   readonly name: string;

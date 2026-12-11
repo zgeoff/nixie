@@ -73,6 +73,19 @@ test('#readHeld is null before a make, and the last value after it', async () =>
   expect([before, after]).toStrictEqual([null, 'value-1']);
 });
 
+test('#drop lets go of the value, so the next read makes it again under the same key', async () => {
+  const ctx = setupTest();
+
+  await ctx.hold.read();
+
+  ctx.hold.drop();
+
+  const held = await ctx.hold.readHeld();
+  const made = await ctx.hold.read();
+
+  expect([held, made, ctx.state.made]).toStrictEqual([null, 'value-2', ['value-1', 'value-2']]);
+});
+
 test('#read shares one make between reads that begin together', async () => {
   const ctx = setupTest();
 

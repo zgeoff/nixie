@@ -29,9 +29,10 @@ export { readCleanedTaskIDs } from '../../task/read-cleaned-task-ids';
 export { removeEndedTasksKeys } from '../../task/remove-ended-tasks-keys';
 export type { RunToolOptions } from '../../task/pick-run-tools';
 export { pickRunTools } from '../../task/pick-run-tools';
+export { startLoopGuest } from '../../loop/start-loop-guest';
 
 export type {
-  LoopHarness,
+  LoopSettings,
   RefusedStep,
   SessionCleanupCause,
   SessionDefinitions,

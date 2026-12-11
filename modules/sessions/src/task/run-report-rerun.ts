@@ -2,10 +2,11 @@ import type { StepInput, StepResult } from '@heynixie/tasks/task';
 import { voidLostReplies } from '../step/void-lost-replies';
 import type { ConversationRun } from '../types';
 import { probeOpenLoopRound } from './probe-open-loop-round';
+import type { StartedRun } from './read-started-run';
 
 interface ReportRerun {
   readonly context: ConversationRun['context'];
-  readonly isLoop: boolean;
+  readonly run: Pick<StartedRun, 'harness' | 'sinceSequence'>;
 }
 
 // The rerun of a step that asked for its report runs no model turn, and it voids the replies the
@@ -15,8 +16,10 @@ export async function runReportRerun(
   rerun: ReportRerun,
   input: StepInput,
 ): Promise<StepResult | null> {
-  if (rerun.isLoop) {
-    const isOpenRound = await probeOpenLoopRound(rerun.context.log, input.taskID);
+  const isLoop = rerun.run.harness.roles !== null;
+
+  if (isLoop) {
+    const isOpenRound = await probeOpenLoopRound(rerun.context.log, input.taskID, rerun.run);
 
     if (isOpenRound) {
       return null;

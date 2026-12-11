@@ -135,6 +135,32 @@ test.each([
   expect([isPublished, isRuntime]).toStrictEqual([row.isAccepted, row.isAccepted]);
 });
 
+test('it refuses a loop profile, whose harness a release build gives no role', () => {
+  const ctx = setupTest();
+
+  const result = ctx.validate({
+    models: {
+      profiles: {
+        main: {
+          harness: 'loop',
+          api: 'anthropic-messages',
+          base_url: 'https://models.example.com',
+          credential: 'deployment:models',
+          model: 'model-large',
+          effort: 'medium',
+          context_window: 200_000,
+          prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+        },
+      },
+      roles: { conversation: 'main' },
+    },
+    imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
+    definitions: { source: { kind: 'path', path: '/definitions' } },
+  });
+
+  expect(result.errors).toPartiallyContain({ instanceLocation: '#/models/profiles/main' });
+});
+
 test('it refuses an unknown key in a section', () => {
   Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
 

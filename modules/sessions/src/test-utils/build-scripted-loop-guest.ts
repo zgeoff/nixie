@@ -17,8 +17,9 @@ export interface ScriptedLoopGuest {
   // the guest that the first start gives
   readonly guest: LoopGuest;
 
-  // gives the first guest, then a fresh guest on each later start, as a step replaces a guest
-  readonly startGuest: StartLoopGuest;
+  // gives the first guest, then a fresh guest on each later start, as a step replaces a guest; it
+  // reads neither the sandbox nor the command
+  readonly startGuest: () => ReturnType<StartLoopGuest>;
 
   // every frame the host sent to any of the guests, in order
   readonly sent: readonly LoopHostFrame[];

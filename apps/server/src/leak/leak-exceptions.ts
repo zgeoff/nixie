@@ -276,6 +276,17 @@ export const leakExceptions: LeakExceptions = {
         'the fields of a transcript record that leaves older images out of a model input, and not the image tools',
     },
     {
+      where: 'modules/models/src/loop/loop-harness-definition.ts',
+      names: ['openai'],
+      reason:
+        'the model provider that a loop profile on its API key reaches, and not the OpenAI image adapter',
+    },
+    {
+      where: 'modules/models/src/loop/loop-profile-schema.ts',
+      names: ['images'],
+      reason: 'the most images that one model request carries, and not the image tools',
+    },
+    {
       where: 'modules/models/src/role/role-needs.ts',
       names: ['images'],
       reason: 'a model that reads the images in its input, and not the image tools',

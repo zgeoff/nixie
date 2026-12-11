@@ -1,0 +1,155 @@
+import { expect, test } from 'bun:test';
+import { loopProfileSchema } from './loop-profile-schema';
+
+function setupTest() {
+  return {
+    buildInput: (overrides: Record<string, unknown> = {}) => ({
+      harness: 'loop',
+      api: 'anthropic-messages',
+      base_url: 'https://models.example.test',
+      credential: 'deployment:claude',
+      model: 'claude-test-1',
+      effort: 'high',
+      context_window: 200_000,
+      ...overrides,
+    }),
+  };
+}
+
+test('it reads the example profile with every optional key into its typed shape', () => {
+  const ctx = setupTest();
+
+  const result = loopProfileSchema.safeParse(
+    ctx.buildInput({
+      images: { count: 20, bytes: 5_000_000 },
+      cache_ttl: '1h',
+      plan_login: true,
+      tool_search: false,
+      prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+    }),
+  );
+
+  expect(result.data).toStrictEqual({
+    harness: 'loop',
+    api: 'anthropic-messages',
+    baseURL: 'https://models.example.test',
+    credential: 'deployment:claude',
+    model: 'claude-test-1',
+    effort: 'high',
+    contextWindow: 200_000,
+    images: { count: 20, bytes: 5_000_000 },
+    cacheTTL: '1h',
+    planLogin: true,
+    toolSearch: false,
+    prices: { input: 3, cacheWrite: 3.75, cacheWrite1h: 6, cachedInput: 0.3, output: 15 },
+  });
+});
+
+test('it gives each optional key its default', () => {
+  const ctx = setupTest();
+  const result = loopProfileSchema.safeParse(ctx.buildInput());
+
+  expect(result.data).toMatchObject({
+    images: { count: 100, bytes: 25_165_824 },
+    cacheTTL: '5m',
+    planLogin: false,
+    toolSearch: true,
+    prices: null,
+  });
+});
+
+test.each([['auth_header'], ['context_tokens'], ['chatgpt_login']])(
+  'it refuses the unknown key %s',
+  (key) => {
+    const ctx = setupTest();
+    const result = loopProfileSchema.safeParse(ctx.buildInput({ [key]: 'bearer' }));
+
+    expect(result.error?.issues).toPartiallyContain({ code: 'unrecognized_keys', keys: [key] });
+  },
+);
+
+test.each([['api'], ['context_window'], ['effort']])('it refuses a profile with no %s', (key) => {
+  const ctx = setupTest();
+  const result = loopProfileSchema.safeParse({ ...ctx.buildInput(), [key]: undefined });
+
+  expect(result.error?.issues.map((issue) => issue.path.join('.'))).toStrictEqual([key]);
+});
+
+test('it refuses a ChatGPT plan profile whose base_url is not the ChatGPT origin, and names base_url', () => {
+  const ctx = setupTest();
+
+  const result = loopProfileSchema.safeParse(
+    ctx.buildInput({ api: 'openai-responses', plan_login: true }),
+  );
+
+  expect(result.error?.issues).toStrictEqual([
+    expect.objectContaining({
+      path: ['base_url'],
+      message: 'a profile with plan_login on openai-responses sets base_url to https://chatgpt.com',
+    }),
+  ]);
+});
+
+test.each([
+  [
+    'a user name and password',
+    'https://keeper:s3cret-pass@models.example.test',
+    'base_url holds a user name or password: name the credential in credential instead',
+  ],
+  [
+    'a query',
+    'https://models.example.test/v1?key=s3cret-pass',
+    'base_url holds a query: a loop profile takes an origin and a path only',
+  ],
+  [
+    'a fragment',
+    'https://models.example.test/v1#s3cret-pass',
+    'base_url holds a fragment: a loop profile takes an origin and a path only',
+  ],
+  [
+    'a * path segment',
+    'https://models.example.test/*/v1',
+    'base_url holds a *, which the broker reads as a wildcard in its path',
+  ],
+])(
+  'it refuses a base_url with %s, naming the key and never the value',
+  (_name, baseURL, message) => {
+    const ctx = setupTest();
+    const result = loopProfileSchema.safeParse(ctx.buildInput({ base_url: baseURL }));
+
+    expect(
+      result.error?.issues.map((issue) => ({ path: issue.path, message: issue.message })),
+    ).toStrictEqual([{ path: ['base_url'], message }]);
+  },
+);
+
+test('it refuses a base_url that is not a URL with one issue on the key, and never throws', () => {
+  const ctx = setupTest();
+  const result = loopProfileSchema.safeParse(ctx.buildInput({ base_url: 'models example' }));
+
+  expect(result.error?.issues.map((issue) => issue.path)).toStrictEqual([['base_url']]);
+});
+
+test('it reads a base_url with a path into the profile unchanged', () => {
+  const ctx = setupTest();
+
+  const result = loopProfileSchema.safeParse(
+    ctx.buildInput({ base_url: 'https://models.example.test/anthropic' }),
+  );
+
+  expect(result.data?.baseURL).toBe('https://models.example.test/anthropic');
+});
+
+test('it reads a ChatGPT plan profile on the ChatGPT origin', () => {
+  const ctx = setupTest();
+
+  const result = loopProfileSchema.safeParse(
+    ctx.buildInput({
+      api: 'openai-responses',
+      base_url: 'https://chatgpt.com',
+      plan_login: true,
+    }),
+  );
+
+  expect(result.data?.planLogin).toBeTrue();
+});

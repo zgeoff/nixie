@@ -15,7 +15,7 @@ import { googleConfigSchema } from '@heynixie/google';
 import { mailConfigSchema } from '@heynixie/mail';
 import { mcpConfigSchema } from '@heynixie/mcp';
 import { memoryConfigSchema } from '@heynixie/memory';
-import { collectGatewayPriceIssues, collectMissingPriceIssues } from '@heynixie/models';
+import { collectGatewayPriceIssues, collectMissingPriceIssues, planLogin } from '@heynixie/models';
 import { notebookConfigSchema } from '@heynixie/notebook';
 import { policyConfigSchema } from '@heynixie/policy/rules';
 import { quietHoursSchema } from '@heynixie/proposals';
@@ -150,11 +150,13 @@ export const deploymentConfigSchema = z
     // the server reaches the gateway's logins through the spendStop section
     if (config.spendStop === undefined) {
       for (const [id, profile] of Object.entries(config.models.profiles)) {
-        if (profile.harness === 'codex' && profile.chatgptLogin) {
+        if (planLogin.isProfile(profile)) {
+          const key = profile.harness === 'loop' ? 'plan_login' : 'chatgpt_login';
+
           issues.addIssue({
             code: 'custom',
-            path: ['models', 'profiles', id, 'chatgpt_login'],
-            message: `the profile ${id} sets chatgpt_login, and the spendStop section is unset, which the server needs to reach the model gateway's logins`,
+            path: ['models', 'profiles', id, key],
+            message: `the profile ${id} sets ${key}, and the spendStop section is unset, which the server needs to reach the model gateway's logins`,
           });
         }
       }

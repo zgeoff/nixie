@@ -72,7 +72,6 @@ export { bindHarness, harnesses } from './model/bind-harness';
 export type { Harness, HarnessEntry, HarnessGuest, HarnessSession } from './model/harness';
 export { modelRoles } from './role/model-roles';
 export { resolveRoleProfile } from './role/resolve-role-profile';
-export { roleNeeds } from './role/role-needs';
 
 export type {
   HarnessProfile,

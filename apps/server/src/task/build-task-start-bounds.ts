@@ -1,5 +1,5 @@
 import type { ModelsConfig } from '@heynixie/models';
-import { buildTaskRunLimits, checkHarnessFit, roleNeeds } from '@heynixie/models';
+import { buildTaskRunLimits, checkHarnessFit } from '@heynixie/models';
 import type { TaskStartBounds } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
@@ -24,7 +24,7 @@ export function buildTaskStartBounds(
           name: entry.name,
           profile: entry.profile,
           description: entry.description,
-          missing: checkHarnessFit(profile, roleNeeds.task).missing,
+          missing: checkHarnessFit(profile, 'task').missing,
         };
       }),
     limits: {

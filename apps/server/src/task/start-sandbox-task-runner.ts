@@ -1,7 +1,7 @@
 import { buildCallStepHooks } from '@heynixie/calls';
 import type { Connections } from '@heynixie/connections/runtime';
 import type { StartedMemoryStore } from '@heynixie/memory';
-import type { SandboxRunner } from '@heynixie/sessions/runner';
+import type { LoopSettings, SandboxRunner } from '@heynixie/sessions/runner';
 import { startSandboxRunner } from '@heynixie/sessions/runner';
 import { joinListedSkills } from '@heynixie/skills';
 import { buildTurnStop } from '@heynixie/spend';
@@ -15,12 +15,20 @@ import { buildTaskMessaging } from '../utils/build-task-messaging';
 import { toSessionDefinitions } from '../utils/to-session-definitions';
 import { buildRunToolOptions } from './build-run-tool-options';
 
+// the parts the runner reads besides the server's own
+export interface SandboxTaskRunnerUses {
+  readonly memory: () => StartedMemoryStore;
+  readonly calls: CallsPart | null;
+  readonly connections: Connections | null;
+  readonly loop: LoopSettings;
+}
+
 export async function startSandboxTaskRunner(
   parts: ServerParts,
-  memory: () => StartedMemoryStore,
-  calls: CallsPart | null,
-  connections: Connections | null,
+  uses: SandboxTaskRunnerUses,
 ): Promise<SandboxRunner> {
+  const calls = uses.calls;
+  const connections = uses.connections;
   const toolNames = parts.tools.definitions.map((definition) => definition.name);
 
   const runner = await startSandboxRunner({
@@ -31,7 +39,7 @@ export async function startSandboxTaskRunner(
     images: toImageNames(parts.images),
     tools: parts.tools.endpoint,
     getDefinitions: () => toSessionDefinitions(parts.inForce.read()),
-    memory,
+    memory: uses.memory,
     memorySettings: {
       rebuildTokens: parts.config.memory.rebuildTokens,
       ownerName: parts.config.owner.name,
@@ -69,6 +77,7 @@ export async function startSandboxTaskRunner(
     },
     clearFetchPauses: parts.tools.webFetch.clearPauses,
     inStepActions: makeInStepActions(parts),
+    loop: uses.loop,
     log: parts.log,
     ...(calls === null
       ? {}

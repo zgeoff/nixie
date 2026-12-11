@@ -99,9 +99,10 @@ export const testBuildIDs: readonly string[] = [
   'test-snapshot',
   'the tool relay has no TCP address',
   'NIXIE_TEST_LOOP_HARNESS',
+  'NIXIE_TEST_LOOP_BUNDLE',
   'addLoopReplies',
   'readLoopInputs',
   'killLoopGuests',
   'countLoopGuests',
-  'http://broker.test/anthropic',
+  'asReleaseBuild',
 ];

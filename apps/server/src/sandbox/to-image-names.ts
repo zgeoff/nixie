@@ -1,5 +1,5 @@
 import type { SandboxImageKey } from '@heynixie/sandbox';
-import { sandboxImageKeys } from '@heynixie/sandbox';
+import { manifestImageKeys } from '@heynixie/sandbox';
 import type { SandboxImages } from './load-sandbox-manifest';
 
 export function toImageNames(
@@ -7,7 +7,7 @@ export function toImageNames(
 ): Readonly<Partial<Record<SandboxImageKey, string>>> {
   const names: Partial<Record<SandboxImageKey, string>> = {};
 
-  for (const key of sandboxImageKeys) {
+  for (const key of manifestImageKeys) {
     const image = images[key];
 
     if (image !== undefined) {

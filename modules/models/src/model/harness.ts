@@ -7,7 +7,7 @@ import type {
   SessionPoint,
   TurnProfile,
 } from '@heynixie/wire/guest';
-import type { ModelProfile } from '../types';
+import type { ModelProfile, ModelRole } from '../types';
 import type { HarnessProfileSchema } from './build-models-config-schema';
 import type { ModelGrantSecret } from './grant-model-secret';
 
@@ -57,6 +57,10 @@ export interface Harness {
   readonly toolCallWaitMs: number | null;
 
   readonly capabilities: ReadonlySet<HarnessCapability>;
+
+  // the roles the harness serves, its row of the roles table: null on a harness whose fit for a role
+  // comes from its capabilities. A role's runner takes the loop step on a harness with roles.
+  readonly roles: ReadonlySet<ModelRole> | null;
 
   // the name of the model provider that the owner reads in a failure of its API
   readonly providerName: string;

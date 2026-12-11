@@ -5,6 +5,7 @@ import type { StepResult } from '@heynixie/tasks/task';
 import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
 import type { LoopHarness, SessionStep } from '../types';
 import { SessionInvalidatedError } from '../utils/session-invalidated-error';
+import { buildLinkSession } from './build-link-session';
 import { buildLoopResult } from './build-loop-result';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectSinceCommit } from './collect-since-commit';
@@ -22,6 +23,7 @@ import { removeKeysBeforeUnsentOpening } from './remove-keys-before-unsent-openi
 import { requireStepUncut } from './require-step-uncut';
 import { runLoopTurn } from './run-loop-turn';
 import { runOpenRound } from './run-open-round';
+import { SandboxAbandonedError } from './sandbox-abandoned-error';
 import { StepCutError } from './step-cut-error';
 import type { LoopStep } from './types';
 import { writeInterruptedEnd } from './write-interrupted-end';
@@ -38,7 +40,11 @@ export async function runLoopStep(
 
   const step = { ...started, input: { ...started.input, inbox } };
 
-  const records = await readLoopRecords(step.run.context.log, step.input.taskID);
+  const records = await readLoopRecords(
+    step.run.context.log,
+    step.input.taskID,
+    step.run.sinceSequence ?? 0,
+  );
 
   // the runner checks the cut before each ending it writes, a step with no work included, so a
   // step that fails after a forget finished stores no failure text and hides no open request
@@ -56,9 +62,15 @@ export async function runLoopStep(
     };
   }
 
+  const stepRunID = buildStepRunID(step.input);
+
   const token = step.run.endpoint.startStep(
-    buildStepRunID(step.input),
-    undefined,
+    stepRunID,
+    buildLinkSession({
+      records,
+      fallbackKey: stepRunID,
+      invalidatedThrough: step.marks.invalidatedThrough,
+    }),
     buildTaskRun(step.input),
   );
 
@@ -67,7 +79,7 @@ export async function runLoopStep(
   try {
     return await runTokenStep(loopStep);
   } catch (error) {
-    if (isStepCut(error, loopStep)) {
+    if (isStepCut(error, loopStep) || error instanceof SandboxAbandonedError) {
       return buildHeldResult(loopStep);
     }
 
@@ -136,7 +148,7 @@ async function runTokenStep(loop: LoopStep): Promise<StepResult> {
 
   // the tools module writes each call's records, so the step reads the thread again; the step keeps
   // the records it read before, because the ending check needs the opening it read as readable
-  const records = await readLoopRecords(log, taskID);
+  const records = await readLoopRecords(log, taskID, loop.step.run.sinceSequence ?? 0);
 
   const settled = pickStepState(collectSinceCommit(records));
 
@@ -200,7 +212,8 @@ function isStepCut(error: unknown, loop: LoopStep): boolean {
 }
 
 // The step ends with no commit, and the next step reads every record again and recovers what this
-// one left, as after a kill.
+// one left, as after a kill. A step whose sandbox is being removed ends so too, and the next step
+// gets a new sandbox.
 function buildHeldResult(loop: LoopStep): StepResult {
   return {
     next: 'continue',

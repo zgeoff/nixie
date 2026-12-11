@@ -6,7 +6,7 @@ import type {
   ConversationMemory,
   ConversationMemorySettings,
   InStepActions,
-  LoopHarness,
+  LoopSettings,
   SessionDefinitions,
   SkillCatalogInput,
   SkillJoinInput,
@@ -62,8 +62,8 @@ export interface SandboxRunnerOptions extends SystemTaskOptions {
   // the calls module's side of a call's turns, or absent where calls are off
   readonly calls?: CallStepHooks;
 
-  // the loop harness that a test build runs each task step on; absent, no step runs on it
-  readonly loop?: LoopHarness;
+  // what the loop step needs, which a task run on a harness record with roles requires
+  readonly loop?: LoopSettings;
 }
 
 export interface RunSkills {

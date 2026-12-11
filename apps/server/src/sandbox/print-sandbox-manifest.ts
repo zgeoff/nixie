@@ -1,5 +1,5 @@
 import type { SandboxImageKey } from '@heynixie/sandbox';
-import { sandboxImageKeys } from '@heynixie/sandbox';
+import { manifestImageKeys } from '@heynixie/sandbox';
 import type { ImageNeed } from '../part/list-image-needs';
 import type { SandboxImages } from './load-sandbox-manifest';
 import { pickNeededImages } from './pick-needed-images';
@@ -12,7 +12,7 @@ export function printSandboxManifest(
   const shown = needs === null ? images : pickNeededImages(images, needs);
   const printed: Partial<Record<SandboxImageKey, { name: string; ref: string }>> = {};
 
-  for (const key of sandboxImageKeys) {
+  for (const key of manifestImageKeys) {
     const image = shown[key];
 
     if (image !== undefined) {

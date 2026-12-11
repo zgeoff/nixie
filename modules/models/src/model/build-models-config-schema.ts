@@ -1,11 +1,12 @@
 import type { HarnessCapability, HarnessID } from '@heynixie/wire/guest';
 import { harnessCapabilities } from '@heynixie/wire/guest';
 import { z } from 'zod';
+import { harnessRoles } from '../role/harness-roles';
 import { modelRoles } from '../role/model-roles';
-import { roleNeeds } from '../role/role-needs';
 import type {
   HarnessProfile,
   ModelProfile,
+  ModelRole,
   ModelsConfig,
   ProfileFields,
   SelectableModel,
@@ -108,10 +109,19 @@ const limitsSchema = z.strictObject({
   unansweredRequests: z.int().positive().default(3),
 });
 
+export interface ModelsConfigSchemaOptions {
+  readonly capabilities?: HarnessCapabilities;
+
+  // a test build's test sets it to load a config as a release build does
+  readonly asReleaseBuild?: boolean;
+}
+
 export function buildModelsConfigSchema(
   entries: readonly [HarnessSchemaEntry, ...HarnessSchemaEntry[]],
-  capabilities: HarnessCapabilities = harnessCapabilities,
+  options: ModelsConfigSchemaOptions = {},
 ) {
+  const capabilities = options.capabilities ?? harnessCapabilities;
+  const isRoleHarnessAllowed = canRunRoleHarness(options);
   const [first, ...rest] = entries;
   const ids = entries.map((entry) => entry.id);
 
@@ -163,8 +173,9 @@ export function buildModelsConfigSchema(
             subject: `the selectable model ${name}`,
             profileID: entry.profile,
             profile,
-            needs: roleNeeds.task,
+            role: 'task',
             capabilities,
+            isRoleHarnessAllowed,
           });
         }
       }
@@ -198,8 +209,9 @@ export function buildModelsConfigSchema(
             subject: `the ${role} role`,
             profileID,
             profile,
-            needs: roleNeeds[role],
+            role,
             capabilities,
+            isRoleHarnessAllowed,
           });
         }
       }
@@ -224,6 +236,16 @@ export function buildModelsConfigSchema(
     }));
 }
 
+// A release build refuses every role on a harness that names its roles, because no role has run on
+// such a harness outside a test build.
+function canRunRoleHarness(options: ModelsConfigSchemaOptions): boolean {
+  if (NIXIE_TEST_BUILD) {
+    return options.asReleaseBuild !== true;
+  }
+
+  return false;
+}
+
 function formatHarnessIssue(
   path: readonly PropertyKey[],
   input: unknown,
@@ -246,18 +268,37 @@ interface MisfitCheck {
   readonly subject: string;
   readonly profileID: string;
   readonly profile: Pick<ModelProfile, 'harness'>;
-  readonly needs: ReadonlySet<HarnessCapability>;
+  readonly role: ModelRole;
   readonly capabilities: HarnessCapabilities;
+  readonly isRoleHarnessAllowed: boolean;
 }
 
 function addMisfitIssue(issues: z.core.$RefinementCtx, check: MisfitCheck): void {
-  const fit = checkHarnessFit(check.profile, check.needs, check.capabilities);
+  const harness = check.profile.harness;
+  const prefix = `${check.subject} runs on the profile ${check.profileID}, whose ${harness} harness`;
 
-  if (!fit.fits) {
+  if (harnessRoles[harness] !== null && !check.isRoleHarnessAllowed) {
     issues.addIssue({
       code: 'custom',
       path: [...check.path],
-      message: `${check.subject} runs on the profile ${check.profileID}, whose ${check.profile.harness} harness lacks ${fit.missing.join(', ')}`,
+      message: `${prefix} serves no role yet`,
     });
+
+    return;
   }
+
+  const fit = checkHarnessFit(check.profile, check.role, check.capabilities);
+
+  if (fit.fits) {
+    return;
+  }
+
+  issues.addIssue({
+    code: 'custom',
+    path: [...check.path],
+    message:
+      fit.missing.length === 0
+        ? `${prefix} serves no ${fit.role} role`
+        : `${prefix} lacks ${fit.missing.join(', ')}`,
+  });
 }

@@ -9,6 +9,10 @@ export interface WorkerSandboxSpec {
   readonly limits: SandboxLimits;
   readonly modelGrant: GrantSpec;
   readonly log: Logger;
+
+  // a sandbox whose removal already runs in the background, which the worker neither keeps nor
+  // waits to remove
+  readonly isAbandoned?: (sandboxID: string) => boolean;
 }
 
 export interface WorkerSandbox {
@@ -27,8 +31,11 @@ export async function createWorkerSandbox(spec: WorkerSandboxSpec): Promise<Work
     modelGrant: spec.modelGrant,
   });
 
-  const existing = await spec.sandboxes.list(spec.owner);
+  const isAbandoned = spec.isAbandoned ?? (() => false);
 
+  const listed = await spec.sandboxes.list(spec.owner);
+
+  const existing = listed.filter((sandbox) => !isAbandoned(sandbox.id));
   const kept = findKeptSandbox(existing, wanted);
 
   await removeSandboxes(

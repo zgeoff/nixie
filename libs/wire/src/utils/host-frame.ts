@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { loopTurnProfileSchema } from './loop-turn-profile';
 import { sessionPointSchema } from './session-point';
 
 const inboxImageSchema = z
@@ -69,6 +70,7 @@ export type AgentSDKTurnProfile = z.infer<typeof agentSDKTurnProfileSchema>;
 const turnProfileSchema = z.discriminatedUnion('harness', [
   agentSDKTurnProfileSchema,
   codexTurnProfileSchema,
+  loopTurnProfileSchema,
 ]);
 
 export type TurnProfile = z.infer<typeof turnProfileSchema>;

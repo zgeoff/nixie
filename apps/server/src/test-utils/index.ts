@@ -26,6 +26,7 @@ export { startE2ENixie } from './start-e2e-nixie';
 export { startSpawnedNixie } from './start-spawned-nixie';
 export { startTestConversationReset } from './start-test-conversation-reset';
 export { startTestServer } from './start-test-server';
+export { writeLoopGuestBundle } from './write-loop-guest-bundle';
 export { writeSeedMessages } from './write-seed-messages';
 
 // A bundle of the package entry would hold the test-build ID list this check searches for.

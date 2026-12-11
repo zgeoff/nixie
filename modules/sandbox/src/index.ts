@@ -15,8 +15,19 @@ export { removeSandboxes } from './sandbox/remove-sandboxes';
 export type { StaleSandboxesOptions } from './sandbox/remove-stale-sandboxes';
 export { readSandboxOwners } from './sandbox/read-sandbox-owners';
 export { removeStaleSandboxes } from './sandbox/remove-stale-sandboxes';
-export type { SandboxImageKey, SandboxImageRecord } from './sandbox/sandbox-image-keys';
-export { sandboxImageKeys, sandboxImageRecords } from './sandbox/sandbox-image-keys';
+
+export type {
+  ReleasedImageKey,
+  SandboxImageKey,
+  SandboxImageRecord,
+} from './sandbox/sandbox-image-keys';
+
+export {
+  manifestImageKeys,
+  sandboxImageKeys,
+  sandboxImageRecords,
+} from './sandbox/sandbox-image-keys';
+
 export { requireSandboxSpec } from './process/require-sandbox-spec';
 export { runCommand } from './exec/run-command';
 export type { SandboxKindRule } from './sandbox/sandbox-kinds';

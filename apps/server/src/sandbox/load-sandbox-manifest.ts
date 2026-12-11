@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { SandboxImage, SandboxImageKey } from '@heynixie/sandbox';
-import { sandboxImageKeys } from '@heynixie/sandbox';
+import { manifestImageKeys } from '@heynixie/sandbox';
 import { z } from 'zod';
 import { buildImageShape } from './build-image-shape';
 
@@ -8,7 +8,7 @@ export const imageRefSchema = z
   .string()
   .regex(/^[^\s@]+@sha256:[\da-f]{64}$/u, 'an image reference pinned by digest');
 
-const manifestSchema = buildImageShape(sandboxImageKeys, imageRefSchema, 'optional');
+const manifestSchema = buildImageShape(manifestImageKeys, imageRefSchema, 'optional');
 
 export type SandboxImages = Readonly<Partial<Record<SandboxImageKey, SandboxImage>>>;
 
@@ -25,7 +25,7 @@ export async function loadSandboxManifest(path: string): Promise<SandboxImages> 
 
   const images: Partial<Record<SandboxImageKey, SandboxImage>> = {};
 
-  for (const key of sandboxImageKeys) {
+  for (const key of manifestImageKeys) {
     const ref = result.data[key];
 
     if (ref !== undefined) {

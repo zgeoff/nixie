@@ -26,15 +26,17 @@ import type { TaskImp, TaskImpParts } from '../sandbox/task-imp-machine';
 import { taskImpMachine } from '../sandbox/task-imp-machine';
 import { runConversationStep } from '../step/run-conversation-step';
 import type { SessionCleanupCause } from '../types';
+import type { AbandonedSandboxes } from '../utils/create-abandoned-sandboxes';
+import { createAbandonedSandboxes } from '../utils/create-abandoned-sandboxes';
 import { createWorkerSandbox } from '../utils/create-worker-sandbox';
 import type { SessionGuard } from '../utils/make-session-guard';
 import { makeSessionGuard } from '../utils/make-session-guard';
 import { resolveModelGrant } from '../utils/resolve-model-grant';
 import type { ModelGrantHolder } from '../utils/resolve-model-grant';
-import { runGuestPurge } from '../utils/run-guest-purge';
 import { buildLimitResult } from './build-limit-result';
 import { buildReachedLimit } from './build-reached-limit';
 import { buildTaskRun } from './build-task-run';
+import { cleanTaskSandboxes } from './clean-task-sandboxes';
 import { cleanTaskSession } from './clean-task-session';
 import { collectEndpointTools } from './collect-endpoint-tools';
 import { getHarnessImage } from './get-harness-image';
@@ -57,6 +59,7 @@ import { removeTaskSandboxes } from './remove-task-sandboxes';
 import { runOpenRound } from './run-open-round';
 import { runReportRerun } from './run-report-rerun';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
+import { stopTaskImps } from './stop-task-imps';
 
 export interface SandboxRunner {
   readonly runStep: RunStep;
@@ -82,6 +85,9 @@ interface TaskRunner extends ModelGrantHolder {
   readonly endpointHashes: Map<string, string | null>;
   readonly guards: Map<string, SessionGuard>;
 
+  // the sandboxes whose guest's stop a loop step abandoned, which no task's imp uses again
+  readonly abandoned: AbandonedSandboxes;
+
   readonly shutdown: AbortController;
 }
 
@@ -97,6 +103,7 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
       imps: new Map(),
       endpointHashes: new Map(),
       guards: new Map(),
+      abandoned: createAbandonedSandboxes(options.log),
       shutdown: new AbortController(),
     };
 
@@ -109,7 +116,7 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
     session.defer(() => {
       runner.shutdown.abort(new Error('nixie is stopping'));
 
-      return stopTaskImps(runner);
+      return stopTaskImps(runner.imps);
     });
 
     const watch = startEndedTaskWatch(runner);
@@ -126,20 +133,6 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
     };
   },
 });
-
-async function stopTaskImps(runner: TaskRunner): Promise<void> {
-  const imps = [...runner.imps.values()];
-
-  runner.imps.clear();
-
-  await Promise.all(
-    imps.map(async (imp) => {
-      imp.stop();
-
-      await imp.getSnapshot().context.endpoint?.stop();
-    }),
-  );
-}
 
 interface EndedTaskWatch {
   readonly stop: () => Promise<void>;
@@ -280,6 +273,7 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
           limits: runner.session.limits,
           modelGrant,
           log: options.log,
+          isAbandoned: runner.abandoned.isAbandoned,
         });
       } catch (error) {
         // A failed create lets the broker drop the grant's secret, so the next step grants again.
@@ -288,6 +282,7 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
       }
     },
     removeSandboxes: () => removeTaskSandboxes(options, taskID),
+    isAbandoned: runner.abandoned.isAbandoned,
     onSleepFailed: (error) => {
       options.log('sandbox_runner.sleep_failed', { taskID, ...toErrorFields(error) }, 'error');
     },
@@ -346,20 +341,23 @@ async function runGuardedStep(
   invariant(input.run !== null, `the sandbox runner runs a task run, and ${input.taskID} has none`);
 
   const taskRun = input.run;
-  const isLoop = runner.options.loop !== undefined;
+
+  const run = await readStartedRun(runner, input.taskID);
+
+  // the loop step runs every step of a task run on a harness record with roles
+  const isLoop = run.harness.roles !== null;
 
   // a loop step that ends before its turn, the report's rerun included, ends held after a forget
   if (isLoop) {
     input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
   }
 
-  const rerun = taskRun.reportID === null ? null : await runReportRerun({ context, isLoop }, input);
+  const rerun = taskRun.reportID === null ? null : await runReportRerun({ context, run }, input);
 
   if (rerun !== null) {
     return rerun;
   }
 
-  const run = await readStartedRun(runner, input.taskID);
   const usage = await readRunUsage(context, taskRun);
 
   const limits = taskRun.opened.limits;
@@ -371,12 +369,12 @@ async function runGuardedStep(
     isImpAwake: held?.getSnapshot().matches('awake') === true,
   });
 
-  const parts = { run, taskRun, invalidated, ...usage };
+  const parts = { run, taskRun, invalidated, abandoned: runner.abandoned, ...usage };
 
   if (plan.kind === 'pause') {
     const reached = buildReachedLimit(plan.meter, usage.used, limits);
     const limit = buildLimitResult(input, reached, 'none');
-    const isRoundOpen = isLoop ? await probeOpenLoopRound(context.log, input.taskID) : false;
+    const isRoundOpen = isLoop ? await probeOpenLoopRound(context.log, input.taskID, run) : false;
 
     if (isRoundOpen) {
       return runTaskTurn(runner, input, parts, limit);
@@ -396,6 +394,7 @@ interface TaskTurnParts {
   readonly run: StartedRun;
   readonly taskRun: TaskRun;
   readonly invalidated: AbortSignal;
+  readonly abandoned: AbandonedSandboxes;
   readonly used: TaskUsage;
 }
 
@@ -456,9 +455,9 @@ async function runTaskTurn(
 
     try {
       const isRoundOpen =
-        runner.options.loop === undefined
+        parts.run.harness.roles === null
           ? false
-          : await probeOpenLoopRound(context.log, input.taskID);
+          : await probeOpenLoopRound(context.log, input.taskID, parts.run);
 
       return isRoundOpen
         ? await runOpenRound(runner.options, input, { ...parts, ...held }, limit)
@@ -581,33 +580,19 @@ async function runTaskSessionCleanup(
         await cleanTaskSession(runner.options, {
           taskID,
           cause,
-          runGuestPurge: () => runTaskGuestPurge(runner, taskID),
+          cleanSandboxes: async (sandboxes) => {
+            await cleanTaskSandboxes({
+              run: await readStartedRun(runner, taskID),
+              sandboxes,
+              abandoned: runner.abandoned,
+              resolveImp: () => resolveTaskImp(runner, taskID),
+            });
+          },
         });
       });
     }
   } finally {
     // A turn that was in flight can set a pause until it drains, so the clear comes last.
     runner.options.clearFetchPauses();
-  }
-}
-
-async function runTaskGuestPurge(runner: TaskRunner, taskID: string): Promise<void> {
-  const imp = resolveTaskImp(runner, taskID);
-  const acquired = Promise.withResolvers<TaskImp>();
-
-  imp.send({ type: 'acquire', reply: acquired });
-
-  const held = await acquired.promise;
-
-  try {
-    const run = await readStartedRun(runner, taskID);
-
-    await runGuestPurge({
-      harness: run.harness,
-      sandbox: held.sandbox,
-      command: run.command,
-    });
-  } finally {
-    await releaseTaskImp(imp);
   }
 }

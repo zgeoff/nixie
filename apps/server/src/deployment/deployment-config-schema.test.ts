@@ -72,6 +72,44 @@ test('it rejects a plan profile when the config has no spendStop section, and na
   ]);
 });
 
+test('it rejects a loop profile with a ChatGPT plan login when the config has no spendStop section, and names the profile', () => {
+  const prices = { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 };
+
+  const result = deploymentConfigSchema.safeParse({
+    models: {
+      profiles: {
+        'chat-direct': {
+          harness: 'agent-sdk',
+          base_url: 'https://api.anthropic.com',
+          credential: 'deployment:anthropic',
+          auth_header: 'x-api-key',
+          model: 'claude-test-1',
+          effort: 'medium',
+          prices,
+        },
+        'loop-plan': {
+          harness: 'loop',
+          api: 'openai-responses',
+          base_url: 'https://chatgpt.com',
+          credential: 'deployment:codex-plan',
+          model: 'model-o',
+          effort: 'low',
+          context_window: 200_000,
+          plan_login: true,
+          prices,
+        },
+      },
+      roles: { conversation: 'chat-direct', task: 'loop-plan' },
+    },
+    imp: { url: 'http://127.0.0.1:7070', host_addresses: ['192.0.2.10/32'] },
+    definitions: { source: { kind: 'path', path: '/etc/nixie/definitions' } },
+  });
+
+  expect(result.error?.issues.map((issue) => issue.path.join('.'))).toStrictEqual([
+    'models.profiles.loop-plan.plan_login',
+  ]);
+});
+
 test('it reads a plan profile when the config has a spendStop section', () => {
   const ctx = setupTest();
   const result = deploymentConfigSchema.safeParse(ctx.buildGatewayConfig());

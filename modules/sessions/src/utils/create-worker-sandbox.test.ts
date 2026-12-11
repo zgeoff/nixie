@@ -10,7 +10,7 @@ function setupTest() {
   return {
     sandboxes,
     events,
-    createWorker: (image: string) =>
+    createWorker: (image: string, isAbandoned?: (sandboxID: string) => boolean) =>
       createWorkerSandbox({
         sandboxes: sandboxes.adapter,
         image,
@@ -20,6 +20,7 @@ function setupTest() {
         log: (event) => {
           events.push(event);
         },
+        ...(isAbandoned === undefined ? {} : { isAbandoned }),
       }),
   };
 }
@@ -33,6 +34,19 @@ test('it keeps the worker sandbox when its image is unchanged', async () => {
   expect(second.isKept).toBe(true);
   expect(second.sandbox.id).toBe(first.sandbox.id);
   expect(ctx.sandboxes.destroyed).toStrictEqual([]);
+});
+
+test('it creates a new worker sandbox in place of an abandoned one with the same spec, and leaves its removal to the abandon', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.createWorker('conversation-old');
+  const second = await ctx.createWorker('conversation-old', (id) => id === first.sandbox.id);
+
+  expect({
+    isKept: second.isKept,
+    isSame: second.sandbox.id === first.sandbox.id,
+    destroyed: ctx.sandboxes.destroyed,
+  }).toStrictEqual({ isKept: false, isSame: false, destroyed: [] });
 });
 
 test('it destroys the old worker sandbox and creates a new one when the image changed', async () => {

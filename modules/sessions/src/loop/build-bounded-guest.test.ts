@@ -7,6 +7,7 @@ function setupTest() {
   const clock = createFakeClock({ startMs: 1_000_000 });
   const events: [string, Readonly<Record<string, string | number>>][] = [];
   const stops = { count: 0 };
+  const abandons = { count: 0 };
 
   // the guest, whose own stop runs the given one, behind the bounded stop
   const bound = (stop: () => Promise<void>) =>
@@ -25,10 +26,13 @@ function setupTest() {
         log: (event, fields) => {
           events.push([event, fields]);
         },
+        onAbandoned: () => {
+          abandons.count += 1;
+        },
       },
     );
 
-  return { clock, events, stops, bound };
+  return { clock, events, stops, abandons, bound };
 }
 
 test("it stops the guest once for every caller, and waits for the guest's own stop", async () => {
@@ -38,10 +42,14 @@ test("it stops the guest once for every caller, and waits for the guest's own st
   await Promise.all([guest.stop(), guest.stop()]);
   await guest.stop();
 
-  expect({ stops: ctx.stops.count, events: ctx.events }).toStrictEqual({ stops: 1, events: [] });
+  expect({
+    stops: ctx.stops.count,
+    abandons: ctx.abandons.count,
+    events: ctx.events,
+  }).toStrictEqual({ stops: 1, abandons: 0, events: [] });
 });
 
-test('it gives up on a guest whose stop never ends after 5 seconds, and logs it', async () => {
+test('it gives up on a guest whose stop never ends after 5 seconds, logs it and abandons what holds the guest once', async () => {
   const ctx = setupTest();
   const guest = ctx.bound(() => new Promise<void>(() => {}));
   const stopped = Promise.all([guest.stop(), guest.stop()]);
@@ -52,17 +60,30 @@ test('it gives up on a guest whose stop never ends after 5 seconds, and logs it'
 
   await stopped;
 
-  expect({ stops: ctx.stops.count, events: ctx.events }).toStrictEqual({
+  await guest.stop();
+
+  expect({
+    stops: ctx.stops.count,
+    abandons: ctx.abandons.count,
+    events: ctx.events,
+    pending: ctx.clock.countPending(),
+  }).toStrictEqual({
     stops: 1,
+    abandons: 1,
     events: [['loop_guest.stop_abandoned', { waitedMs: 5000 }]],
+    pending: 0,
   });
 });
 
-test('it logs and drops a stop of the guest that fails', async () => {
+test('it logs a stop of the guest that fails, and abandons what holds the guest once', async () => {
   const ctx = setupTest();
   const guest = ctx.bound(() => Promise.reject(new Error('the sandbox is gone')));
 
   await guest.stop();
+  await guest.stop();
 
-  expect(ctx.events).toStrictEqual([['loop_guest.stop_failed', { error: 'the sandbox is gone' }]]);
+  expect({ abandons: ctx.abandons.count, events: ctx.events }).toStrictEqual({
+    abandons: 1,
+    events: [['loop_guest.stop_failed', { error: 'the sandbox is gone' }]],
+  });
 });

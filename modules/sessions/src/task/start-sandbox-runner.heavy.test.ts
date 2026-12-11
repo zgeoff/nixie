@@ -20,7 +20,7 @@ import {
   writeTranscriptInvalidations,
 } from '@heynixie/models';
 import { buildStubModelMeter, seedTranscriptRecords } from '@heynixie/models/test-utils';
-import type { SecretSpec } from '@heynixie/sandbox';
+import type { Sandbox, SandboxAdapter, SecretSpec } from '@heynixie/sandbox';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
   buildStepRunID,
@@ -79,9 +79,24 @@ async function setupTest(
 
     // the credential of the task role's profile
     readonly taskCredential?: string;
+
+    // the harness of the task role's profile and of the selectable model's, where loop makes each
+    // task step a loop step
+    readonly taskHarness?: 'agent-sdk' | 'loop';
   } = {},
 ) {
   const clock = createFakeClock({ startMs: 1_000_000 });
+  const loopFields = { harness: 'loop', api: 'anthropic-messages', context_window: 200_000 };
+
+  const errandsHarness = {
+    'agent-sdk': { harness: 'agent-sdk', auth_header: 'x-api-key', context_tokens: 200_000 },
+    loop: loopFields,
+  }[options.taskHarness ?? 'agent-sdk'];
+
+  const routerHarness = {
+    'agent-sdk': { harness: 'agent-sdk', auth_header: 'bearer', outside_claude: false },
+    loop: loopFields,
+  }[options.taskHarness ?? 'agent-sdk'];
 
   const models = modelsConfigSchema.parse({
     profiles: {
@@ -94,22 +109,18 @@ async function setupTest(
         effort: 'low',
       },
       errands: {
-        harness: 'agent-sdk',
+        ...errandsHarness,
         base_url: 'https://models.example.test',
         credential: options.taskCredential ?? 'deployment:anthropic',
-        auth_header: 'x-api-key',
         model: 'claude-test-errands',
         effort: 'low',
-        context_tokens: 200_000,
         prices: { input: 0, cache_write: 0, cache_write_1h: 0, cached_input: 0, output: 0 },
       },
       'router-b': {
-        harness: 'agent-sdk',
+        ...routerHarness,
         base_url: 'https://router.example.test/anthropic',
         credential: 'deployment:router',
-        auth_header: 'bearer',
         model: 'other-family-test-3',
-        outside_claude: false,
         effort: 'low',
         prices: { input: 3, cache_write: 3, cache_write_1h: 3, cached_input: 0.3, output: 15 },
       },
@@ -185,7 +196,7 @@ async function setupTest(
       models,
       credentials,
       sandboxes: parts.sandboxes ?? host.sandboxes,
-      images: { conversation: 'nixie-conversation-0123456789ab' },
+      images: { conversation: 'nixie-conversation-0123456789ab', loop: 'nixie-loop-0123456789ab' },
       tools: parts.tools ?? tools.endpoint,
       memory: parts.memory ?? (() => noMemory),
       ...(parts.gateway === undefined ? {} : { gateway: parts.gateway }),
@@ -3641,6 +3652,40 @@ test('it opens a fresh session at each task run of a definition task with a fres
   expect(opened.map((record) => record.payload['kind'])).toStrictEqual(['first', 'first']);
 });
 
+test("it opens a new transcript at each task run of a definition task with a fresh context on the loop harness, and sends none of the last run's messages", async () => {
+  const ctx = await setupTest({ taskHarness: 'loop' });
+
+  const taskID = await ctx.writeDefinitionTask({
+    definitionID: 'water-the-tomatoes',
+    definitionHash: 'hash-1',
+    version: { context: 'fresh' },
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('The tomatoes are watered.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The beans are watered.') },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: { startGuest: scripted.startGuest, unansweredLimit: 3, expireAfterMs: 365 * 86_400_000 },
+  });
+
+  await ctx.writeFire(taskID, 'hash-1', 'fire-6');
+  await ctx.runNextStep(runner);
+  await ctx.writeFire(taskID, 'hash-1', 'fire-7');
+  await ctx.runNextStep(runner);
+
+  const opened = await ctx.readKinds('model.transcript_opened');
+
+  const requests = scripted.sent.filter((frame) => frame.type === 'request');
+
+  expect({
+    openings: opened.filter((record) => record.thread === taskID).length,
+    requests: requests.length,
+    isFirstAnswerSentAgain: JSON.stringify(requests[1]?.input).includes('tomatoes are watered'),
+  }).toStrictEqual({ openings: 2, requests: 2, isFirstAnswerSentAgain: false });
+});
+
 test('it resumes the session of the last task run of a definition task with a continuing context', async () => {
   const ctx = await setupTest();
 
@@ -4462,8 +4507,300 @@ test('it runs the next step of a task on a new imp that holds the replaced key, 
   });
 });
 
+test("it starts the next step of a task on the loop harness in a new sandbox once a step abandoned its guest's stop, while the old sandbox's removal still waits", async () => {
+  const ctx = await setupTest({ taskHarness: 'loop' });
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The morning tide is at 06:10.') },
+  ]);
+
+  // every destroy waits on a removal that the test never ends
+  const removal = Promise.withResolvers<void>();
+  const destroys: string[] = [];
+
+  const holdDestroy = (sandbox: Sandbox): Sandbox => ({
+    ...sandbox,
+    destroy: async () => {
+      destroys.push(sandbox.id);
+
+      await removal.promise;
+
+      await sandbox.destroy();
+    },
+  });
+
+  const sandboxes: SandboxAdapter = {
+    ...ctx.sandboxes,
+    create: async (spec) => {
+      const created = await ctx.sandboxes.create(spec);
+
+      return holdDestroy(created);
+    },
+    read: async (id) => {
+      const read = await ctx.sandboxes.read(id);
+
+      return read === null ? null : holdDestroy(read);
+    },
+    list: async (owner) => {
+      const listed = await ctx.sandboxes.list(owner);
+
+      return listed.map((sandbox) => holdDestroy(sandbox));
+    },
+  };
+
+  // the first guest's stop never ends
+  const startedIn: string[] = [];
+  const stops = { count: 0 };
+
+  const hangingStops = [
+    () => {
+      stops.count += 1;
+
+      return new Promise<void>(() => {});
+    },
+  ];
+
+  const startGuest: StartLoopGuest = async (sandbox) => {
+    startedIn.push(sandbox.id);
+
+    const guest = await scripted.startGuest();
+
+    return { ...guest, stop: hangingStops.shift() ?? guest.stop };
+  };
+
+  const runner = await ctx.startRunner({
+    sandboxes,
+    loop: { startGuest, unansweredLimit: 3, expireAfterMs: 365 * 86_400_000 },
+  });
+
+  const abandoning = ctx.runNextStep(runner);
+
+  await waitForCondition(() => stops.count === 1);
+
+  ctx.clock.advance(5000);
+
+  // past any bounded wait on the removal as well
+  await waitForCondition(() => destroys.length === 1);
+
+  ctx.clock.advance(5000);
+
+  await abandoning;
+
+  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
+  await ctx.runNextStep(runner);
+
+  const [abandoned, next] = startedIn;
+
+  expect({
+    starts: startedIn.length,
+    isNewSandbox: next !== abandoned,
+    destroys,
+  }).toStrictEqual({ starts: 2, isNewSandbox: true, destroys: startedIn.slice(0, 1) });
+});
+
+test('it retires the sandbox of a task on the loop harness on a forget, with no wait for its removal, and the next step starts its guest in a new sandbox', async () => {
+  const ctx = await setupTest({ taskHarness: 'loop' });
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+    options: { persona: 'default', memory: 'read' },
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The morning tide is at 06:10.') },
+  ]);
+
+  // every destroy waits on a removal that the test never ends
+  const removal = Promise.withResolvers<void>();
+  const destroys: string[] = [];
+
+  const holdDestroy = (sandbox: Sandbox): Sandbox => ({
+    ...sandbox,
+    destroy: async () => {
+      destroys.push(sandbox.id);
+
+      await removal.promise;
+
+      await sandbox.destroy();
+    },
+  });
+
+  const sandboxes: SandboxAdapter = {
+    ...ctx.sandboxes,
+    create: async (spec) => {
+      const created = await ctx.sandboxes.create(spec);
+
+      return holdDestroy(created);
+    },
+    read: async (id) => {
+      const read = await ctx.sandboxes.read(id);
+
+      return read === null ? null : holdDestroy(read);
+    },
+    list: async (owner) => {
+      const listed = await ctx.sandboxes.list(owner);
+
+      return listed.map((sandbox) => holdDestroy(sandbox));
+    },
+  };
+
+  const startedIn: string[] = [];
+
+  const startGuest: StartLoopGuest = (sandbox) => {
+    startedIn.push(sandbox.id);
+
+    return scripted.startGuest();
+  };
+
+  const runner = await ctx.startRunner({
+    sandboxes,
+    loop: { startGuest, unansweredLimit: 3, expireAfterMs: 365 * 86_400_000 },
+  });
+
+  await ctx.runNextStep(runner);
+  await runner.cleanupSessions({ itemID: 'item-bees' });
+  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
+  await ctx.runNextStep(runner);
+
+  const [forgotten, next] = startedIn;
+
+  expect({
+    starts: startedIn.length,
+    isNewSandbox: next !== forgotten,
+    destroys,
+  }).toStrictEqual({ starts: 2, isNewSandbox: true, destroys: startedIn.slice(0, 1) });
+});
+
+test('it ends a task step on the loop harness held, with no further request in the sandbox of a guest whose stop it abandoned, and the next step sends that request from a new sandbox', async () => {
+  const ctx = await setupTest({ taskHarness: 'loop' });
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  // the overflow asks for a compaction request after the turn's request, in the same step
+  const scripted = buildScriptedLoopGuest([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('You asked for the high tides on Saturday.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The high tides are at 06:10 and 18:40.') },
+  ]);
+
+  // every destroy waits on a removal that the test never ends
+  const removal = Promise.withResolvers<void>();
+  const destroys: string[] = [];
+
+  const holdDestroy = (sandbox: Sandbox): Sandbox => ({
+    ...sandbox,
+    destroy: async () => {
+      destroys.push(sandbox.id);
+
+      await removal.promise;
+
+      await sandbox.destroy();
+    },
+  });
+
+  const sandboxes: SandboxAdapter = {
+    ...ctx.sandboxes,
+    create: async (spec) => {
+      const created = await ctx.sandboxes.create(spec);
+
+      return holdDestroy(created);
+    },
+    read: async (id) => {
+      const read = await ctx.sandboxes.read(id);
+
+      return read === null ? null : holdDestroy(read);
+    },
+    list: async (owner) => {
+      const listed = await ctx.sandboxes.list(owner);
+
+      return listed.map((sandbox) => holdDestroy(sandbox));
+    },
+  };
+
+  // the first guest's stop never ends
+  const startedIn: string[] = [];
+  const stops = { count: 0 };
+
+  const hangingStops = [
+    () => {
+      stops.count += 1;
+
+      return new Promise<void>(() => {});
+    },
+  ];
+
+  const startGuest: StartLoopGuest = async (sandbox) => {
+    startedIn.push(sandbox.id);
+
+    const guest = await scripted.startGuest();
+
+    return { ...guest, stop: hangingStops.shift() ?? guest.stop };
+  };
+
+  const runner = await ctx.startRunner({
+    sandboxes,
+    loop: { startGuest, unansweredLimit: 3, expireAfterMs: 365 * 86_400_000 },
+  });
+
+  const abandoning = ctx.runNextStep(runner);
+
+  await waitForCondition(() => stops.count === 1);
+
+  ctx.clock.advance(5000);
+
+  // past any bounded wait on the removal as well
+  await waitForCondition(() => destroys.length === 1);
+
+  ctx.clock.advance(5000);
+
+  await abandoning;
+
+  const startsInAbandoningStep = startedIn.length;
+
+  await ctx.runNextStep(runner);
+
+  const interrupted = await ctx.readKinds('task.step_interrupted');
+  const summaries = await ctx.readKinds('model.session_summarized');
+
+  const [abandoned, ...later] = startedIn;
+
+  expect({
+    startsInAbandoningStep,
+    held: interrupted
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['isHeld'] ?? null),
+    later: later.map((id) => id === abandoned),
+    summaries: summaries.map((record) => record.payload['trigger']),
+  }).toStrictEqual({
+    startsInAbandoningStep: 1,
+    held: [true],
+    later: [false, false],
+    summaries: ['overflow'],
+  });
+});
+
 test('it fails a task on the loop harness at the third death of its guest, each a request with no answer', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4481,15 +4818,6 @@ test('it fails a task on the loop harness at the third death of its guest, each 
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -4523,7 +4851,7 @@ test('it fails a task on the loop harness at the third death of its guest, each 
 });
 
 test("it fails a task on the loop harness at once on a refused input, sends that input again to no guest, and keeps the model API's reason in the request's end only", async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4546,15 +4874,6 @@ test("it fails a task on the loop harness at once on a refused input, sends that
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -4601,7 +4920,7 @@ test("it fails a task on the loop harness at once on a refused input, sends that
 });
 
 test("it keeps an interrupted task turn on the loop harness ready with the mark on its turn's record, and the next step sends a new request", async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4618,15 +4937,6 @@ test("it keeps an interrupted task turn on the loop harness ready with the mark 
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -4675,7 +4985,7 @@ test("it keeps an interrupted task turn on the loop harness ready with the mark 
 });
 
 test("it stores nothing more of a task step on the loop harness once a forget finishes during its request, and the next step opens a new transcript with the forget's notice", async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4692,15 +5002,6 @@ test("it stores nothing more of a task step on the loop harness once a forget fi
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -4755,7 +5056,7 @@ test("it stores nothing more of a task step on the loop harness once a forget fi
 });
 
 test("it holds the rerun of a task step on the loop harness that asked for its report when a forget finishes before the rerun's commit", async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -4771,15 +5072,6 @@ test("it holds the rerun of a task step on the loop harness that asked for its r
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -4842,7 +5134,7 @@ test.each([
 ])(
   'it runs a call with no stored intent once at the dollar limit at $at, so the round a loop task step left open gets its result before the pause, and sends no request',
   async (row) => {
-    const ctx = await setupTest({ isGatewayMetered: true });
+    const ctx = await setupTest({ isGatewayMetered: true, taskHarness: 'loop' });
     const taskID = await ctx.seed.meteredTask(3);
 
     const gateway = buildStubModelMeter();
@@ -4912,15 +5204,6 @@ test.each([
       gateway,
       loop: {
         startGuest: scripted.startGuest,
-        profile: {
-          harness: 'loop',
-          api: 'anthropic-messages',
-          model: 'claude-test-1',
-          baseURL: 'http://broker.test/anthropic',
-          effort: 'medium',
-          cacheLifetime: 'short',
-          credential: { kind: 'api_key' },
-        },
         unansweredLimit: 3,
         expireAfterMs: 365 * 86_400_000,
       },
@@ -4954,7 +5237,7 @@ test.each([
 ])(
   'it settles a call with a stored intent at the dollar limit at $at and never runs it again, so the round a loop task step left open gets its result before the pause, and sends no request',
   async (row) => {
-    const ctx = await setupTest({ isGatewayMetered: true });
+    const ctx = await setupTest({ isGatewayMetered: true, taskHarness: 'loop' });
     const taskID = await ctx.seed.meteredTask(3);
 
     const gateway = buildStubModelMeter();
@@ -5044,15 +5327,6 @@ test.each([
       gateway,
       loop: {
         startGuest: scripted.startGuest,
-        profile: {
-          harness: 'loop',
-          api: 'anthropic-messages',
-          model: 'claude-test-1',
-          baseURL: 'http://broker.test/anthropic',
-          effort: 'medium',
-          cacheLifetime: 'short',
-          credential: { kind: 'api_key' },
-        },
         unansweredLimit: 3,
         expireAfterMs: 365 * 86_400_000,
       },
@@ -5082,7 +5356,7 @@ test.each([
 );
 
 test('it meters the compaction of a task step on the loop harness once, beside each request of its turn', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
 
   await ctx.seed.meteredTask(3);
 
@@ -5098,15 +5372,6 @@ test('it meters the compaction of a task step on the loop harness once, beside e
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5134,7 +5399,7 @@ test('it meters the compaction of a task step on the loop harness once, beside e
 });
 
 test('it settles the round that a task step on the loop harness left open in place of the report shortcut, and sends no request in that step', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5201,15 +5466,6 @@ test('it settles the round that a task step on the loop harness left open in pla
     tools,
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5264,7 +5520,7 @@ test('it settles the round that a task step on the loop harness left open in pla
 });
 
 test('it stores no failure of a task step on the loop harness that fails after a forget finished during it', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5289,15 +5545,6 @@ test('it stores no failure of a task step on the loop harness that fails after a
   const runner = await ctx.startRunner({
     loop: {
       startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5319,7 +5566,7 @@ test('it stores no failure of a task step on the loop harness that fails after a
 });
 
 test('it ends a task step on the loop harness held when the key of the opening it wrote is removed with no finished forget', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5335,15 +5582,6 @@ test('it ends a task step on the loop harness held when the key of the opening i
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5377,7 +5615,7 @@ test('it ends a task step on the loop harness held when the key of the opening i
 });
 
 test('it keeps a task on the loop harness ready after 3 steps that forgets cut, and the fourth step ends its turn', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5408,15 +5646,6 @@ test('it keeps a task on the loop harness ready after 3 steps that forgets cut, 
   const runner = await ctx.startRunner({
     loop: {
       startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5441,7 +5670,7 @@ test('it keeps a task on the loop harness ready after 3 steps that forgets cut, 
 });
 
 test('it runs a task step on the loop harness to its end when an expiry finishes during it', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5463,15 +5692,6 @@ test('it runs a task step on the loop harness to its end when an expiry finishes
   const runner = await ctx.startRunner({
     loop: {
       startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5491,7 +5711,7 @@ test('it runs a task step on the loop harness to its end when an expiry finishes
 });
 
 test('it stores no step error of a task step on the loop harness when a forget finishes after the step stored its failed request and before its step error', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5510,15 +5730,6 @@ test('it stores no step error of a task step on the loop harness when a forget f
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5554,7 +5765,7 @@ test('it stores no step error of a task step on the loop harness when a forget f
 });
 
 test('it commits nothing of a task step on the loop harness when a forget finishes just before its commit', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5570,15 +5781,6 @@ test('it commits nothing of a task step on the loop harness when a forget finish
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5610,7 +5812,7 @@ test('it commits nothing of a task step on the loop harness when a forget finish
 });
 
 test('it ends a task step on the loop harness held, with no step error, when a session cleanup cuts its request', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5627,15 +5829,6 @@ test('it ends a task step on the loop harness held, with no step error, when a s
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5662,7 +5855,7 @@ test('it ends a task step on the loop harness held, with no step error, when a s
 });
 
 test('it commits nothing of a task step on the loop harness when the key of the opening it read is removed after its last record and before it reads the thread again', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5678,15 +5871,6 @@ test('it commits nothing of a task step on the loop harness when the key of the 
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5726,7 +5910,7 @@ test('it commits nothing of a task step on the loop harness when the key of the 
 });
 
 test('it sends no request from a task step on the loop harness that read its transcript before a failed finish removed the keys, and the next step opens a new transcript', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5743,15 +5927,6 @@ test('it sends no request from a task step on the loop harness that read its tra
   const runner = await ctx.startRunner({
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5813,7 +5988,7 @@ test('it sends no request from a task step on the loop harness that read its tra
 });
 
 test("it holds a started task's first step on the loop harness when a forget finishes between its opening and its first input, and the next step opens a transcript and ends the turn", async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5845,15 +6020,6 @@ test("it holds a started task's first step on the loop harness when a forget fin
     memory: () => memory,
     loop: {
       startGuest: scripted.startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5893,8 +6059,66 @@ test("it holds a started task's first step on the loop harness when a forget fin
   });
 });
 
+test('it removes the sandbox of a task step on the loop harness whose guest never stops, and the next step starts its guest in a new one', async () => {
+  const ctx = await setupTest({ taskHarness: 'loop' });
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Low tide is at six.') },
+  ]);
+
+  const stops = { count: 0 };
+  const guestSandboxes: string[] = [];
+
+  const startGuest: StartLoopGuest = async (sandbox) => {
+    guestSandboxes.push(sandbox.id);
+
+    const guest = await scripted.startGuest();
+
+    return {
+      ...guest,
+      stop: () => {
+        stops.count += 1;
+
+        return stops.count === 1 ? new Promise<void>(() => {}) : guest.stop();
+      },
+    };
+  };
+
+  const runner = await ctx.startRunner({
+    loop: { startGuest, unansweredLimit: 3, expireAfterMs: 365 * 86_400_000 },
+  });
+
+  const stepping = ctx.runNextStep(runner);
+
+  await waitForCondition(() => stops.count > 0 && ctx.clock.delays.includes(5000));
+
+  ctx.clock.advance(5000);
+
+  await stepping;
+
+  const removed = await ctx.sandboxes.list(taskID);
+
+  await ctx.writeMessage(taskID, 'And the low tide?');
+  await ctx.runNextStep(runner);
+
+  const [first, second] = guestSandboxes;
+
+  expect({
+    removed: removed.map((sandbox) => sandbox.id),
+    isNewSandbox: first !== undefined && second !== undefined && first !== second,
+  }).toStrictEqual({ removed: [], isNewSandbox: true });
+});
+
 test('it stores the answer of a task step on the loop harness whose guest never stops once one wait for the stop passes', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5925,15 +6149,6 @@ test('it stores the answer of a task step on the loop harness whose guest never 
   const runner = await ctx.startRunner({
     loop: {
       startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
@@ -5960,7 +6175,7 @@ test('it stores the answer of a task step on the loop harness whose guest never 
 });
 
 test('it leaves the session guard after one wait for the stop when a session cleanup cuts a task step on the loop harness whose guest never stops, and a later cleanup runs', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.task({
@@ -5992,15 +6207,6 @@ test('it leaves the session guard after one wait for the stop when a session cle
   const runner = await ctx.startRunner({
     loop: {
       startGuest,
-      profile: {
-        harness: 'loop',
-        api: 'anthropic-messages',
-        model: 'claude-test-1',
-        baseURL: 'http://broker.test/anthropic',
-        effort: 'medium',
-        cacheLifetime: 'short',
-        credential: { kind: 'api_key' },
-      },
       unansweredLimit: 3,
       expireAfterMs: 365 * 86_400_000,
     },
