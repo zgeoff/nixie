@@ -52,7 +52,7 @@ import type { StartedRun } from './read-started-run';
 import { readStartedRun } from './read-started-run';
 import { releaseTaskImp } from './release-task-imp';
 import { removeEndedTaskKeys } from './remove-ended-task-keys';
-import { removeEndedThreadSummaries } from './remove-ended-thread-summaries';
+import { removeForgottenThreadSummaries } from './remove-forgotten-thread-summaries';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
 import { runOpenRound } from './run-open-round';
 import { runReportRerun } from './run-report-rerun';
@@ -563,7 +563,7 @@ async function runTaskSessionCleanup(
   cause: SessionCleanupCause,
 ): Promise<void> {
   try {
-    await removeEndedThreadSummaries(runner.options.context, cause);
+    await removeForgottenThreadSummaries(runner.options.context, cause);
 
     const cleaned = await readCleanedTaskIDs(runner.options.context, cause);
 
