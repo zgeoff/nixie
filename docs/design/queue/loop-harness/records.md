@@ -419,7 +419,7 @@ What the client shows:
 - The client's notice of a failed compaction reads `model.compaction_failed`, which
   [steps](steps.md#constraints) writes.
 - The log view leaves the 5 transcript kinds out unless its one switch for them is on. The switch is
-  the client's, and `toContractRecord` and the API return every record as before.
+  the client's: the API returns records of all 5 kinds whatever the switch says.
 
 ## Designer's calls and assumptions
 
