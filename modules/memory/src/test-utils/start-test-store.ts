@@ -88,6 +88,9 @@ export async function startTestStore(
       : { index: { ...defaultIndexSettings, ...options.index } }),
     clock: options.clock ?? { now: () => Date.now() },
     ownerName: options.ownerName ?? 'the owner',
+    get pinnedCoreTokens() {
+      return options.readPinnedCoreBudget?.() ?? 2000;
+    },
   });
 
   wiring.defer(() => store.stop());

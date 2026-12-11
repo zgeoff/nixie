@@ -62,6 +62,9 @@ export interface TestMemoryOptions {
 
   readonly keyStoreBusyTimeoutMs?: number;
 
+  // the pinned core's budget, read at each check, so a test can set it after it writes its items
+  readonly readPinnedCoreBudget?: () => number;
+
   // a plugin on the log's database, which the store reads and writes through
   readonly dbPlugin?: KyselyPlugin;
 }
