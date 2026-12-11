@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { modelRequestStartedCodec, serializeInput } from '@heynixie/models';
+import type { LogRecord } from '@heynixie/log/records';
+import { inputAddedFieldsSchema, modelRequestStartedCodec, serializeInput } from '@heynixie/models';
 import { startE2ENixie } from '@heynixie/server/test-utils';
+import type { InputMessage } from '@heynixie/wire/loop';
+import { modelInputSchema } from '@heynixie/wire/loop';
 import { z } from 'zod';
 
 async function setupTest() {
@@ -47,17 +50,52 @@ async function setupTest() {
   const toStoredInput = (input: z.infer<typeof inputSchema>) =>
     JSON.parse(JSON.stringify(input), (_key, value: unknown) => {
       const image = frameImageSchema.safeParse(value);
+      const bytes = image.success ? Uint8Array.fromBase64(image.data.data) : null;
 
-      return image.success
+      return image.success && bytes !== null
         ? {
             type: 'image',
             mediaType: image.data.mediaType,
-            sha256: createHash('sha256')
-              .update(Uint8Array.fromBase64(image.data.data))
-              .digest('hex'),
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+            bytes: bytes.length,
           }
         : value;
     });
+
+  const markerPattern = /<dropped-image id="[0-9a-f]{12}" n="\d+"\/>/gu;
+
+  // each image marker in the text of the messages, in order
+  const collectMarkers = (messages: readonly InputMessage[]) =>
+    messages
+      .flatMap((message) => message.content)
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('\n')
+      .match(markerPattern) ?? [];
+
+  // the markers that the inbox input records hold, which a host stores before each image
+  const collectStoredMarkers = (records: readonly LogRecord[]) =>
+    collectMarkers(
+      records
+        .filter(
+          (record) =>
+            record.kind === 'model.input_added' &&
+            record.payload['source'] === 'inbox' &&
+            record.erasable.status === 'readable',
+        )
+        .flatMap((record) =>
+          record.erasable.status === 'readable'
+            ? inputAddedFieldsSchema.parse(record.erasable.fields).messages
+            : [],
+        ),
+    );
+
+  // the markers of an input as the step stores it
+  const collectSentMarkers = (input: unknown) =>
+    collectMarkers(
+      modelInputSchema
+        .parse(input)
+        .messages.flatMap((message) => (message.role === 'assistant' ? [] : [message])),
+    );
 
   // the random IDs a run mints: the transcript's cache key, and each block ID
   const randomIDs = [
@@ -76,6 +114,8 @@ async function setupTest() {
     nixie,
     control,
     maskIDs,
+    collectStoredMarkers,
+    collectSentMarkers,
     inputsSchema: z.array(inputSchema),
     toStoredInput,
     replies: { first: buildAnswer('Bed 3 holds kale.'), second: buildAnswer('Bed 4 holds leeks.') },
@@ -98,8 +138,8 @@ async function setupTest() {
 }
 
 // The second turn's image puts the input past the 2-image limit, so the step leaves the first turn's
-// 2 images out before its request. Each run mints its own cache key and block IDs, so the check
-// compares the 2 inputs with those in place of the random IDs.
+// 2 images out. Each run mints its own IDs, so the input matches the other run's with them masked,
+// and its markers match the killed host's stored markers unmasked.
 test.each([
   { row: 'I1, before the images record', point: 'loop.images.before' },
   { row: 'I2, the images record and its notice stored', point: 'loop.images.stored' },
@@ -191,17 +231,26 @@ test.each([
     const storedInput = firstSent === undefined ? null : ctx.toStoredInput(firstSent);
     const sentHash = createHash('sha256').update(serializeInput(storedInput)).digest('hex');
 
+    // the inbox input records, each stored before the kill
+    const storedMarkers = ctx.collectStoredMarkers(
+      exit.records.filter((record) => record.thread === 'conversation'),
+    );
+
     expect({
       sources: records
         .filter((record) => record.kind === 'model.input_added')
         .map((record) => record.payload['source']),
       requests: sent.length,
       isStoredHash: sentHash === started?.inputHash,
+      stored: storedMarkers.length,
+      markers: ctx.collectSentMarkers(storedInput),
       input: ctx.maskIDs(firstSent),
     }).toStrictEqual({
       sources: ['inbox', 'images', 'notice'],
       requests: 1,
       isStoredHash: true,
+      stored: 3,
+      markers: storedMarkers,
       input: ctx.maskIDs(controlSent.at(-1)),
     });
   },
