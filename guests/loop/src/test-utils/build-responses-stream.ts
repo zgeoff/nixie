@@ -1,6 +1,6 @@
 import type { ScriptedStream } from './build-scripted-model-api';
 
-export type ResponsesItem =
+type ResponsesItem =
   | { readonly type: 'message'; readonly id: string; readonly text: string }
   | { readonly type: 'refusal'; readonly id: string; readonly refusal: string }
   | {
@@ -17,7 +17,7 @@ export type ResponsesItem =
       readonly encrypted: string;
     };
 
-export interface ResponsesUsage {
+interface ResponsesUsage {
   readonly input: number;
   readonly cached: number;
   readonly output: number;

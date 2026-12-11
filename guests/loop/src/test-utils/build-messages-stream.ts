@@ -1,6 +1,6 @@
 import type { ScriptedStream, StreamEvent } from './build-scripted-model-api';
 
-export type MessagesBlock =
+type MessagesBlock =
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'thinking'; readonly thinking: string; readonly signature: string }
   | {
@@ -10,7 +10,7 @@ export type MessagesBlock =
       readonly input: Readonly<Record<string, unknown>>;
     };
 
-export interface MessagesUsage {
+interface MessagesUsage {
   readonly input: number;
   readonly output: number;
   readonly cacheRead: number;

@@ -13,7 +13,7 @@ export type ScriptedAnswer =
   | ScriptedStream
   | { readonly kind: 'error'; readonly status: number; readonly body: unknown };
 
-export interface ScriptedRequest {
+interface ScriptedRequest {
   readonly url: string;
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
