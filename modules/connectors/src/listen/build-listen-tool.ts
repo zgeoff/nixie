@@ -4,7 +4,7 @@ import type { Log } from '@heynixie/log/records';
 import type { OwnerAudio } from '@heynixie/tasks/inbox';
 import { readOwnerAudio, readOwnerAudioLength } from '@heynixie/tasks/inbox';
 import { defineTool, wholeNumber } from '@heynixie/tools/definition';
-import type { ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { AudioListener } from '../types';
 import { parseClockTime } from './parse-clock-time';
@@ -110,7 +110,7 @@ export function buildListenTool(options: ListenToolOptions): ToolDefinition {
     // The call keeps its own timeout and ignores the endpoint's signal, because a long file
     // outlasts the endpoint's budget.
     reachesProvider: true,
-    clear: (input, context) => clearListen(options, listenArguments.parse(input), context.run),
+    clear: (input) => clearListen(options, listenArguments.parse(input)),
     paid: {
       priceMicros: async (input) => {
         const args = listenArguments.parse(input);
@@ -125,20 +125,19 @@ export function buildListenTool(options: ListenToolOptions): ToolDefinition {
         );
       },
     },
-    run: (call, context) => runListen(options, call.input, context.run),
+    run: (call) => runListen(options, call.input),
   });
 }
 
 type ListenArguments = z.infer<typeof listenArguments>;
 
-// What a call asks that nothing charged can tell is wrong: a file the thread no longer holds, a file
+// What a call asks that nothing charged can tell is wrong: a file the log no longer holds, a file
 // over a limit, or a range that falls outside the file.
 async function clearListen(
   options: ListenToolOptions,
   args: ListenArguments,
-  run: ToolRun,
 ): Promise<string | null> {
-  const audio = await readAudio(options, args, run);
+  const audio = await readAudio(options, args);
 
   if (audio === null) {
     return 'audio unavailable';
@@ -150,9 +149,8 @@ async function clearListen(
   );
 }
 
-function readAudio(options: ListenToolOptions, args: ListenArguments, run: ToolRun) {
+function readAudio(options: ListenToolOptions, args: ListenArguments) {
   return readOwnerAudio(options.log, {
-    thread: run.thread,
     sequence: parseEventID(args.audio.eventID),
     position: args.audio.number - 1,
   });
@@ -210,12 +208,8 @@ function parseRange(args: ListenArguments): Range | null {
 // A call that outlasts this ends, and its charge stands, because the listener may have answered.
 const defaultListenTimeoutMs = 240_000;
 
-async function runListen(
-  options: ListenToolOptions,
-  args: ListenArguments,
-  run: ToolRun,
-): Promise<ToolOutcome> {
-  const audio = await readAudio(options, args, run);
+async function runListen(options: ListenToolOptions, args: ListenArguments): Promise<ToolOutcome> {
+  const audio = await readAudio(options, args);
 
   const range = parseRange(args);
 

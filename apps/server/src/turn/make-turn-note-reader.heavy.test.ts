@@ -980,7 +980,6 @@ test("it adds no note text, title or ID to a turn's context, even when the messa
     to: { memory: item.itemID },
     type: 'disputes',
     reason: 'XYZZY-REASON the trips say otherwise',
-    logThread: 'conversation',
   });
 
   ctx.guest.addReplies({ text: 'Looking.' }, { text: 'Still looking.' });
@@ -1036,7 +1035,6 @@ test('it shows the count of notes that dispute a retrieved item, and never the n
     from: written.shortID,
     to: { memory: item.itemID },
     type: 'disputes',
-    logThread: 'conversation',
   });
 
   ctx.guest.addReplies({ text: 'Looking.' });

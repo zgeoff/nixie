@@ -53,7 +53,7 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
     execution: 'direct',
 
     recordInput: makeInputRecorder(['reason']),
-    run: async (call, context) => {
+    run: async (call) => {
       const input = call.input;
 
       const linked = await readStore().link({
@@ -61,7 +61,6 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
         to: pickLinkTarget(input.to),
         type: input.type,
         ...(input.reason === undefined ? {} : { reason: input.reason }),
-        logThread: context.run.thread,
       });
 
       if (linked.status === 'refused') {

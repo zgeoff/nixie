@@ -223,7 +223,7 @@ test('it shows an item gist only when the caller holds memory.recall', async () 
   expect(text).not.toInclude('a gist');
 });
 
-test('it shows an event time and role only on the own thread of a run that holds log.read', async () => {
+test('it shows the time and role of an event on another thread only to a run that holds log.read', async () => {
   const ctx = await setupTest();
   const first = await ctx.write('First');
   const [message] = await ctx.seed.ownerMessages(['the engineer came on Monday']);
@@ -236,12 +236,12 @@ test('it shows an event time and role only on the own thread of a run that holds
     type: 'cites',
   });
 
-  const withLog = await ctx.call('notebook.walk', { from: first });
+  const withLog = await ctx.call('notebook.walk', { from: first }, { thread: 'task-7' });
 
   const withoutLog = await ctx.call(
     'notebook.walk',
     { from: first },
-    { tools: ['notebook.walk', 'memory.recall'] },
+    { thread: 'task-7', tools: ['notebook.walk', 'memory.recall'] },
   );
 
   expect(withLog).toMatchObject({

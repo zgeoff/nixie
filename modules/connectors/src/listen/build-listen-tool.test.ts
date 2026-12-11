@@ -243,23 +243,19 @@ test('it returns audio unavailable for a message with no such file', async () =>
   expect(JSON.stringify(reply)).toContain('audio unavailable');
 });
 
-test('it returns audio unavailable for a file on another thread', async () => {
+test('it listens to a file on another thread', async () => {
   const ctx = await setupTest();
 
-  const foreign = await ctx.seedAudioOn('elsewhere', {
+  const elsewhere = await ctx.seedAudioOn('elsewhere', {
     bytes: buildMP3Bytes(5),
     durationSeconds: 5,
   });
 
-  const reply = await ctx.call({
-    audio: { eventID: String(foreign), number: 1 },
-    question: 'what is this?',
-  });
+  await ctx.read({ audio: { eventID: String(elsewhere), number: 1 }, question: 'what is this?' });
 
-  expect([JSON.stringify(reply), ctx.listener.requests]).toStrictEqual([
-    expect.stringContaining('audio unavailable'),
-    [],
-  ]);
+  expect(
+    ctx.listener.requests.map((request) => [request.question, request.bytes.byteLength]),
+  ).toStrictEqual([['what is this?', buildMP3Bytes(5).byteLength]]);
 });
 
 test.each([

@@ -23,7 +23,6 @@ export interface TargetInfo extends TargetRef {
 
   // an event's own facts
   readonly event: {
-    readonly thread: string;
     readonly kind: RecordKind;
     readonly at: number;
   } | null;
@@ -184,7 +183,6 @@ async function readEventInfos(lookup: TargetLookup, ids: readonly string[]): Pro
         isGone: entry.record.erasable.status === 'shredded',
         state: null,
         event: {
-          thread: entry.record.thread ?? '',
           kind: entry.record.kind,
           at: entry.record.recordedAt.getTime(),
         },

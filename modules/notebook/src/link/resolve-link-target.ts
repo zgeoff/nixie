@@ -18,14 +18,10 @@ export interface ResolvedTarget {
 export interface TargetScope {
   readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
   readonly memory: NotebookMemory;
-
-  // the thread an event link must sit on
-  readonly logThread: string;
 }
 
 // A target that a new link may name: an active note, an item or a moment that is not being
-// forgotten or destroyed, or an event of the caller's own thread. Null for every other case, so a
-// refusal never shows whether a record on another thread exists.
+// forgotten or destroyed, or a live event on any thread. Null for every other case.
 export async function resolveLinkTarget(
   scope: TargetScope,
   target: ParsedTarget,
@@ -75,7 +71,7 @@ async function resolveTarget(
     return { kind: 'event', id: target.id, shownID: target.id };
   }
 
-  const state = await readEventState(scope.log, scope.logThread, Number(target.id));
+  const state = await readEventState(scope.log, Number(target.id));
 
   return state === 'live' ? { kind: 'event', id: target.id, shownID: target.id } : null;
 }

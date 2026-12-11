@@ -181,32 +181,33 @@ test('it refuses a well-formed ID with no row of the declared kind with UNKNOWN_
   ]);
 });
 
-test('it refuses an event on another thread with the same UNKNOWN_TARGET as an event that does not exist', async () => {
+test('it links an event on another thread', async () => {
   const ctx = await setupTest();
   const from = await ctx.write('From');
   const [message] = await ctx.seed.ownerMessages(['the engineer came']);
 
   invariant(message !== undefined);
 
-  const otherThread = await ctx.call(
+  const outcome = await ctx.call(
     'notebook.link',
     { from, to: { event: String(message) }, type: 'cites' },
     { thread: 'task-7' },
   );
 
-  const missing = await ctx.call('notebook.link', {
+  expect(outcome).toMatchObject({ status: 'ok', result: { linked: true } });
+});
+
+test('it refuses an event that does not exist with UNKNOWN_TARGET', async () => {
+  const ctx = await setupTest();
+  const from = await ctx.write('From');
+
+  const outcome = await ctx.call('notebook.link', {
     from,
     to: { event: '999999' },
     type: 'cites',
   });
 
-  expect(otherThread).toMatchObject({ refusalCode: 'UNKNOWN_TARGET' });
-
-  expect(otherThread).toMatchObject({
-    result: { message: expect.stringContaining(String(message)) },
-  });
-
-  expect(missing).toMatchObject({ refusalCode: 'UNKNOWN_TARGET' });
+  expect(outcome).toMatchObject({ refusalCode: 'UNKNOWN_TARGET' });
 });
 
 test('it refuses a link from a note to itself with SELF_LINK', async () => {

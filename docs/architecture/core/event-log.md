@@ -57,12 +57,12 @@ conversation as `conversation`, and any caller names a task by its short ID. A n
 created gets an error that says how to fix the call. A task has no setting that grants or withholds
 this, so every task that lists `log.read` can read every thread.
 
-`record` on `log.read`, and `log.read_image`, open one event by its ID from any thread, because
-`records.sequence` is unique across threads, and `log.read_image` takes no `thread`. An outside tool
-result opened this way reads inside the same `tool-result` tag, with `source="untrusted"`, as the
-first time. A task that cites such an event as `eventID` of `memory.remember` has the event read as
-evidence from any thread. A task definition that still sets `log` loads, and the seed warns that the
-option does nothing.
+`record` on `log.read`, `log.read_image`, `image.import`, `audio.listen` and the notebook's event
+links open one event by its ID from any thread, because `records.sequence` is unique across threads.
+An outside tool result opened this way reads inside the same `tool-result` tag, with
+`source="untrusted"`, as the first time. A task that cites such an event as `eventID` of
+`memory.remember` has the event read as evidence from any thread. A task definition that still sets
+`log` loads, and the seed warns that the option does nothing.
 
 ## The writer
 

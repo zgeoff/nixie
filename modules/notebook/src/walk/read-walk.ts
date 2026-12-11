@@ -19,8 +19,7 @@ export interface WalkRequest {
 
 // What the caller's tool list lets a node show.
 export interface WalkAccess {
-  // the thread whose events a node may show, and whether the caller reads the log
-  readonly logThread: string;
+  // whether the caller reads the log, so an event node shows its time and role
   readonly canReadLog: boolean;
   readonly canRecall: boolean;
 }
@@ -233,7 +232,7 @@ async function readWalkNodes(
       }
 
       const event = info?.event ?? null;
-      const isShown = access.canReadLog && event !== null && event.thread === access.logThread;
+      const isShown = access.canReadLog && event !== null;
 
       return {
         event: shown,

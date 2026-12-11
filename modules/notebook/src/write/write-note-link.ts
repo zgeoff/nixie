@@ -17,9 +17,6 @@ export interface LinkRequest {
   readonly to: LinkTarget;
   readonly type: LinkType;
   readonly reason?: string;
-
-  // the thread the caller's event links must sit on
-  readonly logThread: string;
 }
 
 export type NoteLink =
@@ -33,8 +30,8 @@ export type NoteLink =
     }
   | { readonly status: 'refused'; readonly refusal: NoteRefusal };
 
-export function toScope(context: NotebookContext, logThread: string): TargetScope {
-  return { log: context.log, memory: context.memory, logThread };
+export function toScope(context: NotebookContext): TargetScope {
+  return { log: context.log, memory: context.memory };
 }
 
 // The refusals in the design's order: UNKNOWN_NOTE, BAD_TARGET, UNKNOWN_TARGET, SELF_LINK,
@@ -62,7 +59,7 @@ export async function writeNoteLink(
     };
   }
 
-  const resolved = await resolveLinkTarget(toScope(context, request.logThread), parsed);
+  const resolved = await resolveLinkTarget(toScope(context), parsed);
 
   if (resolved === null) {
     return {
