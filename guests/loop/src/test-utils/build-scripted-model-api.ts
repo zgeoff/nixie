@@ -80,7 +80,13 @@ function renderStream(stream: ScriptedStream, signal: AbortSignal): Response {
         return;
       }
 
-      signal.addEventListener('abort', () => controller.error(signal.reason), { once: true });
+      signal.addEventListener(
+        'abort',
+        () => {
+          controller.error(signal.reason);
+        },
+        { once: true },
+      );
     },
   });
 

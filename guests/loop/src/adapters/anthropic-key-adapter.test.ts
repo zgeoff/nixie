@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import { brokerPlaceholder } from '@heynixie/wire/guest';
 import type { LoopHostFrame } from '@heynixie/wire/loop';
+import { z } from 'zod';
 import { buildMessagesStream } from '../test-utils/build-messages-stream';
 import { buildMockRequestFrame } from '../test-utils/build-mock-request-frame';
+import { parseRequestBody } from '../test-utils/parse-request-body';
 import { serveScriptedModelAPI } from '../test-utils/serve-scripted-model-api';
 import { anthropicKeyAdapter } from './anthropic-key-adapter';
 
@@ -27,7 +29,7 @@ test('it sends the plain stand-in as the API key to the base URL, with no fallba
   await ctx.requestAnswer(buildMockRequestFrame());
 
   const [request] = api.requests;
-  const body: Record<string, unknown> = JSON.parse(request?.body ?? '');
+  const body = parseRequestBody(request?.body);
 
   expect({
     url: request?.url,
@@ -96,11 +98,11 @@ test('it sends every tool of the input as loaded, before the package placeholder
     }),
   );
 
-  const body: { tools?: { name: string; defer_loading?: boolean }[] } = JSON.parse(
-    api.requests[0]?.body ?? '',
-  );
+  const body = parseRequestBody(api.requests[0]?.body);
+  const toolSchema = z.object({ name: z.string(), defer_loading: z.boolean().optional() });
+  const tools = z.array(toolSchema).parse(body['tools']);
 
-  expect(body.tools?.map((tool) => [tool.name, tool.defer_loading === true])).toStrictEqual([
+  expect(tools.map((tool) => [tool.name, tool.defer_loading === true])).toStrictEqual([
     ['beds_list', false],
     ['beds_water', false],
     ['__pi_deferred_placeholder__', true],
@@ -133,7 +135,7 @@ test('it asks for an answer that fits the output schema, and sends no tools', as
     }),
   );
 
-  const body: Record<string, unknown> = JSON.parse(api.requests[0]?.body ?? '');
+  const body = parseRequestBody(api.requests[0]?.body);
 
   expect({
     outputConfig: body['output_config'],
@@ -266,11 +268,10 @@ test('it sends the profile effort in a system message after the input', async ()
 
   await ctx.requestAnswer(buildMockRequestFrame({ profile: { effort: 'medium' } }));
 
-  const body: { messages: unknown[]; output_config: unknown } = JSON.parse(
-    api.requests[0]?.body ?? '',
-  );
+  const body = parseRequestBody(api.requests[0]?.body);
+  const messages = z.array(z.unknown()).parse(body['messages']);
 
-  expect({ front: body.output_config, last: body.messages.at(-1) }).toStrictEqual({
+  expect({ front: body['output_config'], last: messages.at(-1) }).toStrictEqual({
     front: { effort: 'low' },
     last: { role: 'system', content: [], output_config: { effort: 'medium' } },
   });

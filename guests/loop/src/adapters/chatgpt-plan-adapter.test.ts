@@ -3,6 +3,7 @@ import { brokerPlaceholder } from '@heynixie/wire/guest';
 import type { LoopHostFrame } from '@heynixie/wire/loop';
 import { buildMockRequestFrame } from '../test-utils/build-mock-request-frame';
 import { buildResponsesStream } from '../test-utils/build-responses-stream';
+import { parseRequestBody } from '../test-utils/parse-request-body';
 import { serveScriptedModelAPI } from '../test-utils/serve-scripted-model-api';
 import { chatgptPlanAdapter } from './chatgpt-plan-adapter';
 
@@ -38,7 +39,7 @@ test('it sends plain JSON to the responses path, with no account header and no t
   );
 
   const [request] = api.requests;
-  const body: Record<string, unknown> = JSON.parse(request?.body ?? '');
+  const body = parseRequestBody(request?.body);
 
   expect({
     url: request?.url,
@@ -148,7 +149,7 @@ test('it asks for an answer that fits the output schema, and sends no tools', as
     }),
   );
 
-  const body: Record<string, unknown> = JSON.parse(api.requests[0]?.body ?? '');
+  const body = parseRequestBody(api.requests[0]?.body);
 
   expect({ text: body['text'], hasTools: Object.hasOwn(body, 'tools') }).toStrictEqual({
     text: expect.objectContaining({
@@ -221,7 +222,7 @@ test('it sends a stored answer back with its reasoning item and its call', async
     }),
   );
 
-  const body: Record<string, unknown> = JSON.parse(api.requests[0]?.body ?? '');
+  const body = parseRequestBody(api.requests[0]?.body);
 
   expect(body['input']).toStrictEqual(
     expect.arrayContaining([

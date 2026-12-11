@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import { brokerPlaceholder } from '@heynixie/wire/guest';
 import type { LoopHostFrame } from '@heynixie/wire/loop';
+import { z } from 'zod';
 import { buildMessagesStream } from '../test-utils/build-messages-stream';
 import { buildMockRequestFrame } from '../test-utils/build-mock-request-frame';
+import { parseRequestBody } from '../test-utils/parse-request-body';
 import { serveScriptedModelAPI } from '../test-utils/serve-scripted-model-api';
 import { anthropicPlanAdapter } from './anthropic-plan-adapter';
 
@@ -29,7 +31,7 @@ test('it sends the plan stand-in as a bearer token to the base URL, with no API 
   );
 
   const [request] = api.requests;
-  const body: Record<string, unknown> = JSON.parse(request?.body ?? '');
+  const body = parseRequestBody(request?.body);
 
   expect({
     url: request?.url,
@@ -82,9 +84,10 @@ test('it sends the system prompt after the package block that a plan request sta
     buildMockRequestFrame({ profile: { credential: { kind: 'claude_plan' } } }),
   );
 
-  const body: { system: { text: string }[] } = JSON.parse(api.requests[0]?.body ?? '');
+  const body = parseRequestBody(api.requests[0]?.body);
+  const system = z.array(z.object({ text: z.string() })).parse(body['system']);
 
-  expect(body.system.map((block) => block.text)).toStrictEqual([
+  expect(system.map((block) => block.text)).toStrictEqual([
     expect.any(String),
     'You tend the garden log.',
   ]);
@@ -117,13 +120,13 @@ test('it asks for an answer that fits the output schema, and sends no tools', as
     }),
   );
 
-  const body: { output_config?: unknown; tools?: { name: string }[] } = JSON.parse(
-    api.requests[0]?.body ?? '',
-  );
+  const body = parseRequestBody(api.requests[0]?.body);
+  const toolsSchema = z.array(z.object({ name: z.string() })).optional();
+  const tools = toolsSchema.parse(body['tools']);
 
   expect({
-    outputConfig: body.output_config,
-    toolNames: body.tools?.map((tool) => tool.name) ?? [],
+    outputConfig: body['output_config'],
+    toolNames: tools?.map((tool) => tool.name) ?? [],
   }).toStrictEqual({
     outputConfig: expect.objectContaining({
       format: {

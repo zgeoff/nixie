@@ -130,7 +130,9 @@ test.each([
       stderr: 'ignore',
     });
 
-    onTestFinished(() => guest.kill());
+    onTestFinished(() => {
+      guest.kill();
+    });
 
     const frame = buildMockRequestFrame({
       request: 3,
@@ -139,8 +141,7 @@ test.each([
 
     const frameBytes = new TextEncoder().encode(JSON.stringify(frame));
 
-    guest.stdin.write(encodeFrame(frameBytes));
-
+    await guest.stdin.write(encodeFrame(frameBytes));
     await guest.stdin.end();
 
     const decode = makeFrameDecoder(hostFrameLimitBytes);

@@ -87,7 +87,9 @@ test('it answers an aborted request as failed with the error aborted', async () 
   const running = ctx.runGuest({
     request: (_input, _profile, signal) =>
       new Promise((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(new Error('the request was aborted')));
+        signal.addEventListener('abort', () => {
+          reject(new Error('the request was aborted'));
+        });
       }),
   });
 
@@ -108,9 +110,9 @@ test('it answers an aborted request as failed with aborted when its adapter answ
   const running = ctx.runGuest({
     request: (_input, _profile, signal) =>
       new Promise((resolve) => {
-        signal.addEventListener('abort', () =>
-          resolve({ type: 'failed', error: 'model_not_found', detail: 'no model kale-1' }),
-        );
+        signal.addEventListener('abort', () => {
+          resolve({ type: 'failed', error: 'model_not_found', detail: 'no model kale-1' });
+        });
       }),
   });
 
@@ -131,7 +133,9 @@ test('it keeps the usage of an answer that ends after its abort', async () => {
   const running = ctx.runGuest({
     request: (_input, _profile, signal) =>
       new Promise((resolve) => {
-        signal.addEventListener('abort', () => resolve(buildMockModelAnswer('Kale.')));
+        signal.addEventListener('abort', () => {
+          resolve(buildMockModelAnswer('Kale.'));
+        });
       }),
   });
 

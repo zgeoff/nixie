@@ -6,7 +6,9 @@ function setupTest() {
 
   const encoder = new TextEncoder();
 
-  const tap = buildEventTap((data) => collected.push(data));
+  const tap = buildEventTap((data) => {
+    collected.push(data);
+  });
 
   return {
     collected,
