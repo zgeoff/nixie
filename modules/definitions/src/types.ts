@@ -539,11 +539,6 @@ interface RuleExportRow {
   readonly updated_at: number;
 }
 
-interface RuleFireRow {
-  readonly rule_id: string;
-  readonly last_fired_at: number;
-}
-
 interface SuggestedRuleAnswerRow {
   readonly proposal_id: string;
   readonly group_hash: string;
@@ -556,6 +551,7 @@ interface SuggestedRuleGroupRow {
   readonly group_hash: string;
   readonly quiet_until: number | null;
   readonly proposal_id: string | null;
+  readonly checked_sequence: number | null;
 
   // when the release before lapsed the group's proposed rule, whose record carries no quiet time
   readonly lapsed_at: number | null;
@@ -582,7 +578,7 @@ export type DefinitionsTables = CheckedTables<
     seeded_rules: SeededRuleRow;
     runtime_rules: RuntimeRuleRow;
     snapshot_rules: SnapshotRuleRow;
-    rule_fires: RuleFireRow;
+    rule_fires: { readonly rule_id: string; readonly last_fired_at: number };
     closed_rule_proposals: { readonly proposal_hash: string };
     budgets_in_force: BudgetInForceRow;
     rule_exports: RuleExportRow;

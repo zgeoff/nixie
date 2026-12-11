@@ -66,7 +66,7 @@ test('#runSuggestedRuleChecks checks a group whose answer no check has seen', as
 
   const checked = await ctx.runStartChecks();
 
-  expect(checked).toBe(1);
+  expect(checked).toStrictEqual(1);
 });
 
 test('#runSuggestedRuleChecks skips a group that was checked after its last answer', async () => {
@@ -77,7 +77,19 @@ test('#runSuggestedRuleChecks skips a group that was checked after its last answ
 
   const checked = await ctx.runStartChecks();
 
-  expect(checked).toBe(0);
+  expect(checked).toStrictEqual(0);
+});
+
+test('#runSuggestedRuleChecks checks a group that gained an answer after its last check', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeApproval('proposal-1', 'group-kettle');
+  await ctx.runCheck('group-kettle');
+  await ctx.writeApproval('proposal-2', 'group-kettle');
+
+  const checked = await ctx.runStartChecks();
+
+  expect(checked).toStrictEqual(1);
 });
 
 test('#runSuggestedRuleChecks still skips a checked group after a rebuild from the log', async () => {
@@ -90,5 +102,5 @@ test('#runSuggestedRuleChecks still skips a checked group after a rebuild from t
 
   const checked = await ctx.runStartChecks();
 
-  expect(checked).toBe(0);
+  expect(checked).toStrictEqual(0);
 });

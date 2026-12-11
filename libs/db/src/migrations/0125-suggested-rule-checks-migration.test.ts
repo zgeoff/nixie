@@ -14,7 +14,6 @@ async function setupTest() {
   const db = testDB.db;
 
   return {
-    db,
     upgrade: () => db.transaction().execute((tx) => suggestedRuleChecksMigration.up(tx)),
     writeGroup: async (groupHash: string, checkedSequence: number | null): Promise<void> => {
       await sql`insert into suggested_rule_groups (group_hash, checked_sequence)
@@ -42,14 +41,13 @@ async function setupTest() {
 
       return result.rows;
     },
-    readGroupColumns: async () => {
-      const columns = await readQueryRows(
-        sql`select name from pragma_table_info('suggested_rule_groups')`,
-        db,
-        z.object({ name: z.string() }),
-      );
+    readGroups: async () => {
+      const result =
+        await sql`select group_hash, checked_sequence from suggested_rule_groups order by group_hash`.execute(
+          db,
+        );
 
-      return columns.map((column) => column.name);
+      return result.rows;
     },
     readChangeRows: async () => {
       const result =
@@ -63,7 +61,7 @@ async function setupTest() {
 }
 
 test('it is the migration of version 125', () => {
-  expect(nixieSchema.migrations.indexOf(suggestedRuleChecksMigration) + 1).toBe(125);
+  expect(nixieSchema.migrations.indexOf(suggestedRuleChecksMigration) + 1).toStrictEqual(125);
 });
 
 test('it moves the last check of each checked group into its own table', async () => {
@@ -78,17 +76,18 @@ test('it moves the last check of each checked group into its own table', async (
   expect(checks).toStrictEqual([{ group_hash: 'group-kettle', checked_sequence: 43 }]);
 });
 
-test('it drops the last check from the groups table', async () => {
+test('it clears the last check in the groups table and keeps the column for an older build', async () => {
   const ctx = await setupTest();
 
+  await ctx.writeGroup('group-kettle', 43);
   await ctx.upgrade();
 
-  const columns = await ctx.readGroupColumns();
+  const groups = await ctx.readGroups();
 
-  expect(columns).toStrictEqual(['group_hash', 'quiet_until', 'proposal_id', 'lapsed_at']);
+  expect(groups).toStrictEqual([{ group_hash: 'group-kettle', checked_sequence: null }]);
 });
 
-test('it drops the last check from the change rows of the groups', async () => {
+test('it clears the last check in the change rows of the groups', async () => {
   const ctx = await setupTest();
 
   await ctx.writeChange('group-kettle', {
@@ -109,6 +108,7 @@ test('it drops the last check from the change rows of the groups', async () => {
         group_hash: 'group-kettle',
         quiet_until: null,
         proposal_id: null,
+        checked_sequence: null,
         lapsed_at: null,
       }),
     },
