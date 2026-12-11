@@ -359,12 +359,13 @@ The `checker` role:
   the Responses API it writes the documented pair and also adds the loaded tool to the tool list at
   the front. Using that was the other option, and it ties tool search to a beta and to the package's
   table of models, and changes the cached prefix on the Responses API.
-- **Assumes each API takes these shapes from the package and keeps the cache.** No spike sent one.
-  The measurement in [Open questions](#open-questions) settles it, and part 5 starts when it passes.
-  To measure, send one search that loads a tool on each API and on each plan login, then send the
-  next request from a new guest process. Read that request's cached tokens, and build the stored
-  input again to check that both requests hold equal bytes. When an API refuses a shape or misses
-  the cache, part 5 stays unbuilt and the result goes to the owner.
+- **Each API takes these shapes and keeps the cache, as
+  [a spike](../../../../research/loop-tool-load-cache/README.md) measured.** On the OpenAI API, the
+  Claude plan login and the ChatGPT plan login, the request after a load read the whole earlier
+  request from the cache, the load included. The Anthropic API key route did not run, and the Claude
+  plan login stands for it. For `gpt-6-luna`, the package declares the tools in an
+  `additional_tools` item at the head of the input, and the Responses adapters take each deferred
+  tool out of that item.
 - **The model reads each tool by the name it reads on the Agent SDK guest today.** The prompts and
   skills that name a tool then stay true, and the tools module holds both directions of the mapping.
   A shorter name with no `mcp__nixie__` prefix was the other option, and it is a second mapping to
@@ -411,11 +412,6 @@ The `checker` role:
 
 ## Open questions
 
-- **For a measurement: what does a tool load cost the prompt cache, on each API and each plan
-  login?** The docs of both APIs say a load keeps the cache, and no spike sent one. Run the
-  measurement that [Designer's calls and assumptions](#designers-calls-and-assumptions) describes.
-  Until it passes, the builder builds parts 1 to 4 with every tool sent as loaded, and part 5 waits.
-  [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
 - **For a measurement: does the guest behave the same in a real sandbox, with a Claude plan token
   behind a stand-in?** Each spike ran the guest and the host as 2 processes on one machine, with no
   broker of nixie's, and no spike ran a ChatGPT plan on this shape. The measurement runs a whole

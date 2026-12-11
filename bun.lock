@@ -1555,6 +1555,16 @@
         "@types/bun": "1.4.4",
       },
     },
+    "research/loop-tool-load-cache": {
+      "name": "@heynixie/spike-loop-tool-load-cache",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/wire": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+      },
+    },
     "research/memory-retrieval": {
       "name": "@heynixie/spike-memory-retrieval",
       "version": "0.0.0",
@@ -2080,6 +2090,8 @@
     "@heynixie/spike-consent-checker": ["@heynixie/spike-consent-checker@workspace:research/consent-checker"],
 
     "@heynixie/spike-desktop-memory": ["@heynixie/spike-desktop-memory@workspace:research/desktop-memory"],
+
+    "@heynixie/spike-loop-tool-load-cache": ["@heynixie/spike-loop-tool-load-cache@workspace:research/loop-tool-load-cache"],
 
     "@heynixie/spike-memory-retrieval": ["@heynixie/spike-memory-retrieval@workspace:research/memory-retrieval"],
 

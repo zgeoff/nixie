@@ -56,7 +56,9 @@ The owner has answered every question of the design, and what stays open is a me
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.
-- No spike ran tool search, and no builder has read its rules.
+- [A spike](../../../../research/loop-tool-load-cache/README.md) sent the tool search shapes of part
+  5 to the OpenAI API and to both plan logins. Each took them and read the request before a load
+  from the cache. No builder has read the rules of part 5.
 - Nothing has run in a real sandbox, behind nixie's credential broker or on a ChatGPT plan. Those
   measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979), and the harness serves no
   role in a release build until they pass.
@@ -164,7 +166,7 @@ or in how nixie counts spend.
 
 ## Open questions
 
-- **For a measurement: 3 questions sit in the parts.** [Records](records.md#open-questions) holds
+- **For a measurement: 2 questions sit in the parts.** [Records](records.md#open-questions) holds
   the one on a signed text block and the cache after an opening.
-  [The guest](guest.md#open-questions) holds the ones on a real sandbox and on what a tool load
-  costs the prompt cache. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
+  [The guest](guest.md#open-questions) holds the one on a real sandbox.
+  [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
