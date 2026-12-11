@@ -692,6 +692,54 @@ test('it writes a failed compaction at the threshold and sends the turn on the t
   ]);
 });
 
+test('it writes a failed compaction at the threshold when no guest starts for it, and sends the turn on the transcript it has', async () => {
+  const ctx = await setupTest();
+
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+
+  const scripted = buildScriptedLoopGuest([
+    {
+      kind: 'answer',
+      answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  const starts = { count: 0 };
+
+  const started = await ctx.startRunner([], {
+    contextTokens: 200_000,
+    startGuest: () => {
+      starts.count += 1;
+
+      return starts.count === 2
+        ? Promise.reject(new Error('the sandbox has no room for a guest'))
+        : scripted.startGuest();
+    },
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.request_ended',
+    'model.compaction_failed',
+    'model.turn_ended',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished' }],
+    ['model.request_started', { purpose: 'compaction' }],
+    ['model.request_ended', { outcome: 'failed', error: 'guest', isEstimated: true }],
+    ['model.compaction_failed', { trigger: 'threshold', failures: 1 }],
+    ['model.request_started', { purpose: 'turn' }],
+    ['model.turn_ended', { outcome: 'finished', turns: 2 }],
+  ]);
+});
+
 test('it ends a compaction whose answer calls a tool with its usage, stores no message of it, and writes a failed compaction', async () => {
   const ctx = await setupTest();
 

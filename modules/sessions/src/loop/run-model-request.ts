@@ -3,16 +3,12 @@ import type { FaultPointID } from '@heynixie/tasks/runner';
 import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
-import { buildLoopStepError } from './build-loop-step-error';
-import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
-import { pickRequestEstimate } from './pick-request-estimate';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { RequestEnd, RequestWatch } from './run-loop-request';
 import { runLoopRequest } from './run-loop-request';
 import type { LoopGuest, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
-import { writeRequestEnd } from './write-request-end';
 import { writeStepRecords } from './write-step-records';
 
 export interface ModelRequest {
@@ -58,9 +54,13 @@ export async function runModelRequest(
     loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
   };
 
-  const started = await startRequestGuest(loop, { request, inputBytes });
+  const started = await startRequestGuest(loop);
 
-  const guest = buildBoundedGuest(started, { clock: loop.step.run.context.clock, log });
+  if (started.guest === null) {
+    return { request, inputBytes, end: buildNoGuestEnd(started.error) };
+  }
+
+  const guest = buildBoundedGuest(started.guest, { clock: loop.step.run.context.clock, log });
 
   const frame = {
     type: 'request' as const,
@@ -113,9 +113,13 @@ async function writeRequestStart(loop: LoopStep, start: RequestStart): Promise<n
   return started.sequence;
 }
 
-// A guest that never starts answers nothing, so the request ends as one whose channel closed. A stop
-// stores nothing more and leaves no wait for the start, and a guest that starts after it is stopped.
-async function startRequestGuest(loop: LoopStep, sent: SentRequest): Promise<LoopGuest> {
+type GuestStart =
+  | { readonly guest: LoopGuest; readonly error: null }
+  | { readonly guest: null; readonly error: unknown };
+
+// A stop stores nothing more and leaves no wait for the start, and a guest that starts after it is
+// stopped.
+async function startRequestGuest(loop: LoopStep): Promise<GuestStart> {
   const stop = loop.step.signal;
 
   const started = await resolveBeforeAbort(resolveGuestStart(loop), stop, (late) => {
@@ -128,26 +132,8 @@ async function startRequestGuest(loop: LoopStep, sent: SentRequest): Promise<Loo
 
   invariant(started.kind === 'value', 'a guest start gives way only to a stop');
 
-  if (started.value.guest !== null) {
-    return started.value.guest;
-  }
-
-  const error = started.value.error;
-
-  await writeRequestEnd(loop, sent.request, {
-    outcome: 'failed',
-    error: 'guest',
-    usage: pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes),
-    isEstimated: true,
-    detail: `no guest started: ${error instanceof Error ? error.message : String(error)}`,
-  });
-
-  throw buildLoopStepError(loop, 'guest', { isWaitingForOwner: false });
+  return started.value;
 }
-
-type GuestStart =
-  | { readonly guest: LoopGuest; readonly error: null }
-  | { readonly guest: null; readonly error: unknown };
 
 async function resolveGuestStart(loop: LoopStep): Promise<GuestStart> {
   try {
@@ -155,6 +141,15 @@ async function resolveGuestStart(loop: LoopStep): Promise<GuestStart> {
   } catch (error) {
     return { guest: null, error };
   }
+}
+
+// A guest that never starts answers nothing, so the request ends as one whose channel closed.
+function buildNoGuestEnd(error: unknown): RequestEnd {
+  return {
+    kind: 'guest_failed',
+    detail: `no guest started: ${error instanceof Error ? error.message : String(error)}`,
+    usage: null,
+  };
 }
 
 // The loop step stores no image yet, so each block it sends is text.
