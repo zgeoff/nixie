@@ -15,12 +15,13 @@ names?
 ## Answer
 
 - Yes, every route that ran accepted the shapes and kept the cache. On each route, the request after
-  the search's result read all of the first request from the cache. The request after that read all
-  of the second one, the loaded tool's definition included.
+  the search's result read from the cache all that the first request cached. The request after that
+  read all that the second one read or wrote, the loaded tool's definition included.
 - OpenAI API, `gpt-6-luna`: the requests of the load read 0, 2,918 and 3,181 tokens from the cache.
-  3,181 is the whole second request.
-- Claude plan login, `claude-haiku-5-5`: they read 0, 4,952 and 5,146 tokens. 5,146 is the whole
-  second request.
+  3,181 is the 2,918 the second request read plus the 263 it wrote.
+- Claude plan login, `claude-haiku-5-5`: they read 0, 4,952 and 5,146 tokens. 5,146 is the 4,952 the
+  second request read plus the 194 it wrote.
+- On both routes, each request also left 2 to 4 input tokens uncached, the first request too.
 - ChatGPT plan login, `gpt-6-luna`, through a local model gateway: they read 0, 2,816 and 3,072
   tokens. This route counts the cache in blocks of 128 tokens, and 3,072 is the most blocks the
   second request's 3,184 tokens hold.

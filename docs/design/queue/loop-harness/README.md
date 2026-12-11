@@ -59,9 +59,9 @@ The owner has answered every question of the design, and what stays open is a me
 - [A spike](../../../../research/loop-tool-load-cache/README.md) sent the tool search shapes of part
   5 to the OpenAI API and to both plan logins. Each took them and read the request before a load
   from the cache. No builder has read the rules of part 5.
-- Nothing has run in a real sandbox, behind nixie's credential broker or on a ChatGPT plan. Those
-  measurements are in [Linear](https://linear.app/zgeoff/issue/GEO-2979), and the harness serves no
-  role in a release build until they pass.
+- Nothing has run in a real sandbox or behind nixie's credential broker. Those measurements are in
+  [Linear](https://linear.app/zgeoff/issue/GEO-2979), and the harness serves no role in a release
+  build until they pass.
 
 Build the parts in this order. Each ships on its own, and no role uses the harness before the last.
 

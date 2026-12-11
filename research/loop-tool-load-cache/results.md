@@ -50,12 +50,13 @@ What the table shows on each route:
 
 - **The load is accepted.** No route refused a shape, and in each load 2 the model called the tool
   the search loaded.
-- **Request 2 reads request 1.** Load 2 read as much as control 2, which loads nothing: all of
-  request 1 on the OpenAI API and the Claude plan, and the 22 whole 128-token blocks of its 2,921
-  tokens on the ChatGPT plan.
-- **Request 3 reads request 2, the load included.** On the OpenAI API, 3,181 is 2,918 plus the 263
-  that load 2 wrote. On the Claude plan, 5,146 is 4,952 plus 194. On the ChatGPT plan, load 2 held
-  3,184 input tokens, and 3,072 is all 24 of its whole blocks.
+- **Request 2 reads request 1.** Load 2 read as much as control 2, which loads nothing: all that
+  request 1 wrote on the OpenAI API and the Claude plan, and the 22 whole 128-token blocks of its
+  2,921 tokens on the ChatGPT plan. On the first 2 routes, every request leaves 2 to 4 input tokens
+  uncached, the first request too.
+- **Request 3 reads request 2, the load included.** On the OpenAI API, 3,181 is the 2,918 that load
+  2 read plus the 263 it wrote. On the Claude plan, 5,146 is 4,952 plus 194. On the ChatGPT plan,
+  load 2 held 3,184 input tokens, and 3,072 is all 24 of its whole blocks.
 - **The load costs only its own tokens.** On the Claude plan, load 2 wrote 113 tokens more than
   control 2, about the size of the loaded definition. On the OpenAI API it wrote 208 more.
 
