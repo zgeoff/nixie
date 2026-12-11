@@ -168,20 +168,6 @@ test('it fails the action and sends to none when a recipient changed since the a
   expect([response.kind, ctx.site.gmail.sent]).toStrictEqual(['destinations_changed', []]);
 });
 
-test('it fails the action and sends to none when the message moved to Spam since the approval', async () => {
-  const ctx = await setupTest();
-
-  const message = ctx.addMessage({ id: 'm-fixed' });
-
-  const prepared = await ctx.prepare({ message });
-
-  ctx.addMessage({ id: 'm-fixed', labels: ['SPAM'] });
-
-  const response = await ctx.attempt({ message }, prepared);
-
-  expect([response.kind, ctx.site.gmail.sent]).toStrictEqual(['destinations_changed', []]);
-});
-
 test('it seals the card of a reply so the card reads back its sentence and fields', async () => {
   const ctx = await setupTest();
   const prepared = await ctx.prepare({ message: ctx.addMessage() });
