@@ -16,11 +16,15 @@ import {
   writeTranscriptInvalidations,
 } from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
-import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
+import { buildMockSandboxSpec, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { setFaultPointHandler } from '@heynixie/tasks/runner';
 import type { StepInput } from '@heynixie/tasks/task';
-import { createConversationTask, taskStepErroredCodec } from '@heynixie/tasks/task';
+import {
+  conversationTaskID,
+  createConversationTask,
+  taskStepErroredCodec,
+} from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
@@ -400,6 +404,36 @@ test("it retires the conversation's sandbox on a forget, with no purge guest, an
     purged: ctx.sandboxes.purged,
     isNewSandbox: first !== second,
   }).toStrictEqual({ destroyed: [first], purged: [], isNewSandbox: true });
+});
+
+test('it retires on a forget an older sandbox of the conversation that still lists, beside the one the runner holds', async () => {
+  const ctx = await setupTest();
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  const guestSandboxes: string[] = [];
+
+  const started = await ctx.startRunner([], {
+    startGuest: (sandbox) => {
+      guestSandboxes.push(sandbox.id);
+
+      return scripted.startGuest();
+    },
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const leftover = await ctx.sandboxes.adapter.create(
+    buildMockSandboxSpec({ kind: 'conversation', owner: conversationTaskID }),
+  );
+
+  await started.runner.cleanupSessions({ itemID: 'item-kale' });
+
+  expect(ctx.sandboxes.destroyed.toSorted()).toStrictEqual(
+    [...guestSandboxes, leftover.id].toSorted(),
+  );
 });
 
 test('it stores an answer that holds no usage with the estimate, marked as estimated, and spends it', async () => {

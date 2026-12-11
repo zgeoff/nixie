@@ -13,8 +13,9 @@ type CleanupRun = Pick<
 > & {
   readonly sandbox: ConversationRun['sandbox'] | null;
 
-  // marks the sandbox as never used again and removes it in the background
-  readonly retireSandbox: (sandbox: ConversationRun['sandbox']) => void;
+  // marks each listed sandbox of the conversation as never used again and removes it in the
+  // background
+  readonly retireSandboxes: () => Promise<void>;
 };
 
 export function runSessionCleanup(run: CleanupRun, cause: SessionCleanupCause): Promise<void> {
@@ -34,9 +35,10 @@ export function runSessionCleanup(run: CleanupRun, cause: SessionCleanupCause): 
     await removeSessionCopies(run.context.log, conversationTaskID);
 
     // A loop guest keeps no session state, but one that outside text took over can leave files in
-    // its sandbox, so that sandbox retires with no wait for its removal.
-    if (run.sandbox !== null && run.harness.roles !== null) {
-      run.retireSandbox(run.sandbox);
+    // its sandbox, and an older sandbox whose removal failed still lists, so each sandbox retires
+    // with no wait for its removal.
+    if (run.harness.roles !== null) {
+      await run.retireSandboxes();
     } else if (run.sandbox !== null) {
       await runGuestPurge({ harness: run.harness, sandbox: run.sandbox, command: run.command });
     }

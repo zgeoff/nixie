@@ -185,7 +185,13 @@ export async function startConversationRunner(
           context: options.context,
           harness,
           sandbox: run?.sandbox ?? null,
-          retireSandbox,
+          retireSandboxes: async () => {
+            const listed = await options.sandboxes.list(conversationTaskID);
+
+            for (const sandbox of [...(run === null ? [] : [run.sandbox]), ...listed]) {
+              retireSandbox(sandbox);
+            }
+          },
           command: options.command,
           session,
           clearFetchPauses: options.clearFetchPauses,
