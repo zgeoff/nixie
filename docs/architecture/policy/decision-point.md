@@ -11,7 +11,6 @@ flowchart TD
   B -->|Deny| C["Refuse the call"]
   B -->|Ask| D["May hold for the user"]
   B -->|Allow| E["May run the tool or queue the action"]
-  B -->|Gate or ask sent to the memory gate| F["May hand the write to the memory gate"]
 ```
 
 An effect describes what a tool does, such as read or send. A destination is what the call reaches,
@@ -111,11 +110,9 @@ declaration requires a destination, the evaluator needs one before allowing the 
 model decides whether the user asked for a call: the user's rules are the consent, as
 [decision 0059](../../decisions/0059-the-rules-are-the-consent.md) records.
 
-If no rule authorizes a memory write, nixie can send it to the [memory gate](../core/memory.md) for
-its own checks. Nixie can also send an ask from a matching memory rule to the gate. If the rule's
-condition errors, keep the ask on the action proposal so the user can see the error. Use an action
-proposal when holding a call to the memory move tool. To authorize a self-note move by rule, check
-the subject explicitly.
+A memory write is an ordinary call. The starter rule `allow-memory-writes` allows the memory write
+tools, and a call that no rule allows asks as an action proposal like any other. To allow a
+self-note write but not a write about the user, check the call's `subject` argument in a rule.
 
 ## Rules from an earlier release
 
@@ -139,11 +136,11 @@ that the definitions repo already holds stays as the repo wrote it, and the seed
 
 Record the stage that decided the call and the evidence for the verdict, such as the rule revision
 that allowed, asked or denied it. The record names the rule that allowed the call, so the assistant
-and the client can say what nixie did and why. A decision recorded while a consent checker or the
-destination stage still ran keeps its stage, outcome and cause, and replays as the outcome it
-recorded, because no stage can reproduce those answers. A record whose stages now end in another
-outcome, stage or cause also replays as what it recorded. Read the history as what nixie decided at
-the time.
+and the client can say what nixie did and why. A decision recorded while a consent checker, a memory
+gate or the destination stage still ran keeps its stage, outcome and cause, and replays as the
+outcome it recorded, because no stage can reproduce those answers. A record whose stages now end in
+another outcome, stage or cause also replays as what it recorded. Read the history as what nixie
+decided at the time.
 
 To recheck a queued call, nixie uses current policy and time with the recorded scope and
 destinations. Nixie evaluates the queued arguments, including edits made during approval, and can

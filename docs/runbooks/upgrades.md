@@ -51,6 +51,19 @@ older release's compatibility with the database, configuration and shared format
    open before the deploy, because that tab still calls the API in the old format. Move each client
    outside this repo that is built from `@heynixie/contract` to the same release in the same deploy.
 
+   If you upgrade to the release in which memory writes go through your rules, do these steps:
+
+   - Copy `allow-memory-writes` from the starter rules into your rules. Without it, each memory
+     write asks for your approval, and nixie logs `policy.memory_writes_ask` at each start.
+   - Read the `memory.proposals_lapsed` line that nixie logs at the first start. Each memory
+     proposal that was still open lapses, and the line lists each one with its text. Ask nixie to
+     write again each fact you still want.
+   - Remove the keys that the release no longer reads, such as `owner.pronouns`, the memory options
+     for the checker and the write limits, and `policy.consent`. nixie logs `config.unknown_key` for
+     each one that remains.
+   - Keep a backup from before the upgrade if you may roll back. The release adds a column to the
+     memory versions, and an older release cannot open the database after it.
+
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see
    [local backup and restore](restore.md#restore-from-a-local-copy).

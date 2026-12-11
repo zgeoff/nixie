@@ -5,14 +5,12 @@ other work, follow the design linked from the issue to keep the changes compatib
 [decision records](../../decisions/) for lasting choices and the [architecture](../../architecture/)
 to see how nixie works.
 
-| Area            | Design                                                       |
-| --------------- | ------------------------------------------------------------ |
-| Calendar        | [Calendar polls](calendar-polls.md)                          |
-| Computer        | [Paging, copying to the shell and web reset](computer.md)    |
-| Credentials     | [Disconnect file-backed credentials](credentials.md)         |
-| Devices         | [Camera, speaker and microphone](devices.md)                 |
-| Forgetting      | [Forget a vault entry from a record](erasure.md)             |
-| Model harness   | [The loop harness](loop-harness/README.md)                   |
-| Offsite backups | [The offsite replica](offsite-replica.md)                    |
-| Policy          | [Rules decide the gates](rules-decide-the-gates/README.md)   |
-| Trusted places  | [Search and browser download permissions](trusted-places.md) |
+| Area            | Design                                                    |
+| --------------- | --------------------------------------------------------- |
+| Calendar        | [Calendar polls](calendar-polls.md)                       |
+| Computer        | [Paging, copying to the shell and web reset](computer.md) |
+| Credentials     | [Disconnect file-backed credentials](credentials.md)      |
+| Devices         | [Camera, speaker and microphone](devices.md)              |
+| Forgetting      | [Forget a vault entry from a record](erasure.md)          |
+| Model harness   | [The loop harness](loop-harness/README.md)                |
+| Offsite backups | [The offsite replica](offsite-replica.md)                 |

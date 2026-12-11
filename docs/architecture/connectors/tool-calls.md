@@ -82,10 +82,9 @@ a pin or declaration can change while the decision is pending.
 When retrying a transient failure in a direct provider tool, use one time limit for attempts and
 waits. The endpoint can return an action ID after waiting up to a limit for queued work. The
 assistant can then continue while the queue still owns the work. When an ask verdict opens a
-proposal, the endpoint returns the proposal's short ID. Nixie can send an ask verdict for a memory
-write to the memory gate. Nixie checks successful typed results against the output schema. In a tool
-reply, nixie wraps the typed result as untrusted text when every entry in its source map is
-untrusted. Mark untrusted fields in a mixed result.
+proposal, the endpoint returns the proposal's short ID. Nixie checks successful typed results
+against the output schema. In a tool reply, nixie wraps the typed result as untrusted text when
+every entry in its source map is untrusted. Mark untrusted fields in a mixed result.
 
 ## The call record
 

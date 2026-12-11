@@ -5,8 +5,8 @@ Install [Tidy memory](examples/memory-consolidation/) to ask nixie to merge, rew
 memory items weekly. Use the same steps for either example.
 
 nixie schedules both tasks in the last time zone you sent. If you haven't sent one, nixie uses the
-deployment default. See the [memory write gate](../architecture/core/memory.md#the-write-gate) to
-find out when you need to review a change.
+deployment default. See [writing memory](../architecture/core/memory.md#writing-memory) to find out
+when you need to review a change.
 
 ## Install a task
 
