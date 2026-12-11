@@ -132,7 +132,7 @@ export function buildLogReadTool(
 
       const resolved = await resolveLogThread(log, {
         requested: input.thread,
-        ownThread: context.run.logThread,
+        ownThread: context.run.thread,
       });
 
       if (resolved.status === 'error') {

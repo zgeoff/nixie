@@ -247,7 +247,6 @@ test('it fails a memory call that runs before the memory store starts', async ()
         run: {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: [],
           model: { model: 'claude-test-1', profile: 'chat-direct' },
         },

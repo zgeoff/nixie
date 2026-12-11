@@ -64,7 +64,6 @@ async function setupTest() {
         runID: 'run-fire',
         toolUseMetaKey: null,
         thread: 'run-fire',
-        logThread: 'run-fire',
         tools: [...tools],
         model: { model: 'claude-test-errands', profile: 'errands' },
       });

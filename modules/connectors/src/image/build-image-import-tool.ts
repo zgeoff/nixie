@@ -99,7 +99,7 @@ async function readImportedBytes(
     const sequence = Number(input.photo.eventID.replace(/^#/u, ''));
 
     const photo = await readOwnerImage(options.log, {
-      thread: run.logThread,
+      thread: run.thread,
       sequence,
       position: input.photo.number - 1,
     });

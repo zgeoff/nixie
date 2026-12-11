@@ -152,7 +152,7 @@ async function clearListen(
 
 function readAudio(options: ListenToolOptions, args: ListenArguments, run: ToolRun) {
   return readOwnerAudio(options.log, {
-    thread: run.logThread,
+    thread: run.thread,
     sequence: parseEventID(args.audio.eventID),
     position: args.audio.number - 1,
   });

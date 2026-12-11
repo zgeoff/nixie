@@ -115,7 +115,6 @@ export async function startConversationRunner(
   const endpoint = await options.tools.startRun({
     runID: conversationTaskID,
     thread: conversationTaskID,
-    logThread: conversationTaskID,
     tools: options.toolNames,
     model,
     toolUseMetaKey: harness.toolUseMetaKey,

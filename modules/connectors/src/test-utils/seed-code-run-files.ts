@@ -54,7 +54,6 @@ export async function seedCodeRunFiles(
     {
       runID: 'seed-run',
       thread: seed.thread,
-      logThread: seed.thread,
       tools: ['code.run'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },

@@ -451,7 +451,6 @@ test('it opens an image of a thread other than the thread the run reads by defau
     },
     buildMockToolContext({
       thread: 'task-1',
-      logThread: 'conversation',
       session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
     }),
   );

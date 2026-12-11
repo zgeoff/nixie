@@ -6,6 +6,7 @@ import { buildLogSeeder, removeTestRecordKey } from '@heynixie/log/test-utils';
 import { taskMessageCodec } from '@heynixie/tasks/inbox';
 import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';
+import { readFencedToolResult } from '../../test-utils/read-fenced-tool-result';
 import { startTestMemory } from '../../test-utils/start-test-memory';
 import { writeOwnerMessageRecord } from '../../test-utils/write-owner-message-record';
 import { readMomentSpanPage } from './read-moment-span-page';
@@ -254,7 +255,9 @@ test.each([
     reader: row.reader,
   });
 
-  expect(page.entries.map((entry) => entry.text)).toStrictEqual([...row.texts]);
+  expect(page.entries.map((entry) => readFencedToolResult(entry.text) ?? entry.text)).toStrictEqual(
+    [...row.texts],
+  );
 });
 
 test.each([

@@ -16,8 +16,8 @@ interface LogThreadRequest {
 }
 
 // The thread a read covers: the caller's own when it names none, the conversation's when it names
-// conversation, and otherwise the task whose short ID it names. A short ID that holds no record
-// names no task.
+// conversation, and otherwise the task whose short ID it names. A name with no task.created record
+// on its thread names no task, however many other records the thread holds.
 export async function resolveLogThread(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   request: LogThreadRequest,
@@ -32,7 +32,12 @@ export async function resolveLogThread(
     return { status: 'ok', thread: requested };
   }
 
-  const [first] = await readRecords(log, { afterSequence: 0, thread: requested, limit: 1 });
+  const [first] = await readRecords(log, {
+    afterSequence: 0,
+    thread: requested,
+    kinds: ['task.created'],
+    limit: 1,
+  });
 
   return first === undefined
     ? { status: 'error', message: unknownThreadMessage }

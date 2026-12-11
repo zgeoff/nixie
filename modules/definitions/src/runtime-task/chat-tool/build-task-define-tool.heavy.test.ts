@@ -153,7 +153,6 @@ async function setupTest() {
         runID: 'run-fire',
         toolUseMetaKey: null,
         thread: 'run-fire',
-        logThread: 'run-fire',
         tools: [...tools],
         model: { model: 'claude-test-errands', profile: 'errands' },
       });
@@ -201,7 +200,6 @@ async function setupTest() {
         runID: 'run-pinned',
         toolUseMetaKey: null,
         thread: 'run-pinned',
-        logThread: 'run-pinned',
         tools: ['task.define', 'time.now'],
         connectionPins: { 'time.now': ['k3x9m2p7qa'] },
         model: { model: 'claude-test-errands', profile: 'errands' },

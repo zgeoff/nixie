@@ -36,7 +36,7 @@ export function buildNotebookUnlinkTool(readStore: () => NotebookToolStore): Too
         from: input.from,
         to: pickLinkTarget(input.to),
         type: input.type,
-        logThread: context.run.logThread,
+        logThread: context.run.thread,
       });
 
       if (unlinked.status === 'refused') {

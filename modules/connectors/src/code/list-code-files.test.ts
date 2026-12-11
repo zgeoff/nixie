@@ -24,7 +24,6 @@ async function setupTest() {
       {
         runID: 'send-run',
         thread,
-        logThread: thread,
         tools: ['file.send'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },

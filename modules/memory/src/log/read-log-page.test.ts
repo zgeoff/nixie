@@ -7,6 +7,7 @@ import invariant from 'tiny-invariant';
 import { startTestMemory } from '../test-utils';
 import { createMemoryItem } from '../test-utils/create-memory-item';
 import { createProposal } from '../test-utils/create-proposal';
+import { readFencedToolResult } from '../test-utils/read-fenced-tool-result';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
 import type { LogPageQuery } from './read-log-page';
 import { readLogEntry, readLogPage } from './read-log-page';
@@ -593,6 +594,34 @@ test('it puts each pasted span of your message in a block', async () => {
   );
 });
 
+test('it leaves a tool result whose fields come from more than one source unfenced', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.log, [
+    {
+      kind: 'tool_result',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      contentSource: 'untrusted',
+      payload: { outcome: 'result', sources: { entries: 'untrusted', next: 'owner_data' } },
+      erasable: { result: { entries: [], next: null } },
+    },
+  ]);
+
+  const page = await readLogPage(ctx.log, {
+    thread: 'conversation',
+    after: 0,
+    from: null,
+    to: null,
+    words: [],
+    limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
+    scanLimit: 500,
+  });
+
+  expect(page.entries.map((entry) => readFencedToolResult(entry.text))).toStrictEqual([null]);
+});
+
 test('it shows a tool result as its fields', async () => {
   const ctx = await setupTest();
 
@@ -625,10 +654,14 @@ test('it shows a tool result as its fields', async () => {
       sequence: result.sequence,
       role: 'tool',
       recordedAt: expect.toBeNumber(),
-      text: '{"result":{"text":"Buses run hourly"}}',
+      text: expect.toBeString(),
       isCut: false,
     },
   ]);
+
+  expect(readFencedToolResult(page.entries[0]?.text ?? null)).toBe(
+    '{"result":{"text":"Buses run hourly"}}',
+  );
 });
 
 test('it shows the command output of an action that the runner settled, with its tool, ID and status', async () => {
@@ -883,7 +916,9 @@ test.each([
     scanLimit: 500,
   });
 
-  expect(page.entries.map((entry) => entry.text)).toStrictEqual([...row.texts]);
+  expect(page.entries.map((entry) => readFencedToolResult(entry.text) ?? entry.text)).toStrictEqual(
+    [...row.texts],
+  );
 });
 
 test('it prints the short ID of a moment and an item in the entry of each moment and recall tool, for a record with hidden and for one with UUIDs', async () => {

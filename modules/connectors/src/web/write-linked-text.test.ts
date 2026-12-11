@@ -11,7 +11,6 @@ async function setupTest() {
   const run: ToolRun = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: [],
     model: { model: 'm', profile: 'p' },
     session: { key: 'session-a', invalidatedThrough: 0 },

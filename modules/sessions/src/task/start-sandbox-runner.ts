@@ -248,7 +248,6 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
       return options.tools.startRun({
         runID: taskID,
         thread: taskID,
-        logThread: taskID,
         tools: collectEndpointTools(run),
         model: run.model,
         skills: run.skills,

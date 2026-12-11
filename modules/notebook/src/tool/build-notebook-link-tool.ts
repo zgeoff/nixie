@@ -61,7 +61,7 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
         to: pickLinkTarget(input.to),
         type: input.type,
         ...(input.reason === undefined ? {} : { reason: input.reason }),
-        logThread: context.run.logThread,
+        logThread: context.run.thread,
       });
 
       if (linked.status === 'refused') {

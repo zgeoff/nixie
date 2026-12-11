@@ -182,7 +182,6 @@ async function setupTest(options: StandInMcpOptions = {}) {
         {
           runID: 'run-1',
           thread: extras.inStep?.thread ?? 'thread-1',
-          logThread: extras.inStep?.thread ?? 'thread-1',
           tools: [tool],
           model: { model: 'model-1', profile: 'profile-1' },
           ...(extras.inStep === undefined ? {} : { stepRunID: extras.inStep.stepRunID }),

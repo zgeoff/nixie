@@ -1134,7 +1134,6 @@ test('it refuses a start with self notes through the public tool path, with the 
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       stepRunID: buildStepRunID(claim),
       tools: ['task.start'],
       model: { model: 'test-model', profile: 'standard' },
@@ -1197,7 +1196,6 @@ test('it starts a task with one copy of a skill that the start names twice, thro
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       stepRunID: buildStepRunID(claim),
       tools: ['task.start'],
       model: { model: 'test-model', profile: 'standard' },

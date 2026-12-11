@@ -349,7 +349,6 @@ function setupTest() {
             runID: `handed-${crypto.randomUUID()}`,
             toolUseMetaKey: null,
             thread: handed.thread,
-            logThread: handed.logThread,
             tools: [...handed.tools],
             ...(handed.connectionPins === undefined
               ? {}
@@ -921,6 +920,93 @@ test('it gives a task a conversation entry whole through log.read with record', 
   expect(read?.result).toInclude(`"eventID":"${String(owner.sequence)}","role":"owner"`);
   expect(read?.result).toInclude('Plan a lantern walk for Friday.');
   expect(read?.result).toInclude('"next":null');
+});
+
+test("it purges a task's session and drops what the task read from the conversation when the user forgets that message", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startTaskRuns();
+
+  ctx.nixie.guest.addKindReplies('conversation', { text: 'Noted the lantern walk.' });
+
+  const records = await sendClientMessage(
+    ctx.api.client,
+    { text: 'Plan a lantern walk for Friday.' },
+    'Noted the lantern walk.',
+  );
+
+  const owner = records.find(
+    (record) => record.message?.text === 'Plan a lantern walk for Friday.',
+  );
+
+  invariant(owner, 'the owner message is in the conversation');
+
+  ctx.nixie.guest.addKindReplies(
+    'conversation',
+    {
+      toolUse: {
+        name: 'task.start',
+        input: {
+          name: 'Note taker',
+          brief: 'Read one entry of the conversation and report.',
+          memory: 'none',
+          tools: ['log.read'],
+        },
+      },
+    },
+    { text: 'Passed to the Note taker task.' },
+  );
+
+  ctx.nixie.guest.addKindReplies(
+    'worker',
+    { toolUse: { name: 'log.read', input: { record: String(owner.sequence) } } },
+    { text: 'Read it.' },
+    { text: 'Read nothing more.' },
+  );
+
+  await sendClientMessage(
+    ctx.api.client,
+    { text: 'Ask the note taker to read it.' },
+    'Passed to the Note taker task.',
+  );
+
+  await waitForCondition(() => ctx.nixie.toolResults.some((result) => result.name === 'log.read'));
+
+  const taskID = ctx.readStartedTaskID();
+
+  const [sandbox] = await ctx.nixie.guest.adapter.list(taskID);
+
+  invariant(sandbox);
+
+  await ctx.api.client.conversation.forget({
+    clientActionID: crypto.randomUUID(),
+    thread: 'conversation',
+    sequence: owner.sequence,
+  });
+
+  ctx.nixie.guest.addKindReplies(
+    'conversation',
+    {
+      toolUse: {
+        name: 'task.message',
+        input: { to: taskID, kind: 'request', body: 'Say what you read.' },
+      },
+    },
+    { text: 'Asked the Note taker.' },
+  );
+
+  const turnsBefore = ctx.readTaskTurns().length;
+
+  await sendClientMessage(ctx.api.client, { text: 'Ask it again.' }, 'Asked the Note taker.');
+  await waitForCondition(() => ctx.readTaskTurns().length > turnsBefore);
+
+  const next = ctx.readTaskTurns().at(-1);
+
+  invariant(next);
+
+  expect(ctx.nixie.guest.purged).toContain(sandbox.id);
+  expect(next.frame.resume).toBeNull();
+  expect(next.frame.input.map((message) => message.text).join('\n')).not.toInclude('lantern walk');
 });
 
 test("it gives a task that the conversation starts with one skill that skill's instructions through skill.read, and refuses a skill off its list", async () => {

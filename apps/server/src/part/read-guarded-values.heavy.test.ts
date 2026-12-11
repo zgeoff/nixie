@@ -76,7 +76,6 @@ async function setupTest() {
         {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: ['web.fetch'],
           model: { model: 'claude-test-1', profile: 'chat-direct' },
         },

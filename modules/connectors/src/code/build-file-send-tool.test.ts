@@ -28,7 +28,6 @@ async function setupTest() {
   const baseRun: ToolRun = {
     runID: 'run-1',
     thread: 'conversation',
-    logThread: 'conversation',
     tools: ['code.run', 'file.send'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
@@ -134,7 +133,7 @@ test('it refuses a file of another thread', async () => {
 
   invariant(written);
 
-  const result = await code.send({ file: written.file }, { thread: 'task-2', logThread: 'task-2' });
+  const result = await code.send({ file: written.file }, { thread: 'task-2' });
   const sends = await ctx.readSends();
 
   expect({ result, sends }).toStrictEqual({
@@ -205,11 +204,7 @@ test('it sends an image by its short ID from any thread and writes no send row',
 
   await seedImage(ctx.log, { image: 'im4k9q2x7a', source: 'draw', bytes: new Uint8Array(30) });
 
-  const sent = await code.send(
-    { file: 'im4k9q2x7a', caption: 'The cove' },
-    { thread: 'task-2', logThread: 'task-2' },
-  );
-
+  const sent = await code.send({ file: 'im4k9q2x7a', caption: 'The cove' }, { thread: 'task-2' });
   const sends = await ctx.readSends();
 
   expect({ sent: parseFencedResult(sent), sends }).toStrictEqual({

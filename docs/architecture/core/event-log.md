@@ -51,15 +51,18 @@ record on no thread only when its kind is a place kind, and `record.purged` is n
 
 ## Reading the log from a tool
 
-`log.read`, its search and `log.read_image` read the caller's own thread: the conversation's for the
-conversation, and a task's own for a task. A `thread` argument of `log.read` names another thread. A
-task names the conversation as `conversation`, and any caller names a task by its short ID. A short
-ID that holds no record gets an error that says how to fix the call. A task has no setting that
-grants or withholds this, so every task that lists `log.read` can read every thread.
+`log.read` and its search read the caller's own thread: the conversation's for the conversation, and
+a task's own for a task. A `thread` argument of `log.read` names another thread. A task names the
+conversation as `conversation`, and any caller names a task by its short ID. A name that no task
+created gets an error that says how to fix the call. A task has no setting that grants or withholds
+this, so every task that lists `log.read` can read every thread.
 
 `record` on `log.read`, and `log.read_image`, open one event by its ID from any thread, because
-`records.sequence` is unique across threads. A task definition that still sets `log` loads, and the
-seed warns that the option does nothing.
+`records.sequence` is unique across threads, and `log.read_image` takes no `thread`. An event opened
+this way keeps its source marking: an outside tool result stays inside its `tool-result` fence. A
+task that cites such an event as `eventID` of `memory.remember` has the event read as evidence from
+any thread. A task definition that still sets `log` loads, and the seed warns that the option does
+nothing.
 
 ## The writer
 

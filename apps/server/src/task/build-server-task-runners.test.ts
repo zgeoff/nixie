@@ -145,7 +145,6 @@ function setupTest() {
             {
               runID: 'run-1',
               thread: 'conversation',
-              logThread: 'conversation',
               tools: ['task.list', 'task.message', 'task.start', 'watcher.start', 'time.now'],
               stepRunID: buildStepRunID(step.claim),
               model: { model: 'model-a', profile: 'chat-direct' },

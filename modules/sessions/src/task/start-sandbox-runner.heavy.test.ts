@@ -625,7 +625,6 @@ test("it runs a started task's tool run on its own ID with the tools it is given
       toolUseMetaKey: 'claudecode/toolUseId',
       runID: taskID,
       thread: taskID,
-      logThread: taskID,
       tools: ['task.list', 'task.message', 'task.report', 'time.now', 'turn.end_silently'],
       skills: [],
       model: { model: 'claude-test-errands', profile: 'errands' },
@@ -647,9 +646,7 @@ test('it runs a started task with its own thread as its log thread', async () =>
 
   await ctx.runNextStep(runner);
 
-  expect(ctx.runs).toStrictEqual([
-    expect.objectContaining({ runID: taskID, thread: taskID, logThread: taskID }),
-  ]);
+  expect(ctx.runs).toStrictEqual([expect.objectContaining({ runID: taskID, thread: taskID })]);
 });
 
 test("it opens a started task's first session under the task prompt, with its brief as the first message in the envelope and no start note, persona or memory", async () => {
@@ -1177,7 +1174,6 @@ test("it runs a task on its chosen model's profile, through that profile's host,
       toolUseMetaKey: 'claudecode/toolUseId',
       runID: taskID,
       thread: taskID,
-      logThread: taskID,
       tools: ['task.list', 'task.message', 'web.fetch', 'turn.end_silently', 'task.report'],
       skills: [],
       model: { model: 'other-family-test-3', profile: 'router-b' },

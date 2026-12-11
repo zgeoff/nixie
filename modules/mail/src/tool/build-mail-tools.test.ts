@@ -176,7 +176,6 @@ test.each([
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: [tool],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
