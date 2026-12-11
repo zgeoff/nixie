@@ -89,9 +89,19 @@ async function writeSuggestedRuleCheck(
     .where('group_hash', '=', groupHash)
     .executeTakeFirst();
 
+  const checkedSequence = latest?.latest ?? null;
+
+  if (checkedSequence === null) {
+    return;
+  }
+
+  // The last check comes from no record, so it lives outside the group's projection table, which a
+  // rebuild clears.
   await tables
-    .updateTable('suggested_rule_groups')
-    .set({ checked_sequence: latest?.latest ?? null })
-    .where('group_hash', '=', groupHash)
+    .insertInto('suggested_rule_checks')
+    .values({ group_hash: groupHash, checked_sequence: checkedSequence })
+    .onConflict((conflict) =>
+      conflict.column('group_hash').doUpdateSet({ checked_sequence: checkedSequence }),
+    )
     .execute();
 }

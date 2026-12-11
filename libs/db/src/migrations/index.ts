@@ -123,6 +123,7 @@ import { callRangSequenceMigration } from './0121-call-rang-sequence-migration';
 import { walletInsideLimitsMigration } from './0122-wallet-inside-limits-migration';
 import { ruleTaskNamesMigration } from './0123-rule-task-names-migration';
 import { workerRecordsPurgeMigration } from './0124-worker-records-purge-migration';
+import { suggestedRuleChecksMigration } from './0125-suggested-rule-checks-migration';
 
 // Every migration file in number order. A new migration file adds its import and its line here.
 export const migrationFiles: readonly MigrationFile[] = [
@@ -309,5 +310,9 @@ export const migrationFiles: readonly MigrationFile[] = [
   {
     fileName: '0124-worker-records-purge-migration.ts',
     module: { workerRecordsPurgeMigration },
+  },
+  {
+    fileName: '0125-suggested-rule-checks-migration.ts',
+    module: { suggestedRuleChecksMigration },
   },
 ];
