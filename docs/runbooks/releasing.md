@@ -105,10 +105,11 @@ If CI cannot finish tagging the images, use the digests from the workflow run th
 release.
 
 1. Copy the digest references from the release notes. If the notes are missing, check the original
-   workflow run's image build logs. Use the `sha-<build_commit>` tags only if you can confirm they
-   still point to the original build. Use the commit tested by the workflow that tagged the release
-   as `<build_commit>`. Expect a reference of the form `ghcr.io/<owner>/<image>@sha256:<digest>` for
-   each image the workflow is set to tag.
+   workflow run's image build logs. If the logs are missing too, read the digest that each
+   `sha-<build_commit>` tag points to, but only after you confirm the tags still point to the
+   original build. Use the commit tested by the workflow that tagged the release as
+   `<build_commit>`. Pass digest references to the command, never a tag. Expect a reference of the
+   form `ghcr.io/<owner>/<image>@sha256:<digest>` for each image the workflow is set to tag.
 2. Sign Docker in to GHCR with a classic GitHub personal access token that has `write:packages` and
    write access to those packages. Use the token owner's login. Expect Docker to report
    `Login Succeeded`. Follow the
