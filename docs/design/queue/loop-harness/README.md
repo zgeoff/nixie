@@ -138,7 +138,9 @@ or in how nixie counts spend.
 - **The client's rebuild notice shows after a forget and after a failed compaction only.** A new
   transcript for any other reason shows no notice, including the one a task opens after its end
   removed its keys. [Records](records.md#constraints) holds the rule.
-- **The log view hides the 5 transcript kinds behind one switch.** The API returns them as before.
+- **The log view hides the 5 transcript kinds behind one switch.** The owner chose its label, "Show
+  what the model was sent", and chose that it is off by default and kept on the device. The API
+  returns them as before.
 - **A reply in the published contract gains `isKept`.** The swap removes that field and the client's
   "not sent" marking together, because a harness then never throws a reply away.
 - **Deferred tools stay, and the model loads one with a search.** The tool list at the front of a

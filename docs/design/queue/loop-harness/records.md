@@ -418,8 +418,10 @@ What the client shows:
   summary.
 - The client's notice of a failed compaction reads `model.compaction_failed`, which
   [steps](steps.md#constraints) writes.
-- The log view leaves the 5 transcript kinds out unless its one switch for them is on. The switch is
-  the client's: the API returns records of all 5 kinds whatever the switch says.
+- The log view is each step's list of records on the conversation and task pages. It leaves the 5
+  transcript kinds out unless its one switch for them, "Show what the model was sent", is on. The
+  owner chose that label, and chose that the switch is off by default and kept on the device, never
+  on the server. The API returns records of all 5 kinds whatever the switch says.
 
 ## Designer's calls and assumptions
 
@@ -488,7 +490,6 @@ What the client shows:
 
 - Whether the step reads the thread's records once and passes them to `buildInput`, or keeps a
   cursor inside one step.
-- The label of the log view's switch, and where the client keeps its state.
 
 ## Out of scope
 
