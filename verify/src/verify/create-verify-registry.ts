@@ -234,6 +234,16 @@ export function createVerifyRegistry(): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.trustSite, input),
     })
     .action({
+      name: 'connect-google',
+      summary:
+        "Connect the fake Google account as a passkey-tapped sign-in does, with the client the connections page registered or a new one. It registers a passkey that the browser doesn't hold. Returns the connection's short ID",
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.connectGoogle.input,
+      data: controlRoutes.connectGoogle.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.connectGoogle, input),
+    })
+    .action({
       name: 'approve-held-mandate',
       summary: 'Approve the pending mandate cards as the owner would, with no passkey',
       effect: 'write',

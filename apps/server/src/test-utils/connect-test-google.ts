@@ -21,9 +21,9 @@ export interface ConnectedGoogle {
   readonly connection: string;
 }
 
-// Registers an OAuth client and connects the one account of the fake Google site, as the owner does
-// from the connections page, over plain HTTP, which a test build accepts. The sign-in takes a tap, so
-// it registers the first passkey of a nixie that has none.
+// Connects the one account of the fake Google site, as the owner does from the connections page,
+// over plain HTTP, which a test build accepts. It registers an OAuth client first when the nixie has
+// none. The sign-in takes a tap, so it registers a passkey that it then taps with.
 export async function connectTestGoogle(
   signedIn: SignedInClient,
   host: TestHost,
@@ -39,13 +39,17 @@ export async function connectTestGoogle(
     }),
   );
 
-  await client.connections.registerClient({
-    clientActionID: crypto.randomUUID(),
-    connector: 'google',
-    clientID: 'e2e-client.apps.test',
-    clientSecret: 'e2e-client-secret-value',
-    origin: signedIn.url,
-  });
+  const setup = await client.connections.readSetup({ connector: 'google', origin: signedIn.url });
+
+  if (setup.client === null) {
+    await client.connections.registerClient({
+      clientActionID: crypto.randomUUID(),
+      connector: 'google',
+      clientID: 'e2e-client.apps.test',
+      clientSecret: 'e2e-client-secret-value',
+      origin: signedIn.url,
+    });
+  }
 
   const started = await client.connections.startConsent({
     clientActionID: crypto.randomUUID(),

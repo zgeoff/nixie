@@ -23,10 +23,11 @@ it answers, and a send to a recipient with no permission waits on a card until t
 
 ## How to drive it
 
-Connect the account first. Gmail needs no start variable: `NIXIE_VERIFY_MAIL=1` turns on the
-assistant's own mailbox, which the [mail map](feature-mail.md) covers. The inbox holds a mail from
-`reports@example.org` about "Q3 numbers". Queue a reply that answers the mail, send a message as the
-[chat map](feature-chat.md) says, wait for the card, then queue the turn after the approval:
+Connect the account first, with `bun verify action connect-google`. Gmail needs no start variable:
+`NIXIE_VERIFY_MAIL=1` turns on the assistant's own mailbox, which the [mail map](feature-mail.md)
+covers. The inbox holds a mail from `reports@example.org` about "Q3 numbers". Queue a reply that
+answers the mail, send a message as the [chat map](feature-chat.md) says, wait for the card, then
+queue the turn after the approval:
 
 ```wringer
 bun verify action script-reply --text 'The reply waits for your approval.' --gmail-reply '{"query":"numbers","text":"Thanks, I will look at the sheet.","html":"<p>Thanks, I will look at the sheet.</p>"}'

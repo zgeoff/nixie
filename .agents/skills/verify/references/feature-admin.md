@@ -32,20 +32,21 @@ Read the page:
 bun verify browser goto /admin
 ```
 
-For a connection switch, connect the account as the
-[google-connections map](feature-google-connections.md) says, then press the switch, and read that
-the connection is off, which takes no passkey. Blocked by the tap: connecting stops on "Finish
-connecting", so a run of `bun verify` has no switch to press. Name the switch in `--not-reached`:
+For a connection switch, connect the account with `action connect-google`, then press the switch.
+Read that the connection is off, which takes no passkey:
 
 ```wringer
+bun verify action connect-google
 bun verify browser goto /admin
 bun verify browser click --role button --name 'Turn off verify@example.test'
 bun verify browser snapshot
 bun verify db query "select binding, status, turned_off_at is null as is_on from connections"
 ```
 
-Press "Turn on <account>" to read the refusal that asks for a passkey, and that the connection stays
-off. The same tap blocks this step.
+Press "Turn on <account>" and read that the connection stays off: the action registered a passkey,
+so the page asks for a tap that `bun verify` can't give. Name the step in `--not-reached`. To read
+the alert that asks for the first passkey, store a model key after `up --restart`, before you run
+`connect-google`.
 
 ## Gotchas
 

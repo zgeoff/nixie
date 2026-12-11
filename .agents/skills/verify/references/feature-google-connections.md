@@ -41,8 +41,18 @@ bun verify browser click --role button --name 'Connect a Google account'
 bun verify db query "select binding, status from connections"
 ```
 
-Forget it, and read that the keys are gone. Blocked by the tap: a run of `bun verify` never connects
-an account, so the page holds no connection to forget. Name the step in `--not-reached`:
+Connect the account with `action connect-google`, which signs in as a tapped "Finish connecting"
+does, with the client you registered. Name the "Finish connecting" tap in `--not-reached`. Open the
+connection's page from the list:
+
+```wringer
+bun verify action connect-google
+bun verify browser goto /settings/connections
+bun verify browser click --role link --name 'verify@example.test'
+bun verify browser snapshot
+```
+
+Forget it, and read that the keys are gone:
 
 ```wringer
 bun verify browser click --role button --name 'Forget this connection'
@@ -52,11 +62,9 @@ bun verify db query "select binding, status, refresh_token_sealed is null as no_
 
 ## Gotchas
 
-- A new connection takes a passkey tap, which `bun verify` can't give, so the check stops on "Finish
-  connecting" and `connections` stays empty. Say in `--not-reached` of `done` that you couldn't
-  finish the consent, and that the maps that need a connected account were out of reach.
-
+- `action connect-google` registers a passkey that the browser doesn't hold, so from then on each
+  change that takes a tap asks for one that `bun verify` can't give. Drive the "finish" path of a
+  nixie with no passkey before you run the action, or run `up --restart` first.
 - The [gmail](feature-gmail.md), [calendar](feature-calendar.md) and [drive](feature-drive.md) maps
-  need a connected account, which `bun verify` can't make while it has no tap. When a run has one,
-  forget it only after their checks, or connect again.
+  need a connected account. Forget it only after their checks, or connect again.
 - `preview` and `prod` reach the real Google, so drive the connection on `local` only.
