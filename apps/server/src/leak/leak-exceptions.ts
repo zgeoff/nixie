@@ -327,6 +327,12 @@ export const leakExceptions: LeakExceptions = {
         'the word that a wake of a connection mailbox or a mailbox of the assistant shows the model, and not the mail feature',
     },
     {
+      where: 'modules/sessions/src/loop',
+      names: ['images'],
+      reason:
+        'the transcript record that leaves older images out of a loop step input, and the images of a message, and not the image tools',
+    },
+    {
       where: 'modules/sessions/src/turn/run-resumed-turn.ts',
       names: ['images'],
       reason:
