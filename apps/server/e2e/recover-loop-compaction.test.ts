@@ -176,13 +176,15 @@ test.each([
             total + (modelSessionSummarizedCodec.decode(record.payload).usage?.inputTokens ?? 0),
           0,
         ),
-      countedDollars:
-        turnEnds.reduce((total, payload) => total + (payload.dollars ?? 0), 0) +
-        summaries.reduce(
-          (total, record) =>
-            total + (modelSessionSummarizedCodec.decode(record.payload).dollars ?? 0),
-          0,
-        ),
+      countedMicros: Math.round(
+        (turnEnds.reduce((total, payload) => total + (payload.dollars ?? 0), 0) +
+          summaries.reduce(
+            (total, record) =>
+              total + (modelSessionSummarizedCodec.decode(record.payload).dollars ?? 0),
+            0,
+          )) *
+          1e6,
+      ),
     }).toStrictEqual({
       compactionMessages: 1,
       summaries: ['threshold'],
@@ -195,14 +197,11 @@ test.each([
         0,
       ),
 
-      // the scripted profile's prices: $1 per million input tokens and $4 per million output
-      countedDollars: expect.closeTo(
-        [...messages, ...ends].reduce(
-          (total, payload) =>
-            total + (payload.usage.uncachedInputTokens + payload.usage.outputTokens * 4) / 1e6,
-          0,
-        ),
-        9,
+      // the scripted profile's prices: 1 micro-dollar per input token and 4 per output token
+      countedMicros: [...messages, ...ends].reduce(
+        (total, payload) =>
+          total + payload.usage.uncachedInputTokens + payload.usage.outputTokens * 4,
+        0,
       ),
     });
   },
@@ -335,13 +334,15 @@ test.each([
             total + (modelSessionSummarizedCodec.decode(record.payload).usage?.inputTokens ?? 0),
           0,
         ),
-      countedDollars:
-        turnEnds.reduce((total, payload) => total + (payload.dollars ?? 0), 0) +
-        summaries.reduce(
-          (total, record) =>
-            total + (modelSessionSummarizedCodec.decode(record.payload).dollars ?? 0),
-          0,
-        ),
+      countedMicros: Math.round(
+        (turnEnds.reduce((total, payload) => total + (payload.dollars ?? 0), 0) +
+          summaries.reduce(
+            (total, record) =>
+              total + (modelSessionSummarizedCodec.decode(record.payload).dollars ?? 0),
+            0,
+          )) *
+          1e6,
+      ),
     }).toStrictEqual({
       overflowed: 1,
       resent: 0,
@@ -356,14 +357,11 @@ test.each([
         0,
       ),
 
-      // the scripted profile's prices: $1 per million input tokens and $4 per million output
-      countedDollars: expect.closeTo(
-        [...messages, ...ends].reduce(
-          (total, payload) =>
-            total + (payload.usage.uncachedInputTokens + payload.usage.outputTokens * 4) / 1e6,
-          0,
-        ),
-        9,
+      // the scripted profile's prices: 1 micro-dollar per input token and 4 per output token
+      countedMicros: [...messages, ...ends].reduce(
+        (total, payload) =>
+          total + payload.usage.uncachedInputTokens + payload.usage.outputTokens * 4,
+        0,
       ),
     });
   },
