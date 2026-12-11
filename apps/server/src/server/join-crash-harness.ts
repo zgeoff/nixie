@@ -28,8 +28,8 @@ export interface CrashHarness {
   // null keeps Google's own hosts
   readonly googleAPI: GoogleAPISite | null;
 
-  // the scripted guest that the conversation's loop steps send each request to; null runs the
-  // conversation on its harness
+  // the scripted guest that each loop step sends each request to; null starts the loop guest in
+  // the step's sandbox
   readonly loopGuest: ScriptedLoopGuest | null;
 
   readonly stopDescendants: () => void;

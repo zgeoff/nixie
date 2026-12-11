@@ -29,6 +29,7 @@ import { makePlaceSeed } from '../place/make-place-seed';
 import { queueCheckRunner } from '../queue/queue-check-runner';
 import { startQueueCheckTask } from '../queue/start-queue-check-task';
 import { runServerReminderMoves } from '../reminder/run-server-reminder-moves';
+import { buildLoopSettings } from '../sandbox/build-loop-settings';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import { startSeedPoll } from '../seed/start-seed-poll';
 import { getHeartbeatPath } from '../server/get-heartbeat-path';
@@ -265,15 +266,15 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'sandbox_runner',
-    needs: ['server_parts', 'add_images', 'held_credentials'],
+    needs: ['inputs', 'server_parts', 'add_images', 'held_credentials'],
     uses: ['memory', 'calls', 'connections'],
     start: makeRetriedStart('sandbox_runner', (parts, reader) =>
-      startSandboxTaskRunner(
-        parts,
-        () => reader.get('memory'),
-        reader.find('calls'),
-        reader.find('connections') ?? null,
-      ),
+      startSandboxTaskRunner(parts, {
+        memory: () => reader.get('memory'),
+        calls: reader.find('calls'),
+        connections: reader.find('connections') ?? null,
+        loop: buildLoopSettings(parts.config, reader.get('inputs').options.harness),
+      }),
     ),
   },
   {

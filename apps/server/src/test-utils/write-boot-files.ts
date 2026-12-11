@@ -76,6 +76,9 @@ export interface BootFileExtras {
   // the context window of the conversation's profile, which sets where a compaction starts
   readonly conversationContextTokens?: number;
 
+  // puts the conversation's profile on the loop harness
+  readonly isLoopHarness?: boolean;
+
   readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
@@ -221,6 +224,7 @@ async function writeManifest(path: string, extras: BootFileExtras): Promise<void
       ? {}
       : { computer: `ghcr.io/example/nixie-computer@sha256:${'a'.repeat(64)}` }),
     render: `ghcr.io/example/nixie-render@sha256:${'b'.repeat(64)}`,
+    loop: `ghcr.io/example/nixie-loop@sha256:${'9'.repeat(64)}`,
   };
 
   await writeFile(path, JSON.stringify(manifest));
@@ -260,17 +264,9 @@ function buildConfigLines(
     ...(extras.logLevel === undefined ? [] : [`  log_level: ${extras.logLevel}`]),
     'models:',
     '  profiles:',
-    '    scripted:',
-    '      harness: agent-sdk',
-    `      base_url: ${modelURL}`,
-    `      credential: ${extras.modelCredential === 'stored' ? 'stored:work-key' : 'deployment:scripted'}`,
-    '      auth_header: x-api-key',
-    '      model: claude-test-1',
-    '      effort: low',
-    ...(extras.conversationContextTokens === undefined
-      ? []
-      : [`      context_tokens: ${String(extras.conversationContextTokens)}`]),
-    ...priceLines,
+    ...(extras.isLoopHarness === true
+      ? buildLoopProfileLines(modelURL, extras, priceLines)
+      : buildAgentSDKProfileLines(modelURL, extras, priceLines)),
     ...roleModels.flatMap(([role, url]) => [
       `    scripted-${role}:`,
       '      harness: agent-sdk',
@@ -294,6 +290,7 @@ function buildConfigLines(
     '  roles:',
     '    conversation: scripted',
     ...roleModels.map(([role]) => `    ${role}: scripted-${role}`),
+    ...(extras.isLoopHarness === true ? buildDirectRoleLines(roleModels) : []),
     ...(selectableModels.length === 0 ? [] : ['  selectable:']),
     ...selectableModels.map(
       ([name]) =>
@@ -309,4 +306,67 @@ function buildConfigLines(
     'definitions:',
     `  source: { kind: path, path: ${join(directory, 'definitions')} }`,
   ];
+}
+
+// a window so wide that no test's transcript reaches a compaction
+const loopWindowTokens = 10_000_000;
+
+// The loop conversation's profile, and an agent-sdk profile for the roles that the loop harness
+// serves none of, or whose runner needs agent-sdk.
+function buildLoopProfileLines(
+  modelURL: string,
+  extras: BootFileExtras,
+  priceLines: readonly string[],
+): readonly string[] {
+  return [
+    '    scripted:',
+    '      harness: loop',
+    '      api: anthropic-messages',
+    `      base_url: ${modelURL}`,
+    `      credential: ${pickConversationCredential(extras)}`,
+    '      model: claude-test-1',
+    '      effort: low',
+    `      context_window: ${String(extras.conversationContextTokens ?? loopWindowTokens)}`,
+    ...priceLines,
+    '    scripted-direct:',
+    '      harness: agent-sdk',
+    `      base_url: ${modelURL}`,
+    '      credential: deployment:scripted',
+    '      auth_header: x-api-key',
+    '      model: claude-test-1',
+    '      effort: low',
+    ...priceLines,
+  ];
+}
+
+function pickConversationCredential(extras: BootFileExtras): string {
+  return extras.modelCredential === 'stored' ? 'stored:work-key' : 'deployment:scripted';
+}
+
+function buildAgentSDKProfileLines(
+  modelURL: string,
+  extras: BootFileExtras,
+  priceLines: readonly string[],
+): readonly string[] {
+  return [
+    '    scripted:',
+    '      harness: agent-sdk',
+    `      base_url: ${modelURL}`,
+    `      credential: ${pickConversationCredential(extras)}`,
+    '      auth_header: x-api-key',
+    '      model: claude-test-1',
+    '      effort: low',
+    ...(extras.conversationContextTokens === undefined
+      ? []
+      : [`      context_tokens: ${String(extras.conversationContextTokens)}`]),
+    ...priceLines,
+  ];
+}
+
+function buildDirectRoleLines(roleModels: readonly [string, string][]): readonly string[] {
+  const named = new Set(roleModels.map(([role]) => role));
+
+  return ['call', 'checker']
+    .filter((role) => !named.has(role))
+    .map((role) => `    ${role}: scripted-direct`);
 }

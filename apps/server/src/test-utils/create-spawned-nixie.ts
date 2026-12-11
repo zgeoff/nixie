@@ -403,6 +403,7 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
     ...(options.conversationContextTokens === undefined
       ? {}
       : { conversationContextTokens: options.conversationContextTokens }),
+    ...(options.isLoopHarness === true ? { isLoopHarness: true } : {}),
   };
 }
 

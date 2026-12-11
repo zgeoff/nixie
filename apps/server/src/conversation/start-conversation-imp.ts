@@ -2,7 +2,7 @@ import type { Connections } from '@heynixie/connections/runtime';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import { buildMomentStatus, buildPinnedCoreStatus } from '@heynixie/memory';
 import { bindHarness, resolveRoleProfile } from '@heynixie/models';
-import type { LoopHarness, SessionCleanupCause } from '@heynixie/sessions/runner';
+import type { LoopSettings, SessionCleanupCause } from '@heynixie/sessions/runner';
 import {
   buildModelStatus,
   buildStartStatus,
@@ -39,7 +39,7 @@ export async function startConversationImp(
   parts: ServerParts,
   memory: () => StartedMemoryStore,
   connections: () => Connections | null,
-  loop?: LoopHarness,
+  loop: LoopSettings,
 ): Promise<ConversationImp> {
   const messaging = buildTaskMessaging(parts.config);
   const conversationHarness = bindHarness(resolveRoleProfile(parts.config.models, 'conversation'));
@@ -113,7 +113,7 @@ export async function startConversationImp(
     ...(parts.spendContext === null ? {} : { spend: buildTurnStop(parts.spendContext) }),
     clearFetchPauses: parts.tools.webFetch.clearPauses,
     inStepActions: makeInStepActions(parts),
-    ...(loop === undefined ? {} : { loop }),
+    loop,
     log: parts.log,
   });
 
