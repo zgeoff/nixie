@@ -12,7 +12,7 @@ import { memoryItemErasableDescriptor } from '../record/memory-item-erasable-des
 import { momentErasableDescriptor } from '../record/moment-erasable-descriptor';
 import type { ItemIDStore, MemoryContext, MemoryStore, StoreParts } from '../types';
 import type { LapsedMemoryProposal } from '../upgrade/lapse-open-proposals';
-import { lapseOpenProposals } from '../upgrade/lapse-open-proposals';
+import { lapseOpenProposals, listOpenProposals } from '../upgrade/lapse-open-proposals';
 import { makeDeliveryLock } from '../utils/make-delivery-lock';
 import { buildMemoryStore } from './build-memory-store';
 import type { MemoryWriter } from './build-memory-writer';
@@ -22,8 +22,9 @@ import { removeLeftKeys } from './remove-left-keys';
 export interface StartedMemoryStore extends MemoryStore, MemoryWriter, ItemIDStore {
   readonly moments: MomentStore;
 
-  // Lapses each memory proposal that an older release left open, and lists what each one held.
-  readonly lapseOpenProposals: () => Promise<readonly LapsedMemoryProposal[]>;
+  // Lists each memory proposal that an older release left open, and lapses each one.
+  readonly listOpenProposals: () => Promise<readonly LapsedMemoryProposal[]>;
+  readonly lapseOpenProposals: () => Promise<void>;
 
   readonly waitForSemanticIndex: () => Promise<boolean>;
   readonly stop: () => Promise<void>;
@@ -54,6 +55,7 @@ export async function startMemoryStore(context: MemoryContext): Promise<StartedM
         ...buildMomentErasable(context, parts.moments, context.logIndex),
       }) ?? null,
     ),
+    listOpenProposals: () => listOpenProposals(parts),
     lapseOpenProposals: () => lapseOpenProposals(parts),
     waitForSemanticIndex: async () => {
       const isReady = await updated.rebuilt;

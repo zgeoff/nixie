@@ -33,6 +33,7 @@ export function renderMemoryLine(
       `${version.shortID} v${version.shownVersion}`,
       formatMemoryDay(version.recordedAt, options),
       'kept when a message it quoted was removed',
+      renderMemorySources(version.sources ?? [], owner),
       next === null ? null : formatNext(next),
     ]
       .filter((part) => part !== null)

@@ -11,7 +11,7 @@ import { StaleVersionError } from '../utils/error/stale-version-error';
 import type { ItemEnd } from '../utils/item/is-item-lapsed';
 import { isItemLapsed } from '../utils/item/is-item-lapsed';
 
-export type PinExtras = Pick<VersionExtras, 'requireInTransaction' | 'approval'>;
+export type PinExtras = Pick<VersionExtras, 'requireInTransaction'>;
 
 export function writePin(
   parts: StoreParts,
@@ -19,7 +19,6 @@ export function writePin(
   extras: PinExtras = {},
 ): Promise<void> {
   const log = parts.context.log;
-  const approval = extras.approval;
 
   return parts.lock(() =>
     withWriteTransaction(log.writer, async (tx) => {
@@ -29,12 +28,10 @@ export function writePin(
       await requirePinnableItem(parts, tx, request);
 
       await writeRecordsInTransaction(tx, log, [
-        ...(approval === undefined ? [] : [approval.record]),
         {
           kind: 'memory.pinned',
           definitions: parts.context.definitions(),
           ...(request.provenance.thread === undefined ? {} : { thread: request.provenance.thread }),
-          ...(approval === undefined ? {} : { approval: approval.envelope }),
           payload: { itemID: request.itemID, isPinned: request.isPinned },
         },
 
@@ -57,8 +54,6 @@ export function writePin(
               },
             ]),
       ]);
-
-      await approval?.writeSettlement?.(tx);
     }),
   );
 }

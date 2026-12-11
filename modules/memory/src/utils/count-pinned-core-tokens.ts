@@ -3,7 +3,7 @@ import type { ContentSource } from '@heynixie/log/records';
 import type { MemoryApproval } from '@heynixie/sessions/memory';
 import { renderSubjectGroups } from '@heynixie/sessions/memory';
 import { mintBlockID } from '@heynixie/wire/text';
-import type { MemoryOrigin, MemorySubject } from '../types';
+import type { MemoryOrigin, MemorySubject, ShownMemorySource } from '../types';
 
 export interface CorePin {
   readonly itemID: string;
@@ -17,6 +17,9 @@ export interface CorePin {
   readonly source: ContentSource;
   readonly approval: MemoryApproval | null;
   readonly evidenceQuote: string | null;
+
+  // the events the version cites, which its line in the prompt names
+  readonly sources?: readonly ShownMemorySource[];
 }
 
 export interface CoreCountContext {

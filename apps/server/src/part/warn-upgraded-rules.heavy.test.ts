@@ -30,6 +30,8 @@ async function setupTest() {
 
   return {
     log,
+    context: server.context,
+    memory,
     writeProposal: (text: string) => seedMemoryProposal({ log: server.context.log }, { text }),
     runSeed: () =>
       runSeed({
@@ -134,7 +136,7 @@ test('it leaves a rule for sites only out of the address rules, and still names 
   );
 });
 
-test('it names the missing memory rule, and lists each open memory proposal it lapses with its text', async () => {
+test('it names the missing memory rule, and lists each open memory proposal it lapses with no text', async () => {
   const ctx = await setupTest();
 
   await ctx.writeRules(
@@ -157,11 +159,9 @@ test('it names the missing memory rule, and lists each open memory proposal it l
   expect(ctx.log).toHaveBeenNthCalledWith(
     2,
     'memory.proposals_lapsed',
-    { proposals: expect.toInclude('Keeps a rowing boat at the lake'), action: expect.any(String) },
+    { proposals: `${proposal.shortID} remember`, action: expect.any(String) },
     'warn',
   );
-
-  expect(proposal.shortID).toBeString();
 });
 
 test('it lists a lapsed proposal once, however many times the server starts', async () => {
@@ -179,4 +179,68 @@ test('it lists a lapsed proposal once, however many times the server starts', as
   const lapsedCalls = ctx.log.mock.calls.filter(([event]) => event === 'memory.proposals_lapsed');
 
   expect(lapsedCalls).toHaveLength(1);
+});
+
+test('it lists a proposal again at the next start when the first start stopped before it lapsed it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRules(
+    ['allow-memory-writes:', '  outcome: allow', '  tools: [memory.remember]'].join('\n'),
+  );
+
+  await ctx.runSeed();
+
+  const proposal = await ctx.writeProposal('Keeps a rowing boat at the lake');
+
+  const stopped = new Error('the process stopped');
+
+  const first = warnUpgradedRules(
+    { context: ctx.context, log: ctx.log },
+    { ...ctx.memory, lapseOpenProposals: () => Promise.reject(stopped) },
+  );
+
+  await first.catch(() => {});
+
+  expect(first).rejects.toBe(stopped);
+
+  await ctx.warn();
+
+  const lapsedCalls = ctx.log.mock.calls.filter(([event]) => event === 'memory.proposals_lapsed');
+
+  expect(lapsedCalls).toStrictEqual([
+    [
+      'memory.proposals_lapsed',
+      { proposals: `${proposal.shortID} remember`, action: expect.any(String) },
+      'warn',
+    ],
+    [
+      'memory.proposals_lapsed',
+      { proposals: `${proposal.shortID} remember`, action: expect.any(String) },
+      'warn',
+    ],
+  ]);
+});
+
+test('it names the missing memory rule when the only memory rule allows recall', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRules(
+    [
+      'allow-package-installs:',
+      '  outcome: allow',
+      '  tools: [device.add_package]',
+      'allow-memory-reads:',
+      '  outcome: allow',
+      '  tools: [memory.recall]',
+    ].join('\n'),
+  );
+
+  await ctx.runSeed();
+  await ctx.warn();
+
+  expect(ctx.log).toHaveBeenCalledExactlyOnceWith(
+    'policy.memory_writes_ask',
+    { action: expect.any(String) },
+    'warn',
+  );
 });

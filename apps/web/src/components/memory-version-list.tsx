@@ -129,10 +129,7 @@ function VersionSources(props: VersionProps): ReactNode {
           ) : (
             <details>
               <summary className={meta}>{formatMemorySource(source)}</summary>
-              <blockquote className={css({ whiteSpace: 'pre-wrap' })}>
-                {source.text}
-                {source.isCut ? '…' : ''}
-              </blockquote>
+              <blockquote className={css({ whiteSpace: 'pre-wrap' })}>{source.text}</blockquote>
             </details>
           )}
         </li>

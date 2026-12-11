@@ -5,7 +5,6 @@ function setupTest() {
   return {
     buildSource: (overrides: Partial<Parameters<typeof formatMemorySource>[0]> = {}) => ({
       eventID: 4182,
-      isCut: false,
       isForgotten: false,
       kind: 'owner_message' as const,
       task: null,

@@ -6,6 +6,7 @@ import { startTestMemory } from '../test-utils';
 import { buildMockToolContext } from '../test-utils/build-mock-tool-context';
 import { seedBegunPurge } from '../test-utils/seed-begun-purge';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
+import { writeToolResultRecord } from '../test-utils/write-tool-result-record';
 import type { MemoryTables } from '../types';
 import { buildRememberTool } from './build-remember-tool';
 
@@ -177,7 +178,7 @@ test('it takes eventIDs and no quote or event ID of its own', async () => {
   expect(names).not.toContain('eventID');
 });
 
-test('it gives a rule the subject of the write, and leaves the sources to the step', async () => {
+test('it gives a rule the subject of the write, and the sources of the step when it cites none new', async () => {
   const memory = await startTestMemory();
 
   const input = {
@@ -192,7 +193,45 @@ test('it gives a rule the subject of the write, and leaves the sources to the st
     buildMockToolContext({ thread: 'task-1' }),
   );
 
-  expect(facts).toStrictEqual({ status: 'ok', args: { ...input, subject: 'owner' } });
+  expect(facts).toStrictEqual({
+    status: 'ok',
+    args: { ...input, subject: 'owner' },
+    sources: [],
+  });
+});
+
+test('it gives a rule the outside source when it cites a tool result in an owner-only turn', async () => {
+  const memory = await startTestMemory();
+
+  const result = await writeToolResultRecord(memory.log, {
+    thread: 'conversation',
+    tool: 'mail.read',
+    page: 'Your parcel ships on Friday',
+  });
+
+  const facts = await buildRememberTool(memory.store).resolvePolicyFacts?.(
+    {
+      text: 'A parcel ships on Friday',
+      gist: 'parcel',
+      topic: 'post',
+      eventIDs: [String(result)],
+    },
+    buildMockToolContext({
+      session: {
+        key: 'session-1',
+        invalidatedThrough: 0,
+        policy: {
+          context: 'conversation',
+          definitionID: null,
+          turnMessageSequence: 1,
+          onBehalfOf: [],
+          sources: ['owner'],
+        },
+      },
+    }),
+  );
+
+  expect(facts).toMatchObject({ status: 'ok', sources: ['outside', 'owner'] });
 });
 
 test('it refuses a text over the limit of its subject with the limit in the message', async () => {

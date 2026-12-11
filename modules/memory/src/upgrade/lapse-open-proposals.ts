@@ -1,10 +1,8 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import { readProposal, writeSettlement } from '@heynixie/proposals';
-import { readItemKeys } from '../item-key/read-item-keys';
 import { readMergedStakes } from '../proposal/read-merged-stakes';
 import type { MemoryTables, ProposalOperationKind, StoreParts } from '../types';
 import { buildProposalStateFilter } from '../utils/build-proposal-state-filter';
-import { decodeProposalText } from '../utils/decode-proposal-text';
 import { removeClosedProposalKeys } from '../utils/key/remove-closed-proposal-keys';
 import { buildSettlementDeps } from './build-settlement-deps';
 
@@ -12,54 +10,37 @@ export interface LapsedMemoryProposal {
   // the short ID that the proposal's card showed
   readonly shortID: string;
   readonly operation: ProposalOperationKind;
-
-  // the text the proposal held, or null when its key is gone
-  readonly text: string | null;
 }
 
-// A memory proposal that was still open when an older release stopped holding writes for review
-// lapses through the shared settlement, which tells each proposer. Its text is read before the keys
-// of a proposal for a new item close. A later call finds none.
-export async function lapseOpenProposals(
+// The memory proposals that were still open when an older release stopped holding writes for
+// review, which the upgrade's notice lists before it lapses them. The notice holds no text, since a
+// log line holds envelope fields only.
+export async function listOpenProposals(
   parts: StoreParts,
 ): Promise<readonly LapsedMemoryProposal[]> {
   const log = parts.context.log;
 
-  const open = await log.writer.db
-    .$extendTables<MemoryTables>()
-    .selectFrom('memory_proposals')
-    .selectAll()
-    .where(buildProposalStateFilter({ state: 'open' }))
-    .orderBy('created_sequence')
-    .execute();
-
-  const keys = await readItemKeys(
-    log,
-    open.map((row) => ({ value: 'proposal', itemID: row.item_id, sequence: row.created_sequence })),
-  );
+  const open = await readOpenRows(parts);
 
   const listed = await Promise.all(
-    open.map(async (row, index): Promise<LapsedMemoryProposal | null> => {
-      const opened = keys[index];
-
+    open.map(async (row): Promise<LapsedMemoryProposal | null> => {
       const shared = await withWriteTransaction(log.writer, (tx) =>
         readProposal(tx, row.proposal_id),
       );
 
-      if (shared === null) {
-        return null;
-      }
-
-      const decoded =
-        opened?.status === 'readable'
-          ? await decodeProposalText(opened.key, row.proposal_id, row.sealed)
-          : null;
-
-      const text = decoded === null ? null : decoded.text;
-
-      return { shortID: shared.shortID, operation: row.operation, text };
+      return shared === null ? null : { shortID: shared.shortID, operation: row.operation };
     }),
   );
+
+  return listed.filter((proposal) => proposal !== null);
+}
+
+// Lapses each memory proposal that is still open through the shared settlement, which tells each
+// proposer. A later call finds none.
+export async function lapseOpenProposals(parts: StoreParts): Promise<void> {
+  const log = parts.context.log;
+
+  const open = await readOpenRows(parts);
 
   const deps = buildSettlementDeps({
     log,
@@ -87,6 +68,14 @@ export async function lapseOpenProposals(
   });
 
   await removeClosedProposalKeys(parts);
+}
 
-  return listed.filter((proposal) => proposal !== null);
+function readOpenRows(parts: StoreParts) {
+  return parts.context.log.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_proposals')
+    .selectAll()
+    .where(buildProposalStateFilter({ state: 'open' }))
+    .orderBy('created_sequence')
+    .execute();
 }

@@ -5,7 +5,8 @@ import { isAddressPattern } from '@heynixie/policy/rules';
 import type { ServerParts } from '../types';
 
 interface UpgradedMemory {
-  readonly lapseOpenProposals: () => Promise<readonly LapsedMemoryProposal[]>;
+  readonly listOpenProposals: () => Promise<readonly LapsedMemoryProposal[]>;
+  readonly lapseOpenProposals: () => Promise<void>;
 }
 
 // Says at the start which rules in force cover email addresses, that installs and memory writes ask
@@ -46,21 +47,23 @@ export async function warnUpgradedRules(
     );
   }
 
-  const lapsed = await memory.lapseOpenProposals();
+  // The notice goes first, so a stop between the two leaves the proposals open and the next start
+  // lists them again. The lines hold no proposal text, since a log line holds envelope fields only.
+  const open = await memory.listOpenProposals();
 
-  if (lapsed.length > 0) {
+  if (open.length > 0) {
     parts.log(
       'memory.proposals_lapsed',
       {
-        proposals: lapsed.map((proposal) => describeLapsedProposal(proposal)).join('; '),
+        proposals: open.map((proposal) => `${proposal.shortID} ${proposal.operation}`).join('; '),
         action: 'Ask nixie to write each fact again if you still want it kept',
       },
       'warn',
     );
   }
-}
 
-const installTool = 'device.add_package';
+  await memory.lapseOpenProposals();
+}
 
 interface UpgradedRuleFindings {
   // the allow rules with a destination pattern that holds a `*` and can match an email address
@@ -73,6 +76,8 @@ interface UpgradedRuleFindings {
   // asks
   readonly isMemoryRuleMissing: boolean;
 }
+
+const installTool = 'device.add_package';
 
 // What the upgrade changed for the rules in force: a `*` pattern in an allow rule covers addresses
 // now, and an install and a memory write each need a rule that allows them.
@@ -91,18 +96,23 @@ function collectUpgradedRules(rules: readonly RuleInForceEntry[]): UpgradedRuleF
     isMemoryRuleMissing: !allowing.some(
       (entry) =>
         (entry.rule.rule.effects ?? []).includes('memory_write') ||
-        (entry.rule.rule.tools ?? []).some((tool) => tool === '*' || tool.startsWith('memory.')),
+        (entry.rule.rule.tools ?? []).some((tool) => isMemoryWriteTool(tool)),
     ),
   };
 }
 
-// The most characters of a lapsed proposal's text that the notice shows.
-const shownTextLength = 120;
+const memoryWriteTools = [
+  'memory.remember',
+  'memory.edit',
+  'memory.retire',
+  'memory.pin',
+  'memory.retopic',
+];
 
-function describeLapsedProposal(proposal: LapsedMemoryProposal): string {
-  const text = proposal.text;
-
-  return text === null
-    ? `${proposal.shortID} ${proposal.operation}`
-    : `${proposal.shortID} ${proposal.operation} "${text.slice(0, shownTextLength)}"`;
+// Whether a rule's tool entry names a memory write tool, alone or by a pattern that ends in *.
+// An allow rule for memory.recall alone lets no write through.
+function isMemoryWriteTool(entry: string): boolean {
+  return entry.endsWith('*')
+    ? memoryWriteTools.some((tool) => tool.startsWith(entry.slice(0, -1)))
+    : memoryWriteTools.includes(entry);
 }

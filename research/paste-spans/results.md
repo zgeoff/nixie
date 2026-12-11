@@ -49,10 +49,10 @@ Android, 2 Gboard paths insert pasted text as `insertText`, and the client label
 clipboard chip and Gboard's own undo. The mapping of that run could not tell them from typing, and
 the client now applies the rule in [the client fix](#the-client-fix). Gboard's voice typing inserts
 each spoken sentence as one composition, and the voice typing run labelled the dictated words
-`typed`, which [memory writes](../../docs/architecture/core/memory.md#the-write-gate) forbids. The
-client applies the same rule to a composition, as [voice typing](#android-voice-typing) shows, and a
-dictation of one word still lands `typed`, because the keyboard marks no dictation. After a change
-to the span logic, rerun the spike with the commands in [Setup](#setup).
+`typed`, which the memory quote check of the time forbade. The client applies the same rule to a
+composition, as [voice typing](#android-voice-typing) shows, and a dictation of one word still lands
+`typed`, because the keyboard marks no dictation. After a change to the span logic, rerun the spike
+with the commands in [Setup](#setup).
 
 ### Desktop browsers
 
@@ -186,10 +186,10 @@ No `insertText` and no `insertFromDictation` arrived, and Chrome fired a keydown
 before each update.
 
 - **Label in the run:** the mapping of the run counted `insertCompositionText` as typed, and its
-  multi-word rule covered only `insertText`, so all 3 sentences ended `typed`. Under
-  [memory writes](../../docs/architecture/core/memory.md#the-write-gate), dictated text never counts
-  as evidence, so that label was wrong. Run 3 shows the risk behind that rule: Gboard misheard the
-  last word, which the log holds as the invented "cap" heard as "cab".
+  multi-word rule covered only `insertText`, so all 3 sentences ended `typed`. Under the memory
+  quote check of the time, dictated text never counted as evidence, so that label was wrong. Run 3
+  shows the risk behind that rule: Gboard misheard the last word, which the log holds as the
+  invented "cap" heard as "cab".
 - **The client rule:** the client applies the multi-word rule to `insertCompositionText` as well,
   and the contract package's tests replay all 3 runs through the shipped span logic, which labels
   each sentence `unknown`. Gboard typing never composes on this phone, and the desktop composition

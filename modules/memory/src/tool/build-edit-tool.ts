@@ -14,6 +14,7 @@ import { eventIDInputSchema, toEventSequences } from '../utils/schema/event-id-i
 import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { untilInputSchema } from '../utils/schema/until-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
+import { collectWriteSources } from '../write/collect-write-sources';
 import { findTextLimitError } from '../write/find-text-limit-error';
 import { resolveWriteFacts } from '../write/resolve-write-facts';
 import { runWriteCall } from '../write/run-write-call';
@@ -100,7 +101,7 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
     execution: 'direct',
 
     recordInput: makeInputRecorder(['text', 'gist', 'topic', 'triggers']),
-    resolvePolicyFacts: (rawInput) =>
+    resolvePolicyFacts: (rawInput, tool) =>
       resolveWriteFacts(async () => {
         const input = editInput.parse(rawInput);
 
@@ -116,7 +117,14 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
           throw new TextLimitError(limitError);
         }
 
-        return { args: { ...rawInput, subject } };
+        const cited = await memory.writes.readCitedRuleSources(
+          toEventSequences(input.eventIDs ?? []),
+        );
+
+        return {
+          args: { ...rawInput, subject },
+          sources: collectWriteSources(tool.run, cited),
+        };
       }),
     run: async (call, context) => {
       const input = call.input;

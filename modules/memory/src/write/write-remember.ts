@@ -1,4 +1,3 @@
-import { requireUnforgottenQuote } from '../evidence/require-unforgotten-quote';
 import { requireImageSource } from '../image/require-image-source';
 import { writeRememberedItem } from '../item/write-remembered-item';
 import { readNewestMessage } from '../message/read-newest-message';
@@ -9,6 +8,7 @@ import type { MemoryTables, StoreParts } from '../types';
 import { getRowSubject } from '../utils/get-row-subject';
 import { requireItem } from '../utils/item/require-item';
 import { buildWriteNoticeKey } from './build-write-notice-key';
+import { CitedEventsGoneError } from './cited-events-gone-error';
 import { requireNoInvisibleCharacters } from './require-no-invisible-characters';
 import type { RememberOutcome, RememberWrite } from './types';
 
@@ -58,7 +58,13 @@ export async function writeRemember(
         ]),
   ]);
 
-  const cited = await readCitedSources(log, request.eventIDs);
+  // The photo's message is a source of the memory, whether or not the call cites it.
+  const citedEventIDs =
+    request.image === undefined
+      ? request.eventIDs
+      : [...request.eventIDs, request.image.messageSequence];
+
+  const cited = await readCitedSources(log, citedEventIDs);
 
   if (cited.status === 'unknown') {
     return { status: 'unknown_event', eventIDs: cited.eventIDs };
@@ -68,47 +74,61 @@ export async function writeRemember(
 
   const newest = await readNewestMessage(log, caller.thread);
 
-  const ref = await writeRememberedItem(
-    parts,
-    {
-      text: request.text,
-      provenance: {
-        origin: caller.origin,
-        source: 'untrusted',
-        taskID: caller.taskID,
-        proposalID: null,
-        checks:
-          request.image === undefined
-            ? null
-            : {
-                image: {
-                  messageSequence: request.image.messageSequence,
-                  image: request.image.image,
+  try {
+    const ref = await writeRememberedItem(
+      parts,
+      {
+        text: request.text,
+        provenance: {
+          origin: caller.origin,
+          source: 'untrusted',
+          taskID: caller.taskID,
+          proposalID: null,
+          checks:
+            request.image === undefined
+              ? null
+              : {
+                  image: {
+                    messageSequence: request.image.messageSequence,
+                    image: request.image.image,
+                  },
                 },
-              },
-        thread: caller.thread,
-        model: caller.model,
+          thread: caller.thread,
+          model: caller.model,
+        },
+        sources: cited.sources,
+        ...(request.target === undefined
+          ? { subject }
+          : { target: request.target, ...(newSubject === null ? {} : { subject: newSubject }) }),
+        ...(request.labels === undefined ? {} : { labels: request.labels }),
+        ...(request.until === undefined ? {} : { until: request.until }),
       },
-      sources: cited.sources,
-      ...(request.target === undefined
-        ? { subject }
-        : { target: request.target, ...(newSubject === null ? {} : { subject: newSubject }) }),
-      ...(request.labels === undefined ? {} : { labels: request.labels }),
-      ...(request.until === undefined ? {} : { until: request.until }),
-    },
-    {
-      noticeKey: buildWriteNoticeKey(caller, newest),
-      requireInTransaction: async (db) => {
-        if (request.target !== undefined) {
-          await requireItemNotPurging(db, request.target.itemID);
-        }
+      {
+        noticeKey: buildWriteNoticeKey(caller, newest),
+        requireInTransaction: async (db) => {
+          if (request.target !== undefined) {
+            await requireItemNotPurging(db, request.target.itemID);
+          }
 
-        for (const source of cited.sources) {
-          await requireUnforgottenQuote(db, source.eventID);
-        }
+          // The same read as before, so an event that a forget or expiry took since is caught.
+          const again = await readCitedSources(
+            { ...log, writer: { ...log.writer, db } },
+            citedEventIDs,
+          );
+
+          if (again.status === 'unknown') {
+            throw new CitedEventsGoneError(again.eventIDs);
+          }
+        },
       },
-    },
-  );
+    );
 
-  return { status: 'applied', itemID: ref.itemID, version: ref.version };
+    return { status: 'applied', itemID: ref.itemID, version: ref.version };
+  } catch (error) {
+    if (error instanceof CitedEventsGoneError) {
+      return { status: 'unknown_event', eventIDs: error.eventIDs };
+    }
+
+    throw error;
+  }
 }

@@ -14,7 +14,41 @@ import type { MemoryTables, VersionRef } from '../types';
 import { parseSources } from '../utils/parse-sources';
 
 async function setupTest() {
-  const memory = await startTestMemory();
+  // The hold is inert until a test arms it. It stops the read of the newest owner message, which a
+  // write makes after it checked its citations and before it opens its transaction.
+  const hold = { isArmed: false, queryIDs: new Set<string>() };
+  const reached = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+
+  const memory = await startTestMemory({
+    dbPlugin: {
+      transformQuery: (args) => {
+        const node = JSON.stringify(args.node);
+
+        if (
+          hold.isArmed &&
+          node.includes('owner_message') &&
+          node.includes('"limit"') &&
+          !node.includes('SelectAllNode')
+        ) {
+          hold.isArmed = false;
+
+          hold.queryIDs.add(args.queryId.queryId);
+        }
+
+        return args.node;
+      },
+      transformResult: async (args) => {
+        if (hold.queryIDs.has(args.queryId.queryId)) {
+          reached.resolve();
+
+          await released.promise;
+        }
+
+        return args.result;
+      },
+    },
+  });
 
   const writeOwnerMessage = (text: string) =>
     writeOwnerMessageRecord(memory.log, {
@@ -25,6 +59,13 @@ async function setupTest() {
 
   return {
     memory,
+    arm: () => {
+      hold.isArmed = true;
+    },
+    reached: reached.promise,
+    release: () => {
+      released.resolve();
+    },
     writeOwnerMessage,
     remember: (text: string, eventIDs: readonly number[]) =>
       memory.store.writes.remember({
@@ -248,7 +289,6 @@ test('it shows a source as forgotten once a forget began on its event, and keeps
       task: null,
       isForgotten: true,
       text: null,
-      isCut: false,
     },
   ]);
 });
@@ -267,7 +307,6 @@ test('it opens the text of a cited event in the item detail', async () => {
       task: null,
       isForgotten: false,
       text: 'I fly to Lisbon on 3 March',
-      isCut: false,
     },
   ]);
 });
@@ -315,4 +354,103 @@ test('it writes nothing for a write that an invisible format character refused',
     .execute();
 
   expect(items).toStrictEqual([]);
+});
+
+test('it cites the message of a photo even when the call cites only another message', async () => {
+  const ctx = await setupTest();
+
+  const photo = await writeOwnerMessageRecord(ctx.memory.log, {
+    thread: 'conversation',
+    text: 'This is my rowing boat',
+    spans: [{ start: 0, end: 22, source: 'typed' }],
+    images: ['image/png'],
+  });
+
+  const other = await ctx.writeOwnerMessage('I row on Sundays');
+
+  const outcome = await ctx.memory.store.writes.remember({
+    text: 'Owns a rowing boat',
+    eventIDs: [other],
+    image: { messageSequence: photo, image: 1 },
+    labels: { gist: 'a gist', topic: 'a topic', triggers: [] },
+    caller: buildMockWriteCaller(),
+  });
+
+  invariant(outcome.status === 'applied', 'the write applied');
+
+  const versions = await ctx.readVersions(outcome.itemID);
+
+  expect(versions).toMatchObject([{ sources: [other, photo] }]);
+});
+
+test('it returns UNKNOWN_EVENT-shaped output when a forget of a cited event begins before the commit', async () => {
+  const ctx = await setupTest();
+
+  const message = await writeOwnerMessageRecord(ctx.memory.log, {
+    thread: 'conversation',
+    text: 'I fly to Lisbon on 3 March',
+    spans: [{ start: 0, end: 26, source: 'typed' }],
+  });
+
+  ctx.arm();
+
+  const pending = ctx.memory.store.writes.remember({
+    text: 'Flies to Lisbon on 3 March',
+    eventIDs: [message],
+    labels: { gist: 'a gist', topic: 'a topic', triggers: [] },
+    caller: buildMockWriteCaller(),
+  });
+
+  await ctx.reached;
+
+  await writeRecords(ctx.memory.log, [
+    {
+      kind: recordForgetStartedCodec.kind,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: recordForgetStartedCodec.encode({ recordSequence: message }),
+    },
+  ]);
+
+  ctx.release();
+
+  const outcome = await pending;
+
+  expect(outcome).toStrictEqual({ status: 'unknown_event', eventIDs: [message] });
+});
+
+test('it returns UNKNOWN_EVENT-shaped output when a cited event expires before the commit', async () => {
+  const ctx = await setupTest();
+
+  const result = await writeToolResultRecord(ctx.memory.log, {
+    thread: 'conversation',
+    tool: 'mail.read',
+    page: 'The flight leaves at 9:40.',
+  });
+
+  ctx.arm();
+
+  const pending = ctx.memory.store.writes.remember({
+    text: 'The flight leaves at 9:40',
+    eventIDs: [result],
+    labels: { gist: 'a gist', topic: 'a topic', triggers: [] },
+    caller: buildMockWriteCaller(),
+  });
+
+  await ctx.reached;
+
+  const begun = await ctx.memory.expiry.begin(
+    { cutoffMs: Date.now() + 86_400_000, afterSequence: 0, limit: 500 },
+    { by: 'system' },
+  );
+
+  invariant(begun.status === 'begun', 'the expiry found the old result');
+
+  await ctx.memory.expiry.finish(begun.target.targetID);
+
+  ctx.release();
+
+  const outcome = await pending;
+
+  expect(outcome).toStrictEqual({ status: 'unknown_event', eventIDs: [result] });
 });

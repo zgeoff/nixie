@@ -67,7 +67,6 @@ const ownerImageSchema = z.object({
 // A forget of the event leaves the source and marks it forgotten.
 const memorySourceSchema = z.object({
   eventID: z.int().positive(),
-  isCut: z.boolean(),
   isForgotten: z.boolean(),
   kind: z.enum(['owner_message', 'assistant_message', 'tool_result', 'task_message']),
   task: z.string().nullable(),

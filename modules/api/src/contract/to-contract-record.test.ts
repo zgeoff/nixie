@@ -681,7 +681,6 @@ test('it carries a summary with its trigger, its sizes and its text', () => {
       trigger: 'threshold',
       contextSize: 165_000,
       summaryTokens: 1200,
-      isCut: false,
     },
     erasable: { status: 'readable', fields: { text: 'Open threads: the gauge report.' } },
   });

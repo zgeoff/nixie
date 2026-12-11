@@ -134,9 +134,6 @@ export type ViewVersion = ViewText &
 // A cited event as the view opens it: the text is null once the event was forgotten or expired.
 export interface ViewSource extends ShownMemorySource {
   readonly text: string | null;
-
-  // the text runs on past what the view shows
-  readonly isCut: boolean;
 }
 
 // The image a version came from, and the thread of the message that holds it.

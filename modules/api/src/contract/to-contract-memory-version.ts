@@ -20,7 +20,6 @@ export function toContractMemoryVersion(version: ViewVersion) {
       task: source.task,
       isForgotten: source.isForgotten,
       text: source.text,
-      isCut: source.isCut,
     })),
     evidenceQuote: version.evidenceQuote,
     evidence: version.evidence === null ? null : toContractEvidence(version.evidence),

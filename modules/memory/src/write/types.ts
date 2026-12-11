@@ -1,3 +1,4 @@
+import type { RuleSource } from '@heynixie/policy/rules';
 import type { FoldOrderRequest } from '../fold/write-fold-order';
 import type {
   RetopicPlan,
@@ -97,6 +98,9 @@ export interface MemoryWrites {
 
   // the subject of an item, which a rule reads when a call leaves it out
   readonly readItemSubject: (itemID: string) => Promise<MemorySubject>;
+
+  // where the cited events' content came from, which a rule reads as the sources of the write
+  readonly readCitedRuleSources: (eventIDs: readonly number[]) => Promise<RuleSource[]>;
 
   // the labels of an item, which a call that names only some of them keeps the rest of
   readonly readItemLabels: (itemID: string) => Promise<Labels>;

@@ -1,4 +1,4 @@
-import type { Approval, ContentSource, JSONObject, RecordInput } from '@heynixie/log/records';
+import type { ContentSource, JSONObject, RecordInput } from '@heynixie/log/records';
 import { createRecordKey, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Kysely, Transaction } from 'kysely';
 import { writeLabelsInTransaction } from '../label/write-labels-in-transaction';
@@ -75,14 +75,6 @@ export interface VersionPlan {
   readonly requireInTransaction?: (db: Kysely<unknown>) => Promise<void>;
 
   readonly writeInTransaction?: WriteInTransaction;
-
-  readonly approval?: {
-    readonly envelope: Approval;
-    readonly record: RecordInput;
-
-    // runs in the same transaction, after the approval record and the write it approves
-    readonly writeSettlement?: WriteInTransaction;
-  };
 }
 
 export interface WrittenVersion {
@@ -175,8 +167,6 @@ export async function writeVersionInTransaction(
     });
   }
 
-  await plan.approval?.writeSettlement?.(tx);
-
   return { ref, revision, next };
 }
 
@@ -224,6 +214,7 @@ async function encodePinnableVersion(
       source: version.next.source ?? provenance.source,
       proposalID: provenance.proposalID,
       evidenceQuote: version.next.text.evidenceQuote,
+      sources: version.next.sources.map((source) => ({ ...source, isForgotten: false })),
     });
   }
 
@@ -291,13 +282,10 @@ function buildRecords(parts: StoreParts, written: SealedVersion): readonly Recor
         }),
   };
 
-  const approval = written.plan.approval;
-
   const version: RecordInput = {
     ...base,
     kind: 'memory.version_added',
     contentSource: written.next.source ?? provenance.source,
-    ...(approval === undefined ? {} : { approval: approval.envelope }),
     payload,
   };
 
@@ -344,14 +332,7 @@ function buildRecords(parts: StoreParts, written: SealedVersion): readonly Recor
           },
         ];
 
-  return [
-    ...(approval === undefined ? [] : [approval.record]),
-    version,
-    keyed,
-    ...marked,
-    ...changed,
-    ...pinned,
-  ];
+  return [version, keyed, ...marked, ...changed, ...pinned];
 }
 
 function toJSONEvidence(evidence: QuoteEvidence | null): JSONObject | null {

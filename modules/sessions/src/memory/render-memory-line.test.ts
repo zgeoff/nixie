@@ -37,6 +37,28 @@ test('it renders a version a purge kept with no one who noted or said it', () =>
   );
 });
 
+test('it renders the events a version a purge kept still cites', () => {
+  expect(
+    renderMemoryLine(
+      {
+        shortID: 'b7kq2m9xza',
+        shownVersion: 3,
+        recordedAt: Date.UTC(2025, 9, 13, 9, 30),
+        origin: 'owner',
+        source: 'owner',
+        approval: null,
+        isBridge: true,
+        sources: [
+          { eventID: 42, kind: 'owner_message', tool: null, task: null, isForgotten: false },
+        ],
+      },
+      { ownerName: 'Robin', defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
+    ),
+  ).toBe(
+    "b7kq2m9xza v3 · 13 Oct 2025 · kept when a message it quoted was removed · cites Robin's message #42",
+  );
+});
+
 test.each([
   [{ origin: 'conversation', source: 'owner', approval: null }, 'you noted it · Robin said this'],
   [{ origin: 'conversation', source: 'untrusted', approval: null }, 'you noted it · unconfirmed'],

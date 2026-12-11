@@ -284,6 +284,7 @@ test('it fills the subject of an edit that leaves it out from the item, in the a
   expect(facts).toStrictEqual({
     status: 'ok',
     args: { ...input, subject: 'owner' },
+    sources: [],
   });
 });
 

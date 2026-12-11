@@ -37,7 +37,6 @@ function readMockVersion(version: StoredVersion, number: number, isGone: boolean
     source: version.source,
     sources: version.sources.map((source) => ({
       ...source,
-      isCut: false,
       text: source.isForgotten ? null : source.text,
     })),
     state: version.state,
