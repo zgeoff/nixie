@@ -66,7 +66,8 @@ async function setupTest() {
         | 'task.run_ended'
         | 'task.message_refused'
         | 'task.limit_reached'
-        | 'task.run_opened',
+        | 'task.run_opened'
+        | 'task.limit_notice',
     ) => {
       const entries = await readRecords(tasks.context.log, { afterSequence: 0, kinds: [kind] });
 
@@ -641,6 +642,7 @@ test.each([
     const ended = await ctx.readKinds('task.run_ended');
     const reached = await ctx.readKinds('task.limit_reached');
     const messages = await ctx.readKinds('task_message');
+    const notices = await ctx.readKinds('task.limit_notice');
     const currentState = await ctx.readState(task.taskID);
 
     expect({
@@ -648,12 +650,14 @@ test.each([
       ended: ended.map((record) => record.payload['cause']),
       reached: reached.length,
       messages: messages.map((record) => record.payload['kind']),
+      notices: notices.map((record) => record.payload['taskID']),
       currentState,
     }).toStrictEqual({
       claimed: null,
       ended: ['reported'],
       reached: 1,
       messages: ['request', 'report'],
+      notices: [task.taskID],
       currentState: 'paused',
     });
   },

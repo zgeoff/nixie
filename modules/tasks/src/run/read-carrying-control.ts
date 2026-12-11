@@ -5,23 +5,32 @@ import type { TaskRun } from './types';
 
 const carriedCauses = new Set(['limit', 'stopped', 'failed']);
 
+export interface CarryingRead {
+  readonly taskID: string;
+  readonly newest: TaskRun | null;
+
+  // A started task's task run that reported in the step that reached its limit holds the task
+  // there, so a raise continues it. A definition's fire that reported is done, and its next fire
+  // opens fresh.
+  readonly isReportCarried: boolean;
+}
+
 // The newest raise or restart that is newer than the end of the newest task run, when that task run
-// ended with a cause that a raise or a restart continues. A task run that reported in the step that
-// reached its limit holds the task there too, so a raise continues it as it does a limit end.
+// ended with a cause that a raise or a restart continues.
 export async function readCarryingControl(
   db: Kysely<unknown>,
-  taskID: string,
-  newest: TaskRun | null,
+  read: CarryingRead,
 ): Promise<{ readonly kind: 'raise' | 'restart'; readonly sequence: number } | null> {
-  const ended = newest?.ended ?? null;
+  const ended = read.newest?.ended ?? null;
 
   if (ended === null) {
     return null;
   }
 
   const cause = toRunEndCause(ended.record.cause);
+  const isReported = read.isReportCarried && cause === 'reported';
 
-  if (!carriedCauses.has(cause) && cause !== 'reported') {
+  if (!carriedCauses.has(cause) && !isReported) {
     return null;
   }
 
@@ -29,7 +38,7 @@ export async function readCarryingControl(
     .$extendTables<TasksTables>()
     .selectFrom('records')
     .select(['sequence', 'kind'])
-    .where('thread', '=', taskID)
+    .where('thread', '=', read.taskID)
     .where('kind', 'in', ['task.limits_raised', 'task.restarted'])
     .where('sequence', '>', ended.sequence)
     .orderBy('sequence', 'desc')
@@ -42,5 +51,5 @@ export async function readCarryingControl(
 
   const kind = control.kind === 'task.limits_raised' ? 'raise' : 'restart';
 
-  return cause === 'reported' && kind === 'restart' ? null : { kind, sequence: control.sequence };
+  return isReported && kind === 'restart' ? null : { kind, sequence: control.sequence };
 }

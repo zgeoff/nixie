@@ -193,10 +193,12 @@ leave a message for the next step, or keep the report on the ended task run. The
 report to end the task run while leaving the task open for further input.
 
 A report in a step that reaches a limit is the exception. That step ends the task run with the cause
-`reported` and delivers the report, and it still holds the task at the limit. The task stays paused
-until the user raises the limit, and a wait that settles or a message that arrives meanwhile waits
-for that raise. The raise opens a task run that carries the usage, as it does after a task run that
-ends at a limit.
+`reported` even while a wait is open, delivers the report, and holds the task at the limit. Nixie
+also sends the report's target a limit notice, because the report does not mention the limit. The
+task stays paused until the user raises the limit, and a wait that settles or a message that arrives
+meanwhile waits for that raise. For a started task, the first claim after the raise opens a task run
+that carries the usage, as after a task run that ends at a limit. For a definition's task, the next
+fire opens a fresh task run.
 
 If a disposable task would otherwise wait, close it when a step ends its task run by reporting, by
 finishing without a report, or by doing no work. Close it only if it has read its input and has

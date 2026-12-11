@@ -110,7 +110,10 @@ export async function writeRunEndInTransaction(
     await writeLimitHold(tx, context, run, {
       stepKey: request.stepKey,
       target: target ?? task.started_by,
-      isReportWake: delivery.delivery === 'wake',
+
+      // a report the assistant wrote says nothing of the limit, so only a limit end's own report
+      // stands in for the notice
+      isReportWake: ending.cause === 'limit' && delivery.delivery === 'wake',
     });
   }
 

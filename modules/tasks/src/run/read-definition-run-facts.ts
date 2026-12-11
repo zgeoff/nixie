@@ -100,7 +100,7 @@ export async function readDefinitionRunFacts(
           ? null
           : { phase: await readPhase(db, taskID, open, { state: task.state, hasUnreadReply }) },
       isLimitHeld: limitRecords.heldAt !== null,
-      control: await readCarryingControl(db, taskID, newest),
+      control: await readCarryingControl(db, { taskID, newest, isReportCarried: false }),
       newest,
       fires,
       heldKeys: new Set(runs.flatMap((run) => run.opened.triggerKey ?? [])),
