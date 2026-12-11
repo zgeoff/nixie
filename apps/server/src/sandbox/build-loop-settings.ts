@@ -3,7 +3,7 @@ import { startLoopGuest } from '@heynixie/sessions/runner';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
 import type { CrashHarness } from '../server/join-crash-harness';
 
-type LoopHarnessSource = Pick<CrashHarness, 'loopGuest'> | undefined;
+type LoopHarnessSource = Pick<CrashHarness, 'loopGuest' | 'loopGuestArgv'> | undefined;
 
 // What a runner needs to run the loop step, on any profile whose harness record has roles.
 export function buildLoopSettings(
@@ -17,11 +17,20 @@ export function buildLoopSettings(
   };
 }
 
-// A test build whose crash harness scripts a loop guest answers each request from that guest, in
-// place of the guest bundle in the sandbox.
+// A test build whose crash harness scripts a loop guest answers each request from that guest, and
+// one whose crash harness names the guest's bundle starts that bundle in the sandbox.
 function pickStartGuest(harness: LoopHarnessSource): LoopSettings['startGuest'] {
   if (NIXIE_TEST_BUILD) {
-    return harness?.loopGuest?.startGuest ?? startLoopGuest;
+    const scripted = harness?.loopGuest ?? null;
+    const argv = harness?.loopGuestArgv ?? null;
+
+    if (scripted !== null) {
+      return scripted.startGuest;
+    }
+
+    if (argv !== null) {
+      return (sandbox, command) => startLoopGuest(sandbox, { ...command, argv });
+    }
   }
 
   return startLoopGuest;

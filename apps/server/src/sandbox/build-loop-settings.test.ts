@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import type { SpawnSpec } from '@heynixie/sandbox';
+import { buildMockSandboxSpec, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { startLoopGuest } from '@heynixie/sessions/runner';
 import { buildScriptedLoopGuest } from '@heynixie/sessions/test-utils';
 import { buildTestModelsConfig } from '../test-utils/build-test-models-config';
@@ -10,6 +12,7 @@ function setupTest() {
       models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
       erasure: { stuckAfterMs: 300_000, expireAfterMs: 86_400_000 },
     },
+    sandboxes: buildStubSandboxes(),
   };
 }
 
@@ -27,7 +30,38 @@ test('it starts the loop guest in the sandbox, with the limits of the config, wh
 test('it starts the scripted guest of a test build whose crash harness scripts one', () => {
   const ctx = setupTest();
   const loopGuest = buildScriptedLoopGuest([]);
-  const settings = buildLoopSettings(ctx.config, { loopGuest });
+  const settings = buildLoopSettings(ctx.config, { loopGuest, loopGuestArgv: null });
 
   expect(settings.startGuest).toBe(loopGuest.startGuest);
+});
+
+test("it starts the guest's bundle in the sandbox in place of its source when the crash harness names the bundle", async () => {
+  const ctx = setupTest();
+
+  const sandbox = await ctx.sandboxes.adapter.create(buildMockSandboxSpec());
+
+  const spawned: SpawnSpec[] = [];
+
+  const settings = buildLoopSettings(ctx.config, {
+    loopGuest: null,
+    loopGuestArgv: ['/usr/bin/bun', '/tmp/loop-bundle/main.js'],
+  });
+
+  const guest = await settings.startGuest(
+    {
+      ...sandbox,
+      spawn: (spec) => {
+        spawned.push(spec);
+
+        return sandbox.spawn(spec);
+      },
+    },
+    { argv: ['/usr/bin/bun', '/repo/guests/loop/src/main.ts'], env: {} },
+  );
+
+  await guest.stop();
+
+  expect(spawned.map((spec) => spec.argv.slice(-2))).toStrictEqual([
+    ['/usr/bin/bun', '/tmp/loop-bundle/main.js'],
+  ]);
 });

@@ -32,6 +32,10 @@ export interface CrashHarness {
   // the step's sandbox
   readonly loopGuest: ScriptedLoopGuest | null;
 
+  // the program each loop guest runs in place of the guest's source, which is the guest's bundle,
+  // as the image runs it; null keeps the source
+  readonly loopGuestArgv: readonly string[] | null;
+
   readonly stopDescendants: () => void;
 }
 
@@ -52,6 +56,7 @@ export function joinCrashHarness(
   const link = startHarnessLink(env);
   const fetcher = env['NIXIE_TEST_FETCHER'];
   const fetchSiteURL = env['NIXIE_TEST_FETCH_SITE_URL'];
+  const loopBundle = env['NIXIE_TEST_LOOP_BUNDLE'];
 
   setFaultPointHandler((id, work) => link.waitAtFaultPoint(id, work));
   setWorkTracker(link.workTracker);
@@ -63,6 +68,7 @@ export function joinCrashHarness(
     googleURL: env['NIXIE_TEST_GOOGLE_URL'] ?? null,
     googleAPI: readGoogleAPI(env),
     loopGuest: env['NIXIE_TEST_LOOP_HARNESS'] === '1' ? buildScriptedLoopGuest([]) : null,
+    loopGuestArgv: loopBundle === undefined ? null : [process.execPath, loopBundle],
     fetchArgv:
       fetcher === undefined
         ? null

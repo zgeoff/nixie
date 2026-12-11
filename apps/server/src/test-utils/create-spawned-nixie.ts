@@ -52,6 +52,7 @@ import { waitForMatch } from './wait-for-match';
 import { waitForQueueCheck } from './wait-for-queue-check';
 import type { BootFileExtras, BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
+import { writeLoopGuestBundle } from './write-loop-guest-bundle';
 
 export type { SweptState } from './types';
 
@@ -281,6 +282,7 @@ export async function createSpawnedNixie(
       NIXIE_TEST_FETCHER: join(import.meta.dir, 'run-stub-fetcher.ts'),
       ...(options.atcURL === undefined ? {} : { NIXIE_TEST_ATC_URL: options.atcURL }),
       ...(options.isLoopHarness === true ? { NIXIE_TEST_LOOP_HARNESS: '1' } : {}),
+      ...(options.isLoopProfile === true ? await writeLoopGuestBundle(directory) : {}),
       ...(options.googleURL === undefined ? {} : { NIXIE_TEST_GOOGLE_URL: options.googleURL }),
       ...(options.fetchSiteURL === undefined
         ? {}
