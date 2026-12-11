@@ -155,11 +155,12 @@ Before a request, a step does these in order:
 2. It ends an open request as `interrupted`, or settles an open round, under the rules after a kill.
    A step that settles a round commits and sends no request, so a result never lands after an
    opening record that is newer than its message.
-3. It reads the unread inbox. When an unread inbox record, or a transcript record after the newest
-   answer, holds images that alone pass the profile's limit, and no `images_over_limit` step error
-   of a step that started after that record exists, it throws `images_over_limit` and sends nothing,
-   a compaction request included. An inbox record here is a message from you or the outcome of an
-   approved call, and the step counts its images from their stored sizes before it reads any bytes.
+3. It reads the unread inbox. It throws `images_over_limit` and sends nothing, a compaction request
+   included, when both of these hold. An unread inbox record, or a transcript record after the
+   newest answer, holds images that alone pass the profile's limit. No step that started after that
+   record has an `images_over_limit` step error. Here, an inbox record is a message from you or the
+   outcome of an approved call. The step counts a record's images from their stored sizes before it
+   reads any bytes.
 4. It throws the `invalid_request` step error when the input it would send matches a refused one,
    under the retry rules.
 5. It writes an opening record when a case in [records](records.md#constraints) asks for one, and it
@@ -184,14 +185,14 @@ The inbox:
   was written with. The step stores as one `model.input_added` record every inbox record that is
   past that cursor and that no input record of the transcript names. The record's `read` names each
   of them.
-- The record stops before the first message whose images would take its images past the profile's
-  limit, so each input record's images fit one request, and that message goes in the next step's
-  record. The step sizes each image from what the log stores before it reads any image's bytes, and
-  reads the bytes of only the images the record holds.
-- A message whose images alone pass the limit takes no room. The inbox record holds that message's
-  text with a marker for each of its images, and a notice inside the same message that the model
-  cannot see them, and none of the images. The record's `markers` field names only the images it
-  holds. A tool's result is left out another way, with an `images` record and a `notice` record, as
+- The record stops before the first message whose images would take the record's images past the
+  profile's limit, and that message goes in the next step's record. Each input record's images
+  therefore fit one request. The step sizes each image from what the log stores before it reads any
+  image's bytes, and reads the bytes of only the images the record holds.
+- The inbox record holds none of the images of a message whose images alone pass the limit. It holds
+  that message's text, a marker for each of its images, and a notice inside the same message that
+  the model cannot see them. The record's `markers` field names only the images it holds. The step
+  leaves a tool's result out another way, with an `images` record and a `notice` record, as
   [records](records.md#constraints) says.
 - The step renders that record as the older step renders a turn's input: `readTurnContext` reads the
   turn's memory, `renderTurnPreamble` renders the preamble, and `pickWaitTelling` picks the wait
@@ -325,10 +326,10 @@ Retries, held by the host:
   request: the first step that meets it throws a step error with the same 2 marks and the reason
   `images_over_limit`. Its cause tells you to send fewer or smaller images. The check runs before
   any compaction, because a summary cannot make those images fit.
-- The step reads that the error was raised for a record from the records alone: an
-  `images_over_limit` step error whose step's `task.step_started` is newer than the record. A later
-  step then goes on with that record's images left out, each behind its marker, with a notice, so
-  the thread never sticks on it. The inbox rules above say how an inbox record holds such a message.
+- The step tells from the records alone that a record was refused: an `images_over_limit` step error
+  exists whose step's `task.step_started` is newer than the record. A later step then goes on with
+  that record's images left out, each behind its marker, with a notice, so the thread never sticks
+  on it. An inbox record holds such a message under the inbox rules above.
 - An approved call's outcome whose images alone pass the limit takes the same refusal once, and a
   later step leaves its images out as it does a message's.
 - Before it stores `model.request_started`, the step counts the request frame's bytes in UTF-8, with

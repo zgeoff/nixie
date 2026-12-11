@@ -278,18 +278,18 @@ Images:
   `model.input_added` record with the source `images`. Its `from` is the sequence of the oldest
   record at which the images from that record on come to half of each limit or less. The record that
   holds the newest image always stays whole.
-- A tool's result whose images alone pass the limit is the one exception. The step refused it once,
-  and the `from` of a later `images` record passes it, even when it holds the newest image.
+- A tool's result whose images alone pass the limit is the one exception. Once the step has refused
+  that result, the `from` of a later `images` record passes it, even when it holds the newest image.
 - The step decides the `images` record from the sizes the image blocks hold, and reads the bytes of
   only the images the request carries.
 - The record holds one marker for each image it leaves out, as a rebuilt session shows an earlier
   image today: `<dropped-image id="…" n="1"/>` for an image you sent, and `<tool-image id="…"/>` for
   a tool's image. An image in an `inbox` record keeps the marker that record's `markers` field
-  stores for its place, as your message shows one before each image and an approved call's result
-  shows one in its text. The step renders any other marker with a block ID from `mintBlockID`, and
-  reads no marker from text that a tool or a sender wrote. The `images` record stores each marker
-  with the record and the place of its image, so the host renders each one once and a result stored
-  out of call order keeps its own marker.
+  stores for its place. Your message shows that marker before each image, and an approved call's
+  result shows it in its text. The step renders any other marker with a block ID from `mintBlockID`,
+  and reads no marker from text that a tool or a sender wrote. The `images` record stores each
+  marker with the record and the place of its image, so the host renders each one once and a result
+  stored out of call order keeps its own marker.
 - In the same transaction the step writes one `model.input_added` record with the source `notice`.
   Its labelled block tells the model how many older images were left out, and that it can no longer
   see them. In the spike a model that read only the markers said it could still see every image.
@@ -305,9 +305,9 @@ Images:
   drops one image at a time.
 - When the images of one record alone pass a limit, the first step that meets that record sends no
   request and throws the step error `images_over_limit`, as in [steps](steps.md#constraints). It
-  never compacts for it. A later step leaves that record's images out. An `images` record and its
-  notice leave out a tool's result. The inbox rules in [steps](steps.md#constraints) say how an
-  inbox record holds a message whose images it leaves out.
+  never compacts for it. A later step leaves that record's images out. For a tool's result, the step
+  leaves them out with an `images` record and its notice. For a message, an inbox record holds it
+  under the inbox rules in [steps](steps.md#constraints).
 - On a thread of this harness, the image room that a tool reserves from never fills, and
   `toResultMessage` leaves `isShown` and `roomLeft` out of what the model reads. No step opens a new
   transcript for images.
