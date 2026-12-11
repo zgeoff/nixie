@@ -110,9 +110,10 @@ declaration requires a destination, the evaluator needs one before allowing the 
 model decides whether the user asked for a call: the user's rules are the consent, as
 [decision 0059](../../decisions/0059-the-rules-are-the-consent.md) records.
 
-A memory write is an ordinary call. The starter rule `allow-memory-writes` allows the memory write
-tools, and a call that no rule allows asks as an action proposal like any other. To allow a
-self-note write but not a write about the user, check the call's `subject` argument in a rule.
+A memory write is an ordinary call. The starter rule `allow-memory-writes` allows `memory.remember`,
+`memory.edit`, `memory.retire`, `memory.pin` and `memory.retopic`, and a call that no rule allows
+asks as an action proposal like any other, `memory.unpin` included. To allow a self-note write but
+not a write about the user, check the call's `subject` argument in a rule.
 
 ## Rules from an earlier release
 

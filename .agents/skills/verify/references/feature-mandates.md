@@ -48,11 +48,9 @@ bun verify db query "select state from proposals where family = 'rule_change'"
 bun verify browser goto /mandates
 ```
 
-To see the condition act, start a mandate whose allow rule has a different condition, queue
-`action script-reply --memory '<fact>' --text '<reply>'` and send a message. The scripted call
-leaves `subject` out, so the subject is `owner`, and the starter rule `allow-memory-writes` keeps
-the item at once whatever the condition says. Read `select short_id, state from memory_items` before
-and after.
+A memory write needs no mandate: the starter rule `allow-memory-writes` allows it, so a scripted
+memory call runs with no card whatever the mandate's condition says, and it can't show the condition
+acting. Read the condition on the card, and to see it act, use a tool that asks.
 
 ## Gotchas
 

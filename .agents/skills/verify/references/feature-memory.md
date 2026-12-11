@@ -11,7 +11,8 @@ The memory page shows each item with the events it cites.
   "Active", "Self-notes", "Retired" and "Forgotten". Each active item shows its text, its date, the
   buttons "Retire", "Pin" and "Forget", and a "History" group.
 - sources: in "History", each version lists the events it cites, such as "Cites your message #4182"
-  or "Cites a mail.read result #4190". A forgotten event reads "since forgotten".
+  or "Cites a mail.read result #4190". A forgotten event reads "Cites #4182, since forgotten", with
+  its ID alone.
 - notice: the turn that saved an item shows a notice with an undo button.
 - forget: "Forget" asks you to confirm with "Forget for good" or "Keep it". After "Forget for good",
   the item moves to "Forgotten" under its short ID, with no text, and the erasure runner deletes its
