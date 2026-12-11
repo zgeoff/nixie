@@ -252,7 +252,7 @@ test('it selects the adapter it names', async () => {
   expect(config.sandbox).toStrictEqual({ adapter: 'imp' });
 });
 
-test('it points the imp adapter at the impd a test names, with its token and its manifest', async () => {
+test('it points the imp adapter at the impd a test names, with its token from the environment and its manifest', async () => {
   const ctx = await setupTest();
 
   const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
@@ -269,22 +269,26 @@ test('it points the imp adapter at the impd a test names, with its token and its
 
   const config = await loadDeploymentConfig(files.configPath);
 
+  // the spawned nixie starts with this variable, so the sops stand-in it runs inherits it
   const secrets = await loadSecrets({
     path: join(ctx.directory, 'secrets.yaml'),
-    sopsArgv: [files.sopsPath],
+    sopsArgv: ['env', 'NIXIE_TEST_IMPD_TOKEN=impd-garden-token', files.sopsPath],
   });
 
   const images = await loadSandboxManifest(files.manifestPath);
+  const text = await readFile(join(ctx.directory, 'secrets.yaml'), 'utf8');
 
   expect({
     sandbox: config.sandbox,
     impURL: config.imp?.url,
     token: secrets.impdToken,
+    isTokenInFile: text.includes('impd-garden-token'),
     images: Object.keys(images),
   }).toStrictEqual({
     sandbox: { adapter: 'imp' },
     impURL: 'http://192.0.2.20:7070',
     token: 'impd-garden-token',
+    isTokenInFile: false,
     images: ['loop'],
   });
 });

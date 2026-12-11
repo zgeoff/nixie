@@ -7,7 +7,6 @@ import { readTestActions } from '@heynixie/actions/test-utils';
 import type { TestBackupSet } from '@heynixie/backup/test-utils';
 import { readTestBackupSets } from '@heynixie/backup/test-utils';
 import { startDatabase } from '@heynixie/db/database';
-import type { LogRecord } from '@heynixie/log/records';
 import { parseJSONObject } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import { getDataFilePath } from '@heynixie/log/storage';
@@ -45,6 +44,7 @@ import { buildAdvanceHelpers } from './build-advance-helpers';
 import { buildServeArgs } from './build-serve-args';
 import { readDataFiles } from './read-data-files';
 import { readTestBundle } from './read-test-bundle';
+import type { TestLogRecord } from './read-test-records';
 import { readTestRecords } from './read-test-records';
 import { removeCreatedImps } from './remove-created-imps';
 import { runHostCommand } from './run-host-command';
@@ -66,7 +66,7 @@ type LogLine = Readonly<Record<string, unknown>>;
 
 interface SpawnedNixieExit {
   readonly exit: NixieExit;
-  readonly records: readonly LogRecord[];
+  readonly records: readonly TestLogRecord[];
 }
 
 type SpawnedOperationArgs = NixieOperationArgs & { readonly arm: FaultPointArm };
@@ -210,6 +210,7 @@ export async function createSpawnedNixie(
       NIXIE_TEST_FETCHER: join(import.meta.dir, 'run-stub-fetcher.ts'),
       ...(options.atcURL === undefined ? {} : { NIXIE_TEST_ATC_URL: options.atcURL }),
       ...(options.isLoopHarness === true ? { NIXIE_TEST_LOOP_HARNESS: '1' } : {}),
+      ...(impd === undefined ? {} : { NIXIE_TEST_IMPD_TOKEN: impd.token }),
       ...(options.loopBundle === undefined ? {} : { NIXIE_TEST_LOOP_BUNDLE: options.loopBundle }),
       ...(options.googleURL === undefined ? {} : { NIXIE_TEST_GOOGLE_URL: options.googleURL }),
       ...(options.fetchSiteURL === undefined

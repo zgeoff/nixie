@@ -217,7 +217,9 @@ async function writeSecrets(
 ): Promise<void> {
   const lines = [
     `deployment_key: ${deploymentKey}`,
-    `impd_token: ${extras.impd?.token ?? 'impd-test-token'}`,
+
+    // a real impd's token reaches the sops stand-in through the environment, never this file
+    ...(extras.impd === undefined ? ['impd_token: impd-test-token'] : []),
     ...(extras.modelCredential === 'sandbox-backend' || extras.modelCredential === 'stored'
       ? []
       : ['model_credentials:', '  scripted: scripted-model-key']),

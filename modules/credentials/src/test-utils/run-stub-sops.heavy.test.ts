@@ -36,6 +36,29 @@ test('it prints the file’s YAML as JSON, as sops decrypt does', async () => {
   });
 });
 
+test('it adds the impd token from the environment to the secrets it prints', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.directory, 'secrets.yaml'), 'model_credentials: { x: b }\n');
+
+  const child = Bun.spawnSync(
+    [
+      process.execPath,
+      ctx.stub,
+      'decrypt',
+      '--output-type',
+      'json',
+      join(ctx.directory, 'secrets.yaml'),
+    ],
+    { env: { ...process.env, NIXIE_TEST_IMPD_TOKEN: 'impd-garden-token' } },
+  );
+
+  expect(JSON.parse(child.stdout.toString())).toStrictEqual({
+    model_credentials: { x: 'b' },
+    impd_token: 'impd-garden-token',
+  });
+});
+
 test('it exits 1 with a message for a file it cannot read', async () => {
   const ctx = await setupTest();
 
