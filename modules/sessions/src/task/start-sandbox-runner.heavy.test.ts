@@ -3652,6 +3652,40 @@ test('it opens a fresh session at each task run of a definition task with a fres
   expect(opened.map((record) => record.payload['kind'])).toStrictEqual(['first', 'first']);
 });
 
+test("it opens a new transcript at each task run of a definition task with a fresh context on the loop harness, and sends none of the last run's messages", async () => {
+  const ctx = await setupTest({ taskHarness: 'loop' });
+
+  const taskID = await ctx.writeDefinitionTask({
+    definitionID: 'water-the-tomatoes',
+    definitionHash: 'hash-1',
+    version: { context: 'fresh' },
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('The tomatoes are watered.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The beans are watered.') },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: { startGuest: scripted.startGuest, unansweredLimit: 3, expireAfterMs: 365 * 86_400_000 },
+  });
+
+  await ctx.writeFire(taskID, 'hash-1', 'fire-6');
+  await ctx.runNextStep(runner);
+  await ctx.writeFire(taskID, 'hash-1', 'fire-7');
+  await ctx.runNextStep(runner);
+
+  const opened = await ctx.readKinds('model.transcript_opened');
+
+  const requests = scripted.sent.filter((frame) => frame.type === 'request');
+
+  expect({
+    openings: opened.filter((record) => record.thread === taskID).length,
+    requests: requests.length,
+    isFirstAnswerSentAgain: JSON.stringify(requests[1]?.input).includes('tomatoes are watered'),
+  }).toStrictEqual({ openings: 2, requests: 2, isFirstAnswerSentAgain: false });
+});
+
 test('it resumes the session of the last task run of a definition task with a continuing context', async () => {
   const ctx = await setupTest();
 

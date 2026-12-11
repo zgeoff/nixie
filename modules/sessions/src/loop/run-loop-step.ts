@@ -39,7 +39,11 @@ export async function runLoopStep(
 
   const step = { ...started, input: { ...started.input, inbox } };
 
-  const records = await readLoopRecords(step.run.context.log, step.input.taskID);
+  const records = await readLoopRecords(
+    step.run.context.log,
+    step.input.taskID,
+    step.run.sinceSequence ?? 0,
+  );
 
   // the runner checks the cut before each ending it writes, a step with no work included, so a
   // step that fails after a forget finished stores no failure text and hides no open request
@@ -143,7 +147,7 @@ async function runTokenStep(loop: LoopStep): Promise<StepResult> {
 
   // the tools module writes each call's records, so the step reads the thread again; the step keeps
   // the records it read before, because the ending check needs the opening it read as readable
-  const records = await readLoopRecords(log, taskID);
+  const records = await readLoopRecords(log, taskID, loop.step.run.sinceSequence ?? 0);
 
   const settled = pickStepState(collectSinceCommit(records));
 

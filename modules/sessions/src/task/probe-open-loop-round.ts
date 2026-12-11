@@ -8,7 +8,7 @@ export async function probeOpenLoopRound(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   taskID: string,
 ): Promise<boolean> {
-  const records = await readLoopRecords(log, taskID);
+  const records = await readLoopRecords(log, taskID, 0);
 
   return pickStepState(collectSinceCommit(records)).kind === 'open_round';
 }

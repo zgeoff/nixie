@@ -19,12 +19,13 @@ const loopKinds: readonly RecordKind[] = [
 
 const pageSize = 200;
 
-// Reads newest first back past both the newest opening and the last model.turn_ended, and gives
-// the records in sequence order. That span holds the transcript, the turn, and every record since
-// the last step commit, which comes after the last turn end.
+// Reads newest first, after afterSequence, back past the newest opening and the last turn end, and
+// gives the records in sequence order: the transcript, the turn, and every record since the last
+// step commit. A task run with a fresh context passes its start, so it opens a transcript of its own.
 export async function readLoopRecords(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   thread: string,
+  afterSequence: number,
 ): Promise<LogRecord[]> {
   const read: LogRecord[] = [];
   const seen = { opening: false, turnEnd: false };
@@ -33,7 +34,7 @@ export async function readLoopRecords(
     const before = read.at(-1)?.sequence;
 
     const page = await readRecords(log, {
-      afterSequence: 0,
+      afterSequence,
       ...(before === undefined ? {} : { beforeSequence: before }),
       thread,
       kinds: loopKinds,
