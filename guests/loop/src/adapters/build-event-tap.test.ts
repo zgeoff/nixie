@@ -117,31 +117,66 @@ test.each([
   expect(ctx.collected).toStrictEqual([{ type: 'error' }]);
 });
 
-test.each([
+test.each<{
+  readonly name: string;
+  readonly limits: EventTapLimits;
+  readonly chunks: readonly string[];
+  readonly collected: unknown[];
+}>([
   {
     name: 'an event past its length',
     limits: { eventLength: 16, responseBytes: 1024 },
     chunks: ['data: {"type":"', 'error","pad":"0123456789"}\n\n'],
+    collected: [],
   },
   {
     name: 'a line that never ends past the event length',
     limits: { eventLength: 16, responseBytes: 1024 },
     chunks: ['data: {"type":"error","pad":"0123456789'],
+    collected: [],
   },
   {
     name: 'a response past its bytes',
     limits: { eventLength: 1024, responseBytes: 32 },
     chunks: ['data: {"type":"a"}\n\n', 'data: {"type":"b"}\n\n'],
+    collected: [{ type: 'a' }],
   },
-])('it errors the stream and reports the limit for $name', async (row) => {
-  const ctx = setupTest();
-  const reading = ctx.readThroughTap(row.chunks, ctx.buildLimitedTap(row.limits));
+  {
+    name: 'an event of short data lines past its length',
+    limits: { eventLength: 64, responseBytes: 1024 },
+    chunks: [`${'data: 1\n'.repeat(12)}\n`],
+    collected: [],
+  },
+  {
+    name: 'an event whose comment and event lines pass its length',
+    limits: { eventLength: 64, responseBytes: 1024 },
+    chunks: [`: ${'k'.repeat(40)}\nevent: ${'k'.repeat(40)}\ndata: 1\n\n`],
+    collected: [],
+  },
+])(
+  'it errors the stream, reports the limit and collects no event past it for $name',
+  async (row) => {
+    const ctx = setupTest();
+    const reading = ctx.readThroughTap(row.chunks, ctx.buildLimitedTap(row.limits));
 
-  expect({
-    result: await Promise.allSettled([reading]),
-    limitsHit: ctx.limitsHit,
-  }).toStrictEqual({
-    result: [{ status: 'rejected', reason: expect.any(Error) }],
-    limitsHit: ['limit'],
-  });
+    expect({
+      result: await Promise.allSettled([reading]),
+      limitsHit: ctx.limitsHit,
+      collected: ctx.collected,
+    }).toStrictEqual({
+      result: [{ status: 'rejected', reason: expect.any(Error) }],
+      limitsHit: ['limit'],
+      collected: row.collected,
+    });
+  },
+);
+
+test('it reads a line split across 50 000 chunks as one line, scanning each chunk once', async () => {
+  const ctx = setupTest();
+  const tap = ctx.buildLimitedTap({ eventLength: 1 << 24, responseBytes: 1 << 24 });
+  const chunks = ['data: "', ...Array.from({ length: 50_000 }, () => 'k'.repeat(40)), '"\n\n'];
+
+  await ctx.readThroughTap(chunks, tap);
+
+  expect(ctx.collected).toStrictEqual(['k'.repeat(2_000_000)]);
 });

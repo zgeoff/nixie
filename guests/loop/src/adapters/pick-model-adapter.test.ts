@@ -985,54 +985,64 @@ test.each([
   });
 });
 
-test.each([
-  {
-    name: 'an Anthropic API key',
-    api: 'anthropic-messages' as const,
-    credential: { kind: 'api_key' as const },
-  },
-  {
-    name: 'a Claude plan',
-    api: 'anthropic-messages' as const,
-    credential: { kind: 'claude_plan' as const },
-  },
-  {
-    name: 'an OpenAI API key',
-    api: 'openai-responses' as const,
-    credential: { kind: 'api_key' as const },
-  },
-  {
-    name: 'a ChatGPT plan',
-    api: 'openai-responses' as const,
-    credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
-  },
-])('it answers an error body past the guest limit with a fixed detail, on $name', async (row) => {
-  const ctx = setupTest();
-
-  serveScriptedModelAPI([
+test.each(
+  [
     {
-      kind: 'error',
-      status: 400,
-      body: { error: { type: 'invalid_request_error', message: 'kale '.repeat(20_000) } },
+      name: 'an Anthropic API key',
+      api: 'anthropic-messages' as const,
+      credential: { kind: 'api_key' as const },
     },
-  ]);
+    {
+      name: 'a Claude plan',
+      api: 'anthropic-messages' as const,
+      credential: { kind: 'claude_plan' as const },
+    },
+    {
+      name: 'an OpenAI API key',
+      api: 'openai-responses' as const,
+      credential: { kind: 'api_key' as const },
+    },
+    {
+      name: 'a ChatGPT plan',
+      api: 'openai-responses' as const,
+      credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    },
+  ].flatMap((route) => [
+    { ...route, status: 400, error: 'invalid_request' as const },
+    { ...route, status: 413, error: 'invalid_request' as const },
+    { ...route, status: 422, error: 'invalid_request' as const },
+    { ...route, status: 401, error: 'auth' as const },
+  ]),
+)(
+  'it answers an error body of status $status past the guest limit as $error with a fixed detail, on $name',
+  async (row) => {
+    const ctx = setupTest();
 
-  const answer = await ctx.requestAnswer(
-    buildMockRequestFrame({
-      profile: {
-        api: row.api,
-        model: row.api === 'openai-responses' ? 'gpt-6.2-sol' : 'claude-sonnet-5-5',
-        credential: row.credential,
+    serveScriptedModelAPI([
+      {
+        kind: 'error',
+        status: row.status,
+        body: { error: { type: 'api_error', message: 'kale '.repeat(20_000) } },
       },
-    }),
-  );
+    ]);
 
-  expect(answer).toStrictEqual({
-    type: 'failed',
-    error: 'unknown',
-    detail: 'the model API sent an error body past the guest limit',
-  });
-});
+    const answer = await ctx.requestAnswer(
+      buildMockRequestFrame({
+        profile: {
+          api: row.api,
+          model: row.api === 'openai-responses' ? 'gpt-6.2-sol' : 'claude-sonnet-5-5',
+          credential: row.credential,
+        },
+      }),
+    );
+
+    expect(answer).toStrictEqual({
+      type: 'failed',
+      error: row.error,
+      detail: 'the model API sent an error body past the guest limit',
+    });
+  },
+);
 
 test.each([
   { name: 'an Anthropic API key', credential: { kind: 'api_key' as const } },

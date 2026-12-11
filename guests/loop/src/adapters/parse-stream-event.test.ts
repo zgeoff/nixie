@@ -59,6 +59,11 @@ test.each([
     expected: [{ kind: 'usage' }, { kind: 'refusal' }],
   },
   { type: 'response.done', usage: null, expected: [{ kind: 'refusal' }] },
+  {
+    type: 'response.completed',
+    usage: { input_tokens: '40', output_tokens: 9 },
+    expected: [{ kind: 'refusal' }],
+  },
 ])('it reads a refusal in the output of $type, with usage $usage', (row) => {
   const event = {
     type: row.type,
@@ -73,6 +78,35 @@ test.each([
   };
 
   expect(parseStreamEvent(event)).toStrictEqual(row.expected);
+});
+
+test('it reads the usage of a terminal event whose output holds a malformed item', () => {
+  const event = {
+    type: 'response.completed',
+    response: {
+      status: 'completed',
+      usage: { input_tokens: 40, output_tokens: 9 },
+      output: [{ type: 7 }, 'kale'],
+    },
+  };
+
+  expect(parseStreamEvent(event)).toStrictEqual([{ kind: 'usage' }]);
+});
+
+test('it reads a refusal in a terminal output that also holds a malformed item', () => {
+  const event = {
+    type: 'response.done',
+    response: {
+      status: 'completed',
+      usage: null,
+      output: [
+        { type: 7 },
+        { type: 'message', content: [{ type: 'refusal', refusal: 'I cannot answer.' }] },
+      ],
+    },
+  };
+
+  expect(parseStreamEvent(event)).toStrictEqual([{ kind: 'refusal' }]);
 });
 
 test('it reads a failed response with its code and usage', () => {

@@ -13,6 +13,8 @@ import { addOutputFormat } from './add-output-format';
 import { buildEventTap } from './build-event-tap';
 import { parseAPIError } from './parse-api-error';
 import { parseStreamEvent } from './parse-stream-event';
+import type { FailureKind } from './pick-failure-kind';
+import { pickFailureKind } from './pick-failure-kind';
 import { readCappedText } from './read-capped-text';
 import { toModelAnswer } from './to-model-answer';
 import { toPackageContext } from './to-package-context';
@@ -71,16 +73,19 @@ export async function requestThroughPackage(
   const errorResponses: APIError[] = [];
   const events: StreamEvent[] = [];
 
-  // the fixed detail of a response the guest refused to read on
-  let refusedDetail: string | null = null;
+  // the failure of a response the guest refused to read on, with its fixed detail
+  const refusal: { failure: { readonly error: FailureKind; readonly detail: string } | null } = {
+    failure: null,
+  };
+
   let sends = 0;
 
   const collectEvent = (data: unknown): void => {
     events.push(...parseStreamEvent(data));
   };
 
-  const refuseResponse = (detail: string): never => {
-    refusedDetail ??= detail;
+  const refuseResponse = (detail: string, error: FailureKind = 'unknown'): never => {
+    refusal.failure ??= { error, detail };
     throw new Error(detail);
   };
 
@@ -107,8 +112,12 @@ export async function requestThroughPackage(
     if (!response.ok) {
       const body = await readCappedText(response, responseLimits.errorBodyBytes);
 
+      // The status alone still says whether the API refused the input, so a retry never resends it.
       if (body === null) {
-        return refuseResponse('the model API sent an error body past the guest limit');
+        return refuseResponse(
+          'the model API sent an error body past the guest limit',
+          pickFailureKind({ status: response.status, code: null, message: '' }),
+        );
       }
 
       errorResponses.push(parseAPIError(response.status, body));
@@ -121,7 +130,10 @@ export async function requestThroughPackage(
     }
 
     const tap = buildEventTap(collectEvent, responseLimits, () => {
-      refusedDetail ??= 'the model API sent a response past the guest limit';
+      refusal.failure ??= {
+        error: 'unknown',
+        detail: 'the model API sent a response past the guest limit',
+      };
     });
 
     return new Response(response.body.pipeThrough(tap), response);
@@ -135,8 +147,10 @@ export async function requestThroughPackage(
 
   const message = await stream.result();
 
-  if (refusedDetail !== null && !request.signal.aborted) {
-    return { type: 'failed', error: 'unknown', detail: refusedDetail };
+  const failure = refusal.failure;
+
+  if (failure !== null && !request.signal.aborted) {
+    return { type: 'failed', error: failure.error, detail: failure.detail };
   }
 
   return toModelAnswer(message, {

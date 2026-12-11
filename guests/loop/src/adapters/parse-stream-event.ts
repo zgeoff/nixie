@@ -35,9 +35,11 @@ const failedResponseSchema = z.object({
   usage: responsesUsageSchema.nullish(),
 });
 
+// The usage and each output item are read apart, so a malformed one never hides a refusal or the
+// counts of another.
 const terminalResponseSchema = z.object({
-  usage: responsesUsageSchema.nullish(),
-  output: z.array(outputItemSchema).nullish(),
+  usage: z.unknown().optional(),
+  output: z.unknown().optional(),
 });
 
 const messagesUsageSchema = z.object({ input_tokens: z.number(), output_tokens: z.number() });
@@ -98,14 +100,21 @@ export function parseStreamEvent(event: unknown): readonly StreamEvent[] {
 }
 
 function collectTerminalEvents(response: z.infer<typeof terminalResponseSchema>): StreamEvent[] {
-  const output = response.output ?? [];
-  const usage: StreamEvent[] = response.usage ? [{ kind: 'usage' }] : [];
+  const items = Array.isArray(response.output) ? response.output : [];
+  const isReported = responsesUsageSchema.safeParse(response.usage).success;
+  const usage: StreamEvent[] = isReported ? [{ kind: 'usage' }] : [];
 
-  const refusal: StreamEvent[] = output.some((item) => isRefusal(item))
+  const refusal: StreamEvent[] = items.some((item: unknown) => isRefusalItem(item))
     ? [{ kind: 'refusal' }]
     : [];
 
   return [...usage, ...refusal];
+}
+
+function isRefusalItem(item: unknown): boolean {
+  const parsed = outputItemSchema.safeParse(item);
+
+  return parsed.success && isRefusal(parsed.data);
 }
 
 function isRefusal(item: z.infer<typeof outputItemSchema>): boolean {

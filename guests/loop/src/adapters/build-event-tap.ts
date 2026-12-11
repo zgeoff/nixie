@@ -1,10 +1,10 @@
 export interface EventTapLimits {
-  // the characters of one event, its unended line included
+  // the characters of one event: every line of it, each line end included
   readonly eventLength: number;
   readonly responseBytes: number;
 }
 
-const lineEndPattern = /\r\n|\r|\n/u;
+const lineEndPattern = /\r\n|\r|\n/gu;
 
 // Passes every byte of a server-sent event stream on unchanged, and hands the parsed data of each
 // event to `collect` as the event ends. Data that is not JSON is null. Past a limit it calls
@@ -16,14 +16,30 @@ export function buildEventTap(
 ): TransformStream<Uint8Array, Uint8Array> {
   const decoder = new TextDecoder();
 
-  const reader = makeLineReader(collect);
-  let pending = '';
+  const takeLine = makeLineReader(collect);
+
+  // the pieces of the line that has no end yet, joined once as it ends, so each chunk is scanned
+  // once however long the line grows
+  let pieces: string[] = [];
+  let eventLength = 0;
   let isAfterCR = false;
   let responseBytes = 0;
+
+  const stop = (controller: TransformStreamDefaultController<Uint8Array>): void => {
+    onLimit();
+
+    controller.error(new Error('the model API sent a response past the guest limit'));
+  };
 
   return new TransformStream({
     transform: (chunk, controller) => {
       responseBytes += chunk.byteLength;
+
+      if (responseBytes > limits.responseBytes) {
+        stop(controller);
+
+        return;
+      }
 
       const decoded = decoder.decode(chunk, { stream: true });
 
@@ -36,28 +52,43 @@ export function buildEventTap(
         isAfterCR = decoded.endsWith('\r');
       }
 
-      const lines = (pending + text).split(lineEndPattern);
+      let start = 0;
 
-      pending = lines.pop() ?? '';
+      for (const lineEnd of text.matchAll(lineEndPattern)) {
+        const piece = text.slice(start, lineEnd.index);
 
-      let longestEvent = 0;
+        eventLength += piece.length + lineEnd[0].length;
 
-      for (const line of lines) {
-        longestEvent = Math.max(longestEvent, reader.eventLength() + line.length);
+        if (eventLength > limits.eventLength) {
+          stop(controller);
 
-        reader.takeLine(line);
+          return;
+        }
+
+        const line = pieces.join('') + piece;
+
+        pieces = [];
+        start = lineEnd.index + lineEnd[0].length;
+
+        if (line === '') {
+          eventLength = 0;
+        }
+
+        takeLine(line);
       }
 
-      const isPastLimit =
-        responseBytes > limits.responseBytes ||
-        Math.max(longestEvent, reader.eventLength() + pending.length) > limits.eventLength;
+      const rest = text.slice(start);
 
-      if (isPastLimit) {
-        onLimit();
+      eventLength += rest.length;
 
-        controller.error(new Error('the model API sent a response past the guest limit'));
+      if (eventLength > limits.eventLength) {
+        stop(controller);
 
         return;
+      }
+
+      if (rest !== '') {
+        pieces.push(rest);
       }
 
       controller.enqueue(chunk);
@@ -65,49 +96,35 @@ export function buildEventTap(
 
     // The package's own decoders end the last event when the stream ends, blank line or not.
     flush: () => {
-      if (pending !== '') {
-        reader.takeLine(pending);
+      if (pieces.length > 0) {
+        takeLine(pieces.join(''));
       }
 
-      reader.takeLine('');
+      takeLine('');
     },
   });
 }
 
-interface LineReader {
-  readonly takeLine: (line: string) => void;
-  readonly eventLength: () => number;
-}
-
 // A blank line ends an event, and an event with no data field gives nothing.
-function makeLineReader(collect: (data: unknown) => void): LineReader {
+function makeLineReader(collect: (data: unknown) => void): (line: string) => void {
   let dataLines: string[] = [];
-  let length = 0;
 
-  return {
-    takeLine: (line) => {
-      if (line === '') {
-        if (dataLines.length > 0) {
-          collect(parseEventData(dataLines.join('\n')));
-        }
-
-        dataLines = [];
-        length = 0;
-
-        return;
+  return (line) => {
+    if (line === '') {
+      if (dataLines.length > 0) {
+        collect(parseEventData(dataLines.join('\n')));
       }
 
-      if (line === 'data') {
-        dataLines.push('');
-      } else if (line.startsWith('data:')) {
-        const data = line.slice('data:'.length).replace(/^ /u, '');
+      dataLines = [];
 
-        dataLines.push(data);
+      return;
+    }
 
-        length += data.length;
-      }
-    },
-    eventLength: () => length,
+    if (line === 'data') {
+      dataLines.push('');
+    } else if (line.startsWith('data:')) {
+      dataLines.push(line.slice('data:'.length).replace(/^ /u, ''));
+    }
   };
 }
 
