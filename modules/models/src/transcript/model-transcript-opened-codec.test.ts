@@ -65,3 +65,20 @@ test('it reads the erasable fields of an opening', () => {
 
   expect(transcriptOpenedFieldsSchema.parse(fields)).toStrictEqual(fields);
 });
+
+test('it reads a deferred tool in the erasable fields of an opening', () => {
+  const fields: z.output<typeof transcriptOpenedFieldsSchema> = {
+    system: 'You keep the garden log.',
+    tools: [
+      {
+        name: 'mcp__nixie__beds_water',
+        description: 'Waters one bed.',
+        inputSchema: { type: 'object' },
+        isDeferred: true,
+      },
+    ],
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'Summary: kale is in.' }] }],
+  };
+
+  expect(transcriptOpenedFieldsSchema.parse(fields)).toStrictEqual(fields);
+});

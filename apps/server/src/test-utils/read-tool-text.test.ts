@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { featureIDs } from '@heynixie/contract';
+import { collectModelNameFailures } from './collect-model-name-failures';
 import { collectToolTextFailures } from './collect-tool-text-failures';
 import { readToolText } from './read-tool-text';
 import { toolTextExemptions } from './tool-text-exemptions';
@@ -88,6 +89,12 @@ test('it registers no tool whose whole name is one that the provider package ren
   expect(
     ctx.tools.map((tool) => tool.name).filter((name) => renamed.has(name.toLowerCase())),
   ).toStrictEqual([]);
+});
+
+test('it registers no 2 tools that reach the model under one name, and no name too long for a model API', async () => {
+  const ctx = await setupTest();
+
+  expect(collectModelNameFailures(ctx.tools.map((tool) => tool.name))).toStrictEqual([]);
 });
 
 test('it finds no tool text that breaks a rule, beyond the fields in the exemption list', async () => {

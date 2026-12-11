@@ -18,7 +18,7 @@ export const modelTranscriptOpenedCodec = defineRecordCodec(
     cacheKey: z.uuid(),
     systemHash: z.hash('sha256'),
 
-    // the hash of the tool list as the input serializer writes it
+    // the hash of the tool list with no tool's deferred flag, as the input serializer writes it
     toolsHash: z.hash('sha256'),
   }),
 );
