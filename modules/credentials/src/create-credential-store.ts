@@ -561,15 +561,16 @@ function freezeSpec(spec: CredentialSpec): CredentialSpec {
   });
 }
 
-// A suffix of whole lowercase labels after a leading dot, inside one registrable domain, so it never
-// takes in a public suffix such as .co.uk or .github.io, whose hosts belong to unrelated parties.
+// A suffix sits strictly below one registrable domain, because a public suffix such as .co.uk, or a
+// registrable domain such as amazonaws.com that holds public suffixes, spans unrelated owners' hosts.
 function requireHostSuffix(suffix: string): string {
   const isWellFormed = /^(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?){2,}$/u.test(suffix);
-  const registered = parse(suffix.slice(1), { allowPrivateDomains: true }).domain;
+  const host = suffix.slice(1);
+  const registered = parse(host, { allowPrivateDomains: true }).domain;
 
-  if (!isWellFormed || registered === null) {
+  if (!isWellFormed || registered === null || registered === host) {
     throw new Error(
-      `${suffix} is not a host suffix: write a dot and lowercase labels inside one registrable domain, such as .api.example.com`,
+      `${suffix} is not a host suffix: write a dot and lowercase labels below one registrable domain, such as .api.example.com`,
     );
   }
 

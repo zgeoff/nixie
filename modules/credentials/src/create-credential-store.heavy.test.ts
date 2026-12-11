@@ -425,6 +425,8 @@ test.each([
   ['.api..test'],
   ['.co.uk'],
   ['.github.io'],
+  ['.amazonaws.com'],
+  ['.service.test'],
 ])('it refuses to register the host suffix %s', async (suffix) => {
   const ctx = await setupTest();
 

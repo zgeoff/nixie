@@ -22,6 +22,12 @@ export interface JMAPClient {
 
 type Session = z.output<typeof jmapSchemas.session>;
 
+interface OpenSession {
+  readonly pending: Promise<Session>;
+  readonly session: Session;
+  readonly accountID: string;
+}
+
 const callID = 'c0';
 const unreadableReply = 'Fastmail answered with a reply the adapter cannot read';
 
@@ -34,10 +40,19 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
     return cachedSession;
   };
 
+  // A late failure on an old session must never drop the session that replaced it.
+  const dropSession = (pending: Promise<Session>): void => {
+    if (cachedSession === pending) {
+      cachedSession = null;
+    }
+  };
+
   // A failed session read is not kept, so the next call asks again.
-  const readOpenSession = async (): Promise<{ session: Session; accountID: string }> => {
+  const readOpenSession = async (): Promise<OpenSession> => {
+    const pending = readSession();
+
     try {
-      const session = await readSession();
+      const session = await pending;
 
       const accountID = session.primaryAccounts[jmapCapabilities.mail];
 
@@ -45,20 +60,24 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
         throw new JMAPError('Fastmail names no mail account for the token');
       }
 
-      return { session, accountID };
+      return { pending, session, accountID };
     } catch (error) {
-      cachedSession = null;
+      dropSession(pending);
       throw error;
     }
   };
 
   // A failed request to a URL that the session named drops the session, so the next call reads it
   // again and picks up a session that Fastmail has since corrected.
-  const sendOnSession = async (url: string, init: RequestInit): Promise<Response> => {
+  const sendOnSession = async (
+    open: OpenSession,
+    url: string,
+    init: RequestInit,
+  ): Promise<Response> => {
     try {
       return await send(options, url, init);
     } catch (error) {
-      cachedSession = null;
+      dropSession(open.pending);
       throw error;
     }
   };
@@ -67,7 +86,7 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
     call: async (method, args, schema) => {
       const open = await readOpenSession();
 
-      const response = await sendOnSession(open.session.apiUrl, {
+      const response = await sendOnSession(open, open.session.apiUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -113,7 +132,7 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
         .replace('{name}', 'message.eml')
         .replace('{type}', encodeURIComponent('message/rfc822'));
 
-      const response = await sendOnSession(url, { method: 'GET' });
+      const response = await sendOnSession(open, url, { method: 'GET' });
       const bytes = await response.arrayBuffer();
 
       return new Uint8Array(bytes);
@@ -123,7 +142,7 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
 
       const url = open.session.uploadUrl.replace('{accountId}', encodeURIComponent(open.accountID));
 
-      const response = await sendOnSession(url, {
+      const response = await sendOnSession(open, url, {
         method: 'POST',
         headers: { 'content-type': 'message/rfc822' },
         body: raw,
@@ -183,10 +202,8 @@ async function send(options: JMAPClientOptions, url: string, init: RequestInit):
   });
 }
 
-const systemErrorCode = /^E[A-Z_]+$/u;
-
 // The fetch's own failure. A refusal is nixie's text, which names the refused origin; any other
-// error shows only its name and system code, because its message can quote a URL from the session.
+// error shows only its name, because its message can quote a URL from the session.
 function describeFetchFailure(error: unknown): string {
   if (!(error instanceof Error)) {
     return 'the fetch failed';
@@ -196,11 +213,7 @@ function describeFetchFailure(error: unknown): string {
     return `${error.name}: ${error.message}`;
   }
 
-  const code: unknown = Reflect.get(error, 'code');
-
-  return typeof code === 'string' && systemErrorCode.test(code)
-    ? `${error.name} ${code}`
-    : error.name;
+  return error.name;
 }
 
 function readRetryAfterMs(headers: Headers): number | null {

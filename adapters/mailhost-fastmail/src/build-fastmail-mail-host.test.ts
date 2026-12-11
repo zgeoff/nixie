@@ -11,7 +11,7 @@ import {
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 import { buildFastmailMailHost } from './build-fastmail-mail-host';
-import { jmapSessionURL } from './mocks/jmap-api-url';
+import { jmapAPIURL, jmapSessionURL } from './mocks/jmap-api-url';
 import { jmapStore } from './mocks/jmap-store';
 
 function setupTest() {
@@ -710,4 +710,48 @@ test('it finds no sent mail when only a longer Message-ID holds the one it asks 
   const found = await ctx.host.readSentTexts('action-1@nixie.example.org');
 
   expect(found).toBeNull();
+});
+
+test('it keeps a session read after a failure, when an older request fails later', async () => {
+  const keyedFetch = makeKeyedFetch('authorization', 'Bearer fm-token-a');
+  const lateFailure = Promise.withResolvers<void>();
+  let apiCalls = 0;
+
+  const host = buildFastmailMailHost({
+    fetch: async (input, init) => {
+      if (input === jmapAPIURL) {
+        apiCalls += 1;
+      }
+
+      if (input === jmapAPIURL && apiCalls === 1) {
+        await lateFailure.promise;
+
+        throw new TypeError('fetch failed');
+      }
+
+      if (input === jmapAPIURL && apiCalls === 2) {
+        throw new TypeError('fetch failed');
+      }
+
+      return keyedFetch(input, init);
+    },
+    sessionURL: jmapSessionURL,
+    address: testMailAddress,
+    readLimits: { batchBytes: 32 * 1024, readableBytes: 30 * 1024 },
+  });
+
+  const lateRead = host.readChanges(null);
+
+  await host.readChanges(null);
+  await host.readChanges(null);
+
+  lateFailure.resolve();
+
+  await lateRead;
+
+  await host.readChanges(null);
+
+  expect(
+    jmapStore.hooks.requests.filter((request) => request.path === '/jmap/session'),
+  ).toHaveLength(2);
 });
