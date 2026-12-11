@@ -199,7 +199,7 @@ async function runRequestEnd(loop: LoopStep, sent: SentRequest, end: RequestEnd)
   const estimate = pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes);
 
   if (end.kind === 'answer') {
-    await runLoopAnswer(loop, sent.request, end.frame);
+    await runLoopAnswer(loop, sent.request, end.frame, estimate);
 
     return;
   }
