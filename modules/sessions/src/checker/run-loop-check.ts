@@ -85,17 +85,21 @@ export async function runLoopCheck(check: LoopCheck): Promise<unknown> {
   }
 }
 
-// The answer's text, joined across its text blocks, parsed as JSON. Every other end of the request
-// throws, so the checker gives its "unsure" answer.
+// The text of an answer that ended normally, joined across its text blocks, parsed as JSON. An
+// answer cut off or refused, and every other end of the request, throws, so the checker gives its
+// "unsure" answer.
 function toCheckOutput(end: RequestEnd): unknown {
   return match(end)
-    .with({ kind: 'answer' }, (answer) =>
+    .with({ kind: 'answer', frame: { stop: 'end' } }, (answer) =>
       parseJSONText(
         answer.frame.message.content
           .flatMap((block) => (block.type === 'text' ? [block.text] : []))
           .join(''),
       ),
     )
+    .with({ kind: 'answer' }, (answer) => {
+      throw new Error(`the check's answer stopped at ${answer.frame.stop}`);
+    })
     .with({ kind: 'failed' }, (failed) => {
       throw new Error(`the check guest failed: ${failed.frame.error}: ${failed.frame.detail}`);
     })

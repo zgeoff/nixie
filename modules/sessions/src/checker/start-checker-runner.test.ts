@@ -451,6 +451,28 @@ test.each([
     failure: 'unreadable',
   },
   {
+    title: 'a passing answer cut off at the output limit',
+    reply: {
+      kind: 'answer',
+      answer: {
+        ...buildMockLoopAnswer('{"verdict":"asserted","reason":"Stated."}'),
+        stop: 'output_cap',
+      },
+    },
+    failure: 'error',
+  },
+  {
+    title: 'a passing answer that stopped as a refusal',
+    reply: {
+      kind: 'answer',
+      answer: {
+        ...buildMockLoopAnswer('{"verdict":"asserted","reason":"Stated."}'),
+        stop: 'refusal',
+      },
+    },
+    failure: 'error',
+  },
+  {
     title: 'a failed frame',
     reply: {
       kind: 'answer',
