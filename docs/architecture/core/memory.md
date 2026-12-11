@@ -106,8 +106,9 @@ copying their text into the recall record.
 ## Moments and expiry
 
 A kept moment is a saved range of records on one thread. A task started with `memory: read` can use
-the moment read tool to open that range on another thread without a separate log grant. A task
-started without memory gets neither the memory blocks nor the memory tools.
+the moment read tool to open that range on another thread, as any task can read any thread of the
+[log](event-log.md#reading-the-log-from-a-tool). A task started without memory gets neither the
+memory blocks nor the memory tools.
 
 When expiring events by age, drop eligible payloads and keep their records. Exclude payloads in a
 kept moment, even if nixie saved the moment after expiry began but before it removed the keys.
