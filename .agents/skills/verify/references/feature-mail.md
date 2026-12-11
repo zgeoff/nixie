@@ -62,8 +62,8 @@ and after a release that ships either.
   read-write target, and it never touches the test build's mailbox.
 - Set `NIXIE_FASTMAIL_ADDRESS` to the deployment's `mail.address`, and `NIXIE_FASTMAIL_TOKEN` to the
   deployment's Fastmail token from its vault. Set both in the same shell call as the command,
-  because a variable doesn't carry over to the next call. Never print the token: it reads and sends
-  the real mailbox.
+  because a variable doesn't carry over to the next call. Never print the token, because it can read
+  the real mailbox and send from it.
 - The round trip sends one mail from the mailbox to itself, with a subject that starts
   `[nixie verify check]`. It passes when the mail is in Sent and then in the inbox, and it puts the
   send's time in `data.sentAt`.
@@ -74,11 +74,12 @@ bun verify mailbox round-trip --timeout-ms 300000
 
 After a release, check that production nixie reads the same inbox. Set up the `prod` target as
 [the prod check](prod-check.md) says, and pass the round trip's `data.sentAt` to `--since`, such as
-`bun verify prod mail --since 2027-03-09T04:30:00.000Z`. It passes when the source reports `running`
-and logged no failed read since the send. A failed read's reason names the origin the credential
-refused, such as a regional host that the Fastmail credential lacks. The source reads the inbox
-every 30 s and logs nothing for a read that works, so the command refuses a window under 60 s. Run
-it once 60 s have passed since `data.sentAt`: this map has nothing else to wait on.
+`bun verify prod mail --since 2027-03-09T04:30:00.000Z`. The command passes when production's mail
+source reports `running` and logged no failed read since the send. When a read fails, look in its
+reason for the origin that the credential refused, such as a regional host that the Fastmail
+credential lacks. The source reads the inbox every 30 s and logs nothing for a read that works, so
+the command refuses a window under 60 s. Wait only for 60 s to pass since `data.sentAt`, then run
+it.
 
 ## Gotchas
 
@@ -89,4 +90,4 @@ it once 60 s have passed since `data.sentAt`: this map has nothing else to wait 
   `local` only. The real mailbox's round trip runs on `local` and reaches Fastmail, and `prod mail`
   reads production.
 - Each round trip leaves one check mail in the real mailbox's Sent and inbox, and production nixie
-  stores it when its source next reads the inbox. Leave both: nothing needs undoing.
+  stores it when its source next reads the inbox. Leave the check mail where it lands.
