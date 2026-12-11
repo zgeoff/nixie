@@ -184,21 +184,21 @@ assistant to report again. On the loop harness, the task run stays open past the
 assistant's turn ends: a retry goes on with the turn, and the step that ends the turn ends the task
 run. Record the report and any delivery in the transaction that ends the task run.
 
-At commit, give a report precedence over a limit as the cause that the task run ends with. Without a
-report or limit, nixie can end the task run on completion, after a first step that did no work, or
-after a step that leaves neither work nor a way to wake. Nixie also ends the task run on stop,
-close, terminal failure, or replacement of an idle task run. Record one report with the outcome and
-generate a summary if there is no readable report request. Nixie can wake the report recipient,
-leave a message for the next step, or keep the report on the ended task run. The assistant can
-report to end the task run while leaving the task open for further input.
+At commit, when both a report and a limit could end the task run, end it with the report as the
+cause. Without a report or limit, nixie can end the task run on completion, after a first step that
+did no work, or after a step that leaves neither work nor a way to wake. Nixie also ends the task
+run on stop, close, terminal failure, or replacement of an idle task run. Record one report with the
+outcome and generate a summary if there is no readable report request. Nixie can wake the report
+recipient, leave a message for the next step, or keep the report on the ended task run. The
+assistant can report to end the task run while leaving the task open for further input.
 
-A report in a step that reaches a limit is the exception. That step ends the task run with the cause
-`reported` even while a wait is open, delivers the report, and holds the task at the limit. Nixie
-also sends the report's target a limit notice, because the report does not mention the limit. The
-task stays paused until the user raises the limit, and a wait that settles or a message that arrives
-meanwhile waits for that raise. For a started task, the first claim after the raise opens a task run
-that carries the usage, as after a task run that ends at a limit. For a definition's task, the next
-fire opens a fresh task run.
+When a step both reports and reaches a limit, the step ends the task run with the cause `reported`
+even while a wait is open, delivers the report, and holds the task at the limit. Nixie also sends
+the report's target a limit notice, because the report does not mention the limit. The task stays
+paused until the user raises the limit, and a wait that settles or a message that arrives meanwhile
+waits for that raise. For a started task, the first claim after the raise opens a task run that
+carries the usage, as after a task run that ends at a limit. For a definition's task, the next fire
+opens a fresh task run.
 
 If a disposable task would otherwise wait, close it when a step ends its task run by reporting, by
 finishing without a report, or by doing no work. Close it only if it has read its input and has

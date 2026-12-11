@@ -218,8 +218,8 @@ stand-in takes the impd token from nixie's environment.
    each image into impd, which can take a minute.
 
 2. Start a relay as steps 1 to 3 of
-   [Check Codex through the gateway](#check-codex-through-the-gateway) say, with 2 changes. Use any
-   image with `bun` for the relay. Pick a free local TCP port for the scripted model, such as
+   [Check Codex through the gateway](#check-codex-through-the-gateway) say, with these changes. Use
+   any image with `bun` for the relay. Pick a free local TCP port for the scripted model, such as
    `18091`, export it as `NIXIE_IMP_TEST_LOOP_MODEL_PORT`, and use it in place of the gateway port
    in the reverse forward.
 
@@ -255,14 +255,14 @@ The 2 live rows of the same suite start the guest of the manifest's `loop` image
 one turn with a tool call against a real model API. The turn sends a request that offers a tool,
 then a request with the tool's result. Each request leaves the imp through impd's broker, which adds
 the credential. The live rows check the guest, the broker and the provider, and run no nixie role.
-[Check the loop harness](#check-the-loop-harness) checks the roles.
+To check the roles, run [Check the loop harness](#check-the-loop-harness).
 
 Each row spends 2 requests from the credential's account, so CI never runs one. Set
 `NIXIE_IMP_LIVE_LOOP` to the one credential you check, and the suite runs only that credential's
 row. With `NIXIE_IMP_LIVE_LOOP` unset, the suite skips both rows. The suite refuses to load in these
 cases:
 
-- `NIXIE_IMP_LIVE_LOOP` names no credential in this table.
+- `NIXIE_IMP_LIVE_LOOP` names no credential in the table below.
 - `NIXIE_IMP_LIVE_LOOP` is unset, and the shell sets another `NIXIE_IMP_LIVE_LOOP_` variable or one
   of the 4 gateway variables from [Check a ChatGPT plan login](#check-a-chatgpt-plan-login). Unset
   that variable before you run [Check the loop harness](#check-the-loop-harness).
@@ -277,7 +277,8 @@ The lane builds nixie's test bundle without these variables and without the impd
 | OpenAI API key    | `openai-key`          | a secret that impd holds       | `authorization`, as a bearer token        |
 | ChatGPT plan      | `chatgpt-plan`        | the model gateway's plan route | the route key of the gateway's plan route |
 
-The credential sets the model API and its base URL. Pass the model in `NIXIE_IMP_LIVE_LOOP_MODEL`.
+The suite takes the model API and its base URL from the credential. Pass the model in
+`NIXIE_IMP_LIVE_LOOP_MODEL`.
 
 1. Prepare the test host as [Prepare the test host](#prepare-the-test-host) says, with
    `NIXIE_IMP_TEST_URL` and `NIXIE_IMP_TEST_TOKEN`. Write the sandbox manifest and export
@@ -287,8 +288,8 @@ The credential sets the model API and its base URL. Pass the model in `NIXIE_IMP
    Expect `impz info` to answer in the same shell.
 
 2. For an API key or a Claude plan, add a secret to impd for the API's host. Read the credential
-   from 1Password straight into impd. This example adds an Anthropic API key under the name
-   `<secret_name>`:
+   from 1Password straight into impd. To add an Anthropic API key under the name `<secret_name>`,
+   run:
 
    ```bash
    op read 'op://nixie/<item>/<field>' |
@@ -340,7 +341,7 @@ The credential sets the model API and its base URL. Pass the model in `NIXIE_IMP
    impz secret rm <secret_name>
    ```
 
-   Expect `impz secret ls` to list it no more.
+   Expect `impz secret ls` no longer to list it.
 
 ## Clean up after testing
 
@@ -352,7 +353,7 @@ The credential sets the model API and its base URL. Pass the model in `NIXIE_IMP
    register cleanup for their imps and secrets. After an interruption or failed cleanup, verify
    which resources remain from this test session before you remove anything. The tests use
    `nixie-<id>` for imps and `nixie-test-<id>` for secrets, except the loop harness suite, which
-   names its secrets `nixie-model-<hash>`, as nixie names a key that impd holds.
+   names its secrets `nixie-model-<hash>`, the way nixie names a key that impd holds.
 
    Expect the inventories to differ only by resources you can attribute to this test session.
 
