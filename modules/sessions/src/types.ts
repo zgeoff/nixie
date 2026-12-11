@@ -254,6 +254,9 @@ export interface LoopSettings {
 
   // the age past which the expiry sweep takes a result, and a transcript opens again
   readonly expireAfterMs: number;
+
+  // the most bytes of one frame to the guest: the guest's decoder limit unless a test gives less
+  readonly frameLimitBytes?: number;
 }
 
 export interface LoopHarness extends LoopSettings {

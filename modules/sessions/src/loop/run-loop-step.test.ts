@@ -56,6 +56,9 @@ interface RunnerOptions {
 
   // the loop profile's image limit, which keeps its default unless a test gives one
   readonly images?: ImageTally;
+
+  // the most bytes of one frame to the guest, which keeps the decoder's limit unless a test gives one
+  readonly frameLimitBytes?: number;
 }
 
 async function setupTest() {
@@ -277,6 +280,9 @@ async function setupTest() {
           startGuest: options.startGuest ?? startCountedGuest,
           unansweredLimit: 3,
           expireAfterMs: 365 * 86_400_000,
+          ...(options.frameLimitBytes === undefined
+            ? {}
+            : { frameLimitBytes: options.frameLimitBytes }),
         },
       });
 
@@ -2698,6 +2704,42 @@ test.each([
     });
   },
 );
+
+test('it sends nothing, stores no request and waits for you when the frame passes the bytes the guest reads in one frame', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+    { frameLimitBytes: 2000 },
+  );
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3? '.repeat(200));
+
+  const records = await ctx.readKinds(['task.step_errored', 'model.request_started']);
+
+  const errored = records.at(-1);
+
+  expect({
+    requests: started.scripted.sent.length,
+    kinds: records.map((record) => record.kind),
+    payload: errored?.payload,
+  }).toStrictEqual({
+    requests: 0,
+    kinds: ['task.step_errored'],
+    payload: {
+      taskID: 'conversation',
+      stepKey: 'conversation:1',
+      reason: 'frame_over_limit',
+      nextState: 'waiting',
+      errors: 1,
+      errorLimit: 3,
+      claimableAt: expect.any(Number),
+      cause: expect.stringMatching(
+        /^This request holds \d+ bytes, more than the 2000 bytes the guest reads in one frame, so nixie sent nothing\.$/u,
+      ),
+    },
+  });
+});
 
 test('it opens no image of a backlog of messages whose images pass the limit before it refuses them', async () => {
   const ctx = await setupTest();
