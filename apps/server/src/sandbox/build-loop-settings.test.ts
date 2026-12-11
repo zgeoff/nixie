@@ -63,7 +63,7 @@ test("it starts the guest's bundle in the sandbox in place of its source when th
 
   await guest.stop();
 
-  expect(spawned.map((spec) => spec.argv.slice(-2))).toStrictEqual([
-    ['/usr/bin/bun', '/tmp/loop-bundle/main.js'],
+  expect(spawned.map((spec) => spec.argv.slice(-3))).toStrictEqual([
+    ['/usr/bin/bun', '--no-env-file', '/tmp/loop-bundle/main.js'],
   ]);
 });

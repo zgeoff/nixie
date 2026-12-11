@@ -1,6 +1,7 @@
 import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
 import { turnFrameLimitBytes } from '@heynixie/wire/guest';
 import { loopGuestEnvironment, loopGuestFrameSchema } from '@heynixie/wire/loop';
+import invariant from 'tiny-invariant';
 import type { LoopGuest } from './types';
 
 // Runs the command in the sandbox with a clean environment, and checks each frame the guest sends.
@@ -36,11 +37,25 @@ const launchScript = [
   'exec env -i "$@"',
 ].join('\n');
 
-// The guest's argv after the shell's, with the guest's own variable before it, which env sets.
+// The guest's argv after the shell's, with the guest's own variable before it, which env sets. Bun
+// loads a .env file from the working folder, which the sandbox can write, so the flag that stops it
+// goes straight after Bun, before the file, where Bun would hand it to the guest instead.
 function buildLaunchArgv(command: GuestCommand): readonly string[] {
   const marker = loopGuestEnvironment.marker;
+  const [runtime, ...rest] = command.argv;
 
-  return ['sh', '-c', launchScript, 'sh', `${marker.name}=${marker.value}`, ...command.argv];
+  invariant(runtime !== undefined, 'the loop guest command has no argv');
+
+  return [
+    'sh',
+    '-c',
+    launchScript,
+    'sh',
+    `${marker.name}=${marker.value}`,
+    runtime,
+    '--no-env-file',
+    ...rest,
+  ];
 }
 
 const decoder = new TextDecoder();
