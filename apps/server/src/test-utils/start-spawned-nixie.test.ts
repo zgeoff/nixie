@@ -1,5 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { nixieSchema } from '@heynixie/db/migration';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
 import { seedHeldTasks } from './seed-held-tasks';
@@ -189,6 +192,30 @@ test('it reads the ID of each sandbox the process double holds', async () => {
       .filter((record) => record.kind === 'sandbox.created')
       .map((record) => record.payload['sandboxID']),
   ).toIncludeAllMembers([...ids]);
+});
+
+test("it rejects the wait for ready with the retry's message once nixie retries a start step", async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nixie-retrying-'));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  // a nixie that logs one retry of its start and never gets ready
+  const entry = join(directory, 'retrying-nixie.ts');
+
+  await Bun.write(
+    entry,
+    [
+      'console.log(JSON.stringify({ event: "start.retry", step: "sandbox_runner", delayMs: 1000,',
+      '  error: "Error", message: "the sandbox host runs version 2, and the client takes 3" }));',
+      'setInterval(() => {}, 1000);',
+    ].join('\n'),
+  );
+
+  const nixie = await startSpawnedNixie({ entry });
+
+  expect(nixie.harness.start().ready).rejects.toThrow(
+    'nixie retried its start step sandbox_runner: the sandbox host runs version 2, and the client takes 3',
+  );
 });
 
 test('it writes the log level it names into the configuration', async () => {

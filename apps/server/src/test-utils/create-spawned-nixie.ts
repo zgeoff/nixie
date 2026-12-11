@@ -485,8 +485,14 @@ function trackSpawnedNixieProcess(nixie: NixieProcess, files: BootFiles): Spawne
     return line;
   };
 
+  const ready = Promise.race([nixie.ready, rejectOnStartRetry(nixie, state)]);
+
+  // A test that never waits for ready leaves a rejection for a retry unobserved.
+  void Promise.allSettled([ready]);
+
   return {
     ...nixie,
+    ready,
     request: (operation, args) => nixie.request(operation, args),
     readOutput,
     waitForLogEvent,
@@ -511,6 +517,38 @@ function parseLogLines(text: string): readonly LogLine[] {
     .split('\n')
     .filter((line) => line.startsWith('{'))
     .map((line) => logLineSchema.parse(JSON.parse(line)));
+}
+
+interface ExitState {
+  readonly hasExited: boolean;
+}
+
+// nixie retries a start step that fails with no end, such as on a sandbox host whose version the
+// client refuses, so the test would otherwise end at its lane's limit with no cause. Rejects with
+// the first retry's message before ready, and settles once ready or the exit comes first.
+async function rejectOnStartRetry(nixie: NixieProcess, state: ExitState): Promise<void> {
+  const settled = { isDone: false };
+
+  void (async () => {
+    await Promise.allSettled([nixie.ready]);
+
+    settled.isDone = true;
+  })();
+
+  const readRetryLine = () =>
+    parseLogLines(nixie.readStdout()).find((line) => line['event'] === 'start.retry');
+
+  await waitForCondition(() => settled.isDone || state.hasExited || readRetryLine() !== undefined, {
+    timeoutMs: Number.POSITIVE_INFINITY,
+  });
+
+  const retry = readRetryLine();
+
+  if (!settled.isDone && retry !== undefined) {
+    throw new Error(
+      `nixie retried its start step ${String(retry['step'])}: ${String(retry['message'])}`,
+    );
+  }
 }
 
 // A release bundle leaves the harness link out, so it never sends ready over IPC, and its ready
