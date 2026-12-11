@@ -803,7 +803,7 @@ test('it claims and answers a message to the conversation while every claim loop
   expect(busy).toBe(2);
 });
 
-test("it gives a task with the conversation's log the conversation's records through log.read, and records its own call on its own thread", async () => {
+test("it gives a task the conversation's records through log.read with thread conversation, and records its own call on its own thread", async () => {
   const base = setupTest();
 
   const ctx = await base.startTaskRuns();
@@ -817,7 +817,6 @@ test("it gives a task with the conversation's log the conversation's records thr
           name: 'Note taker',
           brief: 'Read the conversation and report what the owner asked.',
           memory: 'read',
-          log: 'conversation',
           tools: ['log.read'],
         },
       },
@@ -828,7 +827,7 @@ test("it gives a task with the conversation's log the conversation's records thr
 
   ctx.nixie.guest.addKindReplies(
     'worker',
-    { toolUse: { name: 'log.read', input: {} } },
+    { toolUse: { name: 'log.read', input: { thread: 'conversation' } } },
     {
       toolUse: {
         name: 'task.message',
@@ -861,7 +860,7 @@ test("it gives a task with the conversation's log the conversation's records thr
   ).toIncludeAllMembers(['tool_called', 'tool_result']);
 });
 
-test("it gives a task with the conversation's log a conversation entry whole through log.read with record", async () => {
+test('it gives a task a conversation entry whole through log.read with record', async () => {
   const base = setupTest();
 
   const ctx = await base.startTaskRuns();
@@ -889,7 +888,6 @@ test("it gives a task with the conversation's log a conversation entry whole thr
           name: 'Note taker',
           brief: 'Read one entry of the conversation and report.',
           memory: 'read',
-          log: 'conversation',
           tools: ['log.read'],
         },
       },
@@ -923,68 +921,6 @@ test("it gives a task with the conversation's log a conversation entry whole thr
   expect(read?.result).toInclude(`"eventID":"${String(owner.sequence)}","role":"owner"`);
   expect(read?.result).toInclude('Plan a lantern walk for Friday.');
   expect(read?.result).toInclude('"next":null');
-});
-
-test("it refuses a whole read of the conversation's entry to a task with no log grant, and shows none of its text", async () => {
-  const base = setupTest();
-
-  const ctx = await base.startTaskRuns();
-
-  ctx.nixie.guest.addKindReplies('conversation', { text: 'Noted the lantern walk.' });
-
-  const records = await sendClientMessage(
-    ctx.api.client,
-    { text: 'Plan a lantern walk for Friday.' },
-    'Noted the lantern walk.',
-  );
-
-  const owner = records.find(
-    (record) => record.message?.text === 'Plan a lantern walk for Friday.',
-  );
-
-  invariant(owner, 'the owner message is in the conversation');
-
-  ctx.nixie.guest.addKindReplies(
-    'conversation',
-    {
-      toolUse: {
-        name: 'task.start',
-        input: {
-          name: 'Note taker',
-          brief: 'Read one entry of the conversation and report.',
-          memory: 'read',
-          tools: ['log.read'],
-        },
-      },
-    },
-    { text: 'Passed to the Note taker task.' },
-    { text: 'The note taker tried.' },
-  );
-
-  ctx.nixie.guest.addKindReplies(
-    'worker',
-    { toolUse: { name: 'log.read', input: { record: String(owner.sequence) } } },
-    {
-      toolUse: {
-        name: 'task.message',
-        input: { to: 'conversation', kind: 'report', body: 'Tried.' },
-      },
-    },
-    { text: 'Reported.' },
-  );
-
-  await sendClientMessage(
-    ctx.api.client,
-    { text: 'Ask the note taker to read it.' },
-    'Passed to the Note taker task.',
-  );
-
-  await waitForCondition(() => ctx.nixie.toolResults.some((result) => result.name === 'log.read'));
-
-  const read = ctx.nixie.toolResults.find((result) => result.name === 'log.read');
-
-  expect(read?.result).toInclude('no such entry');
-  expect(read?.result).not.toInclude('lantern walk');
 });
 
 test("it gives a task that the conversation starts with one skill that skill's instructions through skill.read, and refuses a skill off its list", async () => {

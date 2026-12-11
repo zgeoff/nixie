@@ -339,7 +339,7 @@ test('it records each pick as a keyword match that fell back when the encoder fa
   ]);
 });
 
-test('it places no conversation message in the turn of a task that holds no log grant', async () => {
+test('it places no conversation message in the turn of a task', async () => {
   const ctx = await setupTest();
 
   await writeOwnerMessageRecord(ctx.memory.log, {

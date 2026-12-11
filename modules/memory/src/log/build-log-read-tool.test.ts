@@ -580,24 +580,217 @@ test.each([
   expect(outcome).toStrictEqual({ status: 'error', message: 'record takes only after beside it' });
 });
 
-test('it reports no such entry for a record on another thread and for an unknown eventID', async () => {
+test('it reports no such entry for an unknown eventID', async () => {
   const ctx = await setupTest();
-  const eventID = await writeReplyRecord(ctx.log, 'A conversation reply');
-
-  const context = buildMockToolContext({ thread: 'task-1', logThread: 'task-1' });
-
-  const other = await ctx.tool.run(
-    { callID: 'call-1', tool: 'log.read', input: { record: String(eventID) }, toolUseID: null },
-    context,
-  );
 
   const unknown = await ctx.tool.run(
     { callID: 'call-2', tool: 'log.read', input: { record: '99999' }, toolUseID: null },
     buildMockToolContext(),
   );
 
-  expect(other).toStrictEqual({ status: 'error', message: 'no such entry' });
   expect(unknown).toStrictEqual({ status: 'error', message: 'no such entry' });
+});
+
+test('it opens two events from different threads by their eventIDs', async () => {
+  const ctx = await setupTest();
+
+  const conversationEvent = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'Bread is in the oven',
+    spans: [{ start: 0, end: 20, source: 'typed' }],
+  });
+
+  const taskEvent = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'task-garden',
+    text: 'Water the ferns',
+    spans: [{ start: 0, end: 15, source: 'typed' }],
+  });
+
+  const context = buildMockToolContext({ thread: 'task-1', logThread: 'task-1' });
+
+  const first = await ctx.tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { record: String(conversationEvent) },
+      toolUseID: null,
+    },
+    context,
+  );
+
+  const second = await ctx.tool.run(
+    { callID: 'call-2', tool: 'log.read', input: { record: String(taskEvent) }, toolUseID: null },
+    context,
+  );
+
+  expect([conversationEvent === taskEvent, first, second]).toMatchObject([
+    false,
+    { status: 'ok', result: { entries: [{ text: 'Bread is in the oven' }] } },
+    { status: 'ok', result: { entries: [{ text: 'Water the ferns' }] } },
+  ]);
+});
+
+test('it opens an event of another thread with its pasted block marked', async () => {
+  const ctx = await setupTest();
+
+  const eventID = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'See this: buses run hourly',
+    spans: [
+      { start: 0, end: 10, source: 'typed' },
+      { start: 10, end: 26, source: 'pasted' },
+    ],
+  });
+
+  const outcome = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { record: String(eventID) }, toolUseID: null },
+    buildMockToolContext({ thread: 'task-1', logThread: 'task-1' }),
+  );
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: {
+      entries: [
+        {
+          text: expect.stringMatching(
+            /^See this: <pasted id="[0-9a-f]{12}">buses run hourly<\/pasted id="[0-9a-f]{12}">$/u,
+          ),
+        },
+      ],
+    },
+  });
+});
+
+test("it reads a task's thread from the conversation by the task's short ID", async () => {
+  const ctx = await setupTest();
+
+  await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'A conversation message',
+    spans: [{ start: 0, end: 22, source: 'typed' }],
+  });
+
+  const taskEvent = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'o40xsu3oui',
+    text: 'The invoice is due Friday',
+    spans: [{ start: 0, end: 25, source: 'typed' }],
+  });
+
+  const outcome = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { thread: 'o40xsu3oui' }, toolUseID: null },
+    buildMockToolContext({ thread: 'conversation', logThread: 'conversation' }),
+  );
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: { entries: [{ eventID: String(taskEvent), text: 'The invoice is due Friday' }] },
+  });
+});
+
+test("it searches a task's thread from the conversation by the task's short ID", async () => {
+  const ctx = await setupTest();
+
+  await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'The invoice came late',
+    spans: [{ start: 0, end: 21, source: 'typed' }],
+  });
+
+  await writeOwnerMessageRecord(ctx.log, {
+    thread: 'o40xsu3oui',
+    text: 'The invoice is due Friday',
+    spans: [{ start: 0, end: 25, source: 'typed' }],
+  });
+
+  await writeOwnerMessageRecord(ctx.log, {
+    thread: 'o40xsu3oui',
+    text: 'The rent is due Monday',
+    spans: [{ start: 0, end: 22, source: 'typed' }],
+  });
+
+  const outcome = await ctx.tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { thread: 'o40xsu3oui', query: 'invoice' },
+      toolUseID: null,
+    },
+    buildMockToolContext({ thread: 'conversation', logThread: 'conversation' }),
+  );
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: { entries: [{ text: 'The invoice is due Friday' }] },
+  });
+});
+
+test("it reads the conversation's thread from a task that names conversation", async () => {
+  const ctx = await setupTest();
+
+  const eventID = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'Bread is in the oven',
+    spans: [{ start: 0, end: 20, source: 'typed' }],
+  });
+
+  await writeOwnerMessageRecord(ctx.log, {
+    thread: 'task-1',
+    text: 'A task message',
+    spans: [{ start: 0, end: 14, source: 'typed' }],
+  });
+
+  const named = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { thread: 'conversation' }, toolUseID: null },
+    buildMockToolContext({ thread: 'task-1', logThread: 'task-1' }),
+  );
+
+  const own = await ctx.tool.run(
+    { callID: 'call-2', tool: 'log.read', input: {}, toolUseID: null },
+    buildMockToolContext({ thread: 'task-1', logThread: 'task-1' }),
+  );
+
+  expect(named).toMatchObject({
+    status: 'ok',
+    result: { entries: [{ eventID: String(eventID), text: 'Bread is in the oven' }] },
+  });
+
+  expect(own).toMatchObject({
+    status: 'ok',
+    result: { entries: [{ text: 'A task message' }] },
+  });
+});
+
+test('it refuses a thread that names no task, and says how to fix the call', async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { thread: 'no-such-task' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message:
+      'no task has that short ID: pass the ID that task.list shows, or conversation for the ' +
+      "conversation's thread, or leave thread out to read your own",
+  });
+});
+
+test('it refuses thread beside record', async () => {
+  const ctx = await setupTest();
+  const eventID = await writeReplyRecord(ctx.log, 'A short reply');
+
+  const outcome = await ctx.tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { record: String(eventID), thread: 'conversation' },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({ status: 'error', message: 'record takes only after beside it' });
 });
 
 test('it refuses an after past the end of the entry', async () => {

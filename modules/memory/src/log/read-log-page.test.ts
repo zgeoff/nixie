@@ -436,7 +436,7 @@ test('it shows the name of the sender of a task message before its ID when it re
 
   const entry = await readLogEntry(
     ctx.log,
-    { thread: 'conversation', sequence: written.sequence },
+    { sequence: written.sequence },
     new Map([['t4m2', 'Tide tables']]),
   );
 
@@ -1167,11 +1167,7 @@ test('it leaves a reply that a void names out of a page and out of a single entr
     scanLimit: 500,
   });
 
-  const entry = await readLogEntry(
-    ctx.log,
-    { thread: 'conversation', sequence: lost.sequence },
-    new Map(),
-  );
+  const entry = await readLogEntry(ctx.log, { sequence: lost.sequence }, new Map());
 
   expect(page.entries.map((pageEntry) => pageEntry.sequence)).toStrictEqual([kept.sequence]);
   expect(entry).toBeNull();

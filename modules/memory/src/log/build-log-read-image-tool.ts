@@ -30,7 +30,7 @@ export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>
   return defineTool({
     name: 'log.read_image',
     description:
-      'Shows you one image {{ owner.name }} attached to a message in this conversation. Use it ' +
+      'Shows you one image {{ owner.name }} attached to a message, from any thread. Use it ' +
       'when a <dropped-image> line in log.read, a moment.read record or a memory.recall item ' +
       'points at an image. To keep a photo, so you can edit it or draw from it, ' +
       'use image.import. It returns image unavailable when the message was forgotten or holds ' +
@@ -55,7 +55,6 @@ export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>
       const eventID = input.eventID.replace(/^#/u, '');
 
       const image = await readOwnerImage(log, {
-        thread: context.run.logThread,
         sequence: Number(eventID),
         position: input.number - 1,
       });
