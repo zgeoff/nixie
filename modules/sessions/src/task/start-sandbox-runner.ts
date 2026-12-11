@@ -424,11 +424,9 @@ async function runTaskTurn(
   }
 
   if (paused !== null) {
-    const settled = await runOpenRound(runner.options, input, { ...parts, ...held }, paused);
-
-    await releaseTaskImp(imp);
-
-    return settled;
+    return runOpenRound(runner.options, input, { ...parts, ...held }, paused).finally(() =>
+      releaseTaskImp(imp),
+    );
   }
 
   const context = runner.options.context;
@@ -458,13 +456,11 @@ async function runTaskTurn(
         ? false
         : await probeOpenLoopRound(context.log, input.taskID);
 
-    const settled = isRoundOpen
-      ? await runOpenRound(runner.options, input, { ...parts, ...held }, limit)
-      : limit;
+    const settling = isRoundOpen
+      ? runOpenRound(runner.options, input, { ...parts, ...held }, limit)
+      : Promise.resolve(limit);
 
-    await releaseTaskImp(imp);
-
-    return settled;
+    return settling.finally(() => releaseTaskImp(imp));
   }
 
   const budget = begun.budget;

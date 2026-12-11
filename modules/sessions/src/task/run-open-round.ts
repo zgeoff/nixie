@@ -21,5 +21,7 @@ export async function runOpenRound(
 
   const settled = await runConversationStep(buildTaskRun(options, { ...parts, budget }), input);
 
-  return settled.isHeld === true ? settled : { ...limit, records: settled.records };
+  return settled.isHeld === true
+    ? settled
+    : { ...limit, records: settled.records, acknowledged: settled.acknowledged };
 }
