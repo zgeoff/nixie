@@ -207,7 +207,7 @@ test('it says the computer cannot be watched when the API refuses the call', asy
   network.use(
     http.post('https://nixie.test/rpc/computer/watch', () =>
       HttpResponse.json(
-        { json: { defined: false, code: 'UNAUTHORIZED', status: 401, message: 'no' }, meta: [] },
+        { json: { defined: false, code: 'UNAUTHORIZED', message: 'no' }, meta: [] },
         { status: 401 },
       ),
     ),
@@ -328,7 +328,7 @@ test('it says that another device holds the computer and sends no input', async 
     http.post('https://nixie.test/rpc/computer/takeOver', () =>
       HttpResponse.json(
         {
-          json: { defined: true, code: 'HELD_ELSEWHERE', status: 409, message: 'held' },
+          json: { defined: true, code: 'HELD_ELSEWHERE', message: 'held' },
           meta: [],
         },
         { status: 409 },
@@ -406,7 +406,7 @@ test('it shows the hold over when a hand-back finds that this device no longer h
     http.post('https://nixie.test/rpc/computer/handBack', () =>
       HttpResponse.json(
         {
-          json: { defined: true, code: 'NOT_TAKEN_OVER', status: 409, message: 'not held' },
+          json: { defined: true, code: 'NOT_TAKEN_OVER', message: 'not held' },
           meta: [],
         },
         { status: 409 },

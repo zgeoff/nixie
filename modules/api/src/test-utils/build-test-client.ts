@@ -1,12 +1,11 @@
 import type { ContractClient } from '@heynixie/contract';
-import { clientHeaderName } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 
 export function buildTestClient(url: string, token?: string, origin?: string): ContractClient {
   return createORPCClient<ContractClient>(
-    new RPCLink({
-      url: `${url}/rpc`,
+    buildRPCLink({
+      baseURL: url,
       headers: {
         [clientHeaderName]: 'test',
         ...(origin === undefined ? {} : { origin }),

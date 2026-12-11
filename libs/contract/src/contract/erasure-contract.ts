@@ -14,7 +14,6 @@ const stuckForgetsSchema = z.object({ stuck: z.array(stuckForgetSchema) });
 const erasureNotStarted = {
   ERASURE_NOT_STARTED: {
     message: 'nixie has not started its forgets yet; try again in a moment',
-    status: 503,
   },
 };
 

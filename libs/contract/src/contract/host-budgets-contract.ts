@@ -2,7 +2,7 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 
 const budgets = oc.errors({
-  BUDGETS_NOT_CONFIGURED: { message: 'the server holds no budgets', status: 409 },
+  BUDGETS_NOT_CONFIGURED: { message: 'the server holds no budgets' },
 });
 
 const budgetStatusSchema = z.object({
@@ -26,7 +26,7 @@ export const hostBudgetsContract = {
   list: budgets.output(z.array(budgetStatusSchema)),
 
   ledger: budgets
-    .errors({ NOT_FOUND: { message: 'no budget has that ID', status: 404 } })
+    .errors({ NOT_FOUND: { message: 'no budget has that ID' } })
     .input(z.strictObject({ budgetID: z.string().min(1) }))
     .output(
       z.object({

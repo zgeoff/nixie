@@ -117,7 +117,7 @@ test('it shows no recovery code and says a newer one exists when the vault refus
     http.post('https://nixie.test/rpc/vault/replaceRecoveryCode', () =>
       HttpResponse.json(
         {
-          json: { defined: true, code: 'LOCK_KEY_EXISTS', status: 409, message: 'stale' },
+          json: { defined: true, code: 'LOCK_KEY_EXISTS', message: 'stale' },
           meta: [],
         },
         { status: 409 },
@@ -234,7 +234,6 @@ test('it says which passkey to tap when the vault answers that the tapped passke
           json: {
             defined: true,
             code: 'NO_COPY',
-            status: 403,
             message: 'This passkey holds no copy',
           },
           meta: [],

@@ -278,10 +278,7 @@ test('#approve refuses edited files that fail the seed checks with their code', 
     }),
   ]);
 
-  expect(settled).toMatchObject([
-    { status: 'rejected', reason: { code: 'SKILL_CHECK', status: 400 } },
-  ]);
-
+  expect(settled).toMatchObject([{ status: 'rejected', reason: { code: 'SKILL_CHECK' } }]);
   expect(ctx.runInForceSeed).not.toHaveBeenCalled();
 });
 
@@ -334,10 +331,7 @@ test('#approve refuses a proposal whose base the skill in force moved past with 
     ctx.client.approve({ proposalID: 'p8w2n4c6ld', skillHash: skill.skillHash }),
   ]);
 
-  expect(settled).toMatchObject([
-    { status: 'rejected', reason: { code: 'STALE_BASE', status: 409 } },
-  ]);
-
+  expect(settled).toMatchObject([{ status: 'rejected', reason: { code: 'STALE_BASE' } }]);
   expect(ctx.runInForceSeed).not.toHaveBeenCalled();
 });
 
@@ -410,7 +404,5 @@ test('#reject answers a closed proposal with its typed code', async () => {
     ctx.client.reject({ proposalID: 'p8w2n4c6ld', skillHash: 'hash-c', reason: 'not now' }),
   ]);
 
-  expect(settled).toMatchObject([
-    { status: 'rejected', reason: { code: 'PROPOSAL_CLOSED', status: 409 } },
-  ]);
+  expect(settled).toMatchObject([{ status: 'rejected', reason: { code: 'PROPOSAL_CLOSED' } }]);
 });

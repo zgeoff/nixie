@@ -4,7 +4,7 @@ import { reusedIDErrors } from './reused-id-errors';
 import { signedIn } from './signed-in';
 
 const checkedExport = signedIn.errors(reusedIDErrors).errors({
-  MEMORY_NOT_STARTED: { message: 'The memory store has not started yet', status: 503 },
+  MEMORY_NOT_STARTED: { message: 'The memory store has not started yet' },
 });
 
 const exportEvent = z.union([

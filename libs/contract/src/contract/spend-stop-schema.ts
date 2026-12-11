@@ -134,5 +134,4 @@ export const spendRaiseOutputSchema = z.union([
 
 export const spendStopStandsError = {
   message: 'Model spending is stopped, and nixie resumes when the stop clears',
-  status: 409,
 } as const;

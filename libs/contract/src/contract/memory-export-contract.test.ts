@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
+import { readInputSchema } from '../test-utils/read-input-schema';
 import { memoryExportContract } from './memory-export-contract';
 
 test('it refuses an export without its client action ID', () => {
   expect(
-    memoryExportContract.export['~orpc'].inputSchema?.safeParse({}).error?.issues,
+    readInputSchema(memoryExportContract.export, 'export').safeParse({}).error?.issues,
   ).toPartiallyContain({ path: ['clientActionID'] });
 });
 

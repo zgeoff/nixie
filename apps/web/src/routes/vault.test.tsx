@@ -742,7 +742,7 @@ test('it asks for no tap and shows no recovery code at a lock that finds the loc
 
         return HttpResponse.json(
           {
-            json: { defined: true, code: 'NO_LOCK_KEY', status: 409, message: 'no lock key' },
+            json: { defined: true, code: 'NO_LOCK_KEY', message: 'no lock key' },
             meta: [],
           },
           { status: 409 },

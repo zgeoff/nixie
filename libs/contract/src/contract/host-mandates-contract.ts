@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ruleConditionSchema } from './rule-condition-schema';
 
 const mandates = oc.errors({
-  NOT_FOUND: { message: 'no mandate has that ID', status: 404 },
+  NOT_FOUND: { message: 'no mandate has that ID' },
 });
 
 const hostMandateRuleSchema = z.object({

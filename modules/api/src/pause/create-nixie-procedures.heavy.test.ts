@@ -34,14 +34,14 @@ async function setupTest(features: readonly FeatureID[] = []) {
 
 test('#nixie.read gives null while nixie runs', async () => {
   const ctx = await setupTest();
-  const read = await ctx.client.nixie.read({});
+  const read = await ctx.client.nixie.read();
 
   expect(read).toStrictEqual({ paused: null, features: [] });
 });
 
 test('#nixie.read reports the features that are on', async () => {
   const ctx = await setupTest(['voice', 'spend']);
-  const read = await ctx.client.nixie.read({});
+  const read = await ctx.client.nixie.read();
 
   expect(read).toStrictEqual({ paused: null, features: ['voice', 'spend'] });
 });
@@ -49,7 +49,7 @@ test('#nixie.read reports the features that are on', async () => {
 test('#nixie.read refuses a caller with no session', async () => {
   const ctx = await setupTest();
 
-  const read = buildTestClient(ctx.url).nixie.read({});
+  const read = buildTestClient(ctx.url).nixie.read();
 
   await Promise.allSettled([read]);
 
@@ -79,7 +79,7 @@ test('#nixie.read gives the pause that #nixie.pause wrote', async () => {
     clientActionID: '4b2d6f8a-1c3e-4a5b-9d7f-0e2c4a6b8d1f',
   });
 
-  const read = await ctx.client.nixie.read({});
+  const read = await ctx.client.nixie.read();
 
   expect(read).toStrictEqual({ ...paused, features: [] });
 });
@@ -250,7 +250,7 @@ test('#nixie.read gives the cause restore for a restore pause', async () => {
     }),
   );
 
-  const read = await ctx.client.nixie.read({});
+  const read = await ctx.client.nixie.read();
 
   expect(read).toStrictEqual({
     paused: { cause: 'restore', since: expect.toBeValidDate() },

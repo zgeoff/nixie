@@ -48,7 +48,7 @@ test('#spend.counts gives each route its day and month count in US dollars, with
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
 
-  const counts = await ctx.client.spend.counts({});
+  const counts = await ctx.client.spend.counts();
 
   expect(counts).toStrictEqual({
     providers: [
@@ -79,7 +79,7 @@ test('#spend.counts gives each route its day and month count in US dollars, with
 test('#spend.counts refuses a caller with no session', async () => {
   const ctx = await setupTest();
 
-  const counts = buildTestClient(ctx.url).spend.counts({});
+  const counts = buildTestClient(ctx.url).spend.counts();
 
   await Promise.allSettled([counts]);
 
@@ -89,7 +89,7 @@ test('#spend.counts refuses a caller with no session', async () => {
 test('#spend.read refuses a caller with no session', async () => {
   const ctx = await setupTest();
 
-  const read = buildTestClient(ctx.url).spend.read({});
+  const read = buildTestClient(ctx.url).spend.read();
 
   await Promise.allSettled([read]);
 
@@ -101,7 +101,7 @@ test('#spend.read lists the route at its day limit and leaves nixie clear', asyn
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
 
-  const read = await ctx.client.spend.read({});
+  const read = await ctx.client.spend.read();
 
   expect(read).toStrictEqual({
     state: 'clear',
@@ -127,7 +127,7 @@ test('#spend.read gives the trip of the turn count with its limit, its count and
 
   await ctx.writeTurns(3);
 
-  const read = await ctx.client.spend.read({});
+  const read = await ctx.client.spend.read();
 
   expect(read).toMatchObject({
     state: 'tripped',
@@ -147,7 +147,7 @@ test('#spend.read gives unreachable when the gateway does not answer', async () 
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
-  const read = await ctx.client.spend.read({});
+  const read = await ctx.client.spend.read();
 
   expect(read).toStrictEqual({ state: 'unreachable', routes: [], providers: [] });
 });
@@ -209,7 +209,7 @@ test('#spend.read lists the provider at its day limit with its routes and leaves
     value: buildProviderTrippedGatewayStatus(),
   });
 
-  const read = await ctx.client.spend.read({});
+  const read = await ctx.client.spend.read();
 
   expect(read).toStrictEqual({
     state: 'clear',

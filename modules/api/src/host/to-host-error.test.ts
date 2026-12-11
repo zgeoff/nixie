@@ -8,32 +8,38 @@ test('it builds the declared error for the code a memory store error carries', (
   });
 
   const built = toHostError(error, {
-    STALE_VERSION: (options) => new ORPCError('STALE_VERSION', { status: 409, ...options }),
+    STALE_VERSION: (options) => new ORPCError('STALE_VERSION', options),
   });
 
   expect(built).toMatchObject({
     code: 'STALE_VERSION',
-    status: 409,
     message: 'the item has moved past version 1',
     cause: error,
   });
 });
 
-test('it answers 500 with the reason of an error whose code the contract does not declare', () => {
+test('it builds an internal server error with the reason of an error whose code the contract does not declare', () => {
   const error = Object.assign(new Error('the change is closed'), { code: 'CHANGE_CLOSED' });
 
   expect(toHostError(error, {})).toMatchObject({
     code: 'INTERNAL_SERVER_ERROR',
-    status: 500,
     message: 'the change is closed',
     cause: error,
   });
 });
 
-test('it answers 500 with the text of a thrown value that is not an error', () => {
+test('it builds an internal server error with the text of a thrown value that is not an error', () => {
   expect(toHostError('the database is locked', {})).toMatchObject({
     code: 'INTERNAL_SERVER_ERROR',
-    status: 500,
     message: 'the database is locked',
+  });
+});
+
+test('it builds an internal server error with its default message for an error with an empty one', () => {
+  const error = Object.assign(new Error('the reset failed'), { message: '' });
+
+  expect(toHostError(error, {})).toMatchObject({
+    code: 'INTERNAL_SERVER_ERROR',
+    message: 'Internal Server Error',
   });
 });

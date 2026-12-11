@@ -136,9 +136,15 @@ test('#files.read serves a type that is not an image as application/octet-stream
     body: JSON.stringify({ json: { file: seeded.files[0]?.file } }),
   });
 
-  const body = await response.text();
-
-  expect(body).toMatch(/filename="page\.html"\r\nContent-Type: application\/octet-stream\r\n/u);
+  expect({
+    status: response.status,
+    type: response.headers.get('content-type'),
+    disposition: response.headers.get('content-disposition'),
+  }).toStrictEqual({
+    status: 200,
+    type: 'application/octet-stream',
+    disposition: expect.stringContaining('filename="page.html"'),
+  });
 });
 
 test('#files.read answers FILE_NOT_FOUND for an unknown ID', async () => {

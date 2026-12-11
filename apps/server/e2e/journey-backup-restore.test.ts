@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ContractClient } from '@heynixie/contract';
-import { clientHeaderName } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { pendingRestoreSchema } from '@heynixie/log/storage';
 import {
   createTestClient,
@@ -12,7 +12,6 @@ import {
 } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 import { z } from 'zod';
 
 test('it backs up a running server and restores it into an empty data directory through the nixie executable, and the restarted server starts paused and takes no step until nixie resumes', async () => {
@@ -140,8 +139,8 @@ test('it backs up a running server and restores it into an empty data directory 
 
   // The restored key store keeps the device session that enrolled before the backup.
   const restoredClient = createORPCClient<ContractClient>(
-    new RPCLink({
-      url: `http://127.0.0.1:${String(listening['port'])}/rpc`,
+    buildRPCLink({
+      baseURL: `http://127.0.0.1:${String(listening['port'])}`,
       headers: { [clientHeaderName]: 'test', authorization: `Bearer ${api.token}` },
     }),
   );

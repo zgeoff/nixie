@@ -4,11 +4,11 @@ import { reusedIDErrors } from './reused-id-errors';
 import { signedIn } from './signed-in';
 
 const notebookView = signedIn.errors({
-  NOTEBOOK_NOT_STARTED: { message: 'The notebook has not started yet', status: 503 },
+  NOTEBOOK_NOT_STARTED: { message: 'The notebook has not started yet' },
 });
 
 const noteView = notebookView.errors({
-  UNKNOWN_NOTE: { message: 'No note has this ID', status: 404 },
+  UNKNOWN_NOTE: { message: 'No note has this ID' },
 });
 
 const noteIDSchema = z.string().min(1).max(200);
@@ -130,7 +130,7 @@ export const notebookContract = {
   // appends the one notebook.private_opened record
   openPrivate: noteView
     .errors(reusedIDErrors)
-    .errors({ NOT_PRIVATE: { message: 'The note is not private', status: 409 } })
+    .errors({ NOT_PRIVATE: { message: 'The note is not private' } })
     .input(
       z.object({
         clientActionID: z.uuid(),
@@ -162,7 +162,7 @@ export const notebookContract = {
 
   forget: noteView
     .errors(reusedIDErrors)
-    .errors({ STALE_VERSION: { message: 'The note has moved past that version', status: 409 } })
+    .errors({ STALE_VERSION: { message: 'The note has moved past that version' } })
     .input(targetSchema.extend({ clientActionID: z.uuid() }))
     .output(z.object({ forgottenAt: z.date(), backup: forgetBackupSchema })),
 };

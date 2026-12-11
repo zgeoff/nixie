@@ -95,7 +95,6 @@ export type DeviceEvent = z.output<typeof deviceEventSchema>;
 
 export const notADeviceError = {
   message: 'This session has no device. Register one first',
-  status: 409,
 };
 
 // A call on the session's own device row. A full session that holds no row registers one first.
@@ -115,7 +114,7 @@ export const devicesContract = {
   // other content by now.
   pageError: ownDevice
     .errors({
-      STALE: { message: 'The region no longer shows that content', status: 409 },
+      STALE: { message: 'The region no longer shows that content' },
     })
     .input(
       z.object({
@@ -131,7 +130,7 @@ export const devicesContract = {
   // by now or the screen is off, and returns with nothing kept when a limit drops the event.
   pageEvent: ownDevice
     .errors({
-      STALE: { message: 'The region no longer shows that content', status: 409 },
+      STALE: { message: 'The region no longer shows that content' },
     })
     .input(
       z.object({
@@ -151,10 +150,10 @@ export const devicesContract = {
   // a fetch that has returned nothing yet.
   pageData: ownDevice
     .errors({
-      STALE: { message: 'The region no longer shows that content', status: 409 },
-      NOT_DECLARED: { message: 'The page did not declare that URL', status: 404 },
-      REFUSED: { message: 'The fetch of that URL was refused', status: 403 },
-      NOT_READY: { message: 'The fetch of that URL has returned nothing yet', status: 409 },
+      STALE: { message: 'The region no longer shows that content' },
+      NOT_DECLARED: { message: 'The page did not declare that URL' },
+      REFUSED: { message: 'The fetch of that URL was refused' },
+      NOT_READY: { message: 'The fetch of that URL has returned nothing yet' },
     })
     .input(
       z.object({
@@ -179,7 +178,7 @@ export const devicesContract = {
 
   readImage: ownDevice
     .errors({
-      NOT_SHOWN: { message: 'The device does not show this image now', status: 404 },
+      NOT_SHOWN: { message: 'The device does not show this image now' },
     })
     .input(z.object({ image: z.string().min(1).max(100) }))
     .output(z.file()),

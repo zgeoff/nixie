@@ -1,7 +1,6 @@
 import type { ContractClient } from '@heynixie/contract';
-import { clientHeaderName, sessionCookieName } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName, sessionCookieName } from '@heynixie/contract';
 import { ORPCError, createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 import { buildForwardHeaders } from './build-forward-headers';
 import { renderReturnError } from './render-return-error';
 
@@ -18,9 +17,9 @@ export async function handleMcpReturn(apiURL: string, request: Request): Promise
   );
 
   const client = createORPCClient<ContractClient>(
-    new RPCLink({
+    buildRPCLink({
+      baseURL: apiURL,
       headers: { ...buildForwardHeaders(sessionToken ?? undefined), [clientHeaderName]: 'web' },
-      url: `${apiURL}/rpc`,
     }),
   );
 

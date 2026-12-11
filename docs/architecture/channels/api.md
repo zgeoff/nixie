@@ -40,6 +40,14 @@ credential in each handler that requires one. Keep a procedure in the contract w
 replaces its handler with a typed `FEATURE_OFF` refusal. The server uses a separate contract and
 router for host commands and controls access through the local control socket.
 
+When a procedure refuses a call, the API answers with the HTTP status for the error's code from
+`ERROR_STATUS_MAP` in the contract package, and the host control socket answers from the same table.
+Give the table a status for each code the contract declares, or a test fails. When a procedure fails
+with an error that has no declared code, the API answers `INTERNAL_SERVER_ERROR` with HTTP 500. For
+an oRPC error whose code the table lacks, the API answers 500 and keeps the code. A call that passes
+the entry checks with a method other than POST, PUT, PATCH or DELETE gets `METHOD_NOT_SUPPORTED`
+with 405 and runs no procedure.
+
 ## Credentials and scope
 
 Before checking a token, the RPC entry returns HTTP 403 for procedure calls without a nonempty

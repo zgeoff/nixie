@@ -1,8 +1,7 @@
 import { buildTestClient, createTestAuthenticator } from '@heynixie/api/test-utils';
 import type { ContractClient } from '@heynixie/contract';
-import { clientHeaderName } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 import invariant from 'tiny-invariant';
 import { runHostCommand } from './run-host-command';
 
@@ -29,8 +28,8 @@ export async function connectTestGoogle(
   host: TestHost,
 ): Promise<ConnectedGoogle> {
   const client = createORPCClient<ContractClient>(
-    new RPCLink({
-      url: `${signedIn.url}/rpc`,
+    buildRPCLink({
+      baseURL: signedIn.url,
       headers: {
         [clientHeaderName]: 'test',
         authorization: `Bearer ${signedIn.token}`,

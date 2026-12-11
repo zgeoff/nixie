@@ -464,6 +464,35 @@ test('it retries a waiting send at once when the page becomes visible', async ()
   expect(ctx.timer.countPending()).toBe(0);
 });
 
+test('it leaves a send the API refused before any procedure ran for you to retry', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  server.use(
+    http.post(
+      '*/rpc/conversation/send',
+      () => new HttpResponse('the client header is missing', { status: 403 }),
+    ),
+  );
+
+  act(() => {
+    ctx.rendered.result.current.add({
+      clientMessageId: '9a3c5e7b-1d2f-4b6a-8c0e-2f4a6b8d0c13',
+      spans: [{ end: 16, source: 'typed', start: 0 }],
+      text: 'Water the ferns.',
+      thread: 'conversation',
+    });
+  });
+
+  await waitFor(() => {
+    expect(ctx.rendered.result.current.entries[0]?.status).toBe('failed');
+  });
+
+  expect(ctx.rendered.result.current.entries[0]?.retryAt).toBeUndefined();
+  expect(ctx.timer.countPending()).toBe(0);
+});
+
 test('it leaves a send the API refused for you to retry', async () => {
   const ctx = setupTest();
 
@@ -477,7 +506,6 @@ test('it leaves a send the API refused for you to retry', async () => {
             code: 'THREAD_NOT_FOUND',
             defined: true,
             message: 'No thread has this ID',
-            status: 404,
           },
         },
         { status: 404 },
@@ -515,7 +543,6 @@ test('it records why the API refused an audio file', async () => {
             code: 'AUDIO_REFUSED',
             defined: true,
             message: 'An audio file is too long',
-            status: 422,
             data: { position: 0, reason: 'too_long' },
           },
         },

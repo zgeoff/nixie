@@ -51,12 +51,11 @@ const lockChallengeSchema = z.object({
 
 const registrationErrors = {
   ...passkeyFailedError,
-  TOO_MANY_PASSKEYS: { message: 'Ten passkeys are live already', status: 409 },
+  TOO_MANY_PASSKEYS: { message: 'Ten passkeys are live already' },
   ORIGIN_UNSUPPORTED: {
     message: 'A passkey needs an https origin with a domain name',
-    status: 400,
   },
-  ORIGIN_CHANGED: { message: 'Live passkeys hold another origin', status: 409 },
+  ORIGIN_CHANGED: { message: 'Live passkeys hold another origin' },
 };
 
 export const passkeyContract = {
@@ -88,8 +87,8 @@ export const passkeyContract = {
   registrationOptions: signedIn
     .errors(registrationErrors)
     .errors({
-      CODE_REQUIRED: { message: 'A host code is required', status: 403 },
-      CODE_INVALID: { message: 'The host code is unknown, used or lapsed', status: 403 },
+      CODE_REQUIRED: { message: 'A host code is required' },
+      CODE_INVALID: { message: 'The host code is unknown, used or lapsed' },
     })
     .input(
       z.object({
@@ -112,7 +111,6 @@ export const passkeyContract = {
     .errors({
       REGISTRATION_FAILED: {
         message: 'The registration failed',
-        status: 400,
         data: z.object({ reason: z.string() }),
       },
       TOO_MANY_PASSKEYS: registrationErrors.TOO_MANY_PASSKEYS,
@@ -138,9 +136,9 @@ export const passkeyContract = {
     .errors(reusedIDErrors)
     .errors(passkeyFailedError)
     .errors({
-      NOT_FOUND: { message: 'No passkey has this ID', status: 404 },
+      NOT_FOUND: { message: 'No passkey has this ID' },
       PASSKEY_NEEDED: passkeyNeededError,
-      PASSKEY_REQUIRED: { message: 'A revoke needs a passkey check', status: 403 },
+      PASSKEY_REQUIRED: { message: 'A revoke needs a passkey check' },
     })
     .input(
       z.object({

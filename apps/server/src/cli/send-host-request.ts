@@ -1,4 +1,5 @@
 import type { HostContractClient } from '@heynixie/contract';
+import { readErrorStatus } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { buildHostClient } from './build-host-client';
 
@@ -14,7 +15,9 @@ export async function sendHostRequest<T>(
       throw error;
     }
 
-    throw new Error(`nixie answered the ${name} request with ${error.status}: ${error.message}`, {
+    const status = String(readErrorStatus(error) ?? error.code);
+
+    throw new Error(`nixie answered the ${name} request with ${status}: ${error.message}`, {
       cause: error,
     });
   }

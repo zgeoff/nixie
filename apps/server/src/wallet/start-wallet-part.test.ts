@@ -137,7 +137,7 @@ test('it seals an added card and shows it to wallet.read with nothing spent', as
 
   const added = await ctx.addCard(ctx.card);
   const read = await ctx.callTool('wallet.read', {});
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect({
     clearNumber: await ctx.readClearPlaces(ctx.card.secret.number),

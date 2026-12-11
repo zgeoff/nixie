@@ -8,8 +8,8 @@ import { signedIn } from './signed-in';
 const imagesProcedure = signedIn.errors(featureOffErrors);
 const checkedAction = imagesProcedure.errors(reusedIDErrors);
 const imageIDSchema = z.string().min(1).max(100);
-const unknownImage = { message: 'No stored image has this ID', status: 404 } as const;
-const imageForgotten = { message: 'A forget made this image unreadable', status: 410 } as const;
+const unknownImage = { message: 'No stored image has this ID' } as const;
+const imageForgotten = { message: 'A forget made this image unreadable' } as const;
 
 export const imagesContract = {
   list: imagesProcedure
