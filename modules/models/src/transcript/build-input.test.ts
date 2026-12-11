@@ -513,7 +513,6 @@ test('it lets no field of a started request and no text of an ended request reac
       purpose: 'turn',
       stepKey: 'step-started-7QX',
       inputHash: 'efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef',
-      inputBytes: 512,
     }),
   });
 

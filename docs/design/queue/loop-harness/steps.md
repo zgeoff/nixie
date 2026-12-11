@@ -93,9 +93,9 @@ Records inside a step:
 
 - A step commits each of these in a transaction of its own, which first checks the step's lease with
   `readLeasedStepHop`, as [records](records.md#constraints) describes: the input it adds, the start
-  of a request, the end of a request, each `tool_called`, and each `tool_result` with its input
-  record.
+  of a request, the end of a request, and each `tool_called`.
 - These records share one transaction, and no others do:
+  - a `tool_result` and its input record, which `writeBesideResult` writes;
   - the `tool_called` and the `tool_result` of a call that the recorder refuses, caps or denies, as
     today;
   - a `model.message` with text and its `model.reply`;
@@ -136,15 +136,15 @@ Where a step meets the records and results that exist:
   writes that record in a transaction of its own. The record is filled as `buildStepResult` fills it
   today, with these values from the turn's records:
 
-  | Field                                    | What it holds on this harness                                              |
-  | ---------------------------------------- | -------------------------------------------------------------------------- |
-  | `outcome`, `isSilent`                    | what `pickTurnEnd` gives                                                   |
-  | `stopReason`                             | the `stop` of the turn's last `model.message`, or null                     |
-  | `turns`                                  | the turn's `model.request_started` records, which the request limit counts |
-  | the 4 token sums, `dollars`              | the usage of each `model.message` and `model.request_ended` of the turn    |
-  | `contextSize`, `contextWindow`           | the context of the turn's last `model.message`, and the profile's window   |
-  | `sessionImageBytes`, `sessionImageCount` | 0, because no session holds images                                         |
-  | the memory and notice marks              | the `marks` of the turn's inbox input records, under the inbox rules       |
+  | Field                                    | What it holds on this harness                                                             |
+  | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+  | `outcome`, `isSilent`                    | what `pickTurnEnd` gives                                                                  |
+  | `stopReason`                             | the `stop` of the turn's last `model.message`, or null                                    |
+  | `turns`                                  | the turn's `model.request_started` records, which the request limit counts                |
+  | the 4 token sums, `dollars`              | the usage of each `model.message` and `model.request_ended` of the turn                   |
+  | `contextSize`, `contextWindow`           | the context of the turn's last `model.message` that holds usage, and the profile's window |
+  | `sessionImageBytes`, `sessionImageCount` | 0, because no session holds images                                                        |
+  | the memory and notice marks              | the `marks` of the turn's inbox input records, under the inbox rules                      |
 
 - A result that ends the turn, such as the one `turn.end_silently` returns, has `endsTurn` in its
   input record's payload, so a step that starts after a kill still ends the turn.
@@ -244,7 +244,7 @@ After a kill of the guest or the host:
   block with an ID from `mintBlockID`, stored once in the record. A request that ended as
   `interrupted` or `aborted` adds no notice, because no part of it reached the transcript.
 - For `needs_request` with an open request, the step stores `model.request_ended` with the outcome
-  `interrupted` and an estimate of its usage, then goes on to a new request.
+  `interrupted` and no usage, then goes on to a new request.
 
 Queued actions across a turn:
 
@@ -285,18 +285,17 @@ Request limits and spend:
   commits with `model.turn_ended` and the outcome `limit`, and its result names no limit, as on the
   older harnesses. The task run's `turns` meter counts the turn once, and that turn does not end the
   task run on a meter.
-- A `model.message` or a `model.request_ended` whose guest reported no usage holds an estimate,
-  marked `isEstimated`: the input tokens of the transcript's last answered request, or 2 tokens for
-  each 5 of `inputBytes` when it has none, and no output tokens. A request whose frame never left
-  holds the estimate too, because the host cannot tell it from one that a kill cut.
+- A `model.message` or a `model.request_ended` whose guest reported no usage holds none, and counts
+  nothing toward any spend count. A request that a kill cut, or whose frame never left, holds none
+  too.
 - nixie counts spend in 4 places, and the harness changes none of them:
 
-  | Count                                | What it reads                                                            | On this harness                                                  |
-  | ------------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-  | the task run's budget, `onModelCall` | the usage of each model call, as it happens                              | the step calls it once when it stores a request's message or end |
-  | the task run's dollars meter         | `model.turn_ended`, `model.session_summarized`, `task.failed_turn_spent` | the same 3 records                                               |
-  | the spend page's count of turns      | each `model.turn_ended`                                                  | one for each turn, as today                                      |
-  | the model gateway                    | each request that passes it                                              | its own count, which the host never reads                        |
+  | Count                                | What it reads                                                            | On this harness                                                                   |
+  | ------------------------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+  | the task run's budget, `onModelCall` | the usage of each model call, as it happens                              | the step calls it once when it stores a request's message or end that holds usage |
+  | the task run's dollars meter         | `model.turn_ended`, `model.session_summarized`, `task.failed_turn_spent` | the same 3 records                                                                |
+  | the spend page's count of turns      | each `model.turn_ended`                                                  | one for each turn, as today                                                       |
+  | the model gateway                    | each request that passes it                                              | its own count, which the host never reads                                         |
 
 - A step error carries one `task.failed_turn_spent` record, the record the dollars meter reads for a
   turn that failed, with the dollars of the turn's requests that no earlier such record counts. The
@@ -345,9 +344,9 @@ Messages that arrive while a step works:
   input before its request, so the model reads it between 2 rounds.
 - An interrupt of the step aborts `StepInput.interrupt`, and the step keeps its lease. The host then
   sends the `abort` frame. The host waits up to 5 seconds for the frame that ends the request, then
-  stores `model.request_ended` with the outcome `aborted`, with the usage that frame holds or an
-  estimate. An `answer` frame that arrives after the abort ends the request the same way, and its
-  message is dropped.
+  stores `model.request_ended` with the outcome `aborted`, with the usage that frame holds, or none.
+  An `answer` frame that arrives after the abort ends the request the same way, and its message is
+  dropped.
 - When no frame ends the request within the 5 seconds, the host stops the guest, so no request of
   the old guest is still in flight.
 - After the abort the step sends no request, and its result holds a `model.turn_ended` with the
@@ -386,8 +385,8 @@ A forget during a step:
 
 Compaction and overflow:
 
-- A step that starts a turn compacts first when the newest `model.message` after the transcript's
-  opening record holds a context at or past the threshold that
+- A step that starts a turn compacts first when the context of the newest `model.message` with usage
+  after the transcript's opening record is at or past the threshold that
   [compaction](../../../architecture/core/conversation-turns.md#compaction) describes. A transcript
   with no answer since its opening never compacts. The step first writes any opening record that
   [records](records.md#constraints) calls for, so it never compacts an invalidated transcript, and a
@@ -420,8 +419,6 @@ Compaction and overflow:
   direct call or an allowed queued call, and the action hash on the intent finds the first and the
   third. Running a read-only tool again was the other option, and it needed the prepared facts of
   each call on the intent.
-- **The estimate is 2 tokens for each 5 bytes.** The provider package adds text and tools of its
-  own, so 1 token for each 4 bytes read 36% low on both of the spike's samples.
 - **The first interruption of a step is free, and each later one is a step error.** A deploy that
   lands mid-turn then delays nothing, and the step-error limit stops a step that kills its process.
   A count of its own for interrupted requests was the other option.
@@ -476,9 +473,9 @@ Compaction and overflow:
   writes a second note or searches again on a paid tool, as the scripted model did in the spike. You
   see 2 copies and can forget one, and the budget shows a second charge. The action queue's unknown
   outcome covers every tool with an effect outside nixie.
-- **A request that a kill cuts is counted by an estimate, and so is one whose frame never left.** It
-  reaches the spend count of a deployment with no gateway, which can read above the bill by one
-  request, or below it by part of one. With a gateway, the gateway counts it.
+- **A request that ends with no reported usage, such as one a host kill cuts, counts nothing.** A
+  task's budget can therefore run a little past its number. You see the request in the provider's
+  own usage, and the provider's limit on the key, the plan or the card caps the overrun.
 - **A frame past the guest's limit stops the thread until you forget the large input.** No later
   step leaves text out, so each step that meets it throws `frame_over_limit` again. It reaches you
   as a conversation that waits, or a task that fails, with a cause that names the size. You put it

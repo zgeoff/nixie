@@ -137,7 +137,17 @@ test('it counts a request whose input hash an earlier one holds, lists each requ
     {
       kind: 'model.request_ended',
       sequence: 13,
-      payload: { outcome: 'failed', error: 'guest', isEstimated: true },
+      payload: {
+        outcome: 'failed',
+        error: 'overloaded',
+        usage: {
+          uncachedInputTokens: 640,
+          cacheReadTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
+          outputTokens: 12,
+        },
+      },
     },
     { kind: 'model.request_started', sequence: 14, payload: { inputHash: 'sha256:b' } },
     { kind: 'model.reply', sequence: 15, payload: { isKept: true } },
@@ -156,7 +166,7 @@ test('it counts a request whose input hash an earlier one holds, lists each requ
     requests: 3,
     repeatedRequests: 1,
     messages: 0,
-    requestEnds: ['interrupted', 'failed:guest estimated'],
+    requestEnds: ['interrupted uncounted', 'failed:overloaded'],
     turnEnds: ['finished'],
     keptReplies: 2,
     voidedKeptReplies: 1,

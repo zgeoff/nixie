@@ -123,7 +123,7 @@ test('it drops the answer of a step that lost its lease mid-request, and the ste
       requests: 2,
       repeatedRequests: 1,
       messages: 1,
-      requestEnds: ['interrupted estimated'],
+      requestEnds: ['interrupted uncounted'],
       turnEnds: ['finished'],
       keptReplies: 1,
       voidedKeptReplies: 0,

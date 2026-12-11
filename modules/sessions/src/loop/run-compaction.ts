@@ -14,9 +14,7 @@ import { buildLoopStepError } from './build-loop-step-error';
 import type { MessageAnswer } from './build-message-record';
 import { buildTranscriptInput } from './build-transcript-input';
 import type { OpeningDefinitions } from './build-transcript-opened';
-import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
-import { pickRequestEstimate } from './pick-request-estimate';
 import { pickSummaryText } from './pick-summary-text';
 import { runModelRequest } from './run-model-request';
 import type { LoopStep } from './types';
@@ -68,13 +66,10 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     await waitAtLoopPoint(loop, 'loop.compaction.before');
   }
 
-  const serialized = serializeInput(input);
-
   const sent = await runModelRequest(loop, {
     purpose: 'compaction',
     input,
-    serialized,
-    inputHash: hashText(serialized),
+    inputHash: hashText(serializeInput(input)),
 
     // the compaction's input holds a line of text in place of each image
     images: [],
@@ -83,9 +78,7 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
   const end = sent.end;
 
   if (end.kind === 'answer') {
-    const estimate = pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes);
-
-    return runCompactionAnswer(loop, plan, { request: sent.request, frame: end.frame, estimate });
+    return runCompactionAnswer(loop, plan, { request: sent.request, frame: end.frame });
   }
 
   await writeUnansweredEnd(loop, sent, end);
@@ -127,8 +120,7 @@ async function runCompactionAnswer(
     await writeRequestEnd(loop, reply.request, {
       outcome: 'failed',
       error: 'unknown',
-      usage: reply.frame.usage ?? reply.estimate,
-      ...(reply.frame.usage === undefined ? { isEstimated: true as const } : {}),
+      ...(reply.frame.usage === undefined ? {} : { usage: reply.frame.usage }),
       detail: 'the compaction answer held no summary',
     });
 

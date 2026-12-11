@@ -114,7 +114,7 @@ test('it stores nothing after a stop mid-request, stops the guest before the hel
       requests: 2,
       repeatedRequests: 1,
       messages: 1,
-      requestEnds: ['interrupted estimated'],
+      requestEnds: ['interrupted uncounted'],
       turnEnds: ['finished'],
       keptReplies: 1,
       voidedKeptReplies: 0,

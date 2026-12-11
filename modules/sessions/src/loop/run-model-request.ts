@@ -1,5 +1,4 @@
 import { withWriteTransaction } from '@heynixie/log/records';
-import { countInputBytes } from '@heynixie/models';
 import type { TurnProfile } from '@heynixie/wire/guest';
 import { hostFrameLimitBytes } from '@heynixie/wire/guest';
 import type {
@@ -28,8 +27,7 @@ export interface ModelRequest {
   readonly purpose: RequestStart['purpose'];
   readonly input: ModelInput;
 
-  // the input as serializeInput gives it, which the request's start counts, and its hash
-  readonly serialized: string;
+  // the hash of the input as serializeInput gives it
   readonly inputHash: string;
 
   // the bytes in base64 of each image the input sends, in the order of its image blocks
@@ -39,7 +37,6 @@ export interface ModelRequest {
 export interface SentRequest {
   // the sequence of its model.request_started
   readonly request: number;
-  readonly inputBytes: number;
 }
 
 export interface ModelRequestEnd extends SentRequest {
@@ -67,12 +64,9 @@ export async function runModelRequest(
 
   requireFrameWithinLimit(loop, body);
 
-  const inputBytes = countInputBytes(model.serialized);
-
   const request = await writeRequestStart(loop, {
     purpose: model.purpose,
     inputHash: model.inputHash,
-    inputBytes,
   });
 
   if (NIXIE_TEST_BUILD && model.purpose === 'turn') {
@@ -88,7 +82,7 @@ export async function runModelRequest(
   const started = await startRequestGuest(loop, log);
 
   if (started.guest === null) {
-    return { request, inputBytes, end: buildNoGuestEnd(started.error) };
+    return { request, end: buildNoGuestEnd(started.error) };
   }
 
   const guest = bindGuestStop(loop, started.guest, log);
@@ -108,7 +102,7 @@ export async function runModelRequest(
     log,
   });
 
-  return { request, inputBytes, end };
+  return { request, end };
 }
 
 // The run's turn profile, after the model gateway's route and a plan's login filled it. Only a

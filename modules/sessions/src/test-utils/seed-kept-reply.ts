@@ -29,7 +29,6 @@ export async function seedKeptReply(
   const request = await writeRequestStart(loop, {
     purpose: 'turn',
     inputHash: 'a1'.repeat(32),
-    inputBytes: 0,
   });
 
   const answer = buildMockLoopAnswer(input.text);
@@ -37,7 +36,6 @@ export async function seedKeptReply(
   const written = await writeLoopAnswer(loop, {
     request,
     frame: { ...answer, request },
-    estimate: answer.usage,
   });
 
   const reply = written?.find((record) => record.kind === modelReplyCodec.kind);

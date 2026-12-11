@@ -53,7 +53,9 @@ export async function writeCompactionRecords(
     return null;
   }
 
-  await loop.step.run.onModelCall?.(answer.frame.usage ?? answer.estimate);
+  if (answer.frame.usage !== undefined) {
+    await loop.step.run.onModelCall?.(answer.frame.usage);
+  }
 
   const opened = written.find((record) => record.kind === modelTranscriptOpenedCodec.kind);
 
@@ -62,10 +64,11 @@ export async function writeCompactionRecords(
   return opened.sequence;
 }
 
-// A later opening reads its recent turns from after the newest turn the summary covers.
+// A later opening reads its recent turns from after the newest turn the summary covers. An answer
+// that reported no usage leaves the summary's usage and dollars out.
 function buildSummaryRecord(loop: LoopStep, answer: CompactionAnswer): RecordInput {
   const run = loop.step.run;
-  const usage = answer.frame.usage ?? answer.estimate;
+  const usage = answer.frame.usage;
   const prices = run.profile.profile.prices;
   const turnEnded = loop.records.findLast((record) => record.kind === modelTurnEndedCodec.kind);
 
@@ -79,13 +82,19 @@ function buildSummaryRecord(loop: LoopStep, answer: CompactionAnswer): RecordInp
         ...(answer.contextSize === null ? {} : { contextSize: answer.contextSize }),
         summaryTokens: countTextTokens(answer.summary),
         isCut: false,
-        usage: {
-          inputTokens: usage.uncachedInputTokens,
-          outputTokens: usage.outputTokens,
-          cacheReadTokens: usage.cacheReadTokens,
-          cacheWriteTokens: usage.cacheWrite5mTokens + usage.cacheWrite1hTokens,
-        },
-        ...(prices === null ? {} : { dollars: buildCallCost(usage, prices) }),
+        ...(usage === undefined
+          ? {}
+          : {
+              usage: {
+                inputTokens: usage.uncachedInputTokens,
+                outputTokens: usage.outputTokens,
+                cacheReadTokens: usage.cacheReadTokens,
+                cacheWriteTokens: usage.cacheWrite5mTokens + usage.cacheWrite1hTokens,
+              },
+            }),
+        ...(prices === null || usage === undefined
+          ? {}
+          : { dollars: buildCallCost(usage, prices) }),
       },
       text: answer.summary,
     },

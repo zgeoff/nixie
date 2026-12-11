@@ -7,8 +7,8 @@ export const stopSchema = z.enum(['end', 'calls', 'output_cap', 'refusal']);
 
 export type Stop = z.output<typeof stopSchema>;
 
-// An answer whose stream reported no usage holds none, and the host estimates it, as it does for a
-// failure.
+// An answer whose stream reported no usage holds none, and the host counts nothing for it, as it
+// does for a failure.
 export const answerShape = {
   type: z.literal('answer'),
   message: answerMessageSchema,

@@ -6,7 +6,6 @@ import { writeStepRecords } from './write-step-records';
 export interface RequestStart {
   readonly purpose: 'turn' | 'compaction';
   readonly inputHash: string;
-  readonly inputBytes: number;
 }
 
 // Gives the sequence of the request's model.request_started.

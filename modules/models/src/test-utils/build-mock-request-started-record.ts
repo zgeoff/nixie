@@ -22,7 +22,6 @@ export function buildMockRequestStartedRecord(overrides: RequestStartedOverrides
       purpose: overrides.purpose ?? 'turn',
       stepKey,
       inputHash: 'a1'.repeat(32),
-      inputBytes: 2048,
     }),
   });
 }

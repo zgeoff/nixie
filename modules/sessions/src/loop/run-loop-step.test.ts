@@ -15,7 +15,6 @@ import {
   bindHarness,
   inputAddedFieldsSchema,
   modelInputAddedCodec,
-  modelRequestStartedCodec,
   modelSessionInvalidatedCodec,
   writeTranscriptInvalidations,
 } from '@heynixie/models';
@@ -526,7 +525,7 @@ test('it retires on a forget an older sandbox of the conversation that still lis
   );
 });
 
-test('it stores an answer that holds no usage with the estimate, marked as estimated, and spends it', async () => {
+test('it stores an answer that holds no usage with no usage, and counts nothing for it', async () => {
   const ctx = await setupTest();
 
   const { usage: _usage, ...answer } = buildMockLoopAnswer('Bed 3 holds kale.');
@@ -535,23 +534,65 @@ test('it stores an answer that holds no usage with the estimate, marked as estim
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
 
-  const [requestStarted] = await ctx.readKinds(['model.request_started']);
   const records = await ctx.readKinds(['model.message', 'model.turn_ended']);
 
-  invariant(requestStarted !== undefined, 'the step started its request');
+  expect(
+    records.map((record) => ({
+      kind: record.kind,
+      usage: record.payload['usage'],
+      isEstimated: record.payload['isEstimated'],
+      inputTokens: record.payload['inputTokens'],
+      outputTokens: record.payload['outputTokens'],
+    })),
+  ).toStrictEqual([
+    {
+      kind: 'model.message',
+      usage: undefined,
+      isEstimated: undefined,
+      inputTokens: undefined,
+      outputTokens: undefined,
+    },
+    {
+      kind: 'model.turn_ended',
+      usage: undefined,
+      isEstimated: undefined,
+      inputTokens: 0,
+      outputTokens: 0,
+    },
+  ]);
+});
 
-  const inputBytes = modelRequestStartedCodec.decode(requestStarted.payload).inputBytes;
-  const estimate = Math.round((inputBytes * 2) / 5);
+test('it compacts at a turn start from the context of the newest answer that reported usage, when the answer after it reported none', async () => {
+  const ctx = await setupTest();
 
-  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+  const { usage: _usage, ...unreported } = buildMockLoopAnswer('Bed 4 holds leeks.');
+
+  const started = await ctx.startRunner(
     [
-      'model.message',
       {
-        isEstimated: true,
-        usage: { uncachedInputTokens: estimate, outputTokens: 0 },
+        kind: 'answer',
+        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
       },
+      {
+        kind: 'answer',
+        answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
+      },
+      { kind: 'answer', answer: unreported },
+      { kind: 'answer', answer: buildMockLoopAnswer('You asked about beds 3 and 4.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 5 holds garlic.') },
     ],
-    ['model.turn_ended', { inputTokens: estimate, outputTokens: 0 }],
+    { contextTokens: 200_000 },
+  );
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+  await ctx.sendMessage(started.runner, 'And bed 5?');
+
+  const summaries = await ctx.readKinds(['model.session_summarized']);
+
+  expect(summaries.map((record) => record.payload)).toMatchObject([
+    { trigger: 'threshold', contextSize: 170_020 },
   ]);
 });
 
@@ -606,10 +647,12 @@ test('it stores the request as failed with the guest error and fails the step wh
   ]);
 
   expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
-    ['model.request_ended', { outcome: 'failed', error: 'guest', isEstimated: true }],
-    ['task.failed_turn_spent', { taskID: 'conversation' }],
+    ['model.request_ended', { outcome: 'failed', error: 'guest' }],
+    ['task.failed_turn_spent', { taskID: 'conversation', dollars: 0 }],
     ['task.step_errored', { reason: 'guest' }],
   ]);
+
+  expect(records.at(0)?.payload['usage']).toBeUndefined();
 });
 
 test("it sums up a transcript at the threshold before the turn's request, and sends that request on a transcript that opens with the summary", async () => {
@@ -800,7 +843,7 @@ test("it compacts for an overflow on a turn's first request, stores the message 
   });
 });
 
-test("it stores a compaction answer that holds no usage with the estimate, marked as estimated, and counts it in the summary's spend", async () => {
+test("it stores a compaction answer that holds no usage with no usage, and leaves the summary's spend out", async () => {
   const ctx = await setupTest();
 
   const { usage: _usage, ...summary } = buildMockLoopAnswer('You asked what grows in bed 3.');
@@ -829,20 +872,24 @@ test("it stores a compaction answer that holds no usage with the estimate, marke
 
   invariant(compaction !== undefined, 'the step sent a compaction');
 
-  const inputBytes = modelRequestStartedCodec.decode(compaction.payload).inputBytes;
-  const estimate = Math.round((inputBytes * 2) / 5);
-
   expect(
     records
       .filter((record) => record.kind !== 'model.request_started')
-      .map((record) => [record.kind, record.payload]),
-  ).toMatchObject([
-    [
-      'model.message',
-      { request: compaction.sequence, isEstimated: true, usage: { uncachedInputTokens: estimate } },
-    ],
-    ['model.session_summarized', { usage: { inputTokens: estimate, outputTokens: 0 } }],
-    ['model.message', { stop: 'end' }],
+      .map((record) => ({
+        kind: record.kind,
+        request: record.payload['request'],
+        usage: record.payload['usage'],
+        dollars: record.payload['dollars'],
+      })),
+  ).toStrictEqual([
+    { kind: 'model.message', request: compaction.sequence, usage: undefined, dollars: undefined },
+    { kind: 'model.session_summarized', request: undefined, usage: undefined, dollars: undefined },
+    {
+      kind: 'model.message',
+      request: expect.any(Number),
+      usage: expect.any(Object),
+      dollars: undefined,
+    },
   ]);
 });
 
@@ -1117,7 +1164,7 @@ test('it writes a failed compaction at the threshold when no guest starts for it
     ['model.request_started', { purpose: 'turn' }],
     ['model.turn_ended', { outcome: 'finished' }],
     ['model.request_started', { purpose: 'compaction' }],
-    ['model.request_ended', { outcome: 'failed', error: 'guest', isEstimated: true }],
+    ['model.request_ended', { outcome: 'failed', error: 'guest' }],
     ['model.compaction_failed', { trigger: 'threshold', failures: 1 }],
     ['model.request_started', { purpose: 'turn' }],
     ['model.turn_ended', { outcome: 'finished', turns: 2 }],

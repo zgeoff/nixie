@@ -20,7 +20,6 @@ test('it builds a turn request under the step key a test gives', () => {
       purpose: 'turn',
       stepKey: 'conversation:4',
       inputHash: 'a1'.repeat(32),
-      inputBytes: 2048,
     },
     erasable: { status: 'none' },
   });
@@ -33,6 +32,5 @@ test('it builds a compaction request when a test asks for one', () => {
     purpose: 'compaction',
     stepKey: 'conversation:1',
     inputHash: 'a1'.repeat(32),
-    inputBytes: 2048,
   });
 });

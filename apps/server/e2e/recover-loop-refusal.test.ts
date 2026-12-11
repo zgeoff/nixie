@@ -74,7 +74,7 @@ test('it holds the conversation for you on a refused input, keeps the reason out
       requests: 1,
       repeatedRequests: 0,
       messages: 0,
-      requestEnds: ['failed:invalid_request estimated'],
+      requestEnds: ['failed:invalid_request uncounted'],
       turnEnds: [],
       keptReplies: 0,
       voidedKeptReplies: 0,

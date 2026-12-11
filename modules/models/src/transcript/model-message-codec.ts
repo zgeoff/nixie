@@ -15,10 +15,9 @@ export const modelMessageCodec = defineRecordCodec(
     request: z.int().nonnegative(),
     stop: z.enum(['end', 'calls', 'output_cap', 'refusal']),
     calls: z.int().nonnegative(),
-    usage: storedCallUsageSchema,
 
-    // set when the guest reported no usage
-    isEstimated: z.literal(true).exactOptional(),
+    // absent when the guest reported none, so the answer counts nothing
+    usage: storedCallUsageSchema.exactOptional(),
   }),
 );
 

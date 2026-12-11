@@ -1,4 +1,3 @@
-import type { ModelCallUsage } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { runLoopCall } from './run-loop-call';
 import type { AnswerFrame, LoopStep } from './types';
@@ -6,28 +5,28 @@ import { waitAtLoopPoint } from './wait-at-loop-point';
 import { writeLoopAnswer } from './write-loop-answer';
 
 // Stores the answer, then runs each of its calls in call order. When another step ended the
-// request first, the answer is dropped. An answer that holds no usage counts the estimate.
+// request first, the answer is dropped. An answer that holds no usage counts nothing.
 export async function runLoopAnswer(
   loop: LoopStep,
   request: number,
   answer: AnswerFrame,
-  estimate: ModelCallUsage,
 ): Promise<void> {
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.answer.arrived');
   }
 
   const frame = dropCutCalls(answer);
-  const usage = frame.usage ?? estimate;
   const calls = frame.message.content.filter((block) => block.type === 'call');
 
-  const written = await writeLoopAnswer(loop, { request, frame, estimate });
+  const written = await writeLoopAnswer(loop, { request, frame });
 
   if (written === null) {
     return;
   }
 
-  await loop.step.run.onModelCall?.(usage);
+  if (frame.usage !== undefined) {
+    await loop.step.run.onModelCall?.(frame.usage);
+  }
 
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.message.stored');

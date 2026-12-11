@@ -737,7 +737,7 @@ test.skipIf(!hasImpHost)(
         requests: 3,
         repeatedRequests: 1,
         messages: 2,
-        requestEnds: ['failed:guest estimated'],
+        requestEnds: ['failed:guest uncounted'],
         turnEnds: ['finished'],
         keptReplies: 1,
         voidedKeptReplies: 0,

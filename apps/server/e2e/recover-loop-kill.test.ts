@@ -76,7 +76,7 @@ test('it sends the same input again after a host kill between the first request 
     ).length,
     requests: records
       .filter((record) => record.kind === 'model.request_started')
-      .map((record) => [record.payload['inputHash'], record.payload['inputBytes']]),
+      .map((record) => record.payload['inputHash']),
     requestEnds: records
       .filter((record) => record.kind === 'model.request_ended')
       .map((record) => record.payload['outcome']),
@@ -87,11 +87,8 @@ test('it sends the same input again after a host kill between the first request 
     openings: 1,
     inboxInputs: 1,
     requests: [
-      [expect.any(String), expect.any(Number)],
-      [
-        records.find((record) => record.kind === 'model.request_started')?.payload['inputHash'],
-        records.find((record) => record.kind === 'model.request_started')?.payload['inputBytes'],
-      ],
+      expect.any(String),
+      records.find((record) => record.kind === 'model.request_started')?.payload['inputHash'],
     ],
     requestEnds: ['interrupted'],
     ended: ['finished'],
@@ -111,7 +108,7 @@ test.each([
     requests: 4,
     frames: 4,
     isResent: false,
-    ends: ['interrupted estimated'],
+    ends: ['interrupted uncounted'],
     repeated: 1,
     clocks: ['result', 'result'],
   },
@@ -124,7 +121,7 @@ test.each([
     requests: 4,
     frames: 5,
     isResent: true,
-    ends: ['interrupted estimated'],
+    ends: ['interrupted uncounted'],
     repeated: 1,
     clocks: ['result', 'result'],
   },
@@ -137,7 +134,7 @@ test.each([
     requests: 4,
     frames: 5,
     isResent: true,
-    ends: ['interrupted estimated'],
+    ends: ['interrupted uncounted'],
     repeated: 1,
     clocks: ['result', 'result'],
   },

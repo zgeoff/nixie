@@ -5512,6 +5512,7 @@ test('it meters the compaction of a task step on the loop harness once, beside e
     ...messages.map((record) => modelMessageCodec.decode(record.payload).usage),
     ...ended.map((record) => modelRequestEndedCodec.decode(record.payload).usage),
   ]
+    .flatMap((usage) => (usage === undefined ? [] : [usage]))
     .map((usage) => usage.uncachedInputTokens * 3 + usage.outputTokens * 15)
     .reduce((total, micros) => total + micros, 0);
 

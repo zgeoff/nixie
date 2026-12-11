@@ -193,14 +193,16 @@ test.each([
       replies: 2,
       keptBeforeOpening: 0,
       countedInputTokens: [...messages, ...ends].reduce(
-        (total, payload) => total + payload.usage.uncachedInputTokens,
+        (total, payload) => total + (payload.usage?.uncachedInputTokens ?? 0),
         0,
       ),
 
       // the scripted profile's prices: 1 micro-dollar per input token and 4 per output token
       countedMicros: [...messages, ...ends].reduce(
         (total, payload) =>
-          total + payload.usage.uncachedInputTokens + payload.usage.outputTokens * 4,
+          total +
+          (payload.usage?.uncachedInputTokens ?? 0) +
+          (payload.usage?.outputTokens ?? 0) * 4,
         0,
       ),
     });
@@ -353,14 +355,16 @@ test.each([
       replies: 1,
       keptBeforeOpening: 0,
       countedInputTokens: [...messages, ...ends].reduce(
-        (total, payload) => total + payload.usage.uncachedInputTokens,
+        (total, payload) => total + (payload.usage?.uncachedInputTokens ?? 0),
         0,
       ),
 
       // the scripted profile's prices: 1 micro-dollar per input token and 4 per output token
       countedMicros: [...messages, ...ends].reduce(
         (total, payload) =>
-          total + payload.usage.uncachedInputTokens + payload.usage.outputTokens * 4,
+          total +
+          (payload.usage?.uncachedInputTokens ?? 0) +
+          (payload.usage?.outputTokens ?? 0) * 4,
         0,
       ),
     });
