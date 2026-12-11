@@ -19,7 +19,7 @@ export interface InvisibleCharacter {
 // space or a bidirectional override, which a reader of the memory cannot see.
 export function findInvisibleCharacter(fields: readonly WrittenField[]): InvisibleCharacter | null {
   for (const field of fields) {
-    const characters = [...field.text];
+    const characters = field.text.match(/./gsu) ?? [];
     const position = characters.findIndex((character) => invisible.test(character));
 
     if (position !== -1) {

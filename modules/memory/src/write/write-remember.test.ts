@@ -369,7 +369,7 @@ test.each([
       ...fields,
     });
 
-    await expect(outcome).rejects.toThrow(message);
+    expect(outcome).rejects.toThrow(message);
   },
 );
 

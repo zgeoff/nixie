@@ -10,16 +10,17 @@ const logPageSchema = z.object({ entries: z.array(logEntrySchema) });
 // The event ID of the first message of the user in the log page that a log.read result holds in the
 // request, so a scripted memory write cites the message that came before it.
 export function readOwnerEventID(body: ScriptedBody): string {
-  for (const text of collectStrings(body.messages)) {
-    const page = logPageSchema.safeParse(parseText(text));
-    const owner = page.data?.entries.find((entry) => entry.role === 'owner');
+  const owner = collectStrings(body.messages)
+    .map((text) =>
+      logPageSchema
+        .safeParse(parseText(text))
+        .data?.entries.find((entry) => entry.role === 'owner'),
+    )
+    .find((entry) => entry !== undefined);
 
-    if (owner !== undefined) {
-      return owner.eventID;
-    }
-  }
+  invariant(owner, 'the request holds no log page with a message of the user');
 
-  invariant(false, 'the request holds no log page with a message of the user');
+  return owner.eventID;
 }
 
 function collectStrings(value: unknown): string[] {

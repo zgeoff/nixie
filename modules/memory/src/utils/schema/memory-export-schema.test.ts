@@ -145,7 +145,7 @@ test('it rejects a version 12 version with no sources', async () => {
 
   const text = await ctx.readFixtureText();
 
-  const fixture = JSON.parse(text.replaceAll(/,\s*"sources": \[[^\]]*\]/gu, ''));
+  const fixture: unknown = JSON.parse(text.replaceAll(/,\s*"sources": \[[^\]]*\]/gu, ''));
   const result = memoryExportSchema.safeParse(fixture);
 
   expect(result.success).toBe(false);

@@ -724,7 +724,7 @@ test('it warns of the keys that an older release read, and starts', async () => 
   expect(
     nixie
       .readLogEvents()
-      .filter((entry) => entry['event'] === 'config.unknown_key')
+      .filter((entry) => entry.event === 'config.unknown_key')
       .map((entry) => entry['key']),
   ).toStrictEqual(['memory.evidence_window', 'owner.pronouns', 'policy.consent']);
 });
