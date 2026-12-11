@@ -288,7 +288,7 @@ test.each([
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
       contentSource: 'untrusted',
-      payload: { outcome: 'result', sources: {} },
+      payload: { outcome: 'result', sources: { momentID: 'owner_data', version: 'owner_data' } },
       erasable: { result: { momentID: kept.momentID, version: 1 } },
     },
   ]);

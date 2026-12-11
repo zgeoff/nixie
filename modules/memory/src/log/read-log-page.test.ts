@@ -27,7 +27,7 @@ async function setupTest() {
         definitions: { snapshotHash: 'sha256:test' },
         thread: 'conversation',
         contentSource: 'untrusted' as const,
-        payload: { outcome: 'result', sources: {} },
+        payload: { outcome: 'result', sources: { result: 'owner_data' } },
         erasable,
       })),
     );
@@ -846,14 +846,14 @@ test.each([
   {
     name: 'a message alone, which wins over a result',
     erasable: { message: 'the tool refused', result: { count: 1 }, hidden: { note: 'x' } },
-    sources: {},
+    sources: { message: 'owner_data' },
     words: [],
     texts: ['{"message":"the tool refused"}'],
   },
   {
     name: 'the result when the message is not a string',
     erasable: { message: 7, result: { count: 1 } },
-    sources: {},
+    sources: { count: 'owner_data' },
     words: [],
     texts: ['{"result":{"count":1}}'],
   },
@@ -914,6 +914,40 @@ test.each([
     [...row.texts],
   );
 });
+
+test.each([
+  ['a result', { result: { count: 1 } }, '{"count":1}'],
+  ['a message', { message: 'the tool refused' }, 'the tool refused'],
+] as const)(
+  'it reopens %s from before sources were saved as fenced outside content, because nixie cannot tell where it came from',
+  async (_title, erasable, inner) => {
+    const ctx = await setupTest();
+
+    await writeRecords(ctx.log, [
+      {
+        kind: 'tool_result',
+        definitions: { snapshotHash: 'sha256:test' },
+        thread: 'conversation',
+        contentSource: 'untrusted',
+        payload: { outcome: 'result', sources: {} },
+        erasable,
+      },
+    ]);
+
+    const page = await readLogPage(ctx.log, {
+      thread: 'conversation',
+      after: 0,
+      from: null,
+      to: null,
+      words: [],
+      limit: 20,
+      include: ['owner', 'assistant', 'tools', 'tasks'],
+      scanLimit: 500,
+    });
+
+    expect(page.entries.map((entry) => readFencedToolResult(entry.text))).toStrictEqual([inner]);
+  },
+);
 
 test('it prints the short ID of a moment and an item in the entry of each moment and recall tool, for a record with hidden and for one with UUIDs', async () => {
   const ctx = await setupTest();
