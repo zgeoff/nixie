@@ -80,6 +80,7 @@ export async function readLoopTurnInput(
     times,
     view,
     imageBudget: loop.images,
+    isOversizedLeftOut: true,
     toldWaitNotices: step.toldWaitNotices,
     ...(run.inStepActions === undefined ? {} : { replies: run.inStepActions.replies }),
   });

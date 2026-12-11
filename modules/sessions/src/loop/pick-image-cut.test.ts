@@ -36,6 +36,7 @@ test('it cuts the oldest records once the count passes, down to half of it', () 
       { record: 20, place: 0 },
       { record: 30, place: 0 },
     ],
+    isOversized: false,
   });
 });
 
@@ -52,6 +53,7 @@ test('it cuts the oldest records once the bytes pass, down to half of them', () 
       { record: 10, place: 0 },
       { record: 20, place: 0 },
     ],
+    isOversized: false,
   });
 });
 
@@ -67,6 +69,7 @@ test('it keeps the record with the newest image whole when that record alone pas
       { record: 10, place: 0 },
       { record: 10, place: 1 },
     ],
+    isOversized: false,
   });
 });
 
@@ -82,6 +85,7 @@ test('it marks each of 2 equal images in one record by its own place', () => {
       { record: 10, place: 0 },
       { record: 10, place: 1 },
     ],
+    isOversized: false,
   });
 });
 
@@ -99,6 +103,42 @@ test('it counts only the records from an earlier cut on, and marks only the imag
       { record: 20, place: 0 },
       { record: 30, place: 0 },
     ],
+    isOversized: false,
+  });
+});
+
+test('it leaves out the newest record when its images alone pass the limit, with every image before it', () => {
+  const records = [
+    { record: 10, bytes: [10] },
+    { record: 20, bytes: [10, 10, 10] },
+  ];
+
+  expect(pickImageCut(records, null, { count: 2, bytes: 10_000 })).toStrictEqual({
+    from: 21,
+    images: [
+      { record: 10, place: 0 },
+      { record: 20, place: 0 },
+      { record: 20, place: 1 },
+      { record: 20, place: 2 },
+    ],
+    isOversized: true,
+  });
+});
+
+test('it keeps the record after one whose images alone pass the limit whole', () => {
+  const records = [
+    { record: 10, bytes: [10, 10, 10] },
+    { record: 20, bytes: [10] },
+  ];
+
+  expect(pickImageCut(records, null, { count: 2, bytes: 10_000 })).toStrictEqual({
+    from: 20,
+    images: [
+      { record: 10, place: 0 },
+      { record: 10, place: 1 },
+      { record: 10, place: 2 },
+    ],
+    isOversized: true,
   });
 });
 

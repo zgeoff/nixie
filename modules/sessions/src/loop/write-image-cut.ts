@@ -6,7 +6,7 @@ import invariant from 'tiny-invariant';
 import { formatMessageTime } from '../message/format-message-time';
 import { collectImageBlocks } from './collect-image-blocks';
 import { collectTranscript } from './collect-transcript';
-import type { CutImage, RecordImages } from './pick-image-cut';
+import type { CutImage, ImageCut, RecordImages } from './pick-image-cut';
 import { pickImageCut } from './pick-image-cut';
 import { toBase64Length } from './to-base64-length';
 import type { LoopStep } from './types';
@@ -59,7 +59,7 @@ export async function writeImageCut(loop: LoopStep): Promise<void> {
         messages: [
           {
             role: 'user',
-            content: [{ type: 'text', text: renderImagesNotice(cut.images.length, at) }],
+            content: [{ type: 'text', text: renderImagesNotice(cut, at) }],
           },
         ],
       },
@@ -176,12 +176,18 @@ function isMarkerBlock(text: string): boolean {
   return [...text.matchAll(markerPattern)].some((found) => found[0] === text);
 }
 
-function renderImagesNotice(count: number, at: string): string {
-  const images = count === 1 ? '1 older image' : `${String(count)} older images`;
+function renderImagesNotice(cut: ImageCut, at: string): string {
+  const count = cut.images.length;
+  const older = cut.isOversized ? '' : 'older ';
+  const images = count === 1 ? `1 ${older}image` : `${String(count)} ${older}images`;
+
+  const reason = cut.isOversized
+    ? "A tool's result held more images than one request to this model carries, so"
+    : 'To keep this conversation within its image limit,';
 
   return renderSystemMessage({
     type: 'images',
     at,
-    body: `To keep this conversation within its image limit, nixie left out ${images}. You can no longer see ${count === 1 ? 'it' : 'them'}: a marker stands where each one was.`,
+    body: `${reason} nixie left out ${images}. You can no longer see ${count === 1 ? 'it' : 'them'}: a marker stands where each one was.`,
   });
 }

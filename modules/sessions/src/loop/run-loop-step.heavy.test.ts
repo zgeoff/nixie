@@ -496,11 +496,13 @@ test("it stores a result's images as blocks with their bytes attached, sends the
             type: 'image',
             mediaType: 'image/png',
             sha256: createHash('sha256').update(first).digest('hex'),
+            bytes: 6,
           },
           {
             type: 'image',
             mediaType: 'image/png',
             sha256: createHash('sha256').update(second).digest('hex'),
+            bytes: 6,
           },
         ],
       },
@@ -523,7 +525,7 @@ test("it stores a result's images as blocks with their bytes attached, sends the
   });
 });
 
-test('it sends nothing after a result whose images alone pass the limit, and throws a final step error that waits for you', async () => {
+test('it sends nothing after a result whose images alone pass the limit, and throws a final step error that waits for you once, then sends your follow-up with markers in place of those images and a notice', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner(
@@ -557,6 +559,8 @@ test('it sends nothing after a result whose images alone pass the limit, and thr
   await ctx.writeMessage('Show me bed 3.');
   await ctx.runNextStep(started.runner);
   await ctx.runNextStep(started.runner);
+  await ctx.writeMessage('Did the photos arrive?');
+  await ctx.runNextStep(started.runner);
 
   const records = await ctx.readKinds([
     'model.input_added',
@@ -564,17 +568,31 @@ test('it sends nothing after a result whose images alone pass the limit, and thr
     'task.step_errored',
   ]);
 
-  expect(
-    records.map((record) => [
+  const sent = JSON.stringify(started.scripted.sent.at(-1));
+
+  expect({
+    records: records.map((record) => [
       record.kind,
       record.payload['source'] ?? record.payload['reason'] ?? null,
     ]),
-  ).toStrictEqual([
-    ['model.input_added', 'inbox'],
-    ['model.request_started', null],
-    ['model.input_added', 'tool'],
-    ['task.step_errored', 'images_over_limit'],
-  ]);
+    markers: sent.match(/<tool-image id=/gu)?.length,
+    hasNotice: sent.includes("A tool's result held more images than one request"),
+    images: sent.match(/"type":"image"/gu)?.length ?? 0,
+  }).toStrictEqual({
+    records: [
+      ['model.input_added', 'inbox'],
+      ['model.request_started', null],
+      ['model.input_added', 'tool'],
+      ['task.step_errored', 'images_over_limit'],
+      ['model.input_added', 'inbox'],
+      ['model.input_added', 'images'],
+      ['model.input_added', 'notice'],
+      ['model.request_started', null],
+    ],
+    markers: 2,
+    hasNotice: true,
+    images: 0,
+  });
 });
 
 test("it sends nothing after a round whose first result's images alone pass the limit, though a later result fits", async () => {

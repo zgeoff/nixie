@@ -23,27 +23,35 @@ export interface ImageCut {
 
   // the images that the new record marks, beyond those the earlier record marked
   readonly images: readonly CutImage[];
+
+  // true when the cut leaves out a record whose images alone pass the limit
+  readonly isOversized: boolean;
 }
 
 // Null while the images sent fit the limit. Past it, `from` keeps the newest records whose images
-// come to half of each limit or less, and always the record with the newest image. The images
-// before an earlier cut already reach the model as markers, so they count for nothing.
+// come to half of each limit or less, and always the newest image's record, unless its images alone
+// pass the limit. The images before an earlier cut already reach the model as markers.
 export function pickImageCut(
   records: readonly RecordImages[],
   earlier: EarlierCut | null,
   limit: ImageTally,
 ): ImageCut | null {
   const sent = records.filter((entry) => earlier === null || entry.record >= earlier.from);
+  const oversized = sent.findLast((entry) => !isWithin(sumImages([entry]), limit));
 
   if (isWithin(sumImages(sent), limit)) {
     return null;
   }
 
   const half = { count: limit.count / 2, bytes: limit.bytes / 2 };
-  const from = pickFrom(sent, half);
+  const kept = sent.filter((entry) => oversized === undefined || entry.record > oversized.record);
+
+  const from =
+    oversized !== undefined && kept.length === 0 ? oversized.record + 1 : pickFrom(kept, half);
+
   const images = sent.filter((entry) => entry.record < from).flatMap((entry) => listImages(entry));
 
-  return images.length === 0 ? null : { from, images };
+  return images.length === 0 ? null : { from, images, isOversized: oversized !== undefined };
 }
 
 function isWithin(tally: ImageTally, limit: ImageTally): boolean {

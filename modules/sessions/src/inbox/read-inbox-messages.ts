@@ -25,6 +25,10 @@ export interface InboxRead {
 
   readonly imageBudget: ImageTally;
 
+  // set when the reader leaves out the images of a message whose images alone pass the budget, so
+  // such a message takes none of it
+  readonly isOversizedLeftOut?: true;
+
   // What the call of an action returned, by the sequence of the action's outcome record. No record
   // keeps an image or every result in full, so only the step that ran the call has them.
   readonly replies?: ReadonlyMap<number, ApprovedReply>;
@@ -72,7 +76,7 @@ export async function readInboxMessages(
 
     const message = await readInboxMessage(context, record, read, { gaps, settled: group });
 
-    const images = countImages(message);
+    const images = pickBudgetTally(countImages(message), read);
 
     if (messages.length > 0 && isPastImageBudget(spent, images, read.imageBudget)) {
       return { records: sortBySequence(taken), messages, silent };
@@ -164,6 +168,14 @@ async function readInboxMessage(
     approvedAt,
     ...(gaps === undefined ? {} : { gaps }),
   });
+}
+
+function pickBudgetTally(tally: ImageTally, read: InboxRead): ImageTally {
+  const isLeftOut =
+    read.isOversizedLeftOut === true &&
+    isPastImageBudget({ bytes: 0, count: 0 }, tally, read.imageBudget);
+
+  return isLeftOut ? { bytes: 0, count: 0 } : tally;
 }
 
 function sortBySequence(records: readonly LogRecord[]): readonly LogRecord[] {

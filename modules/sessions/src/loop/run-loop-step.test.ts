@@ -2527,14 +2527,11 @@ test('it answers the next message, with the markers and none of the images of an
   });
 });
 
-test('it sends the image of a later message that fits, and none of the images of an earlier message that passed the limit', async () => {
+test('it sends the image of a later message that fits in the same request as an earlier message that passed the limit, with none of its images', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner(
-    [
-      { kind: 'answer', answer: buildMockLoopAnswer('The plans did not arrive.') },
-      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
-    ],
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
     { images: { count: 1, bytes: 1_000_000 } },
   );
 
@@ -2546,7 +2543,6 @@ test('it sends the image of a later message that fits, and none of the images of
   const fits = new Uint8Array(6).fill(3);
 
   await ctx.sendImages(started.runner, 'One plan for bed 3.', [fits]);
-  await ctx.runNextStep(started.runner);
 
   const errors = await ctx.readKinds(['task.step_errored']);
 
@@ -2564,50 +2560,86 @@ test('it sends the image of a later message that fits, and none of the images of
     images,
   }).toStrictEqual({
     errors: ['images_over_limit'],
-    requests: 2,
+    requests: 1,
     images: [{ type: 'image', mediaType: 'image/png', data: fits.toBase64() }],
   });
 });
 
-test('it sends a message whose images alone pass the limit with a notice and no image, when a newer message arrives before the step', async () => {
-  const ctx = await setupTest();
+test.each([
+  {
+    place: 'first',
+    messages: [
+      { text: 'Two plans for bed 3.', images: 2 },
+      { text: 'Bed 4 is empty.', images: 0 },
+    ],
+    sentImages: 0,
+  },
+  {
+    place: 'in the middle',
+    messages: [
+      { text: 'A photo of bed 2.', images: 1 },
+      { text: 'Two plans for bed 3.', images: 2 },
+      { text: 'Bed 4 is empty.', images: 0 },
+    ],
+    sentImages: 1,
+  },
+  {
+    place: 'last',
+    messages: [
+      { text: 'A photo of bed 2.', images: 1 },
+      { text: 'Two plans for bed 3.', images: 2 },
+    ],
+    sentImages: 1,
+  },
+])(
+  'it refuses an unread message whose images alone pass the limit $place in the batch once, and sends it next with a notice and none of its images',
+  async (row) => {
+    const ctx = await setupTest();
 
-  const started = await ctx.startRunner(
-    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
-    { images: { count: 1, bytes: 1_000_000 } },
-  );
+    const started = await ctx.startRunner(
+      [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+      { images: { count: 1, bytes: 1_000_000 } },
+    );
 
-  await writeInboxRecords(ctx.context, [
-    {
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { images: [{ mediaType: 'image/png' }, { mediaType: 'image/png' }] },
-      erasable: { text: 'Two plans for bed 3.' },
-      attachments: [new Uint8Array(6).fill(1), new Uint8Array(6).fill(2)],
-    },
-    {
-      kind: 'owner_message',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: {},
-      erasable: { text: 'What grows in bed 3?' },
-    },
-  ]);
+    await writeInboxRecords(
+      ctx.context,
+      row.messages.map((message) => ({
+        kind: 'owner_message',
+        definitions: { snapshotHash: 'sha256:test' },
+        thread: 'conversation',
+        payload: {
+          images: Array.from({ length: message.images }, () => ({ mediaType: 'image/png' })),
+        },
+        erasable: { text: message.text },
+        attachments: Array.from({ length: message.images }, () => new Uint8Array(6).fill(1)),
+      })),
+    );
 
-  await ctx.runNextStep(started.runner);
+    await ctx.runNextStep(started.runner);
+    await ctx.sendMessage(started.runner, 'What grows in bed 3?');
 
-  const errors = await ctx.readKinds(['task.step_errored']);
+    const errors = await ctx.readKinds(['task.step_errored']);
 
-  const sent = JSON.stringify(started.scripted.sent.at(0));
+    const sent = started.scripted.sent.filter((frame) => frame.type === 'request');
+    const text = JSON.stringify(sent);
 
-  expect({
-    errors: errors.length,
-    hasNotice: sent.includes('This message held 2 images'),
-    hasNewer: sent.includes('What grows in bed 3?'),
-    images: sent.match(/"type":"image"/gu)?.length ?? 0,
-  }).toStrictEqual({ errors: 0, hasNotice: true, hasNewer: true, images: 0 });
-});
+    expect({
+      errors: errors.map((record) => record.payload['reason']),
+      requests: sent.length,
+      hasEveryMessage: [...row.messages, { text: 'What grows in bed 3?' }].every((message) =>
+        text.includes(message.text),
+      ),
+      hasNotice: text.includes('This message held 2 images'),
+      images: text.match(/"type":"image"/gu)?.length ?? 0,
+    }).toStrictEqual({
+      errors: ['images_over_limit'],
+      requests: 1,
+      hasEveryMessage: true,
+      hasNotice: true,
+      images: row.sentImages,
+    });
+  },
+);
 
 test('it leaves the oldest images out with an images record and its notice once the input passes the count, and sends the one marker each image had', async () => {
   const ctx = await setupTest();
