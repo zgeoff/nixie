@@ -10,6 +10,7 @@ import { createModels } from '@earendil-works/pi-ai/models';
 import type { FrameInput, JSONObject, LoopTurnProfile, ModelAnswer } from '@heynixie/wire/loop';
 import type { OutputAPI } from './add-output-format';
 import { addOutputFormat } from './add-output-format';
+import { buildEventTap } from './build-event-tap';
 import { parseAPIError } from './parse-api-error';
 import { parseStreamEvent } from './parse-stream-event';
 import { toModelAnswer } from './to-model-answer';
@@ -60,6 +61,16 @@ export async function requestThroughPackage(
   const errorResponses: APIError[] = [];
   const events: StreamEvent[] = [];
 
+  const collectEvent = (data: unknown): void => {
+    const parsed = parseStreamEvent(data);
+
+    if (parsed !== null) {
+      events.push(parsed);
+    }
+  };
+
+  // The stream's own events say what the package's answer leaves out. The package's event hook
+  // misses an error event on the OpenAI key route, whose SDK throws on it first.
   const readRecordedResponse: SendRequest = async (url, init) => {
     const response = await route.send(url, init);
 
@@ -67,15 +78,21 @@ export async function requestThroughPackage(
       const body = await response.clone().text();
 
       errorResponses.push(parseAPIError(response.status, body));
+
+      return response;
     }
 
-    return response;
+    if (response.body === null) {
+      return response;
+    }
+
+    return new Response(response.body.pipeThrough(buildEventTap(collectEvent)), response);
   };
 
   const stream = models.streamSimple(
     route.defineModel(listed, request.profile.baseURL),
     toPackageContext(request.input, request.output !== undefined),
-    buildStreamOptions(route, request, { send: readRecordedResponse, events }),
+    buildStreamOptions(route, request, readRecordedResponse),
   );
 
   const message = await stream.result();
@@ -88,17 +105,12 @@ export async function requestThroughPackage(
   });
 }
 
-interface StreamRecorders {
-  readonly send: SendRequest;
-  readonly events: StreamEvent[];
-}
-
 // The session ID is the opening record's cache key. Every option that would keep state between
 // requests, or send a second request, is off.
 function buildStreamOptions(
   route: PackageRoute,
   request: ModelRequest,
-  recorders: StreamRecorders,
+  send: SendRequest,
 ): SimpleStreamOptions {
   const output = request.output;
 
@@ -108,21 +120,12 @@ function buildStreamOptions(
   const readPackageResponse = (
     input: string | URL | Request,
     init?: RequestInit,
-  ): Promise<Response> => recorders.send(readURL(input), init ?? {});
-
-  const onProviderStreamEvent = (event: unknown): void => {
-    const parsed = parseStreamEvent(event);
-
-    if (parsed !== null) {
-      recorders.events.push(parsed);
-    }
-  };
+  ): Promise<Response> => send(readURL(input), init ?? {});
 
   return {
     ...(route.apiKey === undefined ? {} : { apiKey: route.apiKey }),
     ...(route.transport === undefined ? {} : { transport: route.transport }),
     ...(output === undefined ? {} : { onPayload: toOutputPayload }),
-    onProviderStreamEvent,
     maxRetries: 0,
     cacheRetention: request.profile.cacheLifetime,
     sessionId: request.input.cacheKey,

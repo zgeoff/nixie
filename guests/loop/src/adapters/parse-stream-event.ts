@@ -48,7 +48,7 @@ const rawEventSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
-// The package calls its event hook inside its own stream loop, so this never throws: an event it
+// It reads each event as the package's response stream passes it, so it never throws: an event it
 // can't read is null.
 export function parseStreamEvent(event: unknown): StreamEvent | null {
   const parsed = rawEventSchema.safeParse(event);

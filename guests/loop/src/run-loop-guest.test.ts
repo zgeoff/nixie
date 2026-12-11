@@ -218,6 +218,25 @@ test('it rejects a frame that fails its schema and aborts the open requests', as
   expect(aborted).toStrictEqual([true]);
 });
 
+test('it rejects when an answer fails to write', async () => {
+  const input = new TransformStream<Uint8Array, Uint8Array>();
+
+  const inputWriter = input.writable.getWriter();
+
+  const bytes = new TextEncoder().encode(JSON.stringify(buildMockRequestFrame({ request: 2 })));
+
+  const running = runLoopGuest({
+    input: input.readable,
+    write: () => Promise.reject(new Error('stdout closed')),
+    pickAdapter: () => ({ request: () => Promise.resolve(buildMockModelAnswer('Kale.')) }),
+  });
+
+  await inputWriter.write(encodeFrame(bytes));
+  await inputWriter.close();
+
+  expect(running).rejects.toThrowWithMessage(Error, /stdout closed/u);
+});
+
 test('it rejects a request that reuses the number of an open request', async () => {
   const ctx = setupTest();
   const running = ctx.runGuest({ request: () => new Promise<ModelAnswer>(() => {}) });

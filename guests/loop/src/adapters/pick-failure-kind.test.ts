@@ -22,6 +22,18 @@ test.each([
   },
   {
     status: 400,
+    code: 'invalid_request_error',
+    message: 'Your input exceeds the context window of this model.',
+    kind: 'overflow',
+  },
+  {
+    status: 400,
+    code: null,
+    message: 'Your input exceeds the context window of this model.',
+    kind: 'overflow',
+  },
+  {
+    status: 400,
     code: 'invalid_image',
     message: 'Invalid image in field context_length_exceeded',
     kind: 'invalid_request',

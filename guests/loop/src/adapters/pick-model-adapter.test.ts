@@ -721,7 +721,13 @@ test.each([
   },
 );
 
-test('it answers a Responses error event by its code, on a ChatGPT plan', async () => {
+test.each([
+  { name: 'an OpenAI API key', credential: { kind: 'api_key' as const } },
+  {
+    name: 'a ChatGPT plan',
+    credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+  },
+])('it answers a Responses error event by its code, on $name', async (row) => {
   const ctx = setupTest();
 
   serveScriptedModelAPI([
@@ -733,11 +739,7 @@ test('it answers a Responses error event by its code, on a ChatGPT plan', async 
 
   const answer = await ctx.requestAnswer(
     buildMockRequestFrame({
-      profile: {
-        api: 'openai-responses',
-        model: 'gpt-6.2-sol',
-        credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
-      },
+      profile: { api: 'openai-responses', model: 'gpt-6.2-sol', credential: row.credential },
     }),
   );
 

@@ -1,7 +1,6 @@
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 import type { AnswerBlock, ModelAnswer, ModelCallUsage, Stop } from '@heynixie/wire/loop';
 import { jsonObjectSchema } from '@heynixie/wire/loop';
-import { parseAPIError } from './parse-api-error';
 import { pickFailureKind } from './pick-failure-kind';
 import type { APIError, StreamEvent } from './types';
 
@@ -32,7 +31,8 @@ export function toModelAnswer(message: AssistantMessage, facts: AnswerFacts): Mo
   const stop = pickStop(message, hasEvent(facts.events, 'refusal'));
 
   if (stop === null) {
-    const error = facts.errorResponse ?? failure?.error ?? parseAPIError(null, detail);
+    const error = facts.errorResponse ??
+      failure?.error ?? { status: null, code: null, message: detail };
 
     return { type: 'failed', error: pickFailureKind(error), detail, ...failedUsage };
   }

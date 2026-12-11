@@ -63,11 +63,17 @@ export function pickFailureKind(error: APIError): FailureKind {
     : 'unknown';
 }
 
-// The Responses API names an overflow by its code. The Messages API gives it the type of any
-// refused request, and says so at the start of the message.
+const overflowMessagePattern = /^(?:prompt is too long|your input exceeds the context window)/iu;
+
+// An overflow can carry the type of any refused request, or no code, and say so only at the start
+// of its message, as the Messages API's does.
 function isOverflow(error: APIError): boolean {
+  if (error.code === 'context_length_exceeded') {
+    return true;
+  }
+
   return (
-    error.code === 'context_length_exceeded' ||
-    (error.code === 'invalid_request_error' && /^prompt is too long/iu.test(error.message))
+    (error.code === null || error.code === 'invalid_request_error') &&
+    overflowMessagePattern.test(error.message)
   );
 }

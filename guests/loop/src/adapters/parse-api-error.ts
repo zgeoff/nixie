@@ -9,9 +9,8 @@ const errorBodySchema = z.object({
   }),
 });
 
-// Reads the error out of an error response's body, or out of the text of a Messages stream's error
-// event, which the package gives as its message. Text in no known shape has no code.
-export function parseAPIError(status: number | null, text: string): APIError {
+// Reads the error out of an error response's body. A body in no known shape has no code.
+export function parseAPIError(status: number, text: string): APIError {
   const parsed = errorBodySchema.safeParse(parseJSON(text));
 
   if (!parsed.success) {
