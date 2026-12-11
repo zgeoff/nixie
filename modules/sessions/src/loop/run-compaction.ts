@@ -4,6 +4,7 @@ import {
   buildModelRecord,
   modelCompactionFailedCodec,
   removeTranscriptKeys,
+  serializeInput,
 } from '@heynixie/models';
 import { mintBlockID } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
@@ -70,6 +71,7 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
   const sent = await runModelRequest(loop, {
     purpose: 'compaction',
     input,
+    serialized: serializeInput(input),
     sentPoint: 'loop.compaction.sent',
   });
 

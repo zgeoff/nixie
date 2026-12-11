@@ -23,8 +23,8 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
 
   invariant(built.status === 'ready', `the loop step built no input: ${built.status}`);
 
-  const inputHash = hashText(serializeInput(built.input));
-  const refused = pickRefusedDetail(loop.records, inputHash);
+  const serialized = serializeInput(built.input);
+  const refused = pickRefusedDetail(loop.records, hashText(serialized));
 
   if (refused !== null) {
     throw buildRefusedError(loop, refused.detail);
@@ -37,6 +37,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
   const sent = await runModelRequest(loop, {
     purpose: 'turn',
     input: built.input,
+    serialized,
     sentPoint: 'loop.request.sent',
   });
 

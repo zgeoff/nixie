@@ -1,4 +1,4 @@
-import { countInputBytes, modelRequestStartedCodec, serializeInput } from '@heynixie/models';
+import { countInputBytes, modelRequestStartedCodec } from '@heynixie/models';
 import type { FaultPointID } from '@heynixie/tasks/runner';
 import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
@@ -14,6 +14,9 @@ import { writeStepRecords } from './write-step-records';
 export interface ModelRequest {
   readonly purpose: 'turn' | 'compaction';
   readonly input: ModelInput;
+
+  // the input as serializeInput gives it, which the request's start hashes and counts
+  readonly serialized: string;
 
   // the fault point once the request frame has gone
   readonly sentPoint: FaultPointID;
@@ -35,12 +38,11 @@ export async function runModelRequest(
   loop: LoopStep,
   model: ModelRequest,
 ): Promise<ModelRequestEnd> {
-  const serialized = serializeInput(model.input);
-  const inputBytes = countInputBytes(serialized);
+  const inputBytes = countInputBytes(model.serialized);
 
   const request = await writeRequestStart(loop, {
     purpose: model.purpose,
-    inputHash: hashText(serialized),
+    inputHash: hashText(model.serialized),
     inputBytes,
   });
 
