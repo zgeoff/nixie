@@ -157,10 +157,10 @@ Before a request, a step does these in order:
    opening record that is newer than its message.
 3. It reads the unread inbox. It throws `images_over_limit` and sends nothing, a compaction request
    included, when both of these hold. An unread inbox record, or a transcript record after the
-   newest answer, holds images that alone pass the profile's limit. No step that started after that
-   record has an `images_over_limit` step error. Here, an inbox record is a message from you or the
-   outcome of an approved call. The step counts a record's images from their stored sizes before it
-   reads any bytes.
+   newest answer, holds images that alone pass the profile's limit. No `images_over_limit` step
+   error names that record. Here, an inbox record is a message from you or the outcome of an
+   approved call. The step counts a record's images from their stored sizes before it reads any
+   bytes.
 4. It throws the `invalid_request` step error when the input it would send matches a refused one,
    under the retry rules.
 5. It writes an opening record when a case in [records](records.md#constraints) asks for one, and it
@@ -327,9 +327,10 @@ Retries, held by the host:
   `images_over_limit`. Its cause tells you to send fewer or smaller images. The check runs before
   any compaction, because a summary cannot make those images fit.
 - The step tells from the records alone that a record was refused: an `images_over_limit` step error
-  exists whose step's `task.step_started` is newer than the record. A later step then goes on with
-  that record's images left out, each behind its marker, with a notice, so the thread never sticks
-  on it. An inbox record holds such a message under the inbox rules above.
+  names it. The step error's payload holds `refused`, the sequence of each record the step refused,
+  as numbers the host writes outside the erasable fields. A later step then goes on with that
+  record's images left out, each behind its marker, with a notice, so the thread never sticks on it.
+  An inbox record holds such a message under the inbox rules above.
 - An approved call's outcome whose images alone pass the limit takes the same refusal once, and a
   later step leaves its images out as it does a message's.
 - Before it stores `model.request_started`, the step counts the request frame's bytes in UTF-8, with
@@ -459,9 +460,9 @@ Compaction and overflow:
 - **An input record stops before a message whose images would pass the limit.** Each record's images
   then fit one request. One record for the whole unread batch was the other option, and it fails a
   batch of images that each fit.
-- **The step dates an `images_over_limit` step error by its step's start.** A record older than that
-  start was one that step met. A field in the step error for each refused record was the other
-  option, and it changed the step error's codec.
+- **An `images_over_limit` step error names each record it refused.** Dating the refusal by its
+  step's start was the other option, and it missed a call that settled inside the refusing step and
+  a message that arrived before a retry of the same step.
 - **A refused request fails a task at once.** A step error with `isFinal` does that, as
   [tasks](../../../architecture/core/tasks.md#step-endings) describes. Without the mark, a task
   would run the same refusal to its step-error limit, because the retry plan honours a wait for you

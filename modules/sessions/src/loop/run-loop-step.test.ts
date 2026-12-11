@@ -2589,6 +2589,8 @@ test('it refuses a message whose images alone pass the limit with a final step e
     'task.step_errored',
   ]);
 
+  const [message] = await ctx.readKinds(['owner_message']);
+
   expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
     [
       'task.step_errored',
@@ -2596,6 +2598,7 @@ test('it refuses a message whose images alone pass the limit with a final step e
         reason: 'images_over_limit',
         nextState: 'waiting',
         cause: expect.stringContaining('Send fewer or smaller images.'),
+        refused: [message?.sequence],
       },
     ],
   ]);
@@ -2836,7 +2839,45 @@ test('it opens no image of a backlog of messages whose images pass the limit bef
   }).toStrictEqual({ errors: ['images_over_limit'], opened: 0 });
 });
 
-test("it refuses an approved call's result whose images alone pass the limit once, and sends it next with its markers and none of its images", async () => {
+test('it refuses a message whose images alone pass the limit that arrives after a refusal, and then sends both with their markers and notices', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Neither plan came through.') }],
+    { images: { count: 1, bytes: 1_000_000 } },
+  );
+
+  await ctx.sendImages(started.runner, 'Two plans for bed 3.', [
+    new Uint8Array(6).fill(1),
+    new Uint8Array(6).fill(2),
+  ]);
+
+  await ctx.sendImages(started.runner, 'Two plans for bed 4.', [
+    new Uint8Array(6).fill(3),
+    new Uint8Array(6).fill(4),
+  ]);
+
+  await ctx.sendMessage(started.runner, 'Did either plan arrive?');
+
+  const errors = await ctx.readKinds(['task.step_errored']);
+
+  const sent = started.scripted.sent.filter((frame) => frame.type === 'request');
+  const text = JSON.stringify(sent);
+
+  expect({
+    errors: errors.map((record) => record.payload['reason']),
+    requests: sent.length,
+    notices: text.match(/This message held 2 images/gu)?.length ?? 0,
+    images: text.match(/"type":"image"/gu)?.length ?? 0,
+  }).toStrictEqual({
+    errors: ['images_over_limit', 'images_over_limit'],
+    requests: 1,
+    notices: 2,
+    images: 0,
+  });
+});
+
+test("it refuses an approved call's result whose images alone pass the limit once, though the call settles inside the step that refuses it, and sends it next with its markers and none of its images", async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner(

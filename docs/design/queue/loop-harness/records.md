@@ -345,6 +345,8 @@ Strings the guest sends:
   `tool`, and the name the model gave sits in the erasable `requestedTool`.
 - For a step error on a refused input, the payload's `cause` holds the host's own sentence. Only the
   step error's erasable `message` holds the reason the model API gave.
+- An `images_over_limit` step error's payload holds `refused: number[]`, the sequence of each record
+  whose images the step refused, as [steps](steps.md#constraints) says.
 - The host checks each enum and each number of a frame against its schema before it stores one.
 
 Forgetting and expiry:

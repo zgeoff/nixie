@@ -1,7 +1,6 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { modelMessageCodec } from '@heynixie/models';
-import { taskStepStartedCodec } from '@heynixie/tasks/runner';
 import { taskStepErroredCodec } from '@heynixie/tasks/task';
 import { readImageTally } from '../inbox/read-image-tally';
 import type { ImageTally } from '../types';
@@ -14,7 +13,8 @@ import { toBase64Length } from './to-base64-length';
 import type { LoopStep } from './types';
 
 // Images that pass the limit alone fit no request or summary, so the first step that meets such a
-// record sends nothing. The step after it leaves that record's images out, so the thread goes on.
+// record sends nothing, and its step error names the records it refused. A later step leaves the
+// images of each record a stored refusal names out, so the thread goes on.
 export async function requireImagesWithinLimit(loop: LoopStep): Promise<void> {
   const limit = loop.loop.images;
 
@@ -28,15 +28,16 @@ export async function requireImagesWithinLimit(loop: LoopStep): Promise<void> {
     return;
   }
 
-  const stepRecords = await readStepRecords(loop, oldest);
+  const refusals = await readRefusals(loop, oldest);
 
-  const refused = pickRefusedThrough(stepRecords);
+  const unrefused = collectUnrefused(oversized, refusals);
 
-  if (oversized.some((record) => record > refused)) {
+  if (unrefused.length > 0) {
     throw buildLoopStepError(loop, 'images_over_limit', {
       isWaitingForOwner: true,
       isFinal: true,
       causeText: renderOverLimitCause(limit),
+      refused: unrefused,
     });
   }
 }
@@ -84,15 +85,15 @@ function collectUnreadTranscript(
 
 const pageSize = 500;
 
-// the step starts and step errors of the thread after a record
-async function readStepRecords(loop: LoopStep, after: number): Promise<readonly LogRecord[]> {
+// The step errors of the thread after a record. A refusal always follows the records it names.
+async function readRefusals(loop: LoopStep, after: number): Promise<readonly LogRecord[]> {
   const read: LogRecord[] = [];
 
   for (;;) {
     const page = await readRecords(loop.step.run.context.log, {
       afterSequence: read.at(-1)?.sequence ?? after,
       thread: loop.step.input.taskID,
-      kinds: ['task.step_started', 'task.step_errored'],
+      kinds: ['task.step_errored'],
       order: 'oldest',
       limit: pageSize,
     });
@@ -105,30 +106,20 @@ async function readStepRecords(loop: LoopStep, after: number): Promise<readonly 
   }
 }
 
-// A step reads its inbox and the transcript once it has started, so an images_over_limit step error
-// refused each such record older than its step's start: the newest of those starts, or 0.
-function pickRefusedThrough(records: readonly LogRecord[]): number {
-  const starts = new Map(
-    records.flatMap((record) =>
-      record.kind === 'task.step_started'
-        ? [[taskStepStartedCodec.decode(record.payload).stepKey, record.sequence] as const]
-        : [],
-    ),
-  );
-
-  return Math.max(
-    0,
-    ...records.flatMap((record) => {
-      if (record.kind !== 'task.step_errored') {
-        return [];
-      }
-
+// the oversized records that no images_over_limit step error names
+function collectUnrefused(
+  oversized: readonly number[],
+  errors: readonly LogRecord[],
+): readonly number[] {
+  const refused = new Set(
+    errors.flatMap((record) => {
       const payload = taskStepErroredCodec.decode(record.payload);
-      const start = payload.stepKey === undefined ? undefined : starts.get(payload.stepKey);
 
-      return payload.reason === 'images_over_limit' && start !== undefined ? [start] : [];
+      return payload.reason === 'images_over_limit' ? (payload.refused ?? []) : [];
     }),
   );
+
+  return oversized.filter((record) => !refused.has(record));
 }
 
 function renderOverLimitCause(limit: ImageTally): string {
