@@ -1,40 +1,40 @@
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 import type { AnswerBlock, ModelAnswer, ModelCallUsage, Stop } from '@heynixie/wire/loop';
 import { jsonObjectSchema } from '@heynixie/wire/loop';
-import type { ErrorResponse } from './pick-failure-kind';
+import { parseAPIError } from './parse-api-error';
 import { pickFailureKind } from './pick-failure-kind';
+import type { APIError, StreamEvent } from './types';
 
 export interface AnswerFacts {
   // the frame's model, which the answer's source names
   readonly model: string;
   readonly isAborted: boolean;
 
-  // whether the model API began its stream, so the usage holds what it reported
-  readonly hasStarted: boolean;
-  readonly errorResponse: ErrorResponse | null;
+  // what the raw events of the stream said, in the order they came
+  readonly events: readonly StreamEvent[];
+  readonly errorResponse: APIError | null;
 }
 
-// The source holds the package's own names for the provider and the API, because the package sends
-// a reasoning block back only when they match. A call that the output cap or a refusal cut can hold
-// part of its input, so those answers hold no call.
+// The source holds the package's own names, because the package sends reasoning back only when they
+// match. A call that the output cap or a refusal cut can hold part of its input, so those answers
+// hold none. A failure holds usage only as the API reported it: the package counts the rest as 0.
 export function toModelAnswer(message: AssistantMessage, facts: AnswerFacts): ModelAnswer {
   const usage = toUsage(message.usage);
   const detail = message.errorMessage ?? '';
-  const failedUsage = facts.hasStarted ? { usage } : {};
+  const failure = facts.events.findLast((event) => event.kind === 'failed');
+  const reportedUsage = failure?.usage ?? (hasEvent(facts.events, 'usage') ? usage : null);
+  const failedUsage = reportedUsage === null ? {} : { usage: reportedUsage };
 
   if (facts.isAborted) {
     return { type: 'failed', error: 'aborted', detail, ...failedUsage };
   }
 
-  const stop = pickStop(message);
+  const stop = pickStop(message, hasEvent(facts.events, 'refusal'));
 
   if (stop === null) {
-    return {
-      type: 'failed',
-      error: pickFailureKind(facts.errorResponse, detail),
-      detail,
-      ...failedUsage,
-    };
+    const error = facts.errorResponse ?? failure?.error ?? parseAPIError(null, detail);
+
+    return { type: 'failed', error: pickFailureKind(error), detail, ...failedUsage };
   }
 
   const keepsCalls = stop !== 'output_cap' && stop !== 'refusal';
@@ -66,12 +66,26 @@ function toUsage(usage: AssistantMessage['usage']): ModelCallUsage {
   };
 }
 
+function hasEvent(events: readonly StreamEvent[], kind: StreamEvent['kind']): boolean {
+  return events.some((event) => event.kind === kind);
+}
+
 // The model APIs' own stop reasons for a refusal: the package maps each to an error, and keeps the
 // API's reason beside it.
 const refusalReasons = new Set(['refusal', 'incomplete.content_filter']);
 
-function pickStop(message: AssistantMessage): Stop | null {
+// A Responses refusal is a part of a completed message, which the package gives as text with the
+// stop reason of any other end, so the stream's own events say whether the model refused.
+function pickStop(message: AssistantMessage, isRefused: boolean): Stop | null {
   if (message.rawStopReason !== undefined && refusalReasons.has(message.rawStopReason)) {
+    return 'refusal';
+  }
+
+  if (message.stopReason === 'error' || message.stopReason === 'aborted') {
+    return null;
+  }
+
+  if (isRefused) {
     return 'refusal';
   }
 

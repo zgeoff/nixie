@@ -18,14 +18,19 @@ test('it adds a strict format to the text of a Responses body and keeps its verb
   const body = addOutputFormat(
     'openai-responses',
     { model: 'gpt-test-1', text: { verbosity: 'low' } },
-    { type: 'object' },
+    { type: 'object', properties: {}, additionalProperties: false },
   );
 
   expect(body).toStrictEqual({
     model: 'gpt-test-1',
     text: {
       verbosity: 'low',
-      format: { type: 'json_schema', name: 'output', schema: { type: 'object' }, strict: true },
+      format: {
+        type: 'json_schema',
+        name: 'output',
+        schema: { type: 'object', properties: {}, additionalProperties: false },
+        strict: true,
+      },
     },
   });
 });

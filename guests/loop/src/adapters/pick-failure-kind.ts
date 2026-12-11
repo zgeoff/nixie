@@ -1,75 +1,73 @@
 import type { ModelAnswer } from '@heynixie/wire/loop';
+import type { APIError } from './types';
 
 export type FailureKind = Exclude<
   Extract<ModelAnswer, { type: 'failed' }>['error'],
   'aborted' | 'guest'
 >;
 
-// The model API's error response, when it answered with one before any stream began
-export interface ErrorResponse {
-  readonly status: number;
-  readonly body: string;
-}
+const codeKinds: ReadonlyMap<string, FailureKind> = new Map([
+  ['invalid_request_error', 'invalid_request'],
+  ['invalid_prompt', 'invalid_request'],
+  ['request_too_large', 'invalid_request'],
+  ['authentication_error', 'auth'],
+  ['permission_error', 'auth'],
+  ['overloaded_error', 'overloaded'],
+  ['rate_limit_error', 'rate_limit'],
+  ['rate_limit_exceeded', 'rate_limit'],
+  ['insufficient_quota', 'quota'],
+  ['usage_limit_reached', 'quota'],
+  ['api_error', 'server_error'],
+  ['server_error', 'server_error'],
+]);
 
-// Only an input past the context window is an overflow. A body too large in bytes, or too many
-// images, is the caller's fault like any other refused request, and the host never sends it again.
-const overflowPattern =
-  /prompt is too long|context_length_exceeded|exceeds the context window|maximum context length/iu;
-
-// Picks the kind of a failed request from the API's error response, or from the provider
-// package's message when the stream failed after it began.
-export function pickFailureKind(response: ErrorResponse | null, detail: string): FailureKind {
-  if (response === null) {
-    return pickStreamFailureKind(detail);
-  }
-
-  const text = `${response.body} ${detail}`;
-
-  if (response.status === 401 || response.status === 403) {
+// Picks the kind of a failed request from the API's status and the error's code. A message that
+// quotes another code changes nothing.
+export function pickFailureKind(error: APIError): FailureKind {
+  if (error.status === 401 || error.status === 403) {
     return 'auth';
   }
 
-  if (response.status === 402) {
+  if (error.status === 402) {
     return 'billing';
   }
 
-  if (response.status === 404) {
+  if (error.status === 404) {
     return 'model_not_found';
   }
 
-  if (response.status === 429) {
-    return /insufficient_quota|usage_limit|quota/iu.test(text) ? 'quota' : 'rate_limit';
+  if (error.status === 429) {
+    return error.code !== null && codeKinds.get(error.code) === 'quota' ? 'quota' : 'rate_limit';
   }
 
-  if (response.status === 529 || /overloaded_error/iu.test(text)) {
+  if (error.status === 529 || error.code === 'overloaded_error') {
     return 'overloaded';
   }
 
-  if (response.status >= 500) {
+  if (error.status !== null && error.status >= 500) {
     return 'server_error';
   }
 
-  if (overflowPattern.test(text)) {
+  if (isOverflow(error)) {
     return 'overflow';
   }
 
-  return response.status === 400 || response.status === 413 || response.status === 422
+  const kind = error.code === null ? undefined : codeKinds.get(error.code);
+
+  if (kind !== undefined) {
+    return kind;
+  }
+
+  return error.status === 400 || error.status === 413 || error.status === 422
     ? 'invalid_request'
     : 'unknown';
 }
 
-function pickStreamFailureKind(detail: string): FailureKind {
-  if (/overloaded/iu.test(detail)) {
-    return 'overloaded';
-  }
-
-  if (/rate_limit/iu.test(detail)) {
-    return 'rate_limit';
-  }
-
-  if (overflowPattern.test(detail)) {
-    return 'overflow';
-  }
-
-  return /server_error|api_error/iu.test(detail) ? 'server_error' : 'unknown';
+// The Responses API names an overflow by its code. The Messages API gives it the type of any
+// refused request, and says so at the start of the message.
+function isOverflow(error: APIError): boolean {
+  return (
+    error.code === 'context_length_exceeded' ||
+    (error.code === 'invalid_request_error' && /^prompt is too long/iu.test(error.message))
+  );
 }

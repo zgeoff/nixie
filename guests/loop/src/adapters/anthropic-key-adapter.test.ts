@@ -124,7 +124,12 @@ test('it asks for an answer that fits the output schema, and sends no tools', as
           { name: 'beds_list', description: 'Lists the beds.', inputSchema: { type: 'object' } },
         ],
       },
-      output: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+      output: {
+        type: 'object',
+        properties: { ok: { type: 'boolean' } },
+        required: ['ok'],
+        additionalProperties: false,
+      },
     }),
   );
 
@@ -137,7 +142,12 @@ test('it asks for an answer that fits the output schema, and sends no tools', as
     outputConfig: expect.objectContaining({
       format: {
         type: 'json_schema',
-        schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+        schema: {
+          type: 'object',
+          properties: { ok: { type: 'boolean' } },
+          required: ['ok'],
+          additionalProperties: false,
+        },
       },
     }),
     hasTools: false,

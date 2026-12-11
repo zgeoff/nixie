@@ -62,6 +62,7 @@ test.each([
 
 test.each([
   {
+    credential: { kind: 'api_key' as const },
     stopReason: 'tool_use',
     stop: 'calls',
     calls: [
@@ -69,9 +70,35 @@ test.each([
       { type: 'call', id: 'toolu_2', name: 'beds_water', input: { bed: 3 } },
     ],
   },
-  { stopReason: 'max_tokens', stop: 'output_cap', calls: [] },
-  { stopReason: 'refusal', stop: 'refusal', calls: [] },
-])('it answers a Messages stop of $stopReason as $stop', async (row) => {
+  {
+    credential: { kind: 'api_key' as const },
+    stopReason: 'max_tokens',
+    stop: 'output_cap',
+    calls: [],
+  },
+  { credential: { kind: 'api_key' as const }, stopReason: 'refusal', stop: 'refusal', calls: [] },
+  {
+    credential: { kind: 'claude_plan' as const },
+    stopReason: 'tool_use',
+    stop: 'calls',
+    calls: [
+      { type: 'call', id: 'toolu_1', name: 'beds_list', input: { row: 2 } },
+      { type: 'call', id: 'toolu_2', name: 'beds_water', input: { bed: 3 } },
+    ],
+  },
+  {
+    credential: { kind: 'claude_plan' as const },
+    stopReason: 'max_tokens',
+    stop: 'output_cap',
+    calls: [],
+  },
+  {
+    credential: { kind: 'claude_plan' as const },
+    stopReason: 'refusal',
+    stop: 'refusal',
+    calls: [],
+  },
+])('it answers a Messages stop of $stopReason as $stop, on $credential.kind', async (row) => {
   const ctx = setupTest();
 
   serveScriptedModelAPI([
@@ -85,7 +112,9 @@ test.each([
     }),
   ]);
 
-  const answer = await ctx.requestAnswer(buildMockRequestFrame());
+  const answer = await ctx.requestAnswer(
+    buildMockRequestFrame({ profile: { credential: row.credential } }),
+  );
 
   expect(answer).toStrictEqual({
     type: 'answer',
@@ -95,7 +124,13 @@ test.each([
       source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-sonnet-5-5' },
     },
     stop: row.stop,
-    usage: expect.any(Object),
+    usage: {
+      uncachedInputTokens: 40,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 9,
+    },
   });
 });
 
@@ -114,23 +149,38 @@ test('it answers Messages reasoning with its signature', async () => {
 
   const answer = await ctx.requestAnswer(buildMockRequestFrame());
 
-  expect(answer).toMatchObject({
+  expect(answer).toStrictEqual({
+    type: 'answer',
     message: {
+      role: 'assistant',
       content: [
         { type: 'reasoning', text: 'Bed 3 is the kale bed.', signature: 'sig-kale' },
         { type: 'text', text: 'Kale.' },
       ],
+      source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-sonnet-5-5' },
+    },
+    stop: 'end',
+    usage: {
+      uncachedInputTokens: 40,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 9,
     },
   });
 });
 
 test.each([
   {
+    name: 'an Anthropic API key',
+    profile: {},
     status: 400,
     body: { type: 'error', error: { type: 'invalid_request_error', message: 'too many images' } },
     error: 'invalid_request',
   },
   {
+    name: 'an Anthropic API key',
+    profile: {},
     status: 400,
     body: {
       type: 'error',
@@ -139,45 +189,202 @@ test.each([
     error: 'overflow',
   },
   {
+    name: 'an Anthropic API key',
+    profile: {},
     status: 401,
     body: { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } },
     error: 'auth',
   },
-])('it answers a Messages HTTP $status as failed with $error', async (row) => {
+  {
+    name: 'a Claude plan',
+    profile: { credential: { kind: 'claude_plan' as const } },
+    status: 400,
+    body: { type: 'error', error: { type: 'invalid_request_error', message: 'too many images' } },
+    error: 'invalid_request',
+  },
+  {
+    name: 'a Claude plan',
+    profile: { credential: { kind: 'claude_plan' as const } },
+    status: 400,
+    body: {
+      type: 'error',
+      error: { type: 'invalid_request_error', message: 'prompt is too long: 1000001 tokens' },
+    },
+    error: 'overflow',
+  },
+  {
+    name: 'a Claude plan',
+    profile: { credential: { kind: 'claude_plan' as const } },
+    status: 401,
+    body: { type: 'error', error: { type: 'authentication_error', message: 'invalid token' } },
+    error: 'auth',
+  },
+  {
+    name: 'an OpenAI API key',
+    profile: { api: 'openai-responses' as const, model: 'gpt-6.2-sol' },
+    status: 400,
+    body: { error: { type: 'invalid_request_error', code: null, message: 'bad image' } },
+    error: 'invalid_request',
+  },
+  {
+    name: 'an OpenAI API key',
+    profile: { api: 'openai-responses' as const, model: 'gpt-6.2-sol' },
+    status: 400,
+    body: {
+      error: {
+        type: 'invalid_request_error',
+        code: 'context_length_exceeded',
+        message: 'Your input exceeds the context window of this model.',
+      },
+    },
+    error: 'overflow',
+  },
+  {
+    name: 'an OpenAI API key',
+    profile: { api: 'openai-responses' as const, model: 'gpt-6.2-sol' },
+    status: 401,
+    body: { error: { type: 'invalid_request_error', code: 'invalid_api_key', message: 'bad key' } },
+    error: 'auth',
+  },
+  {
+    name: 'a ChatGPT plan',
+    profile: {
+      api: 'openai-responses' as const,
+      model: 'gpt-6.2-sol',
+      credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    },
+    status: 400,
+    body: { error: { type: 'invalid_request_error', code: null, message: 'bad image' } },
+    error: 'invalid_request',
+  },
+  {
+    name: 'a ChatGPT plan',
+    profile: {
+      api: 'openai-responses' as const,
+      model: 'gpt-6.2-sol',
+      credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    },
+    status: 400,
+    body: {
+      error: {
+        type: 'invalid_request_error',
+        code: 'context_length_exceeded',
+        message: 'Your input exceeds the context window of this model.',
+      },
+    },
+    error: 'overflow',
+  },
+  {
+    name: 'a ChatGPT plan',
+    profile: {
+      api: 'openai-responses' as const,
+      model: 'gpt-6.2-sol',
+      credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    },
+    status: 401,
+    body: { error: { type: 'invalid_request_error', code: 'token_expired', message: 'expired' } },
+    error: 'auth',
+  },
+])('it answers HTTP $status as failed with $error, on $name', async (row) => {
   const ctx = setupTest();
 
   serveScriptedModelAPI([{ kind: 'error', status: row.status, body: row.body }]);
 
-  const answer = await ctx.requestAnswer(buildMockRequestFrame());
+  const answer = await ctx.requestAnswer(buildMockRequestFrame({ profile: row.profile }));
 
   expect(answer).toStrictEqual({ type: 'failed', error: row.error, detail: expect.any(String) });
 });
 
-test('it answers a Messages stream that ends early as failed with the usage it reported', async () => {
-  const ctx = setupTest();
+test.each([
+  {
+    name: 'an Anthropic API key',
+    profile: {},
+    error: { type: 'invalid_request_error', message: 'Too many images' },
+    kind: 'invalid_request',
+  },
+  {
+    name: 'an Anthropic API key',
+    profile: {},
+    error: { type: 'overloaded_error', message: 'Overloaded' },
+    kind: 'overloaded',
+  },
+  {
+    name: 'a Claude plan',
+    profile: { credential: { kind: 'claude_plan' as const } },
+    error: { type: 'invalid_request_error', message: 'Too many images' },
+    kind: 'invalid_request',
+  },
+  {
+    name: 'a Claude plan',
+    profile: { credential: { kind: 'claude_plan' as const } },
+    error: { type: 'overloaded_error', message: 'Overloaded' },
+    kind: 'overloaded',
+  },
+])(
+  'it answers a Messages stream error of $error.type as $kind with its usage, on $name',
+  async (row) => {
+    const ctx = setupTest();
+    const started = buildMessagesStream({ blocks: [], stopReason: null });
 
-  serveScriptedModelAPI([
-    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale gr' }], stopReason: null }),
-  ]);
+    serveScriptedModelAPI([
+      { kind: 'stream', events: [...started.events, { type: 'error', error: row.error }] },
+    ]);
 
-  const answer = await ctx.requestAnswer(buildMockRequestFrame());
+    const answer = await ctx.requestAnswer(buildMockRequestFrame({ profile: row.profile }));
 
-  expect(answer).toStrictEqual({
-    type: 'failed',
-    error: 'unknown',
-    detail: expect.stringContaining('message_stop'),
-    usage: {
-      uncachedInputTokens: 40,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 1,
-    },
-  });
-});
+    expect(answer).toStrictEqual({
+      type: 'failed',
+      error: row.kind,
+      detail: JSON.stringify({ type: 'error', error: row.error }),
+      usage: {
+        uncachedInputTokens: 40,
+        cacheReadTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
+        outputTokens: 1,
+      },
+    });
+  },
+);
+
+test.each([
+  { name: 'an Anthropic API key', credential: { kind: 'api_key' as const } },
+  { name: 'a Claude plan', credential: { kind: 'claude_plan' as const } },
+])(
+  'it answers a Messages stream that ends early as failed with the usage it reported, on $name',
+  async (row) => {
+    const ctx = setupTest();
+
+    serveScriptedModelAPI([
+      buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale gr' }], stopReason: null }),
+    ]);
+
+    const answer = await ctx.requestAnswer(
+      buildMockRequestFrame({ profile: { credential: row.credential } }),
+    );
+
+    expect(answer).toStrictEqual({
+      type: 'failed',
+      error: 'unknown',
+      detail: expect.stringContaining('message_stop'),
+      usage: {
+        uncachedInputTokens: 40,
+        cacheReadTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
+        outputTokens: 1,
+      },
+    });
+  },
+);
 
 test.each([
   { name: 'an Anthropic API key', profile: {} },
+  { name: 'a Claude plan', profile: { credential: { kind: 'claude_plan' as const } } },
+  {
+    name: 'an OpenAI API key',
+    profile: { api: 'openai-responses' as const, model: 'gpt-6.2-sol' },
+  },
   {
     name: 'a ChatGPT plan',
     profile: {
@@ -186,24 +393,22 @@ test.each([
       credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
     },
   },
-])('it answers an aborted request as failed with aborted, on $name', async (row) => {
-  const ctx = setupTest();
-  const api = serveScriptedModelAPI([{ kind: 'stream', events: [], isHeldOpen: true }]);
-  const answering = ctx.requestAnswer(buildMockRequestFrame({ profile: row.profile }));
+])(
+  'it answers an aborted request as failed with aborted and no usage the API never reported, on $name',
+  async (row) => {
+    const ctx = setupTest();
+    const api = serveScriptedModelAPI([{ kind: 'stream', events: [], isHeldOpen: true }]);
+    const answering = ctx.requestAnswer(buildMockRequestFrame({ profile: row.profile }));
 
-  await waitForCondition(() => api.requests.length > 0);
+    await waitForCondition(() => api.requests.length > 0);
 
-  ctx.abort.abort();
+    ctx.abort.abort();
 
-  const answer = await answering;
+    const answer = await answering;
 
-  expect(answer).toStrictEqual({
-    type: 'failed',
-    error: 'aborted',
-    detail: expect.any(String),
-    usage: expect.any(Object),
-  });
-});
+    expect(answer).toStrictEqual({ type: 'failed', error: 'aborted', detail: expect.any(String) });
+  },
+);
 
 test.each([
   {
@@ -254,6 +459,8 @@ test.each([
 
 test.each([
   {
+    credential: { kind: 'api_key' as const },
+    source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
     status: 'completed' as const,
     reason: undefined,
     stop: 'calls',
@@ -262,9 +469,50 @@ test.each([
       { type: 'call', id: 'call_2|fc_2', name: 'beds_water', input: { bed: 3 } },
     ],
   },
-  { status: 'incomplete' as const, reason: 'max_output_tokens', stop: 'output_cap', calls: [] },
-  { status: 'incomplete' as const, reason: 'content_filter', stop: 'refusal', calls: [] },
-])('it answers a Responses $status of $reason as $stop', async (row) => {
+  {
+    credential: { kind: 'api_key' as const },
+    source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+    status: 'incomplete' as const,
+    reason: 'max_output_tokens',
+    stop: 'output_cap',
+    calls: [],
+  },
+  {
+    credential: { kind: 'api_key' as const },
+    source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+    status: 'incomplete' as const,
+    reason: 'content_filter',
+    stop: 'refusal',
+    calls: [],
+  },
+  {
+    credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    source: { provider: 'openai-codex', api: 'openai-codex-responses', model: 'gpt-6.2-sol' },
+    status: 'completed' as const,
+    reason: undefined,
+    stop: 'calls',
+    calls: [
+      { type: 'call', id: 'call_1|fc_1', name: 'beds_list', input: { row: 2 } },
+      { type: 'call', id: 'call_2|fc_2', name: 'beds_water', input: { bed: 3 } },
+    ],
+  },
+  {
+    credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    source: { provider: 'openai-codex', api: 'openai-codex-responses', model: 'gpt-6.2-sol' },
+    status: 'incomplete' as const,
+    reason: 'max_output_tokens',
+    stop: 'output_cap',
+    calls: [],
+  },
+  {
+    credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    source: { provider: 'openai-codex', api: 'openai-codex-responses', model: 'gpt-6.2-sol' },
+    status: 'incomplete' as const,
+    reason: 'content_filter',
+    stop: 'refusal',
+    calls: [],
+  },
+])('it answers a Responses $status of $reason as $stop, on $credential.kind', async (row) => {
   const ctx = setupTest();
 
   serveScriptedModelAPI([
@@ -292,17 +540,90 @@ test.each([
   ]);
 
   const answer = await ctx.requestAnswer(
-    buildMockRequestFrame({ profile: { api: 'openai-responses', model: 'gpt-6.2-sol' } }),
+    buildMockRequestFrame({
+      profile: { api: 'openai-responses', model: 'gpt-6.2-sol', credential: row.credential },
+    }),
   );
 
-  expect(answer).toMatchObject({
+  expect(answer).toStrictEqual({
     type: 'answer',
     message: {
-      content: [{ type: 'text', text: 'Checking the beds.' }, ...row.calls],
+      role: 'assistant',
+      content: [
+        { type: 'text', text: 'Checking the beds.', signature: expect.any(String) },
+        ...row.calls,
+      ],
+      source: row.source,
     },
     stop: row.stop,
+    usage: {
+      uncachedInputTokens: 40,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 9,
+      reasoningTokens: 0,
+    },
   });
 });
+
+test.each([
+  {
+    name: 'an OpenAI API key',
+    credential: { kind: 'api_key' as const },
+    source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+  },
+  {
+    name: 'a ChatGPT plan',
+    credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    source: { provider: 'openai-codex', api: 'openai-codex-responses', model: 'gpt-6.2-sol' },
+  },
+])(
+  'it answers a completed Responses refusal as refusal and drops its calls, on $name',
+  async (row) => {
+    const ctx = setupTest();
+
+    serveScriptedModelAPI([
+      buildResponsesStream({
+        items: [
+          { type: 'refusal', id: 'msg_1', refusal: 'I cannot answer.' },
+          {
+            type: 'function_call',
+            id: 'fc_1',
+            callID: 'call_1',
+            name: 'beds_list',
+            input: { row: 2 },
+          },
+        ],
+        status: 'completed',
+      }),
+    ]);
+
+    const answer = await ctx.requestAnswer(
+      buildMockRequestFrame({
+        profile: { api: 'openai-responses', model: 'gpt-6.2-sol', credential: row.credential },
+      }),
+    );
+
+    expect(answer).toStrictEqual({
+      type: 'answer',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'text', text: 'I cannot answer.', signature: expect.any(String) }],
+        source: row.source,
+      },
+      stop: 'refusal',
+      usage: {
+        uncachedInputTokens: 40,
+        cacheReadTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
+        outputTokens: 9,
+        reasoningTokens: 0,
+      },
+    });
+  },
+);
 
 test('it answers Responses reasoning with the item as its signature', async () => {
   const ctx = setupTest();
@@ -321,72 +642,140 @@ test('it answers Responses reasoning with the item as its signature', async () =
     buildMockRequestFrame({ profile: { api: 'openai-responses', model: 'gpt-6.2-sol' } }),
   );
 
-  expect(answer).toMatchObject({
+  expect(answer).toStrictEqual({
+    type: 'answer',
     message: {
+      role: 'assistant',
       content: [
         {
           type: 'reasoning',
           text: 'Bed 3 is the kale bed.',
           signature: expect.stringContaining('enc-kale'),
         },
-        { type: 'text', text: 'Kale.' },
+        { type: 'text', text: 'Kale.', signature: expect.any(String) },
       ],
+      source: { provider: 'openai', api: 'openai-responses', model: 'gpt-6.2-sol' },
+    },
+    stop: 'end',
+    usage: {
+      uncachedInputTokens: 40,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 9,
+      reasoningTokens: 0,
     },
   });
 });
 
 test.each([
   {
-    status: 400,
-    body: { error: { type: 'invalid_request_error', code: null, message: 'bad image' } },
-    error: 'invalid_request',
+    name: 'an OpenAI API key',
+    credential: { kind: 'api_key' as const },
+    detail: 'invalid_prompt: Unsupported input',
   },
   {
-    status: 400,
-    body: {
-      error: {
-        type: 'invalid_request_error',
-        code: 'context_length_exceeded',
-        message: 'Your input exceeds the context window of this model.',
+    name: 'a ChatGPT plan',
+    credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+    detail: 'Unsupported input',
+  },
+])(
+  'it answers a failed Responses stream by its code, with the usage it reported, on $name',
+  async (row) => {
+    const ctx = setupTest();
+
+    serveScriptedModelAPI([
+      {
+        kind: 'stream',
+        events: [
+          {
+            type: 'response.failed',
+            response: {
+              status: 'failed',
+              error: { code: 'invalid_prompt', message: 'Unsupported input' },
+              usage: { input_tokens: 30, output_tokens: 4 },
+            },
+          },
+        ],
       },
-    },
-    error: 'overflow',
+    ]);
+
+    const answer = await ctx.requestAnswer(
+      buildMockRequestFrame({
+        profile: { api: 'openai-responses', model: 'gpt-6.2-sol', credential: row.credential },
+      }),
+    );
+
+    expect(answer).toStrictEqual({
+      type: 'failed',
+      error: 'invalid_request',
+      detail: row.detail,
+      usage: {
+        uncachedInputTokens: 30,
+        cacheReadTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
+        outputTokens: 4,
+      },
+    });
   },
-  {
-    status: 401,
-    body: { error: { type: 'invalid_request_error', code: 'invalid_api_key', message: 'bad key' } },
-    error: 'auth',
-  },
-])('it answers a Responses HTTP $status as failed with $error', async (row) => {
-  const ctx = setupTest();
+);
 
-  serveScriptedModelAPI([{ kind: 'error', status: row.status, body: row.body }]);
-
-  const answer = await ctx.requestAnswer(
-    buildMockRequestFrame({ profile: { api: 'openai-responses', model: 'gpt-6.2-sol' } }),
-  );
-
-  expect(answer).toStrictEqual({ type: 'failed', error: row.error, detail: expect.any(String) });
-});
-
-test('it answers a Responses stream that ends early as failed with its usage', async () => {
+test('it answers a Responses error event by its code, on a ChatGPT plan', async () => {
   const ctx = setupTest();
 
   serveScriptedModelAPI([
-    buildResponsesStream({ items: [{ type: 'message', id: 'msg_1', text: 'Ka' }], status: null }),
+    {
+      kind: 'stream',
+      events: [{ type: 'error', code: 'rate_limit_exceeded', message: 'slow down' }],
+    },
   ]);
 
   const answer = await ctx.requestAnswer(
-    buildMockRequestFrame({ profile: { api: 'openai-responses', model: 'gpt-6.2-sol' } }),
+    buildMockRequestFrame({
+      profile: {
+        api: 'openai-responses',
+        model: 'gpt-6.2-sol',
+        credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
+      },
+    }),
   );
 
   expect(answer).toStrictEqual({
     type: 'failed',
-    error: 'unknown',
-    detail: expect.stringContaining('terminal response event'),
-    usage: expect.objectContaining({ uncachedInputTokens: 0, outputTokens: 0 }),
+    error: 'rate_limit',
+    detail: expect.stringContaining('slow down'),
   });
 });
+
+test.each([
+  { name: 'an OpenAI API key', credential: { kind: 'api_key' as const } },
+  {
+    name: 'a ChatGPT plan',
+    credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+  },
+])(
+  'it answers a Responses stream that ends early as failed with no usage, on $name',
+  async (row) => {
+    const ctx = setupTest();
+
+    serveScriptedModelAPI([
+      buildResponsesStream({ items: [{ type: 'message', id: 'msg_1', text: 'Ka' }], status: null }),
+    ]);
+
+    const answer = await ctx.requestAnswer(
+      buildMockRequestFrame({
+        profile: { api: 'openai-responses', model: 'gpt-6.2-sol', credential: row.credential },
+      }),
+    );
+
+    expect(answer).toStrictEqual({
+      type: 'failed',
+      error: 'unknown',
+      detail: expect.stringContaining('terminal response event'),
+    });
+  },
+);
 
 test('it answers model_not_found for a model the provider package does not list', async () => {
   const ctx = setupTest();

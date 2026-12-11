@@ -10,11 +10,13 @@ import { createModels } from '@earendil-works/pi-ai/models';
 import type { FrameInput, JSONObject, LoopTurnProfile, ModelAnswer } from '@heynixie/wire/loop';
 import type { OutputAPI } from './add-output-format';
 import { addOutputFormat } from './add-output-format';
-import type { ErrorResponse } from './pick-failure-kind';
+import { parseAPIError } from './parse-api-error';
+import { parseStreamEvent } from './parse-stream-event';
 import { toModelAnswer } from './to-model-answer';
 import { toPackageContext } from './to-package-context';
+import type { APIError, StreamEvent } from './types';
 
-export type SendRequest = (url: string, init: RequestInit) => Promise<Response>;
+type SendRequest = (url: string, init: RequestInit) => Promise<Response>;
 
 // What sets one adapter apart: its provider, how its stand-in reaches the package, how it defines
 // the model, and how it sends each HTTP request.
@@ -55,14 +57,17 @@ export async function requestThroughPackage(
     };
   }
 
-  const responses: ErrorResponse[] = [];
+  const errorResponses: APIError[] = [];
+  const events: StreamEvent[] = [];
 
   const readRecordedResponse: SendRequest = async (url, init) => {
     const response = await route.send(url, init);
 
-    const body = response.ok ? '' : await response.clone().text();
+    if (!response.ok) {
+      const body = await response.clone().text();
 
-    responses.push({ status: response.status, body });
+      errorResponses.push(parseAPIError(response.status, body));
+    }
 
     return response;
   };
@@ -70,19 +75,22 @@ export async function requestThroughPackage(
   const stream = models.streamSimple(
     route.defineModel(listed, request.profile.baseURL),
     toPackageContext(request.input, request.output !== undefined),
-    buildStreamOptions(route, request, readRecordedResponse),
+    buildStreamOptions(route, request, { send: readRecordedResponse, events }),
   );
 
   const message = await stream.result();
 
-  const last = responses.at(-1);
-
   return toModelAnswer(message, {
     model: request.profile.model,
     isAborted: request.signal.aborted,
-    hasStarted: last !== undefined && last.status < 300,
-    errorResponse: last === undefined || last.status < 300 ? null : last,
+    events,
+    errorResponse: errorResponses.at(-1) ?? null,
   });
+}
+
+interface StreamRecorders {
+  readonly send: SendRequest;
+  readonly events: StreamEvent[];
 }
 
 // The session ID is the opening record's cache key. Every option that would keep state between
@@ -90,7 +98,7 @@ export async function requestThroughPackage(
 function buildStreamOptions(
   route: PackageRoute,
   request: ModelRequest,
-  send: SendRequest,
+  recorders: StreamRecorders,
 ): SimpleStreamOptions {
   const output = request.output;
 
@@ -100,12 +108,21 @@ function buildStreamOptions(
   const readPackageResponse = (
     input: string | URL | Request,
     init?: RequestInit,
-  ): Promise<Response> => send(readURL(input), init ?? {});
+  ): Promise<Response> => recorders.send(readURL(input), init ?? {});
+
+  const onProviderStreamEvent = (event: unknown): void => {
+    const parsed = parseStreamEvent(event);
+
+    if (parsed !== null) {
+      recorders.events.push(parsed);
+    }
+  };
 
   return {
     ...(route.apiKey === undefined ? {} : { apiKey: route.apiKey }),
     ...(route.transport === undefined ? {} : { transport: route.transport }),
     ...(output === undefined ? {} : { onPayload: toOutputPayload }),
+    onProviderStreamEvent,
     maxRetries: 0,
     cacheRetention: request.profile.cacheLifetime,
     sessionId: request.input.cacheKey,
