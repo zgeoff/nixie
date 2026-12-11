@@ -730,7 +730,9 @@ test('it forgets an unlocked entry with no assertion inside the passkey window',
 
   const listed = await ctx.client.vault.list();
 
-  expect(listed.entries.map((entry) => entry.state)).toContain('forgotten');
+  expect(
+    listed.entries.filter((entry) => entry.account === added.account).map((entry) => entry.state),
+  ).toStrictEqual(['forgotten']);
 });
 
 test.each(['unlock', 'update', 'forget'] as const)(

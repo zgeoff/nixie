@@ -54,13 +54,21 @@ test.each(['9.0.0', '9.0.0-rc', '9.3.1'])(
 test('it reads the backup opt-out among the features of an impd that has it', async () => {
   const ctx = await setupTest({ version: '9.0.0', features: { backupOptOut: true } });
 
-  expect(ctx.port.readFeatures()).resolves.toMatchObject({ hasBackupOptOut: true });
+  expect(ctx.port.readFeatures()).resolves.toStrictEqual({
+    publicEgress: expect.any(Boolean),
+    isEgressEnforced: expect.any(Boolean),
+    hasBackupOptOut: true,
+  });
 });
 
 test('it reads no backup opt-out from an impd that lacks it', async () => {
   const ctx = await setupTest({ version: '9.0.0', features: { backupOptOut: false } });
 
-  expect(ctx.port.readFeatures()).resolves.toMatchObject({ hasBackupOptOut: false });
+  expect(ctx.port.readFeatures()).resolves.toStrictEqual({
+    publicEgress: expect.any(Boolean),
+    isEgressEnforced: expect.any(Boolean),
+    hasBackupOptOut: false,
+  });
 });
 
 test('it reads the features of a real impd that runs in the test process', async () => {
