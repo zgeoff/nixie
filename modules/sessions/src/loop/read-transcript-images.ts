@@ -2,6 +2,7 @@ import { readRecordAttachments } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { collectImageBlocks } from './collect-image-blocks';
 import { collectTranscript } from './collect-transcript';
+import { pickImagesFrom } from './pick-images-from';
 import type { ImageBlock, LoopStep } from './types';
 
 // One image of a transcript record, with its bytes. `place` is its place among the record's images,
@@ -22,13 +23,19 @@ export type ImageRecord =
     }
   | { readonly kind: 'lost'; readonly record: number };
 
-// Each image of the newest transcript, by the record that holds it, in sequence order. A record
-// holds its bytes as attachments in the order of its image blocks.
+// Each image of the newest transcript that an images record has not left out, by the record that
+// holds it, in sequence order. A record holds its bytes as attachments in the order of its image
+// blocks. Bytes that are missing or that no key opens stay so, so the step fails, never holds.
 export async function readTranscriptImages(loop: LoopStep): Promise<readonly ImageRecord[]> {
-  const holders = collectTranscript(loop.records).flatMap((record) => {
+  const transcript = collectTranscript(loop.records);
+  const from = pickImagesFrom(transcript);
+
+  const holders = transcript.flatMap((record) => {
     const blocks = collectImageBlocks(record);
 
-    return blocks.length === 0 ? [] : [{ record: record.sequence, blocks }];
+    return blocks.length === 0 || record.sequence < from
+      ? []
+      : [{ record: record.sequence, blocks }];
   });
 
   const attachments = await readRecordAttachments(
@@ -39,8 +46,14 @@ export async function readTranscriptImages(loop: LoopStep): Promise<readonly Ima
   return holders.map((holder): ImageRecord => {
     const found = attachments.get(holder.record);
 
-    if (found?.status !== 'readable') {
+    if (found?.status === 'shredded') {
       return { kind: 'lost', record: holder.record };
+    }
+
+    if (found?.status !== 'readable') {
+      throw new Error(
+        `the images of record ${holder.record} are ${found?.status ?? 'missing'}, so no request can carry them`,
+      );
     }
 
     invariant(

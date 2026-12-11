@@ -2925,3 +2925,34 @@ test('it sends nothing and throws a step error that waits for you when an images
     ['task.step_errored', 'no_marker'],
   ]);
 });
+
+test('it throws a step error, and holds no step, when a readable record names an image whose bytes are missing', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  await ctx.sendImages(started.runner, 'Bed 3.', [new Uint8Array(6).fill(1)]);
+
+  const [input] = await ctx.readKinds(['model.input_added']);
+
+  invariant(input?.erasable.status === 'readable', 'the step stored no readable input');
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.input_added',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: input.payload,
+      erasable: input.erasable.fields,
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds(['task.step_errored', 'task.step_interrupted']);
+
+  expect(records.map((record) => record.kind)).toStrictEqual(['task.step_errored']);
+});

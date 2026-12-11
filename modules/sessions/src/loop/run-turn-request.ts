@@ -6,6 +6,7 @@ import { buildTranscriptInput } from './build-transcript-input';
 import { collectImageBytes } from './collect-image-bytes';
 import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
+import { pickImagesFrom } from './pick-images-from';
 import { pickRefusedRequest } from './pick-refused-request';
 import { pickRequestEstimate } from './pick-request-estimate';
 import { readTranscriptImages } from './read-transcript-images';
@@ -27,6 +28,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
 
   await writeImageCut(loop, images);
 
+  const from = pickImagesFrom(collectTranscript(loop.records));
   const input = buildTranscriptInput(loop);
   const serialized = serializeInput(input);
   const inputHash = hashText(serialized);
@@ -45,7 +47,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
     input,
     serialized,
     inputHash,
-    images: collectImageBytes(images),
+    images: collectImageBytes(images, from),
   });
 
   const end = sent.end;
