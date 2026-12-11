@@ -63,10 +63,12 @@ bun verify db query "select kind, payload from records where kind = 'tool_result
 ```
 
 Run the conversation on the loop harness with `NIXIE_VERIFY_LOOP=1 bun verify up --restart`. A turn
-there writes the 5 records of what the model was sent. Open the turn's group, then its "Step" group,
-and read its line with the box unticked and ticked. For a kept reply, queue an answer that nixie
-keeps, and send a message. The harness kills nixie once the step stores that answer, and starts it
-again:
+there writes `transcript_opened`, `input_added`, `request_started` and `message`. Open the turn's
+group, then its "Step" group, and read its line with the box unticked and ticked. nixie writes
+`request_ended` only for a request that gets no answer. To see one, send a message with no reply
+queued: the scripted model refuses the request, and the step ends in an error. For a kept reply,
+queue an answer that nixie keeps, and send a message. The harness kills nixie once the step stores
+that answer, and starts it again:
 
 ```wringer
 bun verify action script-kept-reply-kill --text 'I have watered the beans.' --closing 'The beans are done for today.'
