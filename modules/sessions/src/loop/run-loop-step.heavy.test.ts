@@ -665,15 +665,18 @@ test("it gives a left-out result image a marker of its own when the result's tex
   const inputs = await ctx.readKinds(['model.input_added']);
 
   const cut = inputs.find((record) => record.payload['source'] === 'images');
-  const markers = cut?.erasable.status === 'readable' ? cut.erasable.fields['markers'] : null;
+  const stored = cut?.erasable.status === 'readable' ? cut.erasable.fields['markers'] : null;
 
-  expect(markers).toStrictEqual([
-    {
-      record: expect.any(Number),
-      place: 0,
-      text: expect.not.stringContaining('a1b2c3d4e5f6'),
-    },
-  ]);
+  const markers = z
+    .array(z.object({ record: z.number(), place: z.number(), text: z.string() }))
+    .parse(stored);
+
+  expect(
+    markers.map((marker) => ({
+      place: marker.place,
+      isForged: marker.text.includes('a1b2c3d4e5f6'),
+    })),
+  ).toStrictEqual([{ place: 0, isForged: false }]);
 });
 
 test("it sends nothing after a round whose first result's images alone pass the limit, though a later result fits", async () => {
