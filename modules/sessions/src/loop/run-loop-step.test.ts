@@ -1680,6 +1680,28 @@ test('it opens a transcript and queries memory with no text of a message whose k
   }).toStrictEqual({ queries: 2, openings: 1, isForgottenSeen: false });
 });
 
+test("it names the profile's image limit when the model API refuses an input that holds images", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: { type: 'failed', error: 'invalid_request', detail: 'too many images' },
+      },
+    ],
+    { images: { count: 20, bytes: 1_000_000 } },
+  );
+
+  await ctx.sendImages(started.runner, 'A plan for bed 3.', [new Uint8Array(6).fill(1)]);
+
+  const [errored] = await ctx.readKinds(['task.step_errored']);
+
+  expect(errored?.payload['cause']).toBe(
+    "The model API refused this input, so nixie will not send it again. The input held images, and this model's profile lets one request carry 20 images and 1,000,000 bytes of them. When the model takes fewer, lower the profile's images limit.",
+  );
+});
+
 test("it keeps the model API's reason for a refused input in the request's end alone, and the step error names the request", async () => {
   const ctx = await setupTest();
 

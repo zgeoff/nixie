@@ -7,6 +7,7 @@ import { isPastImageBudget } from '../utils/is-past-image-budget';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectImageBlocks } from './collect-image-blocks';
 import { collectTranscript } from './collect-transcript';
+import { renderImageLimit } from './render-image-limit';
 import { toBase64Length } from './to-base64-length';
 import type { LoopStep } from './types';
 
@@ -76,7 +77,5 @@ function collectUnreadTranscript(records: readonly LogRecord[]): readonly ImageH
 }
 
 function renderOverLimitCause(limit: ImageTally): string {
-  const mebibytes = Math.floor(limit.bytes / (1024 * 1024));
-
-  return `A message or a tool's result holds more images than one request to this model carries, which is ${String(limit.count)} images and ${String(mebibytes)} MiB of them, so nixie sent nothing. Send fewer or smaller images.`;
+  return `A message or a tool's result holds more images than one request to this model carries, which is ${renderImageLimit(limit)}, so nixie sent nothing. Send fewer or smaller images.`;
 }
