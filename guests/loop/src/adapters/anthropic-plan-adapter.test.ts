@@ -89,3 +89,156 @@ test('it sends the system prompt after the package block that a plan request sta
     'You tend the garden log.',
   ]);
 });
+
+test('it asks for an answer that fits the output schema, and sends no tools', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: '{"ok":true}' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: { credential: { kind: 'claude_plan' } },
+      input: {
+        tools: [
+          { name: 'beds_list', description: 'Lists the beds.', inputSchema: { type: 'object' } },
+        ],
+      },
+      output: {
+        type: 'object',
+        properties: { ok: { type: 'boolean' } },
+        required: ['ok'],
+        additionalProperties: false,
+      },
+    }),
+  );
+
+  const body: { output_config?: unknown; tools?: { name: string }[] } = JSON.parse(
+    api.requests[0]?.body ?? '',
+  );
+
+  expect({
+    outputConfig: body.output_config,
+    toolNames: body.tools?.map((tool) => tool.name) ?? [],
+  }).toStrictEqual({
+    outputConfig: expect.objectContaining({
+      format: {
+        type: 'json_schema',
+        schema: {
+          type: 'object',
+          properties: { ok: { type: 'boolean' } },
+          required: ['ok'],
+          additionalProperties: false,
+        },
+      },
+    }),
+    toolNames: [],
+  });
+});
+
+test('it sends a stored answer back with its reasoning, its calls and their results', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: { credential: { kind: 'claude_plan' } },
+      input: {
+        tools: [
+          { name: 'beds_water', description: 'Waters a bed.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'reasoning', text: 'Bed 3 needs water.', signature: 'sig-water' },
+              { type: 'call', id: 'toolu_9', name: 'beds_water', input: { bed: 3 } },
+            ],
+            source: {
+              provider: 'anthropic',
+              api: 'anthropic-messages',
+              model: 'claude-sonnet-5-5',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3 is watered.' }],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body: unknown = JSON.parse(api.requests[0]?.body ?? '');
+
+  expect(body).toMatchObject({
+    messages: [
+      { role: 'user' },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: 'Bed 3 needs water.', signature: 'sig-water' },
+          { type: 'tool_use', id: 'toolu_9', name: 'beds_water', input: { bed: 3 } },
+        ],
+      },
+      {
+        role: 'user',
+        content: [expect.objectContaining({ type: 'tool_result', tool_use_id: 'toolu_9' })],
+      },
+      { role: 'system', content: [], output_config: { effort: 'high' } },
+    ],
+  });
+});
+
+test('it sends an image block as base64 with its media type', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildMessagesStream({ blocks: [{ type: 'text', text: 'A leek.' }], stopReason: 'end_turn' }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: { credential: { kind: 'claude_plan' } },
+      input: {
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'What is this?' },
+              { type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=' },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body: unknown = JSON.parse(api.requests[0]?.body ?? '');
+
+  expect(body).toMatchObject({
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'What is this?' },
+          {
+            type: 'image',
+            source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' },
+          },
+        ],
+      },
+      { role: 'system', content: [], output_config: { effort: 'high' } },
+    ],
+  });
+});

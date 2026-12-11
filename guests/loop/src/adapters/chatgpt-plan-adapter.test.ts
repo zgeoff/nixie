@@ -167,3 +167,98 @@ test('it asks for an answer that fits the output schema, and sends no tools', as
     hasTools: false,
   });
 });
+
+test('it sends a stored answer back with its reasoning item and its call', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_2', text: 'Done.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  const reasoningItem = JSON.stringify({
+    type: 'reasoning',
+    id: 'rs_1',
+    summary: [{ type: 'summary_text', text: 'Bed 3 needs water.' }],
+    encrypted_content: 'enc-water',
+  });
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: {
+        api: 'openai-responses',
+        model: 'gpt-6.2-sol',
+        credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
+      },
+      input: {
+        tools: [
+          { name: 'beds_water', description: 'Waters a bed.', inputSchema: { type: 'object' } },
+        ],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'reasoning', text: 'Bed 3 needs water.', signature: reasoningItem },
+              { type: 'call', id: 'call_1|fc_1', name: 'beds_water', input: { bed: 3 } },
+            ],
+            source: {
+              provider: 'openai-codex',
+              api: 'openai-codex-responses',
+              model: 'gpt-6.2-sol',
+            },
+          },
+          {
+            role: 'result',
+            call: 0,
+            isError: false,
+            content: [{ type: 'text', text: 'Bed 3 is watered.' }],
+          },
+        ],
+      },
+    }),
+  );
+
+  const body: Record<string, unknown> = JSON.parse(api.requests[0]?.body ?? '');
+
+  expect(body['input']).toStrictEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ type: 'reasoning', id: 'rs_1', encrypted_content: 'enc-water' }),
+      expect.objectContaining({ type: 'function_call', call_id: 'call_1', name: 'beds_water' }),
+      expect.objectContaining({ type: 'function_call_output', call_id: 'call_1' }),
+    ]),
+  );
+});
+
+test('it sends an image block as a data URL', async () => {
+  const ctx = setupTest();
+
+  const api = serveScriptedModelAPI([
+    buildResponsesStream({
+      items: [{ type: 'message', id: 'msg_1', text: 'A leek.' }],
+      status: 'completed',
+    }),
+  ]);
+
+  await ctx.requestAnswer(
+    buildMockRequestFrame({
+      profile: {
+        api: 'openai-responses',
+        model: 'gpt-6.2-sol',
+        credential: { kind: 'chatgpt_plan', accountID: 'acct-garden-1', planType: 'plus' },
+      },
+      input: {
+        messages: [
+          {
+            role: 'user',
+            content: [{ type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=' }],
+          },
+        ],
+      },
+    }),
+  );
+
+  expect(api.requests[0]?.body).toContain('data:image/png;base64,iVBORw0KGgo=');
+});
