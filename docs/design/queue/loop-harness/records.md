@@ -409,9 +409,9 @@ What the client shows:
   transcript with the reason `forget` and no notice.
 - That `model.session_opened` holds the kind `rebuild` and the reason `forget`, which the API's
   `toRebuild` turns into the client's notice. An opening for any other reason writes none.
-- A record in the published contract gains the optional `invalidation: { scope }`, which the API
-  sets from the payload of a `model.session_invalidated` that holds a scope, in a live record and in
-  step lists whole or paged. The owner chose the name.
+- The API sets the optional `invalidation: { scope }` on a record of the published contract from the
+  payload of a `model.session_invalidated` that holds a scope. It sets it in a live record and in a
+  list of a thread's records, whole or paged.
 - The client marks a summary as erased when a `model.session_invalidated` record is newer than the
   opening before that summary. It counts a `model.transcript_opened` record as an opening there, as
   it counts `model.session_opened`, and it skips an invalidation with a `scope`, which removes no
