@@ -52,10 +52,10 @@ signals topic changes even on pages without a thread. Cancel an in-flight read b
 topic, so the refresh gets state from after the change. Invalidate all topics each time a stream
 opens, including a replacement and a reconnect, because the API sends topic changes as they happen
 and replays only thread records. A change committed while the replacement subscribes reaches only
-the old stream, and the feed can close the old stream before that change arrives, so only the read
-on open brings the change to the tab. The browser reconnects when a stream stalls or the tab becomes
-visible again. If the stream repeatedly fails to open, mark the feed unavailable and invalidate
-topics periodically until a stream opens.
+the old stream, and the feed can close the old stream before that change arrives. The read on open
+is then the only way the tab gets that change. The browser reconnects when a stream stalls or the
+tab becomes visible again. If the stream repeatedly fails to open, mark the feed unavailable and
+invalidate topics periodically until a stream opens.
 
 The shared screen at `/device` reads its layout and display events in the browser through a separate
 feed. The API checks screen-only RPC calls against an allowlist and requires a registered device
