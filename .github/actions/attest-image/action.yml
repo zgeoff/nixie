@@ -1,0 +1,46 @@
+# Attests the build provenance of one pushed image, and tries again when an attempt fails. The public
+# transparency log refuses a write now and then with a 500, while writes just before and after it
+# land, so a second or third attempt succeeds.
+name: Attest an image
+description: Attest one pushed image's build provenance, with up to three attempts
+
+inputs:
+  repository:
+    description: The image repository with no tag, such as ghcr.io/<owner>/nixie-fetch
+    required: true
+  digest:
+    description: The digest of the pushed image manifest
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Attest the image
+      id: first
+      continue-on-error: true
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: ${{ inputs.repository }}
+        subject-digest: ${{ inputs.digest }}
+        push-to-registry: true
+        create-storage-record: false
+
+    - name: Attest the image again after a failed attempt
+      id: second
+      if: ${{ steps.first.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: ${{ inputs.repository }}
+        subject-digest: ${{ inputs.digest }}
+        push-to-registry: true
+        create-storage-record: false
+
+    - name: Attest the image a last time after two failed attempts
+      if: ${{ steps.second.outcome == 'failure' }}
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: ${{ inputs.repository }}
+        subject-digest: ${{ inputs.digest }}
+        push-to-registry: true
+        create-storage-record: false
