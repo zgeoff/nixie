@@ -218,6 +218,30 @@ test("it rejects the wait for ready with the retry's message once nixie retries 
   );
 });
 
+test("it rejects the wait for a release's ready with the retry's message once it retries a start step", async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nixie-retrying-release-'));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  // a release that logs one retry of its start and never logs ready
+  const entry = join(directory, 'retrying-release.ts');
+
+  await Bun.write(
+    entry,
+    [
+      'console.log(JSON.stringify({ event: "start.retry", step: "add_images", delayMs: 1000,',
+      '  error: "Error", message: "impd did not add the image nixie-loop-0123456789ab" }));',
+      'setInterval(() => {}, 1000);',
+    ].join('\n'),
+  );
+
+  const nixie = await startSpawnedNixie();
+
+  expect(nixie.harness.startRelease(entry).ready).rejects.toThrow(
+    'nixie retried its start step add_images: impd did not add the image nixie-loop-0123456789ab',
+  );
+});
+
 test('it writes the log level it names into the configuration', async () => {
   const nixie = await startSpawnedNixie({ logLevel: 'warn' });
   const config = await loadDeploymentConfig(nixie.configPath);

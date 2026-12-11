@@ -574,6 +574,7 @@ test('it logs the dollars of the usage the answer reports, at the profile prices
 
   // 300 input tokens at $3 and 20 output tokens at $15, each per million tokens
   expect(ctx.log).toHaveBeenCalledWith('checker.timed', {
+    request: 1,
     outcome: 'answer',
     spawnMs: expect.toBeNumber(),
     replyMs: expect.toBeNumber(),
@@ -657,4 +658,45 @@ test('it gives unsure for a check on a ChatGPT plan with no plan logins, and sen
     },
     sent: [],
   });
+});
+
+test('it logs the problem of a ChatGPT plan login the check cannot use', async () => {
+  const ctx = await setupTest();
+
+  const runner = await ctx.startRunner([], {
+    profile: {
+      api: 'openai-responses',
+      baseURL: 'https://chatgpt.com/backend-api/codex',
+      planLogin: true,
+    },
+  });
+
+  await runner.check({ prompt: 'Check it.', input: 'I swim on Fridays' });
+
+  expect(ctx.log).toHaveBeenCalledWith(
+    'checker.plan_login_failed',
+    { request: 1, profile: 'checker-loop', problem: 'the server has no spendStop section' },
+    'warn',
+  );
+});
+
+test('it logs the timing of each of 2 checks at once with its request number', async () => {
+  const ctx = await setupTest();
+
+  const runner = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('{"verdict":"asserted","reason":"Stated."}') },
+    { kind: 'answer', answer: buildMockLoopAnswer('{"verdict":"asserted","reason":"Stated."}') },
+  ]);
+
+  await Promise.all([
+    runner.check({ prompt: 'Check it.', input: 'I swim on Fridays' }),
+    runner.check({ prompt: 'Check it.', input: 'I row on Sundays' }),
+  ]);
+
+  expect(
+    ctx.log.mock.calls.filter(([event]) => event === 'checker.timed').map(([, fields]) => fields),
+  ).toIncludeSameMembers([
+    expect.objectContaining({ request: 1 }),
+    expect.objectContaining({ request: 2 }),
+  ]);
 });

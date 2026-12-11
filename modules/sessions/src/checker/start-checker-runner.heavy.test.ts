@@ -210,6 +210,7 @@ test('it logs the priced usage of a check, and writes no transcript record', asy
       [
         'checker.timed',
         {
+          request: 1,
           outcome: 'answer',
           spawnMs: expect.toBeNumber(),
           replyMs: expect.toBeNumber(),

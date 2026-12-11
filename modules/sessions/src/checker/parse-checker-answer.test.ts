@@ -31,3 +31,17 @@ test('it reads an answer with no reason as unsure and unreadable', () => {
     failure: 'unreadable',
   });
 });
+
+test('it reads an answer with a field the schema forbids as unsure and unreadable', () => {
+  expect(
+    parseCheckerAnswer(
+      { verdict: 'asserted', reason: 'It is stated.', confidence: 'high' },
+      'claude-test-1',
+    ),
+  ).toStrictEqual({
+    verdict: 'unsure',
+    reason: 'the answer was unreadable',
+    model: 'claude-test-1',
+    failure: 'unreadable',
+  });
+});

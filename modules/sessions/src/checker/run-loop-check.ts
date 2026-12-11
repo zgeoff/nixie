@@ -74,6 +74,7 @@ export async function runLoopCheck(check: LoopCheck): Promise<unknown> {
     return toCheckOutput(marks.end);
   } finally {
     check.log('checker.timed', {
+      request: check.frame.request,
       outcome: marks.end?.kind ?? (check.signal.aborted ? 'aborted' : 'error'),
       spawnMs: marks.spawnMs,
       replyMs: marks.replyMs,

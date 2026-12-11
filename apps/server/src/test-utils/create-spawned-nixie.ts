@@ -46,6 +46,7 @@ import { readDataFiles } from './read-data-files';
 import { readTestBundle } from './read-test-bundle';
 import type { TestLogRecord } from './read-test-records';
 import { readTestRecords } from './read-test-records';
+import { rejectOnStartRetry } from './reject-on-start-retry';
 import { removeCreatedImps } from './remove-created-imps';
 import { runHostCommand } from './run-host-command';
 import type {
@@ -457,7 +458,15 @@ async function readSweptState(
   nixie.release(arrival);
 }
 
-function trackSpawnedNixieProcess(nixie: NixieProcess, files: BootFiles): SpawnedNixieProcess {
+// The start's ready signal: nixie's message over the harness link, or for a release bundle, which
+// has no link, its ready log line.
+type ReadyWait = (waitForLogEvent: (event: string) => Promise<LogLine>) => Promise<unknown>;
+
+function trackSpawnedNixieProcess(
+  nixie: NixieProcess,
+  files: BootFiles,
+  waitForReady: ReadyWait = () => nixie.ready,
+): SpawnedNixieProcess {
   const state = { hasExited: false };
 
   void (async () => {
@@ -485,7 +494,11 @@ function trackSpawnedNixieProcess(nixie: NixieProcess, files: BootFiles): Spawne
     return line;
   };
 
-  const ready = Promise.race([nixie.ready, rejectOnStartRetry(nixie, state)]);
+  const signalled = waitForReady(waitForLogEvent);
+
+  const ready = (async () => {
+    await Promise.race([signalled, rejectOnStartRetry(signalled, nixie, state)]);
+  })();
 
   // A test that never waits for ready leaves a rejection for a retry unobserved.
   void Promise.allSettled([ready]);
@@ -519,58 +532,6 @@ function parseLogLines(text: string): readonly LogLine[] {
     .map((line) => logLineSchema.parse(JSON.parse(line)));
 }
 
-interface ExitState {
-  readonly hasExited: boolean;
-}
-
-// nixie retries a start step that fails with no end, such as on a sandbox host whose version the
-// client refuses, so the test would otherwise end at its lane's limit with no cause. Rejects with
-// the first retry's message before ready, and settles once ready or the exit comes first.
-async function rejectOnStartRetry(nixie: NixieProcess, state: ExitState): Promise<void> {
-  const settled = { isDone: false };
-
-  void (async () => {
-    await Promise.allSettled([nixie.ready]);
-
-    settled.isDone = true;
-  })();
-
-  const readRetryLine = () => findRetryLine(nixie.readStdout());
-
-  await waitForCondition(() => settled.isDone || state.hasExited || readRetryLine() !== undefined, {
-    timeoutMs: Number.POSITIVE_INFINITY,
-  });
-
-  const retry = readRetryLine();
-
-  if (!settled.isDone && retry !== undefined) {
-    throw new Error(
-      `nixie retried its start step ${String(retry['step'])}: ${String(retry['message'])}`,
-    );
-  }
-}
-
-// The watch runs on every start, so it reads only whole lines that name the retry, and a line it
-// cannot parse never fails a start.
-function findRetryLine(stdout: string): LogLine | undefined {
-  const whole = stdout.split('\n').slice(0, -1);
-
-  return whole
-    .filter((line) => line.startsWith('{') && line.includes('"start.retry"'))
-    .map((line) => logLineSchema.safeParse(parseJSONLine(line)).data)
-    .find((line) => line?.['event'] === 'start.retry');
-}
-
-function parseJSONLine(line: string): unknown {
-  try {
-    const parsed: unknown = JSON.parse(line);
-
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
 // A release bundle leaves the harness link out, so it never sends ready over IPC, and its ready
 // log line stands in.
 function startRelease(launch: Launch, stack: AsyncDisposableStack): SpawnedNixieProcess {
@@ -580,17 +541,9 @@ function startRelease(launch: Launch, stack: AsyncDisposableStack): SpawnedNixie
     await nixie.kill();
   });
 
-  const started = trackSpawnedNixieProcess(nixie, launch.files);
-
-  const ready = (async () => {
-    await started.waitForLogEvent('ready');
-  })();
-
-  // A test that never waits for ready, such as one that stops a release before it gets there,
-  // leaves the rejection unobserved.
-  void Promise.allSettled([ready]);
-
-  return { ...started, ready };
+  return trackSpawnedNixieProcess(nixie, launch.files, (waitForLogEvent) =>
+    waitForLogEvent('ready'),
+  );
 }
 
 // Sync, so that startRelease hands back its process at once, as the build's own start does

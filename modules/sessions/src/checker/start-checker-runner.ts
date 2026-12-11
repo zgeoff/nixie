@@ -20,6 +20,7 @@ import type { TurnProfile } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import type { StartLoopGuest } from '../loop/types';
 import { runSandboxCheck } from '../sandbox/run-sandbox-check';
+import { PlanLoginError } from '../turn/plan-login-error';
 import { resolvePlanTurnProfile } from '../turn/resolve-plan-turn-profile';
 import { buildRoutedModel } from '../utils/build-routed-model';
 import type { AbandonedSandboxes } from '../utils/create-abandoned-sandboxes';
@@ -189,18 +190,14 @@ function makeLoopAsk(
   return async (request, signal) => {
     const run = await readLiveRun(hold, abandoned, dropped);
 
-    const turnProfile = resolvePlanTurnProfile({
-      turnProfile: run.turnProfile,
-      profile: options.profile.profile,
-      spend: options.planLogins === undefined ? undefined : { planLogins: options.planLogins },
-    });
+    counter.request += 1;
+
+    const turnProfile = resolveCheckTurnProfile(options, run, counter.request);
 
     invariant(
       turnProfile.harness === 'loop',
       `a check on a loop guest got a ${turnProfile.harness} profile`,
     );
-
-    counter.request += 1;
 
     return runLoopCheck({
       sandbox: run.sandbox,
@@ -248,4 +245,30 @@ async function readLiveRun(
   }
 
   return hold.read();
+}
+
+// The check's turn profile, with the account and the plan of the gateway's login on a plan profile.
+// The checker gives "unsure" for a check that throws, so a login it cannot use is logged here.
+function resolveCheckTurnProfile(
+  options: CheckerRunnerOptions,
+  run: CheckerRun,
+  request: number,
+): TurnProfile {
+  try {
+    return resolvePlanTurnProfile({
+      turnProfile: run.turnProfile,
+      profile: options.profile.profile,
+      spend: options.planLogins === undefined ? undefined : { planLogins: options.planLogins },
+    });
+  } catch (error) {
+    if (error instanceof PlanLoginError) {
+      options.log(
+        'checker.plan_login_failed',
+        { request, profile: options.profile.profile.id, problem: error.problem },
+        'warn',
+      );
+    }
+
+    throw error;
+  }
 }
