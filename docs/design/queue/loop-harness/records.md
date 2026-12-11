@@ -173,8 +173,7 @@ interface MessageStored {
     request: number; // the sequence of its model.request_started
     stop: 'end' | 'calls' | 'output_cap' | 'refusal';
     calls: number; // how many calls the message holds
-    usage: ModelCallUsage; // wire library
-    isEstimated?: true; // set when the guest reported no usage
+    usage?: ModelCallUsage; // wire library. Absent when the guest reported none.
   };
   erasable: { message: AnswerMessage };
 }
@@ -186,8 +185,7 @@ interface RequestEnded {
     outcome: 'interrupted' | 'failed' | 'aborted';
     // set when outcome is failed
     error?: ModelAPIErrorKind | 'overflow' | 'invalid_request' | 'auth' | 'guest';
-    usage: ModelCallUsage;
-    isEstimated?: true; // set when the guest reported no usage
+    usage?: ModelCallUsage; // absent when the guest reported none
   };
   erasable: { detail?: string };
 }

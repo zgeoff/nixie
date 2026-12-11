@@ -41,7 +41,8 @@ type LoopHostFrame =
 type LoopGuestFrame = { request: number } & ModelAnswer;
 
 type ModelAnswer =
-  | { type: 'answer'; message: AnswerMessage; stop: Stop; usage: ModelCallUsage }
+  // usage is absent when the stream reported none, and the host then counts nothing
+  | { type: 'answer'; message: AnswerMessage; stop: Stop; usage?: ModelCallUsage }
   | {
       type: 'failed';
       // invalid_request is a request the model API refuses as the caller's fault, such as too many
