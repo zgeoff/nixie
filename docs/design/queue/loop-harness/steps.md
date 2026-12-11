@@ -385,8 +385,8 @@ A forget during a step:
 
 Compaction and overflow:
 
-- A step that starts a turn compacts first when the newest `model.message` that holds usage after
-  the transcript's opening record holds a context at or past the threshold that
+- A step that starts a turn compacts first when the context of the newest `model.message` with usage
+  after the transcript's opening record is at or past the threshold that
   [compaction](../../../architecture/core/conversation-turns.md#compaction) describes. A transcript
   with no answer since its opening never compacts. The step first writes any opening record that
   [records](records.md#constraints) calls for, so it never compacts an invalidated transcript, and a
@@ -474,8 +474,8 @@ Compaction and overflow:
   see 2 copies and can forget one, and the budget shows a second charge. The action queue's unknown
   outcome covers every tool with an effect outside nixie.
 - **A request that ends with no reported usage, such as one a host kill cuts, counts nothing.** A
-  task's budget can therefore run a little past its number. It reaches you, and you see the request
-  in the provider's own usage. The provider's limit on the key, the plan or the card bounds it.
+  task's budget can therefore run a little past its number. You see the request in the provider's
+  own usage, and the provider's limit on the key, the plan or the card caps the overrun.
 - **A frame past the guest's limit stops the thread until you forget the large input.** No later
   step leaves text out, so each step that meets it throws `frame_over_limit` again. It reaches you
   as a conversation that waits, or a task that fails, with a cause that names the size. You put it
