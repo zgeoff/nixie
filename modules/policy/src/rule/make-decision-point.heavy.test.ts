@@ -745,6 +745,21 @@ test.each(['memory.remember', 'memory.edit', 'memory.retire', 'memory.pin', 'mem
   },
 );
 
+test('it allows memory.unpin, which declares note, at stage 7 under the shipped starter rules', async () => {
+  const declaration = buildTestDeclaration({ effects: ['note'], destinations: [], content: [] });
+  const decide = readStarterDecisionPoint(() => declaration);
+
+  const decided = await decide(
+    buildPolicyCall({ tool: 'memory.unpin', toolList: ['memory.unpin'] }),
+  );
+
+  expect(decided.decision).toMatchObject({
+    outcome: 'allow',
+    stage: 7,
+    rule: { id: 'allow-notes' },
+  });
+});
+
 test('it asks at stage 6 for a memory write that an ask rule names', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }),
