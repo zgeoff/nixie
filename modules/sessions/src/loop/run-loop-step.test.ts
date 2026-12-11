@@ -327,6 +327,9 @@ async function setupTest() {
       return found.get(sequence);
     },
 
+    // the outcomes whose approved call's reply the runners still hold in memory
+    readHeldReplies: () => [...inStepActions.replies.keys()],
+
     // the record that ends a forget of one record, as the erasure runner writes it
     writeForgetFinished: () =>
       writeRecords(tasks.context.log, [
@@ -2139,6 +2142,26 @@ test("it sends the images an approved call returned with the call's outcome, eac
     images: [{ type: 'image', mediaType: 'image/png', data: photo.toBase64() }],
     markers: 1,
   });
+});
+
+test("it drops every approved call's reply it holds, with its images, when a forget cleans the sessions", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('The photo shows bed 3.') },
+  ]);
+
+  ctx.approval.isPending = true;
+  ctx.approval.images = [new Uint8Array(6).fill(7)];
+
+  await ctx.sendMessage(started.runner, 'Did the photo arrive?');
+
+  const heldBefore = ctx.readHeldReplies().length;
+
+  await ctx.writeForgetFinished();
+  await started.runner.cleanupSessions({ recordSequence: 1 });
+
+  expect({ heldBefore, held: ctx.readHeldReplies() }).toStrictEqual({ heldBefore: 1, held: [] });
 });
 
 test('it runs no approved call in a step that a forget cut after its claim, and the next step runs the call once', async () => {

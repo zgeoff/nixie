@@ -2407,6 +2407,30 @@ test('it runs a call approved while a task turn ran, in the step that continues 
   expect(input).toInclude('the high tide is at 06:12');
 });
 
+test("it drops every approved call's reply it holds, with its images, when a forget cleans the sessions", async () => {
+  const ctx = await setupTest();
+
+  const inStepActions: InStepActions = {
+    replies: new Map([
+      [
+        41,
+        {
+          result: { text: 'the tide chart' },
+          images: [{ mediaType: 'image/png', bytes: new Uint8Array(6).fill(3) }],
+        },
+      ],
+    ]),
+    probePending: () => Promise.resolve(false),
+    run: () => Promise.resolve([]),
+  };
+
+  const runner = await ctx.startRunner({ inStepActions });
+
+  await runner.cleanupSessions({ itemID: 'item-bees' });
+
+  expect([...inStepActions.replies.keys()]).toStrictEqual([]);
+});
+
 test('it keeps awake the imp of a task whose turn the user interrupted with no pause', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();

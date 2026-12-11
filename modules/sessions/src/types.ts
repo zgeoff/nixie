@@ -231,8 +231,8 @@ export interface InStepActions {
   readonly run: (request: InStepRunRequest) => Promise<readonly InStepSettled[]>;
 
   // What each call that ran returned, by the sequence of its outcome record, which a later turn
-  // reads when its batch ends before the outcome. A restart empties it, and a turn then reads what
-  // the result record kept.
+  // reads when its batch ends before the outcome. A restart or a forget's session cleanup empties
+  // it, and a turn then reads what the result record kept.
   readonly replies: Map<number, ApprovedReply>;
 }
 

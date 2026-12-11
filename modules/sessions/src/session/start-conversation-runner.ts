@@ -178,6 +178,9 @@ export async function startConversationRunner(
       return runConversationStep(run, input);
     },
     cleanupSessions: async (cause) => {
+      // a reply can hold the images of what the forget removed, and a turn then reads the record
+      options.inStepActions?.replies.clear();
+
       const run = await hold.readHeld();
 
       return runSessionCleanup(

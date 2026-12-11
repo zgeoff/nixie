@@ -561,6 +561,9 @@ async function runTaskSessionCleanup(
   runner: TaskRunner,
   cause: SessionCleanupCause,
 ): Promise<void> {
+  // a reply can hold the images of what the forget removed, and a turn then reads the record
+  runner.options.inStepActions?.replies.clear();
+
   try {
     await removeForgottenThreadSummaries(runner.options.context, cause);
 
