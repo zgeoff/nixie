@@ -170,7 +170,7 @@ test('it sends a kept reply that arrives while a thread on screen waits, marked 
 
   const opened = await events.next();
 
-  invariant(!opened.done && opened.value.kind === 'opened', 'the stream opened first');
+  invariant(opened.done !== true && opened.value.kind === 'opened', 'the stream opened first');
   publishChanged(ctx.writer, ['nixie']);
 
   const seen: unknown[] = [];
