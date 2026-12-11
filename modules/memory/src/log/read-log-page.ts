@@ -97,11 +97,10 @@ export async function readLogPageWithSpan(
 }
 
 export interface LogEntryQuery {
-  readonly thread: string;
   readonly sequence: number;
 }
 
-// The whole entry, with no clip, or null when the run's thread holds no such entry to show.
+// The whole entry, with no clip, or null when no thread holds such an entry to show.
 // taskNames maps a task ID to its name, for the line of a task's message.
 export async function readLogEntry(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
@@ -111,7 +110,6 @@ export async function readLogEntry(
   const [read] = await readRecords(log, {
     afterSequence: query.sequence - 1,
     beforeSequence: query.sequence + 1,
-    thread: query.thread,
     kinds: entryKinds,
     limit: 1,
   });

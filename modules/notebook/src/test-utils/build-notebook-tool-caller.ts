@@ -22,7 +22,6 @@ export function buildNotebookToolCaller(readStore: () => NotebookToolStore) {
       run: {
         runID: 'run-1',
         thread,
-        logThread: thread,
         tools: options.tools ?? [
           ...tools.map((definition) => definition.name),
           'log.read',

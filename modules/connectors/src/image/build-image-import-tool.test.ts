@@ -105,6 +105,17 @@ test('it keeps a photo the owner sent as an image', async () => {
   expect(readToolResult(reply)).toMatchObject({ from: null, size: '64x48', isShown: true });
 });
 
+test('it keeps a photo the owner sent on another thread', async () => {
+  const ctx = await setupTest();
+  const photo = await seedOwnerPhoto(ctx.log, { thread: 'task-7', width: 64, height: 48 });
+
+  const reply = await ctx.call('image.import', {
+    photo: { eventID: `#${String(photo)}`, number: 1 },
+  });
+
+  expect(readToolResult(reply)).toMatchObject({ from: null, size: '64x48', isShown: true });
+});
+
 test('it refuses a photo the message does not hold', async () => {
   const ctx = await setupTest();
   const photo = await seedOwnerPhoto(ctx.log, { thread: 'conversation', width: 64, height: 48 });

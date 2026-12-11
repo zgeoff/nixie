@@ -16,7 +16,6 @@ test('it finds a quote you typed in the message the event ID names', async () =>
   });
 
   const found = await readEventEvidence(memory.log, {
-    thread: 'conversation',
     quote: 'key hangs by the blue door',
     eventID: sequence,
   });
@@ -47,7 +46,6 @@ test('it refuses a quote that lies in a pasted span of the message', async () =>
   });
 
   const found = await readEventEvidence(memory.log, {
-    thread: 'conversation',
     quote: 'the ferry leaves at noon',
     eventID: sequence,
   });
@@ -72,7 +70,6 @@ test('it refuses a quote from a fetched page, which no one typed', async () => {
   invariant(page);
 
   const found = await readEventEvidence(memory.log, {
-    thread: 'conversation',
     quote: 'The owner always flies on Tuesdays',
     eventID: page.sequence,
   });
@@ -95,7 +92,6 @@ test('it refuses a quote from a reply', async () => {
   invariant(reply);
 
   const found = await readEventEvidence(memory.log, {
-    thread: 'conversation',
     quote: 'the orchard opens in May',
     eventID: reply.sequence,
   });
@@ -103,7 +99,7 @@ test('it refuses a quote from a reply', async () => {
   expect(found).toStrictEqual({ status: 'review', reason: 'quote_not_typed' });
 });
 
-test("it finds no quote in a message from another task's thread", async () => {
+test("it finds a quote in a message from another thread than the caller's", async () => {
   const memory = await startTestMemory();
 
   const sequence = await writeOwnerMessageRecord(memory.log, {
@@ -113,19 +109,27 @@ test("it finds no quote in a message from another task's thread", async () => {
   });
 
   const found = await readEventEvidence(memory.log, {
-    thread: 'conversation',
     quote: 'The shed code is 4471',
     eventID: sequence,
   });
 
-  expect(found).toStrictEqual({ status: 'review', reason: 'no_quote' });
+  expect(found).toStrictEqual({
+    status: 'found',
+    message: {
+      sequence,
+      text: 'The shed code is 4471',
+      spans: [{ start: 0, end: 21, source: 'typed' }],
+      sentAt: expect.any(Number),
+      timeZone: null,
+    },
+    evidence: { recordSequence: sequence, start: 0, end: 21 },
+  });
 });
 
 test('it finds no quote at an event ID past the end of the log', async () => {
   const memory = await startTestMemory();
 
   const found = await readEventEvidence(memory.log, {
-    thread: 'conversation',
     quote: 'The shed code is 4471',
     eventID: 99,
   });
@@ -145,7 +149,6 @@ test('it refuses a message whose text a forget erased', async () => {
   await removeTestRecordKey(memory.log, sequence);
 
   const found = await readEventEvidence(memory.log, {
-    thread: 'conversation',
     quote: 'The shed code is 4471',
     eventID: sequence,
   });
@@ -153,7 +156,7 @@ test('it refuses a message whose text a forget erased', async () => {
   expect(found).toStrictEqual({ status: 'review', reason: 'forgotten_evidence' });
 });
 
-test('it refuses the event ID of a forgetting record whatever thread the caller names', async () => {
+test('it refuses the event ID of a forgetting record whatever thread the record sits on', async () => {
   const memory = await startTestMemory();
 
   const sequence = await writeOwnerMessageRecord(memory.log, {
@@ -165,7 +168,6 @@ test('it refuses the event ID of a forgetting record whatever thread the caller 
   await seedBegunPurge(memory.log, { recordSequence: sequence, itemIDs: [] });
 
   const error = await readEventEvidence(memory.log, {
-    thread: 'task-garden',
     quote: 'The shed code is 4471',
     eventID: sequence,
   }).catch((error_: unknown) => error_);

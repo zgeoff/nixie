@@ -42,7 +42,6 @@ async function setupTest(tools: readonly ReturnType<typeof buildMockJsonToolDefi
   const run: ToolRun = {
     runID: 'task-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: tools.map((tool) => tool.name),
     model: { model: 'model-a', profile: 'chat-direct' },
     stepRunID: 'task-1:2@1',

@@ -190,6 +190,9 @@ export interface ImageTally {
 export type SessionCleanupCause =
   | { readonly itemID: string }
   | { readonly recordSequence: number }
+
+  // a reset of the conversation, from the sequence of the thread's last record
+  | { readonly resetSequence: number }
   | { readonly momentID: string }
   | { readonly noteID: string }
   | { readonly connectionID: string }

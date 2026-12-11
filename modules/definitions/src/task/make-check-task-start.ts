@@ -26,7 +26,7 @@ export function makeCheckTaskStart(options: CheckTaskStartOptions): CheckTaskSta
     // A definition names its skills outside its start, so the start that the check plans names none.
     const plan = planSandboxStart(
       planned,
-      { tools, memory: 'read', persona: 'default', log: 'conversation', skills: [] },
+      { tools, memory: 'read', persona: 'default', skills: [] },
       options.bounds,
     );
 

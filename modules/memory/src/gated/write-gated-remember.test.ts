@@ -2455,7 +2455,7 @@ test('it refuses a photo source that names a message that is not yours', async (
   expect(write).rejects.toMatchObject({ code: 'IMAGE_SOURCE_REFUSED' });
 });
 
-test("it reads a cited event on the caller's log thread", async () => {
+test("it reads a cited event from another thread than the caller's", async () => {
   const memory = await startTestMemory({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },
   });
@@ -2470,7 +2470,7 @@ test("it reads a cited event on the caller's log thread", async () => {
     text: 'Takes coffee black',
     quote: 'I take my coffee black',
     eventID: sequence,
-    caller: buildMockWriteCaller({ origin: 'task', thread: 'task-4', logThread: 'conversation' }),
+    caller: buildMockWriteCaller({ origin: 'task', thread: 'task-4' }),
   });
 
   expect(outcome).toStrictEqual({
@@ -2480,7 +2480,7 @@ test("it reads a cited event on the caller's log thread", async () => {
   });
 });
 
-test("it reads the quote window of a write on the caller's own thread, not its log thread", async () => {
+test("it reads the quote window of a write on the caller's own thread, not the thread of an event it cites", async () => {
   const memory = await startTestMemory({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },
   });
@@ -2494,7 +2494,7 @@ test("it reads the quote window of a write on the caller's own thread, not its l
   const outcome = await memory.store.writes.remember({
     text: 'Takes coffee black',
     quote: 'I take my coffee black',
-    caller: buildMockWriteCaller({ origin: 'task', thread: 'task-4', logThread: 'conversation' }),
+    caller: buildMockWriteCaller({ origin: 'task', thread: 'task-4' }),
   });
 
   expect(outcome).toStrictEqual({

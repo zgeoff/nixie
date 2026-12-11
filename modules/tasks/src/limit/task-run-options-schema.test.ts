@@ -16,26 +16,12 @@ function setupTest() {
   };
 }
 
-test('it decodes stored options with no log key as the own log', () => {
-  const ctx = setupTest();
-
-  expect(taskRunOptionsSchema.parse(ctx.buildStoredOptions({})).log).toBe('own');
-});
-
-test('it decodes the conversation log', () => {
-  const ctx = setupTest();
-
-  expect(taskRunOptionsSchema.parse(ctx.buildStoredOptions({ log: 'conversation' })).log).toBe(
-    'conversation',
-  );
-});
-
-test('it fails to decode a log value outside own and conversation', () => {
+test('it decodes stored options that still hold the removed log key', () => {
   const ctx = setupTest();
 
   expect(
-    taskRunOptionsSchema.safeParse(ctx.buildStoredOptions({ log: 'everything' })).success,
-  ).toBe(false);
+    taskRunOptionsSchema.parse(ctx.buildStoredOptions({ log: 'conversation' })),
+  ).not.toHaveProperty('log');
 });
 
 test('it decodes stored options with no skills key as options with no skills', () => {

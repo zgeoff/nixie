@@ -29,14 +29,13 @@ export function buildNotebookUnlinkTool(readStore: () => NotebookToolStore): Too
       results: { unlinked: ownerData, refused: ownerData, message: ownerData },
     },
     execution: 'direct',
-    run: async (call, context) => {
+    run: async (call) => {
       const input = call.input;
 
       const unlinked = await readStore().unlink({
         from: input.from,
         to: pickLinkTarget(input.to),
         type: input.type,
-        logThread: context.run.logThread,
       });
 
       if (unlinked.status === 'refused') {

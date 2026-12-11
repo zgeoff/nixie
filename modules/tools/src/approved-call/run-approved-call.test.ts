@@ -40,7 +40,6 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool, toolName = 'not
   const run: ToolRun = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: [toolName],
     model: { model: 'model-a', profile: 'chat-direct' },
     stepRunID: 'task-1@1',
@@ -286,7 +285,6 @@ test("it marks the result of an approved variant call with the sources of that v
   const run: ToolRun = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['jobs_start'],
     model: { model: 'model-a', profile: 'chat-direct' },
     stepRunID: 'task-1@1',

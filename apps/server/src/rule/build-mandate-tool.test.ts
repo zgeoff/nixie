@@ -37,7 +37,7 @@ async function setupTest(maxHours = 24) {
   const call = (input: JSONObject, thread = 'conversation') =>
     tool.run(
       { callID: 'call-1', tool: 'rule.propose_mandate', input, toolUseID: null },
-      buildMockToolContext({ run: { thread, logThread: thread } }),
+      buildMockToolContext({ run: { thread } }),
     );
 
   const readProposedThreads = async () => {

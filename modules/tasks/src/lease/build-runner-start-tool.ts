@@ -13,14 +13,7 @@ import type { StartDeclaration, StartableRunner } from '../runner/types';
 import { readTaskSetup } from '../task/read-task-setup';
 import type { TaskStartRefusal } from '../task/start/write-task-start';
 import { writeTaskStart } from '../task/start/write-task-start';
-import type {
-  TaskLog,
-  TaskMemory,
-  TaskPersona,
-  TaskReport,
-  TaskStartBounds,
-  TasksContext,
-} from '../types';
+import type { TaskMemory, TaskPersona, TaskReport, TaskStartBounds, TasksContext } from '../types';
 import { conversationTaskID } from '../utils/conversation-task-id';
 import type { RunnerStartSpec, StartMessaging, StartToolContext } from './types';
 
@@ -177,7 +170,6 @@ async function planStart(
 interface StarterAccess {
   readonly memory: TaskMemory;
   readonly persona: TaskPersona;
-  readonly log: TaskLog;
 }
 
 // The conversation has the persona and reads memory. Any other starter has each only when its own
@@ -187,7 +179,7 @@ async function readStarterAccess(
   thread: string,
 ): Promise<StarterAccess> {
   if (thread === conversationTaskID) {
-    return { memory: 'read', persona: 'default', log: 'conversation' };
+    return { memory: 'read', persona: 'default' };
   }
 
   const setup = await readTaskSetup(context, thread);
@@ -197,7 +189,6 @@ async function readStarterAccess(
   return {
     memory: options?.memory ?? 'none',
     persona: options?.persona ?? 'none',
-    log: options?.log ?? 'own',
   };
 }
 

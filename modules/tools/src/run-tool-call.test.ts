@@ -136,7 +136,6 @@ async function setupTest(config: SetupConfig) {
         {
           runID: 'run-1',
           thread: 'task-1',
-          logThread: 'task-1',
           tools: ['notes_read'],
           model: { model: 'model-a', profile: 'chat-direct' },
         },
@@ -153,7 +152,6 @@ test('it returns an allowed direct call the typed result as structured content a
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -178,7 +176,6 @@ test('it returns a direct call whose result is untrusted as one fenced text bloc
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -219,7 +216,6 @@ test('it fences the JSON of a result whose every field is untrusted, and puts it
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -264,7 +260,6 @@ test('it fences a result whose fields its declaration names no source for', asyn
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -327,7 +322,6 @@ test('it runs nothing for a call whose tool changed its pin after the call loade
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -383,7 +377,6 @@ test('it runs nothing for a call whose declaration moved to another snapshot whi
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -446,7 +439,6 @@ test('it keeps structured content for a result that mixes untrusted and trusted 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -479,7 +471,6 @@ test('it keeps the fence closed when an untrusted result holds a closing tag of 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -513,7 +504,6 @@ test('it returns a direct call that reports its own failure as a fenced error', 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -549,7 +539,6 @@ test('it ends a call that its tool refuses to clear as plain error text and asks
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -574,7 +563,6 @@ test('it writes the call with its decision, the tool-use ID and the run model pr
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'glm-5.3', profile: 'chat-aggregator' },
     },
@@ -615,7 +603,6 @@ test('it marks the MCP result of a tool that ends the turn with the end-turn key
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -644,7 +631,6 @@ test('it leaves the end-turn key off the MCP result of a tool that does not end 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -674,7 +660,6 @@ test('it writes the result with the source of each field, under the call it answ
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web.fetch'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -718,7 +703,6 @@ test('it returns the model the whole result and records the record form the tool
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -762,7 +746,6 @@ test.each([
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -802,7 +785,6 @@ test.each([
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -844,7 +826,6 @@ test('it returns the model the images of a direct result as image blocks beside 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -879,7 +860,6 @@ test('it records the result of a direct call that returns images without their b
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -910,7 +890,6 @@ test("it records the call's input in the record form the tool gives", async () =
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_write'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -942,7 +921,6 @@ test('it hashes the action proposal of an ask over the whole input, whatever the
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['files_delete'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -975,7 +953,6 @@ test('it proposes the action of an ask with the input its tool resolved on the h
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['files_delete'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1011,7 +988,6 @@ test('it writes no proposal for an ask whose step no longer holds its lease', as
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['files_delete'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -1043,7 +1019,6 @@ test('it gives the record form the input the model sent when the input fails the
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_write'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1075,7 +1050,6 @@ test('it returns an allowed queued call the action outcome once the action is do
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1110,7 +1084,6 @@ test('it queues an allowed queued call with its call, its run, its decision and 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1130,7 +1103,6 @@ test('it queues an allowed queued call with its call, its run, its decision and 
         run: {
           runID: 'run-1',
           thread: 'task-1',
-          logThread: 'task-1',
           tools: ['test.send'],
           model: { model: 'model-a', profile: 'chat-direct' },
         },
@@ -1157,7 +1129,6 @@ test('it waits for the outcome of the action it queued for the configured time',
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1193,7 +1164,6 @@ test('it returns "queued as" the action ID when the action is still pending afte
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1228,7 +1198,6 @@ test('it returns a failed action outcome as text that is no tool error', async (
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1271,7 +1240,6 @@ test('it returns a failed action of a tool with outside errors as one fenced err
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1316,7 +1284,6 @@ test('it returns an action that a stop cancelled as cancelled, never as failed',
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1366,7 +1333,6 @@ test('it denies a call that a deny rule matches with the rule ID, revision and s
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['gmail_send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1407,7 +1373,6 @@ test('it records the deciding rule of a denied call, and queues nothing', async 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['gmail_send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1442,7 +1407,6 @@ test('it writes one action proposal beside the call of an ask, and tells the mod
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['files_delete'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1505,7 +1469,6 @@ test('it asks with the cause condition_error for a deny whose condition errors, 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['gmail_send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1551,7 +1514,6 @@ test('it records an ask with the cause, the proposal and a queued result with no
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['files_delete'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1591,7 +1553,6 @@ test('it denies a call with a fault when the decision point runs past its deadli
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1626,7 +1587,6 @@ test('it denies a call with a fault when the decision point throws', async () =>
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1657,7 +1617,6 @@ test('it resolves the destinations a declaration names before the decision point
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['mail_send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1694,7 +1653,6 @@ test('it returns the error of a destination that cannot resolve, and never asks 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['mail_send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1726,7 +1684,6 @@ test('it rejects invalid input with the schema errors before the decision point'
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1763,7 +1720,6 @@ test('it tells the model how far over a length limit its input ran', async () =>
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1784,7 +1740,6 @@ test('it denies a tool the registry does not hold at the registry stage', async 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read', 'shell'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1815,7 +1770,6 @@ test("it returns a tool's error as an error and records it as outside content", 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1879,7 +1833,6 @@ test.each([
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1904,7 +1857,6 @@ test('it writes a result record for a tool that throws, as outside content', asy
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1942,7 +1894,6 @@ test('it returns "queued as" the action ID when the wait for the outcome fails',
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1969,7 +1920,6 @@ test('it denies an unlisted tool at the scope stage without checking its input',
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: [],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -1992,7 +1942,6 @@ test('it records a scope denial, which repeats the tool name, as outside content
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: [],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2021,7 +1970,6 @@ test.each([
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: row.tools,
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2057,7 +2005,6 @@ test('it writes the call and its result in one commit for a result its prepare s
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2099,7 +2046,6 @@ test('it runs a memory write that no rule decides with the gate verdict, and wri
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2158,7 +2104,6 @@ test('it runs a memory write that allow rules decide with every rule that matche
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2221,7 +2166,6 @@ test('it reads the sources a tool sets, so an allow rule on owner leaves a write
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2260,7 +2204,6 @@ test('it runs a memory write that an ask rule decides with the ask verdict, and 
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2326,7 +2269,6 @@ test('it runs a memory write that an allow rule with a condition on the subject 
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2366,7 +2308,6 @@ test('it asks on the action card for a memory write whose ask rule errors, and t
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2415,7 +2356,6 @@ test('it records the arguments the decision read, so a replay of the stored deci
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.edit'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2459,7 +2399,6 @@ test('it denies a memory write that a deny rule matches, and never runs the tool
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2494,7 +2433,6 @@ test('it returns the error of a tool that cannot set its policy facts, and never
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2537,7 +2475,6 @@ test('it gives a tool no verdict when the decision read a snapshot declaration t
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2585,7 +2522,6 @@ test('it writes an action proposal for an ask rule on note when the snapshot dec
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2628,7 +2564,6 @@ test('it holds a re-file that no rule allows as one action proposal, and stores 
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.retopic'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2678,7 +2613,6 @@ test('it lets a tool settle the attachments it prepared once the call record hol
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.retopic'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2722,7 +2656,6 @@ test('it gates a memory write when the snapshot declaration keeps note beside me
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2748,7 +2681,6 @@ test('it denies the call one past its task run cap and never runs the tool', asy
   const run = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['moment.edit'],
     model: { model: 'model-a', profile: 'chat-direct' },
     taskRun: { runID: 'a3f9c2d4', calls: { 'moment.edit': 3 } },
@@ -2795,7 +2727,6 @@ test('it counts no call that came back invalid toward the cap', async () => {
   const run = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['moment.edit'],
     model: { model: 'model-a', profile: 'chat-direct' },
     taskRun: { runID: 'a3f9c2d4', calls: { 'moment.edit': 1 } },
@@ -2822,7 +2753,6 @@ test('it counts no call that came back with an error toward the cap', async () =
   const run = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['moment.edit'],
     model: { model: 'model-a', profile: 'chat-direct' },
     taskRun: { runID: 'a3f9c2d4', calls: { 'moment.edit': 1 } },
@@ -2853,7 +2783,6 @@ test('it runs the other tools of the next step of a task run whose cap denied a 
 
   const base = {
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['moment.edit', 'moment.find'],
     model: { model: 'model-a', profile: 'chat-direct' },
     taskRun: { runID: 'a3f9c2d4', calls: { 'moment.edit': 1 } },
@@ -2891,7 +2820,6 @@ test('it counts a call only against the task run that made it', async () => {
   const base = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['moment.edit'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
@@ -2931,7 +2859,6 @@ test('it seals the attachments of a result under the result record, in order', a
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -2980,7 +2907,6 @@ test('it cuts a value nixie holds from the attachments a result seals', async ()
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3034,7 +2960,6 @@ test('it runs writeBeside in the result transaction with the result sequence', a
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3079,7 +3004,6 @@ test('it writes an error result with no attachments when writeBeside refuses the
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3116,7 +3040,6 @@ test('it queues a call with the deadline the tool resolved on the host and a has
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3163,7 +3086,6 @@ test('it lapses the proposal of an ask at the deadline of the call when that com
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['files_delete'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3198,7 +3120,6 @@ test('it gives the proposal of an ask the lapse that the config sets for actions
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['files_delete'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3234,7 +3155,6 @@ test('it returns the error of a deadline that cannot resolve, and never asks the
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3263,7 +3183,6 @@ test('it proposes nothing for a call that repeats an approved action still open,
   const run = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['files_delete'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
@@ -3323,7 +3242,6 @@ test('it proposes nothing for a direct call that repeats an approved action stil
   const run = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['notes_wipe'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
@@ -3378,7 +3296,6 @@ test('it proposes nothing for a call that an approval queued after the repeat re
   const run = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['notes_wipe'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
@@ -3442,7 +3359,6 @@ test('it writes no second proposal for a call whose question the owner has not a
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_wipe'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3488,7 +3404,6 @@ test('it returns the earlier decline for a call whose action the owner declined 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_wipe'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3527,7 +3442,6 @@ test('it asks about a call under its variant name, so a rule on one variant leav
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['jobs_start'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3539,7 +3453,6 @@ test('it asks about a call under its variant name, so a rule on one variant leav
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['jobs_start'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3572,7 +3485,6 @@ test('it records a variant call and its proposal, naming the tool in the call an
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['jobs_start'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3606,7 +3518,6 @@ test('it refuses a call whose picked variant the tool does not declare', async (
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['jobs_start'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3651,7 +3562,6 @@ test('it proposes nothing for a variant call that repeats an approved action sti
   const run = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['jobs_start'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
@@ -3711,7 +3621,6 @@ test('it gives a direct tool the sequence of its own call record', async () => {
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3729,7 +3638,6 @@ test('it writes a call with the parent its request names', async () => {
   const run = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['notes_read'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
@@ -3763,7 +3671,6 @@ test('it writes a call with no parent when its request names none', async () => 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3790,7 +3697,6 @@ test('it charges a paid tool to its day and month budgets before the tool runs',
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3823,7 +3729,6 @@ test('it credits both charges of a paid tool that answers with an error', async 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3859,7 +3764,6 @@ test('it keeps the charges of a paid tool whose outcome is unknown', async () =>
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3885,7 +3789,6 @@ test('it returns budget reached at the limit, without running the tool or chargi
   const frame = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['web_search'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
@@ -3929,7 +3832,6 @@ test('it charges nothing for a tool that is not paid', async () => {
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3959,7 +3861,6 @@ test('it counts a call that passes the cap and the budgets, and charges it', asy
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -3992,7 +3893,6 @@ test('it refuses a call at the cap with its message, charging nothing and runnin
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4031,7 +3931,6 @@ test('it refuses a call whose budget is full without counting the cap', async ()
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4061,7 +3960,6 @@ test('it refuses with the cap when the cap and a budget are both full', async ()
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4093,7 +3991,6 @@ test('it credits both charges of an error but leaves the call counted', async ()
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4125,7 +4022,6 @@ test('it keeps both charges of an error that says the provider billed', async ()
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4162,7 +4058,6 @@ test('it returns the result of a paid tool check without charging or running the
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4192,7 +4087,6 @@ test('it charges the price a paid tool computes from the input of the call', asy
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4222,7 +4116,6 @@ test('it credits both charges of a paid tool whose result carries a refusal code
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4259,7 +4152,6 @@ test('it keeps the charges of a paid tool whose refusal says the provider billed
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4287,7 +4179,6 @@ test('it asks a call whose prepare step adds the send effect, and records the pr
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['image_draw'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4349,7 +4240,6 @@ test('it asks a call that a read rule covers when its prepare step adds the send
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['image_draw'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4392,7 +4282,6 @@ test('it runs a call direct when a rule allows the send its prepare step names',
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['image_draw'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4422,7 +4311,6 @@ test('it runs a call direct when its prepare step keeps the declared effects', a
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['image_draw'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4452,7 +4340,6 @@ test('it returns the result a prepare step gives, and never asks the decision po
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['image_draw'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4491,7 +4378,6 @@ test('it commits the charge with the call record, so a fault between them leaves
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4530,7 +4416,6 @@ test('it commits the credit with the result record, so a fault between them leav
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4566,7 +4451,6 @@ test('it releases what a paid check held when the budget stops the call before t
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4592,7 +4476,6 @@ test('it leaves the release of a paid call that runs to the tool', async () => {
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['web_search'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4641,7 +4524,6 @@ test('it queues a prepared call with the prepared effects and a hash that covers
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4706,7 +4588,6 @@ test('it queues a prepared call with the prepared effects and a hash that covers
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4776,7 +4657,6 @@ test.each([
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['test.send'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -4829,7 +4709,6 @@ test('it records an ask for a prepared call under a hash that covers the expecte
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['test.send'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4875,7 +4754,6 @@ test('it cuts a value nixie holds from the reply and the record of a result, whi
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -4906,7 +4784,6 @@ test('it reads the own values when each result settles, so a value added later i
   const run = {
     runID: 'run-1',
     thread: 'task-1',
-    logThread: 'task-1',
     tools: ['notes_read'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
@@ -4956,7 +4833,6 @@ test('it fences a result that holds no field, because its source map is empty', 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5002,7 +4878,6 @@ test('it tries a failed call of a tool that reaches a provider again and returns
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -5038,7 +4913,6 @@ test('it never retries a failure that the provider billed', async () => {
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5076,7 +4950,6 @@ test('it gives the model a failure that outlasts the attempts as one JSON error'
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -5133,7 +5006,6 @@ test('it makes the attempts that the retry options set', async () => {
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -5173,7 +5045,6 @@ test('it returns a refusal of a provider at once, with no second attempt', async
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -5207,7 +5078,6 @@ test('it runs a tool that does not reach a provider once, and writes the message
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5380,7 +5250,6 @@ test('it names the ask rule that outranked a matching allow rule in a held call'
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['boxxy.close'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5413,7 +5282,6 @@ test('it says no allow rule matched when no rule covers a held call', async () =
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_plan'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5446,7 +5314,6 @@ test('it names the effect that always asks in a held call', async () => {
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_install'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5491,7 +5358,6 @@ test('it names the effect of the snapshot declaration that always asks in a held
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_plan'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5532,7 +5398,6 @@ test('it names the ask rule in the result of a memory write that the rule holds'
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5570,7 +5435,6 @@ test('it adds no cause to a memory write that an ask rule matched but the tool d
     {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: ['memory.remember'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5597,7 +5461,6 @@ test('it fences a destination that no allow rule covers inside the held call res
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_plan'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5625,7 +5488,6 @@ test('it stores the call key in the payload and the hash of the allowed operatio
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5691,7 +5553,6 @@ test('it refuses a call key that is no record sequence and call place, and store
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -5716,7 +5577,6 @@ test('it stores the call key and no action hash on a keyed call that no decision
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5744,7 +5604,6 @@ test('it stores unknown as the tool of a keyed call that names no tool nixie kno
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5772,7 +5631,6 @@ test('it stores the call key and no action hash on a keyed call that the decisio
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_write'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5803,7 +5661,6 @@ test('it stores the call key and the hash of the operation on a keyed call that 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['files_delete'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -5842,7 +5699,6 @@ test('it rejects a keyed call and stores no call record when the step has lost i
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -5871,7 +5727,6 @@ test('it rejects a keyed call whose result goes with its call and stores neither
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -5903,7 +5758,6 @@ test('it rejects a keyed call that ran, and stores no result, when the step lose
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -5946,7 +5800,6 @@ test('it rejects a keyed call and stores no error in place of a refused result w
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -5989,7 +5842,6 @@ test('it runs the hook beside the result of a keyed call with the key and the re
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -6023,7 +5875,6 @@ test('it runs the hook beside a result that a keyed call writes with its call', 
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -6062,7 +5913,6 @@ test('it runs the hook beside the error that replaces a refused result of a keye
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -6103,7 +5953,6 @@ test('it gives the hook the result with the values nixie holds cut out', async (
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -6136,7 +5985,6 @@ test('it commits what the hook writes in the transaction of the result', async (
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -6165,7 +6013,6 @@ test('it rejects a keyed call and stores no result when the hook beside the resu
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -6208,7 +6055,6 @@ test('it refuses a keyed call and stores nothing when no lease check is passed',
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -6244,7 +6090,6 @@ test('it rejects a keyed call and runs the hook once when the hook refuses the r
       {
         runID: 'run-1',
         thread: 'task-1',
-        logThread: 'task-1',
         tools: ['notes_read'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
@@ -6293,7 +6138,6 @@ test('it cuts the values nixie holds out of the error that replaces a refused re
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
@@ -6366,7 +6210,6 @@ test('it cuts a vault secret with its marker, a card code beside no digit, and l
     {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'task-1',
       tools: ['notes_read'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },

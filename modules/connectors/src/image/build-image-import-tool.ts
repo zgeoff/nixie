@@ -99,7 +99,6 @@ async function readImportedBytes(
     const sequence = Number(input.photo.eventID.replace(/^#/u, ''));
 
     const photo = await readOwnerImage(options.log, {
-      thread: run.logThread,
       sequence,
       position: input.photo.number - 1,
     });
@@ -108,7 +107,7 @@ async function readImportedBytes(
       ? {
           refusal: refuseImage(
             'UNKNOWN_PHOTO',
-            `No photo ${String(input.photo.number)} is on the message ${input.photo.eventID} of this thread, or the owner forgot it.`,
+            `No photo ${String(input.photo.number)} is on the message ${input.photo.eventID}, or the owner forgot it.`,
           ),
         }
       : { bytes: photo.bytes, source: 'photo', sourceSequence: sequence };

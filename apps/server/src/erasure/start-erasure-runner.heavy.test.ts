@@ -262,9 +262,16 @@ function setupTest() {
 
       const finishPurges = mock<FinishEvidencePurges>(() => Promise.resolve());
 
+      const cleanupAndHoldSessions = mock<(cause: object) => Promise<void>>(() =>
+        Promise.resolve(),
+      );
+
       const values: ErasureRunnerValues = {
         conversation_imp: { cleanupSessions: mock(() => Promise.resolve()) },
-        sandbox_runner: { cleanupSessions: mock(() => Promise.resolve()) },
+        sandbox_runner: {
+          cleanupSessions: mock(() => Promise.resolve()),
+          cleanupAndHoldSessions,
+        },
         memory: { finishEvidencePurges: finishPurges },
         phone: { bindForget: mock(() => {}) },
         vault: {
@@ -310,6 +317,7 @@ function setupTest() {
       return {
         runner,
         finishPurges,
+        cleanupAndHoldSessions,
         writeMessage: (text: string) =>
           writeOwnerMessageRecord(context.log, {
             thread: conversationTaskID,
@@ -985,6 +993,60 @@ test('it removes the requests of a forgotten memory item on the conversation and
     [other, 'stored', null],
     [other, 'removed', 'forget'],
   ]);
+});
+
+test("it removes a task's requests taken in from the conversation's first record when it resets the conversation, and keeps one taken in before", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startRunnerInputs();
+
+  await ctx.writeInput('task-early', 1);
+  await ctx.writeMessage('The spare key is under the blue pot.');
+  await ctx.writeInput('task-later', 2);
+  await ctx.writeInput(conversationTaskID, 3);
+  await ctx.runner.forgetConversation.begin({ mode: 'conversations' }, { by: 'user' });
+  await ctx.runner.forgetConversation.finish(conversationTaskID);
+
+  const states = await ctx.readStates();
+
+  expect(states).toStrictEqual([
+    ['task-early', 'stored', null],
+    ['task-later', 'removed', 'forget'],
+    [conversationTaskID, 'removed', 'forget'],
+  ]);
+});
+
+test("it keeps a task's request taken in after the last reset and before the conversation's next record when it resets the conversation again", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startRunnerInputs();
+
+  await ctx.writeMessage('The spare key is under the blue pot.');
+  await ctx.runner.forgetConversation.begin({ mode: 'conversations' }, { by: 'user' });
+  await ctx.runner.forgetConversation.finish(conversationTaskID);
+  await ctx.writeInput('task-between', 1);
+  await ctx.writeMessage('The bins go out on Tuesday.');
+  await ctx.runner.forgetConversation.begin({ mode: 'conversations' }, { by: 'user' });
+  await ctx.runner.forgetConversation.finish(conversationTaskID);
+
+  const states = await ctx.readStates();
+
+  expect(states).toStrictEqual([['task-between', 'stored', null]]);
+});
+
+test("it cleans and holds the task sessions from the conversation's last record when it resets the conversation", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startRunnerInputs();
+
+  await ctx.writeMessage('The spare key is under the blue pot.');
+
+  const resetSequence = await ctx.writeMessage('The bins go out on Tuesday.');
+
+  await ctx.runner.forgetConversation.begin({ mode: 'conversations' }, { by: 'user' });
+  await ctx.runner.forgetConversation.finish(conversationTaskID);
+
+  expect(ctx.cleanupAndHoldSessions.mock.calls).toStrictEqual([[{ resetSequence }]]);
 });
 
 test('it purges the memory items that quote a record of the conversation when it resets the conversation', async () => {

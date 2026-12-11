@@ -122,6 +122,7 @@ function formatWarning(warning: TaskDefinitionWarning): readonly string[] {
     .with({ kind: 'field_unknown' }, (found) => [`the field ${found.field} is unknown`])
     .with({ kind: 'tool_dropped' }, (found) => [`the tool ${found.tool} is unknown`])
     .with({ kind: 'tool_renamed' }, () => [])
+    .with({ kind: 'log_ignored' }, () => [])
     .exhaustive();
 }
 

@@ -284,7 +284,7 @@ test('it reads the source outside for a write from a photo, whatever its quote',
   });
 });
 
-test("it reads the owner source of a granted task's remember from the event on the conversation's thread", async () => {
+test("it reads the owner source of a task's remember from the event on the conversation's thread", async () => {
   const memory = await startTestMemory();
 
   const sequence = await writeOwnerMessageRecord(memory.log, {
@@ -303,7 +303,7 @@ test("it reads the owner source of a granted task's remember from the event on t
 
   const facts = await buildRememberTool(memory.store).resolvePolicyFacts?.(
     input,
-    buildMockToolContext({ thread: 'task-1', logThread: 'conversation' }),
+    buildMockToolContext({ thread: 'task-1' }),
   );
 
   expect(facts).toStrictEqual({
@@ -313,7 +313,7 @@ test("it reads the owner source of a granted task's remember from the event on t
   });
 });
 
-test("it reads the source outside and the gate finds no quote when a granted task's quote has no event and sits only on the conversation's thread", async () => {
+test("it reads the source outside and the gate finds no quote when a task's quote has no event and sits only on the conversation's thread", async () => {
   const memory = await startTestMemory({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })) },
   });
@@ -331,7 +331,7 @@ test("it reads the source outside and the gate finds no quote when a granted tas
     quote: 'I take my coffee black',
   };
 
-  const context = buildMockToolContext({ thread: 'task-1', logThread: 'conversation' });
+  const context = buildMockToolContext({ thread: 'task-1' });
   const tool = buildRememberTool(memory.store);
 
   const facts = await tool.resolvePolicyFacts?.(input, context);

@@ -28,12 +28,13 @@ log.read_image({ eventID: '96180', number: 1 }); // any thread
 
 ## Constraints
 
-- `log.read`, its search and `log.read_image` read the caller's own thread unless `thread` names
-  another. A task names the conversation as `conversation`, and any caller names a task by its short
-  ID.
+- `log.read` and its search read the caller's own thread unless `thread` names another. A task names
+  the conversation as `conversation`, and any caller names a task by its short ID.
 - Opening one event by its ID, with `record` or with `log.read_image`, works from any thread, and
   the event keeps its source marking.
-- A forget clears the forgotten content from every task session, since any task can read any thread.
+- A record forget clears the forgotten content from every open task session, since any task can read
+  any thread. A conversation reset cleans every open task session the same way before it stops the
+  work.
 - The `log` start option, its grant and the grant chain are gone. A definition file that still sets
   `log` loads, and the seed warns that the option does nothing.
 

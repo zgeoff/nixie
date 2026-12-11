@@ -7,9 +7,6 @@ export interface ToolRun {
 
   readonly thread: string;
 
-  // the thread of log.read, log.read_image and a cited message; nothing stores it
-  readonly logThread: string;
-
   readonly tools: readonly string[];
 
   // The short IDs of the connections each connector tool of the list may use, for the life of the

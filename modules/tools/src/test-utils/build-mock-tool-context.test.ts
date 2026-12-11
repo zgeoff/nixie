@@ -6,7 +6,6 @@ test('it builds the context of a run on the conversation thread with no tools', 
     run: {
       runID: expect.toSatisfy((runID: string) => /^[0-9a-f-]{36}$/u.test(runID)),
       thread: 'conversation',
-      logThread: 'conversation',
       tools: [],
       model: { model: 'test-model', profile: 'standard' },
     },
@@ -24,7 +23,6 @@ test('it builds the context of a run with the fields it is given', () => {
     run: {
       runID: 'run-1',
       thread: 'task-1',
-      logThread: 'conversation',
       tools: ['prompt.read'],
       model: { model: 'test-model', profile: 'standard' },
     },

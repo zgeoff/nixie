@@ -4,7 +4,6 @@ import { readRecordAttachments, readRecords } from '@heynixie/log/records';
 import { ownerMessageCodec } from './owner-message-codec';
 
 export interface OwnerAudioQuery {
-  readonly thread: string;
   readonly sequence: number;
 
   // the index of the file among the message's audio files, from 0
@@ -17,8 +16,8 @@ export interface OwnerAudio {
   readonly bytes: Uint8Array<ArrayBuffer>;
 }
 
-// Reads one audio file of an owner message on the thread, or null when the thread holds no such
-// file, or a forget made its bytes unreadable.
+// Reads one audio file of an owner message on any thread, or null when the log holds no such file,
+// or a forget made its bytes unreadable.
 export async function readOwnerAudio(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   query: OwnerAudioQuery,
@@ -26,7 +25,6 @@ export async function readOwnerAudio(
   const [entry] = await readRecords(log, {
     afterSequence: query.sequence - 1,
     limit: 1,
-    thread: query.thread,
     kinds: ['owner_message'],
   });
 
@@ -63,8 +61,7 @@ export interface OwnerAudioLengthQuery {
 }
 
 // The length in seconds of one audio file of an owner message, from the record's payload alone,
-// for a caller that prices the file and reads no bytes. It looks on no thread, so a caller that
-// hands the file to anyone reads it with readOwnerAudio, which does.
+// for a caller that prices the file and reads no bytes.
 export async function readOwnerAudioLength(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   query: OwnerAudioLengthQuery,

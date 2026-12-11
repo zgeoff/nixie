@@ -12,7 +12,6 @@ export function makeDeviceToolPreparer(options: DeviceToolOptions) {
     run: {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: tools.map((tool) => tool.name),
       model: { model: 'model-a', profile: 'chat-direct' },
     },

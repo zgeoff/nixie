@@ -4,6 +4,7 @@ import type { Sandbox } from '@heynixie/sandbox';
 import type { SessionCleanupCause } from '../types';
 import { removeSessionCopies } from '../utils/remove-session-copies';
 import { isGuestPurged } from './pick-cleaned-task-ids';
+import { removeTaskReplies } from './remove-task-replies';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
 
 export interface TaskSessionCleanup {
@@ -17,7 +18,7 @@ export interface TaskSessionCleanup {
 // The invalidation goes in even before the task's first session opens, because the step whose turn
 // ended before the forget commits that session only now.
 export async function cleanTaskSession(
-  options: Pick<SandboxRunnerOptions, 'context' | 'sandboxes'>,
+  options: Pick<SandboxRunnerOptions, 'context' | 'sandboxes' | 'inStepActions'>,
   cleanup: TaskSessionCleanup,
 ): Promise<void> {
   const context = options.context;
@@ -37,6 +38,14 @@ export async function cleanTaskSession(
 
   if (isGuestPurged(sandboxes.length)) {
     await cleanup.cleanSandboxes(sandboxes);
+  }
+
+  // a reply can hold the images of what the forget removed, and a turn then reads the record. The
+  // task's step has ended, so it keeps no reply after this.
+  const replies = options.inStepActions?.replies;
+
+  if (replies !== undefined) {
+    await removeTaskReplies(context, replies, cleanup.taskID);
   }
 
   await writeRecords(context.log, [

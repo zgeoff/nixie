@@ -49,6 +49,21 @@ the removed sequence, and a reader that had already read past that sequence woul
 record. No reader decodes a `record.purged` record, so the kind needs no codec. The API serves a
 record on no thread only when its kind is a place kind, and `record.purged` is not a place kind.
 
+## Reading the log from a tool
+
+`log.read` and its search read the caller's own thread: the conversation's for the conversation, and
+a task's own for a task. A `thread` argument of `log.read` names another thread. A task names the
+conversation as `conversation`, and any caller names a task by its short ID. A name that no task
+created gets an error that says how to fix the call. A task has no setting that grants or withholds
+this, so every task that lists `log.read` can read every thread.
+
+`record` on `log.read`, `log.read_image`, `image.import`, `audio.listen` and the notebook's event
+links open one event by its ID from any thread, because `records.sequence` is unique across threads.
+An outside tool result opened this way reads inside the same `tool-result` tag, with
+`source="untrusted"`, as the first time. A task that cites such an event as `eventID` of
+`memory.remember` has the event read as evidence from any thread. A task definition that still sets
+`log` loads, and the seed warns that the option does nothing.
+
 ## The writer
 
 Use a local filesystem for the data directory because the locks work only between processes on the

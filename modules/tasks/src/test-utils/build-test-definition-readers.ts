@@ -49,7 +49,6 @@ export function buildTestDefinitionStore(): TestDefinitionStore {
         profile: null,
         persona: 'default',
         memory: 'none',
-        log: 'own',
         tools: [],
         skills: [],
         context: 'fresh',

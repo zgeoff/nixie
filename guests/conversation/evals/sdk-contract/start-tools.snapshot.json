@@ -32,11 +32,6 @@
           "type": "string",
           "enum": ["none", "read", "self_notes"]
         },
-        "log": {
-          "description": "conversation lets the task read the conversation's log with log.read and log.read_image, and own gives it only its own log. Leave it out for own.",
-          "type": "string",
-          "enum": ["own", "conversation"]
-        },
         "tools": {
           "description": "Up to 50 tools you hold that the task may use, by the name in your tool list or the nixie name, such as [\"web.search\", \"memory.recall\"]. The task always gets task.list, task.message and task.report. Leave it out for those and time.now.",
           "maxItems": 50,

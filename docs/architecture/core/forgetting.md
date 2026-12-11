@@ -80,7 +80,8 @@ Follow the places where nixie copied the content when you change a forget's scop
 
 When any erasure but an expiry finishes, nixie removes the key of every transcript record on every
 thread, and invalidates each such thread, because a tool can copy the forgotten text into a
-transcript on any thread.
+transcript on any thread. A record forget also cleans the session of every open started task and of
+every definition's task, because any task can read any thread with `log.read`.
 
 - When nixie forgets a record, it can follow related personal-place records, copies of a task brief
   or report, and screen pictures or image offers. When nixie forgets an image, it follows the
@@ -93,6 +94,11 @@ transcript on any thread.
 - When resetting a conversation, stop its work and destroy its sandbox before erasure begins,
   because nixie can resume the transcript from the sandbox disk. The reset removes the thread's
   record keys, code sandboxes and saved web links, and purges memory evidence from that thread.
+  Before it stops the work, the reset cleans the session of every open task, as a forget of the
+  thread's last record does, and then starts no task turn until the stop, because any task can read
+  the conversation with `log.read`. The reset also removes every saved request, on any thread, that
+  nixie took in at or after the conversation's first record since the last reset, because any task
+  can read the conversation with `log.read`.
 - When forgetting a text, remove the text and its copies in arrivals and task wakes. Keep the
   provider message ID so polling cannot import the text again. When forgetting a connection, stop
   using the credential and record the revocation outcome, which can be unknown, before deleting the

@@ -2,10 +2,12 @@ import type { APIContext } from '@heynixie/api';
 import type { CodeSandboxLister } from '@heynixie/connectors/code';
 import { removeWebFetchThread } from '@heynixie/connectors/web';
 import type { Erasable } from '@heynixie/log/erasure';
+import type { LogTables } from '@heynixie/log/records';
 import { writeRecords } from '@heynixie/log/records';
 import type { LogIndexErasure } from '@heynixie/memory';
 import { modelSessionInvalidatedCodec } from '@heynixie/models';
 import type { StaleSandboxesOptions } from '@heynixie/sandbox';
+import type { SessionCleanupCause } from '@heynixie/sessions/runner';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { startConversationErasure } from './start-conversation-erasure';
@@ -21,6 +23,12 @@ export interface ConversationErasableOptions {
 
   // closes the API and stops every task, so nothing writes to the conversation
   readonly stopWork: () => Promise<void>;
+
+  // cleans each task's session as a forget of the record does, then starts no task turn until the
+  // stop, so no task holds what it read of the conversation
+  readonly cleanupTaskSessions: (
+    cause: Extract<SessionCleanupCause, { resetSequence: number }>,
+  ) => Promise<void>;
 
   // the log index, which a reset empties of the conversation's messages
   readonly logIndex: LogIndexErasure;
@@ -39,6 +47,14 @@ export function buildConversationErasable(
 
   return {
     before: async () => {
+      // Any task can read the conversation, so the runners clean every task's session from the
+      // thread's last record while they still run, and the stop comes after.
+      const lastSequence = await readLastThreadSequence(context, conversationTaskID);
+
+      if (lastSequence !== null) {
+        await options.cleanupTaskSessions({ resetSequence: lastSequence });
+      }
+
       await options.stopWork();
 
       options.clearFetchPauses();
@@ -74,4 +90,15 @@ export function buildConversationErasable(
       await removeWebFetchThread(context.log, conversationTaskID);
     },
   };
+}
+
+async function readLastThreadSequence(context: APIContext, thread: string): Promise<number | null> {
+  const row = await context.log.writer.db
+    .$extendTables<LogTables>()
+    .selectFrom('records')
+    .select((eb) => eb.fn.max('sequence').as('last'))
+    .where('thread', '=', thread)
+    .executeTakeFirst();
+
+  return row?.last ?? null;
 }

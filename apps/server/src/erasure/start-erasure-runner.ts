@@ -47,7 +47,10 @@ export type ErasureRunnerParts = Pick<ServerParts, 'context' | 'apiContext' | 't
 
 export interface ErasureRunnerValues {
   readonly conversation_imp: Pick<ServerPartValues['conversation_imp'], 'cleanupSessions'>;
-  readonly sandbox_runner: Pick<ServerPartValues['sandbox_runner'], 'cleanupSessions'>;
+  readonly sandbox_runner: Pick<
+    ServerPartValues['sandbox_runner'],
+    'cleanupSessions' | 'cleanupAndHoldSessions'
+  >;
   readonly memory: Pick<ServerPartValues['memory'], 'finishEvidencePurges'>;
   readonly phone: Pick<ServerPartValues['phone'], 'bindForget'>;
   readonly vault: {
@@ -166,6 +169,7 @@ export function startErasureRunner(
       context: parts.apiContext,
       adapter: parts.tools.adapter,
       stopWork,
+      cleanupTaskSessions: tasks.cleanupAndHoldSessions,
       logIndex,
       clearFetchPauses: parts.tools.webFetch.clearPauses,
     }),

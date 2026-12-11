@@ -77,7 +77,6 @@ export async function startSessionRunner(options: SessionRunnerOptions): Promise
   const endpoint = await options.tools.startRun({
     runID: options.taskID,
     thread: options.taskID,
-    logThread: options.taskID,
     tools: options.toolNames,
     model,
     toolUseMetaKey: harness.toolUseMetaKey,

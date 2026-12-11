@@ -2340,7 +2340,6 @@ test('it stores each accepted version under its hash and reads it back', async (
     profile: null,
     persona: 'default',
     memory: 'read',
-    log: 'own',
     tools: ['task.list', 'task.message', 'task.report', 'memory.recall'],
     skills: [],
     context: 'fresh',
@@ -2348,36 +2347,6 @@ test('it stores each accepted version under its hash and reads it back', async (
     connections: {},
     trigger: null,
   });
-});
-
-test('it reads the conversation log of a definition file that sets it', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 4\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-  await mkdir(join(ctx.root, 'tasks', 'note-taker'), { recursive: true });
-
-  await writeFile(
-    join(ctx.root, 'tasks', 'note-taker', 'task.yaml'),
-    'name: Take notes\nbrief: Save what is worth keeping.\nlog: conversation\n',
-  );
-
-  await runSeed({
-    tasks: buildTestTaskSeed(),
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => ({ rules: [], tools: [] }),
-  });
-
-  const inForce = await readDefinitionsInForce(ctx.writer.db);
-
-  const hash = inForce?.tasks[0]?.hash;
-
-  invariant(hash !== undefined);
-
-  const version = await readDefinitionVersion(ctx.writer.db, hash);
-
-  expect(version?.log).toBe('conversation');
 });
 
 test('it stores the self-note grant of a definition file that sets it', async () => {

@@ -94,7 +94,6 @@ test("it proposes no skill when the calling step's own check refuses", async () 
         run: {
           runID: 'run-1',
           thread: 'conversation',
-          logThread: 'conversation',
           tools: [],
           model: { model: 'test-model', profile: 'standard' },
           requireUncut: () =>
@@ -163,7 +162,6 @@ test('it proposes a new skill for review with no check of a number the owner nev
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -253,7 +251,6 @@ test('it adds the matching memory to the result of an applied write as related, 
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -312,7 +309,6 @@ test('it looks nothing up for a write that waits as a proposal', async () => {
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -371,7 +367,6 @@ test('it records the version in force that a change to a skill would replace', a
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -434,7 +429,6 @@ test('it refuses 2 files at one path, and records no proposal', async () => {
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -497,7 +491,6 @@ test('it refuses a skill that fails a seed check, and records no proposal', asyn
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -561,7 +554,6 @@ test('it refuses a skill with every problem the seed checks find, and records no
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -630,7 +622,6 @@ test('it refuses files that match the version in force', async () => {
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -675,7 +666,6 @@ test('it refuses a write before the first seed', async () => {
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -743,7 +733,6 @@ test('it applies a skill at once under an allow rule that names skill.write, and
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -847,7 +836,6 @@ test('it applies a skill that names a place the owner never typed, under an allo
       run: {
         runID: 'run-1',
         thread: 'conversation',
-        logThread: 'conversation',
         tools: [],
         model: { model: 'test-model', profile: 'standard' },
       },
@@ -890,7 +878,6 @@ test('it proposes a skill whose version in force moved since the call read it, u
     run: {
       runID: 'run-1',
       thread: 'conversation',
-      logThread: 'conversation',
       tools: [],
       model: { model: 'test-model', profile: 'standard' },
     },
