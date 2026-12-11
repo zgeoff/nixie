@@ -38,13 +38,16 @@ export function formatToolEntry(
 
 type ResultSources = Readonly<Record<string, ContentSource>>;
 
-// The sources of a tool result record, or null for any other record.
+// The sources of a tool result record, or null for any other record. A result with no sources holds
+// nothing from outside.
 function pickResultSources(record: LogRecord): ResultSources | null {
   if (record.kind !== 'tool_result') {
     return null;
   }
 
-  return toolResultCodec.tryDecodePartial(record.payload)?.sources ?? {};
+  const sources = toolResultCodec.tryDecodePartial(record.payload)?.sources ?? {};
+
+  return Object.keys(sources).length === 0 ? null : sources;
 }
 
 function dropUnnamedCost(result: unknown, sources: ResultSources | null): unknown {
