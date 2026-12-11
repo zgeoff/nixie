@@ -31,6 +31,7 @@ export function runDefinitionsSeed(parts: SeedParts): Promise<SeedResult> {
           .with({ kind: 'field_unknown' }, () => 'definitions.task_skipped')
           .with({ kind: 'tool_dropped' }, () => 'definitions.task_tool_dropped')
           .with({ kind: 'tool_renamed' }, () => 'definitions.tool_renamed')
+          .with({ kind: 'log_ignored' }, () => 'definitions.task_log_ignored')
           .exhaustive();
 
         parts.log(event, { ...warning }, 'warn');

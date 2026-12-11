@@ -165,7 +165,6 @@ export type {
   TaskHolds,
   TaskLimits,
   TaskUsage,
-  TaskLog,
   TaskMemory,
   TaskMessageKind,
   TaskModelChoice,

@@ -3,7 +3,8 @@ import { readRecordAttachments, readRecords } from '@heynixie/log/records';
 import { ownerMessageCodec } from './owner-message-codec';
 
 export interface OwnerImageQuery {
-  readonly thread: string;
+  // the thread the message sits on; leave it out to open the message from any thread
+  readonly thread?: string;
   readonly sequence: number;
   readonly position: number;
 }
@@ -38,7 +39,7 @@ async function readStoredMediaType(
   const [entry] = await readRecords(log, {
     afterSequence: query.sequence - 1,
     limit: 1,
-    thread: query.thread,
+    ...(query.thread === undefined ? {} : { thread: query.thread }),
     kinds: ['owner_message'],
   });
 

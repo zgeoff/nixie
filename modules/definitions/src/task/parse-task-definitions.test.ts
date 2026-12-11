@@ -705,7 +705,6 @@ test('it seeds the moment reflection example with its daily schedule, read memor
     trigger: { schedule: { repeat: { frequency: 'daily', at: ['04:00'] } } },
     context: 'fresh',
     memory: 'read',
-    log: 'conversation',
     tools: [
       'task.list',
       'task.message',
@@ -719,7 +718,7 @@ test('it seeds the moment reflection example with its daily schedule, read memor
   });
 });
 
-test('it seeds the note-taking example with its daily schedule, conversation log, read memory and 3 tools', () => {
+test('it seeds the note-taking example with its daily schedule, read memory and 3 tools', () => {
   const ctx = setupTest();
   const folder = 'note-taking';
   const directory = join(import.meta.dir, '../../../../docs/guides/examples', folder);
@@ -737,7 +736,6 @@ test('it seeds the note-taking example with its daily schedule, conversation log
     trigger: { schedule: { repeat: { frequency: 'daily', at: ['21:00'] } } },
     context: 'fresh',
     memory: 'read',
-    log: 'conversation',
     tools: [
       'task.list',
       'task.message',
@@ -746,6 +744,29 @@ test('it seeds the note-taking example with its daily schedule, conversation log
       'memory.remember',
       'memory.edit',
     ],
+  });
+});
+
+test('it loads a definition that still sets log, and warns that the option does nothing', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'tasks/rain-gauge/task.yaml':
+      'name: Check the rain gauge\nbrief: Read the gauge.\nlog: conversation\n',
+  });
+
+  expect({
+    faults: parsed.faults,
+    warnings: parsed.warnings,
+    hasLog: parsed.definitions[0]?.form['log'],
+    id: parsed.definitions[0]?.id,
+  }).toStrictEqual({
+    faults: [],
+    warnings: [
+      { kind: 'log_ignored', definition: 'rain-gauge', path: 'tasks/rain-gauge/task.yaml' },
+    ],
+    hasLog: undefined,
+    id: 'rain-gauge',
   });
 });
 

@@ -85,13 +85,6 @@ export function buildSandboxStartInput(bounds: TaskStartBounds): z.ZodType<Sandb
           'gives it none of them. self_notes is refused here, so to let a task write self-notes, ' +
           'use task.define. Leave it out for none.',
       ),
-    log: z
-      .enum(['own', 'conversation'])
-      .exactOptional()
-      .describe(
-        "conversation lets the task read the conversation's log with log.read and " +
-          'log.read_image, and own gives it only its own log. Leave it out for own.',
-      ),
     tools: toolsSchema,
     skills: skillsSchema,
     report: z

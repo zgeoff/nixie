@@ -18,7 +18,6 @@ test('it stores the limits of a task with none as numbers, and reads them back a
     profile: null,
     persona: 'none',
     memory: 'none',
-    log: 'own',
     tools: [],
     report: 'wake',
     limits: { turns: 1_000_000_000, dollars: 3 },
