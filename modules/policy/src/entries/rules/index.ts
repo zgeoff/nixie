@@ -29,6 +29,11 @@ export { parseEffectOverrides } from '../../effect/parse-effect-overrides';
 export { findConnectionDenial } from '../../rule/find-connection-denial';
 export { parseRule } from '../../rule/parse-rule';
 export { isAddressPattern } from '../../rule/is-address-pattern';
+export { pickLegacyRuleIDs } from '../../rule/pick-legacy-rule-ids';
+export { legacyDestinations } from '../../rule/legacy-destinations';
+export { destinationKeywords, isDestinationKeyword } from '../../rule/destination-keywords';
+export type { DestinationFacts } from '../../rule/is-rule-destination-match';
+export { isRuleDestinationMatch } from '../../rule/is-rule-destination-match';
 
 export type {
   ParsedRuleFiles,
@@ -128,3 +133,4 @@ export type {
 } from '../../rule/collect-task-rule-changes';
 
 export type { RuleMatch } from '../../rule/is-rule-match';
+export { findBlockingRule, isPlaceDenyRule } from '../../rule/find-blocking-rule';

@@ -17,8 +17,7 @@ import { parseEventRef } from './parse-event-ref';
 import { readCalendarEvent } from './read-calendar-event';
 
 // calendar.respond: answers an invitation as the connected account, queued. Google emails the
-// organizer, so the call is a send whose destination is the organizer, read in `prepare`. The
-// organizer is the reply target, because the answer replies to their invitation.
+// organizer, so the call is a send whose destination is the organizer, read in `prepare`.
 export function buildCalendarRespondTool(deps: GoogleDeps): ToolDefinition {
   return defineTool({
     name: calendarToolNames.respond,
@@ -78,7 +77,6 @@ export function buildCalendarRespondTool(deps: GoogleDeps): ToolDefinition {
 
       return {
         destinations: [read.event.organizer],
-        replyTargets: [read.event.organizer],
         attachments: [
           buildCardAttachment(buildEventCard(read.event, { response: parsed.data.response })),
         ],

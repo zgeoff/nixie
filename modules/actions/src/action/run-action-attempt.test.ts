@@ -92,7 +92,6 @@ test('it calls the provider with the action ID as the idempotency key', async ()
       idempotencyKey: queued.actionID,
       snapshotHash: 'sha256:test',
       destinations: [],
-      replyTargets: [],
       attemptStartedAt: expect.any(Number),
       queuedAt: expect.any(Number),
       actionHash: expect.any(String),
@@ -994,7 +993,7 @@ test('it holds an action that a rule allowed and now asks about, and runs none o
       effects: ['send'],
       cause: 'ask_rule',
       input: { to: 'team' },
-      destinations: [{ value: 'team', replyTarget: false }],
+      destinations: [{ value: 'team' }],
       reopen: { proposalID: queued.actionID, actionID: queued.actionID },
     },
   };
@@ -1064,7 +1063,7 @@ test('it leaves no proposal row when the hold write fails after the proposal is 
           effects: ['send'],
           cause: 'ask_rule',
           input: { to: 'team' },
-          destinations: [{ value: 'team', replyTarget: false }],
+          destinations: [{ value: 'team' }],
           reopen: { proposalID: queued.actionID, actionID: queued.actionID },
         },
       }),
@@ -1213,83 +1212,6 @@ test('it starts no attempt and calls nothing when a hold begins between the last
     'pending',
     0,
     null,
-  ]);
-});
-
-test('it writes the acts of an admitted attempt before it calls the provider', async () => {
-  const ctx = await setupTest();
-  const step = await createTestStep(ctx.context);
-
-  await queueTestAction(ctx.context, {
-    step,
-    tool: 'test.send',
-    actionHash: 'sha256:send-1',
-    arguments: { to: 'team' },
-    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
-  });
-
-  const order: string[] = [];
-
-  const stub = buildStubConnector(() => {
-    order.push('provider');
-
-    return { kind: 'success', result: {} };
-  });
-
-  const lease = await claimTestAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
-
-  await runActionAttempt(ctx.context, lease, {
-    connectors: new Map([['test.send', stub.connector]]),
-    leaseMs: 60_000,
-    checkAttempt: () =>
-      Promise.resolve({
-        kind: 'go',
-        destinations: [],
-        writeActs: () => {
-          order.push('acts');
-
-          return Promise.resolve();
-        },
-      }),
-  });
-
-  expect(order).toStrictEqual(['acts', 'provider']);
-});
-
-test('it closes the attempt and calls no provider when the acts of an admitted attempt fail to write', async () => {
-  const ctx = await setupTest();
-  const step = await createTestStep(ctx.context);
-
-  await queueTestAction(ctx.context, {
-    step,
-    tool: 'test.send',
-    actionHash: 'sha256:send-1',
-    arguments: { to: 'team' },
-    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
-  });
-
-  const stub = buildStubConnector(() => ({ kind: 'success', result: {} }));
-
-  const lease = await claimTestAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
-
-  await runActionAttempt(ctx.context, lease, {
-    connectors: new Map([['test.send', stub.connector]]),
-    leaseMs: 60_000,
-    checkAttempt: () =>
-      Promise.resolve({
-        kind: 'go',
-        destinations: [],
-        writeActs: () => Promise.reject(new Error('disk full')),
-      }),
-  });
-
-  const action = await ctx.db.selectFrom('actions').selectAll().executeTakeFirstOrThrow();
-
-  expect([stub.calls, action.status, action.attempt_count, action.attempt_open]).toStrictEqual([
-    [],
-    'pending',
-    1,
-    0,
   ]);
 });
 
@@ -1630,7 +1552,7 @@ test('it hands the first attempt of an approved action the version of the tool t
       effects: ['send'],
       cause: 'always_ask',
       input: { to: 'team' },
-      destinations: [{ value: 'team', replyTarget: false }],
+      destinations: [{ value: 'team' }],
       reopen: { proposalID: queued.actionID, actionID: queued.actionID },
     },
   };

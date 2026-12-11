@@ -37,12 +37,12 @@ test('it adds each place that a source names at act as nixie own', async () => {
 
   expect({
     added,
-    listed: places.map((place) => [place.key, place.trust, place.addedBy]),
+    listed: places.map((place) => [place.key, place.mark, place.addedBy]),
   }).toStrictEqual({
     added: 2,
     listed: [
-      [{ kind: 'phone', e164: '+61420000000' }, 'act', 'nixie_own'],
-      [{ kind: 'site', domain: 'nixie.example.org', subdomains: false }, 'act', 'nixie_own'],
+      [{ kind: 'phone', e164: '+61420000000' }, 'self', 'nixie_own'],
+      [{ kind: 'site', domain: 'nixie.example.org', subdomains: false }, 'self', 'nixie_own'],
     ],
   });
 });

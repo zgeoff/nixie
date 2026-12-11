@@ -112,7 +112,7 @@ async function setupTest() {
               effects: ['send'],
               cause: 'no_rule',
               input: { to: 'harbour@example.org' },
-              destinations: [{ value: 'harbour@example.org', replyTarget: false }],
+              destinations: [{ value: 'harbour@example.org' }],
             },
           ),
         );

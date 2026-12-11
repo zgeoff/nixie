@@ -28,6 +28,11 @@ export interface AlwaysAllowRule {
 
 const unpinnableDestination = /[\s*]/u;
 
+// An allow rule with destinations covers a call that declares none, and covers a call that reaches
+// a destination only when the task run's definition lists it, so a rule for an action with no
+// destination never lets the tool reach a destination of its own.
+const taskKeyword = '@task';
+
 // The rule that Always allow creates: the tool, this action's destinations, and an eq check for
 // each argument that is not free text. An action with an argument that no eq check can pin gets
 // no rule. A tool of a destination shape pins its destination alone, and with none it gets no rule.
@@ -84,7 +89,7 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowRule |
     outcome: 'allow',
     tools: shared === null ? [facts.tool] : [...shared.tools],
     ...(checks.length === 0 ? {} : { checks }),
-    ...(facts.destinations.length === 0 ? {} : { destinations: [...facts.destinations] }),
+    destinations: facts.destinations.length === 0 ? [taskKeyword] : [...facts.destinations],
   };
 
   const form = toRuleForm(rule);

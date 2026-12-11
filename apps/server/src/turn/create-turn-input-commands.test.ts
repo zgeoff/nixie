@@ -589,7 +589,7 @@ test('it puts the approved rule in force with the reason that the export carries
   const call = {
     tool: 'test.send',
     args: { to: 'sam@example.org', body: 'Hello', account: 'work' },
-    destinations: [{ value: 'sam@example.org', replyTarget: false }],
+    destinations: [{ value: 'sam@example.org' }],
   };
 
   const before = await ctx.decide(call);

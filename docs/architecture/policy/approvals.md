@@ -62,8 +62,9 @@ Send the proposal ID and card hash with the browser's answer. If the feature rep
 operation has changed, refuse the stale answer so the user can review the refreshed card. For
 example, a feature can detect that a vault entry shown on the card has changed even when the stored
 arguments still match. Require the hash of the offered [rule](rules.md) when the user chooses Always
-allow. When the user accepts a card's trust offer, require the hash of that trust level. Bind those
-choices separately because they can change what future calls can do.
+allow. When the user accepts a card's trust offer, require the hash of that trust level, and write
+the trust as a change of the place rules. Bind those choices separately because they can change what
+future calls can do.
 
 When the user makes an allowed mail edit, apply the answer to the original card. Queue changed mail
 arguments under the card's hash and record the edited operation's hash in the answer. Keep the
@@ -89,10 +90,11 @@ another card's approval.
 ## Passkey taps
 
 A browser approval for an always-ask proposal or one that lifts an always-ask restriction needs a
-passkey check. Require a passkey check when the user trusts a place to act, even on a routine card.
-The user can decline or defer without a passkey check. For ordinary checks, bind the assertion to
-the session's short-lived challenge for the proposal, action hash and choice, including any supplied
-rule or place selection. Retry with a new challenge after verification consumes one.
+passkey check. Require a passkey check when the user trusts a place to read or to act, even on a
+routine card, because the trust adds the place to an allow rule. The user can decline or defer
+without a passkey check. For ordinary checks, bind the assertion to the session's short-lived
+challenge for the proposal, action hash and choice, including any supplied rule or place selection.
+Retry with a new challenge after verification consumes one.
 
 Open the session's in-memory window after the verified use commits, so a rollback leaves the window
 as it was. For later ordinary checks in the same session, use the window without an assertion until

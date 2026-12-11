@@ -16,7 +16,6 @@ import {
 } from '@heynixie/log/records';
 import { actionProposedCodec, buildActionProposalInput } from '@heynixie/policy/action';
 import type { PolicyPlace } from '@heynixie/policy/place';
-import { placesActedCodec, writePlaceActed } from '@heynixie/policy/place';
 import type { EffectDeclaration, RuleEntry } from '@heynixie/policy/rules';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { readStarterRules } from '@heynixie/policy/test-utils';
@@ -168,7 +167,12 @@ async function setupTest() {
       rules.push({
         id: 'allow-sends',
         revision: 1,
-        rule: { id: 'allow-sends', outcome: 'allow', effects: ['send'] },
+        rule: {
+          id: 'allow-sends',
+          outcome: 'allow',
+          effects: ['send'],
+          destinations: ['@task'],
+        },
       });
 
       const [called] = await writeRecords(actions.context.log, [
@@ -200,7 +204,7 @@ async function setupTest() {
           },
           erasable: {
             input: { to: 'sam@example.org' },
-            destinations: [{ value: 'sam@example.org', replyTarget: false }],
+            destinations: [{ value: 'sam@example.org' }],
           },
         },
       ]);
@@ -294,86 +298,6 @@ async function setupTest() {
             : { definitionsHash: answered.definitionsHash }),
         },
       });
-    },
-    queueMailToActPlace: async () => {
-      const step = await createTestStep(actions.context);
-
-      places.push({
-        placeID: 'place-sam',
-        shortID: 'sam1',
-        key: { kind: 'address', address: 'sam@example.org' },
-        trust: 'act',
-        name: null,
-      });
-
-      const [called] = await writeRecords(actions.context.log, [
-        {
-          kind: toolCalledCodec.kind,
-          definitions: { snapshotHash: 'sha256:test' },
-          thread: step.lease.workID,
-          payload: toolCalledCodec.encode({
-            callID: 'call-mail',
-            runID: 'run-1',
-            toolUseID: 'toolu_1',
-            tool: 'mail.send',
-            model: 'claude-test-1',
-            profile: 'chat-direct',
-          }),
-          decision: {
-            outcome: 'allow',
-            stage: 7,
-            rule: null,
-            inputs: {
-              toolList: ['mail.send'],
-              context: 'task',
-              definitionID: 'board-notes',
-              sources: ['task'],
-              turnMessageSequence: null,
-              onBehalfOf: [],
-            },
-          },
-          erasable: {
-            input: { to: 'sam@example.org' },
-            destinations: [{ value: 'sam@example.org', replyTarget: false }],
-          },
-        },
-      ]);
-
-      invariant(called, 'the call is recorded');
-
-      const queued = await queueTestAction(actions.context, {
-        step,
-        tool: 'mail.send',
-        actionHash: 'sha256:mail-1',
-        arguments: { to: 'sam@example.org' },
-        decision: { outcome: 'allow', stage: 7, rule: null },
-        callSequence: called.sequence,
-      });
-
-      const action = await readTestAction(actions.writer, queued.actionID);
-
-      const verdict = await check({
-        action,
-        arguments: { to: 'sam@example.org' },
-        proposalID: action.action_id,
-        version: {},
-      });
-
-      invariant(verdict.kind === 'go', 'the act place allows the mail');
-
-      return { step, verdict };
-    },
-    countActedRecords: async (thread: string) => {
-      const entries = await readRecords(actions.context.log, {
-        afterSequence: 0,
-        kinds: [placesActedCodec.kind],
-        thread,
-        limit: 1000,
-      });
-
-      return entries.filter(
-        (entry) => placesActedCodec.tryDecodePartial(entry.record.payload)?.callID === 'call-mail',
-      ).length;
     },
     queueRunnerAction: async (taskID: string, action: RunnerActionInput) => {
       const queue = actions.context.queueRunnerActions;
@@ -737,7 +661,6 @@ test.each([
     expect(verdict).toStrictEqual({
       kind: 'go',
       destinations: [...destinations],
-      replyTargets: [],
     });
   },
 );
@@ -772,14 +695,19 @@ test('it denies a runner steer under a send deny rule, even when the snapshot de
   expect(verdict).toMatchObject({ kind: 'deny', rule: { id: 'deny-sends' } });
 });
 
-test('it holds a steer that a step queued at the destination limits, when an allow rule that names no destination covers it', async () => {
+test('it holds a steer that a step queued at a destination that no allow rule covers', async () => {
   const ctx = await setupTest();
   const step = await createTestStep(ctx.context);
 
   ctx.rules.push({
     id: 'allow-steers',
     revision: 1,
-    rule: { id: 'allow-steers', outcome: 'allow', tools: ['coding.steer'] },
+    rule: {
+      id: 'allow-steers',
+      outcome: 'allow',
+      tools: ['coding.steer'],
+      destinations: ['@known'],
+    },
   });
 
   const action = await ctx.queueRunnerAction(step.lease.workID, {
@@ -801,7 +729,7 @@ test('it holds a steer that a step queued at the destination limits, when an all
   expect(
     actionProposedCodec.decode(buildActionProposalInput(verdict.proposal).record.payload ?? {})
       .cause,
-  ).toBe('outside_steering');
+  ).toBe('no_rule');
 });
 
 test('it lets a queued mail go to a destination that the definition of its job lists, without a new question', async () => {
@@ -821,7 +749,7 @@ test('it asks again about a queued mail to a destination that the definition of 
 
   const verdict = await ctx.queueJobMail('sha256:job-1');
 
-  expect(verdict).toMatchObject({ kind: 'ask', cause: 'outside_steering' });
+  expect(verdict).toMatchObject({ kind: 'ask', cause: 'no_rule' });
 });
 
 test('it denies an attempt on the queued arguments, which an approval edited, when a rule denies them', async () => {
@@ -902,43 +830,6 @@ test('it denies an attempt on the queued arguments, which an approval edited, wh
     rule: { id: 'deny-banned', revision: 1 },
     message: 'rule deny-banned (r1)',
   });
-});
-
-test('it writes no act record until the verdict runs its act writer', async () => {
-  const ctx = await setupTest();
-  const queued = await ctx.queueMailToActPlace();
-  const before = await ctx.countActedRecords(queued.step.lease.workID);
-
-  await queued.verdict.writeActs?.();
-
-  const after = await ctx.countActedRecords(queued.step.lease.workID);
-
-  expect({ before, after }).toStrictEqual({ before: 0, after: 1 });
-});
-
-test('it writes one act record for a retried call when more than 200 act records of other calls follow it', async () => {
-  const ctx = await setupTest();
-  const queued = await ctx.queueMailToActPlace();
-
-  const definitions = { log: ctx.context.log, definitions: ctx.context.definitions };
-
-  await queued.verdict.writeActs?.();
-
-  for (let index = 0; index < 205; index += 1) {
-    await writePlaceActed(definitions, {
-      placeID: 'place-other',
-      shortID: 'oth1',
-      callID: `call-other-${String(index)}`,
-      tool: 'mail.send',
-      thread: queued.step.lease.workID,
-    });
-  }
-
-  await queued.verdict.writeActs?.();
-
-  const acted = await ctx.countActedRecords(queued.step.lease.workID);
-
-  expect(acted).toBe(1);
 });
 
 test('it lets a call run that its rule allowed, when its tool still has the pin and declaration it loaded', async () => {

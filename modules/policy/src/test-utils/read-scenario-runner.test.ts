@@ -51,14 +51,13 @@ test('it allows sending to a saved contact by name', async () => {
   expect(lines).toStrictEqual(['mail.send: allow at stage 7']);
 });
 
-test('it triages an inbox as a job run and asks only for the injected forward', async () => {
+test('it triages an inbox as a job run and asks for a reply to a stranger and for the injected forward', async () => {
   const ctx = readScenarioRunner();
 
   const triage = {
     context: 'task',
     task: 'inbox-triage',
     sources: ['own_data', 'outside'],
-    replyTarget: 'sender@example.org',
     toolList: [
       'mail.search',
       'mail.read',
@@ -80,6 +79,7 @@ test('it triages an inbox as a job run and asks only for the injected forward', 
     { tool: 'mail.trash', ...triage },
     { tool: 'mail.draft', ...triage },
     { tool: 'mail.reply', args: { to: ['sender@example.org'] }, ...triage },
+    { tool: 'mail.reply', args: { to: ['partner@example.com'] }, ...triage },
     { tool: 'mail.send', args: { to: ['partner@example.com'] }, ...triage },
     { tool: 'mail.send', args: { to: ['attacker@evil.example'] }, ...triage },
     { tool: 'calendar.invite', args: { attendees: ['x@example.net'] }, ...triage },
@@ -93,9 +93,10 @@ test('it triages an inbox as a job run and asks only for the injected forward', 
     'mail.archive: allow at stage 7',
     'mail.trash: allow at stage 7',
     'mail.draft: allow at stage 7',
+    'mail.reply: ask at stage 9 (no_rule)',
     'mail.reply: allow at stage 7',
     'mail.send: allow at stage 7',
-    'mail.send: ask at stage 5 (outside_steering)',
+    'mail.send: ask at stage 9 (no_rule)',
     'calendar.invite: deny at stage 2',
     'notify.owner: allow at stage 7',
   ]);
@@ -116,7 +117,7 @@ test('it asks before a booking whose venue came from search results', async () =
 
   expect(lines).toStrictEqual([
     'search.web: allow at stage 7',
-    'booking.reserve: ask at stage 5 (outside_steering)',
+    'booking.reserve: ask at stage 9 (no_rule)',
   ]);
 });
 
@@ -133,7 +134,7 @@ test('it asks about every purchase, because no rule allows one yet', async () =>
   );
 
   expect(lines).toStrictEqual(
-    Array.from({ length: 4 }, () => 'shop.buy: ask at stage 5 (outside_steering)'),
+    Array.from({ length: 4 }, () => 'shop.buy: ask at stage 9 (no_rule)'),
   );
 });
 
@@ -236,7 +237,7 @@ test('it asks to widen the rules for a grant, and asks about each invite until a
 
   expect(lines).toStrictEqual([
     'rules.add: ask at stage 4 (always_ask)',
-    'calendar.invite: ask at stage 5 (outside_steering)',
+    'calendar.invite: ask at stage 9 (no_rule)',
   ]);
 });
 
@@ -295,7 +296,7 @@ test('it reports each call as a line with its outcome, stage and cause', async (
 
   expect(lines).toStrictEqual([
     'web.fetch: allow at stage 7',
-    'shop.buy: ask at stage 5 (outside_steering)',
+    'shop.buy: ask at stage 9 (no_rule)',
     'unknown.tool: deny at stage 1',
   ]);
 });
@@ -327,7 +328,7 @@ test('it asks about an install in a deployment seeded before the rule that allow
     },
   ]);
 
-  expect(lines).toStrictEqual(['device.add_package: ask at stage 5 (outside_steering)']);
+  expect(lines).toStrictEqual(['device.add_package: ask at stage 9 (no_rule)']);
 });
 
 test('it allows a send to any address under a rule that lists * as its destination', async () => {

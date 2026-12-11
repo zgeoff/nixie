@@ -216,7 +216,6 @@ function buildSegment(
     durationMs: _duration,
     cause: _cause,
     error: _error,
-    placeActs: _placeActs,
     placeNarrowings: _placeNarrowings,
     ...own
   } = segment;
@@ -228,7 +227,6 @@ function buildSegment(
     ...(index === 0 ? {} : { isContinued: true as const }),
     ...(isLast
       ? {
-          ...(step.placeActs === undefined ? {} : { placeActs: step.placeActs }),
           ...(step.placeNarrowings === undefined ? {} : { placeNarrowings: step.placeNarrowings }),
           status: step.status,
           ...(step.durationMs === undefined ? {} : { durationMs: step.durationMs }),

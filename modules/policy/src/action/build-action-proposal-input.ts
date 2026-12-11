@@ -62,7 +62,7 @@ export interface ActionProposalInput {
 // The record of an ask. Its input and destinations are erasable, so a forget removes them.
 export function buildActionProposalInput(facts: ActionProposalFacts): ActionProposalInput {
   const shortID = facts.shortID ?? createShortID();
-  const isRuleOffered = facts.cause === 'outside_steering' || facts.cause === 'no_rule';
+  const isRuleOffered = facts.cause === 'no_rule';
 
   const alwaysAllow = isRuleOffered
     ? buildAlwaysAllowRule({
@@ -142,10 +142,7 @@ export function buildActionProposalInput(facts: ActionProposalFacts): ActionProp
             ruleSentence: alwaysAllow.sentence,
           }),
       input: facts.input,
-      destinations: facts.destinations.map((destination) => ({
-        value: destination.value,
-        replyTarget: destination.replyTarget,
-      })),
+      destinations: facts.destinations.map((destination) => ({ value: destination.value })),
     },
   };
 

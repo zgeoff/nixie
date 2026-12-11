@@ -26,7 +26,7 @@ import { makeServerDecisions } from './make-server-decisions';
 
 function setupTest() {
   return {
-    startMailDecisions: async (options: { readonly allowSends?: boolean } = {}) => {
+    startMailDecisions: async () => {
       const dataDir = await mkdtemp(join(tmpdir(), 'nixie-decisions-'));
 
       onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
@@ -40,15 +40,12 @@ function setupTest() {
       await mkdir(root);
       await writeFile(join(root, 'nixie.yaml'), 'format: 7\n');
       await writeFile(join(root, 'persona.md'), '# Persona\n');
+      await mkdir(join(root, 'rules'));
 
-      if (options.allowSends === true) {
-        await mkdir(join(root, 'rules'));
-
-        await writeFile(
-          join(root, 'rules', 'allow-sends.yaml'),
-          'allow-sends:\n  outcome: allow\n  effects: [send]\n',
-        );
-      }
+      await writeFile(
+        join(root, 'rules', 'allow-sends.yaml'),
+        "allow-sends:\n  outcome: allow\n  effects: [send]\n  destinations: ['@known', '@self', '@task']\n",
+      );
 
       const declaration = {
         effects: ['send' as const],
@@ -113,7 +110,7 @@ function setupTest() {
               definitionID: 'water-the-tomatoes',
               definitionHash,
               args: { to },
-              destinations: [{ value: to, replyTarget: false }],
+              destinations: [{ value: to }],
               snapshot,
             }),
           ),
@@ -121,7 +118,7 @@ function setupTest() {
           decide(
             buildPolicyCall({
               args: { to },
-              destinations: [{ value: to, replyTarget: false }],
+              destinations: [{ value: to }],
               snapshot,
             }),
           ),
@@ -131,7 +128,7 @@ function setupTest() {
               const decided = await decideLive(
                 buildPolicyCall({
                   args: { to },
-                  destinations: [{ value: to, replyTarget: false }],
+                  destinations: [{ value: to }],
                   snapshot,
                 }),
               );
@@ -196,7 +193,7 @@ function setupTest() {
             context: 'conversation',
             definitionID: null,
             args: { to: 'harbour-office@example.org', body },
-            destinations: [{ value: 'harbour-office@example.org', replyTarget: false }],
+            destinations: [{ value: 'harbour-office@example.org' }],
             sources: ['owner'],
             at: api.clock.now(),
             turnMessageSequence: null,
@@ -265,7 +262,8 @@ test('it allows a mail to an address that is you with no card, whatever its case
   expect(policy.decision).toMatchObject({
     outcome: 'allow',
     stage: 7,
-    destinations: [{ value: 'me@example.org', permission: { by: 'place', trust: 'self' } }],
+    rule: { id: 'allow-sends' },
+    destinations: [{ value: 'me@example.org' }],
   });
 });
 
@@ -364,7 +362,7 @@ test('it allows the next matching send with no prompt once you answer an ask wit
       effects: ['send'],
       cause: asked.decision.cause,
       input: { to: 'harbour-office@example.org', body: 'The mooring fee is paid.' },
-      destinations: [{ value: 'harbour-office@example.org', replyTarget: false }],
+      destinations: [{ value: 'harbour-office@example.org' }],
       content: ['body'],
     }).record,
   ]);
@@ -396,56 +394,57 @@ test('it allows the next matching send with no prompt once you answer an ask wit
 test('it allows a job run a mail to a destination its definition lists, with no prompt', async () => {
   const base = setupTest();
 
-  const ctx = await base.startMailDecisions({ allowSends: true });
+  const ctx = await base.startMailDecisions();
   const snapshot = await ctx.runSnapshot();
   const hash = await ctx.createJobVersion(['sam@example.org']);
   const policy = await ctx.decideJobMail(snapshot, 'sam@example.org', hash);
 
   expect(policy.decision).toMatchObject({
     outcome: 'allow',
-    destinations: [{ value: 'sam@example.org', permission: { by: 'task' } }],
+    rule: { id: 'allow-sends' },
+    destinations: [{ value: 'sam@example.org' }],
   });
 });
 
 test('it asks a job run for an email address that a bare wildcard in its definition lists', async () => {
   const base = setupTest();
 
-  const ctx = await base.startMailDecisions({ allowSends: true });
+  const ctx = await base.startMailDecisions();
   const snapshot = await ctx.runSnapshot();
   const hash = await ctx.createJobVersion(['*']);
   const policy = await ctx.decideJobMail(snapshot, 'sam@example.org', hash);
 
-  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 5]);
+  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 9]);
 });
 
 test('it asks a job run for a destination that its definition leaves out', async () => {
   const base = setupTest();
 
-  const ctx = await base.startMailDecisions({ allowSends: true });
+  const ctx = await base.startMailDecisions();
   const snapshot = await ctx.runSnapshot();
   const hash = await ctx.createJobVersion(['sam@example.org']);
   const policy = await ctx.decideJobMail(snapshot, 'kim@example.org', hash);
 
-  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 5]);
+  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 9]);
 });
 
 test('it asks the conversation for a destination that a job definition lists', async () => {
   const base = setupTest();
 
-  const ctx = await base.startMailDecisions({ allowSends: true });
+  const ctx = await base.startMailDecisions();
   const snapshot = await ctx.runSnapshot();
 
   await ctx.createJobVersion(['sam@example.org']);
 
   const policy = await ctx.decideMail(snapshot, 'sam@example.org');
 
-  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 5]);
+  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 9]);
 });
 
 test('it asks the conversation for a number that a skill in force names', async () => {
   const base = setupTest();
 
-  const ctx = await base.startMailDecisions({ allowSends: true });
+  const ctx = await base.startMailDecisions();
 
   await mkdir(join(ctx.root, 'skills', 'depot-texts'), { recursive: true });
 
@@ -457,5 +456,5 @@ test('it asks the conversation for a number that a skill in force names', async 
   const snapshot = await ctx.runSnapshot();
   const policy = await ctx.decideMail(snapshot, '+61455555555');
 
-  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 5]);
+  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 9]);
 });

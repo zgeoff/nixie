@@ -275,10 +275,6 @@ const places = oc.errors({
   PLACES_NOT_STARTED: { message: 'nixie has not started its places yet', status: 503 },
   INVALID_PLACE: { message: 'the text names no place nixie can hold', status: 400 },
   KEY_REFUSED: { message: 'the place key is refused', status: 409 },
-  RAISES_DESTINATION: {
-    message: 'another place gives that destination a higher level, so removing this one raises it',
-    status: 409,
-  },
 });
 
 const hostTaskStateSchema = z.enum([

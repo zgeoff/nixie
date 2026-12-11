@@ -16,6 +16,7 @@ async function setupTest() {
     log,
     definitions: () => ({ snapshotHash: 'snapshot-1' }),
     runInForce: () => Promise.resolve(),
+    writeLevel: () => Promise.reject(new Error('marking a contact writes no place rule')),
   }));
 
   return {
@@ -35,7 +36,7 @@ test('it declares the widening of the policy, which stage 4 always asks about', 
   expect(ctx.tool.declaration.effects).toStrictEqual(['policy_widen']);
 });
 
-test('it marks the destination as a place at known, and answers with the short ID', async () => {
+test('it marks the destination as a known place, and answers with the short ID', async () => {
   const ctx = await setupTest();
   const outcome = await ctx.run({ destination: 'sam@example.org', name: 'Sam' });
   const listed = await ctx.readPlaces();
@@ -48,7 +49,7 @@ test('it marks the destination as a place at known, and answers with the short I
   expect(listed).toMatchObject([
     {
       key: { kind: 'address', address: 'sam@example.org' },
-      trust: 'known',
+      mark: 'known',
       name: 'Sam',
       addedBy: 'proposal',
     },

@@ -6,7 +6,6 @@ import { buildGmailWakeFields } from './build-gmail-wake-fields';
 import { formatCardNames } from './format-card-names';
 import { parseCardAttachment } from './gmail-card';
 import { gmailToolNames } from './gmail-tool-names';
-import { readDestinationPermissions } from './read-destination-permissions';
 
 const sendTools: ReadonlySet<string> = new Set([
   gmailToolNames.send,
@@ -43,9 +42,7 @@ export async function readGmailBodyFields(
     return { status: 'unreadable' };
   }
 
-  const permissions = await readDestinationPermissions(log, request.callSequence);
-
-  return buildGmailSendFields(request.tool, card, permissions, request.input);
+  return buildGmailSendFields(request.tool, card, request.input);
 }
 
 function buildLabelFields(input: JSONObject): BodyFields {

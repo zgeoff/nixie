@@ -123,7 +123,7 @@ test('it folds the same rows from the log as the migration backfills from it', a
       effects: ['send'],
       cause: 'no_rule',
       input: { to },
-      destinations: [{ value: to, replyTarget: false }],
+      destinations: [{ value: to }],
       content: [],
     }),
   );
@@ -165,7 +165,7 @@ test('it folds the answering identity of each answered row as the migration back
     effects: ['send'],
     cause: 'no_rule',
     input: { to: 'harbour@example.org' },
-    destinations: [{ value: 'harbour@example.org', replyTarget: false }],
+    destinations: [{ value: 'harbour@example.org' }],
     content: [],
   });
 

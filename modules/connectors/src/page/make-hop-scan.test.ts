@@ -99,8 +99,8 @@ test('it asks the exemption about the hop number', async () => {
   expect(ctx.asked).toStrictEqual([4]);
 });
 
-test('it refuses a hop to a site that a blocked place covers, and names the place', async () => {
-  const ctx = setupTest({}, { findBlockedPlace: () => Promise.resolve('pl7') });
+test('it refuses a hop to a site that a deny rule covers, and names the rule', async () => {
+  const ctx = setupTest({}, { findBlockedPlace: () => Promise.resolve('block-evil') });
 
   const verdict = await ctx.scanHop({
     number: 1,
@@ -111,11 +111,11 @@ test('it refuses a hop to a site that a blocked place covers, and names the plac
   expect(verdict).toStrictEqual({
     kind: 'refuse',
     reason:
-      'site.test redirected to a site: the site is a place you blocked (pl7), so it was not fetched',
+      'site.test redirected to a site: the rule block-evil denies the site, so it was not fetched',
   });
 });
 
-test('it passes a hop that no blocked place covers', async () => {
+test('it passes a hop that no deny rule covers', async () => {
   const ctx = setupTest({}, { findBlockedPlace: () => Promise.resolve(null) });
 
   const verdict = await ctx.scanHop({ number: 1, url: 'https://ok.test/', sentBy: 'site.test' });
@@ -124,7 +124,7 @@ test('it passes a hop that no blocked place covers', async () => {
 });
 
 test('it leaves out a sender that holds a secret from the refusal of a blocked hop', async () => {
-  const ctx = setupTest({}, { findBlockedPlace: () => Promise.resolve('pl7') });
+  const ctx = setupTest({}, { findBlockedPlace: () => Promise.resolve('block-evil') });
 
   const verdict = await ctx.scanHop({
     number: 1,
@@ -135,6 +135,6 @@ test('it leaves out a sender that holds a secret from the refusal of a blocked h
   expect(verdict).toStrictEqual({
     kind: 'refuse',
     reason:
-      'a site redirected to a site: the site is a place you blocked (pl7), so it was not fetched',
+      'a site redirected to a site: the rule block-evil denies the site, so it was not fetched',
   });
 });

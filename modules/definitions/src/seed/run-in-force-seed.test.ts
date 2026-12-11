@@ -576,13 +576,13 @@ test('it lists each account that is you in the snapshot as a place at self, and 
   }).toStrictEqual({
     unchanged: 'unchanged',
     first: [
-      { placeID: 'account-a', trust: 'self' },
-      { placeID: 'account-b', trust: 'self' },
+      { placeID: 'account-a', mark: 'self' },
+      { placeID: 'account-b', mark: 'self' },
     ],
     second: [
-      { placeID: 'account-a', trust: 'self' },
-      { placeID: 'account-b', trust: 'self' },
-      { placeID: 'account-c', trust: 'self' },
+      { placeID: 'account-a', mark: 'self' },
+      { placeID: 'account-b', mark: 'self' },
+      { placeID: 'account-c', mark: 'self' },
     ],
   });
 });

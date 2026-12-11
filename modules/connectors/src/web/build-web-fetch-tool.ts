@@ -134,8 +134,9 @@ export interface WebFetchToolOptions {
   // secret begins; read at each use, because the feature that binds it starts after this tool
   readonly readGuard?: () => SecretGuard;
 
-  // starts the finder of one call, by its sequence: it finds the short ID of the place that the call's
-  // snapshot blocks and that covers a URL, which ends a fetch of it or of a hop
+  // starts the finder of one call, by its sequence: it finds the ID of the deny rule, with
+  // destinations only, that the call's snapshot holds and that covers a URL, which ends a fetch of
+  // it or of a hop
   readonly makeBlockedPlaceFinder?: (
     callSequence: number,
   ) => (url: string) => Promise<string | null>;
@@ -251,7 +252,7 @@ async function resolveFetchDestinations(
 
   return {
     status: 'ok',
-    destinations: host === null ? [] : [{ value: host, replyTarget: false }],
+    destinations: host === null ? [] : [{ value: host }],
   };
 }
 

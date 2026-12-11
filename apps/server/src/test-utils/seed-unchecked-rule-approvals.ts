@@ -51,7 +51,7 @@ export async function seedUncheckedRuleApprovals(
             effects: ['send'],
             cause: 'no_rule',
             input: { to: 'sam@example.org', body, account: 'work' },
-            destinations: [{ value: 'sam@example.org', replyTarget: false }],
+            destinations: [{ value: 'sam@example.org' }],
             content: ['body'],
             frame: { context: 'conversation', definitionID: null, sources: ['owner'] },
           },

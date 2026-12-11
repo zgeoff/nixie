@@ -1,12 +1,7 @@
-import type {
-  ContentSource,
-  DecisionFault,
-  DecisionPlace,
-  DestinationPermission,
-  JSONObject,
-} from '@heynixie/log/records';
+import type { ContentSource, DecisionFault, JSONObject } from '@heynixie/log/records';
 import type { z } from 'zod';
 import type { PlaceEntry } from './place/types';
+import type { DestinationFacts } from './rule/is-rule-destination-match';
 import type { ruleBodySchema } from './rule/rule-body-schema';
 import type { ruleSources } from './rule/rule-sources';
 import type { effectNames } from './utils/effect-names';
@@ -41,6 +36,10 @@ export interface RuleCall {
   // the top-level argument names that the tool declares as content, which a condition never reads
   readonly contentArgs: readonly string[];
   readonly destinations: readonly string[];
+
+  // what the directory and the task run say about each destination, in the same order, which the
+  // keywords read; a keyword covers no destination without them
+  readonly destinationFacts?: readonly DestinationFacts[];
   readonly sources: readonly RuleSource[];
 
   // the short ID of the group of the entry that the call names; absent or null when it names none
@@ -68,9 +67,6 @@ export interface EffectDeclaration {
 
 export interface CallDestination {
   readonly value: string;
-
-  // true only for the sender of a message that nixie read, or the organizer of an event it read
-  readonly replyTarget: boolean;
 }
 
 // A change of a tool's effects: the tool's declaration in code stays the base.
@@ -136,12 +132,7 @@ export type PolicyOutcome = 'allow' | 'ask' | 'deny' | 'gate';
 
 export type PolicyStage = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
-export type AskCause =
-  | 'outside_steering'
-  | 'always_ask'
-  | 'ask_rule'
-  | 'no_rule'
-  | 'condition_error';
+export type AskCause = 'always_ask' | 'ask_rule' | 'no_rule' | 'condition_error';
 
 // A rule whose condition errored on the call. `missing` names the argument a call left out, and
 // never reaches the log.
@@ -162,14 +153,7 @@ export interface DecisionDetail {
     readonly others: readonly string[];
   } | null;
   readonly cause?: AskCause;
-  readonly destinations: readonly {
-    readonly value: string;
-    readonly permission: DestinationPermission | null;
-  }[];
-
-  // a deny: the first blocked place in destination order; an allow at stage 7: every place that
-  // allowed it; unset when no place decided
-  readonly places?: readonly DecisionPlace[];
+  readonly destinations: readonly { readonly value: string }[];
   readonly snapshot: string;
   readonly fault?: DecisionFault;
 
@@ -231,6 +215,10 @@ export interface PolicyInputs {
   readonly rules: readonly RuleEntry[];
   readonly places: readonly PolicyPlace[];
   readonly tools: ReadonlyMap<string, EffectDeclaration>;
+
+  // The allow rules, by ID, that hold no destinations and that an older release read as the 3
+  // keywords for a call that does more than read. The snapshot of the seed lists them.
+  readonly legacyRules?: readonly string[];
 }
 
 export interface ConsentMessage {

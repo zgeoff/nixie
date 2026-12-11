@@ -3,7 +3,7 @@ import type { Log } from '@heynixie/log/records';
 import type { PlaceKeyFault } from './check-place-key';
 import { formatPlaceKey } from './format-place-key';
 import { parsePlace } from './parse-place';
-import type { PlaceContext } from './place-context';
+import type { PlaceWriteContext } from './place-context';
 import { readPlaces } from './read-places';
 import type { PlaceAddedBy, PlaceKey } from './types';
 import { writePlaceAddedInTransaction } from './write-place-added';
@@ -23,9 +23,12 @@ export type PlaceMarkResult =
     }
   | { readonly status: 'refused'; readonly fault: PlaceKeyFault | 'key_held' | 'unreadable' };
 
-// Marks a destination as a known place: the entry of its exact key, at known. A key that an entry
-// holds already, at any level, changes nothing and answers with that entry.
-export function writePlaceMarked(context: PlaceContext, mark: PlaceMark): Promise<PlaceMarkResult> {
+// Marks a destination as a known place: the entry of its exact key, marked known. A key that an
+// entry holds already changes nothing and answers with that entry.
+export function writePlaceMarked(
+  context: PlaceWriteContext,
+  mark: PlaceMark,
+): Promise<PlaceMarkResult> {
   const key = toMarkKey(mark.destination);
 
   if (key === null) {
@@ -35,7 +38,7 @@ export function writePlaceMarked(context: PlaceContext, mark: PlaceMark): Promis
   return withWriteTransaction(context.log.writer, async (tx): Promise<PlaceMarkResult> => {
     const added = await writePlaceAddedInTransaction(tx, context, {
       key,
-      trust: 'known',
+      mark: 'known',
       name: mark.name,
       addedBy: mark.addedBy,
     });

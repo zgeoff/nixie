@@ -235,9 +235,9 @@ async function setupTest(options: SetupOptions) {
       secretTypedURLCovers: 'redirects',
     },
     makeBlockedPlaceFinder: () => (url) => {
-      const shortID = new URL(url).host === options.blockedHost ? 'k3p9m2x7qa' : null;
+      const ruleID = new URL(url).host === options.blockedHost ? 'block-evil' : null;
 
-      return Promise.resolve(shortID);
+      return Promise.resolve(ruleID);
     },
   });
 
@@ -794,36 +794,39 @@ test.each([
   ['computer.browser_scroll', { tab: 't1', to: 'down' }],
   ['computer.screenshot', {}],
   ['computer.screen_scroll', { x: 10, y: 10, by: 1 }],
-])('it returns nothing of a page that %s captured at a blocked place', async (tool, input) => {
-  const ctx = await setupTest({
-    blockedHost: 'site.test',
-    answer: (replies) => (request) =>
-      Promise.resolve(
-        match(request.op)
-          .with('screenshot', () => replies.shot)
-          .with('scroll', () => replies.scroll)
-          .with('desktopShot', () => replies.desktop)
-          .with('screenScroll', () => replies.screen)
-          .otherwise(() => replies.page),
-      ),
-  });
+])(
+  'it returns nothing of a page that %s captured at a site that a deny rule covers',
+  async (tool, input) => {
+    const ctx = await setupTest({
+      blockedHost: 'site.test',
+      answer: (replies) => (request) =>
+        Promise.resolve(
+          match(request.op)
+            .with('screenshot', () => replies.shot)
+            .with('scroll', () => replies.scroll)
+            .with('desktopShot', () => replies.desktop)
+            .with('screenScroll', () => replies.screen)
+            .otherwise(() => replies.page),
+        ),
+    });
 
-  await ctx.call('computer.browser_open', { url: 'https://other.test/start' });
+    await ctx.call('computer.browser_open', { url: 'https://other.test/start' });
 
-  const outcome = await ctx.call(tool, input);
+    const outcome = await ctx.call(tool, input);
 
-  expect(outcome).toStrictEqual({
-    status: 'ok',
-    result: {
-      refused: {
-        code: 'PAGE_CHANGED',
-        message:
-          'the page now shows a place you blocked (k3p9m2x7qa), so nothing of it was returned',
+    expect(outcome).toStrictEqual({
+      status: 'ok',
+      result: {
+        refused: {
+          code: 'PAGE_CHANGED',
+          message:
+            'the page now shows a site that the rule block-evil denies, so nothing of it was returned',
+        },
       },
-    },
-    refusalCode: 'PAGE_CHANGED',
-  });
-});
+      refusalCode: 'PAGE_CHANGED',
+    });
+  },
+);
 
 test('it refuses a scroll to a control that moved', async () => {
   const ctx = await setupTest({

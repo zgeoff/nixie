@@ -214,7 +214,7 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
               body: facts.body ?? 'The mooring fee is paid.',
               account: 'work',
             },
-            destinations: [{ value: facts.to, replyTarget: false }],
+            destinations: [{ value: facts.to }],
             content: ['body'],
             frame: { context: 'conversation', definitionID: null, sources: ['owner'] },
           },

@@ -12,7 +12,7 @@ export function addSeededRules(
     ...policy,
     places: places.map((place) => ({
       placeID: place.placeID,
-      trust: place.trust,
+      mark: place.mark,
       ...(place.nameSequence === undefined ? {} : { nameSequence: place.nameSequence }),
     })),
     rules: [

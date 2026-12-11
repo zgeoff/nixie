@@ -2,14 +2,12 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Trust } from '../place/types';
 import { buildPolicyCall } from '../test-utils/build-policy-call';
 import { buildRuleEntry } from '../test-utils/build-rule-entry';
 import {
   buildTestDecisionPoint,
   buildTestDeclaration,
 } from '../test-utils/build-test-decision-point';
-import type { Effect } from '../types';
 import { replayDecision } from './replay-decision';
 import { toStoredDecision } from './to-stored-decision';
 
@@ -120,7 +118,7 @@ test('it denies at stage 3 with the rule sentence when a deny rule matches', asy
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'sam@example.org', replyTarget: false }] }),
+    buildPolicyCall({ destinations: [{ value: 'sam@example.org' }] }),
   );
 
   expect(decided).toStrictEqual({
@@ -128,7 +126,7 @@ test('it denies at stage 3 with the rule sentence when a deny rule matches', asy
       outcome: 'deny',
       stage: 3,
       rule: { id: 'deny-sends', revision: 2, others: [] },
-      destinations: [{ value: 'sam@example.org', permission: null }],
+      destinations: [{ value: 'sam@example.org' }],
       snapshot: 'snapshot-1',
     },
     sentence:
@@ -217,7 +215,7 @@ test('it allows a purchase with no ask when an allow rule matches it', async () 
       tool: 'shop.order',
       toolList: ['shop.order'],
       args: { order: { total: 12.5 } },
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
+      destinations: [{ value: 'orders@grocer.example' }],
     }),
   );
 
@@ -228,7 +226,7 @@ test('it allows a purchase with no ask when an allow rule matches it', async () 
   });
 });
 
-test('it asks at stage 5 for a purchase whose destination no rule covers', async () => {
+test('it asks at stage 9 for a purchase whose destination no allow rule covers', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['spend'], destinations: ['merchant'] }),
     rules: [
@@ -244,11 +242,11 @@ test('it asks at stage 5 for a purchase whose destination no rule covers', async
     buildPolicyCall({
       tool: 'shop.order',
       toolList: ['shop.order'],
-      destinations: [{ value: 'orders@other.example', replyTarget: false }],
+      destinations: [{ value: 'orders@other.example' }],
     }),
   );
 
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 5, cause: 'outside_steering' });
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9, cause: 'no_rule' });
 });
 
 test('it asks at stage 6 for a purchase that an ask rule matches', async () => {
@@ -268,7 +266,7 @@ test('it asks at stage 6 for a purchase that an ask rule matches', async () => {
     buildPolicyCall({
       tool: 'shop.order',
       toolList: ['shop.order'],
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
+      destinations: [{ value: 'orders@grocer.example' }],
     }),
   );
 
@@ -286,7 +284,7 @@ test('it asks at stage 4 for a purchase that a tool marks always asked, whatever
       tool: 'shop.order',
       toolList: ['shop.order'],
       alwaysAsk: true,
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
+      destinations: [{ value: 'orders@grocer.example' }],
     }),
   );
 
@@ -306,7 +304,7 @@ test('it asks at stage 4 for a spend call with another always-ask effect', async
     buildPolicyCall({
       tool: 'shop.order',
       toolList: ['shop.order'],
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
+      destinations: [{ value: 'orders@grocer.example' }],
     }),
   );
 
@@ -330,16 +328,16 @@ test('it matches nothing for an allow rule that holds a lift', async () => {
     buildPolicyCall({
       tool: 'shop.order',
       toolList: ['shop.order'],
-      destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
+      destinations: [{ value: 'orders@grocer.example' }],
     }),
   );
 
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 5 });
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9 });
 });
 
 test.each([
   { title: 'true', cel: 'args.order.total < 15', expected: { outcome: 'allow', stage: 7 } },
-  { title: 'false', cel: 'args.order.total > 15', expected: { outcome: 'ask', stage: 5 } },
+  { title: 'false', cel: 'args.order.total > 15', expected: { outcome: 'ask', stage: 9 } },
 ] as const)(
   'it allows a purchase only when the condition of the allow rule is $title',
   async (row) => {
@@ -365,7 +363,7 @@ test.each([
         tool: 'shop.order',
         toolList: ['shop.order'],
         args: { order: { total: 12.5 } },
-        destinations: [{ value: 'orders@grocer.example', replyTarget: false }],
+        destinations: [{ value: 'orders@grocer.example' }],
       }),
     );
 
@@ -386,7 +384,7 @@ test.each(['policy_widen', 'budget_raise', 'account_origin'] as const)(
   },
 );
 
-test('it asks at stage 5 for a destination with no permission, past an ask and an allow rule', async () => {
+test('it asks at stage 6 for a send that an ask rule matches, past an allow rule that covers it', async () => {
   const ctx = buildTestDecisionPoint({
     rules: [
       buildRuleEntry('ask-sends', { outcome: 'ask', effects: ['send'] }),
@@ -395,27 +393,27 @@ test('it asks at stage 5 for a destination with no permission, past an ask and a
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'sam@example.org', replyTarget: false }] }),
+    buildPolicyCall({ destinations: [{ value: 'sam@example.org' }] }),
   );
 
   expect(decided.decision).toStrictEqual({
     outcome: 'ask',
-    stage: 5,
-    rule: null,
-    cause: 'outside_steering',
-    destinations: [{ value: 'sam@example.org', permission: null }],
+    stage: 6,
+    rule: { id: 'ask-sends', revision: 2, others: [] },
+    cause: 'ask_rule',
+    destinations: [{ value: 'sam@example.org' }],
     snapshot: 'snapshot-1',
   });
 });
 
-test('it gives a read of a host with no entry the reading permission, and asks at stage 9 when no rule allows it', async () => {
+test('it asks at stage 9 for a read of a host that no allow rule covers', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['read'], destinations: [] }),
   });
 
   const decided = await ctx.decide(
     buildPolicyCall({
-      destinations: [{ value: 'tides.example', replyTarget: false }],
+      destinations: [{ value: 'tides.example' }],
       effects: ['read'],
     }),
   );
@@ -424,29 +422,7 @@ test('it gives a read of a host with no entry the reading permission, and asks a
     outcome: 'ask',
     stage: 9,
     cause: 'no_rule',
-    destinations: [{ value: 'tides.example', permission: { by: 'reading' } }],
-  });
-});
-
-test('it passes stage 5 for a reply target and lets an ask rule decide at stage 6', async () => {
-  const ctx = buildTestDecisionPoint({
-    rules: [
-      buildRuleEntry('ask-sends', { outcome: 'ask', effects: ['send'] }),
-      buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'] }),
-    ],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'sam@example.org', replyTarget: true }] }),
-  );
-
-  expect(decided.decision).toStrictEqual({
-    outcome: 'ask',
-    stage: 6,
-    rule: { id: 'ask-sends', revision: 2, others: [] },
-    cause: 'ask_rule',
-    destinations: [{ value: 'sam@example.org', permission: { by: 'reply_target' } }],
-    snapshot: 'snapshot-1',
+    destinations: [{ value: 'tides.example' }],
   });
 });
 
@@ -470,12 +446,12 @@ test('it allows at stage 7 with the allow rule when no ask rule matches', async 
   });
 });
 
-test('it asks at stage 5 for an address no rule covers, even when the owner typed it', async () => {
+test('it asks at stage 9 for an address no allow rule covers, even when the owner typed it', async () => {
   const ctx = buildTestDecisionPoint();
 
   const decided = await ctx.decide(
     buildPolicyCall({
-      destinations: [{ value: 'sam@example.org', replyTarget: false }],
+      destinations: [{ value: 'sam@example.org' }],
       sources: ['owner'],
       turnMessageSequence: 7,
     }),
@@ -483,10 +459,10 @@ test('it asks at stage 5 for an address no rule covers, even when the owner type
 
   expect(decided.decision).toStrictEqual({
     outcome: 'ask',
-    stage: 5,
+    stage: 9,
     rule: null,
-    cause: 'outside_steering',
-    destinations: [{ value: 'sam@example.org', permission: null }],
+    cause: 'no_rule',
+    destinations: [{ value: 'sam@example.org' }],
     snapshot: 'snapshot-1',
   });
 });
@@ -522,7 +498,7 @@ test('it names the other matching rules beside the one that decided', async () =
   expect(decided.decision.rule).toStrictEqual({ id: 'a-reads', revision: 2, others: ['b-reads'] });
 });
 
-test('it grants a destination the rule permission without letting the rule decide at stage 5', async () => {
+test('it allows at stage 7 a send to a destination that an allow rule lists', async () => {
   const ctx = buildTestDecisionPoint({
     rules: [
       buildRuleEntry('allow-example', {
@@ -534,63 +510,15 @@ test('it grants a destination the rule permission without letting the rule decid
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'sam@example.org', replyTarget: false }] }),
+    buildPolicyCall({ destinations: [{ value: 'sam@example.org' }] }),
   );
 
   expect(decided.decision).toMatchObject({
     outcome: 'allow',
     stage: 7,
-    destinations: [
-      { value: 'sam@example.org', permission: { by: 'rule', ruleID: 'allow-example' } },
-    ],
+    rule: { id: 'allow-example' },
+    destinations: [{ value: 'sam@example.org' }],
   });
-});
-
-test('it grants a destination the task permission from the definition that runs the call', async () => {
-  const ctx = buildTestDecisionPoint({
-    taskDestinations: ['sam@example.org'],
-    rules: [buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'] })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      destinations: [{ value: 'sam@example.org', replyTarget: false }],
-      definitionHash: 'weekly-hash',
-    }),
-  );
-
-  expect(decided.decision.destinations).toStrictEqual([
-    { value: 'sam@example.org', permission: { by: 'task' } },
-  ]);
-});
-
-test('it grants no task permission to a call with no definition', async () => {
-  const ctx = buildTestDecisionPoint({
-    taskDestinations: ['sam@example.org'],
-    rules: [buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'] })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'sam@example.org', replyTarget: false }] }),
-  );
-
-  expect(decided.decision.stage).toBe(5);
-});
-
-test('it grants no task permission when the definition version lists other destinations', async () => {
-  const ctx = buildTestDecisionPoint({
-    taskDestinations: ['sam@example.org'],
-    rules: [buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'] })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      destinations: [{ value: 'kim@example.org', replyTarget: false }],
-      definitionHash: 'weekly-hash',
-    }),
-  );
-
-  expect(decided.decision.stage).toBe(5);
 });
 
 test('it passes stage 2 for a connection the caller list allows the tool', async () => {
@@ -676,34 +604,6 @@ test('it replays a stage 2 connection denial from the stored inputs', async () =
   });
 
   expect(replayed?.decision.stage).toBe(2);
-});
-
-test('it grants a known place permission to its destination, whatever the address case', async () => {
-  const ctx = buildTestDecisionPoint({
-    inputs: {
-      places: [
-        {
-          placeID: 'c1',
-          shortID: 'c1short',
-          key: { kind: 'address', address: 'sam@example.org' },
-          trust: 'known',
-          name: 'Sam',
-        },
-      ],
-    },
-    rules: [buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'] })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'Sam@Example.org', replyTarget: false }] }),
-  );
-
-  expect(decided.decision.destinations).toStrictEqual([
-    {
-      value: 'Sam@Example.org',
-      permission: { by: 'place', placeID: 'c1', trust: 'known' },
-    },
-  ]);
 });
 
 test('it allows actions.log through the queue check rule, and test.send through the test rule', async () => {
@@ -794,7 +694,7 @@ test('it asks for a moment.keep that an ask rule names, and lets the starter rul
   expect([kept.decision.outcome, kept.decision.stage]).toStrictEqual(['allow', 7]);
 });
 
-test('it meets stage 5 on a task call with a destination when the run read outside content from a moment', async () => {
+test('it allows at stage 7 a task call with a destination when the run read outside content from a moment', async () => {
   const ctx = buildTestDecisionPoint({
     rules: [buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'] })],
   });
@@ -803,11 +703,11 @@ test('it meets stage 5 on a task call with a destination when the run read outsi
     buildPolicyCall({
       context: 'task',
       sources: ['own_data', 'outside'],
-      destinations: [{ value: 'sam@example.org', replyTarget: false }],
+      destinations: [{ value: 'sam@example.org' }],
     }),
   );
 
-  expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['ask', 5]);
+  expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['allow', 7]);
 });
 
 test('it gates a memory write at stage 8 when no rule decides it', async () => {
@@ -1411,9 +1311,9 @@ test.each(['please', 'a different reason', ''])(
 
 test.each([
   ['true', 'args.count < 5', 'allow', 7],
-  ['false', 'args.count > 5', 'ask', 5],
+  ['false', 'args.count > 5', 'ask', 9],
 ] as const)(
-  'it grants the rule permission to a destination only when the condition of the allow rule is %s',
+  'it lets an allow rule that lists the destination decide only when its condition is %s',
   async (_title, cel, outcome, stage) => {
     const ctx = buildTestDecisionPoint({
       declaration: buildTestDeclaration({ effects: ['send'], destinations: ['to'] }),
@@ -1431,158 +1331,13 @@ test.each([
     const decided = await ctx.decide(
       buildPolicyCall({
         args: { count: 2 },
-        destinations: [{ value: 'sam@example.org', replyTarget: false }],
+        destinations: [{ value: 'sam@example.org' }],
       }),
     );
 
     expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual([outcome, stage]);
   },
 );
-
-test('it denies a call to a blocked place at stage 3 and names only its short ID', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [
-      {
-        id: 'p1',
-        key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'blocked',
-      },
-    ],
-    declaration: buildTestDeclaration({ effects: ['fetch'], destinations: [], content: [] }),
-    rules: [buildRuleEntry('allow-all', { outcome: 'allow', effects: ['fetch'] })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      tool: 'web.fetch',
-      toolList: ['web.fetch'],
-      destinations: [{ value: 'catalog.library.example.org', replyTarget: false }],
-    }),
-  );
-
-  expect({
-    decision: decided.decision,
-    sentence: decided.sentence,
-  }).toStrictEqual({
-    decision: {
-      outcome: 'deny',
-      stage: 3,
-      rule: null,
-      destinations: [{ value: 'catalog.library.example.org', permission: null }],
-      places: [{ placeID: 'p1', shortID: 'short-p1' }],
-      snapshot: 'snapshot-1',
-    },
-    sentence: 'Not allowed: you blocked the place short-p1.',
-  });
-});
-
-test('it denies a spend call to a blocked place before stage 4 asks', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [
-      {
-        id: 'p1',
-        key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'blocked',
-      },
-    ],
-    declaration: buildTestDeclaration({ effects: ['spend'], destinations: [] }),
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      destinations: [{ value: 'library.example.org', replyTarget: false }],
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'deny', stage: 3 });
-});
-
-test('it lets a blocked place beat a more specific place at act', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [
-      {
-        id: 'wide',
-        key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'blocked',
-      },
-      {
-        id: 'narrow',
-        key: { kind: 'site', domain: 'catalog.library.example.org', subdomains: false },
-        trust: 'act',
-      },
-    ],
-    declaration: buildTestDeclaration({ effects: ['fetch'], destinations: [], content: [] }),
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      destinations: [{ value: 'catalog.library.example.org', replyTarget: false }],
-    }),
-  );
-
-  expect(decided.decision.places).toStrictEqual([{ placeID: 'wide', shortID: 'short-wide' }]);
-});
-
-test.each<[Trust, readonly Effect[], 'allow' | 'ask']>([
-  ['known', ['fetch'], 'ask'],
-  ['read', ['fetch'], 'allow'],
-  ['read', ['send'], 'ask'],
-  ['read', ['fetch', 'send'], 'ask'],
-  ['act', ['send'], 'allow'],
-  ['act', ['fetch'], 'allow'],
-  ['self', ['send'], 'allow'],
-  ['act', ['spend'], 'ask'],
-  ['self', ['spend'], 'ask'],
-  ['read', ['spend'], 'ask'],
-  ['act', ['sign_in'], 'allow'],
-  ['self', ['sign_in'], 'allow'],
-  ['read', ['sign_in'], 'ask'],
-  ['act', ['account_origin'], 'ask'],
-  ['self', ['account_origin'], 'ask'],
-  ['act', ['account_create'], 'ask'],
-  ['self', ['account_create'], 'ask'],
-  ['read', ['account_create'], 'ask'],
-])(
-  'it answers a place at %s and a call with effects %j with %s',
-  async (trust, effects, outcome) => {
-    const ctx = buildTestDecisionPoint({
-      places: [
-        { id: 'p1', key: { kind: 'site', domain: 'library.example.org', subdomains: true }, trust },
-      ],
-      declaration: buildTestDeclaration({ effects: [...effects], destinations: [], content: [] }),
-    });
-
-    const decided = await ctx.decide(
-      buildPolicyCall({
-        destinations: [{ value: 'https://library.example.org/x', replyTarget: false }],
-      }),
-    );
-
-    expect(decided.decision.outcome).toBe(outcome);
-  },
-);
-
-test('it judges a read place by the effects that the call adds to the declared ones', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [
-      {
-        id: 'p1',
-        key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'read',
-      },
-    ],
-    declaration: buildTestDeclaration({ effects: ['fetch'], destinations: [], content: [] }),
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      effects: ['send'],
-      destinations: [{ value: 'https://library.example.org/x', replyTarget: false }],
-    }),
-  );
-
-  expect(decided.decision.outcome).toBe('ask');
-});
 
 test('it does not let a rule for reading effects allow a call that adds a sending effect', async () => {
   const ctx = buildTestDecisionPoint({
@@ -1593,107 +1348,6 @@ test('it does not let a rule for reading effects allow a call that adds a sendin
   const decided = await ctx.decide(buildPolicyCall({ effects: ['send'] }));
 
   expect(decided.decision.outcome).toBe('ask');
-});
-
-test('it records stage 7 with the places set and no rule when a place allows the call', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [
-      {
-        id: 'p1',
-        key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'act',
-      },
-      { id: 'p2', key: { kind: 'address', address: 'sam@example.org' }, trust: 'self' },
-    ],
-    declaration: buildTestDeclaration({ effects: ['send'], destinations: [], content: [] }),
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      destinations: [
-        { value: 'library.example.org', replyTarget: false },
-        { value: 'library.example.org', replyTarget: false },
-        { value: 'Sam@example.org', replyTarget: false },
-      ],
-    }),
-  );
-
-  expect(decided.decision).toStrictEqual({
-    outcome: 'allow',
-    stage: 7,
-    rule: null,
-    destinations: [
-      { value: 'library.example.org', permission: { by: 'place', placeID: 'p1', trust: 'act' } },
-      { value: 'library.example.org', permission: { by: 'place', placeID: 'p1', trust: 'act' } },
-      { value: 'Sam@example.org', permission: { by: 'place', placeID: 'p2', trust: 'self' } },
-    ],
-    places: [
-      { placeID: 'p1', shortID: 'short-p1' },
-      { placeID: 'p2', shortID: 'short-p2' },
-    ],
-    snapshot: 'snapshot-1',
-  });
-});
-
-test('it asks when one of two destinations has no place that allows it', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [
-      {
-        id: 'p1',
-        key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'act',
-      },
-    ],
-    declaration: buildTestDeclaration({ effects: ['send'], destinations: [], content: [] }),
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({
-      destinations: [
-        { value: 'library.example.org', replyTarget: false },
-        { value: 'other.example.net', replyTarget: false },
-      ],
-    }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 5 });
-});
-
-test('it never lets a place allow a call that has no destination', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [
-      {
-        id: 'p1',
-        key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'act',
-      },
-    ],
-    declaration: buildTestDeclaration({ effects: ['send'], destinations: [], content: [] }),
-  });
-
-  const decided = await ctx.decide(buildPolicyCall({ destinations: [] }));
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9 });
-});
-
-test('it lets an ask rule at stage 6 still ask at a trusted place', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [
-      {
-        id: 'p1',
-        key: { kind: 'site', domain: 'library.example.org', subdomains: true },
-        trust: 'act',
-      },
-    ],
-    declaration: buildTestDeclaration({ effects: ['send'], destinations: [], content: [] }),
-    rules: [buildRuleEntry('ask-sends', { outcome: 'ask', effects: ['send'] })],
-  });
-
-  const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'library.example.org', replyTarget: false }] }),
-  );
-
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 6, cause: 'ask_rule' });
 });
 
 test('it does not let an allow rule cover a call that requires a destination and has none', async () => {
@@ -1734,34 +1388,21 @@ test('it lets an allow rule cover a call with no destination when the declaratio
   expect(decided.decision).toMatchObject({ outcome: 'allow', stage: 7 });
 });
 
-test('it never gives a destination that parses to nothing the reading permission', async () => {
+test('it asks at stage 9 for a fetch of a destination that parses to nothing', async () => {
   const ctx = buildTestDecisionPoint({
     places: [],
     declaration: buildTestDeclaration({ effects: ['fetch'], destinations: [], content: [] }),
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'owner/skills repo', replyTarget: false }] }),
+    buildPolicyCall({ destinations: [{ value: 'owner/skills repo' }] }),
   );
 
   expect(decided.decision).toMatchObject({
     outcome: 'ask',
-    stage: 5,
-    destinations: [{ value: 'owner/skills repo', permission: null }],
+    stage: 9,
+    destinations: [{ value: 'owner/skills repo' }],
   });
-});
-
-test('it matches a raw place on the exact declared string only', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [{ id: 'p1', key: { kind: 'raw', value: 'owner/skills' }, trust: 'read' }],
-    declaration: buildTestDeclaration({ effects: ['fetch'], destinations: [], content: [] }),
-  });
-
-  const exact = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'owner/skills', replyTarget: false }] }),
-  );
-
-  expect(exact.decision).toMatchObject({ outcome: 'allow', stage: 7 });
 });
 
 test('it never lets an allow rule pass a call that adds an origin to an account', async () => {
@@ -1831,21 +1472,19 @@ test.each([
     });
 
     const decided = await ctx.decide(
-      buildPolicyCall({ destinations: [{ value: 'sam@example.org', replyTarget: false }] }),
+      buildPolicyCall({ destinations: [{ value: 'sam@example.org' }] }),
     );
 
     expect(decided.decision).toMatchObject({
       outcome: 'allow',
       stage: 7,
       rule: { id: 'allow-sends' },
-      destinations: [
-        { value: 'sam@example.org', permission: { by: 'rule', ruleID: 'allow-sends' } },
-      ],
+      destinations: [{ value: 'sam@example.org' }],
     });
   },
 );
 
-test('it asks at stage 5 for an address in another domain than the one a rule covers', async () => {
+test('it asks at stage 9 for an address in another domain than the one a rule covers', async () => {
   const ctx = buildTestDecisionPoint({
     rules: [
       buildRuleEntry('allow-sends', {
@@ -1857,8 +1496,214 @@ test('it asks at stage 5 for an address in another domain than the one a rule co
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({ destinations: [{ value: 'sam@example.net', replyTarget: false }] }),
+    buildPolicyCall({ destinations: [{ value: 'sam@example.net' }] }),
   );
 
-  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 5, cause: 'outside_steering' });
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 9, cause: 'no_rule' });
+});
+
+test.each([
+  { keyword: '@known', mark: 'known', isCovered: true },
+  { keyword: '@known', mark: 'self', isCovered: false },
+  { keyword: '@known', mark: null, isCovered: false },
+  { keyword: '@self', mark: 'self', isCovered: true },
+  { keyword: '@self', mark: 'known', isCovered: false },
+  { keyword: '@self', mark: null, isCovered: false },
+] as const)(
+  'it lets $keyword in an allow rule cover a destination that holds the mark $mark: $isCovered',
+  async (row) => {
+    const ctx = buildTestDecisionPoint({
+      places: [{ id: 'p1', key: { kind: 'address', address: 'sam@example.org' }, mark: row.mark }],
+      rules: [
+        buildRuleEntry('allow-sends', {
+          outcome: 'allow',
+          effects: ['send'],
+          destinations: [row.keyword],
+        }),
+      ],
+    });
+
+    const decided = await ctx.decide(
+      buildPolicyCall({ destinations: [{ value: 'Sam@Example.org' }] }),
+    );
+
+    const expected = row.isCovered ? { outcome: 'allow', stage: 7 } : { outcome: 'ask', stage: 9 };
+
+    expect(decided.decision).toMatchObject(expected);
+  },
+);
+
+test.each([
+  { hash: 'weekly-hash', listed: ['sam@example.org'], isCovered: true },
+  { hash: 'weekly-hash', listed: ['kim@example.org'], isCovered: false },
+  { hash: undefined, listed: ['sam@example.org'], isCovered: false },
+] as const)(
+  'it lets @task in an allow rule cover a destination for a run whose definition hash is $hash and lists $listed: $isCovered',
+  async (row) => {
+    const ctx = buildTestDecisionPoint({
+      taskDestinations: row.listed,
+      rules: [
+        buildRuleEntry('allow-sends', {
+          outcome: 'allow',
+          effects: ['send'],
+          destinations: ['@task'],
+        }),
+      ],
+    });
+
+    const decided = await ctx.decide(
+      buildPolicyCall({
+        destinations: [{ value: 'sam@example.org' }],
+        ...(row.hash === undefined ? {} : { definitionHash: row.hash }),
+      }),
+    );
+
+    const expected = row.isCovered ? 'allow' : 'ask';
+
+    expect(decided.decision.outcome).toBe(expected);
+  },
+);
+
+test('it never lets a wildcard in the definition of a task cover an email address through @task', async () => {
+  const ctx = buildTestDecisionPoint({
+    taskDestinations: ['*'],
+    rules: [
+      buildRuleEntry('allow-sends', {
+        outcome: 'allow',
+        effects: ['send'],
+        destinations: ['@task'],
+      }),
+    ],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      destinations: [{ value: 'sam@example.org' }],
+      definitionHash: 'weekly-hash',
+    }),
+  );
+
+  expect(decided.decision.outcome).toBe('ask');
+});
+
+test('it lets @known in an ask rule ask for a call to a place you know, past an allow rule', async () => {
+  const ctx = buildTestDecisionPoint({
+    places: [{ id: 'p1', key: { kind: 'address', address: 'sam@example.org' }, mark: 'known' }],
+    rules: [
+      buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'], destinations: ['*'] }),
+      buildRuleEntry('ask-known', { outcome: 'ask', effects: ['send'], destinations: ['@known'] }),
+    ],
+  });
+
+  const known = await ctx.decide(buildPolicyCall({ destinations: [{ value: 'sam@example.org' }] }));
+
+  const stranger = await ctx.decide(
+    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
+  );
+
+  expect({
+    known: [known.decision.outcome, known.decision.rule?.id],
+    stranger: [stranger.decision.outcome, stranger.decision.rule?.id],
+  }).toStrictEqual({
+    known: ['ask', 'ask-known'],
+    stranger: ['allow', 'allow-sends'],
+  });
+});
+
+test('it lets @self in a deny rule refuse a call to one of your own places', async () => {
+  const ctx = buildTestDecisionPoint({
+    places: [{ id: 'p1', key: { kind: 'address', address: 'me@example.org' }, mark: 'self' }],
+    rules: [
+      buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'], destinations: ['*'] }),
+      buildRuleEntry('deny-self', { outcome: 'deny', effects: ['send'], destinations: ['@self'] }),
+    ],
+  });
+
+  const own = await ctx.decide(buildPolicyCall({ destinations: [{ value: 'me@example.org' }] }));
+  const other = await ctx.decide(buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }));
+
+  expect([own.decision.outcome, other.decision.outcome]).toStrictEqual(['deny', 'allow']);
+});
+
+test('it lets @task in a deny rule refuse a call to a destination that the task lists', async () => {
+  const ctx = buildTestDecisionPoint({
+    taskDestinations: ['sam@example.org'],
+    rules: [
+      buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'], destinations: ['*'] }),
+      buildRuleEntry('deny-task', { outcome: 'deny', effects: ['send'], destinations: ['@task'] }),
+    ],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      destinations: [{ value: 'sam@example.org' }],
+      definitionHash: 'weekly-hash',
+    }),
+  );
+
+  expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['deny', 3]);
+});
+
+test('it reads an allow rule with no destinations as the 3 keywords for a send, and as written for a read, while its snapshot says so', async () => {
+  const ctx = buildTestDecisionPoint({
+    places: [{ id: 'p1', key: { kind: 'address', address: 'sam@example.org' }, mark: 'known' }],
+    declaration: buildTestDeclaration({ effects: ['send'], destinations: ['to'] }),
+    inputs: { legacyRules: ['allow-all'] },
+    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
+  });
+
+  const known = await ctx.decide(buildPolicyCall({ destinations: [{ value: 'sam@example.org' }] }));
+
+  const stranger = await ctx.decide(
+    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
+  );
+
+  const reader = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['read'], destinations: ['to'] }),
+    inputs: { legacyRules: ['allow-all'] },
+    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
+  });
+
+  const reading = await reader.decide(
+    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
+  );
+
+  expect({
+    known: known.decision.outcome,
+    stranger: stranger.decision.outcome,
+    reading: reading.decision.outcome,
+  }).toStrictEqual({ known: 'allow', stranger: 'ask', reading: 'allow' });
+});
+
+test('it lets a rule with no destinations mean what it says once its snapshot lists no old rule', async () => {
+  const ctx = buildTestDecisionPoint({
+    inputs: { legacyRules: [] },
+    rules: [buildRuleEntry('allow-all', { outcome: 'allow' })],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({ destinations: [{ value: 'kim@example.org' }] }),
+  );
+
+  expect(decided.decision.outcome).toBe('allow');
+});
+
+test('it lets an allow rule that lists destinations cover a call that declares none', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
+    rules: [
+      buildRuleEntry('allow-writes', {
+        outcome: 'allow',
+        effects: ['write'],
+        destinations: ['@known', '@self', '@task'],
+      }),
+    ],
+  });
+
+  const decided = await ctx.decide(buildPolicyCall({ destinations: [] }));
+
+  expect([decided.decision.outcome, decided.decision.rule?.id]).toStrictEqual([
+    'allow',
+    'allow-writes',
+  ]);
 });

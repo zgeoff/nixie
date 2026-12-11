@@ -43,12 +43,15 @@ export function buildDefinitionsSnapshot(input: DefinitionsSnapshotInput): Defin
     places: sortUniqueBy(
       (input.policy.places ?? []).map((place) =>
         place.nameSequence === undefined
-          ? { placeID: place.placeID, trust: place.trust }
-          : { placeID: place.placeID, trust: place.trust, nameSequence: place.nameSequence },
+          ? { placeID: place.placeID, mark: place.mark }
+          : { placeID: place.placeID, mark: place.mark, nameSequence: place.nameSequence },
       ),
       'placeID',
       (place) => place.placeID,
     ),
+    ...(input.policy.legacyRules === undefined
+      ? {}
+      : { legacyRules: [...input.policy.legacyRules].toSorted() }),
   };
 
   const skills = sortUniqueBy(input.skills.map(buildSkillForm), 'name', (skill) => skill.name);

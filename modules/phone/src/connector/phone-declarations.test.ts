@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parsePlace } from '@heynixie/policy/place';
+import { buildPlaceRules, parsePlace } from '@heynixie/policy/place';
 import { buildPolicyCall, buildTestDecisionPoint } from '@heynixie/policy/test-utils';
 import { checkSendArguments } from './check-send-arguments';
 import { phoneDeclarations } from './phone-declarations';
@@ -14,29 +14,27 @@ test.each(['+1234567', '+61455501234', '+123456789012345'])(
   },
 );
 
-test('it reads a send to a number as a phone place, which a phone entry at act allows', async () => {
-  const ctx = buildTestDecisionPoint({
-    places: [{ id: 'p1', key: { kind: 'phone', e164: '+61455501234' }, trust: 'act' }],
-    declaration: phoneDeclarations.send,
-  });
+test('it reads a send to a number as a phone place, which the place rule at act allows', async () => {
+  const rules = buildPlaceRules([
+    { key: { kind: 'phone', e164: '+61455501234' }, level: 'act' },
+  ]).map((built) => ({ id: built.id, revision: 1, rule: { id: built.id, ...built.rule } }));
+
+  const ctx = buildTestDecisionPoint({ rules, declaration: phoneDeclarations.send });
 
   const decided = await ctx.decide(
     buildPolicyCall({
       tool: 'phone.send',
       toolList: ['phone.send'],
       args: { to: '+61455501234', body: 'On my way.' },
-      destinations: [{ value: '+61455501234', replyTarget: false }],
+      destinations: [{ value: '+61455501234' }],
     }),
   );
 
   expect(decided.decision).toStrictEqual({
     outcome: 'allow',
     stage: 7,
-    rule: null,
-    destinations: [
-      { value: '+61455501234', permission: { by: 'place', placeID: 'p1', trust: 'act' } },
-    ],
-    places: [{ placeID: 'p1', shortID: 'short-p1' }],
+    rule: { id: 'place-act-personal', revision: 1, others: [] },
+    destinations: [{ value: '+61455501234' }],
     snapshot: 'snapshot-1',
   });
 });

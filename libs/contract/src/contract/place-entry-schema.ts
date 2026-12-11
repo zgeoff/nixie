@@ -8,8 +8,10 @@ export const placeEntrySchema = z.object({
   // the key in the text that an add reads: `*.host` covers subdomains, `@domain` names a mail domain
   key: z.string(),
   subdomains: z.boolean(),
-  trust: z.enum(['blocked', 'known', 'read', 'act', 'self']),
+
+  // the level that the place's mark and the place rules give it; none is a place with no mark that
+  // no place rule lists
+  trust: z.enum(['blocked', 'none', 'known', 'read', 'act', 'self']),
   name: z.string().nullable(),
   addedBy: z.enum(['you', 'proposal', 'card', 'seed', 'nixie_own']),
-  lastUsedAt: z.date().nullable(),
 });

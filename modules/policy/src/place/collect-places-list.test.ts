@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import type { PlacesListInput } from './collect-places-list';
 import { collectPlacesList } from './collect-places-list';
 import type { StoredPlace } from './read-places';
-import type { PlaceKey, Trust } from './types';
+import { toMark } from './read-places';
+import { toPlaceRulePattern } from './to-place-rule-pattern';
+import type { PlaceKey, PlaceLevel } from './types';
 
 interface FilterCase {
   readonly title: string;
@@ -15,44 +17,52 @@ function setupTest() {
     build: (
       shortID: string,
       key: PlaceKey,
-      trust: Trust,
+      level: PlaceLevel,
       extra: Partial<StoredPlace> = {},
     ): StoredPlace => ({
       placeID: `id-${shortID}`,
       shortID,
       key,
-      trust,
+      mark: toMark(level),
+      storedLevel: level,
       name: null,
       addedBy: 'you',
       isRemoved: false,
       addedSequence: Number(shortID.slice(1)),
-      lastUsedAt: null,
       ...extra,
     }),
   };
 
   const build = builder.build;
 
+  const places = [
+    build('p1', { kind: 'site', domain: 'library.example.org', subdomains: true }, 'read', {
+      name: 'The library',
+    }),
+    build('p2', { kind: 'site', domain: 'tickets.example.com', subdomains: false }, 'act'),
+    build('p3', { kind: 'address', address: 'sam@example.org' }, 'known'),
+    build('p4', { kind: 'site', domain: 'old.example.com', subdomains: false }, 'read', {
+      isRemoved: true,
+    }),
+    build('p5', { kind: 'site', domain: 'news.example.net', subdomains: false }, 'read'),
+  ];
+
+  const listed = (...levels: PlaceLevel[]) =>
+    places
+      .filter((place) => levels.includes(place.storedLevel))
+      .map((place) => toPlaceRulePattern(place.key));
+
   return {
     build,
-    places: [
-      build('p1', { kind: 'site', domain: 'library.example.org', subdomains: true }, 'read', {
-        name: 'The library',
-      }),
-      build('p2', { kind: 'site', domain: 'tickets.example.com', subdomains: false }, 'act'),
-      build('p3', { kind: 'address', address: 'sam@example.org' }, 'known'),
-      build('p4', { kind: 'site', domain: 'old.example.com', subdomains: false }, 'read', {
-        isRemoved: true,
-      }),
-      build('p5', { kind: 'site', domain: 'news.example.net', subdomains: false }, 'read'),
-    ],
+    places,
+    lists: { blocked: [], read: listed('read', 'act'), act: listed('act') },
   };
 }
 
 test('#collectPlacesList lists each live place with its short ID, in the order added', () => {
   const ctx = setupTest();
 
-  expect(collectPlacesList(ctx.places, {})).toStrictEqual({
+  expect(collectPlacesList(ctx.places, {}, ctx.lists)).toStrictEqual({
     status: 'ok',
     total: 4,
     nextAfter: null,
@@ -73,7 +83,7 @@ test.each<FilterCase>([
   { title: 'trust and kind together', input: { trust: 'read', kind: 'site' }, shown: ['p1', 'p5'] },
 ])('#collectPlacesList filters by $title', (row) => {
   const ctx = setupTest();
-  const list = collectPlacesList(ctx.places, row.input);
+  const list = collectPlacesList(ctx.places, row.input, ctx.lists);
   const shown = list.status === 'ok' ? list.places.map((entry) => entry.place) : null;
 
   expect(shown).toStrictEqual(row.shown);
@@ -81,7 +91,7 @@ test.each<FilterCase>([
 
 test('#collectPlacesList returns only the entry that covers the place', () => {
   const ctx = setupTest();
-  const list = collectPlacesList(ctx.places, { place: 'catalog.library.example.org' });
+  const list = collectPlacesList(ctx.places, { place: 'catalog.library.example.org' }, ctx.lists);
 
   expect(list).toMatchObject({ status: 'ok', total: 1, places: [{ place: 'p1' }] });
 });
@@ -89,7 +99,7 @@ test('#collectPlacesList returns only the entry that covers the place', () => {
 test('#collectPlacesList returns none for a place that no entry covers', () => {
   const ctx = setupTest();
 
-  expect(collectPlacesList(ctx.places, { place: 'unknown.example.net' })).toStrictEqual({
+  expect(collectPlacesList(ctx.places, { place: 'unknown.example.net' }, ctx.lists)).toStrictEqual({
     status: 'ok',
     total: 0,
     nextAfter: null,
@@ -99,8 +109,8 @@ test('#collectPlacesList returns none for a place that no entry covers', () => {
 
 test('#collectPlacesList counts every match in total and pages with after', () => {
   const ctx = setupTest();
-  const first = collectPlacesList(ctx.places, { limit: 3 });
-  const second = collectPlacesList(ctx.places, { limit: 3, after: 'p3' });
+  const first = collectPlacesList(ctx.places, { limit: 3 }, ctx.lists);
+  const second = collectPlacesList(ctx.places, { limit: 3, after: 'p3' }, ctx.lists);
 
   expect({
     first: first.status === 'ok' ? [first.total, first.nextAfter] : null,
@@ -108,21 +118,22 @@ test('#collectPlacesList counts every match in total and pages with after', () =
   }).toStrictEqual({ first: [4, 'p3'], second: [4, null, 1] });
 });
 
-test('#collectPlacesList adds who added a place and when it was last used on request', () => {
+test('#collectPlacesList adds who added a place on request', () => {
   const ctx = setupTest();
 
   const list = collectPlacesList(
-    [ctx.build('p1', { kind: 'phone', e164: '+61420000000' }, 'act', { lastUsedAt: 0 })],
+    [ctx.build('p1', { kind: 'phone', e164: '+61420000000' }, 'act', { addedBy: 'card' })],
     { detail: true },
+    { blocked: [], read: [], act: ['+61420000000'] },
   );
 
-  expect(list).toMatchObject({
-    places: [{ addedBy: 'you', lastUsedAt: '1970-01-01T00:00:00.000Z' }],
-  });
+  expect(list).toMatchObject({ places: [{ addedBy: 'card' }] });
 });
 
 test('#collectPlacesList reports an after that no match holds', () => {
   const ctx = setupTest();
 
-  expect(collectPlacesList(ctx.places, { after: 'zz' })).toStrictEqual({ status: 'unknown_after' });
+  expect(collectPlacesList(ctx.places, { after: 'zz' }, ctx.lists)).toStrictEqual({
+    status: 'unknown_after',
+  });
 });

@@ -5,6 +5,7 @@ import type { CallsContext } from '@heynixie/calls';
 import { connectCall, startCall } from '@heynixie/calls';
 import { seedRingingCall } from '@heynixie/calls/test-utils';
 import { buildNoticePayload, writePushSubscription } from '@heynixie/channels';
+import { writePlaceLevelInTransaction } from '@heynixie/definitions';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { MemoryMailHost } from '@heynixie/mail/memory-host';
 import { runMcpProposalAnswer } from '@heynixie/mcp';
@@ -12,12 +13,7 @@ import type { NotebookStore } from '@heynixie/notebook';
 import type { FakePhoneProvider } from '@heynixie/phone/fake';
 import { readPendingActionProposals } from '@heynixie/policy/action';
 import type { PlaceContext } from '@heynixie/policy/place';
-import {
-  formatPlaceKey,
-  readPlaces,
-  writePlaceAdded,
-  writePlaceChanged,
-} from '@heynixie/policy/place';
+import { readPlaces } from '@heynixie/policy/place';
 import { proposalsReturnedCodec } from '@heynixie/proposals';
 import type { ScriptedLoopGuest } from '@heynixie/sessions/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
@@ -254,7 +250,7 @@ export function registerHarnessOperations(
   });
 
   // The owner's trust in one site, which no page adds yet: the entry goes in the directory, or its
-  // level rises when the site has one, as the passkey-gated card answer raises it. The next call
+  // level changes when the site has one, as the passkey-gated card answer raises it. The next call
   // decides under a snapshot that holds it. It returns the short ID of the entry.
   link.registerOperation('trustPlace', schemas.trustPlace, async (request) => {
     const placeContext = {
@@ -265,33 +261,24 @@ export function registerHarnessOperations(
 
     const key = { kind: 'site', domain: request.domain, subdomains: false } as const;
 
-    const added = await writePlaceAdded(placeContext, {
-      key,
-      trust: request.trust,
-      name: null,
-      addedBy: 'you',
-    });
+    const written = await withWriteTransaction(context.log.writer, (tx) =>
+      writePlaceLevelInTransaction(tx, placeContext, {
+        key,
+        level: request.trust,
+        addedBy: 'you',
+        isUnblocking: true,
+        isLowering: true,
+      }),
+    );
 
-    if (added.status === 'added') {
-      return added.shortID;
-    }
+    invariant(
+      written.status !== 'refused' && written.status !== 'blocked' && written.placeID !== null,
+      `the place was refused: ${JSON.stringify(written)}`,
+    );
 
-    invariant(added.fault === 'key_held', `the place was refused: ${JSON.stringify(added)}`);
+    const [held] = await readPlaces(context.log, { placeIDs: [written.placeID] });
 
-    const keyText = formatPlaceKey(key);
-
-    const stored = await readPlaces(context.log);
-
-    const held = stored.find((place) => formatPlaceKey(place.key) === keyText);
-
-    invariant(held !== undefined, `the site has no entry to raise: ${request.domain}`);
-
-    const changed = await writePlaceChanged(placeContext, {
-      placeID: held.placeID,
-      trust: request.trust,
-    });
-
-    invariant(changed.status === 'changed', `the place was refused: ${JSON.stringify(changed)}`);
+    invariant(held !== undefined, `the site has no entry: ${request.domain}`);
 
     return held.shortID;
   });

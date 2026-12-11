@@ -41,6 +41,7 @@ test('it excepts the task from the delete ask rule and allows its delete tool', 
           tasks: ['tidy-downloads'],
           tools: ['files.delete'],
           effects: ['delete'],
+          destinations: ['@task'],
         },
       },
     ],
@@ -227,6 +228,7 @@ test('it limits each allow rule to its own tool and effects', () => {
       tasks: ['tidy-downloads'],
       tools: ['files.move'],
       effects: ['write'],
+      destinations: ['@task'],
     },
     {
       id: '',
@@ -235,6 +237,7 @@ test('it limits each allow rule to its own tool and effects', () => {
       tasks: ['tidy-downloads'],
       tools: ['files.delete'],
       effects: ['delete'],
+      destinations: ['@task'],
     },
   ]);
 });

@@ -23,7 +23,7 @@ test('it marks a step that opens with a page event as holding content from outsi
   ).toStrictEqual(['outside']);
 });
 
-test('#buildStepPolicyFrame names the mail whose arrival woke the step, and marks its content as outside', () => {
+test('#buildStepPolicyFrame marks the content of a mail that woke the step as outside', () => {
   const woke = buildMockLogRecord({
     kind: triggerMailWokeCodec.kind,
     contentSource: 'untrusted',
@@ -56,23 +56,7 @@ test('#buildStepPolicyFrame names the mail whose arrival woke the step, and mark
     null,
   );
 
-  expect([frame.arrivedMails, frame.sources]).toStrictEqual([
-    ['ma1b2c3d4e', 'mz4k8q2w7p'],
-    ['outside'],
-  ]);
-});
-
-test('#buildStepPolicyFrame names no mail for a step that no mail woke', () => {
-  const message = buildMockLogRecord({ kind: 'owner_message', contentSource: 'owner' });
-
-  const frame = buildStepPolicyFrame(
-    { kind: 'conversation' },
-    [message],
-    collectRecordSources([message]),
-    null,
-  );
-
-  expect(frame.arrivedMails).toStrictEqual([]);
+  expect(frame.sources).toStrictEqual(['outside']);
 });
 
 test('#buildStepPolicyFrame names the job and the version that its task run started on', () => {

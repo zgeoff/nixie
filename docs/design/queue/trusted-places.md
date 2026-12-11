@@ -3,9 +3,9 @@
 - **Status:** draft
 - **Work item:** [review the checks for tool calls](https://linear.app/zgeoff/issue/GEO-2974)
 
-Use [destination permission](../../architecture/policy/decision-point.md#destination-permission) for
-site-filtered searches and browser downloads. Pass their destinations to the decision point before
-the tool sends a search or clicks a download control.
+Use [place rules](../../architecture/policy/decision-point.md#place-rules) for site-filtered
+searches and browser downloads. Pass their destinations to the decision point before the tool sends
+a search or clicks a download control.
 
 ## Contracts
 

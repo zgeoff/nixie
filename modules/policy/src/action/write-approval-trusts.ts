@@ -4,8 +4,7 @@ import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { buildCardPlaceOffer } from '../place/build-card-place-offer';
 import { parseProposedPlaces } from '../place/parse-proposed-places';
-import type { PlaceContext } from '../place/place-context';
-import { writePlaceTrustedInTransaction } from '../place/write-place-trusted-in-transaction';
+import type { PlaceContext, PlaceLevelResult } from '../place/place-context';
 
 export interface ApprovedCallFacts {
   readonly tool: string;
@@ -34,11 +33,12 @@ export async function writeApprovalTrusts(
       return { error: 'NOT_ALLOWED', reason: 'places_unavailable' };
     }
 
-    const trusted = await writePlaceTrustedInTransaction(tx, places, {
+    const trusted = await places.writeLevel(tx, {
       key: offer.key,
-      trust: answer.trust,
+      level: answer.trust,
       addedBy: 'card',
       isUnblocking: false,
+      isLowering: false,
     });
 
     return toRefusal(trusted);
@@ -68,20 +68,19 @@ export async function writeApprovalTrusts(
     invariant(places, 'a ticked place needs the directory');
 
     // an approval of a proposal takes the passkey check, so it may lift a block
-    await writePlaceTrustedInTransaction(tx, places, {
+    await places.writeLevel(tx, {
       key: line.key,
-      trust: line.trust,
+      level: line.trust,
       addedBy: 'proposal',
       isUnblocking: true,
+      isLowering: false,
     });
   }
 
   return null;
 }
 
-function toRefusal(
-  trusted: Awaited<ReturnType<typeof writePlaceTrustedInTransaction>>,
-): ProposalRefusal | null {
+function toRefusal(trusted: PlaceLevelResult): ProposalRefusal | null {
   if (trusted.status === 'blocked') {
     return { error: 'NOT_ALLOWED', reason: 'place_blocked' };
   }

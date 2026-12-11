@@ -89,24 +89,14 @@ function pickGrantChange(before: Rule, after: Rule): RuleChange {
   return granted.some((grant) => !granting.includes(grant)) ? 'narrowing' : 'unchanged';
 }
 
-// An allow rule grants destination permission to an email address only when it lists the address
-// exactly, never through a pattern, so listing a new exact address widens what the rule grants even
-// when the pattern it replaces matched more.
+// An allow rule that names a tool of the grantingTools list grants more than its match says, so
+// adding such a tool widens the rule.
 function collectGrants(rule: Rule): readonly string[] {
   if (rule.outcome !== 'allow') {
     return [];
   }
 
-  return [
-    ...(rule.tools ?? []).filter((tool) => grantingTools.has(tool)).map((tool) => `tool ${tool}`),
-    ...(rule.destinations ?? [])
-      .filter((destination) => isExactAddress(destination))
-      .map((destination) => `address ${destination.normalize('NFC')}`),
-  ];
-}
-
-function isExactAddress(destination: string): boolean {
-  return !destination.includes('*') && /^[^@\s]+@[^@\s]+$/u.test(destination);
+  return (rule.tools ?? []).filter((tool) => grantingTools.has(tool)).map((tool) => `tool ${tool}`);
 }
 
 // An allow rule that holds a lift matches nothing, so adding a lift narrows the rule, and removing

@@ -95,11 +95,11 @@ test('it names the union of the sources, and none when a call had none', () => {
   });
 });
 
-test('it leaves destinations off a rule for calls that have none', () => {
+test('it limits a rule for calls that have no destination to the destinations of the task', () => {
   const ctx = setupTest();
   const rule = buildProposedRule([ctx.call({ destinations: [] })]);
 
-  expect(rule?.destinations).toBeUndefined();
+  expect(rule?.destinations).toStrictEqual(['@task']);
 });
 
 test('it builds a rule that every counted call matches', () => {

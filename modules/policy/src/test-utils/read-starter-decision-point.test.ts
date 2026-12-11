@@ -196,7 +196,7 @@ function setupTest() {
     tool: 'wallet.pay',
     toolList: ['wallet.pay'],
     args: { charged: 28.31 },
-    destinations: [{ value: 'site:shop.example', replyTarget: false }],
+    destinations: [{ value: 'site:shop.example' }],
   };
 
   return { declaration, call };
@@ -241,5 +241,5 @@ test('it matches nothing for an allow rule that holds a lift', async () => {
 
   const decided = await decide(buildPolicyCall(ctx.call));
 
-  expect(decided.decision).toMatchObject({ outcome: 'ask', cause: 'outside_steering' });
+  expect(decided.decision).toMatchObject({ outcome: 'ask', cause: 'no_rule' });
 });

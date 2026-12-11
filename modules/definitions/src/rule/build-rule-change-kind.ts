@@ -1,9 +1,12 @@
+import { legacyDestinations, toRuleForm } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import { isDefinitionsPath } from '../definition/is-definitions-path';
 import { parseDefinitions } from '../definition/parse-definitions';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
+import { readSnapshotLegacy } from '../snapshot/read-snapshot-policy';
 import type {
   ClosingDefinitionsExport,
+  DefinitionRule,
   DefinitionsChange,
   DefinitionsChangeKind,
   DefinitionsRepo,
@@ -11,7 +14,9 @@ import type {
   DueDefinitionsExport,
   ParsedDefinitions,
   RuntimeRule,
+  StoredRule,
 } from '../types';
+import { buildRuleHash } from '../utils/build-rule-hash';
 import { buildSHA256 } from '../utils/build-sha256';
 import type { RuleStore } from '../utils/read-rule-store';
 import { readRuleStore } from '../utils/read-rule-store';
@@ -80,10 +85,13 @@ async function readRuleExport(db: Kysely<unknown>): Promise<RuleExport | null> {
 
   const inForce = await readDefinitionsInForce(db);
 
+  const legacy = inForce === null ? null : await readSnapshotLegacy(db, inForce.snapshotHash);
+
   return buildRuleExport({
     store,
     leftCount: left.leftCount,
     seedSequence: inForce?.recordSequence ?? null,
+    legacyRuleIDs: legacy?.legacyRules ?? [],
   });
 }
 
@@ -91,6 +99,9 @@ interface RuleExportInput {
   readonly store: RuleStore;
   readonly leftCount: number;
   readonly seedSequence: number | null;
+
+  // the allow rules that name no destinations and that the snapshot in force reads as the 3 keywords
+  readonly legacyRuleIDs: readonly string[];
 }
 
 // A mandate lasts a day at most, so it never reaches the user's definitions. The ID also counts the
@@ -98,7 +109,22 @@ interface RuleExportInput {
 // earlier state starts a new export in place of the closed one.
 function buildRuleExport(input: RuleExportInput): RuleExport | null {
   const store = input.store;
-  const changes = store.runtime.filter((change) => change.rule?.rule.mandate === undefined);
+
+  const legacy = new Set(input.legacyRuleIDs);
+
+  // an allow rule that names no destinations goes to the repo with the destinations that the seed
+  // reads it with, so the repo says what the rule means
+  const runtime = store.runtime
+    .filter((change) => change.rule?.rule.mandate === undefined)
+    .map((change) => (legacy.has(change.ruleID) ? toLegacyChange(change) : change));
+
+  const runtimeIDs = new Set(runtime.map((change) => change.ruleID));
+
+  const named = store.definitions
+    .filter((definition) => legacy.has(definition.rule.id) && !runtimeIDs.has(definition.rule.id))
+    .map((definition) => buildLegacyChange(definition));
+
+  const changes = [...runtime, ...named];
 
   if (changes.length === 0) {
     return null;
@@ -122,6 +148,35 @@ function buildRuleExport(input: RuleExportInput): RuleExport | null {
   );
 
   return { exportID, changes };
+}
+
+function toLegacyChange(change: RuntimeRule): RuntimeRule {
+  const stored = change.rule;
+
+  if (stored === null || stored.rule.destinations !== undefined) {
+    return change;
+  }
+
+  return { ...change, rule: withLegacyDestinations(stored) };
+}
+
+function withLegacyDestinations(stored: StoredRule): StoredRule {
+  const rule = toRuleForm({ ...stored.rule, destinations: [...legacyDestinations] });
+
+  return { rule, hash: buildRuleHash(rule) };
+}
+
+function buildLegacyChange(definition: DefinitionRule): RuntimeRule {
+  return {
+    changeID: `legacy:${definition.rule.id}`,
+    ruleID: definition.rule.id,
+    rule: withLegacyDestinations(definition),
+    base: definition,
+    beneath: definition,
+    changedBy: 'nixie',
+    reason: 'Wrote the destinations that the rule has always covered',
+    changedAt: 0,
+  };
 }
 
 async function readRuleChange(

@@ -14,7 +14,6 @@ test.each([
   ['2', {}, { toolList: ['other'] }],
   ['3', { rules: [buildRuleEntry('deny-sends', { outcome: 'deny', effects: ['send'] })] }, {}],
   ['4', { declaration: buildTestDeclaration({ effects: ['spend'], destinations: [] }) }, {}],
-  ['5', {}, { destinations: [{ value: 'sam@example.org', replyTarget: false }] }],
   ['6', { rules: [buildRuleEntry('ask-sends', { outcome: 'ask', effects: ['send'] })] }, {}],
   ['7', { rules: [buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'] })] }, {}],
   ['8', { declaration: buildTestDeclaration({ effects: ['memory_write'], destinations: [] }) }, {}],
@@ -88,7 +87,7 @@ test.each([
   },
 );
 
-test('it replays a send that a rule covers today as the ask it recorded, with the permissions it recorded', async () => {
+test('it replays a send that a rule covers today as the ask it recorded, at the stage that no longer exists', async () => {
   const ctx = buildTestDecisionPoint({
     rules: [
       buildRuleEntry('allow-all-sends', {
@@ -100,7 +99,7 @@ test('it replays a send that a rule covers today as the ask it recorded, with th
   });
 
   const policyCall = buildPolicyCall({
-    destinations: [{ value: 'sam@example.org', replyTarget: false }],
+    destinations: [{ value: 'sam@example.org' }],
   });
 
   const answered = await ctx.decide(policyCall);
@@ -128,21 +127,20 @@ test('it replays a send that a rule covers today as the ask it recorded, with th
       outcome: 'ask',
       stage: 5,
       rule: null,
-      cause: 'outside_steering',
-      destinations: [{ value: 'sam@example.org', permission: null }],
+      destinations: [{ value: 'sam@example.org' }],
       snapshot: policyCall.snapshot,
     },
     sentence: null,
   });
 });
 
-test('it keeps the permissions of a record from before the consent checker went', async () => {
+test('it replays a record from before the consent checker went as the decision it recorded', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
   });
 
   const policyCall = buildPolicyCall({
-    destinations: [{ value: 'sam@example.org', replyTarget: false }],
+    destinations: [{ value: 'sam@example.org' }],
   });
 
   const answered = await ctx.decide(policyCall);
@@ -165,9 +163,7 @@ test('it keeps the permissions of a record from before the consent checker went'
     at: policyCall.at,
   });
 
-  expect(replayed?.decision.destinations).toStrictEqual([
-    { value: 'sam@example.org', permission: { by: 'rule', ruleID: 'allow-sends' } },
-  ]);
+  expect([replayed?.decision.outcome, replayed?.decision.stage]).toStrictEqual(['allow', 7]);
 });
 
 test('it has no replay for a record from before the full decision point', async () => {

@@ -1,12 +1,13 @@
 import { match } from 'ts-pattern';
 import { evaluateCondition } from '../condition/evaluate-condition';
 import { pickRuleAliasTool } from '../memory/pick-rule-alias-tool';
+import { isPlaceRuleID } from '../place/place-rule-ids';
 import type { Rule, RuleCall, RuleCheck, RuleExceptBlock } from '../types';
 import { toolShapes } from '../utils/tool-shapes';
 import { findArgument } from './find-argument';
 import { isCommandMatch, isCommandMentioned } from './is-command-match';
-import { isDestinationPatternMatch } from './is-destination-pattern-match';
 import { isPatternMatch } from './is-pattern-match';
+import { isRuleDestinationMatch } from './is-rule-destination-match';
 
 export type RuleMatch =
   | { readonly kind: 'match' }
@@ -44,17 +45,43 @@ export function matchRule(rule: Rule, call: RuleCall): RuleMatch {
 function isFixedMatch(rule: Rule, call: RuleCall): boolean {
   const isAllow = rule.outcome === 'allow';
 
+  // a block reads the destinations the other way to its rule, so a call that a block covers only in
+  // part gets the stricter outcome
+  const read: FieldsRead = {
+    isCovering: isAllow,
+    matcher: rule,
+    isVacuous: isAllow && !isPlaceRuleID(rule.id),
+  };
+
+  const blockRead: FieldsRead = {
+    isCovering: !isAllow,
+    matcher: { id: rule.id, outcome: isAllow ? 'deny' : 'allow' },
+    isVacuous: false,
+  };
+
   return (
     (rule.expires === undefined || call.at < Date.parse(rule.expires)) &&
-    isFieldsMatch(rule, call, isAllow) &&
-    !(rule.except ?? []).some((block) => isFieldsMatch(block, call, !isAllow))
+    isFieldsMatch(rule, call, read) &&
+    !(rule.except ?? []).some((block) => isFieldsMatch(block, call, blockRead))
   );
+}
+
+interface FieldsRead {
+  readonly isCovering: boolean;
+
+  // the rule whose outcome and ID pick the matcher that reads a destination pattern
+  readonly matcher: Pick<Rule, 'id' | 'outcome'>;
+
+  // an allow rule with destinations covers a call that declares none
+  readonly isVacuous: boolean;
 }
 
 // `isCovering` reads the lists the way an allow rule covers a call, every value listed; otherwise
 // on any one value, as an ask rule does. A block reads them the opposite way to its rule, so a call
 // that a block covers only in part gets the stricter outcome.
-function isFieldsMatch(fields: RuleExceptBlock, call: RuleCall, isCovering: boolean): boolean {
+function isFieldsMatch(fields: RuleExceptBlock, call: RuleCall, read: FieldsRead): boolean {
+  const isCovering = read.isCovering;
+
   return (
     (fields.tools === undefined ||
       fields.tools.some((pattern) => isToolMatch(pattern, call.tool))) &&
@@ -66,8 +93,7 @@ function isFieldsMatch(fields: RuleExceptBlock, call: RuleCall, isCovering: bool
       (call.entryGroup !== undefined &&
         call.entryGroup !== null &&
         fields.vaultGroups.includes(call.entryGroup))) &&
-    (fields.destinations === undefined ||
-      isDestinationMatch(fields.destinations, call.destinations, isCovering)) &&
+    (fields.destinations === undefined || isDestinationMatch(fields.destinations, call, read)) &&
     (fields.checks === undefined ||
       fields.checks.every((check) => isCheckMet(check, call, isCovering)))
   );
@@ -96,15 +122,23 @@ function isListMatch<Item>(
 
 function isDestinationMatch(
   patterns: readonly string[],
-  destinations: readonly string[],
-  isCovering: boolean,
+  call: RuleCall,
+  read: FieldsRead,
 ): boolean {
-  const isFit = (destination: string): boolean =>
-    patterns.some((pattern) => isDestinationPatternMatch(pattern, destination));
+  const isFit = (index: number): boolean =>
+    isRuleDestinationMatch(
+      { ...read.matcher, destinations: patterns },
+      call.destinations[index] ?? '',
+      call.destinationFacts?.[index],
+    );
 
-  return isCovering
-    ? destinations.length > 0 && destinations.every((destination) => isFit(destination))
-    : destinations.some((destination) => isFit(destination));
+  const indexes = call.destinations.map((_, index) => index);
+
+  if (!read.isCovering) {
+    return indexes.some((index) => isFit(index));
+  }
+
+  return indexes.length === 0 ? read.isVacuous : indexes.every((index) => isFit(index));
 }
 
 function isCheckMet(check: RuleCheck, call: RuleCall, isCovering: boolean): boolean {
