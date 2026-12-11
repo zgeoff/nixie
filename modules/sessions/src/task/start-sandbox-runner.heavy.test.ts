@@ -4484,7 +4484,7 @@ test('it fails a task on the loop harness at the third death of its guest, each 
   });
 });
 
-test("it fails a task on the loop harness at once on a refused input, sends that input again to no guest, and keeps the model API's reason in an erasable field only", async () => {
+test("it fails a task on the loop harness at once on a refused input, sends that input again to no guest, and keeps the model API's reason in the request's end only", async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
 
@@ -4548,8 +4548,7 @@ test("it fails a task on the loop harness at once on a refused input, sends that
         {
           status: 'readable',
           fields: {
-            message:
-              'the loop step failed: invalid_request: messages.0.content names a block type the model cannot read',
+            message: `the loop step failed: invalid_request: the model API refused request ${end?.payload['request']}`,
           },
         },
       ],
