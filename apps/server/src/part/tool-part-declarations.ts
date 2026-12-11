@@ -31,8 +31,10 @@ import { startWalletPart } from '../wallet/start-wallet-part';
 import { buildDeviceFetch } from './build-device-fetch';
 import { collectHostHeldNames } from './collect-host-held-names';
 import { makeLazyToolSource } from './make-lazy-tool-source';
+import { makeRetriedStart } from './make-retried-start';
 import { buildGuardedOptions } from './read-guarded-values';
 import type { ServerPartValues } from './server-part-values';
+import { startChecker } from './start-checker';
 import { startCodeRunPart } from './start-code-run-part';
 import { startComputerPart } from './start-computer-part';
 import { startGoogleToolsPart } from './start-google-tools-part';
@@ -241,6 +243,14 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         addGoogleConnectors(withWallet, parts.find('google_tools')?.actions ?? null),
       );
     },
+  },
+  {
+    // The model that reviews a skill the skill vendor tool brings in.
+    name: 'checker',
+    needs: ['inputs', 'server_parts', 'conversation_imp'],
+    start: makeRetriedStart('checker', (parts, reader) =>
+      startChecker(parts, reader.get('inputs').options.harness),
+    ),
   },
   {
     name: 'tool_endpoint',
