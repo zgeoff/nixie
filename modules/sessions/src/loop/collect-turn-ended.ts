@@ -5,8 +5,10 @@ import {
   modelMessageCodec,
   modelRequestStartedCodec,
 } from '@heynixie/models';
+import { collectCompactionRequests } from './collect-compaction-requests';
 import { collectTurnSpend } from './collect-turn-spend';
 import type { TurnEnd } from './pick-turn-end';
+import { toContextTokens } from './to-context-tokens';
 
 export interface TurnEndedFacts {
   readonly prices: ModelPrices | null;
@@ -25,18 +27,18 @@ export function collectTurnEnded(
   end: TurnEnd,
   facts: TurnEndedFacts,
 ): TurnEndedPayload {
-  const message = records.findLast((record) => record.kind === modelMessageCodec.kind);
+  const compactions = collectCompactionRequests(records);
+
+  // a compaction's message holds a summary, which no reply and no context of the turn comes from
+  const message = records.findLast(
+    (record) =>
+      record.kind === modelMessageCodec.kind &&
+      !compactions.has(modelMessageCodec.decode(record.payload).request),
+  );
+
   const answered = message === undefined ? null : modelMessageCodec.decode(message.payload);
   const turns = records.filter((record) => record.kind === modelRequestStartedCodec.kind).length;
-
-  const contextSize =
-    answered === null
-      ? null
-      : answered.usage.uncachedInputTokens +
-        answered.usage.cacheReadTokens +
-        answered.usage.cacheWrite5mTokens +
-        answered.usage.cacheWrite1hTokens +
-        answered.usage.outputTokens;
+  const contextSize = answered === null ? null : toContextTokens(answered.usage);
 
   return {
     ...end,

@@ -26,11 +26,9 @@ export async function runLoopAnswer(
   const text = texts.join('');
   const reply = text === '' ? [] : [buildKeptReply(loop, request, text)];
 
-  const written = await writeStepRecords(
-    loop,
-    [buildMessage(loop, request, frame), ...reply],
-    request,
-  );
+  const written = await writeStepRecords(loop, [buildMessage(loop, request, frame), ...reply], {
+    openRequest: request,
+  });
 
   if (written === null) {
     return;
