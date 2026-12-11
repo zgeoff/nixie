@@ -386,6 +386,7 @@ test.skipIf(!hasImpHost)(
       facts: collectLoopFacts(conversation, []),
       isResent: JSON.stringify(first?.body) === JSON.stringify(second?.body),
       keys: ctx.nixie.model.requests.map((request) => request.headers['x-api-key']),
+      isKeyLogged: JSON.stringify(records).includes(ctx.secretValue),
     }).toStrictEqual({
       errors: ['guest'],
       replies: [true],
@@ -412,6 +413,7 @@ test.skipIf(!hasImpHost)(
       },
       isResent: true,
       keys: [ctx.secretValue, ctx.secretValue, ctx.secretValue],
+      isKeyLogged: false,
     });
   },
 );

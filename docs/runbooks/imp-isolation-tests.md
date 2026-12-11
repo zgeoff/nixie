@@ -247,9 +247,8 @@ Each test also checks that no record holds the key.
 
 Run a live row to check the loop harness against a real model API with a real credential. Each live
 row spends from the credential's account, so CI never runs one. Start the [preview](preview.md),
-which is a test build, with its `preview` profile in `preview/config.yaml` replaced by a loop
-profile for the credential kind you check. The preview runs each guest on its test sandbox, not in
-an imp.
+which is a test build, with a loop profile for the credential kind you check added to
+`preview/config.yaml`. The preview runs each guest on its test sandbox, not in an imp.
 
 | Credential kind   | `api`                | `base_url`                  | `plan_login` | Header that carries the credential                                                            |
 | ----------------- | -------------------- | --------------------------- | ------------ | --------------------------------------------------------------------------------------------- |
@@ -258,10 +257,40 @@ an imp.
 | OpenAI API key    | `openai-responses`   | `https://api.openai.com/v1` | `false`      | `authorization`, as a bearer token                                                            |
 | ChatGPT plan      | `openai-responses`   | `https://chatgpt.com`       | `true`       | the model gateway's plan route, which the [plan login runbook](chatgpt-plan-login.md) sets up |
 
-Give each loop profile `harness: loop`, a `model` the account serves, an `effort`, the model's
-`context_window`, and a `credential` that names the broker's placeholder, as the `preview` profile
-does. Set the conversation and task roles to the profile. Then send one message that needs a tool,
-and one that starts a task.
+Add the loop profile beside the `preview` profile, and keep the `preview` profile. The loop harness
+serves no checker role and no call role, and a role you leave unset runs on the conversation's
+profile, so set those 2 roles to `preview`:
+
+```yaml
+models:
+  profiles:
+    # the preview profile stays here as it is
+    loop:
+      harness: loop
+      api: anthropic-messages
+      base_url: https://api.anthropic.com
+      plan_login: false
+      credential: deployment:broker
+      model: <model>
+      effort: low
+      context_window: <context_window>
+      prices: <prices>
+  roles:
+    conversation: loop
+    task: loop
+    checker: preview
+    call: preview
+```
+
+Take `api`, `base_url` and `plan_login` from the credential kind's row. Set `model` to a model the
+account serves, `context_window` to that model's window, and `prices` to its list prices, in the
+shape of the `preview` profile's. For the ChatGPT plan row, set up the model gateway and a
+`spendStop` section in `preview/config.yaml` first, as the
+[plan login runbook](chatgpt-plan-login.md) says. Then set `credential` to `deployment:<route>`, and
+remove `prices` from both profiles, because the nixie server refuses a profile with prices when
+`spendStop` is set.
+
+Send one message that needs a tool, and one that starts a task.
 
 Read the result in the conversation's and the task's records. Expect a `model.message` record for
 each request, with nonzero input and output tokens in its usage, and a `model.reply` record with
