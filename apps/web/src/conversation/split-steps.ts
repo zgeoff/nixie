@@ -1,5 +1,6 @@
 import type { ActivityItem, StepActivity } from './build-activity';
 import { buildStep } from './build-step';
+import { isTranscriptRecord } from './is-transcript-record';
 import type { LiveRecord } from './use-live-records';
 
 // A message inside a step splits it into one segment per run of records between messages. The header
@@ -227,6 +228,7 @@ function buildSegment(
 
   return {
     ...own,
+    key: pickSegmentKey(segment),
     ...(step.taskID === undefined ? {} : { taskID: step.taskID }),
     ...(step.stepKey === undefined ? {} : { stepKey: step.stepKey }),
     ...(index === 0 ? {} : { isContinued: true as const }),
@@ -240,4 +242,10 @@ function buildSegment(
         }
       : {}),
   };
+}
+
+// The log view leaves the transcript records out unless its switch is on, so a segment takes its key
+// from its first other record, and keeps it, and its open state, when the switch turns.
+function pickSegmentKey(segment: StepActivity): number {
+  return segment.records.find((record) => !isTranscriptRecord(record))?.sequence ?? segment.key;
 }

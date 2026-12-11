@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { StepActivity, ToolActivity } from '../conversation/build-activity';
 import { formatPlaceNarrowing } from '../conversation/format-place-narrowing';
 import { formatStepSummary } from '../conversation/format-step-summary';
+import { useTranscriptSwitch } from '../conversation/use-transcript-switch';
 import { useWholePayloads } from '../conversation/use-whole-payloads';
 import { css } from '../styled-system/css';
 import type { ForgetBackup } from '../types';
@@ -25,6 +26,10 @@ export interface StepGroupProps {
 export function StepGroup(props: StepGroupProps): ReactNode {
   const step = props.step;
 
+  // A later segment holds no header, so it shows its own records only when the switch asks for the
+  // records of what the model was sent.
+  const transcript = useTranscriptSwitch();
+
   return (
     <li className={css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' })}>
       <details>
@@ -32,7 +37,7 @@ export function StepGroup(props: StepGroupProps): ReactNode {
         <div
           className={css({ display: 'flex', flexDirection: 'column', gap: '3', paddingBlock: '2' })}
         >
-          {step.isContinued === true ? null : (
+          {step.isContinued === true && !transcript.isOn ? null : (
             <StepSection title="Step">
               <p>{formatStepLine(step)}</p>
             </StepSection>
@@ -74,6 +79,10 @@ export function StepGroup(props: StepGroupProps): ReactNode {
 
 function formatStepLine(step: StepActivity): string {
   const events = step.records.map((record) => record.kind.replace(/^(?:task\.step_|model\.)/u, ''));
+
+  if (step.isContinued === true) {
+    return `events: ${events.join(', ')}`;
+  }
 
   return [
     `task ${step.taskID ?? 'unknown'}`,

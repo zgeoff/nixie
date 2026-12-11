@@ -1063,3 +1063,84 @@ test('it keeps the switch on across a reload of the page', async () => {
 
   expect(rendered.getByRole('checkbox', { name: 'Show what the model was sent' })).toBeChecked();
 });
+
+test('it names the records of what the model was sent in each part of a split step once the switch is on', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  await store.records.create({ kind: 'owner_message', message: { text: 'Is the shed locked?' } });
+
+  await store.records.create({
+    kind: 'task.step_started',
+    task: { stepKey: 'step-1', taskID: 'conversation' },
+  });
+
+  await store.records.create({ kind: 'model.request_started' });
+  await store.records.create({ kind: 'owner_message', message: { text: 'And the gate?' } });
+  await store.records.create({ kind: 'model.message' });
+
+  await store.records.create({
+    kind: 'tool_called',
+    toolCall: { callID: 'call-1', input: { url: 'https://shed.test/' }, tool: 'web.fetch' },
+  });
+
+  await store.records.create({
+    kind: 'tool_result',
+    toolCall: { callID: 'call-1', content: { result: { text: 'locked' } }, outcome: 'result' },
+  });
+
+  await store.records.create({ kind: 'task.step_committed' });
+
+  const rendered = render(<Conversation thread="conversation" />);
+
+  await rendered.findByText(/events:/u);
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Show what the model was sent' }));
+
+  expect(rendered.getAllByText(/events:/u).map((line) => line.textContent)).toStrictEqual([
+    'task conversation · step step-1 · events: started, request_started',
+    'events: message, tool_called, tool_result, committed',
+  ]);
+});
+
+test('it keeps a later part of a split step open when the switch turns on', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  await store.records.create({ kind: 'owner_message', message: { text: 'Is the shed locked?' } });
+
+  await store.records.create({
+    kind: 'task.step_started',
+    task: { stepKey: 'step-1', taskID: 'conversation' },
+  });
+
+  await store.records.create({ kind: 'model.request_started' });
+  await store.records.create({ kind: 'owner_message', message: { text: 'And the gate?' } });
+  await store.records.create({ kind: 'model.message' });
+
+  await store.records.create({
+    kind: 'tool_called',
+    toolCall: { callID: 'call-1', input: { url: 'https://shed.test/' }, tool: 'web.fetch' },
+  });
+
+  await store.records.create({
+    kind: 'tool_result',
+    toolCall: { callID: 'call-1', content: { result: { text: 'locked' } }, outcome: 'result' },
+  });
+
+  await store.records.create({ kind: 'task.step_committed' });
+
+  const rendered = render(<Conversation thread="conversation" />);
+
+  const summary = await rendered.findByText(/^web fetch: shed\.test/u);
+
+  await ctx.user.click(summary);
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Show what the model was sent' }));
+
+  const group = rendered.getByText(/^web fetch: shed\.test/u).closest('details');
+
+  invariant(group !== null);
+
+  expect(group.open).toBe(true);
+});
