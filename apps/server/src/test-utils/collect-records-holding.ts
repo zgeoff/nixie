@@ -1,7 +1,7 @@
 import invariant from 'tiny-invariant';
 import type { TestLogRecord } from './read-test-records';
 
-// The kind of each record whose payload, erasable fields or attachments hold the text, as it is or
+// The kind of each record whose fields, erasable fields or attachments hold the text, as it is or
 // base64-encoded, in log order. A record with a field or an attachment that the read could not
 // decrypt fails the check, because the text could hide there.
 export function collectRecordsHolding(
@@ -19,9 +19,11 @@ export function collectRecordsHolding(
         `record ${record.sequence} has a field or an attachment that the read could not decrypt`,
       );
 
+      // every stored field of the record, with each attachment read as text in place of its bytes
       const parts = [
-        JSON.stringify(record.payload),
-        record.erasable.status === 'readable' ? JSON.stringify(record.erasable.fields) : '',
+        JSON.stringify(record, (_key, value: unknown) =>
+          value instanceof Uint8Array ? '' : value,
+        ),
         ...(record.attachments.status === 'readable'
           ? record.attachments.attachments.map((attachment) => new TextDecoder().decode(attachment))
           : []),

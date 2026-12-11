@@ -32,7 +32,7 @@ test('it runs each build script in order', async () => {
   ]);
 });
 
-test('it runs each build without the live rows variables of the imp suite, and keeps the rest', async () => {
+test('it runs each build without the sandbox host tokens and the live rows variables, and keeps the rest', async () => {
   const ctx = await setupTest();
 
   createStubBin(ctx.binDir, 'bun', {
@@ -40,6 +40,8 @@ test('it runs each build without the live rows variables of the imp suite, and k
       'NIXIE_IMP_LIVE_LOOP',
       'NIXIE_IMP_LIVE_LOOP_SECRET',
       'NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY',
+      'NIXIE_IMP_TEST_TOKEN',
+      'IMP_TOKEN',
       'NIXIE_IMP_TEST_URL',
     ],
   });
@@ -50,6 +52,8 @@ test('it runs each build without the live rows variables of the imp suite, and k
       NIXIE_IMP_LIVE_LOOP: 'anthropic-key',
       NIXIE_IMP_LIVE_LOOP_SECRET: 'kiosk-held-key',
       NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY: 'kiosk-route-key',
+      NIXIE_IMP_TEST_TOKEN: 'kiosk-impd-token',
+      IMP_TOKEN: 'kiosk-impd-token',
       NIXIE_IMP_TEST_URL: 'http://impd.test:7000',
     },
     ['build:kiosk'],

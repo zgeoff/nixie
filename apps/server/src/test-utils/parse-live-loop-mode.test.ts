@@ -78,12 +78,36 @@ test.each([
   );
 });
 
-test('it refuses a live variable with no mode, and lists the valid ones', () => {
+test.each([
+  { name: 'NIXIE_IMP_LIVE_LOOP_MODEL', env: { NIXIE_IMP_LIVE_LOOP_MODEL: 'harbour-model' } },
+  { name: 'NIXIE_IMP_LIVE_LOOP_SECRET', env: { NIXIE_IMP_LIVE_LOOP_SECRET: 'harbour-key' } },
+  {
+    name: 'NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN',
+    env: { NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN: 'harbour-control' },
+  },
+  {
+    name: 'NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY',
+    env: { NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY: 'harbour-route' },
+  },
+])('it refuses $name with no mode, and lists the valid ones', (row) => {
+  expect(() => parseLiveLoopMode(row.env)).toThrowWithMessage(
+    Error,
+    `${row.name} is set but NIXIE_IMP_LIVE_LOOP is not: set NIXIE_IMP_LIVE_LOOP to one of anthropic-key, claude-plan, openai-key, chatgpt-plan`,
+  );
+});
+
+test('it refuses a key mode that lacks its secret, and names the mode and the secret variable', () => {
   expect(() =>
-    parseLiveLoopMode({ NIXIE_IMP_LIVE_LOOP_MODEL: 'harbour-model' }),
+    parseLiveLoopMode({
+      NIXIE_IMP_LIVE_LOOP: 'anthropic-key',
+      NIXIE_IMP_TEST_URL: 'http://impd.test:7000',
+      NIXIE_IMP_TEST_TOKEN: 'harbour-token',
+      NIXIE_IMP_TEST_LOOP_MANIFEST: '/tmp/harbour-manifest.json',
+      NIXIE_IMP_LIVE_LOOP_MODEL: 'harbour-model',
+    }),
   ).toThrowWithMessage(
     Error,
-    'NIXIE_IMP_LIVE_LOOP_MODEL is set but NIXIE_IMP_LIVE_LOOP is not: set NIXIE_IMP_LIVE_LOOP to one of anthropic-key, claude-plan, openai-key, chatgpt-plan',
+    'NIXIE_IMP_LIVE_LOOP is anthropic-key, which needs NIXIE_IMP_LIVE_LOOP_SECRET',
   );
 });
 

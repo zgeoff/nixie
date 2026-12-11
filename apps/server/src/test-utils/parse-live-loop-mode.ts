@@ -76,7 +76,9 @@ export function parseLiveLoopMode(env: Env): LiveLoopMode | null {
 
   if (value === '') {
     const stray = Object.keys(env).find(
-      (name) => name.startsWith('NIXIE_IMP_LIVE_LOOP_') && env[name] !== '',
+      (name) =>
+        (name.startsWith('NIXIE_IMP_LIVE_LOOP_') || rowVariables['plan-route'].includes(name)) &&
+        (env[name] ?? '') !== '',
     );
 
     if (stray !== undefined) {

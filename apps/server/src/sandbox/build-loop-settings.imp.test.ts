@@ -410,7 +410,10 @@ function setupTest() {
       stack.defer(async () => {
         const removed = await spend.removeSandbox(sandboxID);
 
-        invariant(removed.kind === 'ok', 'the gateway removed the sandbox');
+        invariant(
+          removed.kind === 'ok',
+          `the gateway refused to remove sandbox ${sandboxID}; remove its registration by hand`,
+        );
       });
 
       const registered = await spend.putSandbox(sandboxID, null);

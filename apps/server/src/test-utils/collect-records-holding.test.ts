@@ -11,6 +11,12 @@ test.each([
     expected: ['model.message'],
   },
   {
+    name: 'the text in its thread',
+    record: { kind: 'owner_message', thread: 'thread-nixie-test-5f1c' },
+    attachments: { status: 'none' },
+    expected: ['owner_message'],
+  },
+  {
     name: 'the text in a readable erasable field',
     record: {
       kind: 'model.reply',

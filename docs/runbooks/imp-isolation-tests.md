@@ -259,10 +259,16 @@ the credential. The live rows check the guest, the broker and the provider, and 
 
 Each row spends 2 requests from the credential's account, so CI never runs one. Set
 `NIXIE_IMP_LIVE_LOOP` to the one credential you check, and the suite runs only that credential's
-row. With `NIXIE_IMP_LIVE_LOOP` unset, the suite skips both rows. The suite refuses to load when
-`NIXIE_IMP_LIVE_LOOP` names no credential in this table, when another `NIXIE_IMP_LIVE_LOOP_`
-variable is set without it, or when a variable that the credential needs is missing. The lane builds
-nixie's test bundle without these variables.
+row. With `NIXIE_IMP_LIVE_LOOP` unset, the suite skips both rows. The suite refuses to load in these
+cases:
+
+- `NIXIE_IMP_LIVE_LOOP` names no credential in this table.
+- `NIXIE_IMP_LIVE_LOOP` is unset, and the shell sets another `NIXIE_IMP_LIVE_LOOP_` variable or one
+  of the 4 gateway variables from [Check a ChatGPT plan login](#check-a-chatgpt-plan-login). Unset
+  that variable before you run [Check the loop harness](#check-the-loop-harness).
+- The credential needs a variable that the shell leaves unset.
+
+The lane builds nixie's test bundle without these variables and without the impd token.
 
 | Credential        | `NIXIE_IMP_LIVE_LOOP` | Row it runs                    | Header the broker sets                    |
 | ----------------- | --------------------- | ------------------------------ | ----------------------------------------- |
