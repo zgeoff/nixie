@@ -4,6 +4,8 @@ export { findCompactionHeadsUp } from './compaction/find-compaction-heads-up';
 export type { SessionSummary } from './session/read-session-summary';
 export { readSessionSummary } from './session/read-session-summary';
 export { isCompactionDue } from './compaction/is-compaction-due';
+export { renderCompactionInstruction } from './compaction/render-compaction-instruction';
+export { probeSummaryKeys } from './summary/probe-summary-keys';
 export { removeSummaryKeys } from './summary/remove-summary-keys';
 
 export type {

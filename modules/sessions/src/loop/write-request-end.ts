@@ -37,7 +37,7 @@ export async function writeRequestEnd(
     ...(fields.detail === undefined ? {} : { erasable: { detail: fields.detail } }),
   };
 
-  const written = await writeStepRecords(loop, [record], request);
+  const written = await writeStepRecords(loop, [record], { openRequest: request });
 
   if (written !== null) {
     await run.onModelCall?.(fields.usage);

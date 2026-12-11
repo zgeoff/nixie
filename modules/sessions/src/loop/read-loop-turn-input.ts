@@ -22,6 +22,9 @@ export interface TurnInputPlan {
 
   // true to read the opening record's blocks too
   readonly isOpening: boolean;
+
+  // the text of a compaction's summary, which the opening holds in place of recent turns
+  readonly summary?: string;
 }
 
 export interface LoopTurnInput {
@@ -56,7 +59,8 @@ export async function readLoopTurnInput(
     start,
   );
 
-  const opening = start === null || !plan.isOpening ? null : await readOpening(turn, start, times);
+  const opening =
+    start === null || !plan.isOpening ? null : await readOpening(turn, start, times, plan.summary);
 
   const batch = await readTurnBatch(run.context, unread, {
     times,

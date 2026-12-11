@@ -1,10 +1,10 @@
 import type { RecordInput } from '@heynixie/log/records';
-import { messageFieldsSchema, modelMessageCodec, modelReplyCodec } from '@heynixie/models';
+import { modelReplyCodec } from '@heynixie/models';
 import { buildStepRunID } from '@heynixie/tasks/runner';
 import type { ModelCallUsage } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
+import { buildMessageRecord } from './build-message-record';
 import { runLoopCall } from './run-loop-call';
-import { toStoredUsage } from './to-stored-usage';
 import type { AnswerFrame, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
 import { writeStepRecords } from './write-step-records';
@@ -31,8 +31,10 @@ export async function runLoopAnswer(
 
   const written = await writeStepRecords(
     loop,
-    [buildMessage(loop, request, frame, usage), ...reply],
-    request,
+    [buildMessageRecord(loop, { request, frame, estimate }), ...reply],
+    {
+      openRequest: request,
+    },
   );
 
   if (written === null) {
@@ -85,31 +87,5 @@ function buildKeptReply(loop: LoopStep, request: number, text: string): RecordIn
     definitions: run.context.definitions(),
     payload: modelReplyCodec.encode(payload),
     erasable: { text },
-  };
-}
-
-function buildMessage(
-  loop: LoopStep,
-  request: number,
-  frame: AnswerFrame,
-  usage: ModelCallUsage,
-): RecordInput {
-  const run = loop.step.run;
-  const calls = frame.message.content.filter((block) => block.type === 'call').length;
-
-  const payload = modelMessageCodec.parse({
-    ...run.model,
-    request,
-    stop: frame.stop,
-    calls,
-    usage: toStoredUsage(usage),
-    ...(frame.usage === undefined ? { isEstimated: true } : {}),
-  });
-
-  return {
-    kind: modelMessageCodec.kind,
-    definitions: run.context.definitions(),
-    payload: modelMessageCodec.encode(payload),
-    erasable: messageFieldsSchema.parse({ message: frame.message }),
   };
 }

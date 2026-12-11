@@ -84,3 +84,15 @@ test('it stores the stop a test gives in place of the stop of the content', () =
     },
   });
 });
+
+test('it stores the usage a test gives', () => {
+  const usage = {
+    uncachedInputTokens: 170_000,
+    cacheReadTokens: 0,
+    cacheWrite5mTokens: 0,
+    cacheWrite1hTokens: 0,
+    outputTokens: 20,
+  };
+
+  expect(buildMockMessageRecord({ usage }).payload['usage']).toStrictEqual(usage);
+});

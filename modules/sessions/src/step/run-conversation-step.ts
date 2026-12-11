@@ -217,8 +217,8 @@ async function readKeptInbox(conversation: ConversationRun, input: StepInput) {
 async function runSessionStep(step: SessionStep): Promise<StepResult> {
   const frame = step.run.frame;
 
-  // A call is short and speaks each answer at once, so it never waits on a summary. The loop
-  // harness compacts nothing yet.
+  // A call is short and speaks each answer at once, so it never waits on a summary. The loop step
+  // compacts inside its own turn.
   const canCompact = frame.kind !== 'call' && step.run.loop === undefined;
 
   if (

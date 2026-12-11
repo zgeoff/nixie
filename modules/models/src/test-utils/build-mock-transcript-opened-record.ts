@@ -6,6 +6,7 @@ import { modelTranscriptOpenedCodec } from '../transcript/model-transcript-opene
 interface TranscriptOpenedOverrides {
   readonly sequence?: number;
   readonly recordedAt?: Date;
+  readonly reason?: 'first' | 'compaction' | 'forget' | 'age' | 'definitions' | 'profile';
   readonly cacheKey?: string;
   readonly system?: string;
   readonly tools?: ToolDeclaration[];
@@ -23,7 +24,7 @@ export function buildMockTranscriptOpenedRecord(
     payload: modelTranscriptOpenedCodec.encode({
       model: 'claude-test-1',
       profile: 'chat-direct',
-      reason: 'first',
+      reason: overrides.reason ?? 'first',
       summary: null,
       cacheKey: overrides.cacheKey ?? '00000000-0000-4000-8000-000000000001',
       systemHash: 'ab'.repeat(32),

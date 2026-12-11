@@ -4,6 +4,7 @@ import type { StepResult } from '@heynixie/tasks/task';
 import type { ConversationRun } from '../types';
 import { collectTurnEnded } from './collect-turn-ended';
 import { collectTurnRecords } from './collect-turn-records';
+import { pickContextWindow } from './pick-context-window';
 import type { TurnFacts } from './pick-turn-end';
 import { pickTurnEnd } from './pick-turn-end';
 import type { StepState } from './types';
@@ -57,10 +58,6 @@ export function buildLoopResult(
       .filter((sequence) => named.has(sequence)),
     sessionBoundary: null,
   };
-}
-
-function pickContextWindow(profile: ConversationRun['profile']['profile']): number | null {
-  return 'contextTokens' in profile ? profile.contextTokens : null;
 }
 
 // the inbox sequences that the inbox input records name

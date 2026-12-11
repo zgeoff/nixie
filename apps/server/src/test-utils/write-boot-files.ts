@@ -73,6 +73,9 @@ export interface BootFileExtras {
   // leaves the profiles' prices out, for a config that holds a spending gateway
   readonly isGatewayPriced?: boolean;
 
+  // the context window of the conversation's profile, which sets where a compaction starts
+  readonly conversationContextTokens?: number;
+
   readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
@@ -264,6 +267,9 @@ function buildConfigLines(
     '      auth_header: x-api-key',
     '      model: claude-test-1',
     '      effort: low',
+    ...(extras.conversationContextTokens === undefined
+      ? []
+      : [`      context_tokens: ${String(extras.conversationContextTokens)}`]),
     ...priceLines,
     ...roleModels.flatMap(([role, url]) => [
       `    scripted-${role}:`,

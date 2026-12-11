@@ -38,3 +38,23 @@ test('it refuses a summary whose size is not a whole number', () => {
     }),
   ).toThrow(/"path": \[\s+"summaryTokens"\s+\]/u);
 });
+
+test('it decodes a summary that names no session point', () => {
+  const payload = modelSessionSummarizedCodec.encode({
+    model: 'claude-test-1',
+    profile: 'chat-direct',
+    throughSequence: 40,
+    trigger: 'overflow',
+    summaryTokens: 1800,
+    isCut: false,
+  });
+
+  expect(modelSessionSummarizedCodec.decode(payload)).toStrictEqual({
+    model: 'claude-test-1',
+    profile: 'chat-direct',
+    throughSequence: 40,
+    trigger: 'overflow',
+    summaryTokens: 1800,
+    isCut: false,
+  });
+});

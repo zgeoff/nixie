@@ -13,6 +13,8 @@ import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import type { ModelMeter } from '@heynixie/models';
 import {
   buildTaskRunLimits,
+  modelMessageCodec,
+  modelRequestEndedCodec,
   modelsConfigSchema,
   withSandboxCounts,
   writeTranscriptInvalidations,
@@ -44,6 +46,7 @@ import {
 } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolSource } from '@heynixie/tools/definition';
+import { toolCalledCodec } from '@heynixie/tools/records';
 import {
   buildMockToolCall,
   buildMockToolContext,
@@ -1784,6 +1787,44 @@ test('it leaves a closed task with no sandbox and no invalidation when a forgott
   const invalidated = await ctx.readKinds('model.session_invalidated');
 
   expect(invalidated).toStrictEqual([]);
+});
+
+test("it removes the summary keys of a closed task's thread when a forgotten record is on that thread", async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+    options: { memory: 'none' },
+  });
+
+  const runner = await ctx.startRunner();
+
+  await ctx.runNextStep(runner);
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.session_summarized',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: taskID,
+      payload: { throughSequence: 0 },
+      erasable: { text: 'You found that the high tide on Saturday is at noon.' },
+    },
+  ]);
+
+  const replies = await ctx.readKinds('model.reply');
+
+  const recordSequence = replies.find((record) => record.thread === taskID)?.sequence ?? 0;
+
+  await writeTaskControl(ctx.context, { taskID, control: 'close' });
+
+  await runner.cleanupSessions({ recordSequence });
+
+  const summaries = await ctx.readKinds('model.session_summarized');
+
+  expect(summaries.map((record) => record.erasable.status)).toStrictEqual(['shredded']);
 });
 
 test('it pauses a task at its turn limit with no turn, and tells its starter in a limit notice', async () => {
@@ -4481,7 +4522,7 @@ test('it fails a task on the loop harness at the third death of its guest, each 
   });
 });
 
-test("it fails a task on the loop harness at once on a refused input, sends that input again to no guest, and keeps the model API's reason in an erasable field only", async () => {
+test("it fails a task on the loop harness at once on a refused input, sends that input again to no guest, and keeps the model API's reason in the request's end only", async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
 
@@ -4527,6 +4568,7 @@ test("it fails a task on the loop harness at once on a refused input, sends that
 
   const end = ends.find((record) => record.thread === taskID);
   const payloads = JSON.stringify([...errors, ...ends].map((record) => record.payload));
+  const request = end === undefined ? null : modelRequestEndedCodec.decode(end.payload).request;
 
   expect({
     state: progress.state,
@@ -4545,8 +4587,7 @@ test("it fails a task on the loop harness at once on a refused input, sends that
         {
           status: 'readable',
           fields: {
-            message:
-              'the loop step failed: invalid_request: messages.0.content names a block type the model cannot read',
+            message: `the loop step failed: invalid_request: the model API refused request ${request}`,
           },
         },
       ],
@@ -4793,6 +4834,303 @@ test("it holds the rerun of a task step on the loop harness that asked for its r
       .filter((record) => record.thread === taskID)
       .map((record) => record.payload['isHeld'] ?? null),
   }).toStrictEqual({ commits: 0, interrupted: [true] });
+});
+
+test.each([
+  { at: 'the plan before the step', counts: [0.5, 0.5, 3.6] },
+  { at: 'the read at the step start', counts: [0.5, 0.5, 0.75, 3.6] },
+])(
+  'it runs a call with no stored intent once at the dollar limit at $at, so the round a loop task step left open gets its result before the pause, and sends no request',
+  async (row) => {
+    const ctx = await setupTest({ isGatewayMetered: true });
+    const taskID = await ctx.seed.meteredTask(3);
+
+    const gateway = buildStubModelMeter();
+
+    for (const dollars of row.counts) {
+      gateway.readSandbox.mockResolvedValueOnce(buildCountAnswer(dollars));
+    }
+
+    gateway.readSandbox.mockResolvedValue(buildCountAnswer(3.6));
+
+    const answer = buildMockLoopAnswer('I will read the clock.');
+
+    invariant(answer.type === 'answer');
+
+    const scripted = buildScriptedLoopGuest([
+      {
+        kind: 'answer',
+        answer: {
+          ...answer,
+          stop: 'calls',
+          message: {
+            ...answer.message,
+            content: [{ type: 'call', id: 'call-1', name: 'time.now', input: {} }],
+          },
+        },
+      },
+    ]);
+
+    const calls = { count: 0 };
+    const stub = buildStubToolEndpoint();
+
+    // the first call fails, and each later one stores its result's input as the tools module does
+    const tools: typeof stub.endpoint = {
+      startRun: async (run) => {
+        const started = await stub.endpoint.startRun(run);
+
+        return {
+          ...started,
+          runCall: async (_token, request, hooks) => {
+            calls.count += 1;
+
+            if (calls.count === 1) {
+              throw new Error('the tool socket closed');
+            }
+
+            await withWriteTransaction(ctx.context.log.writer, (tx) =>
+              hooks.writeBesideResult(tx, request.callKey, {
+                sequence: 1,
+                settled: {
+                  outcome: 'result',
+                  actionID: null,
+                  sources: { message: 'owner_data' },
+                  content: { message: 'It is noon.' },
+                  reply: { kind: 'text', text: 'It is noon.', isError: false },
+                },
+              }),
+            );
+
+            return { content: [{ type: 'text', text: 'It is noon.' }] };
+          },
+        };
+      },
+    };
+
+    const runner = await ctx.startRunner({
+      tools,
+      gateway,
+      loop: {
+        startGuest: scripted.startGuest,
+        profile: {
+          harness: 'loop',
+          api: 'anthropic-messages',
+          model: 'claude-test-1',
+          baseURL: 'http://broker.test/anthropic',
+          effort: 'medium',
+          cacheLifetime: 'short',
+          credential: { kind: 'api_key' },
+        },
+        unansweredLimit: 3,
+        expireAfterMs: 365 * 86_400_000,
+      },
+    });
+
+    await ctx.runNextStepWithNoRetryDelay(runner);
+    await ctx.runNextStepWithNoRetryDelay(runner);
+
+    const paused = await ctx.readKinds('task.paused');
+    const inputs = await ctx.readKinds('model.input_added');
+
+    expect({
+      calls: calls.count,
+      requests: scripted.sent.filter((frame) => frame.type === 'request').length,
+      paused: paused.map((record) => record.thread),
+      toolInputs: inputs
+        .filter((record) => record.thread === taskID && record.payload['source'] === 'tool')
+        .map((record) => record.payload['callKey']),
+    }).toStrictEqual({
+      calls: 2,
+      requests: 1,
+      paused: [taskID],
+      toolInputs: [expect.stringMatching(/^\d+:0$/u)],
+    });
+  },
+);
+
+test.each([
+  { at: 'the plan before the step', counts: [0.5, 0.5, 3.6] },
+  { at: 'the read at the step start', counts: [0.5, 0.5, 0.75, 3.6] },
+])(
+  'it settles a call with a stored intent at the dollar limit at $at and never runs it again, so the round a loop task step left open gets its result before the pause, and sends no request',
+  async (row) => {
+    const ctx = await setupTest({ isGatewayMetered: true });
+    const taskID = await ctx.seed.meteredTask(3);
+
+    const gateway = buildStubModelMeter();
+
+    for (const dollars of row.counts) {
+      gateway.readSandbox.mockResolvedValueOnce(buildCountAnswer(dollars));
+    }
+
+    gateway.readSandbox.mockResolvedValue(buildCountAnswer(3.6));
+
+    const answer = buildMockLoopAnswer('I will read the clock.');
+
+    invariant(answer.type === 'answer');
+
+    const scripted = buildScriptedLoopGuest([
+      {
+        kind: 'answer',
+        answer: {
+          ...answer,
+          stop: 'calls',
+          message: {
+            ...answer.message,
+            content: [{ type: 'call', id: 'call-1', name: 'time.now', input: {} }],
+          },
+        },
+      },
+    ]);
+
+    const counts = { calls: 0, settles: 0 };
+    const stub = buildStubToolEndpoint();
+
+    // the call stores its intent, as the tools module does, then fails before its result; the
+    // settle stores the result's input
+    const tools: typeof stub.endpoint = {
+      startRun: async (run) => {
+        const started = await stub.endpoint.startRun(run);
+
+        return {
+          ...started,
+          runCall: async (_token, request) => {
+            counts.calls += 1;
+
+            await writeRecords(ctx.context.log, [
+              {
+                kind: toolCalledCodec.kind,
+                definitions: { snapshotHash: 'sha256:test' },
+                thread: taskID,
+                payload: toolCalledCodec.encode({
+                  callID: crypto.randomUUID(),
+                  runID: run.runID,
+                  toolUseID: 'call-1',
+                  tool: 'time.now',
+                  callKey: request.callKey,
+                }),
+                erasable: { input: {} },
+              },
+            ]);
+
+            throw new Error('the tool socket closed');
+          },
+          settleCall: async (_token, called, hooks) => {
+            counts.settles += 1;
+
+            const callKey = toolCalledCodec.decode(called.payload).callKey;
+
+            invariant(callKey !== undefined, 'the stored intent holds its call key');
+
+            await withWriteTransaction(ctx.context.log.writer, (tx) =>
+              hooks.writeBesideResult(tx, callKey, {
+                sequence: 1,
+                settled: {
+                  outcome: 'result',
+                  actionID: null,
+                  sources: { message: 'owner_data' },
+                  content: { message: 'It is noon.' },
+                  reply: { kind: 'text', text: 'It is noon.', isError: false },
+                },
+              }),
+            );
+          },
+        };
+      },
+    };
+
+    const runner = await ctx.startRunner({
+      tools,
+      gateway,
+      loop: {
+        startGuest: scripted.startGuest,
+        profile: {
+          harness: 'loop',
+          api: 'anthropic-messages',
+          model: 'claude-test-1',
+          baseURL: 'http://broker.test/anthropic',
+          effort: 'medium',
+          cacheLifetime: 'short',
+          credential: { kind: 'api_key' },
+        },
+        unansweredLimit: 3,
+        expireAfterMs: 365 * 86_400_000,
+      },
+    });
+
+    await ctx.runNextStepWithNoRetryDelay(runner);
+    await ctx.runNextStepWithNoRetryDelay(runner);
+
+    const paused = await ctx.readKinds('task.paused');
+    const inputs = await ctx.readKinds('model.input_added');
+
+    expect({
+      ...counts,
+      requests: scripted.sent.filter((frame) => frame.type === 'request').length,
+      paused: paused.map((record) => record.thread),
+      toolInputs: inputs
+        .filter((record) => record.thread === taskID && record.payload['source'] === 'tool')
+        .map((record) => record.payload['callKey']),
+    }).toStrictEqual({
+      calls: 1,
+      settles: 1,
+      requests: 1,
+      paused: [taskID],
+      toolInputs: [expect.stringMatching(/^\d+:0$/u)],
+    });
+  },
+);
+
+test('it meters the compaction of a task step on the loop harness once, beside each request of its turn', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.meteredTask(3);
+
+  const scripted = buildScriptedLoopGuest([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('You asked for the high tides on Saturday.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The high tides are at 06:10 and 18:40.') },
+  ]);
+
+  const runner = await ctx.startRunner({
+    loop: {
+      startGuest: scripted.startGuest,
+      profile: {
+        harness: 'loop',
+        api: 'anthropic-messages',
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+        cacheLifetime: 'short',
+        credential: { kind: 'api_key' },
+      },
+      unansweredLimit: 3,
+      expireAfterMs: 365 * 86_400_000,
+    },
+  });
+
+  await ctx.runNextStep(runner);
+
+  const messages = await ctx.readKinds('model.message');
+  const ended = await ctx.readKinds('model.request_ended');
+  const summaries = await ctx.readKinds('model.session_summarized');
+  const reads = await ctx.readKinds('task.meter_read');
+
+  // the prices of the router-b profile: $3 per million input tokens and $15 per million output
+  const pricedMicros = [
+    ...messages.map((record) => modelMessageCodec.decode(record.payload).usage),
+    ...ended.map((record) => modelRequestEndedCodec.decode(record.payload).usage),
+  ]
+    .map((usage) => usage.uncachedInputTokens * 3 + usage.outputTokens * 15)
+    .reduce((total, micros) => total + micros, 0);
+
+  expect({
+    summaries: summaries.map((record) => record.payload['trigger']),
+    stepEnd: reads.find((read) => read.payload['reason'] === 'step_end')?.payload['countMicros'],
+  }).toStrictEqual({ summaries: ['overflow'], stepEnd: Math.ceil(pricedMicros) });
 });
 
 test('it settles the round that a task step on the loop harness left open in place of the report shortcut, and sends no request in that step', async () => {

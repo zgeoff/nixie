@@ -10,7 +10,9 @@ export const modelSessionSummarizedCodec = defineRecordCodec(
   z.object({
     ...modelFieldsShape,
     throughSequence: z.int(),
-    boundary: boundarySchema,
+
+    // the guest session's point the summary ends at; a harness that keeps no guest session has none
+    boundary: boundarySchema.exactOptional(),
     trigger: z.enum(['threshold', 'overflow']),
     contextSize: z.int().nonnegative().exactOptional(),
     summaryTokens: z.int(),

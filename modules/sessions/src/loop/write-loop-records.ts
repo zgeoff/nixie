@@ -11,11 +11,14 @@ export interface LoopWrite {
 
   // with it, the records go in only while no message and no end names that request
   readonly openRequest?: number;
+
+  // builds more records from the ones written, which go in the same transaction after them
+  readonly after?: (written: readonly LogRecord[]) => readonly RecordInput[];
 }
 
 // Writes the records in one transaction that first checks the step's lease and its cut. With
 // `openRequest`, a request ends once whichever step started it; it gives null when the request has
-// ended.
+// ended. With `after`, a record can name the sequence of one written before it.
 export function writeLoopRecords(
   context: Pick<TasksContext, 'clock' | 'log'>,
   input: Pick<StepInput, 'lease' | 'taskID'>,
@@ -34,11 +37,18 @@ export function writeLoopRecords(
       return null;
     }
 
-    return writeRecordsInTransaction(
-      tx,
-      context.log,
-      records.map((record) => ({ ...record, thread: input.taskID })),
-    );
+    const toThread = (inputs: readonly RecordInput[]) =>
+      inputs.map((record) => ({ ...record, thread: input.taskID }));
+
+    const written = await writeRecordsInTransaction(tx, context.log, toThread(records));
+
+    if (write.after === undefined) {
+      return written;
+    }
+
+    const added = await writeRecordsInTransaction(tx, context.log, toThread(write.after(written)));
+
+    return [...written, ...added];
   });
 }
 

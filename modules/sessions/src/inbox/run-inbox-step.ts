@@ -29,7 +29,7 @@ async function runSessionTurn(step: SessionStep, plan: InboxPlan): Promise<StepR
   const start = pickSessionStart(step.position, step.run.harness.session);
 
   if (start.kind === 'rebuild' && start.reason === 'forget') {
-    await removeSummaryKeys(step.run.context.log, step.input.taskID);
+    await removeSummaryKeys(step.run.context.log, step.input.taskID, null);
   }
 
   const opened = await readSessionTurn(step, start);
