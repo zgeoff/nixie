@@ -66,13 +66,10 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     await waitAtLoopPoint(loop, 'loop.compaction.before');
   }
 
-  const serialized = serializeInput(input);
-
   const sent = await runModelRequest(loop, {
     purpose: 'compaction',
     input,
-    serialized,
-    inputHash: hashText(serialized),
+    inputHash: hashText(serializeInput(input)),
 
     // the compaction's input holds a line of text in place of each image
     images: [],

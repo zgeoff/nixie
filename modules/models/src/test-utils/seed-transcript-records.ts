@@ -53,7 +53,6 @@ export async function seedTranscriptRecords(
         purpose: 'turn',
         stepKey: 'step-garden-1',
         inputHash: 'ef'.repeat(32),
-        inputBytes: 812,
       }),
     },
   ]);
@@ -100,7 +99,6 @@ export async function seedTranscriptRecords(
         purpose: 'turn',
         stepKey: 'step-garden-2',
         inputHash: '12'.repeat(32),
-        inputBytes: 930,
       }),
     },
   ]);

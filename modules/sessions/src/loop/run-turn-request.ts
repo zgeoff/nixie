@@ -29,8 +29,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
 
   const images = await readTranscriptImages(loop, refs);
 
-  const serialized = serializeInput(input);
-  const inputHash = hashText(serialized);
+  const inputHash = hashText(serializeInput(input));
   const refused = pickRefusedRequest(loop.records, inputHash);
   const carried = refs.length;
 
@@ -45,7 +44,6 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
   const sent = await runModelRequest(loop, {
     purpose: 'turn',
     input,
-    serialized,
     inputHash,
     images: collectImageBytes(images, refs),
   });

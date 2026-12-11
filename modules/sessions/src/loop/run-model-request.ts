@@ -1,5 +1,4 @@
 import { withWriteTransaction } from '@heynixie/log/records';
-import { countInputBytes } from '@heynixie/models';
 import type { TurnProfile } from '@heynixie/wire/guest';
 import { hostFrameLimitBytes } from '@heynixie/wire/guest';
 import type {
@@ -28,8 +27,7 @@ export interface ModelRequest {
   readonly purpose: RequestStart['purpose'];
   readonly input: ModelInput;
 
-  // the input as serializeInput gives it, which the request's start counts, and its hash
-  readonly serialized: string;
+  // the hash of the input as serializeInput gives it
   readonly inputHash: string;
 
   // the bytes in base64 of each image the input sends, in the order of its image blocks
@@ -69,7 +67,6 @@ export async function runModelRequest(
   const request = await writeRequestStart(loop, {
     purpose: model.purpose,
     inputHash: model.inputHash,
-    inputBytes: countInputBytes(model.serialized),
   });
 
   if (NIXIE_TEST_BUILD && model.purpose === 'turn') {

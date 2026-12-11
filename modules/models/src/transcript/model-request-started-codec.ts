@@ -10,8 +10,7 @@ export const modelRequestStartedCodec = defineRecordCodec(
     purpose: z.enum(['turn', 'compaction']),
     stepKey: z.string(),
 
-    // the hash and the UTF-8 byte count of the serialized input
+    // the hash of the serialized input
     inputHash: z.hash('sha256'),
-    inputBytes: z.int().nonnegative(),
   }),
 );

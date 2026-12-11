@@ -163,7 +163,6 @@ interface RequestStarted {
     purpose: 'turn' | 'compaction';
     stepKey: string;
     inputHash: string; // SHA-256 of serializeInput
-    inputBytes: number; // the UTF-8 bytes of serializeInput, never a string's length
   };
 }
 
