@@ -27,7 +27,7 @@ test('it shreds every summary on the thread', async () => {
     },
   ]);
 
-  await removeSummaryKeys(ctx.log.log, 'conversation');
+  await removeSummaryKeys(ctx.log.log, 'conversation', null);
 
   const entries = await readRecords(ctx.log.log, {
     afterSequence: 0,
@@ -60,12 +60,43 @@ test('it never removes the key of a reply or of another thread summary', async (
     },
   ]);
 
-  await removeSummaryKeys(ctx.log.log, 'conversation');
+  await removeSummaryKeys(ctx.log.log, 'conversation', null);
 
   const entries = await readRecords(ctx.log.log, { afterSequence: 0 });
 
   expect(entries.map((entry) => entry.record.erasable.status)).toStrictEqual([
     'readable',
+    'readable',
+  ]);
+});
+
+test('it shreds only the summaries before the sequence it is given', async () => {
+  const ctx = await setupTest();
+
+  const written = await writeRecords(ctx.log.log, [
+    {
+      kind: 'model.session_summarized',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { throughSequence: 0 },
+      erasable: { text: 'An older summary of the harbour trip.' },
+    },
+    {
+      kind: 'model.session_summarized',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { throughSequence: 1 },
+      erasable: { text: 'The newer summary of the harbour trip.' },
+    },
+  ]);
+
+  // with no second record, null shreds both and the test fails
+  await removeSummaryKeys(ctx.log.log, 'conversation', written.at(1)?.sequence ?? null);
+
+  const entries = await readRecords(ctx.log.log, { afterSequence: 0 });
+
+  expect(entries.map((entry) => entry.record.erasable.status)).toStrictEqual([
+    'shredded',
     'readable',
   ]);
 });
@@ -83,8 +114,8 @@ test('it runs again over summaries whose keys are already gone', async () => {
     },
   ]);
 
-  await removeSummaryKeys(ctx.log.log, 'conversation');
-  await removeSummaryKeys(ctx.log.log, 'conversation');
+  await removeSummaryKeys(ctx.log.log, 'conversation', null);
+  await removeSummaryKeys(ctx.log.log, 'conversation', null);
 
   const entries = await readRecords(ctx.log.log, { afterSequence: 0 });
 

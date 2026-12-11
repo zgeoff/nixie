@@ -185,7 +185,7 @@ test('it reads a session summary whose key a cleanup deleted as a gap that is no
 
   invariant(summary);
 
-  await removeSummaryKeys(ctx.memory.log, 'conversation');
+  await removeSummaryKeys(ctx.memory.log, 'conversation', null);
 
   const entry = await ctx.readOnlyEntry(summary.sequence, ctx.memory.deploymentKey);
 

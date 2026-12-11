@@ -11,16 +11,25 @@ type RecordTables = Readonly<{
   };
 }>;
 
-export async function removeSummaryKeys(log: Pick<Log, 'writer'>, taskID: string): Promise<void> {
-  const rows = await log.writer.db
+// Removes the keys of the thread's summaries before the sequence, or of every summary when it is
+// null.
+export async function removeSummaryKeys(
+  log: Pick<Log, 'writer'>,
+  taskID: string,
+  beforeSequence: number | null,
+): Promise<void> {
+  const summaries = log.writer.db
     .$extendTables<RecordTables>()
     .selectFrom('records')
     .select('key_id')
     .where('thread', '=', taskID)
     .where('kind', '=', 'model.session_summarized')
-    .where('key_id', 'is not', null)
-    .orderBy('sequence')
-    .execute();
+    .where('key_id', 'is not', null);
+
+  const bounded =
+    beforeSequence === null ? summaries : summaries.where('sequence', '<', beforeSequence);
+
+  const rows = await bounded.orderBy('sequence').execute();
 
   await rows.reduce(
     (removed, row) =>
