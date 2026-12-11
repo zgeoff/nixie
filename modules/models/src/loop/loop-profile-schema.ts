@@ -15,7 +15,13 @@ export const loopProfileSchema = z
   .strictObject({
     harness: z.literal('loop'),
     api: z.enum(['anthropic-messages', 'openai-responses']),
-    base_url: z.url({ protocol: /^https?$/u }),
+    base_url: z.url({ protocol: /^https?$/u }).superRefine((baseURL, ctx) => {
+      const problem = pickBaseURLProblem(baseURL);
+
+      if (problem !== null) {
+        ctx.addIssue({ code: 'custom', message: problem });
+      }
+    }),
     credential: z.union([deploymentReference, storedReference]),
     model: z.string().min(1),
     effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
@@ -57,6 +63,31 @@ export const loopProfileSchema = z
     planLogin: input.plan_login,
     toolSearch: input.tool_search,
   }));
+
+// The base path becomes the broker's path globs, where a `*` matches any segment, and the guest
+// frame carries the whole URL, so a credential in it would reach the sandbox. Each message names
+// the key and never the value.
+function pickBaseURLProblem(baseURL: string): string | null {
+  const url = new URL(baseURL);
+
+  if (url.username !== '' || url.password !== '') {
+    return 'base_url holds a user name or password: name the credential in credential instead';
+  }
+
+  if (baseURL.includes('?')) {
+    return 'base_url holds a query: a loop profile takes an origin and a path only';
+  }
+
+  if (baseURL.includes('#')) {
+    return 'base_url holds a fragment: a loop profile takes an origin and a path only';
+  }
+
+  if (baseURL.includes('*')) {
+    return 'base_url holds a *, which the broker reads as a wildcard in its path';
+  }
+
+  return null;
+}
 
 // the sandbox's path starts after the origin, so the broker's grant on this host covers it
 function isChatGPTBaseURL(baseURL: string): boolean {

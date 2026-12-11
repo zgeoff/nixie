@@ -90,6 +90,49 @@ test('it refuses a ChatGPT plan profile whose base_url is not the ChatGPT origin
   ]);
 });
 
+test.each([
+  [
+    'a user name and password',
+    'https://keeper:s3cret-pass@models.example.test',
+    'base_url holds a user name or password: name the credential in credential instead',
+  ],
+  [
+    'a query',
+    'https://models.example.test/v1?key=s3cret-pass',
+    'base_url holds a query: a loop profile takes an origin and a path only',
+  ],
+  [
+    'a fragment',
+    'https://models.example.test/v1#s3cret-pass',
+    'base_url holds a fragment: a loop profile takes an origin and a path only',
+  ],
+  [
+    'a * path segment',
+    'https://models.example.test/*/v1',
+    'base_url holds a *, which the broker reads as a wildcard in its path',
+  ],
+])(
+  'it refuses a base_url with %s, naming the key and never the value',
+  (_name, baseURL, message) => {
+    const ctx = setupTest();
+    const result = loopProfileSchema.safeParse(ctx.buildInput({ base_url: baseURL }));
+
+    expect(
+      result.error?.issues.map((issue) => ({ path: issue.path, message: issue.message })),
+    ).toStrictEqual([{ path: ['base_url'], message }]);
+  },
+);
+
+test('it reads a base_url with a path into the profile unchanged', () => {
+  const ctx = setupTest();
+
+  const result = loopProfileSchema.safeParse(
+    ctx.buildInput({ base_url: 'https://models.example.test/anthropic' }),
+  );
+
+  expect(result.data?.baseURL).toBe('https://models.example.test/anthropic');
+});
+
 test('it reads a ChatGPT plan profile on the ChatGPT origin', () => {
   const ctx = setupTest();
 
