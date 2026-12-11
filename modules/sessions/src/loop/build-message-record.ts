@@ -1,6 +1,5 @@
 import type { RecordInput } from '@heynixie/log/records';
 import { messageFieldsSchema, modelMessageCodec } from '@heynixie/models';
-import type { ModelCallUsage } from '@heynixie/wire/loop';
 import { toStoredUsage } from './to-stored-usage';
 import type { AnswerFrame, StepWriter } from './types';
 
@@ -8,9 +7,6 @@ export interface MessageAnswer {
   // the sequence of the request's model.request_started
   readonly request: number;
   readonly frame: AnswerFrame;
-
-  // the usage the message holds when the answer reports none
-  readonly estimate: ModelCallUsage;
 }
 
 export function buildMessageRecord(loop: StepWriter, answer: MessageAnswer): RecordInput {
@@ -23,8 +19,7 @@ export function buildMessageRecord(loop: StepWriter, answer: MessageAnswer): Rec
     request: answer.request,
     stop: frame.stop,
     calls,
-    usage: toStoredUsage(frame.usage ?? answer.estimate),
-    ...(frame.usage === undefined ? { isEstimated: true } : {}),
+    ...(frame.usage === undefined ? {} : { usage: toStoredUsage(frame.usage) }),
   });
 
   return {

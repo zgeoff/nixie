@@ -388,7 +388,7 @@ test("it holds the turn's step in flight when the forget.message call of its own
       requests: 4,
       repeatedRequests: 0,
       messages: 3,
-      requestEnds: ['interrupted estimated'],
+      requestEnds: ['interrupted uncounted'],
       turnEnds: ['finished', 'finished'],
       keptReplies: 2,
       voidedKeptReplies: 0,

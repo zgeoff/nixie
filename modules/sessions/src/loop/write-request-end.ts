@@ -7,27 +7,28 @@ import { writeStepRecords } from './write-step-records';
 export interface RequestEndFields {
   readonly outcome: 'interrupted' | 'failed' | 'aborted';
   readonly error?: string;
-  readonly usage: ModelCallUsage;
-  readonly isEstimated?: true;
+
+  // absent when the guest reported none
+  readonly usage?: ModelCallUsage;
   readonly detail?: string;
 }
 
-// Stores a request's end once, while no message and no end names the request, and counts its
-// usage toward the run's budget.
+// Stores a request's end once, while no message and no end names the request, and counts the
+// usage its guest reported toward the run's budget. An end with no usage counts nothing.
 export async function writeRequestEnd(
   loop: LoopStep,
   request: number,
   fields: RequestEndFields,
 ): Promise<void> {
   const run = loop.step.run;
+  const usage = fields.usage;
 
   const payload = modelRequestEndedCodec.parse({
     ...run.model,
     request,
     outcome: fields.outcome,
     ...(fields.error === undefined ? {} : { error: fields.error }),
-    usage: toStoredUsage(fields.usage),
-    ...(fields.isEstimated === undefined ? {} : { isEstimated: true }),
+    ...(usage === undefined ? {} : { usage: toStoredUsage(usage) }),
   });
 
   const record = {
@@ -39,7 +40,7 @@ export async function writeRequestEnd(
 
   const written = await writeStepRecords(loop, [record], { openRequest: request });
 
-  if (written !== null) {
-    await run.onModelCall?.(fields.usage);
+  if (written !== null && usage !== undefined) {
+    await run.onModelCall?.(usage);
   }
 }

@@ -4,10 +4,8 @@ import { buildLoopStepError } from './build-loop-step-error';
 import { buildRefusedError } from './build-refused-error';
 import { buildTranscriptInput } from './build-transcript-input';
 import { collectImageBytes } from './collect-image-bytes';
-import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
 import { pickRefusedRequest } from './pick-refused-request';
-import { pickRequestEstimate } from './pick-request-estimate';
 import { readTranscriptImages } from './read-transcript-images';
 import { runLoopAnswer } from './run-loop-answer';
 import { runModelRequest } from './run-model-request';
@@ -55,9 +53,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
   const end = sent.end;
 
   if (end.kind === 'answer') {
-    const estimate = pickRequestEstimate(collectTranscript(loop.records), sent.inputBytes);
-
-    await runLoopAnswer(loop, sent.request, end.frame, estimate);
+    await runLoopAnswer(loop, sent.request, end.frame);
 
     return 'ended';
   }

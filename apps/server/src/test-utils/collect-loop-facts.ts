@@ -38,7 +38,7 @@ export interface LoopFacts {
   readonly messages: number;
 
   // each model.request_ended as its outcome, its error after a colon when it holds one, and
-  // `estimated` after a space when its usage is an estimate
+  // `uncounted` after a space when it holds no usage
   readonly requestEnds: readonly string[];
   readonly turnEnds: readonly string[];
   readonly keptReplies: number;
@@ -117,7 +117,7 @@ export function collectLoopFacts(
         const outcome = String(record.payload['outcome']);
         const named = typeof error === 'string' ? `${outcome}:${error}` : outcome;
 
-        return record.payload['isEstimated'] === true ? `${named} estimated` : named;
+        return record.payload['usage'] === undefined ? `${named} uncounted` : named;
       }),
     turnEnds: records
       .filter((record) => record.kind === 'model.turn_ended')

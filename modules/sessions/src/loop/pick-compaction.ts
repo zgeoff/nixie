@@ -67,13 +67,22 @@ export function pickCompaction(
 }
 
 // A compaction's message comes before the opening it leads to, so every message of the transcript
-// answers a turn request.
+// answers a turn request. A message whose guest reported no usage gives way to the newest one that
+// reported some.
 function findContextSize(transcript: readonly LogRecord[]): number | null {
-  const message = transcript.findLast((record) => record.kind === modelMessageCodec.kind);
+  const usages = transcript.flatMap((record) => {
+    if (record.kind !== modelMessageCodec.kind) {
+      return [];
+    }
 
-  return message === undefined
-    ? null
-    : toContextTokens(modelMessageCodec.decode(message.payload).usage);
+    const usage = modelMessageCodec.decode(record.payload).usage;
+
+    return usage === undefined ? [] : [usage];
+  });
+
+  const newest = usages.at(-1);
+
+  return newest === undefined ? null : toContextTokens(newest);
 }
 
 function isOverflowed(transcript: readonly LogRecord[], request: number): boolean {

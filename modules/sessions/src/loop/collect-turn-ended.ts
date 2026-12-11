@@ -30,15 +30,22 @@ export function collectTurnEnded(
   const compactions = collectCompactionRequests(records);
 
   // a compaction's message holds a summary, which no reply and no context of the turn comes from
-  const message = records.findLast(
-    (record) =>
-      record.kind === modelMessageCodec.kind &&
-      !compactions.has(modelMessageCodec.decode(record.payload).request),
-  );
+  const messages = records.flatMap((record) => {
+    if (record.kind !== modelMessageCodec.kind) {
+      return [];
+    }
 
-  const answered = message === undefined ? null : modelMessageCodec.decode(message.payload);
+    const message = modelMessageCodec.decode(record.payload);
+
+    return compactions.has(message.request) ? [] : [message];
+  });
+
+  const answered = messages.at(-1) ?? null;
   const turns = records.filter((record) => record.kind === modelRequestStartedCodec.kind).length;
-  const contextSize = answered === null ? null : toContextTokens(answered.usage);
+
+  // the newest answer whose guest reported usage, when the newest reported none
+  const reported = messages.findLast((message) => message.usage !== undefined)?.usage;
+  const contextSize = reported === undefined ? null : toContextTokens(reported);
 
   return {
     ...end,

@@ -9,9 +9,10 @@ interface RequestEndedOverrides {
   readonly request?: number;
   readonly outcome?: RequestEndedPayload['outcome'];
   readonly error?: RequestEndedPayload['error'];
+  readonly usage?: RequestEndedPayload['usage'];
 }
 
-// A request that a kill cut, with an estimate of its usage, unless a test gives another end.
+// A request that a kill cut, which holds no usage, unless a test gives another end or a usage.
 export function buildMockRequestEndedRecord(overrides: RequestEndedOverrides = {}): LogRecord {
   const outcome = overrides.outcome ?? 'interrupted';
 
@@ -25,14 +26,7 @@ export function buildMockRequestEndedRecord(overrides: RequestEndedOverrides = {
       request: overrides.request ?? 2,
       outcome,
       ...(overrides.error === undefined ? {} : { error: overrides.error }),
-      usage: {
-        uncachedInputTokens: 820,
-        cacheReadTokens: 0,
-        cacheWrite5mTokens: 0,
-        cacheWrite1hTokens: 0,
-        outputTokens: 0,
-      },
-      isEstimated: true,
+      ...(overrides.usage === undefined ? {} : { usage: overrides.usage }),
     }),
     erasable: { status: 'readable', fields: {} },
   });

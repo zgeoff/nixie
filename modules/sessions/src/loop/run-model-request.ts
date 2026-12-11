@@ -39,7 +39,6 @@ export interface ModelRequest {
 export interface SentRequest {
   // the sequence of its model.request_started
   readonly request: number;
-  readonly inputBytes: number;
 }
 
 export interface ModelRequestEnd extends SentRequest {
@@ -67,12 +66,10 @@ export async function runModelRequest(
 
   requireFrameWithinLimit(loop, body);
 
-  const inputBytes = countInputBytes(model.serialized);
-
   const request = await writeRequestStart(loop, {
     purpose: model.purpose,
     inputHash: model.inputHash,
-    inputBytes,
+    inputBytes: countInputBytes(model.serialized),
   });
 
   if (NIXIE_TEST_BUILD && model.purpose === 'turn') {
@@ -88,7 +85,7 @@ export async function runModelRequest(
   const started = await startRequestGuest(loop, log);
 
   if (started.guest === null) {
-    return { request, inputBytes, end: buildNoGuestEnd(started.error) };
+    return { request, end: buildNoGuestEnd(started.error) };
   }
 
   const guest = bindGuestStop(loop, started.guest, log);
@@ -108,7 +105,7 @@ export async function runModelRequest(
     log,
   });
 
-  return { request, inputBytes, end };
+  return { request, end };
 }
 
 // The run's turn profile, after the model gateway's route and a plan's login filled it. Only a

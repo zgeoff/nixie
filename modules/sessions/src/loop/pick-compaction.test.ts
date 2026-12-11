@@ -75,6 +75,30 @@ test.each<[string, LogRecord[], Partial<CompactionFacts>, CompactionNeed | null]
     { kind: 'compact', trigger: 'threshold', contextSize: 190_000 },
   ],
   [
+    'a transcript whose newest answer reported no usage, past the threshold by the answer before',
+    [
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockInputAddedRecord({ sequence: 2 }),
+      buildMockRequestStartedRecord({ sequence: 3 }),
+      buildMockMessageRecord({
+        sequence: 4,
+        request: 3,
+        usage: {
+          uncachedInputTokens: 169_900,
+          cacheReadTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
+          outputTokens: 100,
+        },
+      }),
+      buildMockInputAddedRecord({ sequence: 5 }),
+      buildMockRequestStartedRecord({ sequence: 6 }),
+      buildMockMessageRecord({ sequence: 7, request: 6, usage: null }),
+    ],
+    {},
+    { kind: 'compact', trigger: 'threshold', contextSize: 170_000 },
+  ],
+  [
     'a transcript with no answer since its opening',
     [buildMockTranscriptOpenedRecord({ sequence: 1 }), buildMockInputAddedRecord({ sequence: 2 })],
     {},

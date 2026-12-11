@@ -30,7 +30,7 @@ test.each([
     requests: 4,
     frames: 4,
     isResent: false,
-    ends: ['failed:guest estimated'],
+    ends: ['failed:guest uncounted'],
     repeated: 1,
   },
   {
@@ -43,7 +43,7 @@ test.each([
     requests: 4,
     frames: 5,
     isResent: true,
-    ends: ['failed:guest estimated'],
+    ends: ['failed:guest uncounted'],
     repeated: 1,
   },
   {

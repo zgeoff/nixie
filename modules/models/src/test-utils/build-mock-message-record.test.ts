@@ -96,3 +96,13 @@ test('it stores the usage a test gives', () => {
 
   expect(buildMockMessageRecord({ usage }).payload['usage']).toStrictEqual(usage);
 });
+
+test('it stores no usage when a test gives null', () => {
+  expect(buildMockMessageRecord({ usage: null }).payload).toStrictEqual({
+    model: 'claude-test-1',
+    profile: 'chat-direct',
+    request: 2,
+    stop: 'end',
+    calls: 0,
+  });
+});

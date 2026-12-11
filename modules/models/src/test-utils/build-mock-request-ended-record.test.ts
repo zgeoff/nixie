@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockRequestEndedRecord } from './build-mock-request-ended-record';
 
-test('it builds an interrupted request with an estimated usage', () => {
+test('it builds an interrupted request with no usage', () => {
   expect(buildMockRequestEndedRecord({ sequence: 8, request: 7 })).toStrictEqual({
     sequence: 8,
     recordedAt: expect.any(Date),
@@ -19,17 +19,21 @@ test('it builds an interrupted request with an estimated usage', () => {
       profile: 'chat-direct',
       request: 7,
       outcome: 'interrupted',
-      usage: {
-        uncachedInputTokens: 820,
-        cacheReadTokens: 0,
-        cacheWrite5mTokens: 0,
-        cacheWrite1hTokens: 0,
-        outputTokens: 0,
-      },
-      isEstimated: true,
     },
     erasable: { status: 'readable', fields: {} },
   });
+});
+
+test('it stores the usage a test gives', () => {
+  const usage = {
+    uncachedInputTokens: 820,
+    cacheReadTokens: 0,
+    cacheWrite5mTokens: 0,
+    cacheWrite1hTokens: 0,
+    outputTokens: 0,
+  };
+
+  expect(buildMockRequestEndedRecord({ usage }).payload['usage']).toStrictEqual(usage);
 });
 
 test('it builds a failed request with the error a test gives', () => {
@@ -39,13 +43,5 @@ test('it builds a failed request with the error a test gives', () => {
     request: 2,
     outcome: 'failed',
     error: 'guest',
-    usage: {
-      uncachedInputTokens: 820,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-    isEstimated: true,
   });
 });

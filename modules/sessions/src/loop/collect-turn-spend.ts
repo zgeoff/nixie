@@ -46,15 +46,18 @@ export function collectTurnSpend(
 
 // A compaction's message has its summary record, which holds its usage and its dollars, so the
 // turn leaves it out. A compaction request that failed counts through its end, as any request does.
+// A record whose guest reported no usage counts nothing.
 function pickRequestUsage(record: LogRecord, compactions: ReadonlySet<number>): ModelCallUsage[] {
   if (record.kind === modelMessageCodec.kind) {
     const message = modelMessageCodec.decode(record.payload);
 
-    return compactions.has(message.request) ? [] : [message.usage];
+    return compactions.has(message.request) || message.usage === undefined ? [] : [message.usage];
   }
 
   if (record.kind === modelRequestEndedCodec.kind) {
-    return [modelRequestEndedCodec.decode(record.payload).usage];
+    const usage = modelRequestEndedCodec.decode(record.payload).usage;
+
+    return usage === undefined ? [] : [usage];
   }
 
   return [];

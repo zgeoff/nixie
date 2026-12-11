@@ -15,7 +15,6 @@ test('it decodes the payload a writer encodes', () => {
       cacheWrite1hTokens: 0,
       outputTokens: 0,
     },
-    isEstimated: true,
   });
 
   expect(modelRequestEndedCodec.decode(payload)).toStrictEqual({
@@ -31,8 +30,20 @@ test('it decodes the payload a writer encodes', () => {
       cacheWrite1hTokens: 0,
       outputTokens: 0,
     },
-    isEstimated: true,
   });
+});
+
+test('it decodes the payload of a request whose guest reported no usage', () => {
+  const fields = {
+    model: 'claude-test-1',
+    profile: 'chat-direct',
+    request: 61,
+    outcome: 'interrupted' as const,
+  };
+
+  expect(modelRequestEndedCodec.decode(modelRequestEndedCodec.encode(fields))).toStrictEqual(
+    fields,
+  );
 });
 
 test('it refuses the detail of a failure in the payload', () => {

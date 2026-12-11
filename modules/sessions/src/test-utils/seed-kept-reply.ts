@@ -37,7 +37,6 @@ export async function seedKeptReply(
   const written = await writeLoopAnswer(loop, {
     request,
     frame: { ...answer, request },
-    estimate: answer.usage,
   });
 
   const reply = written?.find((record) => record.kind === modelReplyCodec.kind);

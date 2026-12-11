@@ -36,24 +36,45 @@ test('it decodes the payload a writer encodes', () => {
   });
 });
 
-test('it decodes a payload whose usage the host estimated', () => {
+test('it decodes a payload whose guest reported no usage', () => {
   const fields = {
     model: 'gpt-test-1',
     profile: 'chat-direct',
     request: 62,
     stop: 'end' as const,
     calls: 0,
-    usage: {
-      uncachedInputTokens: 480,
-      cacheReadTokens: 0,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 0,
-    },
-    isEstimated: true as const,
   };
 
   expect(modelMessageCodec.decode(modelMessageCodec.encode(fields))).toStrictEqual(fields);
+});
+
+test('it decodes a stored payload that holds an estimate mark, and drops the mark', () => {
+  const usage = {
+    uncachedInputTokens: 480,
+    cacheReadTokens: 0,
+    cacheWrite5mTokens: 0,
+    cacheWrite1hTokens: 0,
+    outputTokens: 0,
+  };
+
+  const decoded = modelMessageCodec.decode({
+    model: 'gpt-test-1',
+    profile: 'chat-direct',
+    request: 62,
+    stop: 'end',
+    calls: 0,
+    usage,
+    isEstimated: true,
+  });
+
+  expect(decoded).toStrictEqual({
+    model: 'gpt-test-1',
+    profile: 'chat-direct',
+    request: 62,
+    stop: 'end',
+    calls: 0,
+    usage,
+  });
 });
 
 test('it refuses a call name in the payload', () => {

@@ -18,10 +18,9 @@ export const modelRequestEndedCodec = defineRecordCodec(
       request: z.int().nonnegative(),
       outcome: z.enum(['interrupted', 'failed', 'aborted']),
       error: errorSchema.exactOptional(),
-      usage: storedCallUsageSchema,
 
-      // set when the guest reported no usage
-      isEstimated: z.literal(true).exactOptional(),
+      // absent when the guest reported none, so the request counts nothing
+      usage: storedCallUsageSchema.exactOptional(),
     })
     .refine((payload) => (payload.outcome === 'failed') === (payload.error !== undefined), {
       path: ['error'],
