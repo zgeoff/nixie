@@ -1,5 +1,5 @@
 import type { MigrationSummary } from '@heynixie/db/migration';
-import type { ReleasedImageKey } from '@heynixie/sandbox';
+import type { SandboxImageKey } from '@heynixie/sandbox';
 import { sandboxImageKeys } from '@heynixie/sandbox';
 import type { z } from 'zod';
 import { releaseImagesSchema } from './release-images-schema';
@@ -19,7 +19,7 @@ export interface ReleaseManifestInputs {
   readonly version: string;
   readonly commit: string;
   readonly images: ReleaseImages;
-  readonly sandboxImages: Readonly<Record<ReleasedImageKey, string>>;
+  readonly sandboxImages: Readonly<Record<SandboxImageKey, string>>;
   readonly migrations: MigrationSummary;
   readonly configSchema: ConfigSchemaSummary;
 }
