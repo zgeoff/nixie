@@ -2,8 +2,8 @@
 
 The vault holds the passwords of the accounts nixie signs in to, and the payment cards it may use,
 each one sealed. On the vault page, the user lists, adds, changes, reveals, locks and forgets the
-entries and the cards, and manages the groups. Each change asks for a passkey bound to that request,
-and a reveal asks for a fresh tap each time. The page never shows a card's number.
+entries and the cards, and manages the groups. A reveal asks for a fresh tap each time. A forget
+asks for a tap that the last tap covers for 10 minutes. The page never shows a card's number.
 
 ## Sub-features
 
@@ -16,8 +16,10 @@ and a reveal asks for a fresh tap each time. The page never shows a card's numbe
   never its number.
 - groups: the region "Groups" lists the groups, with the default one marked, and adds one from "Name
   of the new group".
-- passkey: each change needs a passkey tap. With no passkey set up, a press shows an alert that asks
-  for the first passkey, and nothing is stored.
+- passkey: a forget needs a passkey tap, and so does a move of an entry to a group that an allow
+  rule covers. An add, a change of the groups and a move between groups that no allow rule covers
+  need none. With no passkey set up, a forget shows an alert that asks for the first passkey, and
+  nothing is forgotten.
 
 ## How a user reaches it
 
@@ -35,9 +37,8 @@ bun verify browser goto /vault
 bun verify db query "select name, is_default from vault_groups"
 ```
 
-Read the entries, fill the form as a user does, and press the button. A browser that `bun verify`
-drives can't give a passkey, so read the refusal, and the entries again: no "library card" was
-added.
+Read the entries, fill the form as a user does, and press the button. The add asks for no passkey,
+so the entries list "library card" afterwards.
 
 ```wringer
 bun verify db query "select entry_id, account, state from vault_entries"
@@ -54,8 +55,8 @@ button "Add card".
 
 ## Gotchas
 
-- An add, a change, a reveal and a first lock each need a passkey tap, which `bun verify` can't
-  give. Say in `--not-reached` of `done` which of them you couldn't drive. The repo's unit and
-  browser tests cover them.
+- A reveal, a forget and a first lock each need a passkey tap, which `bun verify` can't give. Say in
+  `--not-reached` of `done` which of them you couldn't drive. The repo's unit and browser tests
+  cover them.
 - `vault_entries` gains rows from `action sign-in-to-account` and `action pay-with-card` of the
   [vault-accounts map](feature-vault-accounts.md). Read the entries before you drive.

@@ -2,9 +2,9 @@
 
 The admin page holds the controls that correct nixie's own state: keys for model profiles, a switch
 for each connection, and links to the pages that correct state in place. It also reads the health of
-the model gateway, of each plan login and of the backups. Reading the page needs no passkey. Each
-control that changes something needs one, so a nixie with no passkey refuses the change and keeps
-its state.
+the model gateway, of each plan login and of the backups. Reading the page needs no passkey. Storing
+a model key and turning a connection on need one, so a nixie with no passkey refuses the change and
+keeps its state. Turning a connection off needs none.
 
 ## Sub-features
 
@@ -17,8 +17,8 @@ its state.
   says there is none.
 - correct-in-place: the region "Pages that correct state in place" links "Proposals" and "Mandates",
   and "Spending" too when the spend feature is on.
-- passkey: with no passkey set up, a control shows an alert that asks for the first passkey, and the
-  state stays.
+- passkey: with no passkey set up, storing a key or turning a connection on shows an alert that asks
+  for the first passkey, and the state stays.
 
 ## How a user reaches it
 
@@ -33,8 +33,8 @@ bun verify browser goto /admin
 ```
 
 For a connection switch, connect the account as the
-[google-connections map](feature-google-connections.md) says, then press the switch, and read the
-refusal and that the connection stays on:
+[google-connections map](feature-google-connections.md) says, then press the switch, and read that
+the connection is off, which takes no passkey:
 
 ```wringer
 bun verify browser goto /admin
@@ -43,10 +43,13 @@ bun verify browser snapshot
 bun verify db query "select binding, status, turned_off_at is null as is_on from connections"
 ```
 
+Press "Turn on <account>" to read the refusal that asks for a passkey, and that the connection stays
+off.
+
 ## Gotchas
 
-- A change needs a passkey tap, which `bun verify` can't give. Say in `--not-reached` of `done`
-  which changes you couldn't drive.
+- Storing a key and turning a connection on need a passkey tap, which `bun verify` can't give. Say
+  in `--not-reached` of `done` which changes you couldn't drive.
 - The local test build has no backup, and no model gateway unless the run started with
   `NIXIE_VERIFY_SPEND=1`, so those health rows show their idle states.
 - On `local`, the "Spending" link shows only on a run started with `NIXIE_VERIFY_SPEND=1`, and the

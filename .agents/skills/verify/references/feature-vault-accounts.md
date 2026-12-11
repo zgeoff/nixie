@@ -33,9 +33,8 @@ back, and the model's result shows the vault marker in its place, such as
 ## How to drive it
 
 Start the run with `NIXIE_VERIFY_VAULT=1`, or `NIXIE_VERIFY_WALLET=1` for a payment. Each action
-adds what the vault page adds only after a passkey tap, sends the user's message and queues the
-model's turn, which opens a test build page. Queue the reply for the turn after the answer, then
-read the held call:
+adds what the vault page adds, sends the user's message and queues the model's turn, which opens a
+test build page. Queue the reply for the turn after the answer, then read the held call:
 
 ```wringer
 bun verify action sign-in-to-account --text 'The assistant is waiting to sign in.'

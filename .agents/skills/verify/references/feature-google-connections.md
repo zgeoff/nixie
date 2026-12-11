@@ -2,8 +2,9 @@
 
 On the connections page, the user sets up Google and sees the connected accounts. The user creates
 an OAuth client in their own Google Cloud project, registers it on the page, presses Connect,
-consents on Google's page and lands on the connection's page. Forget there revokes the grant and
-deletes the connection's keys.
+consents on Google's page and lands on the connection's page. A new connection takes a passkey tap,
+which the last tap covers for 10 minutes; with none covering it, the page "Finish connecting" asks
+for it. Forget there revokes the grant and deletes the connection's keys.
 
 ## Sub-features
 
@@ -15,6 +16,9 @@ deletes the connection's keys.
 - connection-page: after the consent, the page shows the account as its heading, its status, the
   scopes granted and the button "Forget this connection". The list under "Your connections" links
   it.
+- finish: with no tap covering the consent, Google's return opens `/settings/connections/finish`,
+  which shows the button "Finish connecting". A nixie with no passkey set up refuses the consent
+  with `NO_PASSKEY`, and keeps it to use again.
 - forget: "Forget this connection", then "Forget for good", revokes the grant and removes the keys.
   The page then shows the erasure, the revocation and the key backups apart.
 
@@ -25,7 +29,8 @@ deletes the connection's keys.
 ## How to drive it
 
 The local test build reaches Google's endpoints at a fake Google that the harness serves, whose
-consent passes at once as `verify@example.test`. Register the client and connect:
+consent passes at once as `verify@example.test`. Register the client and connect. The consent of a
+new account ends on the page "Finish connecting", because `bun verify` can't give the tap:
 
 ```wringer
 bun verify browser goto /settings/connections
@@ -45,6 +50,10 @@ bun verify db query "select binding, status, refresh_token_sealed is null as no_
 ```
 
 ## Gotchas
+
+- A new connection takes a passkey tap, which `bun verify` can't give, so the check stops on "Finish
+  connecting" and `connections` stays empty. Say in `--not-reached` of `done` that you couldn't
+  finish the consent, and that the maps that need a connected account were out of reach.
 
 - The [gmail](feature-gmail.md), [calendar](feature-calendar.md) and [drive](feature-drive.md) maps
   need the connection: forget it only after their checks, or connect again.

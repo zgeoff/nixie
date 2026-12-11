@@ -85,7 +85,10 @@ expires.
 When the user forgets an entry, the vault invalidates old bindings so fills cannot start with the
 removed credential. The vault waits for any secret handoffs in progress before destroying the
 entry's keys. To forget a locked entry, the user must tap a passkey again for that request, even
-after approving other vault writes. [Forgetting](../core/forgetting.md)
+while the passkey window is open. Forgetting an unlocked entry takes a tap that the window covers.
+Adding an entry and a new secret on an unlocked entry take no tap, and a move to another group takes
+one only when it widens an allow rule ([what takes a tap](../channels/auth.md#what-takes-a-tap)).
+[Forgetting](../core/forgetting.md)
 
 ## Browser fills and returned secrets
 
