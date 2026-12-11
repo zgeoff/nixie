@@ -561,9 +561,6 @@ async function runTaskSessionCleanup(
   runner: TaskRunner,
   cause: SessionCleanupCause,
 ): Promise<void> {
-  // a reply can hold the images of what the forget removed, and a turn then reads the record
-  runner.options.inStepActions?.replies.clear();
-
   try {
     await removeForgottenThreadSummaries(runner.options.context, cause);
 
@@ -597,5 +594,8 @@ async function runTaskSessionCleanup(
   } finally {
     // A turn that was in flight can set a pause until it drains, so the clear comes last.
     runner.options.clearFetchPauses();
+
+    // a reply can hold the images of what the forget removed, and a turn then reads the record
+    runner.options.inStepActions?.replies.clear();
   }
 }

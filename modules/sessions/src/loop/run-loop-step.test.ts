@@ -2164,6 +2164,35 @@ test("it drops every approved call's reply it holds, with its images, when a for
   expect({ heldBefore, held: ctx.readHeldReplies() }).toStrictEqual({ heldBefore: 1, held: [] });
 });
 
+test("it drops an approved call's reply that the running step keeps while a forget cleans the sessions", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('The photo shows bed 3.') },
+  ]);
+
+  const cleanups: Promise<void>[] = [];
+
+  ctx.approval.isPending = true;
+  ctx.approval.images = [new Uint8Array(6).fill(7)];
+
+  ctx.insideGuard.run = async () => {
+    ctx.insideGuard.run = () => Promise.resolve();
+
+    cleanups.push(started.runner.cleanupSessions({ itemID: 'item-kale' }));
+
+    // the cleanup reads the held sandbox before it waits for the step, a macrotask later
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+  };
+
+  await ctx.sendMessage(started.runner, 'Did the photo arrive?');
+  await Promise.all(cleanups);
+
+  expect(ctx.readHeldReplies()).toStrictEqual([]);
+});
+
 test('it runs no approved call in a step that a forget cut after its claim, and the next step runs the call once', async () => {
   const ctx = await setupTest();
 

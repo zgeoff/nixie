@@ -178,29 +178,32 @@ export async function startConversationRunner(
       return runConversationStep(run, input);
     },
     cleanupSessions: async (cause) => {
-      // a reply can hold the images of what the forget removed, and a turn then reads the record
-      options.inStepActions?.replies.clear();
-
       const run = await hold.readHeld();
 
-      return runSessionCleanup(
-        {
-          context: options.context,
-          harness,
-          sandbox: run?.sandbox ?? null,
-          retireSandboxes: async () => {
-            const listed = await options.sandboxes.list(conversationTaskID);
+      try {
+        await runSessionCleanup(
+          {
+            context: options.context,
+            harness,
+            sandbox: run?.sandbox ?? null,
+            retireSandboxes: async () => {
+              const listed = await options.sandboxes.list(conversationTaskID);
 
-            for (const sandbox of [...(run === null ? [] : [run.sandbox]), ...listed]) {
-              retireSandbox(sandbox);
-            }
+              for (const sandbox of [...(run === null ? [] : [run.sandbox]), ...listed]) {
+                retireSandbox(sandbox);
+              }
+            },
+            command: options.command,
+            session,
+            clearFetchPauses: options.clearFetchPauses,
           },
-          command: options.command,
-          session,
-          clearFetchPauses: options.clearFetchPauses,
-        },
-        cause,
-      );
+          cause,
+        );
+      } finally {
+        // A reply can hold the images of what the forget removed, and a turn then reads the
+        // record. The cleanup waits for the running step, which can still keep one, so this follows.
+        options.inStepActions?.replies.clear();
+      }
     },
     stopCleanups,
     stop: () => {

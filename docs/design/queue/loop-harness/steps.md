@@ -479,8 +479,8 @@ Compaction and overflow:
   request, or below it by part of one. With a gateway, the gateway counts it.
 - **A frame past the guest's limit stops the thread until you forget the large input.** No later
   step leaves text out, so each step that meets it throws `frame_over_limit` again. It reaches you
-  as a conversation that waits, or a task that fails, with a cause that names the size. A forget of
-  the record that holds the text, or the expiry age, opens a new transcript without it.
+  as a conversation that waits, or a task that fails, with a cause that names the size. You put it
+  right by forgetting the message that holds the text, which opens a new transcript.
 - **An opening record inside a turn makes the model start the turn's work again.** A forget, the
   expiry age or an overflow in the middle of a turn does it. It reaches the model, which may repeat
   a direct write, and you see 2 copies. A turn that runs again does the same today.
