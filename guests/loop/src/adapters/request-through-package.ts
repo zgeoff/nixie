@@ -13,6 +13,7 @@ import { addOutputFormat } from './add-output-format';
 import { buildEventTap } from './build-event-tap';
 import { parseAPIError } from './parse-api-error';
 import { parseStreamEvent } from './parse-stream-event';
+import { readCappedText } from './read-capped-text';
 import { toModelAnswer } from './to-model-answer';
 import { toPackageContext } from './to-package-context';
 import type { APIError, StreamEvent } from './types';
@@ -38,6 +39,15 @@ export interface ModelRequest {
   readonly output?: JSONObject | undefined;
 }
 
+// A model API's error body is a few hundred bytes of JSON. The last Responses event repeats the
+// whole answer, so one event can hold every block of it. A whole answer, its reasoning and its
+// calls included, stays well under the response limit, which only a misbehaving API passes.
+const responseLimits = {
+  errorBodyBytes: 64 * 1024,
+  eventLength: 16 * 1024 * 1024,
+  responseBytes: 64 * 1024 * 1024,
+};
+
 // Each call builds its own models collection, so nothing outlives the request.
 export async function requestThroughPackage(
   route: PackageRoute,
@@ -61,32 +71,60 @@ export async function requestThroughPackage(
   const errorResponses: APIError[] = [];
   const events: StreamEvent[] = [];
 
-  const collectEvent = (data: unknown): void => {
-    const parsed = parseStreamEvent(data);
+  // the fixed detail of a response the guest refused to read on
+  let refusedDetail: string | null = null;
+  let sends = 0;
 
-    if (parsed !== null) {
-      events.push(parsed);
-    }
+  const collectEvent = (data: unknown): void => {
+    events.push(...parseStreamEvent(data));
+  };
+
+  const refuseResponse = (detail: string): never => {
+    refusedDetail ??= detail;
+    throw new Error(detail);
   };
 
   // The stream's own events say what the package's answer leaves out. The package's event hook
-  // misses an error event on the OpenAI key route, whose SDK throws on it first.
+  // misses an error event on the OpenAI key route, whose SDK throws on it first. A frame sends one
+  // request, and a redirect would send its body to a host outside the profile.
   const readRecordedResponse: SendRequest = async (url, init) => {
-    const response = await route.send(url, init);
+    sends += 1;
+
+    if (sends > 1) {
+      return refuseResponse('the provider package sent a second request for one frame');
+    }
+
+    const response = await route.send(url, { ...init, redirect: 'manual' });
+
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+
+      return refuseResponse(
+        'the model API answered with a redirect, which the guest never follows',
+      );
+    }
 
     if (!response.ok) {
-      const body = await response.clone().text();
+      const body = await readCappedText(response, responseLimits.errorBodyBytes);
+
+      if (body === null) {
+        return refuseResponse('the model API sent an error body past the guest limit');
+      }
 
       errorResponses.push(parseAPIError(response.status, body));
 
-      return response;
+      return new Response(body, response);
     }
 
     if (response.body === null) {
       return response;
     }
 
-    return new Response(response.body.pipeThrough(buildEventTap(collectEvent)), response);
+    const tap = buildEventTap(collectEvent, responseLimits, () => {
+      refusedDetail ??= 'the model API sent a response past the guest limit';
+    });
+
+    return new Response(response.body.pipeThrough(tap), response);
   };
 
   const stream = models.streamSimple(
@@ -96,6 +134,10 @@ export async function requestThroughPackage(
   );
 
   const message = await stream.result();
+
+  if (refusedDetail !== null && !request.signal.aborted) {
+    return { type: 'failed', error: 'unknown', detail: refusedDetail };
+  }
 
   return toModelAnswer(message, {
     model: request.profile.model,

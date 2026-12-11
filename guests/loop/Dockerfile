@@ -21,4 +21,4 @@ RUN useradd --create-home --home-dir /home/nixie --shell /usr/sbin/nologin nixie
 USER nixie
 WORKDIR /home/nixie
 ENV HOME=/home/nixie
-CMD ["bun", "--no-install", "/app/loop/main.js"]
+CMD ["bun", "--no-install", "--no-env-file", "/app/loop/main.js"]

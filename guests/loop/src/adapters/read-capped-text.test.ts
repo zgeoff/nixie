@@ -8,21 +8,28 @@ function setupTest() {
 
   return {
     cancelled,
-    buildResponse: (chunks: readonly string[]) =>
-      new Response(
+    buildResponse: (chunks: readonly string[]) => {
+      const left = [...chunks];
+
+      return new Response(
         new ReadableStream<Uint8Array>({
-          start: (controller) => {
-            for (const chunk of chunks) {
-              controller.enqueue(encoder.encode(chunk));
+          pull: (controller) => {
+            const chunk = left.shift();
+
+            if (chunk === undefined) {
+              controller.close();
+
+              return;
             }
 
-            controller.close();
+            controller.enqueue(encoder.encode(chunk));
           },
           cancel: () => {
             cancelled.push('body');
           },
         }),
-      ),
+      );
+    },
   };
 }
 

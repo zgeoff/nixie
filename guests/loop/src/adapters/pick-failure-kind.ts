@@ -42,6 +42,12 @@ const codeKinds: ReadonlyMap<string, FailureKind> = new Map([
   ['server_error', 'server_error'],
 ]);
 
+const transientKinds: ReadonlySet<FailureKind> = new Set([
+  'overloaded',
+  'rate_limit',
+  'server_error',
+]);
+
 // Picks the kind of a failed request from the API's status and the error's code. A message that
 // quotes another code changes nothing.
 export function pickFailureKind(error: APIError): FailureKind {
@@ -61,6 +67,18 @@ export function pickFailureKind(error: APIError): FailureKind {
     return error.code !== null && codeKinds.get(error.code) === 'quota' ? 'quota' : 'rate_limit';
   }
 
+  if (isOverflow(error)) {
+    return 'overflow';
+  }
+
+  const kind = error.code === null ? undefined : codeKinds.get(error.code);
+
+  // The API refused the request as the caller's, so a code that names a passing fault is wrong,
+  // and a retry would send the refused input again.
+  if (error.status === 400 || error.status === 413 || error.status === 422) {
+    return kind === undefined || transientKinds.has(kind) ? 'invalid_request' : kind;
+  }
+
   if (error.status === 529 || error.code === 'overloaded_error') {
     return 'overloaded';
   }
@@ -69,19 +87,7 @@ export function pickFailureKind(error: APIError): FailureKind {
     return 'server_error';
   }
 
-  if (isOverflow(error)) {
-    return 'overflow';
-  }
-
-  const kind = error.code === null ? undefined : codeKinds.get(error.code);
-
-  if (kind !== undefined) {
-    return kind;
-  }
-
-  return error.status === 400 || error.status === 413 || error.status === 422
-    ? 'invalid_request'
-    : 'unknown';
+  return kind ?? 'unknown';
 }
 
 const overflowMessagePattern = /^(?:prompt is too long|your input exceeds the context window)/iu;

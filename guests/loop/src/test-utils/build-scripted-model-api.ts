@@ -1,3 +1,5 @@
+import { match } from 'ts-pattern';
+
 // One server-sent event of a model API, named by its type
 export type StreamEvent = Readonly<Record<string, unknown>> & { readonly type: string };
 
@@ -9,12 +11,16 @@ export interface ScriptedStream {
 
   // LF when unset; the event stream standard allows each of these
   readonly lineEnd?: '\n' | '\r' | '\r\n';
+
+  // ends the stream after the last event's data line, with no blank line after it
+  readonly isUnended?: boolean;
 }
 
-// One scripted answer: a stream, or an error response before any stream
+// One scripted answer: a stream, an error response before any stream, or a redirect
 export type ScriptedAnswer =
   | ScriptedStream
-  | { readonly kind: 'error'; readonly status: number; readonly body: unknown };
+  | { readonly kind: 'error'; readonly status: number; readonly body: unknown }
+  | { readonly kind: 'redirect'; readonly status: number; readonly location: string };
 
 interface ScriptedRequest {
   readonly url: string;
@@ -52,9 +58,20 @@ export function buildScriptedModelAPI(answers: readonly ScriptedAnswer[]): Scrip
         );
       }
 
-      return answer.kind === 'error'
-        ? Response.json(answer.body, { status: answer.status })
-        : renderStream(answer, request.signal);
+      return match(answer)
+        .with({ kind: 'error' }, (refused) =>
+          Response.json(refused.body, { status: refused.status }),
+        )
+        .with(
+          { kind: 'redirect' },
+          (redirect) =>
+            new Response(null, {
+              status: redirect.status,
+              headers: { location: redirect.location },
+            }),
+        )
+        .with({ kind: 'stream' }, (stream) => renderStream(stream, request.signal))
+        .exhaustive();
     },
   };
 }
@@ -66,9 +83,11 @@ function renderStream(stream: ScriptedStream, signal: AbortSignal): Response {
   const end = stream.lineEnd ?? '\n';
   const isHeldOpen = stream.isHeldOpen === true;
 
-  const text = stream.events
+  const events = stream.events
     .map((event) => `event: ${event.type}${end}data: ${JSON.stringify(event)}${end}${end}`)
     .join('');
+
+  const text = stream.isUnended === true ? events.slice(0, -end.length) : events;
 
   const body = new ReadableStream<Uint8Array>({
     start: (controller) => {

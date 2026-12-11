@@ -67,6 +67,30 @@ test('it answers a scripted error with its status and body', async () => {
   expect([response.status, body]).toStrictEqual([401, { error: { type: 'authentication_error' } }]);
 });
 
+test('it answers a scripted redirect with its status and location', async () => {
+  const api = buildScriptedModelAPI([
+    { kind: 'redirect', status: 307, location: 'https://elsewhere.test/v1/messages' },
+  ]);
+
+  const response = await api.answerRequest(new Request('https://loop-model.test/v1/messages'));
+
+  expect([response.status, response.headers.get('location')]).toStrictEqual([
+    307,
+    'https://elsewhere.test/v1/messages',
+  ]);
+});
+
+test('it ends an unended stream after the last data line, with no blank line', async () => {
+  const api = buildScriptedModelAPI([
+    { kind: 'stream', isUnended: true, events: [{ type: 'message_start' }] },
+  ]);
+
+  const response = await api.answerRequest(new Request('https://loop-model.test/v1/messages'));
+  const text = await response.text();
+
+  expect(text).toBe('event: message_start\ndata: {"type":"message_start"}\n');
+});
+
 test('it ends a held stream with an error when the client aborts', async () => {
   const abort = new AbortController();
 

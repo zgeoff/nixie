@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
-import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import { brokerPlaceholder, encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 import type { LoopGuestFrame, ModelAnswer } from '@heynixie/wire/loop';
 import { loopGuestFrameSchema } from '@heynixie/wire/loop';
 import { runLoopGuest } from './run-loop-guest';
@@ -304,6 +304,101 @@ test('it stops reading, aborts the open request and writes nothing more on the f
     aborted: ['held'],
     writes: 1,
   });
+});
+
+test.each([
+  {
+    name: 'a failure detail that echoes the API key stand-in',
+    answer: {
+      type: 'failed' as const,
+      error: 'auth' as const,
+      detail: `bad key ${brokerPlaceholder}`,
+    },
+  },
+  {
+    name: 'answer text that holds the Claude plan stand-in',
+    answer: buildMockModelAnswer(`Your token is sk-ant-oat-${brokerPlaceholder}.`),
+  },
+])('it writes a fixed failure in place of $name', async (row) => {
+  const ctx = setupTest();
+  const running = ctx.runGuest({ request: () => Promise.resolve(row.answer) });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 14 }));
+  await ctx.endInput();
+
+  await running;
+
+  expect(ctx.frames).toStrictEqual([
+    {
+      request: 14,
+      type: 'failed',
+      error: 'guest',
+      detail: 'the guest held back an answer that holds the stand-in credential',
+    },
+  ]);
+});
+
+test('it writes a fixed failure in place of an answer that fails the wire schema', async () => {
+  const ctx = setupTest();
+
+  const running = ctx.runGuest({
+    request: () =>
+      Promise.resolve({
+        type: 'failed',
+        error: 'unknown',
+        detail: 'Overloaded',
+        usage: {
+          uncachedInputTokens: 40,
+          cacheReadTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
+          outputTokens: -1,
+        },
+      }),
+  });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 15 }));
+  await ctx.endInput();
+
+  await running;
+
+  expect(ctx.frames).toStrictEqual([
+    {
+      request: 15,
+      type: 'failed',
+      error: 'guest',
+      detail: 'the guest built an answer that fails the wire schema',
+    },
+  ]);
+});
+
+test('it lets go of an answered request while it waits for the next frame', async () => {
+  const ctx = setupTest();
+  const inputs: WeakRef<object>[] = [];
+
+  const running = ctx.runGuest({
+    request: (frameInput) => {
+      inputs.push(new WeakRef(frameInput));
+
+      return Promise.resolve(buildMockModelAnswer('Kale.'));
+    },
+  });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 16 }));
+
+  await waitForCondition(() => ctx.frames.length === 1);
+
+  await waitForCondition(() => {
+    Bun.gc(true);
+
+    return inputs[0]?.deref() === undefined;
+  });
+
+  await ctx.endInput();
+
+  await running;
+
+  expect(inputs.map((input) => input.deref())).toStrictEqual([undefined]);
 });
 
 test('it rejects a request that reuses the number of an open request', async () => {

@@ -1,6 +1,11 @@
-import { encodeFrame, hostFrameLimitBytes, makeFrameDecoder } from '@heynixie/wire/guest';
+import {
+  brokerPlaceholder,
+  encodeFrame,
+  hostFrameLimitBytes,
+  makeFrameDecoder,
+} from '@heynixie/wire/guest';
 import type { LoopGuestFrame, LoopHostFrame, ModelAnswer } from '@heynixie/wire/loop';
-import { loopHostFrameSchema } from '@heynixie/wire/loop';
+import { loopGuestFrameSchema, loopHostFrameSchema } from '@heynixie/wire/loop';
 import type { PickModelAdapter } from './types';
 
 export interface LoopGuestIO {
@@ -11,11 +16,6 @@ export interface LoopGuestIO {
 
 type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
 
-interface WriteFailure {
-  readonly kind: 'write_failed';
-  readonly error: unknown;
-}
-
 // Serves several requests at once. A frame that fails its schema, or a frame that fails to write,
 // rejects at once and aborts every open request, and the caller exits, because the host turns a
 // closed channel into a failed request, and a guest that can't write can answer nothing.
@@ -23,7 +23,7 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
   const open = new Map<number, AbortController>();
   const answering = new Set<Promise<void>>();
 
-  const writeFailure = Promise.withResolvers<WriteFailure>();
+  const writeFailure = makeWriteFailure();
   const writeFrame = makeFrameWriter(io.write);
 
   const answerAndWrite = async (frame: RequestFrame, signal: AbortSignal): Promise<void> => {
@@ -32,9 +32,9 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
     open.delete(frame.request);
 
     try {
-      await writeFrame({ request: frame.request, ...answer });
+      await writeFrame(pickSafeFrame({ request: frame.request, ...answer }));
     } catch (error) {
-      writeFailure.resolve({ kind: 'write_failed', error });
+      writeFailure.fail(error);
     }
   };
 
@@ -42,11 +42,7 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
 
   try {
     while (true) {
-      const next = await Promise.race([frames.next(), writeFailure.promise]);
-
-      if ('kind' in next) {
-        throw next.error;
-      }
+      const next = await writeFailure.watch(frames.next());
 
       if (next.done === true) {
         break;
@@ -73,11 +69,7 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
       void removeWhenAnswered(answering, answered);
     }
 
-    const settled = await Promise.race([Promise.all(answering), writeFailure.promise]);
-
-    if (!Array.isArray(settled)) {
-      throw settled.error;
-    }
+    await writeFailure.watch(Promise.all(answering));
   } catch (error) {
     for (const abort of open.values()) {
       abort.abort();
@@ -87,6 +79,52 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
     void closeFrames(frames);
     throw error;
   }
+}
+
+interface WriteFailure {
+  readonly fail: (error: unknown) => void;
+  readonly watch: <T>(pending: Promise<T>) => Promise<T>;
+}
+
+// The run waits on a read and on the first failed write at once. Each wait listens for the failure
+// only until it settles, so no finished read stays reachable from a failure that never comes.
+function makeWriteFailure(): WriteFailure {
+  let failure: { readonly error: unknown } | null = null;
+
+  const listeners = new Set<(error: unknown) => void>();
+
+  return {
+    fail: (error) => {
+      if (failure !== null) {
+        return;
+      }
+
+      failure = { error };
+
+      for (const listener of listeners) {
+        listener(error);
+      }
+    },
+    watch: async (pending) => {
+      if (failure !== null) {
+        throw failure.error;
+      }
+
+      const stopped = Promise.withResolvers<never>();
+
+      const listener = (error: unknown): void => {
+        stopped.reject(error);
+      };
+
+      listeners.add(listener);
+
+      try {
+        return await Promise.race([pending, stopped.promise]);
+      } finally {
+        listeners.delete(listener);
+      }
+    },
+  };
 }
 
 const encoder = new TextEncoder();
@@ -148,11 +186,35 @@ function toAbortedAnswer(answer: ModelAnswer): ModelAnswer {
       type: 'failed',
       error: 'aborted',
       detail: 'the host aborted the request',
-      usage: answer.usage,
+      ...(answer.usage === undefined ? {} : { usage: answer.usage }),
     };
   }
 
   return { ...answer, error: 'aborted' };
+}
+
+// Neither the stand-in credential nor a frame that fails the wire schema may reach the host. The
+// API's own text goes out as the detail, so an API that echoes the stand-in gets the fixed one.
+function pickSafeFrame(frame: LoopGuestFrame): LoopGuestFrame {
+  if (!loopGuestFrameSchema.safeParse(frame).success) {
+    return {
+      request: frame.request,
+      type: 'failed',
+      error: 'guest',
+      detail: 'the guest built an answer that fails the wire schema',
+    };
+  }
+
+  if (JSON.stringify(frame).includes(brokerPlaceholder)) {
+    return {
+      request: frame.request,
+      type: 'failed',
+      error: 'guest',
+      detail: 'the guest held back an answer that holds the stand-in credential',
+    };
+  }
+
+  return frame;
 }
 
 const decoder = new TextDecoder();

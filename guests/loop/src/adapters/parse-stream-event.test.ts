@@ -19,7 +19,7 @@ test.each([
     response: { status: 'completed', usage: { input_tokens: 40, output_tokens: 9 } },
   },
 ])('it reads $type that holds its counts as reported usage', (event) => {
-  expect(parseStreamEvent(event)).toStrictEqual({ kind: 'usage' });
+  expect(parseStreamEvent(event)).toStrictEqual([{ kind: 'usage' }]);
 });
 
 test.each([
@@ -38,7 +38,7 @@ test.each([
   },
   { name: 'response.incomplete with no response', event: { type: 'response.incomplete' } },
 ])('it reads $name as no reported usage', (row) => {
-  expect(parseStreamEvent(row.event)).toBeNull();
+  expect(parseStreamEvent(row.event)).toStrictEqual([]);
 });
 
 test.each([
@@ -49,7 +49,30 @@ test.each([
     item: { type: 'message', content: [{ type: 'refusal', refusal: 'I cannot answer.' }] },
   },
 ])('it reads $type that holds a refusal as a refusal', (event) => {
-  expect(parseStreamEvent(event)).toStrictEqual({ kind: 'refusal' });
+  expect(parseStreamEvent(event)).toStrictEqual([{ kind: 'refusal' }]);
+});
+
+test.each([
+  {
+    type: 'response.completed',
+    usage: { input_tokens: 40, output_tokens: 9 },
+    expected: [{ kind: 'usage' }, { kind: 'refusal' }],
+  },
+  { type: 'response.done', usage: null, expected: [{ kind: 'refusal' }] },
+])('it reads a refusal in the output of $type, with usage $usage', (row) => {
+  const event = {
+    type: row.type,
+    response: {
+      status: 'completed',
+      usage: row.usage,
+      output: [
+        { type: 'function_call', call_id: 'call_1', name: 'beds_list', arguments: '{}' },
+        { type: 'message', content: [{ type: 'refusal', refusal: 'I cannot answer.' }] },
+      ],
+    },
+  };
+
+  expect(parseStreamEvent(event)).toStrictEqual(row.expected);
 });
 
 test('it reads a failed response with its code and usage', () => {
@@ -67,28 +90,28 @@ test('it reads a failed response with its code and usage', () => {
     },
   };
 
-  expect(parseStreamEvent(event)).toStrictEqual({
-    kind: 'failed',
-    error: { status: null, code: 'invalid_prompt', message: 'Unsupported input' },
-    usage: {
-      uncachedInputTokens: 20,
-      cacheReadTokens: 10,
-      cacheWrite5mTokens: 0,
-      cacheWrite1hTokens: 0,
-      outputTokens: 4,
-      reasoningTokens: 2,
+  expect(parseStreamEvent(event)).toStrictEqual([
+    {
+      kind: 'failed',
+      error: { status: null, code: 'invalid_prompt', message: 'Unsupported input' },
+      usage: {
+        uncachedInputTokens: 20,
+        cacheReadTokens: 10,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
+        outputTokens: 4,
+        reasoningTokens: 2,
+      },
     },
-  });
+  ]);
 });
 
 test('it reads a failed response with no usage as a failure with no usage', () => {
   const event = { type: 'response.failed', response: { status: 'failed', error: null } };
 
-  expect(parseStreamEvent(event)).toStrictEqual({
-    kind: 'failed',
-    error: { status: null, code: null, message: '' },
-    usage: null,
-  });
+  expect(parseStreamEvent(event)).toStrictEqual([
+    { kind: 'failed', error: { status: null, code: null, message: '' }, usage: null },
+  ]);
 });
 
 test.each([
@@ -103,11 +126,9 @@ test.each([
     error: { status: null, code: 'usage_limit_reached', message: 'plan limit' },
   },
 ])('it reads an error event with $name', (row) => {
-  expect(parseStreamEvent(row.event)).toStrictEqual({
-    kind: 'failed',
-    error: row.error,
-    usage: null,
-  });
+  expect(parseStreamEvent(row.event)).toStrictEqual([
+    { kind: 'failed', error: row.error, usage: null },
+  ]);
 });
 
 test.each([
@@ -121,6 +142,6 @@ test.each([
   },
   { name: 'a value that is no event', event: 'kale' },
   { name: 'a failed response of the wrong shape', event: { type: 'response.failed', response: 7 } },
-])('it reads $name as null', (row) => {
-  expect(parseStreamEvent(row.event)).toBeNull();
+])('it reads $name as nothing', (row) => {
+  expect(parseStreamEvent(row.event)).toStrictEqual([]);
 });

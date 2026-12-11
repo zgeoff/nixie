@@ -35,6 +35,11 @@ const failedResponseSchema = z.object({
   usage: responsesUsageSchema.nullish(),
 });
 
+const terminalResponseSchema = z.object({
+  usage: responsesUsageSchema.nullish(),
+  output: z.array(outputItemSchema).nullish(),
+});
+
 const messagesUsageSchema = z.object({ input_tokens: z.number(), output_tokens: z.number() });
 
 // A usage event counts as the API's report only when it holds the counts, because the plan route
@@ -43,7 +48,7 @@ const rawEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('message_start'), message: z.object({ usage: messagesUsageSchema }) }),
   z.object({
     type: z.enum(['response.completed', 'response.incomplete', 'response.done']),
-    response: z.object({ usage: responsesUsageSchema }),
+    response: terminalResponseSchema,
   }),
   z.object({ type: z.literal('response.refusal.delta') }),
   z.object({ type: z.literal('response.output_item.done'), item: outputItemSchema }),
@@ -56,41 +61,51 @@ const rawEventSchema = z.discriminatedUnion('type', [
 ]);
 
 // It reads each event as the package's response stream passes it, so it never throws: an event it
-// can't read is null.
-export function parseStreamEvent(event: unknown): StreamEvent | null {
+// can't read says nothing. A terminal Responses event can hold a refusal that no earlier event
+// showed, in the output it repeats.
+export function parseStreamEvent(event: unknown): readonly StreamEvent[] {
   const parsed = rawEventSchema.safeParse(event);
 
   if (!parsed.success) {
-    return null;
+    return [];
   }
 
   return match(parsed.data)
+    .with({ type: 'message_start' }, (): StreamEvent[] => [{ kind: 'usage' }])
     .with(
+      { type: P.union('response.completed', 'response.incomplete', 'response.done') },
+      (terminal) => collectTerminalEvents(terminal.response),
+    )
+    .with({ type: 'response.refusal.delta' }, (): StreamEvent[] => [{ kind: 'refusal' }])
+    .with({ type: 'response.output_item.done' }, (done): StreamEvent[] =>
+      isRefusal(done.item) ? [{ kind: 'refusal' }] : [],
+    )
+    .with({ type: 'response.failed' }, (failed): StreamEvent[] => [
       {
-        type: P.union(
-          'message_start',
-          'response.completed',
-          'response.incomplete',
-          'response.done',
-        ),
+        kind: 'failed',
+        error: toAPIError(failed.response?.error ?? null),
+        usage: failed.response?.usage ? toUsage(failed.response.usage) : null,
       },
-      () => ({ kind: 'usage' as const }),
-    )
-    .with({ type: 'response.refusal.delta' }, () => ({ kind: 'refusal' as const }))
-    .with({ type: 'response.output_item.done' }, (done) =>
-      isRefusal(done.item) ? { kind: 'refusal' as const } : null,
-    )
-    .with({ type: 'response.failed' }, (failed) => ({
-      kind: 'failed' as const,
-      error: toAPIError(failed.response?.error ?? null),
-      usage: failed.response?.usage ? toUsage(failed.response.usage) : null,
-    }))
-    .with({ type: 'error' }, (fields) => ({
-      kind: 'failed' as const,
-      error: toAPIError(fields.error ?? { code: fields.code, message: fields.message }),
-      usage: null,
-    }))
+    ])
+    .with({ type: 'error' }, (fields): StreamEvent[] => [
+      {
+        kind: 'failed',
+        error: toAPIError(fields.error ?? { code: fields.code, message: fields.message }),
+        usage: null,
+      },
+    ])
     .exhaustive();
+}
+
+function collectTerminalEvents(response: z.infer<typeof terminalResponseSchema>): StreamEvent[] {
+  const output = response.output ?? [];
+  const usage: StreamEvent[] = response.usage ? [{ kind: 'usage' }] : [];
+
+  const refusal: StreamEvent[] = output.some((item) => isRefusal(item))
+    ? [{ kind: 'refusal' }]
+    : [];
+
+  return [...usage, ...refusal];
 }
 
 function isRefusal(item: z.infer<typeof outputItemSchema>): boolean {
