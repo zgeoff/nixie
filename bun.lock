@@ -1662,7 +1662,6 @@
     "@orpc/contract": "2.0.0-beta.52",
     "@orpc/openapi": "2.0.0-beta.52",
     "@orpc/server": "2.0.0-beta.52",
-    "@orpc/server-v1": "npm:@orpc/server@1.16.2",
     "@orpc/tanstack-query": "2.0.0-beta.52",
     "@orpc/zod": "2.0.0-beta.52",
     "@pandacss/dev": "2.6.0",
