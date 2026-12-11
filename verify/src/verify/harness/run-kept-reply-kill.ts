@@ -46,7 +46,12 @@ export async function runKeptReplyKill(
   return replies.length;
 }
 
+// The wait fails when nixie exits before the step stores the answer, and then nothing is left to
+// kill, and the armed point goes with the process.
 async function killAtArrival(server: KilledServer): Promise<void> {
-  await server.waitForArrival(point, 'conversation');
-  await server.kill();
+  const arrival = await server.waitForArrival(point, 'conversation').catch(() => null);
+
+  if (arrival !== null) {
+    await server.kill();
+  }
 }
