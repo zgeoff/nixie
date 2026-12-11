@@ -5,6 +5,7 @@ import type { StepResult } from '@heynixie/tasks/task';
 import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
 import type { LoopHarness, SessionStep } from '../types';
 import { SessionInvalidatedError } from '../utils/session-invalidated-error';
+import { buildLinkSession } from './build-link-session';
 import { buildLoopResult } from './build-loop-result';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectSinceCommit } from './collect-since-commit';
@@ -56,9 +57,15 @@ export async function runLoopStep(
     };
   }
 
+  const stepRunID = buildStepRunID(step.input);
+
   const token = step.run.endpoint.startStep(
-    buildStepRunID(step.input),
-    undefined,
+    stepRunID,
+    buildLinkSession({
+      records,
+      fallbackKey: stepRunID,
+      invalidatedThrough: step.marks.invalidatedThrough,
+    }),
     buildTaskRun(step.input),
   );
 
