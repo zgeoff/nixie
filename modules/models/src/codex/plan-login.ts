@@ -37,7 +37,14 @@ function toTurnProfile(turnProfile: TurnProfile, login: PlanLogin): TurnProfile 
     .with({ harness: 'codex' }, (codex) => ({ ...codex, chatgptLogin: login }))
     .with({ harness: 'loop' }, (loop) =>
       loop.credential.kind === 'chatgpt_plan'
-        ? { ...loop, credential: { kind: 'chatgpt_plan', ...login } }
+        ? {
+            ...loop,
+            credential: {
+              kind: 'chatgpt_plan',
+              accountID: login.accountID,
+              planType: login.planType,
+            },
+          }
         : loop,
     )
     .with({ harness: 'agent-sdk' }, (agent) => agent)
