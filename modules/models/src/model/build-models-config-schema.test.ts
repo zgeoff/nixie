@@ -434,7 +434,7 @@ test('it accepts a selectable model on a loop profile in a test build', () => {
   ]);
 });
 
-test('it refuses the checker and call roles on a loop profile, naming each role', () => {
+test('it refuses only the call role on a loop profile that every role falls back to', () => {
   const ctx = setupTest();
 
   const result = ctx.buildLoopSchema().safeParse({
@@ -455,14 +455,80 @@ test('it refuses the checker and call roles on a loop profile, naming each role'
 
   expect(result.error?.issues).toStrictEqual([
     expect.objectContaining({
-      path: ['roles', 'checker'],
-      message:
-        'the checker role runs on the profile chat-loop, whose loop harness serves no checker role',
-    }),
-    expect.objectContaining({
       path: ['roles', 'call'],
       message:
         'the call role runs on the profile chat-loop, whose loop harness serves no call role',
+    }),
+  ]);
+});
+
+test('it loads the checker role on a loop profile in a test build', () => {
+  const ctx = setupTest();
+
+  const result = ctx.buildLoopSchema().safeParse({
+    profiles: {
+      'chat-direct': {
+        harness: 'agent-sdk',
+        base_url: 'https://api.anthropic.com',
+        credential: 'deployment:anthropic',
+        auth_header: 'x-api-key',
+        model: 'claude-test-2',
+        effort: 'low',
+        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+      },
+      'checker-loop': {
+        harness: 'loop',
+        api: 'openai-responses',
+        base_url: 'https://api.openai.example.test',
+        credential: 'deployment:openai',
+        model: 'gpt-test-1',
+        effort: 'low',
+        context_window: 400_000,
+        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+      },
+    },
+    roles: { conversation: 'chat-direct', checker: 'checker-loop' },
+  });
+
+  expect(result.data?.roles).toStrictEqual({
+    conversation: 'chat-direct',
+    checker: 'checker-loop',
+  });
+});
+
+test('it refuses the checker role on a loop profile in a release build', () => {
+  const ctx = setupTest();
+
+  const result = ctx.buildLoopSchema({ asReleaseBuild: true }).safeParse({
+    profiles: {
+      'chat-direct': {
+        harness: 'agent-sdk',
+        base_url: 'https://api.anthropic.com',
+        credential: 'deployment:anthropic',
+        auth_header: 'x-api-key',
+        model: 'claude-test-2',
+        effort: 'low',
+        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+      },
+      'checker-loop': {
+        harness: 'loop',
+        api: 'openai-responses',
+        base_url: 'https://api.openai.example.test',
+        credential: 'deployment:openai',
+        model: 'gpt-test-1',
+        effort: 'low',
+        context_window: 400_000,
+        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+      },
+    },
+    roles: { conversation: 'chat-direct', checker: 'checker-loop' },
+  });
+
+  expect(result.error?.issues).toStrictEqual([
+    expect.objectContaining({
+      path: ['roles', 'checker'],
+      message:
+        'the checker role runs on the profile checker-loop, whose loop harness serves no role yet',
     }),
   ]);
 });

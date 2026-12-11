@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { CheckerAnswer } from './checker-request';
 
-const checkerOutput = z.object({
+const checkerOutput = z.strictObject({
   verdict: z.enum(['asserted', 'not_asserted', 'unsure']),
   reason: z.string(),
 });

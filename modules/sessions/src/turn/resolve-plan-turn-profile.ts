@@ -8,7 +8,7 @@ import { PlanLoginError } from './plan-login-error';
 export interface PlanTurnProfileInput {
   readonly turnProfile: TurnProfile;
   readonly profile: HarnessProfile;
-  readonly spend: TurnStop | undefined;
+  readonly spend: Pick<TurnStop, 'planLogins'> | undefined;
 }
 
 // A turn profile on a plan profile, with the account and the plan of the gateway's login. The step

@@ -46,6 +46,7 @@ import { readDataFiles } from './read-data-files';
 import { readTestBundle } from './read-test-bundle';
 import type { TestLogRecord } from './read-test-records';
 import { readTestRecords } from './read-test-records';
+import { rejectOnStartRetry } from './reject-on-start-retry';
 import { removeCreatedImps } from './remove-created-imps';
 import { runHostCommand } from './run-host-command';
 import type {
@@ -457,7 +458,15 @@ async function readSweptState(
   nixie.release(arrival);
 }
 
-function trackSpawnedNixieProcess(nixie: NixieProcess, files: BootFiles): SpawnedNixieProcess {
+// The start's ready signal: nixie's message over the harness link, or for a release bundle, which
+// has no link, its ready log line.
+type ReadyWait = (waitForLogEvent: (event: string) => Promise<LogLine>) => Promise<unknown>;
+
+function trackSpawnedNixieProcess(
+  nixie: NixieProcess,
+  files: BootFiles,
+  waitForReady: ReadyWait = () => nixie.ready,
+): SpawnedNixieProcess {
   const state = { hasExited: false };
 
   void (async () => {
@@ -485,8 +494,15 @@ function trackSpawnedNixieProcess(nixie: NixieProcess, files: BootFiles): Spawne
     return line;
   };
 
+  const ready = rejectOnStartRetry(waitForReady(waitForLogEvent), nixie, state);
+
+  // A test that never waits for ready, such as one that stops nixie before it gets there, leaves
+  // the rejection unobserved.
+  void Promise.allSettled([ready]);
+
   return {
     ...nixie,
+    ready,
     request: (operation, args) => nixie.request(operation, args),
     readOutput,
     waitForLogEvent,
@@ -522,17 +538,9 @@ function startRelease(launch: Launch, stack: AsyncDisposableStack): SpawnedNixie
     await nixie.kill();
   });
 
-  const started = trackSpawnedNixieProcess(nixie, launch.files);
-
-  const ready = (async () => {
-    await started.waitForLogEvent('ready');
-  })();
-
-  // A test that never waits for ready, such as one that stops a release before it gets there,
-  // leaves the rejection unobserved.
-  void Promise.allSettled([ready]);
-
-  return { ...started, ready };
+  return trackSpawnedNixieProcess(nixie, launch.files, (waitForLogEvent) =>
+    waitForLogEvent('ready'),
+  );
 }
 
 // Sync, so that startRelease hands back its process at once, as the build's own start does
