@@ -25,8 +25,8 @@ which addresses the tests could not verify. For how nixie restricts access, see
 
    Check that the major version `impz info` prints matches the major version of `@impz/client` in
    the root `package.json` catalog, because the client refuses an impd of any other major version.
-   On a mismatch, nixie retries its start, and a test fails with
-   `nixie retried its start step <step>: impd <version> does not speak imp client <version>`.
+   On a mismatch, a test fails with `impd <version> does not speak imp client <version>`. In a suite
+   that starts nixie, the message starts with `nixie retried its start step <step>:`.
 
 3. Before the tests, save the output of `impz ls --json`, `impz secret ls --json` and
    `impz image ls --json`. If other work is creating resources on the host, use a dedicated test
