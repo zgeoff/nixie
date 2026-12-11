@@ -58,15 +58,15 @@ bun verify db query "select number, url from web_fetch_links"
 Check the real mailbox when a change touches the Fastmail host or the credential store's origins,
 and after a release that ships either.
 
-1. Run `up`, with no `NIXIE_VERIFY_MAIL`: the round trip needs a running read-write target, and it
-   never touches the test build's mailbox.
-2. Set `NIXIE_FASTMAIL_ADDRESS` to the deployment's `mail.address`, and `NIXIE_FASTMAIL_TOKEN` to
-   the deployment's Fastmail token from its vault. Set both in the same shell call as the command,
-   because a variable doesn't carry over to the next call, and never print the token: it reads and
-   sends the real mailbox.
-3. Run the round trip. It sends one mail from the mailbox to itself, with a subject that starts
-   `[nixie verify check]`, and passes when the mail is in Sent and then in the inbox. Expect:
-   `ok: true`, with the send's time in `data.sentAt`.
+- Run the round trip on `local` after `up`, with no `NIXIE_VERIFY_MAIL`. It needs a running
+  read-write target, and it never touches the test build's mailbox.
+- Set `NIXIE_FASTMAIL_ADDRESS` to the deployment's `mail.address`, and `NIXIE_FASTMAIL_TOKEN` to the
+  deployment's Fastmail token from its vault. Set both in the same shell call as the command,
+  because a variable doesn't carry over to the next call. Never print the token: it reads and sends
+  the real mailbox.
+- The round trip sends one mail from the mailbox to itself, with a subject that starts
+  `[nixie verify check]`. It passes when the mail is in Sent and then in the inbox, and it puts the
+  send's time in `data.sentAt`.
 
 ```wringer
 bun verify mailbox round-trip --timeout-ms 300000
