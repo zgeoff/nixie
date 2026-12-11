@@ -7,7 +7,6 @@ import {
 } from '@heynixie/log/records';
 import { writeTranscriptInvalidations } from '@heynixie/models';
 import { seedTranscriptRecords } from '@heynixie/models/test-utils';
-import { seedKeptReply } from '@heynixie/sessions/test-utils';
 import { createConversationTask, writeTaskControl } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { writeOwnerMessage } from '../kept/write-owner-message';
@@ -460,12 +459,12 @@ test.each([
 ])('it marks each kept reply as kept in a $read read of the thread', async (row) => {
   const ctx = await setupTest();
 
-  const first = await seedKeptReply(ctx.seedDeps, {
+  const first = await ctx.seed.keptReply({
     thread: 'conversation',
     text: 'Water the tomatoes first.',
   });
 
-  const second = await seedKeptReply(ctx.seedDeps, {
+  const second = await ctx.seed.keptReply({
     thread: 'conversation',
     text: 'The beans go in the east bed.',
   });
@@ -501,9 +500,9 @@ test.each([
 test('it marks a kept reply as kept in a paged read of the thread', async () => {
   const ctx = await setupTest();
 
-  await seedKeptReply(ctx.seedDeps, { thread: 'conversation', text: 'Water the tomatoes first.' });
+  await ctx.seed.keptReply({ thread: 'conversation', text: 'Water the tomatoes first.' });
 
-  const reply = await seedKeptReply(ctx.seedDeps, {
+  const reply = await ctx.seed.keptReply({
     thread: 'conversation',
     text: 'The beans go in the east bed.',
   });

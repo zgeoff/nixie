@@ -4,7 +4,7 @@ import type { TasksContext } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildKeptReply } from '../loop/build-kept-reply';
 
-interface KeptReplyInput {
+export interface KeptReplyInput {
   readonly thread: string;
   readonly text: string;
 }

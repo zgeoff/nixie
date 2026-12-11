@@ -2,12 +2,12 @@ import { expect, test } from 'bun:test';
 import { publishChanged, readRecords, writeRecords } from '@heynixie/log/records';
 import { buildExpiryErasable, expiryErasableDescriptor, runExpiry } from '@heynixie/memory';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
-import { seedKeptReply } from '@heynixie/sessions/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { verifySessionToken } from '../session/verify-session-token';
+import { buildSeeder } from '../test-utils/build-seeder';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { startTestAPI } from '../test-utils/start-test-api';
 import { readHeadSequence } from '../utils/read-head-sequence';
@@ -23,7 +23,7 @@ async function setupTest() {
   return {
     ...api,
     laptop,
-    seedDeps: { log: api.context.log, definitions: () => ({ snapshotHash: 'sha256:test' }) },
+    seed: buildSeeder(api),
     runExpiredToolCall: async () => {
       const dayMs = 86_400_000;
 
@@ -159,7 +159,7 @@ test('it sends a kept reply that arrives on a thread on screen marked as kept', 
 
   invariant(!opened.done && opened.value.kind === 'opened', 'the stream opened first');
 
-  const reply = await seedKeptReply(ctx.seedDeps, {
+  const reply = await ctx.seed.keptReply({
     thread: 'conversation',
     text: 'The beans go in the east bed.',
   });

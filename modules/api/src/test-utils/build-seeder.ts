@@ -4,6 +4,7 @@ import { buildBackupSeeder } from '@heynixie/backup/test-utils';
 import { localDataStorage } from '@heynixie/log/storage';
 import { buildMemorySeeder } from '@heynixie/memory/test-utils';
 import type { MemorySeederDeps } from '@heynixie/memory/test-utils';
+import { buildReplySeeder } from '@heynixie/sessions/test-utils';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import type { TaskSeederDeps } from '@heynixie/tasks/test-utils';
 import { buildIdentitySeeder } from './build-identity-seeder';
@@ -36,5 +37,8 @@ function buildBaseSeeder(deps: TestDeps) {
       context: { writer: deps.context.log.writer, storage: localDataStorage },
     }),
     ...buildIdentitySeeder({ context: deps.context }),
+    ...buildReplySeeder({
+      context: { log: deps.context.log, definitions: () => ({ snapshotHash: 'sha256:test' }) },
+    }),
   };
 }
