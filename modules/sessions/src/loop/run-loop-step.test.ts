@@ -862,6 +862,50 @@ test('it compacts again for an overflow whose compaction failed, on the next ste
   ]);
 });
 
+test("it counts a failed compaction from 1 again on a transcript whose opening wrote a forget's rebuild notice in the same step", async () => {
+  const ctx = await setupTest();
+
+  const full = buildMockLoopAnswer('Bed 3 holds kale.');
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: { ...full, usage: { ...full.usage, uncachedInputTokens: 170_000 } },
+      },
+      {
+        kind: 'answer',
+        answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+      {
+        kind: 'answer',
+        answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+      },
+      {
+        kind: 'answer',
+        answer: { type: 'failed', error: 'overloaded', detail: 'the model is busy' },
+      },
+    ],
+    { contextTokens: 200_000 },
+  );
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+  await ctx.writeForgetInvalidation();
+  await ctx.writeTranscriptInvalidations();
+  await ctx.writeForgetFinished();
+  await ctx.sendMessage(started.runner, 'And bed 5?');
+
+  const records = await ctx.readKinds(['model.session_opened', 'model.compaction_failed']);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    ['model.compaction_failed', { trigger: 'threshold', failures: 1 }],
+    ['model.session_opened', { kind: 'rebuild', reason: 'forget' }],
+    ['model.compaction_failed', { trigger: 'overflow', failures: 1 }],
+  ]);
+});
+
 test('it stores none of the compaction records and ends the step held when a forget finishes while the compaction request is in flight', async () => {
   const ctx = await setupTest();
 

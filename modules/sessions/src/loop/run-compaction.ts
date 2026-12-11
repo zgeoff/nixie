@@ -9,6 +9,7 @@ import {
 import { mintBlockID } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { formatMessageTime } from '../message/format-message-time';
+import { readSessionMarks } from '../utils/read-session-marks';
 import { buildCompactionInput } from './build-compaction-input';
 import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
@@ -161,13 +162,16 @@ async function runCompactionAnswer(
   return { kind: 'summarized' };
 }
 
-// The failure count starts again after each summary and each rebuild notice.
+// The failure count starts again after each summary and each rebuild notice, and the step may have
+// written a notice since it read its marks, so the count is read again here.
 async function writeCompactionFailed(
   loop: LoopStep,
   plan: CompactionPlan,
   message: string,
 ): Promise<void> {
   const run = loop.step.run;
+
+  const marks = await readSessionMarks(run.context, loop.step.input.taskID, run.sinceSequence);
 
   await writeStepRecords(loop, [
     buildModelRecord(
@@ -176,7 +180,7 @@ async function writeCompactionFailed(
       {
         payload: {
           trigger: plan.trigger,
-          failures: loop.step.marks.compactionFailures + 1,
+          failures: marks.compactionFailures + 1,
           ...(plan.contextSize === null ? {} : { contextSize: plan.contextSize }),
         },
         message,
