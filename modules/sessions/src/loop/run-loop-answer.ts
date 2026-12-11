@@ -1,15 +1,11 @@
-import { buildStepRunID } from '@heynixie/tasks/runner';
 import type { ModelCallUsage } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
-import { buildKeptReply } from './build-kept-reply';
-import { buildMessageRecord } from './build-message-record';
 import { runLoopCall } from './run-loop-call';
 import type { AnswerFrame, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
-import { writeStepRecords } from './write-step-records';
+import { writeLoopAnswer } from './write-loop-answer';
 
-// Stores the answer, then runs each of its calls in call order. The message and its reply share
-// one transaction, and the reply is kept whatever becomes of the step. When another step ended the
+// Stores the answer, then runs each of its calls in call order. When another step ended the
 // request first, the answer is dropped. An answer that holds no usage counts the estimate.
 export async function runLoopAnswer(
   loop: LoopStep,
@@ -24,29 +20,8 @@ export async function runLoopAnswer(
   const frame = dropCutCalls(answer);
   const usage = frame.usage ?? estimate;
   const calls = frame.message.content.filter((block) => block.type === 'call');
-  const texts = frame.message.content.map((block) => (block.type === 'text' ? block.text : ''));
-  const text = texts.join('');
 
-  const reply =
-    text === ''
-      ? []
-      : [
-          buildKeptReply({
-            model: loop.step.run.model,
-            messageID: `loop-request-${request}`,
-            runID: buildStepRunID(loop.step.input),
-            definitions: loop.step.run.context.definitions(),
-            text,
-          }),
-        ];
-
-  const written = await writeStepRecords(
-    loop,
-    [buildMessageRecord(loop, { request, frame, estimate }), ...reply],
-    {
-      openRequest: request,
-    },
-  );
+  const written = await writeLoopAnswer(loop, { request, frame, estimate });
 
   if (written === null) {
     return;

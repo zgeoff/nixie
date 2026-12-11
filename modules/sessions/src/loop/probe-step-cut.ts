@@ -1,14 +1,14 @@
 import type { KeyStoreTables, LogRecord, LogTables, WriteTransaction } from '@heynixie/log/records';
 import { modelTranscriptOpenedCodec } from '@heynixie/models';
 import { probeForgetFinished } from './probe-forget-finished';
-import type { LoopStep } from './types';
+import type { StepWriter } from './types';
 
 // True when a forget other than an expiry finished after the step's claim, or when the key of the
 // newest opening that the step read with its text is gone: a finish that removed the keys and then
 // failed wrote no erasure.finished.
 export async function probeStepCut(
   tx: WriteTransaction,
-  loop: Pick<LoopStep, 'step' | 'records'>,
+  loop: Pick<StepWriter, 'step' | 'records'>,
 ): Promise<boolean> {
   const isFinished = await probeForgetFinished(tx, loop.step.input.startSequence);
 

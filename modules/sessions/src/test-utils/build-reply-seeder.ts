@@ -3,7 +3,7 @@ import type { KeptReplyInput } from './seed-kept-reply';
 import { seedKeptReply } from './seed-kept-reply';
 
 export interface ReplySeederDeps {
-  readonly context: Pick<TasksContext, 'log' | 'definitions'>;
+  readonly context: Pick<TasksContext, 'clock' | 'log' | 'definitions'>;
 }
 
 export function buildReplySeeder(deps: ReplySeederDeps) {

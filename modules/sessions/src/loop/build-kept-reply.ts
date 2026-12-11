@@ -1,27 +1,22 @@
-import type { Definitions, RecordInput } from '@heynixie/log/records';
+import type { RecordInput } from '@heynixie/log/records';
 import { modelReplyCodec } from '@heynixie/models';
-import type { ToolRunModel } from '@heynixie/tools/definition';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import type { StepWriter } from './types';
 
-export interface KeptReply {
-  readonly model: ToolRunModel;
-  readonly messageID: string;
-  readonly runID: string;
-  readonly definitions: Definitions;
-  readonly text: string;
-}
+export function buildKeptReply(loop: StepWriter, request: number, text: string): RecordInput {
+  const run = loop.step.run;
 
-export function buildKeptReply(reply: KeptReply): RecordInput {
   const payload = modelReplyCodec.parse({
-    ...reply.model,
-    messageID: reply.messageID,
-    runID: reply.runID,
+    ...run.model,
+    messageID: `loop-request-${request}`,
+    runID: buildStepRunID(loop.step.input),
     isKept: true,
   });
 
   return {
     kind: modelReplyCodec.kind,
-    definitions: reply.definitions,
+    definitions: run.context.definitions(),
     payload: modelReplyCodec.encode(payload),
-    erasable: { text: reply.text },
+    erasable: { text },
   };
 }

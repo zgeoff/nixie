@@ -1,5 +1,5 @@
 import { withWriteTransaction } from '@heynixie/log/records';
-import { countInputBytes, modelRequestStartedCodec } from '@heynixie/models';
+import { countInputBytes } from '@heynixie/models';
 import type { TurnProfile } from '@heynixie/wire/guest';
 import { hostFrameLimitBytes } from '@heynixie/wire/guest';
 import type {
@@ -21,10 +21,11 @@ import { SandboxAbandonedError } from './sandbox-abandoned-error';
 import { StepCutError } from './step-cut-error';
 import type { LoopGuest, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
-import { writeStepRecords } from './write-step-records';
+import type { RequestStart } from './write-request-start';
+import { writeRequestStart } from './write-request-start';
 
 export interface ModelRequest {
-  readonly purpose: 'turn' | 'compaction';
+  readonly purpose: RequestStart['purpose'];
   readonly input: ModelInput;
 
   // the input as serializeInput gives it, which the request's start counts, and its hash
@@ -174,36 +175,6 @@ function requireFrameWithinLimit(
       causeText: `This request holds ${String(frameBytes)} bytes, more than the ${String(limitBytes)} bytes the guest reads in one frame, so nixie sent nothing.`,
     });
   }
-}
-
-interface RequestStart {
-  readonly purpose: ModelRequest['purpose'];
-  readonly inputHash: string;
-  readonly inputBytes: number;
-}
-
-async function writeRequestStart(loop: LoopStep, start: RequestStart): Promise<number> {
-  const run = loop.step.run;
-
-  const payload = modelRequestStartedCodec.parse({
-    ...run.model,
-    ...start,
-    stepKey: loop.step.input.stepKey,
-  });
-
-  const written = await writeStepRecords(loop, [
-    {
-      kind: modelRequestStartedCodec.kind,
-      definitions: run.context.definitions(),
-      payload: modelRequestStartedCodec.encode(payload),
-    },
-  ]);
-
-  const [started] = written ?? [];
-
-  invariant(started !== undefined, 'the request record was not written');
-
-  return started.sequence;
 }
 
 type GuestStart =
