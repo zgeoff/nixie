@@ -55,6 +55,9 @@ flowchart LR
 - **A stolen session adds an unlocked vault entry, or moves one to another group, without a tap.**
   An added entry hands nixie the attacker's own secret. A moved entry stays on the vault page, and
   you move it back.
+- **A stolen session replaces the secret of an unlocked entry without a tap,** and nixie deletes the
+  old secret. The attacker still can't read either one. You notice when a sign-in with the entry
+  fails, and you reset the password at the site.
 
 ## Builder decides
 
