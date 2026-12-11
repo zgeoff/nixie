@@ -718,16 +718,47 @@ test('it answers Responses reasoning with the item as its signature', async () =
 
 test.each(
   [
-    { name: 'an OpenAI API key', credential: { kind: 'api_key' as const } },
+    {
+      name: 'an OpenAI API key',
+      credential: { kind: 'api_key' as const },
+      promptDetail: 'invalid_prompt: Unsupported input',
+      imageDetail: 'invalid_image: Unsupported input',
+    },
     {
       name: 'a ChatGPT plan',
       credential: { kind: 'chatgpt_plan' as const, accountID: 'acct-garden-1', planType: 'plus' },
+      promptDetail: 'Unsupported input',
+      imageDetail: 'Unsupported input',
     },
   ].flatMap((route) => [
-    { ...route, code: 'invalid_prompt', lineName: 'LF', lineEnd: '\n' as const },
-    { ...route, code: 'invalid_prompt', lineName: 'CR', lineEnd: '\r' as const },
-    { ...route, code: 'invalid_prompt', lineName: 'CRLF', lineEnd: '\r\n' as const },
-    { ...route, code: 'invalid_image', lineName: 'LF', lineEnd: '\n' as const },
+    {
+      ...route,
+      code: 'invalid_prompt',
+      detail: route.promptDetail,
+      lineName: 'LF',
+      lineEnd: '\n' as const,
+    },
+    {
+      ...route,
+      code: 'invalid_prompt',
+      detail: route.promptDetail,
+      lineName: 'CR',
+      lineEnd: '\r' as const,
+    },
+    {
+      ...route,
+      code: 'invalid_prompt',
+      detail: route.promptDetail,
+      lineName: 'CRLF',
+      lineEnd: '\r\n' as const,
+    },
+    {
+      ...route,
+      code: 'invalid_image',
+      detail: route.imageDetail,
+      lineName: 'LF',
+      lineEnd: '\n' as const,
+    },
   ]),
 )(
   'it answers a Responses stream that failed with $code as invalid_request, with the usage it reported, on $name with $lineName',
@@ -760,7 +791,7 @@ test.each(
     expect(answer).toStrictEqual({
       type: 'failed',
       error: 'invalid_request',
-      detail: expect.stringContaining('Unsupported input'),
+      detail: row.detail,
       usage: {
         uncachedInputTokens: 30,
         cacheReadTokens: 0,
