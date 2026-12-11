@@ -48,6 +48,7 @@ const rebuildSchema = z.object({
 });
 
 const compactionFailureSchema = z.object({ failures: z.int().positive() });
+const invalidationSchema = z.object({ scope: z.enum(['task_end', 'transcript']) });
 
 export const versionTextSchema = versionRefSchema.extend({
   status: z.enum(['readable', 'shredded', 'unreadable', 'missing']),
@@ -104,6 +105,11 @@ export const recordSchema = z.object({
   // set on an assistant's ask for a take-over, with the reason while it is readable
   handover: z.object({ reason: z.string().optional() }).optional(),
 
+  // set on an invalidation of a thread's sessions that a forget did not write: task_end for the
+  // removal of an ended task's keys, and transcript for the invalidation of every live transcript.
+  // Neither removes a summary.
+  invalidation: invalidationSchema.optional(),
+
   // set on a record whose payload left because it grew old, which is no forget
   isExpired: z.literal(true).optional(),
 
@@ -120,6 +126,9 @@ export const recordSchema = z.object({
       images: z.array(imageSchema).optional(),
 
       audio: z.array(audioSchema).optional(),
+
+      // set on a model reply that stands whatever becomes of its step, which no void names
+      isKept: z.literal(true).optional(),
 
       // set on a model reply that a void record names, with the reason it names
       isVoided: z.literal(true).optional(),
