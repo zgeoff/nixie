@@ -123,6 +123,9 @@ release.
      "$loop_ref" "$backup_ref" "$web_ref" "$server_ref"
    ```
 
+   When the release's build made no image for one of these, leave that variable out of the command.
+   An empty reference stops the command before it tags any image.
+
    Expect one `tagged` line per image, with the server last. If an existing version tag points to a
    different digest, the command stops before tagging. Check the original build's digests before
    retrying.
