@@ -2459,6 +2459,76 @@ test("it drops the approved call's reply of the task a forget cleans, and keeps 
   ]);
 });
 
+test('it finishes a held cleanup when a step of a cleaned task with no guard arrives during it, and starts no turn of that step before the stop', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const tides = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const listed = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  const gate = { isArmed: false };
+
+  onTestFinished(() => {
+    released.resolve();
+  });
+
+  const runner = await ctx.startRunner({
+    sandboxes: {
+      ...ctx.sandboxes,
+      list: async (taskID) => {
+        if (gate.isArmed && taskID === tides) {
+          listed.resolve();
+
+          await released.promise;
+        }
+
+        return ctx.sandboxes.list(taskID);
+      },
+    },
+  });
+
+  await ctx.runNextStep(runner);
+
+  await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Moon phases',
+    brief: 'Find the full moon in March.',
+  });
+
+  gate.isArmed = true;
+
+  const cleanup = runner.cleanupAndHoldSessions({ resetSequence: 1 });
+
+  await listed.promise;
+
+  const entered = Promise.withResolvers<void>();
+
+  const step = runNextStep(ctx.context, (input) => {
+    entered.resolve();
+
+    return runner.runStep(input);
+  });
+
+  await entered.promise;
+
+  released.resolve();
+
+  await cleanup;
+
+  const turns = ctx.guest.turns.length;
+
+  runner.stopCleanups();
+
+  await Promise.allSettled([step]);
+
+  expect(turns).toBe(1);
+});
+
 test('it keeps awake the imp of a task whose turn the user interrupted with no pause', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();

@@ -14,10 +14,6 @@ export interface SessionGuard {
   readonly withInvalidation: (
     cleanup: (lastStep: StepIdentity | undefined, stopping: AbortSignal) => Promise<void>,
   ) => Promise<void>;
-
-  // Starts no turn from now until the shutdown, which rejects each waiting turn. A cleanup that
-  // began before the hold still runs.
-  readonly hold: () => void;
 }
 
 interface CleanupGate {
@@ -30,6 +26,9 @@ interface CleanupGate {
 // shutdown. The next start runs the cleanup again.
 export function makeSessionGuard(
   shutdown: AbortSignal = new AbortController().signal,
+
+  // whether a turn waits for the shutdown, which rejects it, in place of starting
+  isHeld: () => boolean = () => false,
 ): SessionGuard {
   const gate: CleanupGate = { current: Promise.resolve(), pending: 0 };
 
@@ -41,6 +40,10 @@ export function makeSessionGuard(
     withTurn: async (run, step) => {
       while (gate.pending > 0) {
         await raceStop(gate.current, shutdown);
+      }
+
+      if (isHeld()) {
+        await raceStop(new Promise<never>(() => {}), shutdown);
       }
 
       // Lease generations only grow, so a turn of an older claim that starts late must not hide
@@ -75,11 +78,6 @@ export function makeSessionGuard(
       gate.current = waitForCleanup(gate, ran);
 
       return ran;
-    },
-    hold: () => {
-      gate.pending += 1;
-
-      gate.current = new Promise<void>(() => {});
     },
   };
 }
