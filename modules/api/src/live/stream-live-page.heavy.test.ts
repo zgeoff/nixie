@@ -147,6 +147,33 @@ test('it tells a thread on screen at the start of an expiry which of its records
   expect(notices).toStrictEqual([{ sequences: [result.record.sequence] }]);
 });
 
+test('it sends a kept reply to a thread on screen marked as kept', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.reply',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { model: 'test-model', profile: 'loop-test', messageID: 'm-1', isKept: true },
+      erasable: { text: 'The beans go in the east bed.' },
+    },
+  ]);
+
+  const head = await readHeadSequence(ctx.context);
+
+  const messages: unknown[] = [];
+
+  for await (const event of ctx.follow(head, 'conversation', 0)) {
+    if (event.kind === 'record' && event.record.kind === 'model.reply') {
+      messages.push(event.record.message);
+      break;
+    }
+  }
+
+  expect(messages).toStrictEqual([{ isKept: true, text: 'The beans go in the east bed.' }]);
+});
+
 test('it tells a thread on screen at the finish of an expiry, for a view that read its records after the start', async () => {
   const ctx = await setupTest();
 

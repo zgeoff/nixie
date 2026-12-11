@@ -439,3 +439,65 @@ test('it answers null for a thread with no records', async () => {
 
   expect(result).toBeNull();
 });
+
+test.each([
+  { read: 'whole', limit: undefined, clipPayloads: undefined },
+  { read: 'paged', limit: 1, clipPayloads: undefined },
+  { read: 'clipped', limit: undefined, clipPayloads: true },
+])('it marks a kept reply as kept in a $read read of the thread', async (row) => {
+  const ctx = await setupTest();
+
+  const written = await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.reply',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { model: 'test-model', profile: 'loop-test', messageID: 'm-1', isKept: true },
+      erasable: { text: 'The beans go in the east bed.' },
+    },
+    {
+      kind: 'task.step_errored',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        taskID: 'conversation',
+        stepKey: 'conversation:1',
+        nextState: 'ready',
+        errors: 1,
+        claimableAt: 1_120_000,
+      },
+      erasable: { message: 'the provider is overloaded' },
+    },
+  ]);
+
+  const failed = written.at(-1);
+
+  invariant(failed !== undefined);
+
+  const page = await readThreadPage(ctx.context, {
+    thread: 'conversation',
+    ...(row.limit === undefined ? {} : { beforeSequence: failed.sequence, limit: row.limit }),
+    clipPayloads: row.clipPayloads,
+  });
+
+  expect(page?.records.flatMap((record) => record.message ?? [])).toStrictEqual([
+    { isKept: true, text: 'The beans go in the east bed.' },
+  ]);
+});
+
+test('it carries the scope of an invalidation in a read of the thread', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.session_invalidated',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { scope: 'task_end' },
+    },
+  ]);
+
+  const page = await readThreadPage(ctx.context, { thread: 'conversation' });
+
+  expect(page?.records.map((record) => record.invalidation)).toStrictEqual([{ scope: 'task_end' }]);
+});
