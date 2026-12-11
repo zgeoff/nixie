@@ -1217,6 +1217,49 @@ test("it sends no request frame and ends the step held when a forget finishes wh
   });
 });
 
+test('it drops a failed stop of a guest that starts after a session cleanup aborted the step, and ends the step held', async () => {
+  const ctx = await setupTest();
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  const stops = { count: 0 };
+  const cleanups: Promise<void>[] = [];
+
+  const started = await ctx.startRunner([], {
+    startGuest: async () => {
+      cleanups.push(started.runner.cleanupSessions({ itemID: 'item-kale' }));
+
+      // the cleanup aborts the step once its read of the held sandbox resolves, a microtask later
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+
+      const guest = await scripted.startGuest();
+
+      return {
+        ...guest,
+        stop: () => {
+          stops.count += 1;
+
+          return Promise.reject(new Error('the sandbox is gone'));
+        },
+      };
+    },
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  await Promise.all(cleanups);
+
+  const records = await ctx.readKinds(['task.step_errored', 'task.step_interrupted']);
+
+  expect({
+    stops: stops.count,
+    records: records.map((record) => [record.kind, record.payload['isHeld'] ?? null]),
+  }).toStrictEqual({ stops: 1, records: [['task.step_interrupted', true]] });
+});
+
 test("it stops the request's guest and sends no frame when the cut check before the send fails", async () => {
   const ctx = await setupTest();
 

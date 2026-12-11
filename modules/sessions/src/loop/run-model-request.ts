@@ -56,7 +56,7 @@ export async function runModelRequest(
     loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
   };
 
-  const started = await startRequestGuest(loop);
+  const started = await startRequestGuest(loop, log);
 
   if (started.guest === null) {
     return { request, inputBytes, end: buildNoGuestEnd(started.error) };
@@ -129,12 +129,19 @@ type GuestStart =
   | { readonly guest: null; readonly error: unknown };
 
 // A stop stores nothing more and leaves no wait for the start, and a guest that starts after it is
-// stopped.
-async function startRequestGuest(loop: LoopStep): Promise<GuestStart> {
+// stopped; nothing waits for that stop, so its failure is logged.
+async function startRequestGuest(
+  loop: LoopStep,
+  log: (event: string, fields: Readonly<Record<string, string | number>>) => void,
+): Promise<GuestStart> {
   const stop = loop.step.signal;
 
   const started = await resolveBeforeAbort(resolveGuestStart(loop), stop, (late) => {
-    void late.guest?.stop();
+    late.guest?.stop().catch((error: unknown) => {
+      log('loop_guest.stop_failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   });
 
   if (started.kind === 'aborted') {
