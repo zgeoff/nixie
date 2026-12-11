@@ -1,11 +1,21 @@
 import { deploymentReference, storedReference } from '@heynixie/credentials';
+import { hostFrameLimitBytes } from '@heynixie/wire/guest';
 import { z } from 'zod';
 import { modelPricesSchema } from '../agent/model-prices-schema';
 import type { LoopProfile } from './loop-harness-definition';
 
+// The guest refuses a frame past its decoder's limit, and a request's frame holds the input's text
+// and its JSON beside the base64 images; 16 MiB holds the text of a 1,000,000-token window.
+const loopImageBytesLimit = hostFrameLimitBytes - 16 * 1024 * 1024;
+
 const imagesSchema = z.strictObject({
   count: z.int().positive(),
-  bytes: z.int().positive(),
+  bytes: z
+    .int()
+    .positive()
+    .max(loopImageBytesLimit, {
+      message: `images.bytes is at most ${String(loopImageBytesLimit)}, so a request's frame fits the guest's limit`,
+    }),
 });
 
 const chatgptBaseURL = 'https://chatgpt.com';
