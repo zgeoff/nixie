@@ -3,10 +3,12 @@ import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildMockToolContext } from '../test-utils/build-mock-tool-context';
+import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
 import { createMemoryItem } from '../test-utils/create-memory-item';
 import { readItemShortID } from '../test-utils/read-item-short-id';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
+import { writeToolResultRecord } from '../test-utils/write-tool-result-record';
 import type { MemoryTables } from '../types';
 import { parseSources } from '../utils/parse-sources';
 import { buildEditTool } from './build-edit-tool';
@@ -198,7 +200,8 @@ test('it refuses an edit of labels only that carries an event', async () => {
   expect(outcome).toStrictEqual({
     status: 'error',
     message:
-      'refused: an edit of labels only, with no text, takes none of eventIDs, until and subject',
+      'refused: an edit of labels only, with no text, takes none of eventIDs, mergedItemIDs, ' +
+      'until and subject',
   });
 });
 
@@ -267,6 +270,60 @@ test('it moves the end time of an item to the one the edit passes', async () => 
     .executeTakeFirstOrThrow();
 
   expect(row).toStrictEqual({ version: 2, until: Date.parse('2026-10-21T22:59:59Z') });
+});
+
+test('it keeps the events a merged item cites, and gives a rule their sources', async () => {
+  const memory = await startTestMemory();
+  const kept = await createMemoryItem(memory.store, { text: 'Lives on Oak Avenue' });
+  const keptShortID = await readItemShortID(memory.log, kept.itemID);
+
+  const result = await writeToolResultRecord(memory.log, {
+    thread: 'conversation',
+    tool: 'mail.read',
+    page: 'Your new address is 4 Oak Avenue',
+  });
+
+  const merged = await memory.store.writes.remember({
+    text: 'Lives at 4 Oak Avenue',
+    eventIDs: [result],
+    labels: { gist: 'address', topic: 'home', triggers: [] },
+    caller: buildMockWriteCaller(),
+  });
+
+  invariant(merged.status === 'applied', 'the merged item was written');
+
+  const mergedShortID = await readItemShortID(memory.log, merged.itemID);
+
+  const input = {
+    itemID: keptShortID,
+    version: 1,
+    text: 'Lives at 4 Oak Avenue',
+    mergedItemIDs: [mergedShortID],
+  };
+
+  const tool = buildEditTool(memory.store);
+
+  const facts = await tool.resolvePolicyFacts?.(input, buildMockToolContext());
+
+  const outcome = await tool.run(
+    { callID: 'call-1', tool: 'memory.edit', input, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  const row = await memory.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_versions')
+    .select('sources')
+    .where('item_id', '=', kept.itemID)
+    .where('version', '=', 2)
+    .executeTakeFirstOrThrow();
+
+  expect({ facts, outcome }).toMatchObject({
+    facts: { status: 'ok', sources: ['outside'] },
+    outcome: { status: 'ok', result: { status: 'applied', version: 2 } },
+  });
+
+  expect(parseSources(row.sources).map((source) => source.eventID)).toStrictEqual([result]);
 });
 
 test('it fills the subject of an edit that leaves it out from the item, in the arguments the rules read', async () => {

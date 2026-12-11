@@ -1,7 +1,7 @@
 import type { RuleInForceEntry } from '@heynixie/definitions';
 import { readRulesInForce } from '@heynixie/definitions';
 import type { LapsedMemoryProposal } from '@heynixie/memory';
-import { isAddressPattern } from '@heynixie/policy/rules';
+import { isAddressPattern, isToolMatch } from '@heynixie/policy/rules';
 import type { ServerParts } from '../types';
 
 interface UpgradedMemory {
@@ -79,6 +79,14 @@ interface UpgradedRuleFindings {
 
 const installTool = 'device.add_package';
 
+const memoryWriteTools = [
+  'memory.remember',
+  'memory.edit',
+  'memory.retire',
+  'memory.pin',
+  'memory.retopic',
+];
+
 // What the upgrade changed for the rules in force: a `*` pattern in an allow rule covers addresses
 // now, and an install and a memory write each need a rule that allows them.
 function collectUpgradedRules(rules: readonly RuleInForceEntry[]): UpgradedRuleFindings {
@@ -96,23 +104,9 @@ function collectUpgradedRules(rules: readonly RuleInForceEntry[]): UpgradedRuleF
     isMemoryRuleMissing: !allowing.some(
       (entry) =>
         (entry.rule.rule.effects ?? []).includes('memory_write') ||
-        (entry.rule.rule.tools ?? []).some((tool) => isMemoryWriteTool(tool)),
+        (entry.rule.rule.tools ?? []).some((pattern) =>
+          memoryWriteTools.some((tool) => isToolMatch(pattern, tool)),
+        ),
     ),
   };
-}
-
-const memoryWriteTools = [
-  'memory.remember',
-  'memory.edit',
-  'memory.retire',
-  'memory.pin',
-  'memory.retopic',
-];
-
-// Whether a rule's tool entry names a memory write tool, alone or by a pattern that ends in *.
-// An allow rule for memory.recall alone lets no write through.
-function isMemoryWriteTool(entry: string): boolean {
-  return entry.endsWith('*')
-    ? memoryWriteTools.some((tool) => tool.startsWith(entry.slice(0, -1)))
-    : memoryWriteTools.includes(entry);
 }

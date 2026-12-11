@@ -47,6 +47,7 @@ export function buildConversationMemoryTools(
         unpin: (request) => requireStore().writes.unpin(request),
         readItemSubject: (itemID) => requireStore().writes.readItemSubject(itemID),
         readCitedRuleSources: (eventIDs) => requireStore().writes.readCitedRuleSources(eventIDs),
+        readItemSources: (itemIDs) => requireStore().writes.readItemSources(itemIDs),
         readItemLabels: (itemID) => requireStore().writes.readItemLabels(itemID),
         readTopics: (excludedItemID) => requireStore().writes.readTopics(excludedItemID),
         retopic: (request) => requireStore().writes.retopic(request),

@@ -7,7 +7,7 @@ import type {
   RetopicTarget,
 } from '../retopic/types';
 import type { RetopicRequest } from '../retopic/write-retopic';
-import type { Labels, MemorySubject, VersionRef } from '../types';
+import type { Labels, MemorySource, MemorySubject, VersionRef } from '../types';
 
 export interface ImageRef {
   readonly messageSequence: number;
@@ -46,6 +46,9 @@ export interface RememberWrite {
   readonly labels?: Labels;
 
   readonly target?: VersionRef;
+
+  // the items whose facts an edit takes in; the new version keeps their sources too
+  readonly mergedItemIDs?: readonly string[];
 
   readonly subject?: MemorySubject;
 
@@ -101,6 +104,9 @@ export interface MemoryWrites {
 
   // where the cited events' content came from, which a rule reads as the sources of the write
   readonly readCitedRuleSources: (eventIDs: readonly number[]) => Promise<RuleSource[]>;
+
+  // the sources of items an edit merges, forgotten ones included
+  readonly readItemSources: (itemIDs: readonly string[]) => Promise<readonly MemorySource[]>;
 
   // the labels of an item, which a call that names only some of them keeps the rest of
   readonly readItemLabels: (itemID: string) => Promise<Labels>;

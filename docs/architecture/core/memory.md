@@ -57,11 +57,14 @@ argument, sets each source from the event's record: its ID, its kind (the user's
 of the assistant, a tool result or a task message), the tool of a tool result and the task of a task
 message.
 
-An edit keeps the sources of the version it edits and adds the new ones. A restore keeps the sources
-of the version it copies. A write with no cited event, such as a label edit, keeps the sources it
-has. The provenance source is `owner` when every cited event is the user's message, and `untrusted`
-otherwise. Nothing refuses a weak citation: the tool descriptions tell the assistant to cite the
-events a memory rests on, so the user can check it against its origin later.
+An edit keeps the sources of the version it edits and adds the new ones. An edit that names items in
+`mergedItemIDs` also keeps the sources of each one, a forgotten source included, so a merge loses no
+citation. Code reads the merged items' sources, and the rules see them as sources of the write. A
+photo's message counts as a cited event whether or not the call lists it. A restore keeps the
+sources of the version it copies. A write with no cited event, such as a label edit, keeps the
+sources it has. The provenance source is `owner` when every cited event is the user's message, and
+`untrusted` otherwise. Nothing refuses a weak citation: the tool descriptions tell the assistant to
+cite the events a memory rests on, so the user can check it against its origin later.
 
 Refuse a write whose text or labels contain an invisible format character, with an error that names
 the character and its position. Refuse a write that cites an event whose forget has begun. A task

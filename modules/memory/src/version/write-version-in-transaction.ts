@@ -2,6 +2,7 @@ import type { ContentSource, JSONObject, RecordInput } from '@heynixie/log/recor
 import { createRecordKey, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Kysely, Transaction } from 'kysely';
 import { writeLabelsInTransaction } from '../label/write-labels-in-transaction';
+import { readShownSources } from '../source/read-shown-sources';
 import type {
   Labels,
   MemoryChange,
@@ -203,6 +204,8 @@ async function encodePinnableVersion(
   if (!isBridge && version.next.state === 'active' && (isPinned || version.wasPinned)) {
     const provenance = version.plan.provenance;
 
+    const [sources = []] = await readShownSources(db, [version.next.sources]);
+
     await requireVersionCoreRoom(parts, db, {
       itemID: version.ref.itemID,
       shortID: version.shortID,
@@ -214,7 +217,7 @@ async function encodePinnableVersion(
       source: version.next.source ?? provenance.source,
       proposalID: provenance.proposalID,
       evidenceQuote: version.next.text.evidenceQuote,
-      sources: version.next.sources.map((source) => ({ ...source, isForgotten: false })),
+      sources,
     });
   }
 

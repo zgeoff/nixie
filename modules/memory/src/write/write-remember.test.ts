@@ -216,6 +216,38 @@ test('it adds the events of an edit to the sources of the version it edits', asy
   ]);
 });
 
+test('it keeps the sources of each merged item, a forgotten one included, on the edited version', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.writeOwnerMessage('I fly to Lisbon on 3 March');
+  const second = await ctx.writeOwnerMessage('My Lisbon flight is in March');
+  const kept = await ctx.rememberApplied('Flies to Lisbon on 3 March', [first]);
+  const other = await ctx.rememberApplied('Flies to Lisbon in March', [second]);
+
+  await writeRecords(ctx.memory.log, [
+    {
+      kind: recordForgetStartedCodec.kind,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: recordForgetStartedCodec.encode({ recordSequence: second }),
+    },
+  ]);
+
+  await ctx.memory.store.writes.remember({
+    text: 'Flies to Lisbon on 3 March',
+    eventIDs: [],
+    target: { itemID: kept.itemID, version: kept.version },
+    mergedItemIDs: [other.itemID],
+    caller: buildMockWriteCaller(),
+  });
+
+  const versions = await ctx.readVersions(kept.itemID);
+
+  expect(versions).toStrictEqual([
+    { version: 1, change: 'created', source: 'owner', sources: [first] },
+    { version: 2, change: 'edited', source: 'owner', sources: [first, second] },
+  ]);
+});
+
 test('it keeps the sources of the version an edit changes when the edit cites no event', async () => {
   const ctx = await setupTest();
   const message = await ctx.writeOwnerMessage('I fly to Lisbon on 3 March');

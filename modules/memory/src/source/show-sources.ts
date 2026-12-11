@@ -1,22 +1,15 @@
 import type { Kysely } from 'kysely';
-import { readRemovedSequences } from '../record/read-removed-sequences';
 import type { ShownMemorySource } from '../types';
 import { parseSources } from '../utils/parse-sources';
+import { readShownSources } from './read-shown-sources';
 
-// The sources of each stored version column, in order. A source whose event a forget began on stays
-// in the version and shows as forgotten.
-export async function showSources(
+// The sources of each stored version column, in order, a forgotten one marked as forgotten.
+export function showSources(
   db: Kysely<unknown>,
   columns: readonly (string | null)[],
 ): Promise<readonly (readonly ShownMemorySource[])[]> {
-  const parsed = columns.map((column) => parseSources(column));
-
-  const removed = await readRemovedSequences(
+  return readShownSources(
     db,
-    parsed.flatMap((sources) => sources.map((source) => source.eventID)),
-  );
-
-  return parsed.map((sources) =>
-    sources.map((source) => ({ ...source, isForgotten: removed.has(source.eventID) })),
+    columns.map((column) => parseSources(column)),
   );
 }

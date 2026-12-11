@@ -221,6 +221,26 @@ test('it lists a proposal again at the next start when the first start stopped b
   ]);
 });
 
+test('it logs nothing when an allow rule covers a memory write with a pattern starred in the middle', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRules(
+    [
+      'allow-package-installs:',
+      '  outcome: allow',
+      '  tools: [device.add_package]',
+      'allow-remembering:',
+      '  outcome: allow',
+      '  tools: [memory.*member]',
+    ].join('\n'),
+  );
+
+  await ctx.runSeed();
+  await ctx.warn();
+
+  expect(ctx.log).not.toHaveBeenCalled();
+});
+
 test('it names the missing memory rule when the only memory rule allows recall', async () => {
   const ctx = await setupTest();
 

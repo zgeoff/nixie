@@ -26,8 +26,10 @@ const editDescription =
   'the item and its version. Use it when a fact changed, was wrong, or sits under the wrong ' +
   'subject or labels. The new version keeps the events the item already cites. When the edit ' +
   'brings in a fact from other events, cite them in eventIDs, so {{ owner.name }} can check ' +
-  'the memory later against where it came from. To add a fact, use memory.remember; to drop ' +
-  'one, use memory.retire. To split an item that holds 2 facts, edit it down to one and ' +
+  'the memory later against where it came from. To merge items that say the same thing, edit ' +
+  'the one that stays and name the others in mergedItemIDs. To add a fact, use ' +
+  'memory.remember; to drop one, use memory.retire. To split an item that holds 2 facts, edit ' +
+  'it down to one and ' +
   `remember the other. ${changeOfMindGuidance}`;
 
 const editInput = z.strictObject({
@@ -63,6 +65,16 @@ const editInput = z.strictObject({
         'your replies, a tool result or a task message. They add to the events the item already ' +
         'cites. Leave it out when the edit brings in no new fact. An event that log.read cannot ' +
         'open, such as a forgotten one, changes nothing and comes back as UNKNOWN_EVENT.',
+    ),
+  mergedItemIDs: z
+    .array(itemInputSchema.itemID)
+    .min(1)
+    .max(20)
+    .exactOptional()
+    .describe(
+      'The items whose facts the new text takes in, when you merge items that say the same ' +
+        'thing. The new version keeps the events each one cites, so you need not list them in ' +
+        'eventIDs. Retire each merged item only after this edit applies.',
     ),
   until: untilInputSchema
     .nullable()
@@ -117,9 +129,13 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
           throw new TextLimitError(limitError);
         }
 
-        const cited = await memory.writes.readCitedRuleSources(
-          toEventSequences(input.eventIDs ?? []),
-        );
+        const mergedItemIDs = await readItemIDs(memory, input.mergedItemIDs ?? []);
+        const merged = await memory.writes.readItemSources(mergedItemIDs);
+
+        const cited = await memory.writes.readCitedRuleSources([
+          ...toEventSequences(input.eventIDs ?? []),
+          ...merged.map((source) => source.eventID),
+        ]);
 
         return {
           args: { ...rawInput, subject },
@@ -157,8 +173,11 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
             });
           }
 
+          const mergedItemIDs = await readItemIDs(memory, input.mergedItemIDs ?? []);
+
           return memory.writes.remember({
             ...buildEditWrite(input, itemID, parsed.until, context),
+            ...(mergedItemIDs.length === 0 ? {} : { mergedItemIDs }),
             ...(labels === null ? {} : { labels }),
           });
         },
@@ -171,7 +190,8 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
 type EditInput = z.output<typeof editInput>;
 
 const labelOnlyRefusal =
-  'refused: an edit of labels only, with no text, takes none of eventIDs, until and subject';
+  'refused: an edit of labels only, with no text, takes none of eventIDs, mergedItemIDs, until ' +
+  'and subject';
 
 function pickLabelRefusal(input: EditInput): string | null {
   const hasLabel =
@@ -184,7 +204,10 @@ function pickLabelRefusal(input: EditInput): string | null {
   const isLabelOnly = input.text === undefined;
 
   const hasTextOnlyField =
-    input.eventIDs !== undefined || input.until !== undefined || input.subject !== undefined;
+    input.eventIDs !== undefined ||
+    input.mergedItemIDs !== undefined ||
+    input.until !== undefined ||
+    input.subject !== undefined;
 
   return isLabelOnly && hasTextOnlyField ? labelOnlyRefusal : null;
 }

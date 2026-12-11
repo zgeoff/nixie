@@ -29,6 +29,7 @@ export { parseEffectOverrides } from '../../effect/parse-effect-overrides';
 export { findConnectionDenial } from '../../rule/find-connection-denial';
 export { parseRule } from '../../rule/parse-rule';
 export { isAddressPattern } from '../../rule/is-address-pattern';
+export { isToolMatch } from '../../rule/is-tool-match';
 export { pickLegacyRuleIDs } from '../../rule/pick-legacy-rule-ids';
 export { legacyDestinations } from '../../rule/legacy-destinations';
 export { destinationKeywords, isDestinationKeyword } from '../../rule/destination-keywords';

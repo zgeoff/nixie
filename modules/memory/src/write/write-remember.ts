@@ -2,13 +2,16 @@ import { requireImageSource } from '../image/require-image-source';
 import { writeRememberedItem } from '../item/write-remembered-item';
 import { readNewestMessage } from '../message/read-newest-message';
 import { requireItemNotPurging } from '../purge/require-item-not-purging';
+import { mergeSources } from '../source/merge-sources';
 import { readCitedSources } from '../source/read-cited-sources';
+import { readItemSources } from '../source/read-item-sources';
 import { requireSelfNoteOnlyWrite } from '../subject/require-self-note-only-write';
 import type { MemoryTables, StoreParts } from '../types';
 import { getRowSubject } from '../utils/get-row-subject';
 import { requireItem } from '../utils/item/require-item';
 import { buildWriteNoticeKey } from './build-write-notice-key';
 import { CitedEventsGoneError } from './cited-events-gone-error';
+import { collectCitedEventIDs } from './collect-cited-event-ids';
 import { requireNoInvisibleCharacters } from './require-no-invisible-characters';
 import type { RememberOutcome, RememberWrite } from './types';
 
@@ -58,17 +61,16 @@ export async function writeRemember(
         ]),
   ]);
 
-  // The photo's message is a source of the memory, whether or not the call cites it.
-  const citedEventIDs =
-    request.image === undefined
-      ? request.eventIDs
-      : [...request.eventIDs, request.image.messageSequence];
+  const citedEventIDs = collectCitedEventIDs(request.eventIDs, request.image);
 
   const cited = await readCitedSources(log, citedEventIDs);
 
   if (cited.status === 'unknown') {
     return { status: 'unknown_event', eventIDs: cited.eventIDs };
   }
+
+  const merged =
+    request.mergedItemIDs === undefined ? [] : await readItemSources(parts, request.mergedItemIDs);
 
   const caller = request.caller;
 
@@ -96,7 +98,7 @@ export async function writeRemember(
           thread: caller.thread,
           model: caller.model,
         },
-        sources: cited.sources,
+        sources: mergeSources(cited.sources, merged),
         ...(request.target === undefined
           ? { subject }
           : { target: request.target, ...(newSubject === null ? {} : { subject: newSubject }) }),

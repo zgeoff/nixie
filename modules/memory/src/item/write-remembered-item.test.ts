@@ -1,10 +1,13 @@
 import { expect, test } from 'bun:test';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeRecords } from '@heynixie/log/records';
 import { isCuid } from '@paralleldrive/cuid2';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { recordForgetStartedCodec } from '../record/record-forget-started-codec';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { startTestMemory } from '../test-utils/start-test-memory';
+import { writeModelReplyRecord } from '../test-utils/write-model-reply-record';
 import type { MemoryTables } from '../types';
 import { UntilPassedError } from '../utils/error/until-passed-error';
 
@@ -163,6 +166,51 @@ test('it rejects an edit that grows a pinned item past the 2,000-token pinned co
 
   expect(edit).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
   expect(recalled.items).toMatchObject([{ version: 1, text: 'Goes by Sam' }]);
+});
+
+test('it rejects an edit of a pinned item whose kept citations, once forgotten, outgrow the pinned core', async () => {
+  const ctx = await setupTest();
+
+  const replies = await Promise.all(
+    Array.from({ length: 20 }, (_, index) =>
+      writeModelReplyRecord(ctx.memory.log, {
+        thread: 'conversation',
+        text: `Packing note ${String(index)}`,
+      }),
+    ),
+  );
+
+  const item = await ctx.memory.store.remember({
+    text: `Packs light. ${'tent '.repeat(1515)}`,
+    isPinned: true,
+    sources: replies.map((eventID) => ({
+      eventID,
+      kind: 'assistant_message',
+      tool: null,
+      task: null,
+    })),
+    provenance: buildMockProvenance(),
+  });
+
+  await writeRecords(
+    ctx.memory.log,
+    replies.map((recordSequence) => ({
+      kind: recordForgetStartedCodec.kind,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: recordForgetStartedCodec.encode({ recordSequence }),
+    })),
+  );
+
+  const edit = ctx.memory.store.remember({
+    text: `Packs light! ${'tent '.repeat(1515)}`,
+    target: item,
+    provenance: buildMockProvenance(),
+  });
+
+  await edit.catch(() => {});
+
+  expect(edit).rejects.toMatchObject({ code: 'PINNED_CORE_FULL' });
 });
 
 test('it rejects an edit made from a stale revision', async () => {

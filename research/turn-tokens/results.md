@@ -24,11 +24,13 @@ spending limits start from the budget defaults this answer sets
 
 [`run.ts`](run.ts) runs one role on one model and effort through the code that runs it in
 production: the conversation guest's turn for the conversation, the memory writer, the consolidator
-and the simulated roles, and the check guest's query for the checker. Each turn gets the production
-system prompt and the tool list the production builders give the role, from
-[`build-role-tools.ts`](build-role-tools.ts). [`start-tool-server.ts`](start-tool-server.ts) serves
-those tools over Streamable HTTP, as the run's endpoint does, and returns a scripted result for each
-call.
+and the simulated roles. nixie no longer runs the checker, so `run.ts` no longer takes the `checker`
+role. The checker rows came from the check guest's query, through the
+[runner as it was then](https://github.com/zgeoff/nixie/blob/630f8194ba559e0dc7b730908881324b01011aa0/research/turn-tokens/run.ts).
+Each turn gets the production system prompt and the tool list the production builders give the role,
+from [`build-role-tools.ts`](build-role-tools.ts). [`start-tool-server.ts`](start-tool-server.ts)
+serves those tools over Streamable HTTP, as the run's endpoint does, and returns a scripted result
+for each call.
 
 The spike checks the guest's totals against a [local counting proxy](start-count-proxy.ts) that
 stands in for the [model gateway](../../docs/architecture/policy/model-gateway.md). The proxy and

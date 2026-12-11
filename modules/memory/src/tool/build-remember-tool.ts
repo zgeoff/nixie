@@ -1,5 +1,6 @@
 import { defineTool, wholeNumber } from '@heynixie/tools/definition';
 import type { ToolContext, ToolDefinition } from '@heynixie/tools/definition';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { labelInputSchema } from '../label/label-input-schema';
 import { pickTopicSpelling } from '../label/pick-topic-spelling';
@@ -11,11 +12,12 @@ import { parseUntilInput } from '../utils/parse-until-input';
 import { eventIDInputSchema, toEventSequences } from '../utils/schema/event-id-input-schema';
 import { untilInputSchema } from '../utils/schema/until-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
+import { collectCitedEventIDs } from '../write/collect-cited-event-ids';
 import { collectWriteSources } from '../write/collect-write-sources';
 import { findTextLimitError } from '../write/find-text-limit-error';
 import { resolveWriteFacts } from '../write/resolve-write-facts';
 import { runWriteCall } from '../write/run-write-call';
-import type { ModelWriteStore, RememberWrite } from '../write/types';
+import type { ImageRef, ModelWriteStore, RememberWrite } from '../write/types';
 
 const rememberDescription =
   'Remembers one new fact as a memory item, so it informs what you say and do later, and ' +
@@ -119,7 +121,9 @@ export function buildRememberTool(
           throw new TextLimitError(limitError);
         }
 
-        const cited = await memory.writes.readCitedRuleSources(toEventSequences(input.eventIDs));
+        const cited = await memory.writes.readCitedRuleSources(
+          collectCitedEventIDs(toEventSequences(input.eventIDs), toImageRef(input.image)),
+        );
 
         return {
           args: { ...rawInput, subject },
@@ -149,24 +153,33 @@ export function buildRememberTool(
   });
 }
 
+type RememberArguments = z.infer<typeof rememberArguments>;
+
+function toImageRef(image: RememberArguments['image']): ImageRef | undefined {
+  if (image === undefined) {
+    return undefined;
+  }
+
+  const [messageSequence] = toEventSequences([image.eventID]);
+
+  invariant(messageSequence !== undefined, 'one event ID maps to one sequence');
+
+  return { messageSequence, image: image.number };
+}
+
 function buildRememberWrite(
-  input: z.infer<typeof rememberArguments>,
+  input: RememberArguments,
   until: number | null | undefined,
   context: Pick<ToolContext, 'run'>,
 ): RememberWrite {
+  const image = toImageRef(input.image);
+
   return {
     text: input.text,
     eventIDs: toEventSequences(input.eventIDs),
     caller: buildWriteCaller(context, 'memory.remember'),
     ...(until === undefined || until === null ? {} : { until }),
     ...(input.subject === undefined ? {} : { subject: input.subject }),
-    ...(input.image === undefined
-      ? {}
-      : {
-          image: {
-            messageSequence: toEventSequences([input.image.eventID])[0] ?? 0,
-            image: input.image.number,
-          },
-        }),
+    ...(image === undefined ? {} : { image }),
   };
 }

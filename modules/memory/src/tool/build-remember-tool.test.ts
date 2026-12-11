@@ -234,6 +234,36 @@ test('it gives a rule the outside source when it cites a tool result in an owner
   expect(facts).toMatchObject({ status: 'ok', sources: ['outside', 'owner'] });
 });
 
+test('it gives a rule the owner source of a photo the call names but leaves out of eventIDs', async () => {
+  const memory = await startTestMemory();
+
+  const photo = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'This is my rowing boat',
+    spans: [{ start: 0, end: 22, source: 'typed' }],
+    images: ['image/png'],
+  });
+
+  const result = await writeToolResultRecord(memory.log, {
+    thread: 'task-1',
+    tool: 'mail.read',
+    page: 'The boat club meets on Sundays',
+  });
+
+  const facts = await buildRememberTool(memory.store).resolvePolicyFacts?.(
+    {
+      text: 'Owns a rowing boat',
+      gist: 'rowing boat',
+      topic: 'hobbies',
+      eventIDs: [String(result)],
+      image: { eventID: String(photo), number: 1 },
+    },
+    buildMockToolContext({ thread: 'task-1' }),
+  );
+
+  expect(facts).toMatchObject({ status: 'ok', sources: ['outside', 'owner'] });
+});
+
 test('it refuses a text over the limit of its subject with the limit in the message', async () => {
   const memory = await startTestMemory();
 
