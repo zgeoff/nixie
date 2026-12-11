@@ -102,6 +102,62 @@ test('it answers an aborted request as failed with the error aborted', async () 
   ]);
 });
 
+test('it answers an aborted request as failed with aborted when its adapter answers anyway', async () => {
+  const ctx = setupTest();
+
+  const running = ctx.runGuest({
+    request: (_input, _profile, signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener('abort', () =>
+          resolve({ type: 'failed', error: 'model_not_found', detail: 'no model kale-1' }),
+        );
+      }),
+  });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 8 }));
+  await ctx.sendFrame({ type: 'abort', request: 8 });
+  await ctx.endInput();
+
+  await running;
+
+  expect(ctx.frames).toStrictEqual([
+    { request: 8, type: 'failed', error: 'aborted', detail: 'no model kale-1' },
+  ]);
+});
+
+test('it keeps the usage of an answer that ends after its abort', async () => {
+  const ctx = setupTest();
+
+  const running = ctx.runGuest({
+    request: (_input, _profile, signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener('abort', () => resolve(buildMockModelAnswer('Kale.')));
+      }),
+  });
+
+  await ctx.sendFrame(buildMockRequestFrame({ request: 12 }));
+  await ctx.sendFrame({ type: 'abort', request: 12 });
+  await ctx.endInput();
+
+  await running;
+
+  expect(ctx.frames).toStrictEqual([
+    {
+      request: 12,
+      type: 'failed',
+      error: 'aborted',
+      detail: 'the host aborted the request',
+      usage: {
+        uncachedInputTokens: 40,
+        cacheReadTokens: 0,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 0,
+        outputTokens: 9,
+      },
+    },
+  ]);
+});
+
 test('it answers a request whose adapter throws as failed with the error guest', async () => {
   const ctx = setupTest();
 

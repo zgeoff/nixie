@@ -15,8 +15,8 @@ type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
 // because the host turns a closed channel into a failed request.
 export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
   const open = new Map<number, AbortController>();
+  const answering = new Set<Promise<void>>();
 
-  const answering: Promise<void>[] = [];
   const writeFrame = makeFrameWriter(io.write);
 
   const answerAndWrite = async (frame: RequestFrame, signal: AbortSignal): Promise<void> => {
@@ -41,7 +41,11 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
       const abort = new AbortController();
 
       open.set(frame.request, abort);
-      answering.push(answerAndWrite(frame, abort.signal));
+
+      const answered = answerAndWrite(frame, abort.signal);
+
+      answering.add(answered);
+      void removeWhenWritten(answering, answered);
     }
   } catch (error) {
     for (const abort of open.values()) {
@@ -88,10 +92,27 @@ async function answerRequest(
   try {
     const adapter = pickAdapter(frame.profile);
 
-    return await adapter.request(frame.input, frame.profile, signal, frame.output);
+    const answer = await adapter.request(frame.input, frame.profile, signal, frame.output);
+
+    return signal.aborted ? toAbortedAnswer(answer) : answer;
   } catch (error) {
     return { type: 'failed', error: signal.aborted ? 'aborted' : 'guest', detail: String(error) };
   }
+}
+
+// The host aborted the request before the adapter answered, as an adapter that returns before it
+// reads the signal does, so the answer is the abort's, with whatever usage the adapter measured.
+function toAbortedAnswer(answer: ModelAnswer): ModelAnswer {
+  if (answer.type === 'answer') {
+    return {
+      type: 'failed',
+      error: 'aborted',
+      detail: 'the host aborted the request',
+      usage: answer.usage,
+    };
+  }
+
+  return { ...answer, error: 'aborted' };
 }
 
 const decoder = new TextDecoder();
@@ -104,4 +125,18 @@ async function* readHostFrames(input: AsyncIterable<Uint8Array>): AsyncGenerator
       yield loopHostFrameSchema.parse(JSON.parse(decoder.decode(message)));
     }
   }
+}
+
+// An answer that failed to write stays in the set, so the wait at the end rejects with it.
+async function removeWhenWritten(
+  answering: Set<Promise<void>>,
+  answered: Promise<void>,
+): Promise<void> {
+  try {
+    await answered;
+  } catch {
+    return;
+  }
+
+  answering.delete(answered);
 }
