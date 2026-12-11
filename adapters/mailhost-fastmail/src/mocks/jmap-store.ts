@@ -61,6 +61,15 @@ const hooks: {
 
   // what the next method answer names in place of its own method and call ID
   mismatch: { method?: string; callID?: string } | null;
+
+  // the API URL that the session names in place of the mock's own
+  sessionAPIURL: string | null;
+
+  // the download URL that the session names in place of the mock's own
+  sessionDownloadURL: string | null;
+
+  // the upload URL that the session names in place of the mock's own
+  sessionUploadURL: string | null;
 } = {
   failFirst: [],
   methodErrors: new Map(),
@@ -72,6 +81,9 @@ const hooks: {
   sessionState: 'session-1',
   identities: [assistantIdentity],
   mismatch: null,
+  sessionAPIURL: null,
+  sessionDownloadURL: null,
+  sessionUploadURL: null,
 };
 
 let state = 0;
@@ -181,6 +193,9 @@ export const jmapStore = {
     hooks.sessionState = 'session-1';
     hooks.identities = [assistantIdentity];
     hooks.mismatch = null;
+    hooks.sessionAPIURL = null;
+    hooks.sessionDownloadURL = null;
+    hooks.sessionUploadURL = null;
     state = 0;
     nextID = 1;
     forgottenBefore = 0;

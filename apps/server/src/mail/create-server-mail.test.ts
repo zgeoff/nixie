@@ -172,7 +172,120 @@ test('it sends a mail through Fastmail from the identity of the address, into th
   expect(jmapStore.readSubmissions()).toStrictEqual(['email-2']);
 });
 
-test('it refuses a session URL outside Fastmail before any request', async () => {
+test('it answers failed, naming the origin, when the session names an API host outside api.fastmail.com', async () => {
+  const ctx = await setupTest();
+
+  jmapStore.hooks.sessionAPIURL = 'https://evilapi.fastmail.com/jmap/api/';
+
+  const server = createServerMail({ ...ctx.options, config: ctx.fastmailConfig });
+
+  const changes = await server?.host.readChanges(null);
+
+  expect(changes).toStrictEqual({
+    kind: 'failed',
+    reason:
+      'Fastmail could not be reached: CredentialRefusalError: https://evilapi.fastmail.com is not an origin this credential may reach',
+  });
+
+  expect(jmapStore.hooks.requests.map((request) => request.path)).toStrictEqual(['/jmap/session']);
+});
+
+test('it logs a failed read that names the host, when the session names a download host it may not reach', async () => {
+  const ctx = await setupTest();
+
+  jmapStore.hooks.sessionDownloadURL =
+    'https://lon-www.fastmailusercontent.com/jmap/download/{accountId}/{blobId}/{name}?type={type}';
+
+  const server = createServerMail({ ...ctx.options, config: ctx.fastmailConfig });
+
+  const mail = await startTestMail();
+
+  await startTestMailSource({
+    ...mail,
+    source: buildMailSource(mail.context, server?.host ?? mail.host),
+  });
+
+  await waitFor(() => {
+    expect(jmapStore.hooks.requests.length).toBeGreaterThanOrEqual(2);
+  });
+
+  jmapStore.deliver(
+    [
+      'Message-ID: <m1@site.example.org>',
+      'From: Site <no-reply@site.example.org>',
+      `To: ${testMailAddress}`,
+      'Subject: Term dates',
+      '',
+      'Term starts on Monday.',
+      '',
+    ].join('\r\n'),
+    '2027-03-09T00:00:01Z',
+  );
+
+  await waitFor(() => {
+    mail.clock.advance(mail.context.settings.hostPollIntervalMs);
+
+    expect(mail.logged).toContainEqual({
+      event: 'mail.host_read_failed',
+      fields: expect.objectContaining({
+        reason:
+          'Fastmail could not be reached: CredentialRefusalError: https://lon-www.fastmailusercontent.com is not an origin this credential may reach',
+      }),
+    });
+  });
+});
+
+test('it throws a send failure that names the origin, when the session names an API host outside api.fastmail.com', async () => {
+  const ctx = await setupTest();
+
+  jmapStore.hooks.sessionAPIURL = 'https://evilapi.fastmail.com/jmap/api/';
+
+  const server = createServerMail({ ...ctx.options, config: ctx.fastmailConfig });
+
+  const raw = new TextEncoder().encode('Message-ID: <a1@nixie.example.org>\r\n\r\nHi.\r\n');
+
+  expect(server?.host.send({ raw })).rejects.toThrow(
+    'Fastmail could not be reached: CredentialRefusalError: https://evilapi.fastmail.com is not an origin this credential may reach',
+  );
+});
+
+test('it reads the session again after a refused request, so a corrected session reads mail', async () => {
+  const ctx = await setupTest();
+
+  jmapStore.hooks.sessionAPIURL = 'https://evilapi.fastmail.com/jmap/api/';
+
+  const server = createServerMail({ ...ctx.options, config: ctx.fastmailConfig });
+
+  await server?.host.readChanges(null);
+
+  jmapStore.hooks.sessionAPIURL = null;
+
+  const changes = await server?.host.readChanges(null);
+
+  expect(changes).toStrictEqual({
+    kind: 'resynced',
+    cursor: expect.anything(),
+    mails: [],
+  });
+});
+
+test('it names only the error, not its message, when the session names a URL the fetch cannot parse', async () => {
+  const ctx = await setupTest();
+
+  jmapStore.hooks.sessionUploadURL = '/jmap/maintenance';
+
+  const server = createServerMail({ ...ctx.options, config: ctx.fastmailConfig });
+
+  const raw = new TextEncoder().encode('Message-ID: <a1@nixie.example.org>\r\n\r\nHi.\r\n');
+
+  expect(server?.host.send({ raw })).rejects.toThrow(/^Fastmail could not be reached: TypeError$/u);
+});
+
+test.each([
+  ['a host outside Fastmail', 'https://jmap.other.example.org/session'],
+  ['the download origin', 'https://ams-www.fastmailusercontent.com/jmap/session'],
+  ['a regional API host', 'https://ams.api.fastmail.com/jmap/session'],
+])('it refuses a session URL on %s before any request', async (_case, sessionURL) => {
   const ctx = await setupTest();
 
   const create = () =>
@@ -184,12 +297,12 @@ test('it refuses a session URL outside Fastmail before any request', async () =>
           address: testMailAddress,
           host: 'fastmail',
           credential: 'deployment:fastmail',
-          session_url: 'https://jmap.other.example.org/session',
+          session_url: sessionURL,
         }),
       },
     });
 
-  expect(create).toThrow('not a Fastmail origin');
+  expect(create).toThrow("which is not Fastmail's session origin");
   expect(jmapStore.hooks.requests).toStrictEqual([]);
 });
 
