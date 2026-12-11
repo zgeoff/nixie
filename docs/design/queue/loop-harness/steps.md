@@ -158,7 +158,8 @@ Before a request, a step does these in order:
 3. It reads the unread inbox. When an unread inbox record, or a transcript record after the newest
    answer, holds images that alone pass the profile's limit, and no `images_over_limit` step error
    of a step that started after that record exists, it throws `images_over_limit` and sends nothing,
-   a compaction request included.
+   a compaction request included. An inbox record here is a message from you or the outcome of an
+   approved call, and the step counts its images from their stored sizes before it reads any bytes.
 4. It throws the `invalid_request` step error when the input it would send matches a refused one,
    under the retry rules.
 5. It writes an opening record when a case in [records](records.md#constraints) asks for one, and it
@@ -167,7 +168,8 @@ Before a request, a step does these in order:
 6. It stores the inbox as input.
 7. It writes an `images` record and its notice when the input's images pass the profile's limit, as
    in [records](records.md#constraints).
-8. It builds the input, stores `model.request_started` and sends the request frame.
+8. It builds the input and the request frame, checks the frame's size, stores
+   `model.request_started` and sends the frame.
 
 The step applies the request limits before every `model.request_started` it stores: a turn's, a
 compaction's, and the request that follows one the step ended as `interrupted`. A request over the
@@ -184,8 +186,13 @@ The inbox:
   of them.
 - The record stops before the first message whose images would take its images past the profile's
   limit, so each input record's images fit one request, and that message goes in the next step's
-  record. A message whose images alone pass the limit takes no room, because the record holds its
-  markers, a notice and none of its images.
+  record. The step sizes each image from what the log stores before it reads any image's bytes, and
+  reads the bytes of only the images the record holds.
+- A message whose images alone pass the limit takes no room. The inbox record holds that message's
+  text with a marker for each of its images, and a notice inside the same message that the model
+  cannot see them, and none of the images. The record's `markers` field names only the images it
+  holds. A tool's result is left out another way, with an `images` record and a `notice` record, as
+  [records](records.md#constraints) says.
 - The step renders that record as the older step renders a turn's input: `readTurnContext` reads the
   turn's memory, `renderTurnPreamble` renders the preamble, and `pickWaitTelling` picks the wait
   notices to tell. The record's payload holds the result as `marks`: the memory the preamble named,
@@ -321,8 +328,14 @@ Retries, held by the host:
 - The step reads that the error was raised for a record from the records alone: an
   `images_over_limit` step error whose step's `task.step_started` is newer than the record. A later
   step then goes on with that record's images left out, each behind its marker, with a notice, so
-  the thread never sticks on it. An inbox record holds its markers and the notice in place of its
-  images, and a tool's result goes behind an `images` record whose `from` passes it.
+  the thread never sticks on it. The inbox rules above say how an inbox record holds such a message.
+- An approved call's outcome whose images alone pass the limit takes the same refusal once, and a
+  later step leaves its images out as it does a message's.
+- Before it stores `model.request_started`, the step counts the request frame's bytes in UTF-8, with
+  the widest request number in place of the one not stored yet. When they pass the 64 MiB the
+  guest's decoder reads in one frame, the step sends nothing, stores no request and throws a step
+  error with the same 2 marks and the reason `frame_over_limit`. Its cause is the host's own
+  sentence, which names the frame's size and the limit and holds none of the input.
 
 Messages that arrive while a step works:
 
@@ -464,6 +477,10 @@ Compaction and overflow:
 - **A request that a kill cuts is counted by an estimate, and so is one whose frame never left.** It
   reaches the spend count of a deployment with no gateway, which can read above the bill by one
   request, or below it by part of one. With a gateway, the gateway counts it.
+- **A frame past the guest's limit stops the thread until you forget the large input.** No later
+  step leaves text out, so each step that meets it throws `frame_over_limit` again. It reaches you
+  as a conversation that waits, or a task that fails, with a cause that names the size. A forget of
+  the record that holds the text, or the expiry age, opens a new transcript without it.
 - **An opening record inside a turn makes the model start the turn's work again.** A forget, the
   expiry age or an overflow in the middle of a turn does it. It reaches the model, which may repeat
   a direct write, and you see 2 copies. A turn that runs again does the same today.
