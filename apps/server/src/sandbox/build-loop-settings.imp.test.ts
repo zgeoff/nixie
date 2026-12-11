@@ -17,6 +17,8 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { collectLoopFacts } from '../test-utils/collect-loop-facts';
 import { collectRecordsHolding } from '../test-utils/collect-records-holding';
+import { parseLiveLoopMode } from '../test-utils/parse-live-loop-mode';
+import type { TestLogRecord } from '../test-utils/read-test-records';
 import { startSpawnedNixie } from '../test-utils/start-spawned-nixie';
 import type { MatchRecord, TestRecord } from '../test-utils/types';
 import { loadSandboxManifest } from './load-sandbox-manifest';
@@ -31,25 +33,10 @@ const hasImpHost =
   (process.env['NIXIE_IMP_TEST_LOOP_RELAY'] ?? '') !== '' &&
   (process.env['NIXIE_IMP_TEST_LOOP_MODEL_PORT'] ?? '') !== '';
 
-// The live rows send real requests that spend from the credential's account, so they run only when
-// NIXIE_IMP_LIVE_LOOP is 1. The runbook's "Run the live rows by hand" section names their variables.
-const isLive =
-  process.env['NIXIE_IMP_LIVE_LOOP'] === '1' &&
-  (process.env['NIXIE_IMP_TEST_URL'] ?? '') !== '' &&
-  (process.env['NIXIE_IMP_TEST_TOKEN'] ?? '') !== '' &&
-  (process.env['NIXIE_IMP_TEST_LOOP_MANIFEST'] ?? '') !== '' &&
-  (process.env['NIXIE_IMP_LIVE_LOOP_API'] ?? '') !== '' &&
-  (process.env['NIXIE_IMP_LIVE_LOOP_BASE_URL'] ?? '') !== '' &&
-  (process.env['NIXIE_IMP_LIVE_LOOP_MODEL'] ?? '') !== '';
-
-const hasHeldSecret = isLive && (process.env['NIXIE_IMP_LIVE_LOOP_SECRET'] ?? '') !== '';
-
-const hasPlanGateway =
-  isLive &&
-  (process.env['NIXIE_IMP_TEST_CODEX_PLAN_GATEWAY'] ?? '') !== '' &&
-  (process.env['NIXIE_IMP_TEST_CODEX_PLAN_CONTROL'] ?? '') !== '' &&
-  (process.env['NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN'] ?? '') !== '' &&
-  (process.env['NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY'] ?? '') !== '';
+// The live rows send real requests that spend from the credential's account, so NIXIE_IMP_LIVE_LOOP
+// names the one credential mode whose row runs, and the file refuses to load on a bad value. The
+// runbook's "Run the live rows by hand" section names each mode's variables.
+const liveMode = parseLiveLoopMode(process.env);
 
 interface GrantedSecret {
   readonly name: string;
@@ -185,23 +172,33 @@ function setupTest() {
       return found.record;
     };
 
-    return { nixie, secretValue, killGuests, waitForRecord };
+    // The key stays in these two, so an assertion sees only a count and the kinds of records.
+    const countKeyedRequests = (): number =>
+      nixie.model.requests.filter((request) => request.headers['x-api-key'] === secretValue).length;
+
+    const collectKeyHolders = (records: readonly TestLogRecord[]): readonly string[] =>
+      collectRecordsHolding(records, secretValue);
+
+    return { nixie, killGuests, waitForRecord, countKeyedRequests, collectKeyHolders };
   };
 
   // A gateway route takes its ID from the profile's, so a live profile carries the plan route's ID.
   const routeID = process.env['NIXIE_IMP_TEST_CODEX_PLAN_ROUTE'] ?? 'gpt-6-luna';
 
-  const readLiveProfile = () =>
-    buildMockLoopProfile({
+  const readLiveProfile = () => {
+    const mode = parseLiveLoopMode(process.env);
+
+    invariant(mode !== null, 'a live row runs only with NIXIE_IMP_LIVE_LOOP set');
+
+    return buildMockLoopProfile({
       id: routeID,
-      api: z
-        .enum(['anthropic-messages', 'openai-responses'])
-        .parse(process.env['NIXIE_IMP_LIVE_LOOP_API']),
-      baseURL: process.env['NIXIE_IMP_LIVE_LOOP_BASE_URL'] ?? '',
+      api: mode.api,
+      baseURL: mode.baseURL,
       model: process.env['NIXIE_IMP_LIVE_LOOP_MODEL'] ?? '',
-      planLogin: process.env['NIXIE_IMP_LIVE_LOOP_PLAN_LOGIN'] === '1',
+      planLogin: mode.isPlanLogin,
       effort: 'low',
     });
+  };
 
   // Starts the guest of the loop image in a sandbox whose grant names the secret, as a step does,
   // and gives a function that runs one turn with a tool call on it: a request that offers the tool,
@@ -285,7 +282,12 @@ function setupTest() {
 
       const first = await readAnswer(1);
 
-      invariant(first.type === 'answer', `the first request failed: ${JSON.stringify(first)}`);
+      // A failure's detail is the model API's own text, which can echo the credential, so the
+      // message names only its fixed code.
+      invariant(
+        first.type === 'answer',
+        () => `the first request failed with ${first.type === 'failed' ? first.error : first.type}`,
+      );
 
       await guest.send({
         type: 'request',
@@ -404,13 +406,16 @@ function setupTest() {
     });
 
     return startLiveGuest(adapter, { name: secretName, host }, async (sandboxID, profile) => {
+      // A registration whose answer is lost can still have taken, so the removal comes first.
+      stack.defer(async () => {
+        const removed = await spend.removeSandbox(sandboxID);
+
+        invariant(removed.kind === 'ok', 'the gateway removed the sandbox');
+      });
+
       const registered = await spend.putSandbox(sandboxID, null);
 
       invariant(registered.kind === 'ok', 'the gateway took the sandbox');
-
-      stack.defer(async () => {
-        await spend.removeSandbox(sandboxID);
-      });
 
       return {
         ...profile,
@@ -474,9 +479,9 @@ test.skipIf(!hasImpHost)(
         .filter((record) => record.kind === 'model.reply')
         .map((record) => record.payload['isKept']),
       facts: collectLoopFacts(conversation, []),
-      keys: booted.nixie.model.requests.map((request) => request.headers['x-api-key']),
+      keyedRequests: booted.countKeyedRequests(),
       paths: booted.nixie.model.requests.map((request) => request.path),
-      keyHolders: collectRecordsHolding(records, booted.secretValue),
+      keyHolders: booted.collectKeyHolders(records),
       replyHolders: collectRecordsHolding(records, 'It is a fine morning for the beds.'),
     }).toStrictEqual({
       kinds: [
@@ -515,7 +520,7 @@ test.skipIf(!hasImpHost)(
         keptReplies: 1,
         voidedKeptReplies: 0,
       },
-      keys: [booted.secretValue, booted.secretValue],
+      keyedRequests: 2,
       paths: ['/v1/messages', '/v1/messages'],
       keyHolders: [],
       replyHolders: expect.arrayContaining(['model.reply']),
@@ -601,8 +606,8 @@ test.skipIf(!hasImpHost)(
       reports: records
         .filter((record) => record.kind === 'task_message' && record.thread === 'conversation')
         .map((record) => record.payload['kind']),
-      keys: booted.nixie.model.requests.map((request) => request.headers['x-api-key']),
-      keyHolders: collectRecordsHolding(records, booted.secretValue),
+      keyedRequests: booted.countKeyedRequests(),
+      keyHolders: booted.collectKeyHolders(records),
       replyHolders: collectRecordsHolding(records, 'The seed order is drafted.'),
     }).toStrictEqual({
       ends: ['reported'],
@@ -630,7 +635,7 @@ test.skipIf(!hasImpHost)(
         voidedKeptReplies: 0,
       },
       reports: ['report'],
-      keys: Array.from({ length: 5 }, () => booted.secretValue),
+      keyedRequests: 5,
       keyHolders: [],
       replyHolders: expect.arrayContaining(['model.reply']),
     });
@@ -706,8 +711,8 @@ test.skipIf(!hasImpHost)(
       calls: conversation.filter((record) => record.kind === 'tool_called').length,
       facts: collectLoopFacts(conversation, []),
       isResent: JSON.stringify(second?.body) === JSON.stringify(third?.body),
-      keys: booted.nixie.model.requests.map((request) => request.headers['x-api-key']),
-      keyHolders: collectRecordsHolding(records, booted.secretValue),
+      keyedRequests: booted.countKeyedRequests(),
+      keyHolders: booted.collectKeyHolders(records),
       replyHolders: collectRecordsHolding(records, 'It is a fine morning for the beds.'),
     }).toStrictEqual({
       errors: ['guest'],
@@ -735,14 +740,14 @@ test.skipIf(!hasImpHost)(
         voidedKeptReplies: 0,
       },
       isResent: true,
-      keys: [booted.secretValue, booted.secretValue, booted.secretValue],
+      keyedRequests: 3,
       keyHolders: [],
       replyHolders: expect.arrayContaining(['model.reply']),
     });
   },
 );
 
-test.skipIf(!hasHeldSecret)(
+test.skipIf(liveMode?.row !== 'held-secret')(
   'it runs a live turn with a tool call on the loop guest in an imp, with a credential that impd holds and its broker adds',
   async () => {
     const ctx = setupTest();
@@ -760,7 +765,7 @@ test.skipIf(!hasHeldSecret)(
   },
 );
 
-test.skipIf(!hasPlanGateway)(
+test.skipIf(liveMode?.row !== 'plan-route')(
   "it runs a live turn with a tool call on the loop guest in an imp, on a ChatGPT plan through the model gateway's plan route",
   async () => {
     const ctx = setupTest();

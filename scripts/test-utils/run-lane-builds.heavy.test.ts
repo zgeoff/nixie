@@ -32,6 +32,34 @@ test('it runs each build script in order', async () => {
   ]);
 });
 
+test('it runs each build without the live rows variables of the imp suite, and keeps the rest', async () => {
+  const ctx = await setupTest();
+
+  createStubBin(ctx.binDir, 'bun', {
+    recordEnv: [
+      'NIXIE_IMP_LIVE_LOOP',
+      'NIXIE_IMP_LIVE_LOOP_SECRET',
+      'NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY',
+      'NIXIE_IMP_TEST_URL',
+    ],
+  });
+
+  runLaneBuilds(
+    {
+      ...ctx.env,
+      NIXIE_IMP_LIVE_LOOP: 'anthropic-key',
+      NIXIE_IMP_LIVE_LOOP_SECRET: 'kiosk-held-key',
+      NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY: 'kiosk-route-key',
+      NIXIE_IMP_TEST_URL: 'http://impd.test:7000',
+    },
+    ['build:kiosk'],
+  );
+
+  const calls = readStubCalls(ctx.binDir).map((call) => call.env);
+
+  expect(calls).toStrictEqual([{ NIXIE_IMP_TEST_URL: 'http://impd.test:7000' }]);
+});
+
 test('it throws on a build that fails, and runs none after it', async () => {
   const ctx = await setupTest();
 
