@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.155.0](https://github.com/zgeoff/nixie/compare/v0.154.0...v0.155.0) (2026-12-11)
+
+
+### Features
+
+* **loop:** add the loop harness's guest and its 4 model adapters ([#1931](https://github.com/zgeoff/nixie/issues/1931)) ([bbdd26c](https://github.com/zgeoff/nixie/commit/bbdd26ce6ef788d2ca163f065a393c4e629b3c30))
+
 ## [0.154.0](https://github.com/zgeoff/nixie/compare/v0.153.0...v0.154.0) (2026-12-11)
 
 
