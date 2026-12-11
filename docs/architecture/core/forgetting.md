@@ -80,8 +80,8 @@ Follow the places where nixie copied the content when you change a forget's scop
 
 When any erasure but an expiry finishes, nixie removes the key of every transcript record on every
 thread, and invalidates each such thread, because a tool can copy the forgotten text into a
-transcript on any thread. A record forget also cleans the session of every started task and every
-definition's task, because any task can read any thread with `log.read`.
+transcript on any thread. A record forget also cleans the session of every open started task and of
+every definition's task, because any task can read any thread with `log.read`.
 
 - When nixie forgets a record, it can follow related personal-place records, copies of a task brief
   or report, and screen pictures or image offers. When nixie forgets an image, it follows the

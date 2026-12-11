@@ -32,7 +32,8 @@ log.read_image({ eventID: '96180', number: 1 }); // any thread
   the conversation as `conversation`, and any caller names a task by its short ID.
 - Opening one event by its ID, with `record` or with `log.read_image`, works from any thread, and
   the event keeps its source marking.
-- A forget clears the forgotten content from every task session, since any task can read any thread.
+- A record forget clears the forgotten content from every open task session, since any task can read
+  any thread. A conversation reset cleans no task session.
 - The `log` start option, its grant and the grant chain are gone. A definition file that still sets
   `log` loads, and the seed warns that the option does nothing.
 

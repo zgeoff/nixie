@@ -52,10 +52,10 @@ self-note write, require a rule that checks the subject. For a photo in a self-n
 rule that checks both.
 
 For an ordinary text write without a covering rule, require a quote that matches the user's typed
-words. Exclude pasted or dictated spans and quoted blocks. Use record citations beyond the
-recent-message window only within the caller's log scope. Check destination-like tokens in the text
-and labels separately against the user's typed words in the turn's message or eligible linked
-messages. A quote can support the fact while the destination still needs review.
+words. Exclude pasted or dictated spans and quoted blocks. Accept record citations beyond the
+recent-message window from any thread. Check destination-like tokens in the text and labels
+separately against the user's typed words in the turn's message or eligible linked messages. A quote
+can support the fact while the destination still needs review.
 
 Give the checker the source message with evidence and pasted spans marked, the proposed text and any
 proposed end time. Keep the rest of the conversation out of that check. The checker must confirm the
