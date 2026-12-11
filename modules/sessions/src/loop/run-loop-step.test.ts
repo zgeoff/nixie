@@ -221,7 +221,7 @@ async function setupTest() {
         },
       ]);
 
-      await runNextStep(tasks.context, runner.runStep);
+      return runNextStep(tasks.context, runner.runStep);
     },
     runNextStep: (runner: Runner) => runNextStep(tasks.context, runner.runStep),
 
@@ -1217,7 +1217,7 @@ test('it opens a transcript and queries memory with no text of a message whose k
   }).toStrictEqual({ queries: 2, openings: 1, isForgottenSeen: false });
 });
 
-test("it keeps the model API's reason for a refused input out of the step error's payload", async () => {
+test("it keeps the model API's reason for a refused input in the request's end alone, and the step error names the request", async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
@@ -1233,19 +1233,69 @@ test("it keeps the model API's reason for a refused input out of the step error'
 
   await ctx.sendMessage(started.runner, 'What grows in bed 3?');
 
-  const [errored] = await ctx.readKinds(['task.step_errored']);
+  const [request] = await ctx.readKinds(['model.request_started']);
+  const records = await ctx.readKinds(['model.request_ended', 'task.step_errored']);
 
-  expect({ payload: errored?.payload, erasable: errored?.erasable }).toMatchObject({
-    payload: {
-      reason: 'invalid_request',
-      cause: 'The model API refused this input, so nixie will not send it again.',
+  expect(
+    records.map((record) => ({
+      kind: record.kind,
+      payload: record.payload,
+      erasable: record.erasable,
+    })),
+  ).toMatchObject([
+    {
+      kind: 'model.request_ended',
+      erasable: { fields: { detail: 'messages.1: the bed 3 seed order is empty' } },
     },
-    erasable: {
-      status: 'readable',
-      fields: {
-        message: 'the loop step failed: invalid_request: messages.1: the bed 3 seed order is empty',
+    {
+      kind: 'task.step_errored',
+      payload: {
+        reason: 'invalid_request',
+        cause: 'The model API refused this input, so nixie will not send it again.',
+      },
+      erasable: {
+        status: 'readable',
+        fields: {
+          message: `the loop step failed: invalid_request: the model API refused request ${request?.sequence}`,
+        },
       },
     },
+  ]);
+});
+
+test("it keeps a compaction failure's detail, which can quote the transcript, out of the step error and its log", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    {
+      kind: 'answer',
+      answer: {
+        type: 'failed',
+        error: 'server_error',
+        detail: 'could not read: What grows in bed 3?',
+      },
+    },
+  ]);
+
+  const errored = await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  const [stepError] = await ctx.readKinds(['task.step_errored']);
+
+  const error: unknown = errored?.error;
+
+  expect({
+    error,
+    stepError: JSON.stringify({ payload: stepError?.payload, erasable: stepError?.erasable }),
+  }).toMatchObject({
+    error: {
+      kind: 'server_error',
+      detail: expect.not.stringContaining('What grows in bed 3?'),
+      message: expect.not.stringContaining('What grows in bed 3?'),
+    },
+    stepError: expect.not.stringContaining('What grows in bed 3?'),
   });
 });
 

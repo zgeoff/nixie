@@ -5,7 +5,7 @@ import { buildLoopStepError } from './build-loop-step-error';
 import { buildRefusedError } from './build-refused-error';
 import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
-import { pickRefusedDetail } from './pick-refused-detail';
+import { pickRefusedRequest } from './pick-refused-request';
 import { pickRequestEstimate } from './pick-request-estimate';
 import { runLoopAnswer } from './run-loop-answer';
 import { runModelRequest } from './run-model-request';
@@ -26,10 +26,10 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
 
   const serialized = serializeInput(built.input);
   const inputHash = hashText(serialized);
-  const refused = pickRefusedDetail(loop.records, inputHash);
+  const refused = pickRefusedRequest(loop.records, inputHash);
 
   if (refused !== null) {
-    throw buildRefusedError(loop, refused.detail);
+    throw buildRefusedError(loop, refused);
   }
 
   if (NIXIE_TEST_BUILD) {

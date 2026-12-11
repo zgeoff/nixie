@@ -6,18 +6,20 @@ import { buildLoopStepError } from './build-loop-step-error';
 import { buildRefusedError } from './build-refused-error';
 import type { FailedFrame, LoopStep } from './types';
 
-// The step error of a request the model API failed. A refused input is final and waits for you. An
-// overflow reaches it only from a step whose compaction failed, and the next step compacts.
+// A refused input is final and waits for you, and an overflow here means the step's compaction
+// failed. The API's detail can quote the input, so only the request's end keeps it, under its key,
+// and the error, its log line and the step error carry the host's own text.
 export function buildFailedRequestError(loop: LoopStep, frame: FailedFrame): StepFailedError {
   return match(frame.error)
-    .with('invalid_request', () => buildRefusedError(loop, frame.detail))
+    .with('invalid_request', () => buildRefusedError(loop, frame.request))
     .with('auth', () => buildLoopStepError(loop, 'model_auth', { isWaitingForOwner: true }))
     .with('overflow', 'guest', 'aborted', (reason) =>
       buildLoopStepError(loop, reason, { isWaitingForOwner: false }),
     )
     .otherwise((kind) => {
       const providerName = loop.step.run.harness.providerName;
+      const detail = `the model API failed request ${frame.request} with ${kind}`;
 
-      return new ModelAPIError(kind, frame.detail, providerName, [buildFailedTurnSpent(loop)]);
+      return new ModelAPIError(kind, detail, providerName, [buildFailedTurnSpent(loop)]);
     });
 }

@@ -1,22 +1,13 @@
 import type { LogRecord } from '@heynixie/log/records';
-import {
-  modelRequestEndedCodec,
-  modelRequestStartedCodec,
-  requestEndedFieldsSchema,
-} from '@heynixie/models';
-
-export interface RefusedInput {
-  // the reason the API gave, or undefined once a forget took it
-  readonly detail: string | undefined;
-}
+import { modelRequestEndedCodec, modelRequestStartedCodec } from '@heynixie/models';
 
 // Takes the thread's records in sequence order. When the newest request that the model API refused
-// as the caller's fault sent this input, gives the reason the API gave, which the refused end
-// keeps, so a step that a kill cut reports the same reason. Gives null for any other input.
-export function pickRefusedDetail(
+// as the caller's fault sent this input, gives that request's sequence, so a step that a kill cut
+// names the same request. Gives null for any other input.
+export function pickRefusedRequest(
   records: readonly LogRecord[],
   inputHash: string,
-): RefusedInput | null {
+): number | null {
   const refused = records.findLast(
     (record) =>
       record.kind === modelRequestEndedCodec.kind &&
@@ -37,10 +28,5 @@ export function pickRefusedDetail(
     return null;
   }
 
-  const fields =
-    refused.erasable.status === 'readable'
-      ? requestEndedFieldsSchema.safeParse(refused.erasable.fields).data
-      : undefined;
-
-  return { detail: fields?.detail };
+  return request;
 }
