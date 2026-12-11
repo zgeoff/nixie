@@ -264,7 +264,10 @@ function setupTest() {
 
       const values: ErasureRunnerValues = {
         conversation_imp: { cleanupSessions: mock(() => Promise.resolve()) },
-        sandbox_runner: { cleanupSessions: mock(() => Promise.resolve()) },
+        sandbox_runner: {
+          cleanupSessions: mock(() => Promise.resolve()),
+          cleanupAndHoldSessions: mock(() => Promise.resolve()),
+        },
         memory: { finishEvidencePurges: finishPurges },
         phone: { bindForget: mock(() => {}) },
         vault: {

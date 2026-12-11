@@ -8,5 +8,8 @@ export function buildHeldSessionGuard(invalidated: AbortSignal): SessionGuard {
     withInvalidation: () => {
       invariant(false, "a started task's cleanup goes through the task's own guard");
     },
+    hold: () => {
+      invariant(false, "a hold of a started task goes through the task's own guard");
+    },
   };
 }

@@ -10,13 +10,7 @@ import type { Sandbox } from '@heynixie/sandbox';
 import { readSandboxOwners } from '@heynixie/sandbox';
 import type { TaskRun } from '@heynixie/tasks/runs';
 import type { RunStep, StepInput, StepResult, TaskUsage } from '@heynixie/tasks/task';
-import {
-  probePauseRequested,
-  readRunningStep,
-  readStartedTaskIDs,
-  startClaimPool,
-  waitForStepEnd,
-} from '@heynixie/tasks/task';
+import { probePauseRequested, readStartedTaskIDs, startClaimPool } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { Actor } from 'xstate';
 import { createActor } from 'xstate';
@@ -55,6 +49,7 @@ import { releaseTaskImp } from './release-task-imp';
 import { removeEndedTaskKeys } from './remove-ended-task-keys';
 import { removeForgottenThreadSummaries } from './remove-forgotten-thread-summaries';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
+import { runGuardedCleanups } from './run-guarded-cleanups';
 import { runOpenRound } from './run-open-round';
 import { runReportRerun } from './run-report-rerun';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
@@ -67,6 +62,10 @@ export interface SandboxRunner {
   readonly runCallStep: RunStep;
 
   readonly cleanupSessions: (cause: SessionCleanupCause) => Promise<void>;
+
+  // cleans the sessions as cleanupSessions does, then starts no task turn until nixie stops, so a
+  // reset that stops nixie next leaves no task a moment to read again what it forgets
+  readonly cleanupAndHoldSessions: (cause: SessionCleanupCause) => Promise<void>;
 
   readonly stopCleanups: () => void;
 }
@@ -88,6 +87,9 @@ interface TaskRunner extends ModelGrantHolder {
   readonly abandoned: AbandonedSandboxes;
 
   readonly shutdown: AbortController;
+
+  // set once a reset holds every task's turns, so a guard made later starts held
+  isHeld: boolean;
 }
 
 export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, SandboxRunner>({
@@ -104,6 +106,7 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
       guards: new Map(),
       abandoned: createAbandonedSandboxes(options.log),
       shutdown: new AbortController(),
+      isHeld: false,
     };
 
     // The task role's secret goes in at start, so a deployment that lacks it fails here and not at
@@ -125,7 +128,8 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
     return {
       runStep: (input) => runStartedStep(runner, input),
       runCallStep: (input) => runCallTask(runner, input),
-      cleanupSessions: (cause) => runTaskSessionCleanup(runner, cause),
+      cleanupSessions: (cause) => runTaskSessionCleanup(runner, cause, false),
+      cleanupAndHoldSessions: (cause) => runTaskSessionCleanup(runner, cause, true),
       stopCleanups: () => {
         runner.shutdown.abort(new Error('nixie is stopping'));
       },
@@ -315,7 +319,11 @@ function runStartedStep(runner: TaskRunner, input: StepInput): Promise<StepResul
   );
 }
 
-function resolveTaskGuard(runner: TaskRunner, taskID: string): SessionGuard {
+function resolveTaskGuard(
+  runner: TaskRunner,
+  taskID: string,
+  isHeldAtStart = runner.isHeld,
+): SessionGuard {
   const held = runner.guards.get(taskID);
 
   if (held !== undefined) {
@@ -323,6 +331,10 @@ function resolveTaskGuard(runner: TaskRunner, taskID: string): SessionGuard {
   }
 
   const guard = makeSessionGuard(runner.shutdown.signal);
+
+  if (isHeldAtStart) {
+    guard.hold();
+  }
 
   runner.guards.set(taskID, guard);
 
@@ -558,23 +570,21 @@ function runCallStep(
 async function runTaskSessionCleanup(
   runner: TaskRunner,
   cause: SessionCleanupCause,
+  isHolding: boolean,
 ): Promise<void> {
   try {
     await removeForgottenThreadSummaries(runner.options.context, cause);
 
-    const cleaned = await readCleanedTaskIDs(runner.options.context, cause);
-
-    for (const taskID of cleaned) {
-      await resolveTaskGuard(runner, taskID).withInvalidation(async (lastStep, stopping) => {
-        if (lastStep !== undefined) {
-          await waitForStepEnd({
-            context: runner.options.context,
-            readStep: () => readRunningStep(runner.options.context, taskID),
-            step: lastStep,
-            stopping,
-          });
-        }
-
+    await runGuardedCleanups({
+      context: runner.options.context,
+      taskIDs: await readCleanedTaskIDs(runner.options.context, cause),
+      isHolding,
+      guards: runner.guards,
+      holdLaterGuards: () => {
+        runner.isHeld = true;
+      },
+      resolveGuard: (taskID, isHeldAtStart) => resolveTaskGuard(runner, taskID, isHeldAtStart),
+      clean: async (taskID) => {
         await cleanTaskSession(runner.options, {
           taskID,
           cause,
@@ -587,8 +597,8 @@ async function runTaskSessionCleanup(
             });
           },
         });
-      });
-    }
+      },
+    });
   } finally {
     // A turn that was in flight can set a pause until it drains, so the clear comes last.
     runner.options.clearFetchPauses();

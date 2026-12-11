@@ -93,9 +93,10 @@ every definition's task, because any task can read any thread with `log.read`.
   moment because a single record in its history cannot cover all its sealed content.
 - When resetting a conversation, stop its work and destroy its sandbox before erasure begins,
   because nixie can resume the transcript from the sandbox disk. The reset removes the thread's
-  record keys, code sandboxes and saved web links, and purges memory evidence from that thread. The
-  reset cleans no task session, so a task that read the conversation with `log.read` keeps what it
-  read until its session ends.
+  record keys, code sandboxes and saved web links, and purges memory evidence from that thread.
+  Before it stops the work, the reset cleans the session of every task, as a forget of the thread's
+  last record does, and then starts no task turn until the stop, because any task can read the
+  conversation with `log.read`.
 - When forgetting a text, remove the text and its copies in arrivals and task wakes. Keep the
   provider message ID so polling cannot import the text again. When forgetting a connection, stop
   using the credential and record the revocation outcome, which can be unknown, before deleting the

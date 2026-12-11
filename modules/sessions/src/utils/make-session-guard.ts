@@ -14,6 +14,10 @@ export interface SessionGuard {
   readonly withInvalidation: (
     cleanup: (lastStep: StepIdentity | undefined, stopping: AbortSignal) => Promise<void>,
   ) => Promise<void>;
+
+  // Starts no turn from now until the shutdown, which rejects each waiting turn. A cleanup that
+  // began before the hold still runs.
+  readonly hold: () => void;
 }
 
 interface CleanupGate {
@@ -71,6 +75,11 @@ export function makeSessionGuard(
       gate.current = waitForCleanup(gate, ran);
 
       return ran;
+    },
+    hold: () => {
+      gate.pending += 1;
+
+      gate.current = new Promise<void>(() => {});
     },
   };
 }
