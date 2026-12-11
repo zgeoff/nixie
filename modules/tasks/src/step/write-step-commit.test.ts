@@ -684,6 +684,55 @@ test.each([
   },
 );
 
+test('it leaves a message that lands during a limit step after a report unread, with the task waiting for the next wake', async () => {
+  const ctx = await setupTest();
+  const task = await ctx.startTask(false);
+
+  await writeStepCommit(ctx.context, task.claim, {
+    next: 'continue',
+    isTurnOpen: true,
+    records: [],
+    acknowledged: task.brief,
+    run: { activity: 'worked', report: { summary: 'Low tide is at 12:55.' } },
+  });
+
+  const next = await claimTask(ctx.context, {
+    holder: 'runner-a',
+    leaseMs: 60_000,
+    taskID: task.taskID,
+  });
+
+  invariant(next, 'the task is ready for the turn to go on');
+
+  const [message] = await writeInboxRecords(ctx.context, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: task.taskID,
+      contentSource: 'owner',
+      erasable: { text: 'Check the tide for Sunday too.' },
+    },
+  ]);
+
+  invariant(message);
+
+  await writeStepCommit(ctx.context, next, {
+    next: 'continue',
+    isTurnOpen: true,
+    records: [],
+    acknowledged: [],
+    run: { activity: 'worked', limit: { meter: 'dollars', used: 5, limit: 5 } },
+  });
+
+  const currentState = await ctx.readState(task.taskID);
+  const inbox = await readInbox(ctx.context, task.taskID);
+
+  expect({
+    currentState,
+    unread: inbox.map((record) => record.sequence),
+  }).toStrictEqual({ currentState: 'waiting', unread: [message.sequence] });
+});
+
 test('it marks the report message as outside content when the step reports outside content', async () => {
   const ctx = await setupTest();
   const task = await ctx.startTask(false);

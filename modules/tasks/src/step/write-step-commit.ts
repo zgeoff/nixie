@@ -252,7 +252,7 @@ function pickReportedNext(
   hasReport: boolean,
   isReportEnd: boolean,
 ): StepResult['next'] {
-  if (isReportEnd && result.run?.limit !== undefined && result.isFinal !== true) {
+  if (isReportEnd && result.next === 'continue' && result.run?.limit !== undefined) {
     return 'hold';
   }
 
