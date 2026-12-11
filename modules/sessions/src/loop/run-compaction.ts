@@ -1,19 +1,18 @@
 import { renderCompactionInstruction } from '@heynixie/compaction';
 import {
-  buildInput,
   buildModelRecord,
   modelCompactionFailedCodec,
   removeTranscriptKeys,
   serializeInput,
 } from '@heynixie/models';
 import { mintBlockID } from '@heynixie/wire/text';
-import invariant from 'tiny-invariant';
 import { formatMessageTime } from '../message/format-message-time';
 import { readSessionMarks } from '../utils/read-session-marks';
 import { buildCompactionInput } from './build-compaction-input';
 import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
 import type { MessageAnswer } from './build-message-record';
+import { buildTranscriptInput } from './build-transcript-input';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
@@ -49,15 +48,12 @@ export type CompactionEnd =
 // the records before it go. A request that fails, or whose answer is no summary, writes
 // model.compaction_failed, unless it overflowed or an interrupt stopped it.
 export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promise<CompactionEnd> {
-  const built = buildInput(collectTranscript(loop.records));
-
-  invariant(built.status === 'ready', `the loop step built no compaction input: ${built.status}`);
-
+  const transcript = buildTranscriptInput(loop).input;
   const run = loop.step.run;
 
   const now = new Date(run.context.clock.now());
 
-  const input = buildCompactionInput(built.input, {
+  const input = buildCompactionInput(transcript, {
     trigger: plan.trigger,
     instruction: renderCompactionInstruction({
       at: formatMessageTime(now, null, { defaultZone: run.defaultZone, now }),
@@ -79,6 +75,9 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     input,
     serialized,
     inputHash: hashText(serialized),
+
+    // the compaction's input holds a line of text in place of each image
+    images: [],
   });
 
   const end = sent.end;
@@ -107,7 +106,7 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     kind: 'failed',
     error:
       end.kind === 'failed'
-        ? buildFailedRequestError(loop, end.frame)
+        ? buildFailedRequestError(loop, end.frame, 0)
         : buildLoopStepError(loop, 'guest', { isWaitingForOwner: false }),
   };
 }

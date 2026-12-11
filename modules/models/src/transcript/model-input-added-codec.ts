@@ -59,7 +59,15 @@ export const modelInputAddedCodec = defineRecordCodec(
     }),
 );
 
-export const inputAddedFieldsSchema = z.object({ messages: inputMessageSchema.array() });
+// The marker the host wrote beside an image of an inbox record, by the image's place among the
+// record's images. A cut keeps this marker, and reads no text that a tool or a person wrote.
+const shownMarkerSchema = z.object({ place: sequence, text: z.string() });
+
+export const inputAddedFieldsSchema = z.object({
+  messages: inputMessageSchema.array(),
+  markers: shownMarkerSchema.array().default([]),
+});
+
 export const toolFieldsSchema = z.object({ messages: z.tuple([resultMessageSchema]) });
 
 // One marker for each image the record leaves out: the record that holds the image, and the

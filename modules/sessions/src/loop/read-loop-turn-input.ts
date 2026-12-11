@@ -1,7 +1,12 @@
+import { createHash } from 'node:crypto';
 import type { LogRecord } from '@heynixie/log/records';
-import type { InputMessage } from '@heynixie/wire/loop';
+import type { InboxImage, InboxMessage } from '@heynixie/wire/guest';
+import type { InputBlock, InputMessage } from '@heynixie/wire/loop';
+import { renderSystemMessage } from '@heynixie/wire/text';
+import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';
 import { renderToldWaitNotices } from '../inbox/render-told-wait-notices';
+import { formatMessageTime } from '../message/format-message-time';
 import type { OpeningRecord } from '../session/read-session-opening';
 import { readSessionTurn } from '../session/read-session-turn';
 import { pickWaitTelling } from '../turn/pick-wait-telling';
@@ -34,16 +39,23 @@ export interface LoopTurnInput {
   // the user messages of the inbox input, with the preamble joined to the first
   readonly messages: readonly InputMessage[];
 
+  // the bytes of each image the messages hold, in the order of their image blocks
+  readonly images: readonly Uint8Array<ArrayBuffer>[];
+
+  // the marker the host wrote beside each of those images, by the image's place among them
+  readonly markers: readonly { readonly place: number; readonly text: string }[];
+
   // the inbox records those messages render, the silent ones included
   readonly read: readonly number[];
   readonly marks: LoopTurnMarks;
 }
 
-// The loop step drops each image, so no image budget may leave a message's text for a later turn.
-const unlimitedImages = { bytes: Number.POSITIVE_INFINITY, count: Number.POSITIVE_INFINITY };
+// an inbox message as the input renders it, or the preamble alone
+type RenderedMessage = Pick<InboxMessage, 'text' | 'images'>;
 
-// The state block, the preamble, the turn note, the told wait notices and the held messages join
-// the first message, as in the older step. Images stay out until the loop step counts them.
+// The preamble blocks join the first message, as in the older step. The read takes messages up to
+// the image limit and always the first. A message whose images alone pass the limit keeps its
+// markers and a notice, and sends none of its images.
 export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
@@ -53,6 +65,9 @@ export async function readLoopTurnInput(
   const times = { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) };
   const view = { messaging: run.messaging, wake: step.input.wake };
   const start = plan.start;
+  const loop = run.loop;
+
+  invariant(loop !== undefined, 'the loop step reads its input on a run with the loop harness');
 
   const turn = await readSessionTurn(
     { ...step, input: { ...step.input, inbox: unread }, marks: pickTurnMarks(step, start) },
@@ -65,8 +80,10 @@ export async function readLoopTurnInput(
   const batch = await readTurnBatch(run.context, unread, {
     times,
     view,
-    imageBudget: unlimitedImages,
+    imageBudget: loop.images,
+    isOversizedLeftOut: true,
     toldWaitNotices: step.toldWaitNotices,
+    ...(run.inStepActions === undefined ? {} : { replies: run.inStepActions.replies }),
   });
 
   const note =
@@ -86,17 +103,30 @@ export async function readLoopTurnInput(
     renderHeldMessages(batch.records, times, view),
   ].filter((block) => block !== null);
 
-  const texts = batch.messages.map((message) => message.text);
-  const [first, ...rest] = texts;
+  const at = formatMessageTime(times.now, null, times);
 
-  const joined =
-    first === undefined ? [preamble.join('\n\n')] : [[...preamble, first].join('\n\n'), ...rest];
+  const leftOut = new Set(batch.leftOut);
+
+  const [first, ...rest] = batch.messages.map((message, place) =>
+    leftOut.has(place) ? renderLeftOut(message, at) : message,
+  );
+
+  const joined: readonly RenderedMessage[] =
+    first === undefined
+      ? [{ text: preamble.join('\n\n') }]
+      : [{ ...first, text: [...preamble, first.text].join('\n\n') }, ...rest];
+
+  const messages = joined.filter(
+    (message) => message.text !== '' || (message.images ?? []).length > 0,
+  );
+
+  const images = messages.flatMap((message) => message.images ?? []);
 
   return {
     opening: opening === null ? null : { blocks: opening.blocks, record: opening.record },
-    messages: joined
-      .filter((text) => text !== '')
-      .map((text) => ({ role: 'user', content: [{ type: 'text', text }] })),
+    messages: messages.map((message) => ({ role: 'user', content: toInputBlocks(message) })),
+    images: images.map((image) => Uint8Array.fromBase64(image.data)),
+    markers: images.map((image, place) => ({ place, text: image.marker })),
     read: batch.records.map((record) => record.sequence),
     marks: {
       pinnedCore: turn.context.pinnedCore,
@@ -114,4 +144,53 @@ function pickTurnMarks(step: SessionStep, start: SessionStart | null): SessionSt
   return start !== null || step.marks.sessionKey !== null
     ? step.marks
     : { ...step.marks, sessionKey: crypto.randomUUID() };
+}
+
+// The read left out the images of a message whose images alone pass the limit. A model that reads
+// only markers can believe it still sees the images, so a notice says otherwise.
+function renderLeftOut(message: InboxMessage, at: string): InboxMessage {
+  const { images, ...rest } = message;
+  const count = images?.length ?? 0;
+
+  const notice = renderSystemMessage({
+    type: 'images',
+    at,
+    body: `This message held ${String(count)} images, more than one request to this model carries, so nixie left them out. You cannot see them: a marker stands where each one was.`,
+  });
+
+  return { ...rest, text: [message.text, ...collectMarkers(message), notice].join('\n') };
+}
+
+// the markers that the message's text does not hold already, as a tool's result holds its own
+function collectMarkers(message: InboxMessage): readonly string[] {
+  return (message.images ?? [])
+    .map((image) => image.marker)
+    .filter((marker) => !message.text.includes(marker));
+}
+
+// Each image follows its marker, as the inbox renders it for the older guest, unless the message's
+// text holds the marker already, as an approved call's result does. The block names the image by
+// the digest of its bytes, which the record holds as an attachment.
+function toInputBlocks(message: RenderedMessage): InputBlock[] {
+  const text: InputBlock[] = message.text === '' ? [] : [{ type: 'text', text: message.text }];
+
+  return [
+    ...text,
+    ...(message.images ?? []).flatMap((image) =>
+      toImageBlocks(image, message.text.includes(image.marker)),
+    ),
+  ];
+}
+
+function toImageBlocks(image: InboxImage, isMarkedInText: boolean): readonly InputBlock[] {
+  const bytes = Uint8Array.fromBase64(image.data);
+
+  const block: InputBlock = {
+    type: 'image',
+    mediaType: image.mediaType,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    bytes: bytes.length,
+  };
+
+  return isMarkedInText ? [block] : [{ type: 'text', text: image.marker }, block];
 }

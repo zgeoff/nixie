@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { imageMediaTypes } from './image-media-types';
 import { loopTurnProfileSchema } from './loop-turn-profile';
 import { sessionPointSchema } from './session-point';
 
 const inboxImageSchema = z
   .object({
     marker: z.string(),
-    mediaType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
+    mediaType: z.enum(imageMediaTypes),
     data: z.base64(),
   })
   .readonly();

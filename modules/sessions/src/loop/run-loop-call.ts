@@ -4,7 +4,6 @@ import { modelInputAddedCodec } from '@heynixie/models';
 import type { StepCallHooks } from '@heynixie/tools/definition';
 import type { WrittenResult } from '@heynixie/tools/run';
 import { toResultMessage } from '@heynixie/tools/run';
-import type { InputMessage } from '@heynixie/wire/loop';
 import { mintBlockID } from '@heynixie/wire/text';
 import { collectTurnStepKeys } from './collect-turn-step-keys';
 import { requireStepUncut } from './require-step-uncut';
@@ -40,8 +39,8 @@ export function buildCallHooks(loop: LoopStep): StepCallHooks {
   };
 }
 
-// The model reads each image of a result once the loop step counts images; until then the input
-// record holds the result's text alone.
+// The input record holds the result as the model reads it, and the bytes of each of its images as
+// attachments, in the order of its image blocks.
 async function writeToolInput(
   loop: LoopStep,
   tx: WriteTransaction,
@@ -54,11 +53,6 @@ async function writeToolInput(
 
   const run = loop.step.run;
   const rendered = toResultMessage(written.settled, Number(callKey.split(':')[1]), mintBlockID);
-
-  const message: InputMessage = {
-    ...rendered.message,
-    content: rendered.message.content.filter((block) => block.type === 'text'),
-  };
 
   const payload = modelInputAddedCodec.parse({
     ...run.model,
@@ -74,7 +68,8 @@ async function writeToolInput(
       definitions: run.context.definitions(),
       thread: loop.step.input.taskID,
       payload: modelInputAddedCodec.encode(payload),
-      erasable: { messages: [message] },
+      erasable: { messages: [rendered.message] },
+      attachments: rendered.images,
     },
   ]);
 }

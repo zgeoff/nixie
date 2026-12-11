@@ -12,13 +12,17 @@ export interface LinkSessionSource {
 }
 
 // The web tools number links per session, and a loop step's session is the transcript the model
-// reads, so the key follows the newest opening when each call reads it.
+// reads, so the key follows the newest opening when each call reads it. The step picks the images
+// of each request itself, so the session grants every image and every hold a tool asks for.
 export function buildLinkSession(source: LinkSessionSource): ToolSession {
   return {
     get key() {
       return pickOpeningKey(source.records) ?? source.fallbackKey;
     },
     invalidatedThrough: source.invalidatedThrough,
+    reserveImages: () => true,
+    holdImageRoom: () => true,
+    releaseImageRoom: () => {},
   };
 }
 

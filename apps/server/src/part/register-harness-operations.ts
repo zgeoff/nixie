@@ -57,11 +57,19 @@ export function registerHarnessOperations(
   const schemas = buildNixieOperationSchemas();
 
   link.registerOperation('sendMessage', schemas.sendMessage, async (message) => {
+    const images = message.images ?? [];
+
     const [record] = await writeInboxRecords(context, [
       {
         kind: 'owner_message',
         definitions: context.definitions(),
         thread: message.thread,
+        ...(images.length === 0
+          ? {}
+          : {
+              payload: { images: images.map((image) => ({ mediaType: image.mediaType })) },
+              attachments: images.map((image) => Uint8Array.fromBase64(image.data)),
+            }),
         erasable: {
           text: message.text,
           spans: [{ start: 0, end: message.text.length, source: 'typed' }],

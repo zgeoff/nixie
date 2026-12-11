@@ -18,7 +18,7 @@ test('it reads an input with each kind of block and message', () => {
         role: 'user',
         content: [
           { type: 'text', text: 'How is bed 3?' },
-          { type: 'image', mediaType: 'image/png', sha256: 'a1'.repeat(32) },
+          { type: 'image', mediaType: 'image/png', sha256: 'a1'.repeat(32), bytes: 2048 },
         ],
       },
       {

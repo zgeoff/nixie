@@ -1,6 +1,6 @@
 import type { LogRecord } from '@heynixie/log/records';
 import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
-import type { LoopGuestFrame, LoopHostFrame } from '@heynixie/wire/loop';
+import type { InputBlock, LoopGuestFrame, LoopHostFrame } from '@heynixie/wire/loop';
 import type { LoopHarness, SessionStep } from '../types';
 
 // One run of the loop step: its session step, whose inbox an approved call's outcome joins, its
@@ -16,6 +16,8 @@ export interface LoopStep {
 export type AnswerFrame = Extract<LoopGuestFrame, { type: 'answer' }>;
 
 export type FailedFrame = Extract<LoopGuestFrame, { type: 'failed' }>;
+
+export type ImageBlock = Extract<InputBlock, { type: 'image' }>;
 
 // A loop harness step talks to its guest through this. The step parses each frame in `frames`
 // against its schema, because the guest is untrusted. `frames` ends when the channel closes, and

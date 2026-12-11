@@ -38,6 +38,25 @@ test('it returns the attachments of each record in the order written', async () 
   ]);
 });
 
+test('it returns only the attachments at the positions a caller names, in position order', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.log, [
+    {
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:aa11' },
+      erasable: { text: 'three sketches' },
+      attachments: [new Uint8Array([1]), new Uint8Array([2]), new Uint8Array([3])],
+    },
+  ]);
+
+  const read = await readRecordAttachments(ctx.log, [1], { positions: [2, 0] });
+
+  expect([...read]).toStrictEqual([
+    [1, { status: 'readable', attachments: [new Uint8Array([1]), new Uint8Array([3])] }],
+  ]);
+});
+
 test('it reads a record with no attachments as none', async () => {
   const ctx = await setupTest();
 

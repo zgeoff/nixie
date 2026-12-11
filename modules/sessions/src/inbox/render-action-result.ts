@@ -2,6 +2,7 @@ import type { LogRecord } from '@heynixie/log/records';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ApprovedReply } from '@heynixie/tools/run';
 import type { InboxImage } from '@heynixie/wire/guest';
+import { imageMediaTypes } from '@heynixie/wire/loop';
 import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 
 // The result of a call that ran inside the turn, as the inbox shows it beside the action's outcome.
@@ -34,28 +35,19 @@ export function renderActionResult(
 }
 
 function toInboxImage(image: ToolImage, blockID: string): readonly InboxImage[] {
-  if (!isInboxMediaType(image.mediaType)) {
+  const mediaType = imageMediaTypes.find((type) => type === image.mediaType);
+
+  if (mediaType === undefined) {
     return [];
   }
 
   return [
     {
       marker: `<tool-image id="${blockID}"/>`,
-      mediaType: image.mediaType,
+      mediaType,
       data: image.bytes.toBase64(),
     },
   ];
-}
-
-const inboxMediaTypes: ReadonlySet<string> = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-]);
-
-function isInboxMediaType(mediaType: string): mediaType is InboxImage['mediaType'] {
-  return inboxMediaTypes.has(mediaType);
 }
 
 function toResultText(record: LogRecord, reply: ApprovedReply | null): string {

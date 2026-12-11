@@ -123,6 +123,33 @@ test.each([
   },
 );
 
+test("it reads an images.bytes of 48 MiB, whose frame fits the guest's 64 MiB limit", () => {
+  const ctx = setupTest();
+
+  const result = loopProfileSchema.safeParse(
+    ctx.buildInput({ images: { count: 100, bytes: 50_331_648 } }),
+  );
+
+  expect(result.data?.images).toStrictEqual({ count: 100, bytes: 50_331_648 });
+});
+
+test('it refuses an images.bytes past 48 MiB, naming the key and the largest value', () => {
+  const ctx = setupTest();
+
+  const result = loopProfileSchema.safeParse(
+    ctx.buildInput({ images: { count: 100, bytes: 50_331_649 } }),
+  );
+
+  expect(
+    result.error?.issues.map((issue) => ({ path: issue.path, message: issue.message })),
+  ).toStrictEqual([
+    {
+      path: ['images', 'bytes'],
+      message: "images.bytes is at most 50331648, so a request's frame fits the guest's limit",
+    },
+  ]);
+});
+
 test('it refuses a base_url that is not a URL with one issue on the key, and never throws', () => {
   const ctx = setupTest();
   const result = loopProfileSchema.safeParse(ctx.buildInput({ base_url: 'models example' }));

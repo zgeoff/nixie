@@ -9,6 +9,9 @@ export interface StepErrorMarks {
   // the host's own text, which the step error's payload holds
   readonly causeText?: string;
 
+  // the sequences of the records the step refused, which the step error's payload holds
+  readonly refused?: readonly number[];
+
   // text a guest wrote, which goes in the message that the step error keeps under its key
   readonly detail?: string;
 }

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { JSONObject, JSONValue } from '@heynixie/log/records';
-import type { InputBlock, InputMessage } from '@heynixie/wire/loop';
+import type { ImageMediaType, InputBlock, InputMessage } from '@heynixie/wire/loop';
+import { imageMediaTypes } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import type { ToolImage } from '../types';
 import { isOutsideSources } from './is-outside-sources';
@@ -28,7 +29,7 @@ export function toResultMessage(
 ): RenderedResult {
   const shown = withUntrustedTextFenced(withoutRoomFields(settled));
   const reply = shown.reply;
-  const images = reply.kind === 'typed' ? reply.images : [];
+  const images = reply.kind === 'typed' ? reply.images.flatMap((image) => toSentImage(image)) : [];
   const rendered = renderResultText(shown, mint);
   const text = rendered ?? (reply.kind === 'typed' ? JSON.stringify(reply.result) : null);
 
@@ -96,10 +97,24 @@ function isJSONArray(value: JSONValue): value is readonly JSONValue[] {
   return Array.isArray(value);
 }
 
-function toImageBlock(image: ToolImage): InputBlock {
+interface SentImage {
+  readonly mediaType: ImageMediaType;
+  readonly bytes: Uint8Array;
+}
+
+// A tool names its image's type, and a model input carries only the types every model API reads,
+// so an image of any other type stays out, as the inbox leaves out an approved call's.
+function toSentImage(image: ToolImage): readonly SentImage[] {
+  const mediaType = imageMediaTypes.find((type) => type === image.mediaType);
+
+  return mediaType === undefined ? [] : [{ mediaType, bytes: image.bytes }];
+}
+
+function toImageBlock(image: SentImage): InputBlock {
   return {
     type: 'image',
     mediaType: image.mediaType,
     sha256: createHash('sha256').update(image.bytes).digest('hex'),
+    bytes: image.bytes.length,
   };
 }

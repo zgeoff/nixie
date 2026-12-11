@@ -81,6 +81,9 @@ export interface BootFileExtras {
   // provider package lists
   readonly loopGuest?: 'scripted' | 'sandbox';
 
+  // the loop profile's image limit, which keeps the profile's default when left out
+  readonly loopImages?: { readonly count: number; readonly bytes: number };
+
   readonly roleModelURLs?: Readonly<Partial<Record<'checker' | 'task', string>>>;
 
   readonly selectableModelURLs?: Readonly<Record<string, string>>;
@@ -353,6 +356,11 @@ function buildLoopProfileLines(
     `      model: ${extras.loopGuest === 'sandbox' ? 'claude-sonnet-5-5' : 'claude-test-1'}`,
     '      effort: low',
     `      context_window: ${String(extras.conversationContextTokens ?? loopWindowTokens)}`,
+    ...(extras.loopImages === undefined
+      ? []
+      : [
+          `      images: { count: ${String(extras.loopImages.count)}, bytes: ${String(extras.loopImages.bytes)} }`,
+        ]),
     ...priceLines,
     '    scripted-direct:',
     '      harness: agent-sdk',

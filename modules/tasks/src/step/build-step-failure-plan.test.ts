@@ -157,6 +157,48 @@ test("it writes a failed step's records on the task's thread before the error, w
   });
 });
 
+test('it writes the records a failed step refused in the payload, outside the erasable message', () => {
+  const plan = buildStepFailurePlan(
+    {
+      taskID: 'conversation',
+      stepKey: 'conversation:4',
+      stepErrors: 0,
+      isConversation: true,
+      isPauseRequested: false,
+      hasWakeSinceStart: false,
+      now: 1_000_000,
+      definitions: { snapshotHash: 'sha256:test' },
+    },
+    new StepFailedError('the loop step failed: images_over_limit', {
+      reason: 'images_over_limit',
+      isWaitingForOwner: true,
+      isFinal: true,
+      refused: [41, 47],
+      records: [],
+    }),
+    { maxStepErrors: 3, retryDelayMs: 30_000, maxRetryDelayMs: 300_000 },
+  );
+
+  expect(plan.records).toStrictEqual([
+    {
+      kind: 'task.step_errored',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        taskID: 'conversation',
+        stepKey: 'conversation:4',
+        nextState: 'waiting',
+        errors: 1,
+        errorLimit: 3,
+        reason: 'images_over_limit',
+        refused: [41, 47],
+        claimableAt: 1_000_000,
+      },
+      erasable: { message: 'the loop step failed: images_over_limit' },
+    },
+  ]);
+});
+
 test('it writes an error with no reason and no records for an error that is not a failed step', () => {
   const plan = buildStepFailurePlan(
     {

@@ -231,8 +231,8 @@ export interface InStepActions {
   readonly run: (request: InStepRunRequest) => Promise<readonly InStepSettled[]>;
 
   // What each call that ran returned, by the sequence of its outcome record, which a later turn
-  // reads when its batch ends before the outcome. A restart empties it, and a turn then reads what
-  // the result record kept.
+  // reads when its batch ends before the outcome. A restart empties it, and a forget's session
+  // cleanup drops the replies of each task it cleans. A turn then reads what the result record kept.
   readonly replies: Map<number, ApprovedReply>;
 }
 
@@ -254,9 +254,15 @@ export interface LoopSettings {
 
   // the age past which the expiry sweep takes a result, and a transcript opens again
   readonly expireAfterMs: number;
+
+  // the most bytes of one frame to the guest: the guest's decoder limit unless a test gives less
+  readonly frameLimitBytes?: number;
 }
 
 export interface LoopHarness extends LoopSettings {
+  // the most images, and the most base64 bytes of images, that one request carries: the profile's
+  readonly images: ImageTally;
+
   // Marks the sandbox of a guest whose stop the step abandoned at once, so no step starts a guest
   // in it or keeps it again, and removes it in the background with no wait.
   readonly removeSandbox: (sandbox: Sandbox) => void;

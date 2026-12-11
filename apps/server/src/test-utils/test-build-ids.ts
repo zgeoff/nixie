@@ -65,6 +65,8 @@ const faultPointTexts: Readonly<Record<FaultPointID, string>> = {
   'loop.compaction.arrived': 'loop.compaction.arrived',
   'loop.compaction.stored': 'loop.compaction.stored',
   'loop.compaction.keys_removed': 'loop.compaction.keys_removed',
+  'loop.images.before': 'loop.images.before',
+  'loop.images.stored': 'loop.images.stored',
   'loop.step.threw': 'loop.step.threw',
 };
 

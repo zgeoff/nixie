@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { imageMediaTypes } from '../utils/image-media-types';
 import { answerMessageSchema } from './answer-message';
 import type { ModelInput } from './model-input';
 import { toolDeclarationSchema } from './tool-declaration';
@@ -6,7 +7,7 @@ import { toolDeclarationSchema } from './tool-declaration';
 // An image block carries its bytes in base64, where the stored input names them by their digest.
 export const frameBlockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
-  z.object({ type: z.literal('image'), mediaType: z.string(), data: z.base64() }),
+  z.object({ type: z.literal('image'), mediaType: z.enum(imageMediaTypes), data: z.base64() }),
 ]);
 
 export type FrameBlock = z.output<typeof frameBlockSchema>;

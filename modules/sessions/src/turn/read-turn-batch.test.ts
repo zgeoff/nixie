@@ -140,7 +140,7 @@ test('it takes a lone fire on the thread of a task as a batch of one silent reco
     imageBudget: { bytes: 24 * 1024, count: 100 },
   });
 
-  expect(batch).toStrictEqual({ records, silent: records, messages: [] });
+  expect(batch).toStrictEqual({ records, silent: records, messages: [], leftOut: [] });
 });
 
 test('it stops a batch with a silent record before the message whose images pass the budget, and takes the silent record before it', async () => {
