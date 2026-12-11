@@ -3,7 +3,6 @@ import { writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 
 export interface TaskMessageRecord {
-  // the thread that holds the message
   readonly thread: string;
   readonly from: string;
   readonly body: string;

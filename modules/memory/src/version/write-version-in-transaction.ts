@@ -39,7 +39,6 @@ export interface NewVersion {
   readonly intentEvidence: QuoteEvidence | null;
   readonly until: number | null;
 
-  // the events the version cites
   readonly sources: readonly MemorySource[];
 
   readonly subject?: MemorySubject;

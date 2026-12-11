@@ -3,8 +3,8 @@ import type { ItemIDStore } from '../types';
 import { isWriteRefusal } from '../utils/error/is-write-refusal';
 import type { RememberOutcome, WrittenItem } from './types';
 
-// Runs a write and shapes its result for the model. A write that cites an event log.read cannot open
-// changed nothing, and its result names each such event.
+// A write that cites an event log.read cannot open changed nothing, and its result names each such
+// event.
 export async function runWriteCall(
   memory: Pick<ItemIDStore, 'readShortIDs'>,
   call: () => Promise<WrittenItem | RememberOutcome>,

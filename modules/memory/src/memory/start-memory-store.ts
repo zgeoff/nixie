@@ -22,7 +22,6 @@ import { removeLeftKeys } from './remove-left-keys';
 export interface StartedMemoryStore extends MemoryStore, MemoryWriter, ItemIDStore {
   readonly moments: MomentStore;
 
-  // Lists each memory proposal that an older release left open, and lapses each one.
   readonly listOpenProposals: () => Promise<readonly LapsedMemoryProposal[]>;
   readonly lapseOpenProposals: () => Promise<void>;
 
