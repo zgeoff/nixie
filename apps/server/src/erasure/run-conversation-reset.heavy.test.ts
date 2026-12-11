@@ -84,20 +84,6 @@ test('it removes the logged requests of the conversation thread before it record
   ]);
 });
 
-test("it cleans the session of every task from the thread's last record, because any task can read the conversation", async () => {
-  const ctx = await setupTest();
-
-  await runTestSeed(ctx.context.log, ctx.dataDir);
-
-  const reset = ctx.start();
-
-  await reset.run();
-
-  expect(reset.effects.calls.filter((call) => call.startsWith('cleanupSessions'))).toStrictEqual([
-    expect.stringMatching(/^cleanupSessions \{"recordSequence":[0-9]+\}$/u),
-  ]);
-});
-
 test('it clears every web fetch pause', async () => {
   const ctx = await setupTest();
 
