@@ -3,7 +3,6 @@ import type { FaultPointID } from '@heynixie/tasks/runner';
 import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
-import { hashText } from './hash-text';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { RequestEnd, RequestWatch } from './run-loop-request';
 import { runLoopRequest } from './run-loop-request';
@@ -15,8 +14,9 @@ export interface ModelRequest {
   readonly purpose: 'turn' | 'compaction';
   readonly input: ModelInput;
 
-  // the input as serializeInput gives it, which the request's start hashes and counts
+  // the input as serializeInput gives it, which the request's start counts, and its hash
   readonly serialized: string;
+  readonly inputHash: string;
 
   // the fault point once the request frame has gone
   readonly sentPoint: FaultPointID;
@@ -42,7 +42,7 @@ export async function runModelRequest(
 
   const request = await writeRequestStart(loop, {
     purpose: model.purpose,
-    inputHash: hashText(model.serialized),
+    inputHash: model.inputHash,
     inputBytes,
   });
 

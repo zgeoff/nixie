@@ -1134,6 +1134,46 @@ test("it keeps the model API's reason for a refused input out of the step error'
   });
 });
 
+test("it sends no request and fails with the refused input's step error when a step that died after the refusal was stored runs again", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'invalid_request', detail: 'messages.1: empty' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  setFaultPointHandler((id, fault) => {
+    if (id === 'loop.request.failed' && fault.id === 'conversation') {
+      setFaultPointHandler(null);
+
+      return Promise.reject(new Error('the host stopped'));
+    }
+
+    return Promise.resolve();
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds(['model.request_started', 'task.step_errored']);
+
+  expect(records.map((record) => [record.kind, record.payload['reason'] ?? null])).toStrictEqual([
+    ['model.request_started', null],
+    ['task.step_errored', null],
+    ['task.step_errored', 'invalid_request'],
+  ]);
+});
+
 test.each(['refusal', 'output_cap'] as const)(
   'it stores and runs no call of an answer that stopped on %s, and ends the turn',
   async (stop) => {

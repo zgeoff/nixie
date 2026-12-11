@@ -15,6 +15,7 @@ import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
 import type { OpeningDefinitions } from './build-transcript-opened';
 import { collectTranscript } from './collect-transcript';
+import { hashText } from './hash-text';
 import { pickSummaryText } from './pick-summary-text';
 import { runModelRequest } from './run-model-request';
 import type { AnswerFrame, LoopStep } from './types';
@@ -69,10 +70,13 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     await waitAtLoopPoint(loop, 'loop.compaction.before');
   }
 
+  const serialized = serializeInput(input);
+
   const sent = await runModelRequest(loop, {
     purpose: 'compaction',
     input,
-    serialized: serializeInput(input),
+    serialized,
+    inputHash: hashText(serialized),
     sentPoint: 'loop.compaction.sent',
   });
 
