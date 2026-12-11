@@ -28,6 +28,7 @@ test('it applies an edit of the text at once, and keeps the sources of the versi
     caller: {
       origin: 'conversation',
       thread: 'conversation',
+      stepSources: ['owner'],
       taskID: 'conversation',
       runID: 'r',
       model: 'm',

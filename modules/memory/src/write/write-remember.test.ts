@@ -125,6 +125,28 @@ test('it stores the sources of an owner message and labels the text as the owner
   ]);
 });
 
+test("it labels a write outside content when a task step that read an outside result cites the user's message", async () => {
+  const ctx = await setupTest();
+  const message = await ctx.writeOwnerMessage('I fly to Lisbon on 3 March');
+
+  const outcome = await ctx.memory.store.writes.remember({
+    text: 'Flies to Lisbon on 3 March',
+    eventIDs: [message],
+    labels: { gist: 'a gist', topic: 'a topic', triggers: [] },
+    caller: buildMockWriteCaller({
+      origin: 'task',
+      thread: 'task-1',
+      stepSources: ['outside', 'owner'],
+    }),
+  });
+
+  invariant(outcome.status === 'applied', 'the write applied');
+
+  const versions = await ctx.readVersions(outcome.itemID);
+
+  expect(versions[0]?.source).toBe('untrusted');
+});
+
 test('it keeps the tool of a cited result and labels the text as outside content', async () => {
   const ctx = await setupTest();
 

@@ -15,6 +15,7 @@ export function buildMockWriteCaller(overrides: MockWriteCallerOverrides = {}): 
 
   const fields = {
     thread,
+    stepSources: ['owner' as const],
     taskID: 'conversation',
     runID: 'conversation',
     model: `claude-${faker.lorem.word()}-${String(faker.number.int({ min: 1, max: 9 }))}`,

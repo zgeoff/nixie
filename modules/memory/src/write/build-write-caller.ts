@@ -7,6 +7,7 @@ export function buildWriteCaller(context: Pick<ToolContext, 'run'>, toolName: st
 
   const fields = {
     thread: run.thread,
+    stepSources: run.session?.policy?.sources ?? [],
     taskID: run.thread,
     runID: run.runID,
     model: run.model.model,

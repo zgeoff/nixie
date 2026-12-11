@@ -4,7 +4,7 @@ import { readRetopicPlan } from '../retopic/read-retopic-plan';
 import { readRetopicShown } from '../retopic/read-retopic-shown';
 import { removeRetopicCardOfForgotten } from '../retopic/remove-retopic-card-of-forgotten';
 import { writeRetopic } from '../retopic/write-retopic';
-import { readCitedRuleSources } from '../source/read-cited-rule-sources';
+import { readCitedSources } from '../source/read-cited-sources';
 import { readItemSources } from '../source/read-item-sources';
 import type { StoreParts } from '../types';
 import { readItemSubject } from '../write/read-item-subject';
@@ -23,7 +23,7 @@ export function buildMemoryWrites(parts: StoreParts): MemoryWrites {
     pin: (request) => writePinItem(parts, request),
     unpin: (request) => writeUnpin(parts, request),
     readItemSubject: (itemID) => readItemSubject(parts, itemID),
-    readCitedRuleSources: (eventIDs) => readCitedRuleSources(parts.context.log, eventIDs),
+    readCitedSources: (eventIDs) => readCitedSources(parts.context.log, eventIDs),
     readItemSources: (itemIDs) => readItemSources(parts, itemIDs),
     readItemLabels: (itemID) => readItemLabels(parts, itemID),
     readTopics: (excludedItemID) => Promise.resolve(parts.labels.collectTopics(excludedItemID)),

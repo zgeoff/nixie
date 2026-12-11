@@ -34,7 +34,7 @@ export function planRememberedVersion(request: RememberRequest): VersionPlan {
           intentEvidence: null,
           until: request.until ?? null,
           sources: request.sources ?? [],
-          ...pickSourceContent(request.sources, request.sources ?? []),
+          ...pickSourceContent(request, request.sources ?? []),
         }),
       ...marks,
       ...(request.subject === undefined ? {} : { subject: request.subject }),
@@ -55,7 +55,7 @@ export function planRememberedVersion(request: RememberRequest): VersionPlan {
         intentEvidence: null,
         until: request.until === undefined ? before.row.until : request.until,
         ...pickSourceContent(
-          request.sources,
+          request,
           mergeSources(parseSources(before.row.sources), request.sources ?? []),
         ),
         sources: mergeSources(parseSources(before.row.sources), request.sources ?? []),
@@ -69,8 +69,10 @@ export function planRememberedVersion(request: RememberRequest): VersionPlan {
 // A write that cites events labels its text from them. A write with no citation, such as the user's
 // own edit, keeps the source its provenance names.
 function pickSourceContent(
-  cited: readonly MemorySource[] | undefined,
+  request: Pick<RememberRequest, 'sources' | 'stepSources'>,
   sources: readonly MemorySource[],
 ): { readonly source?: ContentSource } {
-  return cited === undefined ? {} : { source: pickSourcesContent(sources) };
+  return request.sources === undefined
+    ? {}
+    : { source: pickSourcesContent(sources, request.stepSources ?? []) };
 }

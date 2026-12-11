@@ -121,13 +121,13 @@ export function buildRememberTool(
           throw new TextLimitError(limitError);
         }
 
-        const cited = await memory.writes.readCitedRuleSources(
+        const cited = await memory.writes.readCitedSources(
           collectCitedEventIDs(toEventSequences(input.eventIDs), toImageRef(input.image)),
         );
 
         return {
           args: { ...rawInput, subject },
-          sources: collectWriteSources(tool.run, cited),
+          sources: collectWriteSources(tool.run, cited.ruleSources),
         };
       }),
     run: async (call, context) => {

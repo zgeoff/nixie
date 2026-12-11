@@ -7,6 +7,7 @@ import type {
   RetopicTarget,
 } from '../retopic/types';
 import type { RetopicRequest } from '../retopic/write-retopic';
+import type { CitedSources } from '../source/read-cited-sources';
 import type { Labels, MemorySource, MemorySubject, VersionRef } from '../types';
 
 export interface ImageRef {
@@ -16,6 +17,10 @@ export interface ImageRef {
 
 interface WriteCallerFields {
   readonly thread: string;
+
+  // what the calling step had read, so a write labels its text the user's only when the step read
+  // nothing else
+  readonly stepSources: readonly RuleSource[];
 
   readonly taskID: string;
   readonly runID: string;
@@ -102,8 +107,8 @@ export interface MemoryWrites {
   // the subject of an item, which a rule reads when a call leaves it out
   readonly readItemSubject: (itemID: string) => Promise<MemorySubject>;
 
-  // where the cited events' content came from, which a rule reads as the sources of the write
-  readonly readCitedRuleSources: (eventIDs: readonly number[]) => Promise<RuleSource[]>;
+  // the cited events as the write reads them, whose rule sources a rule reads for the write
+  readonly readCitedSources: (eventIDs: readonly number[]) => Promise<CitedSources>;
 
   // the sources of items an edit merges, forgotten ones included
   readonly readItemSources: (itemIDs: readonly string[]) => Promise<readonly MemorySource[]>;

@@ -2,6 +2,7 @@ import type { Clock } from '@heynixie/clock';
 import type { CheckedTables, MemorySubjectCounts } from '@heynixie/db/migration';
 import type { ErasureRegistry } from '@heynixie/log/erasure';
 import type { ContentSource, Definitions, JSONObject, Log } from '@heynixie/log/records';
+import type { RuleSource } from '@heynixie/policy/rules';
 import type {
   MemoryApproval,
   PinnedCoreUse,
@@ -110,6 +111,9 @@ export interface RememberRequest {
 
   // The events the write cites. An edit adds them to the sources of the version it edits.
   readonly sources?: readonly MemorySource[];
+
+  // what the writing step had read; absent, it read only the user's content
+  readonly stepSources?: readonly RuleSource[];
 
   readonly target?: VersionRef;
   readonly evidenceQuote?: string;

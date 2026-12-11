@@ -132,14 +132,14 @@ export function buildEditTool(memory: ModelWriteStore & ItemIDStore): ToolDefini
         const mergedItemIDs = await readItemIDs(memory, input.mergedItemIDs ?? []);
         const merged = await memory.writes.readItemSources(mergedItemIDs);
 
-        const cited = await memory.writes.readCitedRuleSources([
+        const cited = await memory.writes.readCitedSources([
           ...toEventSequences(input.eventIDs ?? []),
           ...merged.map((source) => source.eventID),
         ]);
 
         return {
           args: { ...rawInput, subject },
-          sources: collectWriteSources(tool.run, cited),
+          sources: collectWriteSources(tool.run, cited.ruleSources),
         };
       }),
     run: async (call, context) => {

@@ -5,6 +5,7 @@ test('it builds a default write caller', () => {
   expect(buildMockWriteCaller()).toStrictEqual({
     origin: 'conversation',
     thread: 'conversation',
+    stepSources: ['owner'],
     taskID: 'conversation',
     runID: 'conversation',
     model: expect.toStartWith('claude-'),
@@ -18,6 +19,7 @@ test('it applies overrides on top of the defaults', () => {
     origin: 'task',
     isSelfNoteOnly: false,
     thread: 'task-3',
+    stepSources: ['owner'],
     taskID: 'conversation',
     runID: 'conversation',
     model: 'model-a',

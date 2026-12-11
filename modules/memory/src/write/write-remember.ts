@@ -99,6 +99,7 @@ export async function writeRemember(
           model: caller.model,
         },
         sources: mergeSources(cited.sources, merged),
+        stepSources: caller.stepSources,
         ...(request.target === undefined
           ? { subject }
           : { target: request.target, ...(newSubject === null ? {} : { subject: newSubject }) }),

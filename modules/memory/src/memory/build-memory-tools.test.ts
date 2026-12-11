@@ -102,6 +102,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
         caller: {
           origin: 'conversation',
           thread: 'conversation',
+          stepSources: ['owner'],
           taskID: 'conversation',
           runID: 'conversation',
           model: 'test-model',
@@ -857,6 +858,7 @@ test('it retires an item at its revision when the model read its text before a l
     caller: {
       origin: 'conversation',
       thread: 'conversation',
+      stepSources: ['owner'],
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',

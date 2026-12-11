@@ -34,6 +34,7 @@ test('it sets the kind of an owner message from its record', async () => {
   expect(awaited).toStrictEqual({
     status: 'ok',
     sources: [{ eventID: message, kind: 'owner_message', tool: null, task: null }],
+    ruleSources: ['owner'],
   });
 });
 
@@ -50,6 +51,7 @@ test('it sets the kind of an assistant message from its record', async () => {
   expect(awaited).toStrictEqual({
     status: 'ok',
     sources: [{ eventID: reply, kind: 'assistant_message', tool: null, task: null }],
+    ruleSources: [],
   });
 });
 
@@ -67,6 +69,7 @@ test('it names the tool of a tool result from the call it answers', async () => 
   expect(awaited).toStrictEqual({
     status: 'ok',
     sources: [{ eventID: result, kind: 'tool_result', tool: 'mail.read', task: null }],
+    ruleSources: ['outside'],
   });
 });
 
@@ -84,6 +87,7 @@ test('it sets the task of an event that sits in the thread of a task', async () 
   expect(awaited).toStrictEqual({
     status: 'ok',
     sources: [{ eventID: message, kind: 'task_message', tool: null, task: 'k3x9m2p7qa' }],
+    ruleSources: ['task'],
   });
 });
 
@@ -95,6 +99,7 @@ test('it opens an event of another thread than the conversation', async () => {
   expect(awaited).toStrictEqual({
     status: 'ok',
     sources: [{ eventID: message, kind: 'owner_message', tool: null, task: 'k3x9m2p7qa' }],
+    ruleSources: ['owner'],
   });
 });
 
@@ -106,10 +111,11 @@ test('it cites an event once however often the call names it', async () => {
   expect(awaited).toStrictEqual({
     status: 'ok',
     sources: [{ eventID: message, kind: 'owner_message', tool: null, task: null }],
+    ruleSources: ['owner'],
   });
 });
 
-test('it names each event that matches no record', async () => {
+test('it names each event that matches no record, with the rule sources of those that opened', async () => {
   const ctx = await setupTest();
   const message = await ctx.writeOwnerMessage('conversation', 'I fly to Lisbon on 3 March');
   const awaited = await ctx.cite([message, 99_999, 88_888]);
@@ -117,6 +123,7 @@ test('it names each event that matches no record', async () => {
   expect(awaited).toStrictEqual({
     status: 'unknown',
     eventIDs: [99_999, 88_888],
+    ruleSources: ['owner'],
   });
 });
 
@@ -131,7 +138,11 @@ test('it names an event that is no message or result, such as a call', async () 
 
   const awaited = await ctx.cite([result - 1]);
 
-  expect(awaited).toStrictEqual({ status: 'unknown', eventIDs: [result - 1] });
+  expect(awaited).toStrictEqual({
+    status: 'unknown',
+    eventIDs: [result - 1],
+    ruleSources: expect.toBeArray(),
+  });
 });
 
 test('it names an event that was forgotten', async () => {
@@ -142,7 +153,7 @@ test('it names an event that was forgotten', async () => {
 
   const awaited = await ctx.cite([message]);
 
-  expect(awaited).toStrictEqual({ status: 'unknown', eventIDs: [message] });
+  expect(awaited).toStrictEqual({ status: 'unknown', eventIDs: [message], ruleSources: [] });
 });
 
 test('it names a tool result whose text expired', async () => {
@@ -168,5 +179,6 @@ test('it names a tool result whose text expired', async () => {
   expect(awaited).toStrictEqual({
     status: 'unknown',
     eventIDs: [result],
+    ruleSources: [],
   });
 });
