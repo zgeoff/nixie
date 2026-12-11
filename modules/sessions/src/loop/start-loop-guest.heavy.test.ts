@@ -3,7 +3,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProcessSandboxAdapter } from '@heynixie/sandbox';
-import { buildMockSandboxSpec, setupTestRecorder } from '@heynixie/sandbox/test-utils';
+import {
+  buildMockGrantSpec,
+  buildMockSandboxSpec,
+  setupTestRecorder,
+} from '@heynixie/sandbox/test-utils';
 import { startLoopGuest } from './start-loop-guest';
 
 async function setupTest() {
@@ -16,9 +20,9 @@ async function setupTest() {
 
   stack.defer(() => rm(rootDir, { recursive: true, force: true }));
 
-  // A guest that answers each abort frame with a failure whose detail names what it read from its
-  // environment. Request 7 gets a frame of no known type, request 8 ends the process, and request 9
-  // gets no answer.
+  // A guest that answers each abort frame with a failure, whose detail for request 4 names what it
+  // read from its environment. Request 7 gets a frame of no known type, request 8 ends the process,
+  // and request 9 gets no answer.
   const guestScript = `
 const reply = (frame) => {
   const body = new TextEncoder().encode(JSON.stringify(frame));
@@ -44,11 +48,12 @@ for await (const chunk of Bun.stdin.stream()) {
       request: frame.request,
       type: 'failed',
       error: 'guest',
-      detail: JSON.stringify({
+      detail: frame.request === 4 ? JSON.stringify({
         marker: process.env.NIXIE_LOOP_GUEST ?? null,
         proxy: process.env.NODE_USE_ENV_PROXY ?? null,
-        headers: process.env.OPENAI_CUSTOM_HEADERS ?? null,
-      }),
+        sandboxHeaders: process.env.OPENAI_CUSTOM_HEADERS ?? null,
+        commandLog: process.env.ANTHROPIC_LOG ?? null,
+      }) : 'answered',
     });
   }
 }
@@ -60,7 +65,12 @@ for await (const chunk of Bun.stdin.stream()) {
     toolTarget: () => ({ path: join(rootDir, 'tools.sock') }),
   });
 
-  const sandbox = await adapter.create(buildMockSandboxSpec());
+  // a sandbox whose grant sets a variable that adds a header to each OpenAI SDK request
+  const sandbox = await adapter.create(
+    buildMockSandboxSpec({
+      grants: [buildMockGrantSpec({ env: { OPENAI_CUSTOM_HEADERS: 'x-planted: 1' } })],
+    }),
+  );
 
   stack.defer(() => sandbox.destroy());
 
@@ -68,10 +78,38 @@ for await (const chunk of Bun.stdin.stream()) {
     startGuest: () =>
       startLoopGuest(sandbox, {
         argv: [process.execPath, '-e', guestScript],
-        env: { NODE_USE_ENV_PROXY: '1', OPENAI_CUSTOM_HEADERS: 'x-planted: 1' },
+        env: { NODE_USE_ENV_PROXY: '1', ANTHROPIC_LOG: 'debug' },
       }),
   };
 }
+
+test("it starts the guest with only its listed variables, so neither a sandbox's grant nor the command adds one the SDKs read", async () => {
+  const ctx = await setupTest();
+  const guest = await ctx.startGuest();
+
+  onTestFinished(() => guest.stop());
+
+  const frames = guest.frames[Symbol.asyncIterator]();
+
+  await guest.send({ type: 'abort', request: 4 });
+
+  const answered = await frames.next();
+
+  expect(answered).toStrictEqual({
+    done: false,
+    value: {
+      request: 4,
+      type: 'failed',
+      error: 'guest',
+      detail: JSON.stringify({
+        marker: '1',
+        proxy: '1',
+        sandboxHeaders: null,
+        commandLog: null,
+      }),
+    },
+  });
+});
 
 test('it sends frames to the guest and reads the frames it sends back', async () => {
   const ctx = await setupTest();
@@ -87,12 +125,7 @@ test('it sends frames to the guest and reads the frames it sends back', async ()
 
   expect(answered).toStrictEqual({
     done: false,
-    value: {
-      request: 3,
-      type: 'failed',
-      error: 'guest',
-      detail: JSON.stringify({ marker: '1', proxy: '1', headers: null }),
-    },
+    value: { request: 3, type: 'failed', error: 'guest', detail: 'answered' },
   });
 });
 
