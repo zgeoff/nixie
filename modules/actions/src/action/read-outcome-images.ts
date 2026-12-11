@@ -2,13 +2,16 @@ import type { Log, LogRecord } from '@heynixie/log/records';
 import { readRecordAttachmentSizes, readRecordAttachments } from '@heynixie/log/records';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ApprovedReply } from '@heynixie/tools/run';
+import { imageMediaTypes } from '@heynixie/wire/loop';
 import { isJSONObject } from './is-json-object';
 
 // The pictures that a connector's result carried: their media types sit in the outcome's fields and
-// their bytes are its attachments. A forgotten or unreadable picture is left out.
+// their bytes are its attachments. A forgotten or unreadable picture is left out, and so is one
+// whose stored type the caller does not take, whose bytes are never read.
 export async function readOutcomeImages(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   outcome: LogRecord,
+  isTaken: (mediaType: string) => boolean = () => true,
 ): Promise<readonly ToolImage[]> {
   const types =
     outcome.erasable.status === 'readable' ? outcome.erasable.fields['imageTypes'] : null;
@@ -17,17 +20,21 @@ export async function readOutcomeImages(
     return [];
   }
 
-  const found = await readRecordAttachments(log, [outcome.sequence]);
+  const taken = types.flatMap((mediaType, position) =>
+    typeof mediaType === 'string' && isTaken(mediaType) ? [{ mediaType, position }] : [],
+  );
+
+  const found = await readRecordAttachments(log, [outcome.sequence], {
+    positions: taken.map((image) => image.position),
+  });
 
   const attached = found.get(outcome.sequence);
   const bytes = attached?.status === 'readable' ? attached.attachments : [];
 
-  return types.flatMap((mediaType, index): ToolImage[] => {
-    const image = bytes[index];
+  return taken.flatMap((image, index): ToolImage[] => {
+    const read = bytes[index];
 
-    return typeof mediaType === 'string' && image !== undefined
-      ? [{ mediaType, bytes: image }]
-      : [];
+    return read === undefined ? [] : [{ mediaType: image.mediaType, bytes: read }];
   });
 }
 
@@ -60,8 +67,8 @@ export async function readOutcomeImageSizes(
   });
 }
 
-// What a connector's result shows the model: its result with its pictures, or null when it carried
-// none.
+// What a connector's result shows the model: its result with its pictures of a type a model input
+// carries, or null when it carried none. A picture of any other type is never read.
 export async function readOutcomeReply(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   outcome: LogRecord,
@@ -72,7 +79,11 @@ export async function readOutcomeReply(
     return null;
   }
 
-  const images = await readOutcomeImages(log, outcome);
+  const images = await readOutcomeImages(log, outcome, isImageMediaType);
 
   return images.length === 0 ? null : { result, images };
+}
+
+function isImageMediaType(mediaType: string): boolean {
+  return imageMediaTypes.some((type) => type === mediaType);
 }
