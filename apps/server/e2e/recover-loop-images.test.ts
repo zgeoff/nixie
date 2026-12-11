@@ -48,19 +48,21 @@ async function setupTest() {
 
   // the input as the step stores it, with each image's bytes replaced by their digest
   const toStoredInput = (input: z.infer<typeof inputSchema>) =>
-    JSON.parse(JSON.stringify(input), (_key, value: unknown) => {
-      const image = frameImageSchema.safeParse(value);
-      const bytes = image.success ? Uint8Array.fromBase64(image.data.data) : null;
+    modelInputSchema.parse(
+      JSON.parse(JSON.stringify(input), (_key, value: unknown) => {
+        const image = frameImageSchema.safeParse(value);
+        const bytes = image.success ? Uint8Array.fromBase64(image.data.data) : null;
 
-      return image.success && bytes !== null
-        ? {
-            type: 'image',
-            mediaType: image.data.mediaType,
-            sha256: createHash('sha256').update(bytes).digest('hex'),
-            bytes: bytes.length,
-          }
-        : value;
-    });
+        return image.success && bytes !== null
+          ? {
+              type: 'image',
+              mediaType: image.data.mediaType,
+              sha256: createHash('sha256').update(bytes).digest('hex'),
+              bytes: bytes.length,
+            }
+          : value;
+      }),
+    );
 
   const markerPattern = /<dropped-image id="[0-9a-f]{12}" n="\d+"\/>/gu;
 

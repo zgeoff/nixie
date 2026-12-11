@@ -32,6 +32,7 @@ import {
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { writeSessionInvalidated } from '../session/write-session-invalidated';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
@@ -2986,16 +2987,20 @@ test('it keeps every marker of the earlier images record in a later one, word fo
     record.erasable.status === 'readable' ? record.erasable.fields['markers'] : null,
   );
 
-  expect({ from: cuts.map((record) => record.payload['from']), later }).toStrictEqual({
+  const laterMarkers = z.array(z.unknown()).parse(later);
+
+  expect({
+    from: cuts.map((record) => record.payload['from']),
+    kept: laterMarkers.slice(0, -1),
+    added: laterMarkers.at(-1),
+  }).toStrictEqual({
     from: [inboxes[1]?.sequence, inboxes[2]?.sequence],
-    later: [
-      ...(Array.isArray(earlier) ? earlier : []),
-      {
-        record: inboxes[1]?.sequence,
-        place: 0,
-        text: expect.stringMatching(/^<dropped-image id="[^"]+" n="1"\/>$/u),
-      },
-    ],
+    kept: z.array(z.unknown()).parse(earlier),
+    added: {
+      record: inboxes[1]?.sequence,
+      place: 0,
+      text: expect.stringMatching(/^<dropped-image id="[^"]+" n="1"\/>$/u),
+    },
   });
 });
 
