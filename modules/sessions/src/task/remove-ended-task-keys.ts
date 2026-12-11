@@ -1,4 +1,4 @@
-import { removeSummaryKeys } from '@heynixie/compaction';
+import { probeSummaryKeys, removeSummaryKeys } from '@heynixie/compaction';
 import {
   buildTransactionLog,
   withWriteTransaction,
@@ -20,7 +20,11 @@ export async function removeEndedTaskKeys(
   context: Pick<TasksContext, 'log' | 'definitions'>,
   taskID: string,
 ): Promise<void> {
-  if (!(await probeTranscriptKeys(context.log, taskID))) {
+  // a kill between the 2 removals leaves summary keys with no transcript key, so either kind counts
+  const isTranscriptHeld = await probeTranscriptKeys(context.log, taskID);
+  const isSummaryHeld = await probeSummaryKeys(context.log, taskID);
+
+  if (!isTranscriptHeld && !isSummaryHeld) {
     return;
   }
 

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readRecords, writeRecords } from '@heynixie/log/records';
+import { removeTranscriptKeys } from '@heynixie/models';
 import { seedTranscriptRecords } from '@heynixie/models/test-utils';
 import { seedDefinitionTask } from '@heynixie/tasks/test-utils';
 import { startTestTasks } from '../test-utils/start-test-tasks';
@@ -59,6 +60,32 @@ test("it removes the key of an ended task's summary with its transcript's", asyn
     },
   ]);
 
+  await removeEndedTaskKeys(ctx.context, taskID);
+
+  const thread = await ctx.readThread(taskID);
+
+  expect(thread.filter(([kind]) => kind === 'model.session_summarized')).toStrictEqual([
+    ['model.session_summarized', 'shredded'],
+  ]);
+});
+
+test("it removes an ended task's summary keys when a kill left them after its transcript's keys went", async () => {
+  const ctx = await setupTest();
+  const taskID = await seedDefinitionTask(ctx, { definitionID: 'tides', definitionHash: null });
+
+  await seedTranscriptRecords(ctx.context, taskID);
+
+  const [summary] = await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.session_summarized',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: taskID,
+      payload: { throughSequence: 0 },
+      erasable: { text: 'You read the tide table for Saturday.' },
+    },
+  ]);
+
+  await removeTranscriptKeys(ctx.context.log, taskID, (summary?.sequence ?? 0) + 1);
   await removeEndedTaskKeys(ctx.context, taskID);
 
   const thread = await ctx.readThread(taskID);
