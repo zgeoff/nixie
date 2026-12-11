@@ -62,18 +62,18 @@ call's outcome beyond the page:
 bun verify db query "select kind, payload from records where kind = 'tool_result' order by sequence desc limit 2"
 ```
 
-Run the conversation on the loop harness with `NIXIE_VERIFY_LOOP=1 bun verify up --restart`. The
-first turn of a transcript writes `transcript_opened`, `input_added`, `request_started` and
-`message`. A later turn on the same transcript writes the same records except `transcript_opened`. A
-run keeps the rows of earlier checks, so read the line of the turn you sent. Open the turn's group,
-then its "Step" group, and read its line with the box unticked and ticked. nixie writes
-`request_ended` only for a request that gets no answer. To see one, send a message with no reply
-queued, which fails the turn, as [Drive this app](../SKILL.md#drive-this-app) says.
+Run the conversation on the loop harness with `NIXIE_VERIFY_LOOP=1 bun verify up --restart`. On the
+first turn of a transcript, nixie writes `transcript_opened`, `input_added`, `request_started` and
+`message`. On a later turn of the same transcript, nixie writes the same records except
+`transcript_opened`. A run keeps the rows of earlier checks, so read the line of the turn you sent.
+Open the turn's group, then its "Step" group, and read its line with the box unticked and ticked.
+nixie writes `request_ended` only for a request that gets no answer. To see one, send a message with
+no reply queued, which fails the turn, as [Drive this app](../SKILL.md#drive-this-app) says.
 
 For a kept reply, start the loop harness again with `NIXIE_VERIFY_LOOP=1 bun verify up --restart`,
 and queue an answer that nixie keeps with `action script-kept-reply-kill`. The action kills nixie
-once the step stores that answer, and `bun verify` starts nixie again, which ends the cut step as
-interrupted:
+once the step stores that answer. `bun verify` then starts nixie again, and nixie ends the killed
+step as interrupted:
 
 ```wringer
 bun verify sign-in

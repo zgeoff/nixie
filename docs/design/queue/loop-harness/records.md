@@ -424,8 +424,9 @@ What the client shows:
   [steps](steps.md#constraints) writes.
 - The log view is each step's list of records on the conversation and task pages. It leaves the 5
   transcript kinds out unless its one switch for them, "Show what the model was sent", is on. The
-  owner chose that label, and chose that the switch is off by default and kept on the device, never
-  on the server. The API returns records of all 5 kinds whatever the switch says.
+  owner chose that label, that the switch starts off, and that the client keeps its state on the
+  device, never on the server. The API returns records of all 5 kinds whether the switch is on or
+  off.
 
 ## Designer's calls and assumptions
 

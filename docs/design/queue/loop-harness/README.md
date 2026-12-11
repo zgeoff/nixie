@@ -139,7 +139,8 @@ or in how nixie counts spend.
   transcript for any other reason shows no notice, including the one a task opens after its end
   removed its keys. [Records](records.md#constraints) holds the rule.
 - **The log view hides the 5 transcript kinds behind one switch.** The API returns them as before.
-  [Records](records.md#constraints) holds the switch's label and where it keeps its state.
+  Find the switch's label, and where the client keeps its state, in
+  [Records](records.md#constraints).
 - **A reply in the published contract gains `isKept`.** The swap removes that field and the client's
   "not sent" marking together, because a harness then never throws a reply away.
 - **Deferred tools stay, and the model loads one with a search.** The tool list at the front of a
