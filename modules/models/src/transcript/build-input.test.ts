@@ -49,6 +49,73 @@ test('it gives equal bytes when it builds the same records twice', () => {
   expect(serializeInput(buildInput(records))).toBe(serializeInput(buildInput(records)));
 });
 
+test('it names the record and place of each image it sends, in the order of the image blocks', () => {
+  const built = buildInput([
+    buildMockTranscriptOpenedRecord({ sequence: 1 }),
+    buildMockMessageRecord({
+      sequence: 3,
+      content: [
+        { type: 'call', id: 'toolu_01', name: 'beds.read', input: { bed: '3' } },
+        { type: 'call', id: 'toolu_02', name: 'beds.read', input: { bed: '4' } },
+      ],
+    }),
+    buildMockInputAddedRecord({
+      sequence: 4,
+      payload: { source: 'tool', callKey: '3:1', result: 40 },
+      messages: [
+        {
+          role: 'result',
+          call: 1,
+          isError: false,
+          content: [
+            { type: 'text', text: 'Bed 4.' },
+            {
+              type: 'image',
+              mediaType: 'image/png',
+              sha256: 'b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4',
+              bytes: 6,
+            },
+          ],
+        },
+      ],
+    }),
+    buildMockInputAddedRecord({
+      sequence: 5,
+      payload: { source: 'tool', callKey: '3:0', result: 41 },
+      messages: [
+        {
+          role: 'result',
+          call: 0,
+          isError: false,
+          content: [
+            { type: 'text', text: 'Bed 3.' },
+            {
+              type: 'image',
+              mediaType: 'image/png',
+              sha256: 'b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3',
+              bytes: 6,
+            },
+            {
+              type: 'image',
+              mediaType: 'image/png',
+              sha256: 'b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5',
+              bytes: 6,
+            },
+          ],
+        },
+      ],
+    }),
+  ]);
+
+  const images = built.status === 'ready' ? built.images : null;
+
+  expect(images).toStrictEqual([
+    { record: 5, place: 0 },
+    { record: 5, place: 1 },
+    { record: 4, place: 0 },
+  ]);
+});
+
 test('it gives the bytes of sequence order for records read in another order', () => {
   const older = buildMockTranscriptOpenedRecord({ sequence: 1, system: 'The old prompt.' });
   const opening = buildMockTranscriptOpenedRecord({ sequence: 2, system: 'The new prompt.' });
@@ -66,7 +133,7 @@ test('it gives the bytes of sequence order for records read in another order', (
   });
 
   expect(serializeInput(buildInput([followUp, opening, question, older]))).toBe(
-    '{"input":{"cacheKey":"00000000-0000-4000-8000-000000000001","messages":[' +
+    '{"images":[],"input":{"cacheKey":"00000000-0000-4000-8000-000000000001","messages":[' +
       '{"content":[{"text":"The garden log so far.","type":"text"}],"role":"user"},' +
       '{"content":[{"text":"How is bed 3?","type":"text"}],"role":"user"},' +
       '{"content":[{"text":"And bed 4?","type":"text"}],"role":"user"}],' +
@@ -94,6 +161,7 @@ test('it builds the input of a transcript whose interrupted request end holds no
     ]),
   ).toStrictEqual({
     status: 'ready',
+    images: [],
     input: {
       cacheKey: '00000000-0000-4000-8000-000000000001',
       system: 'You keep the garden log.',
@@ -132,6 +200,7 @@ test('it ignores every record before the newest opening', () => {
     ]),
   ).toStrictEqual({
     status: 'ready',
+    images: [],
     input: {
       cacheKey: '22222222-2222-4222-8222-222222222222',
       system: 'The new prompt.',
@@ -196,6 +265,7 @@ test('it answers ready once every call of the message has an input record', () =
     ]),
   ).toStrictEqual({
     status: 'ready',
+    images: [],
     input: {
       cacheKey: '00000000-0000-4000-8000-000000000001',
       system: 'You keep the garden log.',
@@ -397,6 +467,7 @@ test('it puts results stored out of call order after their message in call order
     ]),
   ).toStrictEqual({
     status: 'ready',
+    images: [],
     input: {
       cacheKey: '00000000-0000-4000-8000-000000000001',
       system: 'You keep the garden log.',
@@ -471,6 +542,7 @@ test('it lets no field of a started request and no text of an ended request reac
     buildInput([buildMockTranscriptOpenedRecord({ sequence: 1 }), started, ended]),
   ).toStrictEqual({
     status: 'ready',
+    images: [],
     input: {
       cacheKey: '00000000-0000-4000-8000-000000000001',
       system: 'You keep the garden log.',
@@ -543,6 +615,7 @@ test('it gives each cut image its own marker when results were stored out of cal
     ]),
   ).toStrictEqual({
     status: 'ready',
+    images: [],
     input: {
       cacheKey: '00000000-0000-4000-8000-000000000001',
       system: 'You keep the garden log.',
@@ -627,6 +700,7 @@ test('it takes the markers of the newer images record and keeps an image at or a
     ]),
   ).toStrictEqual({
     status: 'ready',
+    images: [{ record: 3, place: 0 }],
     input: {
       cacheKey: '00000000-0000-4000-8000-000000000001',
       system: 'You keep the garden log.',
@@ -694,6 +768,7 @@ test('it keeps 2 equal images in one record as 2 images, each with its own marke
     ]),
   ).toStrictEqual({
     status: 'ready',
+    images: [],
     input: {
       cacheKey: '00000000-0000-4000-8000-000000000001',
       system: 'You keep the garden log.',
@@ -752,6 +827,7 @@ test('it gives a cut image no second marker when its record names that marker as
     ]),
   ).toStrictEqual({
     status: 'ready',
+    images: [],
     input: {
       cacheKey: '00000000-0000-4000-8000-000000000001',
       system: 'You keep the garden log.',
@@ -807,6 +883,7 @@ test("it gives a cut image its marker when only a result's text holds that marke
     ]),
   ).toStrictEqual({
     status: 'ready',
+    images: [],
     input: {
       cacheKey: '00000000-0000-4000-8000-000000000001',
       system: 'You keep the garden log.',

@@ -3264,3 +3264,54 @@ test('it throws a step error, and holds no step, when a readable record names an
 
   expect(records.map((record) => record.kind)).toStrictEqual(['task.step_errored']);
 });
+
+test('it sends nothing, and names only the record and place, when an image differs from the digest its block holds', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  await ctx.sendImages(started.runner, 'Bed 3.', [new Uint8Array(6).fill(1)]);
+
+  const [input] = await ctx.readKinds(['model.input_added']);
+
+  invariant(input?.erasable.status === 'readable', 'the step stored no readable input');
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.input_added',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: input.payload,
+      erasable: input.erasable.fields,
+      attachments: [new Uint8Array(6).fill(2)],
+    },
+  ]);
+
+  const inputs = await ctx.readKinds(['model.input_added']);
+
+  const copy = inputs.at(-1);
+
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const [errored] = await ctx.readKinds(['task.step_errored']);
+
+  const message =
+    errored?.erasable.status === 'readable' ? errored.erasable.fields['message'] : null;
+
+  const digest = createHash('sha256').update(new Uint8Array(6).fill(1)).digest('hex');
+
+  expect({
+    requests: started.scripted.sent.length,
+    message,
+    isDigestNamed: JSON.stringify(errored).includes(digest),
+  }).toStrictEqual({
+    requests: 1,
+    message: expect.stringContaining(
+      `the image at place 0 of record ${String(copy?.sequence)} differs from its block`,
+    ),
+    isDigestNamed: false,
+  });
+});

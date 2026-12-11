@@ -148,6 +148,34 @@ test('it gives the images after the text in their order, each named by the diges
   expect(resultMessageSchema.safeParse(rendered.message).success).toBe(true);
 });
 
+test('it leaves out an image whose type a model input does not carry', () => {
+  const photo = new Uint8Array([1, 2, 3]);
+
+  const settled: Settled = {
+    outcome: 'result',
+    actionID: null,
+    sources: { caption: 'owner_data' },
+    content: { caption: 'the harbour' },
+    reply: {
+      kind: 'typed',
+      result: { caption: 'the harbour' },
+      images: [
+        { mediaType: 'text/html', bytes: new Uint8Array([60, 98, 62]) },
+        { mediaType: 'image/png', bytes: photo },
+      ],
+    },
+  };
+
+  const rendered = toResultMessage(settled, 0, () => 'f00d');
+
+  expect({
+    types: rendered.message.content.map((block) =>
+      block.type === 'image' ? block.mediaType : block.type,
+    ),
+    images: rendered.images,
+  }).toStrictEqual({ types: ['text', 'image/png'], images: [photo] });
+});
+
 test('it leaves out the image room fields of a typed result', () => {
   const settled: Settled = {
     outcome: 'result',

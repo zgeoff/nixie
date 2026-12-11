@@ -28,8 +28,8 @@ export interface ModelRequest {
   readonly serialized: string;
   readonly inputHash: string;
 
-  // the bytes of each image the input names, in base64, by their SHA-256
-  readonly images: ReadonlyMap<string, string>;
+  // the bytes in base64 of each image the input sends, in the order of its image blocks
+  readonly images: readonly string[];
 }
 
 export interface SentRequest {
@@ -207,7 +207,9 @@ function pickLoopTurnProfile(turnProfile: TurnProfile): LoopTurnProfile {
 }
 
 // The frame carries each image's bytes, in base64, in place of its digest.
-function toFrameInput(input: ModelInput, images: ReadonlyMap<string, string>): FrameInput {
+function toFrameInput(input: ModelInput, images: readonly string[]): FrameInput {
+  let next = 0;
+
   const messages = input.messages.map((message) => {
     if (message.role === 'assistant') {
       return message;
@@ -218,9 +220,11 @@ function toFrameInput(input: ModelInput, images: ReadonlyMap<string, string>): F
         return block;
       }
 
-      const data = images.get(block.sha256);
+      const data = images[next];
 
-      invariant(data !== undefined, `the step read no bytes for image ${block.sha256}`);
+      invariant(data !== undefined, `the step read no bytes for image block ${String(next)}`);
+
+      next += 1;
 
       return { type: 'image', mediaType: block.mediaType, data };
     });

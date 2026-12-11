@@ -1,5 +1,4 @@
 import { serializeInput } from '@heynixie/models';
-import type { ModelInput } from '@heynixie/wire/loop';
 import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
 import { buildRefusedError } from './build-refused-error';
@@ -26,13 +25,16 @@ export type TurnRequestEnd = 'ended' | 'overflowed';
 export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
   await writeImageCut(loop);
 
-  const images = await readTranscriptImages(loop);
+  const built = buildTranscriptInput(loop);
+  const input = built.input;
+  const refs = built.images;
 
-  const input = buildTranscriptInput(loop);
+  const images = await readTranscriptImages(loop, refs);
+
   const serialized = serializeInput(input);
   const inputHash = hashText(serialized);
   const refused = pickRefusedRequest(loop.records, inputHash);
-  const carried = countInputImages(input);
+  const carried = refs.length;
 
   if (refused !== null) {
     throw buildRefusedError(loop, refused, carried);
@@ -47,7 +49,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
     input,
     serialized,
     inputHash,
-    images: collectImageBytes(images),
+    images: collectImageBytes(images, refs),
   });
 
   const end = sent.end;
@@ -79,11 +81,4 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
   }
 
   throw buildFailedRequestError(loop, end.frame, carried);
-}
-
-// the image blocks the input sends, after an images record put a marker in place of each it left out
-function countInputImages(input: ModelInput): number {
-  return input.messages
-    .flatMap((message) => (message.role === 'assistant' ? [] : message.content))
-    .filter((block) => block.type === 'image').length;
 }

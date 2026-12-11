@@ -48,7 +48,7 @@ export type CompactionEnd =
 // the records before it go. A request that fails, or whose answer is no summary, writes
 // model.compaction_failed, unless it overflowed or an interrupt stopped it.
 export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promise<CompactionEnd> {
-  const transcript = buildTranscriptInput(loop);
+  const transcript = buildTranscriptInput(loop).input;
   const run = loop.step.run;
 
   const now = new Date(run.context.clock.now());
@@ -77,7 +77,7 @@ export async function runCompaction(loop: LoopStep, plan: CompactionPlan): Promi
     inputHash: hashText(serialized),
 
     // the compaction's input holds a line of text in place of each image
-    images: new Map(),
+    images: [],
   });
 
   const end = sent.end;

@@ -17,10 +17,15 @@ import {
   transcriptOpenedFieldsSchema,
 } from './model-transcript-opened-codec';
 
+// The record that holds an image the input sends, and the image's place among that record's
+// images. A ready input names one for each of its image blocks, in block order, so the frame takes
+// each image's bytes from its own record.
+export type ImageRef = Record<'record' | 'place', number>;
+
 // no_marker names an image that the newest images record leaves out and gives no marker: the record
 // that holds the image, and the image's place among that record's images.
 export type BuiltInput =
-  | { status: 'ready'; input: ModelInput }
+  | { status: 'ready'; input: ModelInput; images: ImageRef[] }
   | { status: 'open_round'; message: number }
   | { status: 'no_marker'; record: number; image: number }
   | { status: 'no_opening' };
@@ -93,6 +98,7 @@ export function buildInput(records: readonly LogRecord[]): BuiltInput {
       tools: openingFields.tools,
       messages: rendered.messages,
     },
+    images: rendered.images,
   };
 }
 
@@ -220,7 +226,7 @@ interface ImageCut {
 }
 
 type Rendered<Message> =
-  | { status: 'rendered'; messages: Message[] }
+  | { status: 'rendered'; messages: Message[]; images: ImageRef[] }
   | Extract<BuiltInput, { status: 'no_marker' }>;
 
 function renderParts(
@@ -228,6 +234,7 @@ function renderParts(
   cut: ImageCut | null,
 ): Rendered<ModelInput['messages'][number]> {
   const messages: ModelInput['messages'] = [];
+  const images: ImageRef[] = [];
 
   for (const part of parts) {
     if (part.kind === 'message') {
@@ -240,29 +247,29 @@ function renderParts(
       }
 
       messages.push(...rendered.messages);
+      images.push(...rendered.images);
     }
   }
 
-  return { status: 'rendered', messages };
+  return { status: 'rendered', messages, images };
 }
 
 // A marker names its image by the record that holds it and the image's place among that record's
 // images, so the order in which records are rendered changes no marker.
 function renderMessages(part: InputPart, cut: ImageCut | null): Rendered<InputMessage> {
   const sequence = part.sequence;
-
-  if (cut === null || sequence >= cut.from) {
-    return { status: 'rendered', messages: [...part.messages] };
-  }
-
+  const isCut = cut !== null && sequence < cut.from;
   const rendered: InputMessage[] = [];
+  const images: ImageRef[] = [];
   let place = 0;
 
   for (const message of part.messages) {
     const content: InputBlock[] = [];
 
     for (const block of message.content) {
-      if (block.type === 'image') {
+      if (block.type !== 'image') {
+        content.push(block);
+      } else if (isCut) {
         const marker = findMarker(cut.markers, sequence, place);
 
         if (marker === undefined) {
@@ -272,17 +279,18 @@ function renderMessages(part: InputPart, cut: ImageCut | null): Rendered<InputMe
         if (!isMarkerShown(part.shown, place, marker.text)) {
           content.push({ type: 'text', text: marker.text });
         }
-
-        place += 1;
       } else {
         content.push(block);
+        images.push({ record: sequence, place });
       }
+
+      place += block.type === 'image' ? 1 : 0;
     }
 
     rendered.push({ ...message, content });
   }
 
-  return { status: 'rendered', messages: rendered };
+  return { status: 'rendered', messages: rendered, images };
 }
 
 function findMarker(markers: readonly Marker[], record: number, place: number): Marker | undefined {
