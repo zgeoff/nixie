@@ -396,6 +396,10 @@ Forgetting and expiry:
   that held a key, or whose newest opening is newer than its newest invalidation. It removes nothing
   else. A second call writes nothing, and a repeat that finds `erasure.finished` written calls no
   effect.
+- A thread that a forget's session cleanup visits gets only the cleanup's
+  `model.session_invalidated`, with no scope. The cleanup removes that thread's transcript keys
+  before the finish, and its invalidation is newer than the thread's newest opening, so the effect
+  writes no `scope: 'transcript'` there. The thread's next step opens with the reason `forget`.
 - That `erasure.finished` record is the gate for a loop step in flight, as [the steps](./steps.md)
   say.
 
