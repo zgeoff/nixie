@@ -4,6 +4,7 @@ import invariant from 'tiny-invariant';
 import { readInbox } from '../inbox/read-inbox';
 import { writeThreadRecordInTransaction } from '../inbox/write-thread-record-in-transaction';
 import { setFaultPointHandler } from '../lease/set-fault-point-handler';
+import { writeTaskLimitRaise } from '../task/limit/write-task-limit-raise';
 import { claimTask } from '../task/projection/claim-task';
 import { writeInboxRecords } from '../task/projection/write-inbox-records';
 import { writeTaskControl } from '../task/write-task-control';
@@ -59,7 +60,13 @@ async function setupTest() {
       return task.state;
     },
     readKinds: async (
-      kind: 'task.closed' | 'task_message' | 'task.run_ended' | 'task.message_refused',
+      kind:
+        | 'task.closed'
+        | 'task_message'
+        | 'task.run_ended'
+        | 'task.message_refused'
+        | 'task.limit_reached'
+        | 'task.run_opened',
     ) => {
       const entries = await readRecords(tasks.context.log, { afterSequence: 0, kinds: [kind] });
 
@@ -571,53 +578,12 @@ test('it keeps the task run open past a report while the turn goes on, and ends 
 });
 
 test.each([
-  { name: 'a later step', turn: {} },
-  { name: 'the step whose turn goes on', turn: { isTurnOpen: true as const } },
-])(
-  'it ends a task run reported and leaves the task waiting when $name reaches a limit after a report while the turn goes on',
-  async (row) => {
-    const ctx = await setupTest();
-    const task = await ctx.startTask(false);
-
-    await writeStepCommit(ctx.context, task.claim, {
-      next: 'continue',
-      isTurnOpen: true,
-      records: [],
-      acknowledged: task.brief,
-      run: { activity: 'worked', report: { summary: 'Low tide is at 12:55.' } },
-    });
-
-    const next = await claimTask(ctx.context, {
-      holder: 'runner-a',
-      leaseMs: 60_000,
-      taskID: task.taskID,
-    });
-
-    invariant(next, 'the task is ready for the turn to go on');
-
-    await writeStepCommit(ctx.context, next, {
-      next: 'continue',
-      ...row.turn,
-      records: [],
-      acknowledged: [],
-      run: { activity: 'none', limit: { meter: 'dollars', used: 5, limit: 5 } },
-    });
-
-    const ended = await ctx.readKinds('task.run_ended');
-    const currentState = await ctx.readState(task.taskID);
-
-    expect({
-      ended: ended.map((record) => record.payload['cause']),
-      currentState,
-    }).toStrictEqual({ ended: ['reported'], currentState: 'waiting' });
-  },
-);
-
-test.each([
-  { name: 'in the task inbox', thread: 'task' },
-  { name: 'on the conversation thread', thread: 'conversation' },
-])(
-  'it leaves a task that reaches a limit after a report unclaimable when a wait settles $name during that step',
+  { name: 'goes on', thread: 'task', turn: { next: 'continue', isTurnOpen: true } },
+  { name: 'ends', thread: 'task', turn: { next: 'wait' } },
+  { name: 'goes on', thread: 'conversation', turn: { next: 'continue', isTurnOpen: true } },
+  { name: 'ends', thread: 'conversation', turn: { next: 'wait' } },
+] as const)(
+  'it holds a task at its limit after its report when a wait settles on the $thread thread during a step whose turn $name',
   async (row) => {
     const ctx = await setupTest();
     const task = await ctx.startTask(false);
@@ -660,8 +626,7 @@ test.each([
     );
 
     await writeStepCommit(ctx.context, next, {
-      next: 'continue',
-      isTurnOpen: true,
+      ...row.turn,
       records: [],
       acknowledged: [],
       run: { activity: 'worked', limit: { meter: 'dollars', used: 5, limit: 5 } },
@@ -674,17 +639,155 @@ test.each([
     });
 
     const ended = await ctx.readKinds('task.run_ended');
+    const reached = await ctx.readKinds('task.limit_reached');
+    const messages = await ctx.readKinds('task_message');
     const currentState = await ctx.readState(task.taskID);
 
     expect({
       claimed,
       ended: ended.map((record) => record.payload['cause']),
+      reached: reached.length,
+      messages: messages.map((record) => record.payload['kind']),
       currentState,
-    }).toStrictEqual({ claimed: null, ended: ['reported'], currentState: 'waiting' });
+    }).toStrictEqual({
+      claimed: null,
+      ended: ['reported'],
+      reached: 1,
+      messages: ['request', 'report'],
+      currentState: 'paused',
+    });
   },
 );
 
-test('it leaves a message that lands during a limit step after a report unread, with the task waiting for the next wake', async () => {
+test.each([
+  { name: 'goes on', turn: { next: 'continue', isTurnOpen: true } },
+  { name: 'ends', turn: { next: 'wait' } },
+] as const)(
+  'it keeps a task held at its limit after its report when a wait settles after a step whose turn $name',
+  async (row) => {
+    const ctx = await setupTest();
+    const task = await ctx.startTask(false);
+
+    await writeStepCommit(ctx.context, task.claim, {
+      next: 'continue',
+      isTurnOpen: true,
+      records: [],
+      acknowledged: task.brief,
+      waits: [{ proposalID: 'proposal-a' }],
+      run: { activity: 'worked', report: { summary: 'Low tide is at 12:55.' } },
+    });
+
+    const next = await claimTask(ctx.context, {
+      holder: 'runner-a',
+      leaseMs: 60_000,
+      taskID: task.taskID,
+    });
+
+    invariant(next, 'the task is ready for the turn to go on');
+
+    await writeStepCommit(ctx.context, next, {
+      ...row.turn,
+      records: [],
+      acknowledged: [],
+      run: { activity: 'worked', limit: { meter: 'dollars', used: 5, limit: 5 } },
+    });
+
+    await withWriteTransaction(ctx.writer, (tx) =>
+      writeThreadRecordInTransaction(tx, ctx.context, {
+        kind: 'proposals.settled',
+        definitions: ctx.context.definitions(),
+        thread: task.taskID,
+        payload: {
+          proposalID: 'proposal-a',
+          shortID: 'proposal-a',
+          family: 'skill',
+          outcome: 'approved',
+          answeredBy: null,
+          usedBy: null,
+          detail: null,
+          task: null,
+          replaced: null,
+          byProposer: false,
+        },
+      }),
+    );
+
+    const claimed = await claimTask(ctx.context, {
+      holder: 'runner-a',
+      leaseMs: 60_000,
+      taskID: task.taskID,
+    });
+
+    const currentState = await ctx.readState(task.taskID);
+
+    expect({ claimed, currentState }).toStrictEqual({ claimed: null, currentState: 'paused' });
+  },
+);
+
+test('it continues a task held at its limit after its report, with the raised limit, once the limit is raised', async () => {
+  const ctx = await setupTest();
+  const task = await ctx.startTask(false);
+
+  await writeStepCommit(ctx.context, task.claim, {
+    next: 'continue',
+    isTurnOpen: true,
+    records: [],
+    acknowledged: task.brief,
+    run: { activity: 'worked', report: { summary: 'Low tide is at 12:55.' } },
+  });
+
+  const next = await claimTask(ctx.context, {
+    holder: 'runner-a',
+    leaseMs: 60_000,
+    taskID: task.taskID,
+  });
+
+  invariant(next, 'the task is ready for the turn to go on');
+
+  await writeStepCommit(ctx.context, next, {
+    next: 'continue',
+    isTurnOpen: true,
+    records: [],
+    acknowledged: [],
+    run: { activity: 'worked', limit: { meter: 'dollars', used: 5, limit: 5 } },
+  });
+
+  const raised = await writeTaskLimitRaise(ctx.context, {
+    taskID: task.taskID,
+    limits: { dollars: 10 },
+  });
+
+  const claimed = await claimTask(ctx.context, {
+    holder: 'runner-a',
+    leaseMs: 60_000,
+    taskID: task.taskID,
+  });
+
+  const opened = await ctx.readKinds('task.run_opened');
+
+  expect({
+    raised: raised.status,
+    claimed: claimed?.lease.workID,
+    opened: opened.map((record) => ({
+      origin: record.payload['origin'],
+      isCarried: record.payload['carriesRunID'] !== null,
+      limits: record.payload['limits'],
+    })),
+  }).toStrictEqual({
+    raised: 'raised',
+    claimed: task.taskID,
+    opened: [
+      expect.objectContaining({ isCarried: false }),
+      {
+        origin: expect.objectContaining({ kind: 'raise' }),
+        isCarried: true,
+        limits: expect.objectContaining({ dollars: 10 }),
+      },
+    ],
+  });
+});
+
+test('it leaves a message that lands during a limit step after a report unread, with the task held for a raise', async () => {
   const ctx = await setupTest();
   const task = await ctx.startTask(false);
 
@@ -730,7 +833,7 @@ test('it leaves a message that lands during a limit step after a report unread, 
   expect({
     currentState,
     unread: inbox.map((record) => record.sequence),
-  }).toStrictEqual({ currentState: 'waiting', unread: [message.sequence] });
+  }).toStrictEqual({ currentState: 'paused', unread: [message.sequence] });
 });
 
 test('it marks the report message as outside content when the step reports outside content', async () => {
@@ -788,7 +891,10 @@ test('it keeps a kept task open after its task run ends reported', async () => {
   expect(closed).toStrictEqual([]);
 });
 
-test('it keeps a disposable task open when the task run ends at a limit', async () => {
+test.each([
+  { name: 'with no report', report: {} },
+  { name: 'after its report', report: { report: { summary: 'Low tide is at 12:55.' } } },
+])('it keeps a disposable task open when its step reaches a limit $name', async (row) => {
   const ctx = await setupTest();
   const task = await ctx.startTask(true);
 
@@ -796,7 +902,7 @@ test('it keeps a disposable task open when the task run ends at a limit', async 
     next: 'wait',
     records: [],
     acknowledged: task.brief,
-    run: { activity: 'worked', limit: { meter: 'turns', used: 25, limit: 25 } },
+    run: { activity: 'worked', limit: { meter: 'turns', used: 25, limit: 25 }, ...row.report },
   });
 
   const closed = await ctx.readKinds('task.closed');

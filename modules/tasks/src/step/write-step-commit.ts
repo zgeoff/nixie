@@ -105,9 +105,9 @@ async function commitStep(
       hasReport && (result.isTurnOpen !== true || result.run?.limit !== undefined);
 
     // A started task that reported waits for its starter's next message, and is never done, unless
-    // its runner says that the task is over. A limit that a report ends at keeps no work for a raise,
-    // and holds the task whatever settled while the step ran, so no fresh task run opens on it.
-    const reportedNext = pickReportedNext(result, hasReport, isReportEnd);
+    // its runner says that the task is over.
+    const reportedNext =
+      hasReport && result.next === 'done' && result.isFinal !== true ? 'wait' : result.next;
 
     const isDefinitionTask = await probeDefinitionTask(tx, taskID);
 
@@ -209,6 +209,7 @@ async function commitStep(
     if (
       ending !== null &&
       isDisposableEnd(ending.cause) &&
+      result.run?.limit === undefined &&
       nextState === 'waiting' &&
       !cursor.hasUnreadInput &&
       resumeState === null &&
@@ -245,18 +246,6 @@ function requireStepResult(result: StepResult): void {
   if (timer !== undefined) {
     throw new Error(`a step's timer is due at ${timer.dueAt}, which is no time`);
   }
-}
-
-function pickReportedNext(
-  result: StepResult,
-  hasReport: boolean,
-  isReportEnd: boolean,
-): StepResult['next'] {
-  if (isReportEnd && result.next === 'continue' && result.run?.limit !== undefined) {
-    return 'hold';
-  }
-
-  return hasReport && result.next === 'done' && result.isFinal !== true ? 'wait' : result.next;
 }
 
 async function probeDefinitionTask(tx: Transaction<unknown>, taskID: string): Promise<boolean> {
@@ -392,7 +381,8 @@ async function probeRunWakeable(
   return policy?.wakeable ?? false;
 }
 
-// A limit end pauses the task so the owner can raise the limit, so only these causes close it.
+// A limit pauses the task so the owner can raise the limit, so only these causes close it, and
+// only when the step reached no limit.
 function isDisposableEnd(cause: RunEndCause): boolean {
   return cause === 'reported' || cause === 'no_report' || cause === 'no_work';
 }

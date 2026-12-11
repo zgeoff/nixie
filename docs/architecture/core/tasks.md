@@ -159,13 +159,14 @@ When the user pauses nixie, block new claims and keep task rows and leases in pl
 accumulate while claims are blocked. During that pause, the user can resume a task to exempt it
 without changing its task state. Clear the task's own pause separately.
 
-Record a task run's limit ending before or after a turn, and pause the task if it is ready or
-waiting. Refuse an ordinary resume or restart while the limit hold is in place. Let an eligible task
-reach the check at step start, where nixie can record the pause and release the claim without
-starting a step. When the user raises the limit, clear the hold and try to resume the task. If the
-user stopped the task meanwhile, they still need to restart it. Block claims under active feature
-holds such as the [spending stop](../policy/spending.md). Keep feature holds and task run limits in
-force for tasks exempt from the pause.
+Record a limit that a task run reaches before or after a turn, whether the task run ends at the
+limit or with a report, and pause the task if it is ready or waiting. Refuse an ordinary resume or
+restart while the limit hold is in place. Let an eligible task reach the check at step start, where
+nixie can record the pause and release the claim without starting a step. When the user raises the
+limit, clear the hold and try to resume the task. If the user stopped the task meanwhile, they still
+need to restart it. Block claims under active feature holds such as the
+[spending stop](../policy/spending.md). Keep feature holds and task run limits in force for tasks
+exempt from the pause.
 
 ## Task runs and reports
 
@@ -181,17 +182,21 @@ request for the same task run and checks the fields against the pinned report sh
 step crashes after that request, the runner can finish the task run on retry without asking the
 assistant to report again. On the loop harness, the task run stays open past the report until the
 assistant's turn ends: a retry goes on with the turn, and the step that ends the turn ends the task
-run. A limit that a step reaches first ends the task run reported and holds the task, so a wait that
-settles or a message that lands during that step wakes nothing, and only a later wake opens a task
 run. Record the report and any delivery in the transaction that ends the task run.
 
-At commit, give a report precedence over a limit. Without a report or limit, nixie can end the task
-run on completion, after a first step that did no work, or after a step that leaves neither work nor
-a way to wake. Nixie also ends the task run on stop, close, terminal failure, or replacement of an
-idle task run. Record one report with the outcome and generate a summary if there is no readable
-report request. Nixie can wake the report recipient, leave a message for the next step, or keep the
-report on the ended task run. The assistant can report to end the task run while leaving the task
-open for further input.
+At commit, give a report precedence over a limit as the cause that the task run ends with. Without a
+report or limit, nixie can end the task run on completion, after a first step that did no work, or
+after a step that leaves neither work nor a way to wake. Nixie also ends the task run on stop,
+close, terminal failure, or replacement of an idle task run. Record one report with the outcome and
+generate a summary if there is no readable report request. Nixie can wake the report recipient,
+leave a message for the next step, or keep the report on the ended task run. The assistant can
+report to end the task run while leaving the task open for further input.
+
+A report in a step that reaches a limit is the exception. That step ends the task run with the cause
+`reported` and delivers the report, and it still holds the task at the limit. The task stays paused
+until the user raises the limit, and a wait that settles or a message that arrives meanwhile waits
+for that raise. The raise opens a task run that carries the usage, as it does after a task run that
+ends at a limit.
 
 If a disposable task would otherwise wait, close it when a step ends its task run by reporting, by
 finishing without a report, or by doing no work. Close it only if it has read its input and has

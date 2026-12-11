@@ -6,7 +6,8 @@ import type { TaskRun } from './types';
 const carriedCauses = new Set(['limit', 'stopped', 'failed']);
 
 // The newest raise or restart that is newer than the end of the newest task run, when that task run
-// ended with a cause that a raise or a restart continues.
+// ended with a cause that a raise or a restart continues. A task run that reported in the step that
+// reached its limit holds the task there too, so a raise continues it as it does a limit end.
 export async function readCarryingControl(
   db: Kysely<unknown>,
   taskID: string,
@@ -14,7 +15,13 @@ export async function readCarryingControl(
 ): Promise<{ readonly kind: 'raise' | 'restart'; readonly sequence: number } | null> {
   const ended = newest?.ended ?? null;
 
-  if (ended === null || !carriedCauses.has(toRunEndCause(ended.record.cause))) {
+  if (ended === null) {
+    return null;
+  }
+
+  const cause = toRunEndCause(ended.record.cause);
+
+  if (!carriedCauses.has(cause) && cause !== 'reported') {
     return null;
   }
 
@@ -29,10 +36,11 @@ export async function readCarryingControl(
     .limit(1)
     .executeTakeFirst();
 
-  return control === undefined
-    ? null
-    : {
-        kind: control.kind === 'task.limits_raised' ? 'raise' : 'restart',
-        sequence: control.sequence,
-      };
+  if (control === undefined) {
+    return null;
+  }
+
+  const kind = control.kind === 'task.limits_raised' ? 'raise' : 'restart';
+
+  return cause === 'reported' && kind === 'restart' ? null : { kind, sequence: control.sequence };
 }

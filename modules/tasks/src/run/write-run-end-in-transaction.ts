@@ -102,7 +102,11 @@ export async function writeRunEndInTransaction(
   const body = renderReportBody(report.body);
   const definitions = context.definitions();
 
-  if (ending.cause === 'limit') {
+  // A report takes precedence over a limit as the cause, and the task is held at the limit either way.
+  const isLimitReached =
+    ending.cause === 'limit' || (request.trigger.kind === 'step' && request.trigger.limit !== null);
+
+  if (isLimitReached) {
     await writeLimitHold(tx, context, run, {
       stepKey: request.stepKey,
       target: target ?? task.started_by,
