@@ -1,4 +1,4 @@
-import type { FrameInput, LoopTurnProfile } from '@heynixie/wire/loop';
+import type { FrameInput, LoopTurnProfile } from '../../libs/wire/src/entries/loop/index.ts';
 import { pickModelAdapter } from '../../guests/loop/src/adapters/pick-model-adapter.ts';
 
 // One guest process for one request, as the loop harness starts one for each step. It reads the

@@ -1,4 +1,4 @@
-import type { AnswerMessage, FrameInput } from '@heynixie/wire/loop';
+import type { AnswerMessage, FrameInput } from '../../libs/wire/src/entries/loop/index.ts';
 import type { Opening } from './build-opening.ts';
 
 // What the host stores for one transcript, in the order it happened. A result answers the call at

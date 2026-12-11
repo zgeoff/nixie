@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AnswerMessage, LoopTurnProfile, ModelAnswer } from '@heynixie/wire/loop';
+import type { AnswerMessage, LoopTurnProfile, ModelAnswer } from '../../libs/wire/src/entries/loop/index.ts';
 import type { StoredRecord, ToolShapes } from './build-input.ts';
 import { buildInput, collectToolShapes } from './build-input.ts';
 import { buildOpening, loadedToolName, searchToolName } from './build-opening.ts';

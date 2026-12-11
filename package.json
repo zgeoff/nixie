@@ -21,6 +21,7 @@
       "!research/encoder",
       "!research/fetch-headless",
       "!research/loop-harness-steps",
+      "!research/loop-tool-load-cache",
       "!research/pi-durable-guest",
       "!research/pi-durable-own-file",
       "!research/sandbox-memory",

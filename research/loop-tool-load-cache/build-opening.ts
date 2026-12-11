@@ -1,4 +1,4 @@
-import type { ToolDeclaration } from '@heynixie/wire/loop';
+import type { ToolDeclaration } from '../../libs/wire/src/entries/loop/index.ts';
 
 // The opening of one transcript: its system prompt, its tool list, which of those tools are
 // deferred, and the first user message, which ends with the block of deferred names.
