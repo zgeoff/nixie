@@ -242,6 +242,18 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
+  addKeptReplyKill: {
+    method: 'POST',
+    path: '/control/add-kept-reply-kill',
+    input: z.strictObject({
+      // the reply the model writes beside a clock read, which nixie keeps
+      text: z.string().min(1),
+
+      // the reply that closes the turn after nixie starts again
+      closing: z.string().min(1),
+    }),
+    output: z.strictObject({ replies: z.int().positive() }),
+  },
   listenToAudio: {
     method: 'POST',
     path: '/control/listen-to-audio',
