@@ -2407,18 +2407,47 @@ test('it runs a call approved while a task turn ran, in the step that continues 
   expect(input).toInclude('the high tide is at 06:12');
 });
 
-test("it drops every approved call's reply it holds, with its images, when a forget cleans the sessions", async () => {
+test("it drops the approved call's reply of the task a forget cleans, and keeps another task's reply with its images", async () => {
   const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const tides = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const moons = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Moon phases',
+    brief: 'Find the full moon in March.',
+  });
+
+  const [tidesOutcome, moonsOutcome] = await writeInboxRecords(
+    ctx.context,
+    [tides, moons].map((taskID) => ({
+      kind: 'action.outcome',
+      definitions: ctx.context.definitions(),
+      thread: taskID,
+      payload: { actionID: `action-${taskID}`, status: 'done', attempt: 1, reason: null },
+      erasable: {},
+    })),
+  );
+
+  invariant(tidesOutcome !== undefined && moonsOutcome !== undefined, 'both outcomes were written');
+
+  const moonImage = { mediaType: 'image/png', bytes: new Uint8Array(6).fill(4) };
 
   const inStepActions: InStepActions = {
     replies: new Map([
       [
-        41,
+        tidesOutcome.sequence,
         {
           result: { text: 'the tide chart' },
           images: [{ mediaType: 'image/png', bytes: new Uint8Array(6).fill(3) }],
         },
       ],
+      [moonsOutcome.sequence, { result: { text: 'the moon chart' }, images: [moonImage] }],
     ]),
     probePending: () => Promise.resolve(false),
     run: () => Promise.resolve([]),
@@ -2426,9 +2455,11 @@ test("it drops every approved call's reply it holds, with its images, when a for
 
   const runner = await ctx.startRunner({ inStepActions });
 
-  await runner.cleanupSessions({ itemID: 'item-bees' });
+  await runner.cleanupSessions({ recordSequence: tidesOutcome.sequence });
 
-  expect([...inStepActions.replies.keys()]).toStrictEqual([]);
+  expect([...inStepActions.replies]).toStrictEqual([
+    [moonsOutcome.sequence, { result: { text: 'the moon chart' }, images: [moonImage] }],
+  ]);
 });
 
 test('it keeps awake the imp of a task whose turn the user interrupted with no pause', async () => {
