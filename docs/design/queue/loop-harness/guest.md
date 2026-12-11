@@ -359,12 +359,27 @@ The `checker` role:
   the Responses API it writes the documented pair and also adds the loaded tool to the tool list at
   the front. Using that was the other option, and it ties tool search to a beta and to the package's
   table of models, and changes the cached prefix on the Responses API.
-- **Assumes each API takes these shapes from the package and keeps the cache.** No spike sent one.
-  The measurement in [Open questions](#open-questions) settles it, and part 5 starts when it passes.
-  To measure, send one search that loads a tool on each API and on each plan login, then send the
-  next request from a new guest process. Read that request's cached tokens, and build the stored
-  input again to check that both requests hold equal bytes. When an API refuses a shape or misses
-  the cache, part 5 stays unbuilt and the result goes to the owner.
+- **The OpenAI API and both plan logins take these shapes and keep the cache, as
+  [a spike](../../../../research/loop-tool-load-cache/README.md) measured.** The spike sent one
+  completed load on each of the 3 routes, with one model on each route and effort `low` requested.
+  On each route, the request after the search's result read as much from the cache as the second
+  request of a control sequence, which loaded nothing and replayed a different first call. The
+  request after the load read every token that the OpenAI API and the Claude plan had reported
+  reading or writing before it, and 3,072 of 3,184 input tokens on the ChatGPT plan, which counts
+  the cache in blocks of 128 tokens. For `gpt-6-luna`, the package declares the tools in an
+  `additional_tools` item at the head of the input, and the Responses adapters take each deferred
+  tool out of that item.
+- **Assumes the Anthropic API key route takes the Messages shapes and keeps the cache.** No spike
+  sent a load on that route. Its adapter sends `x-api-key`, and the plan adapter sends the package's
+  plan request shape, so the Claude plan's result does not stand for it. Settle it with the
+  measurement in [Open questions](#open-questions). To measure, send one search that loads a tool
+  with an Anthropic API key, then send the next request from a new guest process. Read that
+  request's cached tokens, and build the stored input again to check that the second request repeats
+  each earlier message of the first byte for byte, once the cache markers are removed. Part 5 is
+  built on the 3 routes that passed, and does not wait for this route, because no deployment holds
+  an Anthropic API key to measure with. Run the measurement before a release build serves a profile
+  on that route. When the route refuses a shape or misses the cache, serve no profile on that route
+  with tool search on, and bring the result to the owner.
 - **The model reads each tool by the name it reads on the Agent SDK guest today.** The prompts and
   skills that name a tool then stay true, and the tools module holds both directions of the mapping.
   A shorter name with no `mcp__nixie__` prefix was the other option, and it is a second mapping to
@@ -411,13 +426,14 @@ The `checker` role:
 
 ## Open questions
 
-- **For a measurement: what does a tool load cost the prompt cache, on each API and each plan
-  login?** The docs of both APIs say a load keeps the cache, and no spike sent one. Run the
-  measurement that [Designer's calls and assumptions](#designers-calls-and-assumptions) describes.
-  Until it passes, the builder builds parts 1 to 4 with every tool sent as loaded, and part 5 waits.
+- **For a measurement: does a tool load keep the cache on the Anthropic API key route?**
+  [A spike](../../../../research/loop-tool-load-cache/README.md) measured the OpenAI API and both
+  plan logins, and no spike sent a load with an Anthropic API key. Run the measurement in
+  [Designer's calls and assumptions](#designers-calls-and-assumptions). Part 5 does not wait for it.
   [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
 - **For a measurement: does the guest behave the same in a real sandbox, with a Claude plan token
   behind a stand-in?** Each spike ran the guest and the host as 2 processes on one machine, with no
-  broker of nixie's, and no spike ran a ChatGPT plan on this shape. The measurement runs a whole
-  turn with tools in a real sandbox, on each credential kind. Until then the harness serves no role
-  in a release build. [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
+  broker of nixie's. One spike sent ChatGPT plan requests of this shape through the model gateway's
+  plan route, outside a sandbox. The measurement runs a whole turn with tools in a real sandbox, on
+  each credential kind. Until then the harness serves no role in a release build.
+  [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979)
