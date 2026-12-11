@@ -95,8 +95,10 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `--reset` to clear the browser's cookies, storage and tabs first. Skip it only to drive the enrol
   form, as the [sign-in map](references/feature-sign-in.md) says.
 - On `local`, a scripted model answers every turn from one queue. Queue each reply, such as with
-  `action script-reply`, before the message or the approval that starts its turn: a turn with no
-  queued reply waits for one. When a leftover reply answers the wrong turn, run `up --restart`.
+  `action script-reply`, before the message or the approval that starts its turn. A turn with no
+  queued reply fails, because the scripted model refuses its request. On the loop harness, the
+  failed turn waits until you press "Retry" or send a message. On the older harness, nixie also
+  tries it again later. When a leftover reply answers the wrong turn, run `up --restart`.
 - A run keeps what each check since `up` left: rows, queued replies, waiting cards, open tabs, and
   the fakes' writes, mails and texts. Find the item your check made, and read it before and after.
   Run `up --restart` before a check whose map needs a fresh start.
