@@ -1,8 +1,16 @@
-import { expect, test } from 'bun:test';
-import { startE2ENixie } from '@heynixie/server/test-utils';
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startE2ENixie, writeLoopGuestBundle } from '@heynixie/server/test-utils';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({ isLoopProfile: true });
+  const directory = await mkdtemp(join(tmpdir(), 'nixie-loop-guest-'));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  const bundle = await writeLoopGuestBundle(directory);
+  const nixie = await startE2ENixie({ loopBundle: bundle.NIXIE_TEST_LOOP_BUNDLE });
 
   return { nixie };
 }

@@ -52,7 +52,6 @@ import { waitForMatch } from './wait-for-match';
 import { waitForQueueCheck } from './wait-for-queue-check';
 import type { BootFileExtras, BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
-import { writeLoopGuestBundle } from './write-loop-guest-bundle';
 
 export type { SweptState } from './types';
 
@@ -223,8 +222,9 @@ export interface SpawnedNixieOptions {
   // runs the conversation on the loop step, with a guest that `addLoopReplies` scripts
   readonly isLoopHarness?: boolean;
 
-  // runs the conversation on the loop step, with the loop guest in each step's sandbox
-  readonly isLoopProfile?: boolean;
+  // the entry file of a loop guest bundle that writeLoopGuestBundle wrote: runs the conversation on
+  // the loop step, with that guest in each step's sandbox
+  readonly loopBundle?: string;
 
   // the context window of the conversation's profile, which sets where a compaction starts
   readonly conversationContextTokens?: number;
@@ -282,7 +282,7 @@ export async function createSpawnedNixie(
       NIXIE_TEST_FETCHER: join(import.meta.dir, 'run-stub-fetcher.ts'),
       ...(options.atcURL === undefined ? {} : { NIXIE_TEST_ATC_URL: options.atcURL }),
       ...(options.isLoopHarness === true ? { NIXIE_TEST_LOOP_HARNESS: '1' } : {}),
-      ...(options.isLoopProfile === true ? await writeLoopGuestBundle(directory) : {}),
+      ...(options.loopBundle === undefined ? {} : { NIXIE_TEST_LOOP_BUNDLE: options.loopBundle }),
       ...(options.googleURL === undefined ? {} : { NIXIE_TEST_GOOGLE_URL: options.googleURL }),
       ...(options.fetchSiteURL === undefined
         ? {}
@@ -409,7 +409,7 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
       ? {}
       : { conversationContextTokens: options.conversationContextTokens }),
     ...(options.isLoopHarness === true ? { loopGuest: 'scripted' as const } : {}),
-    ...(options.isLoopProfile === true ? { loopGuest: 'sandbox' as const } : {}),
+    ...(options.loopBundle === undefined ? {} : { loopGuest: 'sandbox' as const }),
   };
 }
 

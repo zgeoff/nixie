@@ -40,6 +40,8 @@ test("it starts the guest's bundle in the sandbox in place of its source when th
 
   const sandbox = await ctx.sandboxes.adapter.create(buildMockSandboxSpec());
 
+  // the stub sandbox answers in memory, and starts no process
+  const startInStub = sandbox.spawn;
   const spawned: SpawnSpec[] = [];
 
   const settings = buildLoopSettings(ctx.config, {
@@ -53,7 +55,7 @@ test("it starts the guest's bundle in the sandbox in place of its source when th
       spawn: (spec) => {
         spawned.push(spec);
 
-        return sandbox.spawn(spec);
+        return startInStub(spec);
       },
     },
     { argv: ['/usr/bin/bun', '/repo/guests/loop/src/main.ts'], env: {} },
