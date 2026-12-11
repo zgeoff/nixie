@@ -7,6 +7,7 @@ import { writeRecords } from '@heynixie/log/records';
 import type { LogIndexErasure } from '@heynixie/memory';
 import { modelSessionInvalidatedCodec } from '@heynixie/models';
 import type { StaleSandboxesOptions } from '@heynixie/sandbox';
+import type { SessionCleanupCause } from '@heynixie/sessions/runner';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { startConversationErasure } from './start-conversation-erasure';
@@ -14,10 +15,6 @@ import { writeConversationReset } from './write-conversation-reset';
 
 export interface ConversationErasureRequest {
   readonly mode: 'conversations';
-}
-
-interface RecordCleanupCause {
-  readonly recordSequence: number;
 }
 
 export interface ConversationErasableOptions {
@@ -29,7 +26,9 @@ export interface ConversationErasableOptions {
 
   // cleans each task's session as a forget of the record does, then starts no task turn until the
   // stop, so no task holds what it read of the conversation
-  readonly cleanupTaskSessions: (cause: RecordCleanupCause) => Promise<void>;
+  readonly cleanupTaskSessions: (
+    cause: Extract<SessionCleanupCause, { resetSequence: number }>,
+  ) => Promise<void>;
 
   // the log index, which a reset empties of the conversation's messages
   readonly logIndex: LogIndexErasure;
@@ -53,7 +52,7 @@ export function buildConversationErasable(
       const lastSequence = await readLastThreadSequence(context, conversationTaskID);
 
       if (lastSequence !== null) {
-        await options.cleanupTaskSessions({ recordSequence: lastSequence });
+        await options.cleanupTaskSessions({ resetSequence: lastSequence });
       }
 
       await options.stopWork();
@@ -93,7 +92,6 @@ export function buildConversationErasable(
   };
 }
 
-// The sequence of the last record on the thread, or null when the thread holds none.
 async function readLastThreadSequence(context: APIContext, thread: string): Promise<number | null> {
   const row = await context.log.writer.db
     .$extendTables<LogTables>()

@@ -57,17 +57,17 @@ test('it picks only the tasks that read memory for a forgotten memory item or a 
         { taskID: 'the-conversation', setup: { kind: 'fixed' } },
         { taskID: 'gone', setup: null },
       ],
-      false,
+      'other',
     ),
   ).toStrictEqual(['tide-tables']);
 });
 
 test.each([
-  ['a forgotten memory item', false],
-  ['a forgotten record', true],
+  ['a forgotten memory item', 'other'],
+  ['a forgotten record', 'record'],
 ] as const)(
   'it picks the task of a definition for %s, whatever its versions set for memory',
-  (_title, isRecord) => {
+  (_title, kind) => {
     expect(
       pickCleanedTaskIDs(
         [
@@ -80,7 +80,7 @@ test.each([
             setup: { kind: 'definition', definitionID: 'spent-errand', definitionHash: null },
           },
         ],
-        isRecord,
+        kind,
       ),
     ).toStrictEqual(['water-tomatoes', 'spent-errand']);
   },
@@ -94,9 +94,9 @@ test.each([
 });
 
 test.each([
-  ['a forgotten memory item', false, ['reef-census']],
-  ['a forgotten record', true, ['kelp-survey', 'reef-census', 'dune-count']],
-] as const)('it picks the right tasks for %s', (_title, isRecord, expected) => {
+  ['a forgotten memory item', 'other', ['reef-census']],
+  ['a forgotten record', 'record', ['kelp-survey', 'reef-census', 'dune-count']],
+] as const)('it picks the right tasks for %s', (_title, kind, expected) => {
   const names = ['kelp-survey', 'reef-census', 'dune-count'];
 
   const candidates = (['none', 'read', 'none'] as const).map((memory, index) => ({
@@ -119,7 +119,7 @@ test.each([
     },
   }));
 
-  expect(pickCleanedTaskIDs(candidates, isRecord)).toStrictEqual(expected);
+  expect(pickCleanedTaskIDs(candidates, kind)).toStrictEqual(expected);
 });
 
 test('it picks no task whose setup is fixed or missing for a forgotten record', () => {
@@ -140,7 +140,7 @@ test('it picks no task whose setup is fixed or missing for a forgotten record', 
           },
         },
       ],
-      true,
+      'record',
     ),
   ).toStrictEqual(['moved-message']);
 });
@@ -173,8 +173,7 @@ test.each([
           },
         },
       ],
-      false,
-      true,
+      'note',
     );
 
     expect(picked).toStrictEqual(expected);
@@ -189,8 +188,7 @@ test('it picks the task of a definition for a forgotten note', () => {
         setup: { kind: 'definition', definitionID: 'water-the-tomatoes', definitionHash: 'h1' },
       },
     ],
-    false,
-    true,
+    'note',
   );
 
   expect(picked).toStrictEqual(['water-tomatoes']);

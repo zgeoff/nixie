@@ -4,7 +4,7 @@ import { runTestReset } from '../test-utils/run-test-reset';
 import type { HeldTasks } from '../test-utils/seed-held-tasks';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
-test('it resets a conversation that holds records, and cleans the session of each open task first', async () => {
+test('it resets a conversation that holds records, and cleans the session of each open task', async () => {
   const seeded: { tasks?: HeldTasks } = {};
 
   const nixie = await startInProcessNixie({

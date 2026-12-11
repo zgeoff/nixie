@@ -43,6 +43,23 @@ test('it cleans the session of a task that reads no memory when a forget names a
   expect(cleaned).toStrictEqual([reader]);
 });
 
+test('it cleans the session of a task that reads no memory when the conversation resets', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const reader = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Read the log.',
+    options: { memory: 'none' },
+  });
+
+  const sequence = await ctx.writeReply('conversation');
+  const cleaned = await readCleanedTaskIDs(ctx.context, { resetSequence: sequence });
+
+  expect(cleaned).toStrictEqual([reader]);
+});
+
 test('it leaves the session of a task that reads no memory alone when a forget names a memory item', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
