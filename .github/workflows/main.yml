@@ -640,7 +640,8 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # the test build shares its layers with the preview job's, through the preview scope. Only a
-      # run on main saves them, so a dispatch of a branch never pushes main's entries out.
+      # run on main saves them, so a dispatch of a branch never pushes main's entries out. The
+      # backup job reads the layers the images job saves under the backup scope, and saves none.
       - name: Build the test build
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         with:
@@ -652,6 +653,7 @@ jobs:
           set: |
             nixie.cache-from=type=gha,scope=preview
             ${{ github.ref == 'refs/heads/main' && 'nixie.cache-to=type=gha,mode=max,scope=preview' || '' }}
+            nixie-backup.cache-from=type=gha,scope=backup
 
       # the builder keeps a second copy of each layer it loaded into Docker, on the disk that holds
       # the data volume, and nixie reports unready once that disk is 90% full

@@ -37,6 +37,7 @@ runs:
           type=image,name=${{ inputs.repository }},push-by-digest=true,name-canonical=true,push=true
         cache-from:
           ${{ inputs.cache-scope != '' && format('type=gha,scope={0}', inputs.cache-scope) || '' }}
+        # only a run on main saves layers, so a dispatch of a branch never pushes main's entries out
         cache-to:
-          ${{ inputs.cache-scope != '' && format('type=gha,mode=max,scope={0}', inputs.cache-scope)
-          || '' }}
+          ${{ inputs.cache-scope != '' && github.ref == 'refs/heads/main' &&
+          format('type=gha,mode=max,scope={0}', inputs.cache-scope) || '' }}
