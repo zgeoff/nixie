@@ -2,8 +2,9 @@
 
 The vault holds the passwords of the accounts nixie signs in to, and the payment cards it may use,
 each one sealed. On the vault page, the user lists, adds, changes, reveals, locks and forgets the
-entries and the cards, and manages the groups. A reveal asks for a fresh tap each time. A forget
-asks for a tap that the last tap covers for 10 minutes. The page never shows a card's number.
+entries and the cards, and manages the groups. A reveal asks for a fresh tap each time. A forget of
+an unlocked entry asks for a tap that the last tap covers for 10 minutes, and a forget of a locked
+entry asks for a fresh tap. The page never shows a card's number.
 
 ## Sub-features
 
@@ -16,10 +17,10 @@ asks for a tap that the last tap covers for 10 minutes. The page never shows a c
   never its number.
 - groups: the region "Groups" lists the groups, with the default one marked, and adds one from "Name
   of the new group".
-- passkey: a forget needs a passkey tap, and so does a move of an entry to a group that an allow
-  rule covers. An add, a change of the groups and a move between groups that no allow rule covers
-  need none. With no passkey set up, a forget shows an alert that asks for the first passkey, and
-  nothing is forgotten.
+- passkey: a forget needs a passkey tap, and so does a move of an entry to a group that widens an
+  allow rule, as [what takes a tap](../../../../docs/architecture/channels/auth.md#what-takes-a-tap)
+  says. An add, a change of the groups and any other move need none. With no passkey set up, a
+  forget shows an alert that asks for the first passkey, and nothing is forgotten.
 
 ## How a user reaches it
 
@@ -55,8 +56,8 @@ button "Add card".
 
 ## Gotchas
 
-- A reveal, a forget and a first lock each need a passkey tap, which `bun verify` can't give. Say in
-  `--not-reached` of `done` which of them you couldn't drive. The repo's unit and browser tests
-  cover them.
+- A reveal, a forget, a first lock and a move to a widened group each need a passkey tap, which
+  `bun verify` can't give. Say in `--not-reached` of `done` which of them you couldn't drive. The
+  repo's unit and browser tests cover them.
 - `vault_entries` gains rows from `action sign-in-to-account` and `action pay-with-card` of the
   [vault-accounts map](feature-vault-accounts.md). Read the entries before you drive.

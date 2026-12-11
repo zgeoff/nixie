@@ -57,5 +57,6 @@ bun verify db query "select binding, status, refresh_token_sealed is null as no_
   finish the consent, and that the maps that need a connected account were out of reach.
 
 - The [gmail](feature-gmail.md), [calendar](feature-calendar.md) and [drive](feature-drive.md) maps
-  need the connection: forget it only after their checks, or connect again.
+  need a connected account, which `bun verify` can't make while it has no tap. When a run has one,
+  forget it only after their checks, or connect again.
 - `preview` and `prod` reach the real Google, so drive the connection on `local` only.

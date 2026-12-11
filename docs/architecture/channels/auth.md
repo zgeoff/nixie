@@ -103,14 +103,14 @@ passkey-authorized registration, client passkey revocation and the vault's `lock
 ### What takes a tap
 
 A tap checks that the user is at the device. Ask for one only for a change that a stolen session
-could take or turn against the user: a reveal, widening what nixie may do, and passkey management.
-Everything else runs with no tap.
+could take or turn against the user: a reveal, a forget that destroys a secret, widening what nixie
+may do, turning a connection on, and passkey management. Everything else runs with no tap.
 
-| Takes               | Changes                                                                                                                                                                                                                                                                                  |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A tap or the window | Approving an always-ask proposal, a widened rule or a raised budget; trusting, unblocking or marking a place known; turning a connection on; finishing the sign-in of a new connection; setting a model key; forgetting an unlocked vault entry; moving a vault entry to a widened group |
-| A fresh tap         | Revealing a secret; unlocking an entry; a new secret on a locked entry; forgetting a locked entry; setting up the vault lock key or replacing its recovery code; registering or revoking a passkey                                                                                       |
-| No tap              | Adding a password or a card; a new secret on an unlocked entry; adding or removing a vault group; setting the default group; moving an entry to any other group; turning a connection off; blocking a place                                                                              |
+| Takes               | Changes                                                                                                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A tap or the window | Approving an always-ask proposal, a widened rule or a raised budget; trusting, unblocking or marking a place known; turning a connection on; finishing the sign-in of a new connection; setting a model key; forgetting an unlocked vault entry; moving a vault entry to a widened group                |
+| A fresh tap         | Revealing a secret; unlocking an entry; a new secret on a locked entry; forgetting a locked entry; setting up the vault lock key or replacing its recovery code; registering a passkey with a passkey, or revoking one from the browser; the host registers with its code and revokes with no assertion |
+| No tap              | Adding a password or a card; a new secret on an unlocked entry; adding or removing a vault group; setting the default group; moving an entry to any other group; turning a connection off; blocking a place                                                                                             |
 
 A move widens an entry's group when an in-force allow rule covers some call on the entry in the new
 group that it misses in the current group. That holds when the rule names the new group and not the

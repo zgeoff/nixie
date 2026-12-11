@@ -10,8 +10,9 @@ back, and the model's result shows the vault marker in its place, such as
 ## Sub-features
 
 - sign-in: `account.sign_in` waits on a card that shows the account's short ID, label, group,
-  username and origin, and the button "Sign in", which needs no passkey. After it, nixie fills the
-  email and password fields and submits.
+  username and origin, and the button "Sign in". On an unlocked entry the button needs no passkey;
+  on a locked entry it asks a fresh tap. After it, nixie fills the email and password fields and
+  submits.
 - sign-up: `account.sign_up` waits with the label, the username, the group and the origin, and the
   button "Sign up". nixie makes a password, fills the fields, submits, and the vault page lists the
   new entry as ready and owned by the assistant.
@@ -21,7 +22,7 @@ back, and the model's result shows the vault marker in its place, such as
   with the rule that allowed it, and counts it in the month's totals by card and by merchant.
 - held-pay: a purchase that no allow rule covers waits on a card with the card's short ID, label and
   group, the merchant, the amounts and whether it repeats, and never the card's number. Can't be
-  driven: approving it takes a passkey, and the test build's starter rule allows every purchase.
+  driven: the test build's starter rule allows every purchase, so none waits.
 
 ## How a user reaches it
 
