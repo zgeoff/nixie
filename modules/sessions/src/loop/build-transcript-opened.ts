@@ -1,7 +1,8 @@
 import type { RecordInput } from '@heynixie/log/records';
-import { modelTranscriptOpenedCodec, serializeInput } from '@heynixie/models';
+import { modelTranscriptOpenedCodec } from '@heynixie/models';
 import type { InputMessage, ToolDeclaration } from '@heynixie/wire/loop';
 import { hashText } from './hash-text';
+import { hashTools } from './hash-tools';
 import type { LoopStep } from './types';
 
 // the system prompt and the tool list that the opening holds as sent
@@ -29,7 +30,7 @@ export function buildTranscriptOpened(loop: LoopStep, opening: TranscriptOpening
     summary: opening.summary,
     cacheKey: crypto.randomUUID(),
     systemHash: hashText(opening.sent.system),
-    toolsHash: hashText(serializeInput(opening.sent.tools)),
+    toolsHash: hashTools(opening.sent.tools),
   });
 
   return {
