@@ -51,3 +51,32 @@ test('it builds an opening record for the reason a test gives', () => {
 
   expect(record.payload['reason']).toBe('compaction');
 });
+
+test('it builds an opening record whose tools a test marks as deferred', () => {
+  const record = buildMockTranscriptOpenedRecord({
+    tools: [
+      {
+        name: 'mcp__nixie__beds_water',
+        description: 'Waters one bed.',
+        inputSchema: { type: 'object' },
+        isDeferred: true,
+      },
+    ],
+  });
+
+  expect(record.erasable).toStrictEqual({
+    status: 'readable',
+    fields: {
+      system: 'You keep the garden log.',
+      tools: [
+        {
+          name: 'mcp__nixie__beds_water',
+          description: 'Waters one bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: true,
+        },
+      ],
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'The garden log so far.' }] }],
+    },
+  });
+});

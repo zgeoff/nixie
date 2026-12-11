@@ -41,6 +41,50 @@ test('it reads an input with each kind of block and message', () => {
   expect(modelInputSchema.parse(input)).toStrictEqual(input);
 });
 
+test('it reads a deferred tool and a result that loads it', () => {
+  const input: ModelInput = {
+    cacheKey: '00000000-0000-4000-8000-000000000001',
+    system: 'You keep the garden log.',
+    tools: [
+      {
+        name: 'mcp__nixie__beds_water',
+        description: 'Waters one garden bed.',
+        inputSchema: { type: 'object' },
+        isDeferred: true,
+      },
+    ],
+    messages: [
+      {
+        role: 'result',
+        call: 0,
+        isError: false,
+        content: [{ type: 'text', text: 'mcp__nixie__beds_water' }],
+        loads: ['mcp__nixie__beds_water'],
+      },
+    ],
+  };
+
+  expect(modelInputSchema.parse(input)).toStrictEqual(input);
+});
+
+test('it refuses a tool whose isDeferred is false', () => {
+  expect(() =>
+    modelInputSchema.parse({
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [
+        {
+          name: 'mcp__nixie__beds_water',
+          description: 'Waters one garden bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: false,
+        },
+      ],
+      messages: [],
+    }),
+  ).toThrow();
+});
+
 test('it refuses a call block whose input is not an object', () => {
   expect(() =>
     modelInputSchema.parse({

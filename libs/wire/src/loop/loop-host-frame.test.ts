@@ -55,6 +55,59 @@ test('it reads back a request frame with each kind of block and message', () => 
   expect(result.data).toStrictEqual(frame);
 });
 
+test('it reads back a deferred tool and a result that loads it, in the order of its loads', () => {
+  const frame: LoopHostFrame = {
+    type: 'request',
+    request: 4811,
+    profile: {
+      harness: 'loop',
+      api: 'openai-responses',
+      model: 'gpt-test-1',
+      baseURL: 'http://broker.test/openai',
+      effort: 'high',
+      cacheLifetime: 'short',
+      credential: { kind: 'api_key' },
+    },
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000002',
+      system: 'You keep the garden log.',
+      tools: [
+        {
+          name: 'mcp__nixie__beds_water',
+          description: 'Waters one garden bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: true,
+        },
+        {
+          name: 'mcp__nixie__beds_read',
+          description: 'Reads one garden bed.',
+          inputSchema: { type: 'object' },
+        },
+      ],
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
+        {
+          role: 'assistant',
+          content: [{ type: 'call', id: 'call-8', name: 'mcp__nixie__beds_read', input: {} }],
+          source: { provider: 'openai', api: 'openai-responses', model: 'gpt-test-1' },
+        },
+        {
+          role: 'result',
+          call: 0,
+          isError: false,
+          content: [{ type: 'text', text: 'mcp__nixie__beds_water, mcp__nixie__beds_dig' }],
+          loads: ['mcp__nixie__beds_water', 'mcp__nixie__beds_dig'],
+        },
+      ],
+    },
+  };
+
+  const sent = JSON.stringify(frame);
+  const result = loopHostFrameSchema.safeParse(JSON.parse(sent));
+
+  expect(result.data).toStrictEqual(frame);
+});
+
 test('it refuses a frame of an unknown type', () => {
   const result = loopHostFrameSchema.safeParse({ type: 'pause', request: 4810 });
 

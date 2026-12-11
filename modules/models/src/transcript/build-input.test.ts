@@ -49,6 +49,201 @@ test('it gives equal bytes when it builds the same records twice', () => {
   expect(serializeInput(buildInput(records))).toBe(serializeInput(buildInput(records)));
 });
 
+test("it gives the opening's tools with their deferred flags, and each result with the tools it loads", () => {
+  const built = buildInput([
+    buildMockTranscriptOpenedRecord({
+      sequence: 1,
+      tools: [
+        {
+          name: 'mcp__nixie__beds_water',
+          description: 'Waters one bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: true,
+        },
+        {
+          name: 'mcp__nixie__beds_dig',
+          description: 'Digs one bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: true,
+        },
+        {
+          name: 'mcp__nixie__tool_search',
+          description: 'Finds a tool.',
+          inputSchema: { type: 'object' },
+        },
+      ],
+    }),
+    buildMockMessageRecord({
+      sequence: 3,
+      content: [
+        { type: 'call', id: 'toolu_01', name: 'mcp__nixie__tool_search', input: { query: 'dig' } },
+        {
+          type: 'call',
+          id: 'toolu_02',
+          name: 'mcp__nixie__tool_search',
+          input: { query: 'water' },
+        },
+      ],
+    }),
+    buildMockInputAddedRecord({
+      sequence: 4,
+      payload: { source: 'tool', callKey: '3:1', result: 40 },
+      messages: [
+        {
+          role: 'result',
+          call: 1,
+          isError: false,
+          content: [{ type: 'text', text: 'mcp__nixie__beds_water' }],
+          loads: ['mcp__nixie__beds_water'],
+        },
+      ],
+    }),
+    buildMockInputAddedRecord({
+      sequence: 5,
+      payload: { source: 'tool', callKey: '3:0', result: 41 },
+      messages: [
+        {
+          role: 'result',
+          call: 0,
+          isError: false,
+          content: [{ type: 'text', text: 'mcp__nixie__beds_dig, mcp__nixie__beds_water' }],
+          loads: ['mcp__nixie__beds_dig', 'mcp__nixie__beds_water'],
+        },
+      ],
+    }),
+  ]);
+
+  expect(built).toStrictEqual({
+    status: 'ready',
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [
+        {
+          name: 'mcp__nixie__beds_water',
+          description: 'Waters one bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: true,
+        },
+        {
+          name: 'mcp__nixie__beds_dig',
+          description: 'Digs one bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: true,
+        },
+        {
+          name: 'mcp__nixie__tool_search',
+          description: 'Finds a tool.',
+          inputSchema: { type: 'object' },
+        },
+      ],
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'The garden log so far.' }] },
+        {
+          role: 'assistant',
+          content: [
+            {
+              type: 'call',
+              id: 'toolu_01',
+              name: 'mcp__nixie__tool_search',
+              input: { query: 'dig' },
+            },
+            {
+              type: 'call',
+              id: 'toolu_02',
+              name: 'mcp__nixie__tool_search',
+              input: { query: 'water' },
+            },
+          ],
+          source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
+        },
+        {
+          role: 'result',
+          call: 0,
+          isError: false,
+          content: [{ type: 'text', text: 'mcp__nixie__beds_dig, mcp__nixie__beds_water' }],
+          loads: ['mcp__nixie__beds_dig', 'mcp__nixie__beds_water'],
+        },
+        {
+          role: 'result',
+          call: 1,
+          isError: false,
+          content: [{ type: 'text', text: 'mcp__nixie__beds_water' }],
+          loads: ['mcp__nixie__beds_water'],
+        },
+      ],
+    },
+    images: [],
+  });
+});
+
+test('it gives equal bytes for equal records whose deferred flags and loads were written in another key order', () => {
+  const message = buildMockMessageRecord({
+    sequence: 3,
+    content: [
+      { type: 'call', id: 'toolu_01', name: 'mcp__nixie__tool_search', input: { query: 'water' } },
+    ],
+  });
+
+  const first = [
+    buildMockTranscriptOpenedRecord({
+      sequence: 1,
+      tools: [
+        {
+          name: 'mcp__nixie__beds_water',
+          description: 'Waters one bed.',
+          inputSchema: { type: 'object' },
+          isDeferred: true,
+        },
+      ],
+    }),
+    message,
+    buildMockInputAddedRecord({
+      sequence: 4,
+      payload: { source: 'tool', callKey: '3:0', result: 40 },
+      messages: [
+        {
+          role: 'result',
+          call: 0,
+          isError: false,
+          content: [{ type: 'text', text: 'mcp__nixie__beds_water' }],
+          loads: ['mcp__nixie__beds_water'],
+        },
+      ],
+    }),
+  ];
+
+  const second = [
+    buildMockTranscriptOpenedRecord({
+      sequence: 1,
+      tools: [
+        {
+          isDeferred: true,
+          inputSchema: { type: 'object' },
+          description: 'Waters one bed.',
+          name: 'mcp__nixie__beds_water',
+        },
+      ],
+    }),
+    message,
+    buildMockInputAddedRecord({
+      sequence: 4,
+      payload: { source: 'tool', callKey: '3:0', result: 40 },
+      messages: [
+        {
+          loads: ['mcp__nixie__beds_water'],
+          content: [{ type: 'text', text: 'mcp__nixie__beds_water' }],
+          isError: false,
+          call: 0,
+          role: 'result',
+        },
+      ],
+    }),
+  ];
+
+  expect(serializeInput(buildInput(second))).toBe(serializeInput(buildInput(first)));
+});
+
 test('it names the record and place of each image it sends, in the order of the image blocks', () => {
   const built = buildInput([
     buildMockTranscriptOpenedRecord({ sequence: 1 }),
