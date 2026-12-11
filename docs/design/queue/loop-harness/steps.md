@@ -155,8 +155,10 @@ Before a request, a step does these in order:
 2. It ends an open request as `interrupted`, or settles an open round, under the rules after a kill.
    A step that settles a round commits and sends no request, so a result never lands after an
    opening record that is newer than its message.
-3. It reads the unread inbox. When the images of its newest record alone pass the profile's limit,
-   it throws `images_over_limit` and sends nothing, a compaction request included.
+3. It reads the unread inbox. When an unread inbox record, or a transcript record after the newest
+   answer, holds images that alone pass the profile's limit, and no `images_over_limit` step error
+   of a step that started after that record exists, it throws `images_over_limit` and sends nothing,
+   a compaction request included.
 4. It throws the `invalid_request` step error when the input it would send matches a refused one,
    under the retry rules.
 5. It writes an opening record when a case in [records](records.md#constraints) asks for one, and it
@@ -180,6 +182,10 @@ The inbox:
   was written with. The step stores as one `model.input_added` record every inbox record that is
   past that cursor and that no input record of the transcript names. The record's `read` names each
   of them.
+- The record stops before the first message whose images would take its images past the profile's
+  limit, so each input record's images fit one request, and that message goes in the next step's
+  record. A message whose images alone pass the limit takes no room, because the record holds its
+  markers, a notice and none of its images.
 - The step renders that record as the older step renders a turn's input: `readTurnContext` reads the
   turn's memory, `renderTurnPreamble` renders the preamble, and `pickWaitTelling` picks the wait
   notices to tell. The record's payload holds the result as `marks`: the memory the preamble named,
@@ -308,10 +314,15 @@ Retries, held by the host:
 - On every thread, a step whose input hashes to the `inputHash` of the thread's newest request that
   ended so throws the same step error and sends nothing. A host that dies between the refusal and
   the step error's commit therefore sends the refused input to no model again.
-- An inbox record whose images alone pass the profile's limit is the same kind of failure, found
-  before any request: the step throws a step error with the same 2 marks and the reason
+- A record whose images alone pass the profile's limit is the same kind of failure, found before any
+  request: the first step that meets it throws a step error with the same 2 marks and the reason
   `images_over_limit`. Its cause tells you to send fewer or smaller images. The check runs before
   any compaction, because a summary cannot make those images fit.
+- The step reads that the error was raised for a record from the records alone: an
+  `images_over_limit` step error whose step's `task.step_started` is newer than the record. A later
+  step then goes on with that record's images left out, each behind its marker, with a notice, so
+  the thread never sticks on it. An inbox record holds its markers and the notice in place of its
+  images, and a tool's result goes behind an `images` record whose `from` passes it.
 
 Messages that arrive while a step works:
 
@@ -431,6 +442,12 @@ Compaction and overflow:
 - **A step compacts once.** A turn request that overflows on a transcript the step has just summed
   up holds an inbox too large for the window, which a second summary would not shrink. Compacting
   again was the other option.
+- **An input record stops before a message whose images would pass the limit.** Each record's images
+  then fit one request. One record for the whole unread batch was the other option, and it fails a
+  batch of images that each fit.
+- **The step dates an `images_over_limit` step error by its step's start.** A record older than that
+  start was one that step met. A field in the step error for each refused record was the other
+  option, and it changed the step error's codec.
 - **A refused request fails a task at once.** A step error with `isFinal` does that, as
   [tasks](../../../architecture/core/tasks.md#step-endings) describes. Without the mark, a task
   would run the same refusal to its step-error limit, because the retry plan honours a wait for you

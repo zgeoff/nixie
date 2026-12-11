@@ -72,7 +72,8 @@ const bytes = serializeInput(input);
 // wire library. The guest and the host share these, and the records store them.
 type InputBlock =
   | { type: 'text'; text: string }
-  | { type: 'image'; mediaType: string; sha256: string }; // the digest of the image's bytes
+  // sha256 is the digest of the image's bytes, and bytes their count before base64
+  | { type: 'image'; mediaType: string; sha256: string; bytes: number };
 
 type AnswerBlock =
   | { type: 'text'; text: string; signature?: string }
@@ -269,24 +270,32 @@ Images:
   `model.input_added` record with the source `images`. Its `from` is the sequence of the oldest
   record at which the images from that record on come to half of each limit or less. The record that
   holds the newest image always stays whole.
-- The step renders one marker for each image the record leaves out, as a rebuilt session shows an
-  earlier image today: `<dropped-image id="…" n="1"/>`, with a block ID from `mintBlockID`. The
-  record stores each marker with the record and the place of its image, so the host renders each one
-  once and a result stored out of call order keeps its own marker.
+- The step decides the `images` record from the sizes the image blocks hold, and reads the bytes of
+  only the images the request carries.
+- The record holds one marker for each image it leaves out, as a rebuilt session shows an earlier
+  image today: `<dropped-image id="…" n="1"/>` for an image you sent, and `<tool-image id="…"/>` for
+  a tool's image. An image whose record already shows its marker, as your message shows one before
+  each image and an approved call's result shows one in its text, keeps that marker. The step
+  renders any other marker with a block ID from `mintBlockID`. The record stores each marker with
+  the record and the place of its image, so the host renders each one once and a result stored out
+  of call order keeps its own marker.
 - In the same transaction the step writes one `model.input_added` record with the source `notice`.
   Its labelled block tells the model how many older images were left out, and that it can no longer
   see them. In the spike a model that read only the markers said it could still see every image.
 - `buildInput` reads the newest `images` record after the opening, and gives that record's marker in
-  place of each image in a record before its `from`. It makes no other choice about an image and
-  mints no ID, so equal records still give equal bytes.
+  place of each image in a record before its `from`, unless the image's message already shows that
+  marker. It makes no other choice about an image and mints no ID, so equal records still give equal
+  bytes.
 - A later `images` record keeps the markers of the one before it and adds its own, so a marker the
   model has read never changes.
 - When an `images` record cuts an image and holds no marker for it, `buildInput` answers `no_marker`
   and throws nothing. The step sends no request and throws a step error that waits for you.
 - Old images therefore go in one batch, and the prompt cache misses once for each batch. No request
   drops one image at a time.
-- When the images of the newest record alone pass a limit, the step sends no request and throws the
-  step error `images_over_limit`, as in [steps](steps.md#constraints). It never compacts for it.
+- When the images of one record alone pass a limit, the first step that meets that record sends no
+  request and throws the step error `images_over_limit`, as in [steps](steps.md#constraints). It
+  never compacts for it. A later step leaves that record's images out: the `from` of its `images`
+  record passes a tool's result whose images alone pass the limit.
 - On a thread of this harness, the image room that a tool reserves from never fills, and
   `toResultMessage` leaves `isShown` and `roomLeft` out of what the model reads. No step opens a new
   transcript for images.
@@ -431,6 +440,13 @@ What the client shows:
   catalog, the names and the open task run's report, so a task's transcript opens again at each task
   run. When the builder finds a value that changes by turn, the builder reports it before building
   the comparison.
+- **A left-out tool's image reads `<tool-image id="…"/>`, and a left-out image keeps the marker its
+  record shows.** A rebuilt session marks a tool's image so, and one marker for each image keeps the
+  ID the model read beside it. One `<dropped-image>` form for every image was the other option, and
+  it gave an image you sent 2 markers.
+- **An image block holds its size.** The step then decides an `images` record without reading any
+  image's bytes. Reading each record's attachments to count them was the other option, and it read
+  the bytes of every image the record leaves out.
 - **The provider package sends equal bytes for an equal `ModelInput`.**
   [The spike](../../../../research/loop-harness-steps/results.md) hashed the raw bytes of one input
   sent from 2 guest processes, and they matched on a scripted model and on a live one, on version
