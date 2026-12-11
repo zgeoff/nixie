@@ -6,10 +6,31 @@ export type FailureKind = Exclude<
   'aborted' | 'guest'
 >;
 
+// The Responses API's codes of a failed response are those of `ResponseError` in the openai
+// package's types. A retry sends the same input, so each code that faults the input or a policy it
+// breaks is final; the account's data residency is the account's.
 const codeKinds: ReadonlyMap<string, FailureKind> = new Map([
   ['invalid_request_error', 'invalid_request'],
   ['invalid_prompt', 'invalid_request'],
   ['request_too_large', 'invalid_request'],
+  ['bio_policy', 'invalid_request'],
+  ['misalignment_policy_violation', 'invalid_request'],
+  ['invalid_image', 'invalid_request'],
+  ['invalid_image_format', 'invalid_request'],
+  ['invalid_base64_image', 'invalid_request'],
+  ['invalid_image_url', 'invalid_request'],
+  ['image_too_large', 'invalid_request'],
+  ['image_too_small', 'invalid_request'],
+  ['image_parse_error', 'invalid_request'],
+  ['image_content_policy_violation', 'invalid_request'],
+  ['invalid_image_mode', 'invalid_request'],
+  ['image_file_too_large', 'invalid_request'],
+  ['unsupported_image_media_type', 'invalid_request'],
+  ['empty_image_file', 'invalid_request'],
+  ['failed_to_download_image', 'invalid_request'],
+  ['image_file_not_found', 'invalid_request'],
+  ['data_residency_mismatch', 'account'],
+  ['vector_store_timeout', 'server_error'],
   ['authentication_error', 'auth'],
   ['permission_error', 'auth'],
   ['overloaded_error', 'overloaded'],

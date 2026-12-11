@@ -45,6 +45,12 @@ test.each([
     kind: 'invalid_request',
   },
   {
+    status: 400,
+    code: null,
+    message: '{"detail":"field context_length_exceeded is not allowed"}',
+    kind: 'invalid_request',
+  },
+  {
     status: 413,
     code: 'request_too_large',
     message: 'Request exceeds the maximum size',
@@ -71,6 +77,19 @@ test.each([
 test.each([
   { code: 'invalid_request_error', message: 'Too many images', kind: 'invalid_request' },
   { code: 'invalid_prompt', message: 'Unsupported input', kind: 'invalid_request' },
+  { code: 'invalid_image', message: 'Invalid image', kind: 'invalid_request' },
+  { code: 'image_too_large', message: 'Image too large', kind: 'invalid_request' },
+  { code: 'unsupported_image_media_type', message: 'Bad type', kind: 'invalid_request' },
+  { code: 'failed_to_download_image', message: 'No image', kind: 'invalid_request' },
+  { code: 'bio_policy', message: 'Refused', kind: 'invalid_request' },
+  { code: 'misalignment_policy_violation', message: 'Refused', kind: 'invalid_request' },
+  { code: 'data_residency_mismatch', message: 'Wrong region', kind: 'account' },
+  { code: 'vector_store_timeout', message: 'Timed out', kind: 'server_error' },
+  {
+    code: 'invalid_image',
+    message: 'Invalid image in field context_length_exceeded',
+    kind: 'invalid_request',
+  },
   { code: 'context_length_exceeded', message: '', kind: 'overflow' },
   { code: 'overloaded_error', message: 'Overloaded', kind: 'overloaded' },
   { code: 'rate_limit_exceeded', message: 'slow down', kind: 'rate_limit' },

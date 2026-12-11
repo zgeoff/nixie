@@ -33,6 +33,29 @@ test('it answers with the scripted events as a stream and records the request', 
   });
 });
 
+test.each([
+  {
+    lineEnd: '\r' as const,
+    text: 'event: message_start\rdata: {"type":"message_start"}\r\r',
+  },
+  {
+    lineEnd: '\r\n' as const,
+    text: 'event: message_start\r\ndata: {"type":"message_start"}\r\n\r\n',
+  },
+])('it ends each line of the stream with $lineEnd when the script names it', async (row) => {
+  const api = buildScriptedModelAPI([
+    { kind: 'stream', events: [{ type: 'message_start' }], lineEnd: row.lineEnd },
+  ]);
+
+  const response = await api.answerRequest(
+    new Request('https://loop-model.test/v1/messages', { method: 'POST' }),
+  );
+
+  const text = await response.text();
+
+  expect(text).toBe(row.text);
+});
+
 test('it answers a scripted error with its status and body', async () => {
   const api = buildScriptedModelAPI([
     { kind: 'error', status: 401, body: { error: { type: 'authentication_error' } } },

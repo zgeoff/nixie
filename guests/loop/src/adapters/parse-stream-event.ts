@@ -35,9 +35,16 @@ const failedResponseSchema = z.object({
   usage: responsesUsageSchema.nullish(),
 });
 
+const messagesUsageSchema = z.object({ input_tokens: z.number(), output_tokens: z.number() });
+
+// A usage event counts as the API's report only when it holds the counts, because the plan route
+// can end a failed response with `usage: null`.
 const rawEventSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('message_start') }),
-  z.object({ type: z.enum(['response.completed', 'response.incomplete', 'response.done']) }),
+  z.object({ type: z.literal('message_start'), message: z.object({ usage: messagesUsageSchema }) }),
+  z.object({
+    type: z.enum(['response.completed', 'response.incomplete', 'response.done']),
+    response: z.object({ usage: responsesUsageSchema }),
+  }),
   z.object({ type: z.literal('response.refusal.delta') }),
   z.object({ type: z.literal('response.output_item.done'), item: outputItemSchema }),
   z.object({ type: z.literal('response.failed'), response: failedResponseSchema.nullish() }),

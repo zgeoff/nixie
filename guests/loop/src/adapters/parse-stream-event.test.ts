@@ -2,12 +2,43 @@ import { expect, test } from 'bun:test';
 import { parseStreamEvent } from './parse-stream-event';
 
 test.each([
-  { type: 'message_start', message: { id: 'msg_1', usage: { input_tokens: 40 } } },
-  { type: 'response.completed', response: { status: 'completed' } },
-  { type: 'response.incomplete', response: { status: 'incomplete' } },
-  { type: 'response.done', response: { status: 'completed' } },
-])('it reads $type as reported usage', (event) => {
+  {
+    type: 'message_start',
+    message: { id: 'msg_1', usage: { input_tokens: 40, output_tokens: 1 } },
+  },
+  {
+    type: 'response.completed',
+    response: { status: 'completed', usage: { input_tokens: 40, output_tokens: 9 } },
+  },
+  {
+    type: 'response.incomplete',
+    response: { status: 'incomplete', usage: { input_tokens: 40, output_tokens: 9 } },
+  },
+  {
+    type: 'response.done',
+    response: { status: 'completed', usage: { input_tokens: 40, output_tokens: 9 } },
+  },
+])('it reads $type that holds its counts as reported usage', (event) => {
   expect(parseStreamEvent(event)).toStrictEqual({ kind: 'usage' });
+});
+
+test.each([
+  { name: 'message_start with no usage', event: { type: 'message_start', message: { id: 'm' } } },
+  {
+    name: 'message_start with usage of no counts',
+    event: { type: 'message_start', message: { usage: { input_tokens: null } } },
+  },
+  {
+    name: 'response.done with usage null',
+    event: { type: 'response.done', response: { status: 'failed', usage: null } },
+  },
+  {
+    name: 'response.completed with no usage',
+    event: { type: 'response.completed', response: { status: 'completed' } },
+  },
+  { name: 'response.incomplete with no response', event: { type: 'response.incomplete' } },
+])('it reads $name as no reported usage', (row) => {
+  expect(parseStreamEvent(row.event)).toBeNull();
 });
 
 test.each([

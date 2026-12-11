@@ -6,6 +6,9 @@ export interface ScriptedStream {
   readonly kind: 'stream';
   readonly events: readonly StreamEvent[];
   readonly isHeldOpen?: boolean;
+
+  // LF when unset; the event stream standard allows each of these
+  readonly lineEnd?: '\n' | '\r' | '\r\n';
 }
 
 // One scripted answer: a stream, or an error response before any stream
@@ -51,7 +54,7 @@ export function buildScriptedModelAPI(answers: readonly ScriptedAnswer[]): Scrip
 
       return answer.kind === 'error'
         ? Response.json(answer.body, { status: answer.status })
-        : renderStream(answer.events, answer.isHeldOpen === true, request.signal);
+        : renderStream(answer, request.signal);
     },
   };
 }
@@ -59,13 +62,12 @@ export function buildScriptedModelAPI(answers: readonly ScriptedAnswer[]): Scrip
 const encoder = new TextEncoder();
 
 // A held stream ends with an error when the client aborts, as a socket the client closes does.
-function renderStream(
-  events: readonly StreamEvent[],
-  isHeldOpen: boolean,
-  signal: AbortSignal,
-): Response {
-  const text = events
-    .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+function renderStream(stream: ScriptedStream, signal: AbortSignal): Response {
+  const end = stream.lineEnd ?? '\n';
+  const isHeldOpen = stream.isHeldOpen === true;
+
+  const text = stream.events
+    .map((event) => `event: ${event.type}${end}data: ${JSON.stringify(event)}${end}${end}`)
     .join('');
 
   const body = new ReadableStream<Uint8Array>({
