@@ -10,10 +10,10 @@ test('it reads each version with its provenance and its quote inside the message
   const item = await store.memoryItems.create({
     versions: [
       {
-        checkerModel: 'checker-model-1',
         checks: { quote: 'pass' },
         evidence: { end: 39, sequence: message.sequence, start: 11 },
         evidenceQuote: 'my sister Ana lives in Porto',
+        sources: [],
         origin: 'conversation',
         recordedAt: new Date('2026-03-01T09:00:00Z'),
         taskID: 'memory-writer',
@@ -28,7 +28,6 @@ test('it reads each version with its provenance and its quote inside the message
   expect(detail?.versions).toStrictEqual([
     {
       change: 'created',
-      checkerModel: 'checker-model-1',
       checks: { quote: 'pass' },
       evidence: {
         end: 39,
@@ -37,6 +36,7 @@ test('it reads each version with its provenance and its quote inside the message
         start: 11,
       },
       evidenceQuote: 'my sister Ana lives in Porto',
+      sources: [],
       image: null,
       isBridge: false,
       isRemoved: false,

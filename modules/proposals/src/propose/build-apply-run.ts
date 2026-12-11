@@ -22,7 +22,7 @@ export interface ApplyRunBase {
 }
 
 // The settle of a run writes proposals.settled for a done outcome that closed the row. A result of
-// a row that stays open, such as a memory close match, writes none.
+// a row that stays open writes none.
 export function buildApplyRun(
   deps: ProposeDeps,
   facts: ApplyRunFacts,
@@ -50,5 +50,5 @@ export function buildApplyRun(
 }
 
 function isClosing(outcome: DoneOutcome): boolean {
-  return outcome.result.state !== 'pending' && outcome.result.state !== 'deferred';
+  return outcome.result.state !== 'deferred';
 }

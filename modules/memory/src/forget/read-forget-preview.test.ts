@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
 import { createMemoryItem } from '../test-utils/create-memory-item';
-import { createProposal } from '../test-utils/create-proposal';
+import { seedMemoryProposal } from '../test-utils/seed-memory-proposal';
 import { startTestMemory } from '../test-utils/start-test-memory';
 
 async function setupTest() {
@@ -18,7 +18,7 @@ test('it shows the item with every version, and what the forget destroys beyond 
     provenance: { origin: 'owner', source: 'owner', taskID: null, proposalID: null, checks: null },
   });
 
-  await createProposal(ctx.memory.store, { text: 'Keeps three hives of bees', target: edited });
+  await seedMemoryProposal(ctx.memory, { text: 'Keeps three hives of bees', target: edited });
 
   const preview = await ctx.memory.store.view.readForgetPreview(edited);
 

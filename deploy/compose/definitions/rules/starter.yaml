@@ -122,6 +122,11 @@ allow-package-installs:
   destinations: ['*'] # the registry host needs no place entry, so no install asks about it
   note: The tool installs an exact version and checks its hash against the registry.
 
+allow-memory-writes:
+  outcome: allow
+  tools: [memory.remember, memory.edit, memory.retire, memory.pin, memory.retopic]
+  note: A memory write applies at once, with a notice you can undo it from.
+
 allow-narrowing:
   outcome: allow
   effects: [policy_narrow, budget_lower]

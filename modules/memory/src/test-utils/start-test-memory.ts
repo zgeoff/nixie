@@ -12,7 +12,6 @@ import type { Log } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import type { KyselyPlugin } from 'kysely';
 import type { ExpiryRequest } from '../expiry/build-expiry-erasable';
-import type { GateContext } from '../gate/gate-context';
 import type { MemoryIndexConfig } from '../index-block/default-index-settings';
 import type { LogIndex } from '../log/start-log-index';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
@@ -49,7 +48,9 @@ export interface TestMemoryOptions {
 
   readonly definitions?: MemoryContext['definitions'];
 
-  readonly gate?: Partial<GateContext>;
+  readonly clock?: Pick<Clock, 'now'>;
+
+  readonly ownerName?: string;
 
   readonly logClock?: Clock;
 

@@ -2,6 +2,7 @@ import type { ContractClient } from '@heynixie/contract';
 import type { ScriptedModelRequest, ScriptedReply } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildMemoryReplies } from './build-memory-replies';
 import { isConversationTurn } from './build-scripted-replies';
 import type { callStepSchema } from './control-routes';
 import { getOnCallDeviceID } from './get-on-call-device-id';
@@ -190,23 +191,13 @@ async function readSpeech(deps: CallStepDependencies): Promise<CallStepResult['s
   return calls.map((call) => ({ method: call.method, text: call.text ?? null }));
 }
 
-// The call that the browser started holds the first speech session since the start. Its turn
-// proposes a memory item that holds no quote of the user's words, so the item waits for approval,
-// and the step waits for the turn's answer.
+// The call that the browser started holds the first speech session since the start. Its turn reads
+// the log, saves a memory item that cites the first message of the user, and the step waits for the
+// turn's answer.
 async function propose(deps: CallStepDependencies): Promise<void> {
   deps.model.addReplies(
-    {
-      toolUse: {
-        name: 'mcp__nixie__memory_remember',
-        input: {
-          text: 'The user keeps bees on the allotment.',
-          gist: 'keeps bees',
-          topic: 'allotment',
-        },
-      },
-      when: isCallTurn,
-    },
-    { text: 'I will ask you before I remember that.', when: isCallTurn },
+    ...buildMemoryReplies('The user keeps bees on the allotment.', isCallTurn),
+    { text: 'I will remember that.', when: isCallTurn },
   );
 
   // the user's words and the speech layer's own reach the call screen as captions

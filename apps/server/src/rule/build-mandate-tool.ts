@@ -2,9 +2,8 @@ import { readMessageTimeZone } from '@heynixie/connectors/time';
 import { mandateInputSchema, writeMandateProposal } from '@heynixie/definitions';
 import type { MandateRefusal, VaultGroupShortIDReader } from '@heynixie/definitions';
 import { withWriteTransaction } from '@heynixie/log/records';
-import { listUncoveredMemoryWrites } from '@heynixie/policy/rules';
 import type { ProposalConfig, ProposalContext } from '@heynixie/proposals';
-import { defineTool, wholeNumber } from '@heynixie/tools/definition';
+import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -28,15 +27,12 @@ export function buildMandateDescription(maxHours: number): string {
     'approves it on a card before any rule takes effect. A mandate lasts at most ' +
     `${String(maxHours)} hours, and ends at the next midnight when expires is left out. ` +
     'When that midnight is further off than the limit, give expires. ' +
-    'For memory, a rule by tool name, with memory.remember, memory.edit, memory.retire or ' +
-    'memory.pin, covers the same writes as a rule by the effect memory_write, and a write no ' +
-    'rule covers waits for review. A rule that covers memory.edit also covers ' +
-    'memory.retopic. Self-notes need a check that subject eq self, a write from a photo ' +
-    'needs a check on an image argument, and memory.unpin needs a rule by its tool name. ' +
+    'For memory, a rule by tool name, with memory.remember, memory.edit, memory.retire, ' +
+    'memory.pin or memory.retopic, covers the same writes as a rule by the effect ' +
+    'memory_write, and a write no rule covers waits for approval. A rule that covers ' +
+    'memory.edit also covers memory.retopic, and memory.unpin needs a rule by its tool name. ' +
     `The arguments a rule can check, by tool: ${memoryArgumentLines}. For a memory tidy-up, ` +
-    'propose one rule with tools memory.edit, memory.retire and memory.pin, and one with ' +
-    'tools memory.remember and memory.edit and a check that subject eq self. memoryGaps ' +
-    'lists the memory writes each rule leaves uncovered.'
+    'propose one rule with tools memory.edit, memory.retire and memory.pin.'
   );
 }
 
@@ -48,16 +44,12 @@ export interface MandateToolOptions {
   readonly readVaultGroupShortIDs: VaultGroupShortIDReader;
 }
 
-const nestedItemSchema = z.strictObject({ rule: wholeNumber(), uncovered: z.array(z.string()) });
-const memoryGapsSchema = z.array(nestedItemSchema);
-
 const outputSchema = z.strictObject({
   status: z.string(),
   proposalID: z.string(),
   mandateID: z.string(),
   expires: z.string(),
   sentences: z.array(z.string()),
-  memoryGaps: memoryGapsSchema,
 });
 
 // Declares note, because its call only writes a proposal that the owner answers on a card. The
@@ -81,7 +73,6 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
         mandateID: 'owner_data',
         expires: 'owner_data',
         sentences: 'owner_data',
-        memoryGaps: 'owner_data',
       },
     },
     execution: 'direct',
@@ -121,11 +112,6 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
           mandateID: proposed.mandateID,
           expires: new Date(proposed.expires).toISOString(),
           sentences: [...proposed.sentences],
-          memoryGaps: input.rules.flatMap((rule, index) => {
-            const uncovered = listUncoveredMemoryWrites(rule);
-
-            return uncovered.length === 0 ? [] : [{ rule: index + 1, uncovered: [...uncovered] }];
-          }),
         },
       };
     },

@@ -90,14 +90,9 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
   },
   {
     name: 'memory',
-    needs: ['server_parts', 'checker', 'erasure', 'log_index'],
+    needs: ['server_parts', 'erasure', 'log_index'],
     start: makeRetriedStart('memory', (parts, reader) =>
-      startMemory(
-        parts,
-        reader.get('checker').check,
-        reader.get('erasure'),
-        reader.get('log_index'),
-      ),
+      startMemory(parts, reader.get('erasure'), reader.get('log_index')),
     ),
   },
   {

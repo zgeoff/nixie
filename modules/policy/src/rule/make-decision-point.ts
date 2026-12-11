@@ -1,9 +1,6 @@
 import { alwaysAskEffects } from '../effect/always-ask-effects';
-import { isActionHeldMemoryTool } from '../memory/is-action-held-memory-tool';
-import { pickEntriesOfCall } from '../memory/pick-entries-of-call';
 import { isReadingCall } from '../place/is-reading-call';
 import type {
-  AllowingRule,
   AskCause,
   ConditionError,
   DecisionDetail,
@@ -121,8 +118,8 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   // keeps that reading for a call that does more than read
   const isReading = isReadingCall(declaration.effects);
 
-  const entries = pickEntriesOfCall([...getFixedRules(), ...input.inputs.rules], call).map(
-    (entry) => (legacy.has(entry.id) && !isReading ? toLegacyEntry(entry) : entry),
+  const entries = [...getFixedRules(), ...input.inputs.rules].map((entry) =>
+    legacy.has(entry.id) && !isReading ? toLegacyEntry(entry) : entry,
   );
 
   const taskDestinations =
@@ -185,12 +182,6 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
 
   if (allowed !== null) {
     return buildDecision(run, 7, { outcome: 'allow', verdict: allowed }, null);
-  }
-
-  progress.stage = 8;
-
-  if (declaration.effects.includes('memory_write') && !isActionHeldMemoryTool(call.tool)) {
-    return buildDecision(run, 8, { outcome: 'gate' }, null);
   }
 
   progress.stage = 9;
@@ -279,14 +270,6 @@ function buildDecision(
     sentence,
     ...(verdict.outcome === 'ask' ? { effects: run.declaration.effects } : {}),
     ...(naming.length === 0 ? {} : { namingRules: naming }),
-    ...(run.declaration.effects.includes('memory_write')
-      ? {
-          memoryWrite: {
-            allowing: listAllowingRules(run),
-            ...(isActionHeldMemoryTool(run.call.tool) ? { holdsAsAction: true as const } : {}),
-          },
-        }
-      : {}),
   };
 }
 
@@ -332,15 +315,6 @@ function listMatchedAllowEntries(run: StageRun): readonly RuleEntry[] {
     .map((entry) => entry.id)
     .toSorted()
     .flatMap((id) => matched.find((entry) => entry.id === id) ?? []);
-}
-
-// In the order pickRuleOutcome names a rule, so the first is the rule the decision names.
-function listAllowingRules(run: StageRun): readonly AllowingRule[] {
-  return listMatchedAllowEntries(run).map((entry) => ({
-    id: entry.id,
-    revision: entry.revision,
-    checks: entry.rule.checks ?? [],
-  }));
 }
 
 interface AskVerdict {

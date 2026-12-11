@@ -166,6 +166,7 @@ test('it returns the items that match a query word for word, with their provenan
         subject: 'owner',
         origin: 'owner',
         source: 'owner',
+        sources: [],
         recordedAt: expect.toBeNumber(),
         text: 'The spare key sits under the blue flowerpot',
         evidenceQuote: null,
@@ -1103,7 +1104,7 @@ test('it recalls an edited item by the meaning of its new text', async () => {
 test('it drops an item from search and from the listing at its end time, before any sweep runs', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -1125,7 +1126,7 @@ test('it drops an item from search and from the listing at its end time, before 
 test('it keeps an item in search until its end time', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -1143,7 +1144,7 @@ test('it keeps an item in search until its end time', async () => {
 test('it fills a listing page with a live item when an item past its end time comes first', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -1163,7 +1164,7 @@ test('it fills a listing page with a live item when an item past its end time co
 test('it ranks a live match in place of a better match past its end time', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -1188,7 +1189,7 @@ test('it ranks a live match in place of a better match past its end time', async
 test('it returns an item past its end time as retired to a recall that includes retired items', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',

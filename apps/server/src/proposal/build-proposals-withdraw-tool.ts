@@ -1,10 +1,8 @@
 import { withWriteTransaction } from '@heynixie/log/records';
-import { readMergedStakes } from '@heynixie/memory';
 import { readProposal, withdrawStakeInTransaction } from '@heynixie/proposals';
 import { defineTool } from '@heynixie/tools/definition';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
-import { readProposers } from './read-proposers';
 import type { ProposalsToolDeps } from './types';
 
 export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinition {
@@ -37,18 +35,15 @@ export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinit
 
       return withWriteTransaction(deps.log.writer, async (tx) => {
         const row = await readProposal(tx, input.proposalID);
-        const proposers = await readProposers(tx, caller);
 
-        if (row === null || (row.thread !== caller && !proposers.mergedProposalIDs.has(row.id))) {
+        if (row === null || row.thread !== caller) {
           return { status: 'error' as const, message: 'you have no proposal with that ID' };
         }
-
-        const merged = await readMergedStakes(tx, row.id);
 
         const withdrawn = await withdrawStakeInTransaction(core, tx, {
           row,
           caller,
-          mergedThreads: merged.map((stake) => stake.thread),
+          mergedThreads: [],
           byProposer: true,
         });
 

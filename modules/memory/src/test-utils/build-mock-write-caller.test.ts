@@ -16,7 +16,6 @@ test('it applies overrides on top of the defaults', () => {
     buildMockWriteCaller({ origin: 'task', thread: 'task-3', model: 'model-a' }),
   ).toStrictEqual({
     origin: 'task',
-    hasSelfNoteGrant: false,
     isSelfNoteOnly: false,
     thread: 'task-3',
     taskID: 'conversation',
@@ -25,9 +24,9 @@ test('it applies overrides on top of the defaults', () => {
   });
 });
 
-test('it builds a task caller that holds the self-note grant when told to', () => {
-  expect(buildMockWriteCaller({ origin: 'task', hasSelfNoteGrant: true })).toMatchObject({
+test('it builds a task caller that reaches the tool only through its self-note grant when told to', () => {
+  expect(buildMockWriteCaller({ origin: 'task', isSelfNoteOnly: true })).toMatchObject({
     origin: 'task',
-    hasSelfNoteGrant: true,
+    isSelfNoteOnly: true,
   });
 });

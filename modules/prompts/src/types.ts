@@ -16,9 +16,6 @@ export interface DeferredToolGroup {
 }
 
 export interface PromptContexts {
-  // the memory checker eval alone passes a null name
-  readonly 'content-checker': { readonly owner: { readonly name: string | null } };
-  readonly 'retirement-checker': Readonly<Record<string, never>>;
   readonly session: {
     readonly persona: string;
     readonly skillCatalog: string | null;

@@ -255,10 +255,3 @@ test('it gives the checker its own scripted model when asked', async () => {
 
   expect(config.models.profiles['scripted-checker']?.baseURL).toBe(nixie.checkerModel.url);
 });
-
-test('it gives the checker an hour on the harness clock before its timeout', async () => {
-  const nixie = await startSpawnedNixie();
-  const config = await loadDeploymentConfig(nixie.configPath);
-
-  expect(config.memory.checkerTimeoutMs).toBe(3_600_000);
-});

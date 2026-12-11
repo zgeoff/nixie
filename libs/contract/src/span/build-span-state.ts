@@ -1,33 +1,36 @@
 import type { PendingInput, Span, SpanSource, SpanState } from '../types';
 
+// Maps the edit that the text shows onto the spans. An edit that the browser's input event does not
+// place, such as one with no input event, makes the whole message one typed span.
 export function buildSpanState(
   state: SpanState,
   pending: PendingInput | undefined,
   text: string,
 ): SpanState {
-  const pinned = planEdit(state.text, text, pending?.selection);
-  const fallback = pending === undefined || !isEditAtSelection(pinned, pending.selection);
-  const edit = fallback ? planEdit(state.text, text) : pinned;
+  if (pending === undefined) {
+    return buildTypedState(text);
+  }
 
-  const source = fallback
-    ? 'unknown'
-    : pickEditSource(state.removed, pending, {
-        at: edit.at,
-        removed: edit.removed,
-        text: text.slice(edit.at, edit.at + edit.inserted),
-      });
+  const edit = planEdit(state.text, text, pending.selection);
+
+  if (!isEditAtSelection(edit, pending.selection)) {
+    return buildTypedState(text);
+  }
 
   const spans = state.spans.flatMap((span) => splitSpan(span, edit));
 
   if (edit.inserted > 0) {
-    spans.push({ end: edit.at + edit.inserted, source, start: edit.at });
+    spans.push({ end: edit.at + edit.inserted, source: pending.source, start: edit.at });
   }
 
-  const removed = fallback ? undefined : findTypedRemoval(state, edit);
+  return { spans: mergeSpans(spans), text };
+}
 
-  return removed === undefined
-    ? { spans: mergeSpans(spans), text }
-    : { removed, spans: mergeSpans(spans), text };
+function buildTypedState(text: string): SpanState {
+  return {
+    spans: text.length === 0 ? [] : [{ end: text.length, source: 'typed', start: 0 }],
+    text,
+  };
 }
 
 interface Edit {
@@ -113,34 +116,6 @@ function isEditAtSelection(edit: Edit, selection: PendingInput['selection']): bo
   );
 }
 
-interface Insertion {
-  readonly at: number;
-  readonly removed: number;
-  readonly text: string;
-}
-
-function pickEditSource(
-  removed: SpanState['removed'],
-  pending: PendingInput,
-  insertion: Insertion,
-): SpanSource {
-  const respacing = pending.respacing;
-
-  const isRespaced =
-    respacing !== undefined &&
-    removed !== undefined &&
-    insertion.at === removed.at &&
-    insertion.removed === 0 &&
-    insertion.text === respacing &&
-    stripWhitespace(respacing) === stripWhitespace(removed.text);
-
-  return isRespaced ? 'typed' : pending.source;
-}
-
-function stripWhitespace(text: string): string {
-  return text.replaceAll(/\s/gu, '');
-}
-
 function splitSpan(span: Readonly<Span>, edit: Edit): Span[] {
   const removedEnd = edit.at + edit.removed;
   const shift = edit.inserted - edit.removed;
@@ -161,18 +136,6 @@ function splitSpan(span: Readonly<Span>, edit: Edit): Span[] {
       : [];
 
   return [...head, ...tail];
-}
-
-function findTypedRemoval(state: SpanState, edit: Edit): SpanState['removed'] {
-  const end = edit.at + edit.removed;
-
-  const isTyped = state.spans.some(
-    (span) => span.source === 'typed' && span.start <= edit.at && end <= span.end,
-  );
-
-  return edit.inserted === 0 && edit.removed > 0 && isTyped
-    ? { at: edit.at, text: state.text.slice(edit.at, end) }
-    : undefined;
 }
 
 function mergeSpans(spans: readonly Span[]): Span[] {

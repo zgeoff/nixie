@@ -6,12 +6,10 @@ import { buildProposalsProjection } from '@heynixie/proposals';
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { buildExpiryErasable } from '../expiry/build-expiry-erasable';
 import { expiryErasableDescriptor } from '../expiry/expiry-erasable-descriptor';
-import { defaultGateLimits } from '../gate/default-gate-limits';
 import { defaultIndexSettings } from '../index-block/default-index-settings';
 import { startLogIndex } from '../log/start-log-index';
 import { startMemoryStore } from '../memory/start-memory-store';
 import { memoryProjections } from '../moment/projection/memory-projections';
-import { defaultOwnerPronouns } from '../owner/default-owner-pronouns';
 import { mapMemoryProposalRecord } from '../proposal/map-memory-proposal-record';
 import type { MomentTarget } from '../utils/moment-context';
 import type { TestMemory, TestMemoryOptions } from './start-test-memory';
@@ -88,24 +86,8 @@ export async function startTestStore(
     ...(options.index === undefined
       ? {}
       : { index: { ...defaultIndexSettings, ...options.index } }),
-    gate: {
-      check:
-        options.gate?.check ??
-        (() =>
-          Promise.resolve({
-            verdict: 'unsure',
-            reason: 'no checker is wired',
-            model: 'no-checker',
-            failure: 'error',
-          })),
-      clock: options.gate?.clock ?? { now: () => Date.now() },
-      defaultZone: options.gate?.defaultZone ?? 'UTC',
-      limits: options.gate?.limits ?? defaultGateLimits,
-      ownerName: options.gate?.ownerName ?? 'the owner',
-      ownerPronouns: options.gate?.ownerPronouns ?? defaultOwnerPronouns,
-      getPromptsInForce:
-        options.gate?.getPromptsInForce ?? (() => ({ snapshotHash: 'sha256:test', prompts: {} })),
-    },
+    clock: options.clock ?? { now: () => Date.now() },
+    ownerName: options.ownerName ?? 'the owner',
   });
 
   wiring.defer(() => store.stop());

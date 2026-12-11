@@ -6,15 +6,10 @@ import {
   removeRecordKey,
   writeRecords,
 } from '@heynixie/log/records';
-import type { MemoryWriteVerdict, ToolDefinition } from '@heynixie/tools/definition';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
-import {
-  buildAllowVerdict,
-  createMemoryItem,
-  readItemShortID,
-  startTestMemory,
-} from '../test-utils';
+import { createMemoryItem, readItemShortID, startTestMemory } from '../test-utils';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildMockToolContext } from '../test-utils/build-mock-tool-context';
 import type { Labels, MemorySubject } from '../types';
@@ -23,7 +18,7 @@ import { buildRetopicTool } from './build-retopic-tool';
 async function setupTest() {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const tool = buildRetopicTool(memory.store);
 
@@ -59,10 +54,10 @@ async function setupTest() {
     clock,
     tool,
     createItem,
-    run: (input: JSONObject, verdict: MemoryWriteVerdict = buildAllowVerdict()) =>
+    run: (input: JSONObject) =>
       tool.run(
         { callID: 'call-1', tool: 'memory.retopic', input, toolUseID: null },
-        buildMockToolContext({}, verdict),
+        buildMockToolContext(),
       ),
     writeCardRecord,
     writeCard: async (input: JSONObject) => {
@@ -75,7 +70,7 @@ async function setupTest() {
     approve: (input: JSONObject, callSequence: number) =>
       tool.run(
         { callID: 'call-1', tool: 'memory.retopic', input, toolUseID: null },
-        { ...buildMockToolContext(), callSequence },
+        { ...buildMockToolContext(), callSequence, isApproved: true },
       ),
     prepare: (input: JSONObject) => {
       invariant(tool.prepare, 'memory.retopic prepares its call');
@@ -456,33 +451,19 @@ test('it keeps every item in place when one item fails mid-move, records and lab
   expect(labelled.filter((entry) => entry.record.payload['change'] === 'edited')).toStrictEqual([]);
 });
 
-test('it applies a move under an allow rule that covers it, and refuses a move into self when the rule checks no subject', async () => {
+test('it applies a move into self for a conversation, whatever the allow rule checks', async () => {
   const ctx = await setupTest();
   const item = await ctx.createItem({ gist: 'spare pump', topic: 'home' });
 
-  const covered = await ctx.run(
-    { items: [item.shortID], to: { topic: 'house', subject: 'owner' } },
-    buildAllowVerdict(),
-  );
-
-  const uncovered = await ctx.run(
-    { items: [item.shortID], to: { topic: 'notes', subject: 'self' } },
-    buildAllowVerdict(),
-  );
-
-  const checked = await ctx.run(
-    { items: [item.shortID], to: { topic: 'notes', subject: 'self' } },
-    buildAllowVerdict([{ arg: 'subject', op: 'eq', value: 'self' }]),
-  );
-
-  expect(covered).toMatchObject({ status: 'ok' });
-
-  expect(uncovered).toStrictEqual({
-    status: 'error',
-    message: 'a move that touches a self-note needs an allow rule that checks subject eq self',
+  const moved = await ctx.run({
+    items: [item.shortID],
+    to: { topic: 'notes', subject: 'self' },
   });
 
-  expect(checked).toMatchObject({ status: 'ok' });
+  const labels = await ctx.memory.store.writes.readItemLabels(item.itemID);
+
+  expect(moved).toMatchObject({ status: 'ok', result: { status: 'applied' } });
+  expect(labels.topic).toBe('notes');
 });
 
 test('it declares the memory_write effect and gives a rule the subject, the topic and the items the call moves', async () => {
@@ -501,7 +482,6 @@ test('it declares the memory_write effect and gives a rule the subject, the topi
 
   expect(facts).toStrictEqual({
     status: 'ok',
-    sources: ['outside'],
     args: {
       items: [first.shortID, second.shortID],
       to: { topic: 'house', subject: 'shared' },
@@ -606,32 +586,6 @@ test('it refuses an approved move whose card is gone', async () => {
   });
 });
 
-test('it refuses a user-approved move of a self-note by a task without the self-note grant, and leaves its topic', async () => {
-  const ctx = await setupTest();
-  const item = await ctx.createItem({ gist: 'tent poles', topic: 'lines' }, 'self');
-
-  const input = { items: [item.shortID], to: { topic: 'diary', subject: 'self' } };
-
-  const sequence = await ctx.writeCard(input);
-
-  const outcome = await ctx.tool.run(
-    { callID: 'call-1', tool: 'memory.retopic', input, toolUseID: null },
-    {
-      ...buildMockToolContext({ thread: 'task-1', hasSelfNoteGrant: false }),
-      callSequence: sequence,
-    },
-  );
-
-  const labels = await ctx.memory.store.writes.readItemLabels(item.itemID);
-
-  expect(outcome).toStrictEqual({
-    status: 'error',
-    message: 'only the conversation writes a self-note, and this write came from the task',
-  });
-
-  expect(labels.topic).toBe('lines');
-});
-
 test('it applies a user-approved move of a self-note by a task with the self-note grant', async () => {
   const ctx = await setupTest();
   const item = await ctx.createItem({ gist: 'tent poles', topic: 'lines' }, 'self');
@@ -666,7 +620,7 @@ test('it applies a user-approved move of a self-note by a task with the self-not
   expect(labels.topic).toBe('diary');
 });
 
-test('it refuses a user-approved move of an owner item into self by a task without the self-note grant', async () => {
+test('it refuses a move of an owner item into self by a task that holds the tool only through the self-note grant', async () => {
   const ctx = await setupTest();
   const item = await ctx.createItem({ gist: 'tent poles', topic: 'lines' });
 
@@ -676,7 +630,14 @@ test('it refuses a user-approved move of an owner item into self by a task witho
 
   const outcome = await ctx.tool.run(
     { callID: 'call-1', tool: 'memory.retopic', input, toolUseID: null },
-    { ...buildMockToolContext({ thread: 'task-1' }), callSequence: sequence },
+    {
+      ...buildMockToolContext({
+        thread: 'task-1',
+        hasSelfNoteGrant: true,
+        selfNoteOnlyTools: ['memory.retopic'],
+      }),
+      callSequence: sequence,
+    },
   );
 
   const subject = await ctx.memory.store.writes.readItemSubject(item.itemID);
@@ -685,7 +646,7 @@ test('it refuses a user-approved move of an owner item into self by a task witho
   expect(subject).toBe('owner');
 });
 
-test('it moves a self-note for a task without the self-note grant under an allow rule that checks subject eq self', async () => {
+test('it moves a self-note for a task that holds the tool in its definition', async () => {
   const ctx = await setupTest();
   const item = await ctx.createItem({ gist: 'tent poles', topic: 'lines' }, 'self');
 
@@ -696,10 +657,7 @@ test('it moves a self-note for a task without the self-note grant under an allow
       input: { items: [item.shortID], to: { topic: 'diary', subject: 'self' } },
       toolUseID: null,
     },
-    buildMockToolContext(
-      { thread: 'task-1' },
-      buildAllowVerdict([{ arg: 'subject', op: 'eq', value: 'self' }]),
-    ),
+    buildMockToolContext({ thread: 'task-1' }),
   );
 
   const labels = await ctx.memory.store.writes.readItemLabels(item.itemID);
@@ -814,16 +772,4 @@ test('it removes the stored card of a held move when an item it names is forgott
 
   expect(attachments.get(held)).toStrictEqual({ status: 'shredded' });
   expect(attachments.get(kept)).toMatchObject({ status: 'readable' });
-});
-
-test('it lets the facts of a granted task move of self-notes to another self topic through', async () => {
-  const ctx = await setupTest();
-  const item = await ctx.createItem({ gist: 'tent poles', topic: 'lines' }, 'self');
-
-  const facts = await ctx.tool.resolvePolicyFacts?.(
-    { items: [item.shortID], to: { topic: 'diary', subject: 'self' } },
-    buildMockToolContext({ thread: 'task-1', hasSelfNoteGrant: true }),
-  );
-
-  expect(facts).toMatchObject({ status: 'ok', sources: ['outside', 'task'] });
 });

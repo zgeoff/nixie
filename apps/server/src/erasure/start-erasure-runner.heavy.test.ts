@@ -24,12 +24,7 @@ import { makeErasureRunner } from '@heynixie/log/erasure';
 import { logProjections, readRecords } from '@heynixie/log/records';
 import { localDataStorage } from '@heynixie/log/storage';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
-import {
-  defaultGateLimits,
-  defaultOwnerPronouns,
-  memoryProjections,
-  startMemoryStore,
-} from '@heynixie/memory';
+import { memoryProjections, startMemoryStore } from '@heynixie/memory';
 import {
   buildMemorySeeder,
   buildMockProvenance,
@@ -113,21 +108,8 @@ function setupTest() {
           definitions: context.definitions,
           effects: buildTestErasureEffects().effects,
         }),
-        gate: {
-          check: () =>
-            Promise.resolve({
-              verdict: 'unsure',
-              reason: 'no checker is wired',
-              model: 'no-checker',
-              failure: 'error',
-            }),
-          clock,
-          defaultZone: 'UTC',
-          limits: defaultGateLimits,
-          ownerName: 'the owner',
-          ownerPronouns: defaultOwnerPronouns,
-          getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-        },
+        clock,
+        ownerName: 'the owner',
       });
 
       stack.defer(() => memory.stop());

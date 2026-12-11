@@ -107,9 +107,6 @@ export interface CLIFlags {
 
   readonly hash?: string;
 
-  readonly revise?: string;
-  readonly 'as-new': boolean;
-
   readonly text?: string;
 
   readonly reason?: string;

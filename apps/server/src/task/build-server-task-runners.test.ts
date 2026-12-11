@@ -39,7 +39,7 @@ function setupTest() {
           defaultTarget: 'cloud/cloud',
         },
       }),
-      owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
+      owner: { name: 'your human' },
     },
     secrets: {
       resolveCredential: () => ({

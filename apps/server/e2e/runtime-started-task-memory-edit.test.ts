@@ -3,14 +3,15 @@ import { collectOfferedToolNames, startE2ENixie } from '@heynixie/server/test-ut
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
-  const nixie = await startE2ENixie({ isCheckerScripted: true });
+  const nixie = await startE2ENixie();
 
   return { nixie };
 }
 
-test('it holds the edit of a started task that reads memory as a proposal, made by the task, with no quote', async () => {
+test('it applies the edit of a started task that reads memory, made by the task, and keeps the sources of the version it edits', async () => {
   const ctx = await setupTest();
 
   const process = ctx.nixie.harness.start();
@@ -19,21 +20,18 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
 
   await ctx.nixie.waitForQueueCheck();
 
-  ctx.nixie.checkerModel.addReplies({
-    toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },
-  });
-
   ctx.nixie.model.addReplies(
+    { toolUse: { name: 'mcp__nixie__log_read', input: {} } },
     {
       toolUse: {
         name: 'mcp__nixie__memory_remember',
-        input: {
+        input: (body) => ({
           subject: 'owner',
           gist: 'a gist',
           topic: 'a topic',
           text: 'Your dentist is on Marsh Lane.',
-          quote: 'dentist is on Marsh Lane',
-        },
+          eventIDs: [readModelRequest(body).ownerEventID],
+        }),
       },
     },
     { text: 'Saved it.' },
@@ -46,7 +44,7 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
 
   await ctx.nixie.waitForRecord((record) => record.kind === 'memory.version_added');
 
-  await waitForCondition(() => ctx.nixie.model.requests.length >= 2);
+  await waitForCondition(() => ctx.nixie.model.requests.length >= 3);
 
   // The model reads an item by its short ID, which the save's result gives.
   const savedResult = JSON.stringify(ctx.nixie.model.requests.at(-1)?.body);
@@ -84,15 +82,15 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
       when: (body) => !collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
     {
-      text: 'The edit waits for review.',
+      text: 'The edit is applied.',
       when: (body) => !collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
   );
 
   void process.request('sendMessage', { thread: 'conversation', text: 'Now fix the dentist.' });
 
-  const proposed = await ctx.nixie.waitForRecord(
-    (record) => record.kind === 'memory.proposed' && record.payload['origin'] === 'task',
+  const edited = await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'memory.version_added' && record.payload['origin'] === 'task',
   );
 
   const created = await ctx.nixie.waitForRecord(
@@ -101,7 +99,7 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
 
   const items = await ctx.nixie.readMemoryItems();
 
-  // The edit is only held, so the conversation still reads the item's original text.
+  // The edit applied, so the conversation reads the item's new text.
   const requestsBefore = ctx.nixie.model.requests.length;
 
   ctx.nixie.model.addReplies(
@@ -129,14 +127,14 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
 
   await process.kill();
 
-  expect(proposed.payload).toMatchObject({
-    reviewReason: 'no_quote',
+  expect(edited.payload).toMatchObject({
     origin: 'task',
     taskID: created.payload['taskID'],
     itemID: items[0]?.itemID,
+    sources: [{ kind: 'owner_message' }],
   });
 
-  expect(items).toStrictEqual([{ itemID: expect.toBeString(), version: 1, state: 'active' }]);
+  expect(items).toStrictEqual([{ itemID: expect.toBeString(), version: 2, state: 'active' }]);
 
   const itemSchema = z.object({ text: z.string() });
   const recallResultSchema = z.object({ items: z.array(itemSchema) });
@@ -145,5 +143,5 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
   const recalledContent = messageSchema.parse(recalled).content[0].content;
   const recalledItems = recallResultSchema.parse(JSON.parse(recalledContent)).items;
 
-  expect(recalledItems.map((item) => item.text)).toStrictEqual(['Your dentist is on Marsh Lane.']);
+  expect(recalledItems.map((item) => item.text)).toStrictEqual(['Your dentist is on Marsh Road.']);
 });

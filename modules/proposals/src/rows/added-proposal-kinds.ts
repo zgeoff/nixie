@@ -7,7 +7,7 @@ import type { ProposalFamily } from './proposal-tables';
 export interface AddedProposalKind {
   readonly family: ProposalFamily;
 
-  // how an inbox note names a proposal of the family, such as "memory proposal"
+  // how an inbox note names a proposal of the family, such as "skill proposal"
   readonly label: string;
   readonly mapRecord: ProposalRecordMapper;
 }

@@ -1,6 +1,5 @@
 import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
-import type { MemoryChangeNoticeTable } from '../gate/gate-context';
-import type { MemoryTables } from '../types';
+import type { MemoryChangeNoticeTable, MemoryTables } from '../types';
 import { parseLabelRecord } from '../utils/record/parse-label-record';
 import { parsePinNoticeRecord } from '../utils/record/parse-pin-notice-record';
 

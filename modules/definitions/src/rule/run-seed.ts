@@ -7,7 +7,6 @@ import {
   readSeedPlaceRows,
 } from '@heynixie/policy/place';
 import type { RuleFileWarning } from '@heynixie/policy/rules';
-import type { PromptOverrides } from '@heynixie/prompts';
 import { buildDefinitionRule } from '../definition/build-definition-rule';
 import { buildDefinitionsSnapshot } from '../definition/build-definitions-snapshot';
 import { parseDefinitions } from '../definition/parse-definitions';
@@ -70,7 +69,7 @@ export interface SeedOptions {
   // Takes each file of a feature's section that the seed left unapplied, which never refuses the seed
   readonly onSectionProblem?: (problem: SectionFileProblem) => void;
 
-  readonly buildPolicy: (prompts: PromptOverrides) => SnapshotPolicy;
+  readonly buildPolicy: () => SnapshotPolicy;
 
   // The built-in budget of each paid tool, which a budget of the definitions may change
   readonly builtInBudgets?: readonly BudgetBase[];
@@ -189,7 +188,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
     const selfPlaces = await options.readSelfPlaces?.(tx);
 
     const policy = await readSeedPolicy(tx, {
-      base: options.buildPolicy(read.parsed.prompts),
+      base: options.buildPolicy(),
       overrides: read.parsed.effects,
       rules: revisions.inForce,
       places: placesPlan,

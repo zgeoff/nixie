@@ -1,27 +1,15 @@
 import { expect, test } from 'bun:test';
 import { readRecords, withWriteTransaction } from '@heynixie/log/records';
-import invariant from 'tiny-invariant';
-import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
+import { seedMemoryProposal, seedProposalMerge } from '../test-utils/seed-memory-proposal';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { readMergedStakes } from './read-merged-stakes';
 
 async function setupTest() {
   const memory = await startTestMemory();
 
-  const text = 'Keeps a rowing boat at the lake';
-
   return {
     memory,
-    open: () =>
-      memory.store.writes.remember({
-        text,
-        caller: buildMockWriteCaller({ thread: 'conversation' }),
-      }),
-    mergeFrom: (thread: string) =>
-      memory.store.writes.remember({
-        text,
-        caller: buildMockWriteCaller({ origin: 'task', thread, taskID: thread }),
-      }),
+    open: () => seedMemoryProposal(memory, { text: 'Keeps a rowing boat at the lake' }),
     readStakes: (proposalID: string) =>
       withWriteTransaction(memory.writer, (tx) => readMergedStakes(tx, proposalID)),
     readMergeSequences: async () => {
@@ -39,15 +27,21 @@ test('it names each merged thread once, at the sequence of its first merge', asy
   const ctx = await setupTest();
   const opened = await ctx.open();
 
-  await ctx.mergeFrom('task-1');
-  await ctx.mergeFrom('task-2');
-  await ctx.mergeFrom('task-1');
-
-  invariant(opened.status === 'proposed', 'the first write opened a proposal');
+  await seedProposalMerge(ctx.memory, opened, 'task-1');
+  await seedProposalMerge(ctx.memory, opened, 'task-2');
+  await seedProposalMerge(ctx.memory, opened, 'task-1');
 
   const stakes = await ctx.readStakes(opened.proposalID);
   const sequences = await ctx.readMergeSequences();
 
   expect(stakes.map((stake) => stake.thread)).toStrictEqual(['task-1', 'task-2']);
   expect(stakes.map((stake) => stake.sequence)).toStrictEqual(sequences.slice(0, 2));
+});
+
+test('it names no thread for a proposal that nothing merged into', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.open();
+  const awaited = await ctx.readStakes(opened.proposalID);
+
+  expect(awaited).toStrictEqual([]);
 });

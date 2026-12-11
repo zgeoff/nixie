@@ -23,8 +23,6 @@ const CLI_OPTIONS = {
   sops: { type: 'string', default: '/usr/local/bin/sops' },
   live: { type: 'boolean', default: false },
   hash: { type: 'string' },
-  revise: { type: 'string' },
-  'as-new': { type: 'boolean', default: false },
   text: { type: 'string' },
   reason: { type: 'string' },
   name: { type: 'string' },

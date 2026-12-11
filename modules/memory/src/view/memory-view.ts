@@ -1,22 +1,20 @@
 import type { ContentSource, JSONObject } from '@heynixie/log/records';
-import type {
-  MemoryNotice,
-  MemoryProposal,
-  NoticeEntry,
-  ProposalImage,
-} from '../gate/gate-context';
 import type { MemoryExportRequest } from '../memory/read-memory-export';
 import type {
   ForgetStatus,
   MemoryChange,
+  MemoryNotice,
   MemoryOrigin,
   MemoryState,
   MemorySubject,
+  NoticeEntry,
   QuoteEvidence,
   RecalledVersion,
+  ShownMemorySource,
   VersionRef,
   VersionState,
 } from '../types';
+import type { ImageRef } from '../write/types';
 
 export type HistoryVersion = Omit<
   RecalledVersion,
@@ -123,13 +121,28 @@ export type ViewVersion = ViewText &
 
     readonly checks: JSONObject | null;
     readonly writerModel: string | null;
-    readonly checkerModel: string | null;
+
+    // the events the version cites, which a version from before sources holds none of
+    readonly sources: readonly ViewSource[];
 
     readonly evidenceQuote: string | null;
     readonly evidence: ViewEvidence | null;
 
-    readonly image: ProposalImage | null;
+    readonly image: ViewImage | null;
   };
+
+// A cited event as the view opens it: the text is null once the event was forgotten or expired.
+export interface ViewSource extends ShownMemorySource {
+  readonly text: string | null;
+
+  // the text runs on past what the view shows
+  readonly isCut: boolean;
+}
+
+// The image a version came from, and the thread of the message that holds it.
+export interface ViewImage extends ImageRef {
+  readonly thread: string;
+}
 
 export type ViewItemDetail = ViewItem & { readonly versions: readonly ViewVersion[] };
 
@@ -166,8 +179,6 @@ export interface MemoryView {
 
   readonly readItem: (itemID: string) => Promise<ViewItemDetail | null>;
 
-  readonly readProposals: () => Promise<readonly ViewProposal[]>;
-
   readonly readForgetPreview: (target: VersionRef) => Promise<ForgetPreview>;
 
   readonly readRetiredForgetPreview: () => Promise<RetiredForgetPreview>;
@@ -178,7 +189,3 @@ export interface MemoryView {
 
   readonly readExport: (request: MemoryExportRequest) => AsyncIterable<string>;
 }
-
-export type ViewProposal = Omit<MemoryProposal, 'evidence'> & {
-  readonly evidence: ViewEvidence | null;
-};

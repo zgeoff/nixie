@@ -16,8 +16,6 @@ export { readActionProposals } from '../../action/read-action-proposals';
 export type { ActionProposalCall } from '../../action/read-action-proposal-call';
 export { readActionProposalCall } from '../../action/read-action-proposal-call';
 export { contactMarkedKnownCodec } from '../../contact/contact-marked-known-codec';
-export { readEvidenceMessages } from '../../consent/read-evidence-messages';
-export type { ConsentMessage } from '../../types';
 export { buildActionProposalSentence } from '../../action/build-action-proposal-sentence';
 
 export type {

@@ -9,7 +9,7 @@ export function writeRememberedItem(
   request: RememberRequest,
   extras: VersionExtras = {},
 ): Promise<VersionRef> {
-  const now = parts.context.gate.clock.now();
+  const now = parts.context.clock.now();
 
   if (request.until !== undefined && request.until !== null && request.until <= now) {
     return Promise.reject(new UntilPassedError(request.until, now));

@@ -1,7 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import type { ErasureRunnerControl } from '@heynixie/log/erasure';
 import type { StartedMemoryStore } from '@heynixie/memory';
-import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
+import { startMemoryStore } from '@heynixie/memory';
 import type { APIContext } from '../types';
 import { buildTestErasureRunner } from './build-test-erasure-runner';
 import { registerTestRecordForgets } from './register-test-record-forgets';
@@ -20,7 +20,7 @@ export interface TestMemoryForgets {
 // Starts the memory store over the API's log, and answers the context that runs a forget's cleanup
 // against it.
 export async function startTestMemoryForgets(
-  context: APIContext & { readonly clock: Parameters<typeof startMemoryStore>[0]['gate']['clock'] },
+  context: APIContext & { readonly clock: Parameters<typeof startMemoryStore>[0]['clock'] },
 ): Promise<TestMemoryForgets> {
   const purging: { memory: StartedMemoryStore | null } = { memory: null };
 
@@ -32,21 +32,8 @@ export async function startTestMemoryForgets(
     log: context.log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),
     erasure: runner,
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: context.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: context.clock,
+    ownerName: 'the owner',
   });
 
   purging.memory = memory;

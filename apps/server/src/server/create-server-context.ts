@@ -19,7 +19,6 @@ import {
   readDefinitionsInForce,
 } from '@heynixie/definitions';
 import type { Writer } from '@heynixie/log/storage';
-import { withdrawTaskProposalsInTransaction } from '@heynixie/memory';
 import type { ModelMeter, PlanLoginsHolder } from '@heynixie/models';
 import { withdrawOpenProposalsInTransaction } from '@heynixie/proposals';
 import type { DisplayRates, SpendContext, SpendTurnLimits } from '@heynixie/spend';
@@ -143,8 +142,7 @@ export async function createServerContext(
         runInForceSeed: () => Promise.resolve(),
       });
 
-      await withdrawTaskProposalsInTransaction(deps, tx, taskID);
-      await withdrawOpenProposalsInTransaction(deps, tx, taskID, { skipFamilies: ['memory'] });
+      await withdrawOpenProposalsInTransaction(deps, tx, taskID);
     },
     probeAuthorityMoved: probeTaskAuthorityMoved,
   };

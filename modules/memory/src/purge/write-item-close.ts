@@ -11,6 +11,7 @@ import { memoryEvidencePurgeClosedCodec } from '../record/memory-evidence-purge-
 import type { MemoryItemRow, MemoryVersionRow, StoreParts, VersionText } from '../types';
 import { parseChecks } from '../utils/parse-checks';
 import { parseEvidence } from '../utils/parse-evidence';
+import { parseSources } from '../utils/parse-sources';
 import { readVersionValues } from '../version/read-version-values';
 import { updateVersionIndex } from '../version/update-version-index';
 import type { VersionPlan } from '../version/write-version-in-transaction';
@@ -19,11 +20,10 @@ import type { PurgePlan } from './pick-purge-plan';
 import type { CurrentLabels } from './read-current-labels';
 import { readCurrentLabels } from './read-current-labels';
 import type { PurgeFacts } from './read-purge-facts';
-import { writeProposalLapses } from './write-proposal-lapses';
 
 type CloseOfItem = Extract<PurgePlan, { kind: 'close' }>;
 
-// Closes the purge of an item that exists: one commit holds the lapses, the bridge version, the
+// Closes the purge of an item that exists: one commit holds the bridge version, the
 // closing record and the labels sealed again under the next generation key. Returns the keys that
 // the commit owes a delete. The caller holds the delivery lock.
 export async function writeItemClose(
@@ -66,8 +66,6 @@ export async function writeItemClose(
   };
 
   const written = await withWriteTransaction(log.writer, async (tx) => {
-    await writeProposalLapses(tx, parts, facts);
-
     const bridged =
       bridge === null ? null : await writeVersionInTransaction(parts, tx, bridge.plan);
 
@@ -152,6 +150,7 @@ async function readBridge(
           evidence,
           intentEvidence,
           until: row.until,
+          sources: parseSources(row.sources),
         }),
       isBridge: true,
     },

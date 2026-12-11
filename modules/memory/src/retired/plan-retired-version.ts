@@ -1,5 +1,6 @@
 import type { RetireRequest } from '../types';
 import { parseEvidence } from '../utils/parse-evidence';
+import { parseSources } from '../utils/parse-sources';
 import type { VersionPlan } from '../version/write-version-in-transaction';
 
 export function planRetiredVersion(request: RetireRequest): VersionPlan {
@@ -20,6 +21,7 @@ export function planRetiredVersion(request: RetireRequest): VersionPlan {
         source: before.row.source,
         intentEvidence: request.intentEvidence ?? null,
         until: before.row.until,
+        sources: parseSources(before.row.sources),
       };
     },
   };

@@ -331,6 +331,57 @@ test('it asks about an install in a deployment seeded before the rule that allow
   expect(lines).toStrictEqual(['device.add_package: ask at stage 9 (no_rule)']);
 });
 
+test.each(['memory.remember', 'memory.edit', 'memory.retire', 'memory.pin', 'memory.retopic'])(
+  'it applies %s with no ask under the starter rules',
+  async (tool) => {
+    const ctx = readScenarioRunner();
+
+    const lines = await ctx.runAll([
+      { tool, args: {}, context: 'conversation', sources: ['owner'] },
+    ]);
+
+    expect(lines).toStrictEqual([`${tool}: allow at stage 7`]);
+  },
+);
+
+test('it applies a memory write from a task under the starter rules', async () => {
+  const ctx = readScenarioRunner();
+
+  const lines = await ctx.runAll([
+    { tool: 'memory.remember', args: {}, context: 'task', task: 'tidy', sources: ['task'] },
+  ]);
+
+  expect(lines).toStrictEqual(['memory.remember: allow at stage 7']);
+});
+
+test('it asks about a memory write in a deployment seeded before the rule that allows it', async () => {
+  const ctx = readScenarioRunner({ withoutRules: ['allow-memory-writes'] });
+
+  const lines = await ctx.runAll([
+    { tool: 'memory.remember', args: {}, context: 'conversation', sources: ['owner'] },
+  ]);
+
+  expect(lines).toStrictEqual(['memory.remember: ask at stage 9 (no_rule)']);
+});
+
+test('it holds a memory write that an ask rule names, whatever the starter allows', async () => {
+  const ctx = readScenarioRunner({
+    extraRules: [
+      {
+        id: 'ask-self-notes',
+        revision: 1,
+        rule: { id: 'ask-self-notes', outcome: 'ask', tools: ['memory.remember'] },
+      },
+    ],
+  });
+
+  const lines = await ctx.runAll([
+    { tool: 'memory.remember', args: {}, context: 'conversation', sources: ['owner'] },
+  ]);
+
+  expect(lines).toStrictEqual(['memory.remember: ask at stage 6 (ask_rule)']);
+});
+
 test('it allows a send to any address under a rule that lists * as its destination', async () => {
   const ctx = readScenarioRunner({
     extraRules: [

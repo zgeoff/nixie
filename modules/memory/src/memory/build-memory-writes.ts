@@ -1,10 +1,4 @@
-import { withFreshChecker } from '../checker/with-fresh-checker';
 import { writeFoldOrder } from '../fold/write-fold-order';
-import type { MemoryWrites } from '../gate/gate-context';
-import { writeGatedLabels } from '../gated/write-gated-labels';
-import { writeGatedPin } from '../gated/write-gated-pin';
-import { writeGatedRemember } from '../gated/write-gated-remember';
-import { writeGatedRetirement } from '../gated/write-gated-retirement';
 import { readItemLabels } from '../label/read-item-labels';
 import { readRetopicPlan } from '../retopic/read-retopic-plan';
 import { readRetopicShown } from '../retopic/read-retopic-shown';
@@ -12,19 +6,20 @@ import { removeRetopicCardOfForgotten } from '../retopic/remove-retopic-card-of-
 import { writeRetopic } from '../retopic/write-retopic';
 import type { StoreParts } from '../types';
 import { readItemSubject } from '../write/read-item-subject';
-import { readRememberSources } from '../write/read-remember-sources';
-import { readRetireSources } from '../write/read-retire-sources';
+import type { MemoryWrites } from '../write/types';
+import { writeEditLabels } from '../write/write-edit-labels';
+import { writePinItem } from '../write/write-pin-item';
+import { writeRemember } from '../write/write-remember';
+import { writeRetire } from '../write/write-retire';
 import { writeUnpin } from './write-unpin';
 
 export function buildMemoryWrites(parts: StoreParts): MemoryWrites {
   return {
-    remember: (request) => withFreshChecker(() => writeGatedRemember(parts, request)),
-    editLabels: (request) => writeGatedLabels(parts, request),
-    retire: (request) => withFreshChecker(() => writeGatedRetirement(parts, request)),
-    pin: (request) => writeGatedPin(parts, request),
+    remember: (request) => writeRemember(parts, request),
+    editLabels: (request) => writeEditLabels(parts, request),
+    retire: (request) => writeRetire(parts, request),
+    pin: (request) => writePinItem(parts, request),
     unpin: (request) => writeUnpin(parts, request),
-    readRememberSources: (request) => readRememberSources(parts, request),
-    readRetireSources: (request) => readRetireSources(parts, request),
     readItemSubject: (itemID) => readItemSubject(parts, itemID),
     readItemLabels: (itemID) => readItemLabels(parts, itemID),
     readTopics: (excludedItemID) => Promise.resolve(parts.labels.collectTopics(excludedItemID)),

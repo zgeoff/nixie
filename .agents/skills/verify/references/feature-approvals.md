@@ -65,6 +65,6 @@ bun verify db query "select kind from records where kind in ('proposals.settled'
 
 ## Gotchas
 
-- The `proposals` table also holds memory proposals and rule changes: read the rows whose `family`
-  is `action`.
+- The `proposals` table also holds rule changes and, from an older release, memory proposals: read
+  the rows whose `family` is `action`.
 - After an answer, the page keeps the entry, marked as approved, until you open it again.

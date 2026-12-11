@@ -58,23 +58,27 @@ test('it renders an overridden template with the built-in parts', () => {
 
 test('it renders the built-in prompt when only another prompt has an override', () => {
   expect(
-    renderPrompt('retirement-checker', {}, { compaction: { parts: {}, template: 'Summarise.' } }),
-  ).toBe(renderPrompt('retirement-checker', {}, {}));
+    renderPrompt(
+      'compaction',
+      { owner: { name: 'Robin' }, summary: { words: 100 } },
+      { session: { parts: {}, template: 'Hello.' } },
+    ),
+  ).toBe(renderPrompt('compaction', { owner: { name: 'Robin' }, summary: { words: 100 } }, {}));
 });
 
 test('it fills an earlier part into an overridden part', () => {
   expect(
     renderPrompt(
-      'content-checker',
-      { owner: { name: 'Marisol' } },
+      'compaction',
+      { owner: { name: 'Marisol' }, summary: { words: 100 } },
       {
-        'content-checker': {
-          parts: { instruction: 'Judge the memory.{{ parts.nameRule }}' },
-          template: '{{ parts.instruction }}',
+        compaction: {
+          parts: { safety: 'Keep it short.' },
+          template: '{{ parts.instruction }} {{ parts.safety }}',
         },
       },
     ),
-  ).toBe("Judge the memory. The owner's name is Marisol, and a memory names them Marisol.");
+  ).toContain('Keep it short.');
 });
 
 test('it leaves out an overridden part that the context hides', () => {

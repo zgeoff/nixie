@@ -2,8 +2,11 @@ import { expect, test } from 'bun:test';
 import { removeRecordKeyFamily } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
-import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
-import { createQuotedProposal } from '../test-utils/create-quoted-proposal';
+import {
+  declineMemoryProposal,
+  seedMemoryProposal,
+  seedQuotedProposal,
+} from '../test-utils/seed-memory-proposal';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
 import { readRecordForgetPreview } from './read-record-forget-preview';
@@ -65,7 +68,7 @@ test('it counts the moments that hold the record, leaving out a destroyed one an
 test('it lists each item that quotes the record with its current text, and a pending new-item proposal with its text', async () => {
   const ctx = await setupTest();
 
-  const quoted = await createQuotedProposal(ctx.memory, {
+  const quoted = await seedQuotedProposal(ctx.memory, {
     message: 'I keep bees on the allotment.',
     text: 'The owner keeps bees.',
     quote: 'I keep bees',
@@ -106,27 +109,21 @@ test('it lists an item that only 2 proposals quote once, with its current text',
     provenance: buildMockProvenance(),
   });
 
-  const rejected = await createQuotedProposal(ctx.memory, {
+  const rejected = await seedQuotedProposal(ctx.memory, {
     message: 'I cycle to work now, or drive.',
     text: 'Cycles to work',
     quote: 'I cycle to work',
     target: item,
   });
 
-  await ctx.memory.store.proposals.reject({
-    proposalID: rejected.proposal.proposalID,
-    actionHash: rejected.proposal.actionHash,
-    identityID: 'identity-1',
-  });
+  await declineMemoryProposal(ctx.memory, rejected.proposal);
 
-  const pending = await ctx.memory.store.writes.remember({
+  await seedMemoryProposal(ctx.memory, {
     text: 'Drives to work',
     quote: 'or drive',
+    evidence: { recordSequence: rejected.recordSequence, start: 22, end: 30 },
     target: item,
-    caller: buildMockWriteCaller(),
   });
-
-  invariant(pending.status === 'proposed');
 
   const preview = await readRecordForgetPreview(ctx.memory.log, {
     thread: 'conversation',
@@ -139,7 +136,7 @@ test('it lists an item that only 2 proposals quote once, with its current text',
 test('it leaves out an item whose text does not read', async () => {
   const ctx = await setupTest();
 
-  const quoted = await createQuotedProposal(ctx.memory, {
+  const quoted = await seedQuotedProposal(ctx.memory, {
     message: 'I keep bees on the allotment.',
     text: 'The owner keeps bees.',
     quote: 'I keep bees',

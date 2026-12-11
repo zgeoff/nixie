@@ -1,6 +1,7 @@
 import type { ContentSource } from '@heynixie/log/records';
 import type { MemoryApproval, MemoryItem, MemoryLineOptions, MemoryOrigin } from '../types';
 import { formatMemoryDay } from '../utils/format-memory-day';
+import { renderMemorySources } from './render-memory-sources';
 
 export interface NextVersion {
   readonly ref: string;
@@ -17,7 +18,7 @@ const notedWords: Readonly<Record<MemoryOrigin, string | null>> = {
 export function renderMemoryLine(
   version: Pick<
     MemoryItem,
-    'shortID' | 'recordedAt' | 'origin' | 'source' | 'approval' | 'isBridge'
+    'shortID' | 'recordedAt' | 'origin' | 'source' | 'sources' | 'approval' | 'isBridge'
   > & {
     // the number the line shows: an item's revision, or a past version's text version
     readonly shownVersion: number;
@@ -38,11 +39,15 @@ export function renderMemoryLine(
       .join(' · ');
   }
 
+  const hasSources = (version.sources ?? []).length > 0;
+
   const parts = [
     `${version.shortID} v${version.shownVersion}`,
     formatMemoryDay(version.recordedAt, options),
     notedWords[version.origin],
-    formatBacking(version.source, version.approval, owner),
+    hasSources
+      ? renderMemorySources(version.sources ?? [], owner)
+      : formatBacking(version.source, version.approval, owner),
     version.approval === null ? null : `${owner} approved`,
     next === null ? null : formatNext(next),
   ];

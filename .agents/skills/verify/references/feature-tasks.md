@@ -42,8 +42,8 @@ those skills only.
 ## How to drive it
 
 On `local`, queue the replies for a model that starts a task and the task's first turn, which also
-proposes a memory, then send a message as the [chat map](feature-chat.md) says. Read the task until
-its first turn has committed a step, and read the tasks page:
+saves a memory, then send a message as the [chat map](feature-chat.md) says. Read the task until its
+first turn has committed a step, and read the tasks page:
 
 ```wringer
 bun verify action script-reply --text 'I started the tide tables.' --task '{"name":"Tide tables","brief":"Write down the tides.","reply":"Tides noted.","memory":"The harbour wall floods at spring tides"}'

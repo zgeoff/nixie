@@ -2,36 +2,13 @@ import { expect, test } from 'bun:test';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { buildWriteCaller } from './build-write-caller';
 
-test('it marks a task run that holds the grant as granted', () => {
-  const context = buildMockToolContext({
-    run: { ...buildMockToolContext().run, thread: 'task-1', hasSelfNoteGrant: true },
-  });
-
-  expect(buildWriteCaller(context, 'memory.remember')).toMatchObject({
-    origin: 'task',
-    taskID: 'task-1',
-    hasSelfNoteGrant: true,
-  });
-});
-
-test('it marks a task run with no grant as ungranted', () => {
-  const context = buildMockToolContext({
-    run: { ...buildMockToolContext().run, thread: 'task-1' },
-  });
-
-  expect(buildWriteCaller(context, 'memory.remember')).toMatchObject({
-    origin: 'task',
-    hasSelfNoteGrant: false,
-  });
-});
-
-test('it never marks the conversation as granted', () => {
+test('it never marks the conversation as self-note only', () => {
   const context = buildMockToolContext({
     run: { ...buildMockToolContext().run, thread: 'conversation', hasSelfNoteGrant: true },
   });
 
   expect(buildWriteCaller(context, 'memory.remember')).toMatchObject({ origin: 'conversation' });
-  expect(buildWriteCaller(context, 'memory.remember')).not.toHaveProperty('hasSelfNoteGrant');
+  expect(buildWriteCaller(context, 'memory.remember')).not.toHaveProperty('isSelfNoteOnly');
 });
 
 test.each([

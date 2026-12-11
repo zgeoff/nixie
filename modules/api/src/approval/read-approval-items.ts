@@ -11,7 +11,7 @@ import {
   readLeftProposalIDs,
   readOpenProposals,
 } from '@heynixie/proposals';
-import type { APIContext, ReadViewMemory } from '../types';
+import type { APIContext } from '../types';
 import { defaultApprovalSettings } from '../utils/default-api-settings';
 import { collectOrderedRows, pickApprovalGroup } from './collect-ordered-rows';
 import { readApprovalBodies } from './read-approval-bodies';
@@ -19,16 +19,12 @@ import { readApprovalChains } from './read-approval-chains';
 import { toApprovalRow } from './to-approval-row';
 
 // The open rows that have a handler and a body, in the digest's order.
-export async function readApprovalItems(
-  context: APIContext,
-  deps: ProposalCoreDeps,
-  readMemory: ReadViewMemory,
-) {
+export async function readApprovalItems(context: APIContext, deps: ProposalCoreDeps) {
   const db = context.log.writer.db;
   const approvals = context.settings.approvals ?? defaultApprovalSettings;
 
   const rows = await readOpenProposals(db, context.clock.now());
-  const bodies = await readApprovalBodies(deps, readMemory, rows);
+  const bodies = await readApprovalBodies(deps, rows);
 
   const directory = new Map(context.settings.taskDirectory.map((task) => [task.taskID, task.name]));
 

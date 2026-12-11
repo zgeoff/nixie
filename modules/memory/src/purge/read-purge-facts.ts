@@ -13,11 +13,6 @@ interface KeyRow {
   readonly removed_sequence: number | null;
 }
 
-interface PendingProposal {
-  readonly proposalID: string;
-  readonly thread: string | null;
-}
-
 export interface PurgeFacts {
   readonly recordSequence: number;
   readonly itemID: string;
@@ -32,7 +27,6 @@ export interface PurgeFacts {
   readonly item: MemoryItemRow | null;
   readonly currentVersion: MemoryVersionRow | null;
   readonly keyRows: readonly KeyRow[];
-  readonly pendingProposals: readonly PendingProposal[];
 
   // the keys of the item's rejection records
   readonly rejectionKeyIDs: readonly string[];
@@ -60,12 +54,7 @@ export async function readPurgeFacts(
       .execute(),
     tables
       .selectFrom('memory_proposals')
-      .select([
-        'proposal_id',
-        'thread',
-        buildProposalStateFilter({ state: 'open' }).as('is_open'),
-        buildProposalStateFilter({ state: 'declined' }).as('is_declined'),
-      ])
+      .select(['proposal_id', buildProposalStateFilter({ state: 'declined' }).as('is_declined')])
       .where('item_id', '=', itemID)
       .execute(),
   ]);
@@ -89,9 +78,6 @@ export async function readPurgeFacts(
     item: item ?? null,
     currentVersion: currentVersion ?? null,
     keyRows,
-    pendingProposals: proposals
-      .filter((proposal) => proposal.is_open)
-      .map((proposal) => ({ proposalID: proposal.proposal_id, thread: proposal.thread })),
     rejectionKeyIDs: await readRejectionKeyIDs(
       db,
       proposals.filter((proposal) => proposal.is_declined).map((row) => row.proposal_id),

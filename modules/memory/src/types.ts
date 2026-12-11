@@ -1,3 +1,4 @@
+import type { Clock } from '@heynixie/clock';
 import type { CheckedTables, MemorySubjectCounts } from '@heynixie/db/migration';
 import type { ErasureRegistry } from '@heynixie/log/erasure';
 import type { ContentSource, Definitions, JSONObject, Log } from '@heynixie/log/records';
@@ -9,20 +10,13 @@ import type {
 } from '@heynixie/sessions/memory';
 import type { SessionIndex } from '@heynixie/sessions/runner';
 import type { Selectable, Transaction } from 'kysely';
-import type {
-  GateContext,
-  ImageRef,
-  MemoryChangeNoticeTable,
-  MemoryForgottenEvidenceTable,
-  MemoryNoticeEntryTable,
-  MemoryProposalTable,
-} from './gate/gate-context';
 import type { TopicCount } from './index-block/collect-topic-counts';
 import type { IndexLine } from './index-block/collect-topic-lines';
 import type { MemoryIndexConfig } from './index-block/default-index-settings';
 import type { EntryPage, TopicRequest } from './index-block/types';
 import type { LogIndexErasure } from './log/start-log-index';
 import type { StoreIndexes } from './moment/store/start-store-indexes';
+import type { MemoryProposalTable } from './proposal/memory-proposal-table';
 import type { RelatedItem } from './related/read-related-items';
 import type { TurnMemorySettings } from './turn/types';
 import type { UsageListEntry } from './usage/collect-usage-list';
@@ -30,6 +24,7 @@ import type { UsageListRequest } from './usage/read-usage-list';
 import type { MemoryUsage } from './usage/types';
 import type { DeliveryLock } from './utils/make-delivery-lock';
 import type { ItemHistory, MemoryView } from './view/memory-view';
+import type { ImageRef } from './write/types';
 
 export type MemoryState = 'active' | 'retired' | 'forgetting' | 'forgotten';
 
@@ -85,9 +80,36 @@ export interface VersionText {
   readonly intentQuote: string | null;
 }
 
+export type MemorySourceKind =
+  | 'owner_message'
+  | 'assistant_message'
+  | 'tool_result'
+  | 'task_message';
+
+// An event that a version cites, which code reads from the event's record at write time. A tool
+// argument never sets one.
+export interface MemorySource {
+  readonly eventID: number;
+  readonly kind: MemorySourceKind;
+
+  // the tool whose result it is, null for a message
+  readonly tool: string | null;
+
+  // the task's short ID when the event sits in a task's thread
+  readonly task: string | null;
+}
+
+// A source as a reader shows it: a forget of the cited event leaves the source and marks it.
+export interface ShownMemorySource extends MemorySource {
+  readonly isForgotten: boolean;
+}
+
 export interface RememberRequest {
   readonly text: string;
   readonly provenance: Provenance;
+
+  // The events the write cites. An edit adds them to the sources of the version it edits.
+  readonly sources?: readonly MemorySource[];
 
   readonly target?: VersionRef;
   readonly evidenceQuote?: string;
@@ -236,6 +258,9 @@ export interface RecalledVersion {
   readonly text: string;
 
   readonly evidenceQuote: string | null;
+
+  // the events the version cites, which a version from before sources holds none of
+  readonly sources: readonly ShownMemorySource[];
 
   readonly image: ImageRef | null;
 
@@ -416,7 +441,10 @@ export interface SemanticSearch {
 export interface MemoryContext {
   readonly log: Log;
   readonly definitions: () => Definitions;
-  readonly gate: GateContext;
+  readonly clock: Pick<Clock, 'now'>;
+
+  // the name the memory index shows beside the user's items
+  readonly ownerName: string;
 
   // where the items and the moments register their erasables, which the server's runner takes
   // forgets through; without it neither can be forgotten
@@ -498,6 +526,7 @@ interface MemoryVersionTable {
   readonly recorded_at: number;
   readonly until: number | null;
   readonly previous_subject: MemorySubject | null;
+  readonly sources: string | null;
 }
 
 interface MemoryProposalMergeTable {
@@ -553,3 +582,51 @@ export type MemoryItemRow = Selectable<MemoryItemTable>;
 export type MemoryVersionRow = Selectable<MemoryVersionTable>;
 
 export type MemoryLabelRow = Selectable<MemoryLabelTable>;
+
+export interface MemoryNoticeEntryTable {
+  readonly entry_key: string;
+  readonly notice_key: string;
+  readonly thread: string | null;
+  readonly item_id: string;
+  readonly version: number | null;
+  readonly change: MemoryChange | 'proposed';
+  readonly proposal_id: string | null;
+  readonly sequence: number;
+  readonly recorded_at: number;
+}
+
+// the notice entries of the writes that add no text version: a label edit, a pin and an unpin
+export interface MemoryChangeNoticeTable {
+  readonly entry_key: string;
+  readonly notice_key: string;
+  readonly thread: string | null;
+  readonly item_id: string;
+  readonly change: Exclude<NoticeChange, MemoryChange | 'proposed'>;
+  readonly sequence: number;
+  readonly recorded_at: number;
+}
+
+export interface MemoryForgottenEvidenceTable {
+  readonly evidence_key: string;
+  readonly record_sequence: number;
+  readonly item_id: string;
+}
+
+export interface NoticeEntry {
+  readonly itemID: string;
+  readonly change: NoticeChange;
+  readonly version: number | null;
+  readonly proposalID: string | null;
+  readonly sequence: number;
+}
+
+export interface MemoryNotice {
+  readonly noticeKey: string;
+  readonly thread: string | null;
+  readonly remembered: number;
+  readonly retired: number;
+  readonly proposed: number;
+  readonly entries: readonly NoticeEntry[];
+}
+
+export type { MemoryProposalRow, MemoryProposalTable } from './proposal/memory-proposal-table';

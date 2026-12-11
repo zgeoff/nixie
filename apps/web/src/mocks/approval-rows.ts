@@ -1,5 +1,4 @@
 import { faker } from '@faker-js/faker';
-import type { ContractOutputs } from '@heynixie/contract';
 import { Collection } from '@msw/data';
 import { z } from 'zod';
 import { mockSequence } from './mock-sequence';
@@ -37,12 +36,6 @@ const screenSchema = z.object({ x: z.int(), y: z.int(), picture: z.string() });
 
 type ApprovalChoice = z.infer<typeof approvalChoiceSchema>;
 
-const closeMatchSchema = z.object({
-  itemID: z.string(),
-  text: z.string(),
-  version: z.int().positive(),
-});
-
 const callSchema = z.object({
   state: z.enum(['waiting', 'applied', 'failed', 'unknown']),
   reason: z.string().nullable(),
@@ -59,13 +52,6 @@ const mailEditSchema = z.object({ subject: z.boolean() });
 const fieldsRuleSchema = z.record(z.string(), z.unknown());
 const ruleRefSchema = z.object({ destinations: z.array(z.string()), ruleID: z.string() });
 
-type ApprovalMemory = NonNullable<
-  Extract<
-    ContractOutputs['approvals']['listItems']['items'][number],
-    { readonly group: 'always_ask' | 'routine' | 'memory' | 'deferred' }
-  >['body']['memory']
->;
-
 // A shared approval row with its body, as the host's approvals procedures return it. A row names
 // the session that answered it, and the rule that its Always allow adds.
 export const approvalRows = new Collection({
@@ -76,7 +62,6 @@ export const approvalRows = new Collection({
         () => `sha256:${faker.string.hexadecimal({ casing: 'lower', length: 64, prefix: '' })}`,
       ),
     answeredBy: z.uuid().nullable().default(null),
-    appliedText: z.string().optional(),
     approveLabel: z.string().default('Run mail.send'),
 
     // what became of the call an approved action row queued
@@ -86,7 +71,6 @@ export const approvalRows = new Collection({
     // the steps from the starting message to the asking task
     chain: z.array(chainStepSchema).default(() => []),
     choices: choicesSchema.default((): ApprovalChoice[] => ['approve', 'defer', 'decline']),
-    closeMatch: closeMatchSchema.optional(),
     createdAt: z.date().default(() => faker.date.recent()),
     deadlineAt: z.date().nullable().default(null),
     deferGeneration: z.int().nonnegative().default(0),
@@ -100,7 +84,6 @@ export const approvalRows = new Collection({
     mailEdit: mailEditSchema.optional(),
     kind: z.enum(['action', 'memory_write', 'internal_change']).default('action'),
     lapsesAt: z.date().default(() => faker.date.soon({ days: 3 })),
-    memory: z.custom<ApprovalMemory>().optional(),
     images: imagesSchema.optional(),
     screen: screenSchema.optional(),
     proposalID: z.uuid().default(() => faker.string.uuid()),

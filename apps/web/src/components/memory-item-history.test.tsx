@@ -151,14 +151,13 @@ test('it marks the words a version changed from the version before', async () =>
   ).toBeNull();
 });
 
-test('it shows the model and checker models with the checks they ran', async () => {
+test('it shows the model that wrote a version with the checks an older release ran', async () => {
   await createDeviceSession();
 
   await store.memoryItems.create({
     itemID: '6f0c2d4e-8a1b-4c3d-9e5f-7a2b1c0d9e8f',
     versions: [
       {
-        checkerModel: 'stub-checker-1',
         checks: { quote: 'pass', checker: { model: 'stub-checker-1', verdict: 'asserted' } },
         origin: 'conversation',
         text: 'Rents a flat on Mill Lane',
@@ -172,8 +171,49 @@ test('it shows the model and checker models with the checks they ran', async () 
   const version = await rendered.findByRole('listitem', { name: 'Version 1' });
 
   expect(version.querySelector('dl')).toHaveTextContent(
-    'Checks:quote passed · checker assertedModel:stub-writer-2Checker model:stub-checker-1',
+    'Checks:quote passed · checker assertedModel:stub-writer-2',
   );
+});
+
+test('it lists the event a version cites, with its text, and marks a forgotten one', async () => {
+  await createDeviceSession();
+
+  await store.memoryItems.create({
+    itemID: '6f0c2d4e-8a1b-4c3d-9e5f-7a2b1c0d9e8f',
+    versions: [
+      {
+        origin: 'conversation',
+        sources: [
+          {
+            eventID: 4182,
+            isForgotten: false,
+            kind: 'owner_message',
+            task: null,
+            text: 'I rent a flat on Mill Lane',
+            tool: null,
+          },
+          {
+            eventID: 4190,
+            isForgotten: true,
+            kind: 'tool_result',
+            task: null,
+            text: null,
+            tool: 'mail.read',
+          },
+        ],
+        text: 'Rents a flat on Mill Lane',
+      },
+    ],
+  });
+
+  const rendered = render(<MemoryItemHistory itemID="6f0c2d4e-8a1b-4c3d-9e5f-7a2b1c0d9e8f" />);
+
+  const version = await rendered.findByRole('listitem', { name: 'Version 1' });
+
+  const cited = within(version).getByRole('list', { name: 'Cited events' });
+
+  expect(cited).toHaveTextContent('Cites your message #4182');
+  expect(cited).toHaveTextContent('Cites #4190, since forgotten');
 });
 
 test('it shows each version of a forgotten item as a gap', async () => {

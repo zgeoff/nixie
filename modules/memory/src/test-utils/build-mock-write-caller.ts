@@ -1,15 +1,12 @@
 import { faker } from '@faker-js/faker';
-import type { WriteCaller } from '../gate/gate-context';
+import type { WriteCaller } from '../write/types';
 
-type MockWriteCallerFields = Partial<
-  Omit<WriteCaller, 'origin' | 'hasSelfNoteGrant' | 'isSelfNoteOnly'>
->;
+type MockWriteCallerFields = Partial<Omit<WriteCaller, 'origin' | 'isSelfNoteOnly'>>;
 
 export type MockWriteCallerOverrides =
   | (MockWriteCallerFields & { readonly origin?: 'conversation' })
   | (MockWriteCallerFields & {
       readonly origin: 'task';
-      readonly hasSelfNoteGrant?: boolean;
       readonly isSelfNoteOnly?: boolean;
     });
 
@@ -28,7 +25,6 @@ export function buildMockWriteCaller(overrides: MockWriteCallerOverrides = {}): 
     ? {
         ...fields,
         origin: 'task',
-        hasSelfNoteGrant: overrides.hasSelfNoteGrant ?? false,
         isSelfNoteOnly: overrides.isSelfNoteOnly ?? false,
       }
     : { ...fields, origin: 'conversation' };

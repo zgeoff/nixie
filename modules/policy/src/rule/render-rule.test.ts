@@ -167,6 +167,10 @@ test('it renders every rule of the starter template as one sentence', async () =
     ],
     ['allow-coding-spawns', '**Allow** `coding.spawn`.'],
     [
+      'allow-memory-writes',
+      '**Allow** `memory.edit`, `memory.pin`, `memory.remember`, `memory.retire` or `memory.retopic`.',
+    ],
+    [
       'allow-narrowing',
       '**Allow** a call when every effect it has is `budget_lower` or `policy_narrow`.',
     ],

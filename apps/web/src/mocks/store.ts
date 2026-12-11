@@ -3,6 +3,7 @@ import { Collection } from '@msw/data';
 import { z } from 'zod';
 import { approvalRows } from './approval-rows';
 import { fileRows } from './file-rows';
+import { memorySourceSchema } from './memory-source-schema';
 import { mockAudioSchema } from './mock-audio-schema';
 import { mockSequence } from './mock-sequence';
 import { passkeyChecks, passkeyRows } from './passkey-rows';
@@ -219,7 +220,6 @@ const ownerImageSchema = z.object({
 
 const memoryItemVersionSchema = z.object({
   change: z.enum(['created', 'edited', 'retired', 'restored', 'undone']).default('created'),
-  checkerModel: z.string().nullable().default(null),
   checks: z.record(z.string(), z.unknown()).nullable().default(null),
   evidence: z.object({ end: z.int(), sequence: z.int(), start: z.int() }).nullable().default(null),
   evidenceQuote: z.string().nullable().default(null),
@@ -231,6 +231,7 @@ const memoryItemVersionSchema = z.object({
   origin: z.enum(['owner', 'conversation', 'task']).default('owner'),
   proposalID: z.string().nullable().default(null),
   recordedAt: z.date().default(() => faker.date.recent()),
+  sources: z.array(memorySourceSchema).default(() => []),
   source: z.enum(['owner', 'owner_data', 'untrusted']).default('owner'),
   state: z.enum(['active', 'retired']).default('active'),
   taskID: z.string().nullable().default(null),

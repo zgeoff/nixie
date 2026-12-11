@@ -497,7 +497,7 @@ test.each([
     'an unknown prompt',
     'format: 3\nprompts:\n  greeter:\n    safety: prompts/greeter.md\n',
     [],
-    'nixie.yaml: prompts: no prompt is named greeter; the prompts are content-checker, retirement-checker, session, compaction, task',
+    'nixie.yaml: prompts: no prompt is named greeter; the prompts are session, compaction, task',
   ],
   [
     'an unknown part',
@@ -525,9 +525,9 @@ test.each([
   ],
   [
     'a template that reads a path the prompt does not have',
-    'format: 3\nprompts:\n  retirement-checker:\n    _template: "{{ parts.safety }} {{ owner.name }}"\n',
+    'format: 3\nprompts:\n  compaction:\n    _template: "{{ parts.safety }} {{ persona }}"\n',
     [],
-    'nixie.yaml: the template of the retirement-checker prompt reads {{ owner.name }}, which it does not accept; it accepts parts.instruction, parts.safety',
+    'nixie.yaml: the template of the compaction prompt reads {{ persona }}, which it does not accept; it accepts owner.name, owner.nameAtSentenceStart, summary.words, parts.instruction, parts.safety',
   ],
 ])('it refuses a prompts map with %s', (_label, manifest, extraFiles, message) => {
   const files = new Map([

@@ -127,7 +127,8 @@ export interface PolicyCall {
   readonly snapshot: string;
 }
 
-// gate: no rule decided a memory write, so the memory gate decides it
+// gate: a release before the rules decided memory writes let the memory gate decide one. No stage
+// gives it now, and a decision recorded then replays as it was.
 export type PolicyOutcome = 'allow' | 'ask' | 'deny' | 'gate';
 
 export type PolicyStage = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
@@ -161,23 +162,6 @@ export interface DecisionDetail {
   readonly conditionErrors?: readonly ConditionError[];
 }
 
-// An allow rule that matched the call, with the checks the memory gate reads to see what it covers.
-export interface AllowingRule {
-  readonly id: string;
-  readonly revision: number;
-  readonly checks: readonly RuleCheck[];
-}
-
-// What a call to a tool that declares memory_write carries to the tool, beside the stored decision.
-export interface MemoryWriteFacts {
-  // every allow rule that matched the call, by ID; the first is the rule the decision names
-  readonly allowing: readonly AllowingRule[];
-
-  // set for a tool whose held call is an action proposal, so an ask rule holds it there and not as
-  // a memory proposal
-  readonly holdsAsAction?: true;
-}
-
 // An allow rule that matched the call and lists the call's tool by its exact name.
 export interface NamingRule {
   readonly id: string;
@@ -194,9 +178,6 @@ export interface PolicyDecision {
 
   // present only on an allow by a rule, when a matched allow rule lists the tool by its exact name
   readonly namingRules?: readonly NamingRule[];
-
-  // present only when the declaration the decision used holds memory_write
-  readonly memoryWrite?: MemoryWriteFacts;
 }
 
 export interface RuleEntry {
@@ -219,17 +200,6 @@ export interface PolicyInputs {
   // The allow rules, by ID, that hold no destinations and that an older release read as the 3
   // keywords for a call that does more than read. The snapshot of the seed lists them.
   readonly legacyRules?: readonly string[];
-}
-
-export interface ConsentMessage {
-  readonly sequence: number;
-  readonly text: string;
-  readonly spans: readonly {
-    readonly start: number;
-    readonly end: number;
-    readonly source: 'typed' | 'pasted' | 'dropped' | 'dictated' | 'unknown';
-  }[];
-  readonly sentAt: number;
 }
 
 // The stage a decision point is running, which a fault wrapper reads when the point throws or stalls.

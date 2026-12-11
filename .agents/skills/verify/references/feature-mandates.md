@@ -10,8 +10,8 @@ passkey.
 
 - proposal-card: the approvals page lists the mandate under "Always asks", with its tool, its end
   and whether a condition limits it. Expanded, it shows the title, the end, each rule with nixie's
-  note, the condition in words and a "Show the expression" control, what each rule will not cover,
-  why nixie asked, and the buttons "Start the mandate", "Defer" and "Decline".
+  note, the condition in words and a "Show the expression" control, why nixie asked, and the buttons
+  "Start the mandate", "Defer" and "Decline".
 - exceptions: a rule can list exceptions, such as the tasks of a definition, that it never covers.
   The card's sentence names each exception.
 - mandates-page: `/mandates` lists the mandates "In force", each with its rules, its end and an "End
@@ -48,11 +48,11 @@ bun verify db query "select state from proposals where family = 'rule_change'"
 bun verify browser goto /mandates
 ```
 
-To see the condition act, queue `action script-reply --memory '<fact>' --text '<reply>'` and send a
-message that doesn't state the fact. The scripted call leaves `subject` out, so the subject is
-`owner`: a condition on `"owner"` keeps the item at once, and one on another subject leaves it
-waiting on the approvals page. The conversation's call runs in no task, so the exception never skips
-it. Read `select short_id, state from memory_items` before and after.
+To see the condition act, start a mandate whose allow rule has a different condition, queue
+`action script-reply --memory '<fact>' --text '<reply>'` and send a message. The scripted call
+leaves `subject` out, so the subject is `owner`, and the starter rule `allow-memory-writes` keeps
+the item at once whatever the condition says. Read `select short_id, state from memory_items` before
+and after.
 
 ## Gotchas
 

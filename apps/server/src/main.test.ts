@@ -760,95 +760,6 @@ test('it issues a code from the running server through the enrol-code command', 
   expect(session.token).toBeString();
 });
 
-test('it lists a pending memory proposal and approves it through the memory commands', async () => {
-  const ctx = await setupTest();
-  const api = await createTestClient(ctx);
-
-  ctx.guest.addReplies(
-    {
-      toolUse: {
-        name: 'memory.remember',
-        input: { gist: 'a gist', topic: 'a topic', text: 'Likes jazz' },
-      },
-    },
-    { text: 'Noted.' },
-  );
-
-  await sendClientMessage(api.client, { text: 'I like jazz.' }, 'Noted.');
-
-  const listed = await runHostCommand(ctx.configPath, ['memory-pending']);
-
-  const [proposal] = z
-    .tuple([
-      z.object({
-        proposalID: z.string(),
-        itemID: z.string(),
-        actionHash: z.string(),
-        text: z.string(),
-      }),
-    ])
-    .parse(JSON.parse(listed.stdout));
-
-  const approved = await runHostCommand(ctx.configPath, [
-    'memory-approve',
-    proposal.proposalID,
-    '--hash',
-    proposal.actionHash,
-  ]);
-
-  expect(proposal.text).toBe('Likes jazz');
-
-  expect(JSON.parse(approved.stdout)).toStrictEqual({
-    status: 'applied',
-    itemID: proposal.itemID,
-    version: 1,
-  });
-});
-
-test('it shows the conversation your reason for a proposal you rejected in the web client on its next turn', async () => {
-  const ctx = await setupTest();
-  const api = await createTestClient(ctx);
-
-  ctx.guest.addReplies(
-    {
-      toolUse: {
-        name: 'memory.remember',
-        input: { gist: 'a gist', topic: 'a topic', text: 'Plays squash daily' },
-      },
-    },
-    { text: 'Noted.' },
-    { text: 'Understood.' },
-  );
-
-  await sendClientMessage(api.client, { text: 'I played squash today.' }, 'Noted.');
-
-  const listed = await api.client.approvals.listItems();
-
-  const [item] = listed.items;
-
-  invariant(item);
-
-  const proposal = item.proposal;
-
-  await api.client.approvals.answerProposal({
-    clientActionID: crypto.randomUUID(),
-    proposalID: proposal.proposalID,
-    actionHash: proposal.actionHash,
-    choice: 'decline',
-    note: 'only on weekends, not every day',
-  });
-
-  await sendClientMessage(api.client, { text: 'Did you save the squash thing?' }, 'Understood.');
-
-  expect(ctx.guest.turns.at(-1)?.input).toMatchObject([
-    {
-      text: expect.toInclude(
-        `Your memory proposal ${proposal.shortID} was declined: only on weekends, not every day`,
-      ),
-    },
-  ]);
-});
-
 test('it logs no info event, its stop included, at the warn level the configuration sets', async () => {
   const nixie = await startInProcessNixie({ logLevel: 'warn' });
 
@@ -900,23 +811,33 @@ test('it warns of a key no module reads and starts', async () => {
   });
 });
 
-test('it refuses to start when a pronoun names a settings entry the secrets file lacks, and exits 1', async () => {
+test('it warns of the keys that an older release read, and starts', async () => {
   const nixie = await startInProcessNixie({
-    extraConfig: ['owner:', '  pronouns: { they: deployment:owner_they, their: their }'],
-    extraSecrets: ['settings:', '  owner_name: Wren Halloway'],
+    extraConfig: [
+      'owner:',
+      '  pronouns: { they: she, their: her }',
+      'memory:',
+      '  evidence_window: 5',
+      'policy:',
+      '  consent:',
+      '    link_max_age: 12',
+    ],
   });
+
+  await nixie.waitForLogEvent('ready');
+
+  nixie.signalStop();
 
   const exitCode = await nixie.exited;
-  const failure = await nixie.waitForLogEvent('command.failed');
 
-  expect(exitCode).toBe(1);
+  expect(exitCode).toBe(0);
 
-  expect(failure).toMatchObject({
-    command: 'serve',
-    message: expect.toInclude(
-      'deployment:owner_they names a setting, and the secrets file has no settings entry owner_they',
-    ),
-  });
+  expect(
+    nixie
+      .readLogEvents()
+      .filter((entry) => entry['event'] === 'config.unknown_key')
+      .map((entry) => entry['key']),
+  ).toStrictEqual(['memory.evidence_window', 'owner.pronouns', 'policy.consent']);
 });
 
 test('it resets the running server through the reset command, which exits 0 with the server', async () => {

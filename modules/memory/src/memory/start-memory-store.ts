@@ -11,14 +11,19 @@ import { updateStoreIndexes } from '../moment/store/update-store-indexes';
 import { memoryItemErasableDescriptor } from '../record/memory-item-erasable-descriptor';
 import { momentErasableDescriptor } from '../record/moment-erasable-descriptor';
 import type { ItemIDStore, MemoryContext, MemoryStore, StoreParts } from '../types';
+import type { LapsedMemoryProposal } from '../upgrade/lapse-open-proposals';
+import { lapseOpenProposals } from '../upgrade/lapse-open-proposals';
 import { makeDeliveryLock } from '../utils/make-delivery-lock';
-import type { MemoryGate } from './build-memory-gate';
-import { buildMemoryGate } from './build-memory-gate';
 import { buildMemoryStore } from './build-memory-store';
+import type { MemoryWriter } from './build-memory-writer';
+import { buildMemoryWriter } from './build-memory-writer';
 import { removeLeftKeys } from './remove-left-keys';
 
-export interface StartedMemoryStore extends MemoryStore, MemoryGate, ItemIDStore {
+export interface StartedMemoryStore extends MemoryStore, MemoryWriter, ItemIDStore {
   readonly moments: MomentStore;
+
+  // Lapses each memory proposal that an older release left open, and lists what each one held.
+  readonly lapseOpenProposals: () => Promise<readonly LapsedMemoryProposal[]>;
 
   readonly waitForSemanticIndex: () => Promise<boolean>;
   readonly stop: () => Promise<void>;
@@ -40,7 +45,7 @@ export async function startMemoryStore(context: MemoryContext): Promise<StartedM
   return {
     ...buildMemoryStore(parts, erasure),
     ...buildItemIDStore(parts),
-    ...buildMemoryGate(parts),
+    ...buildMemoryWriter(parts),
     moments: buildMomentStore(
       context,
       parts.moments,
@@ -49,6 +54,7 @@ export async function startMemoryStore(context: MemoryContext): Promise<StartedM
         ...buildMomentErasable(context, parts.moments, context.logIndex),
       }) ?? null,
     ),
+    lapseOpenProposals: () => lapseOpenProposals(parts),
     waitForSemanticIndex: async () => {
       const isReady = await updated.rebuilt;
 

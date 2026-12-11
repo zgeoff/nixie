@@ -8,7 +8,7 @@ import { startTestMemory } from './start-test-memory';
 async function setupTest() {
   const clock = createFakeClock({ startMs: Date.parse('2026-11-02T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   return { memory, seed: buildMemorySeeder({ store: memory.store, log: memory.log, clock }) };
 }

@@ -5,7 +5,7 @@ import { PinnedCoreFullError } from '../utils/error/pinned-core-full-error';
 import { getPinnedCoreBudget } from './get-pinned-core-budget';
 
 export function requirePinnedCoreRoom(
-  context: Pick<MemoryContext, 'pinnedCoreTokens' | 'gate'>,
+  context: Pick<MemoryContext, 'pinnedCoreTokens' | 'ownerName'>,
   pinned: readonly RecalledItem[],
   pin: CorePin,
 ): void {

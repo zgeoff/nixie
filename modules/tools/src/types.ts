@@ -6,7 +6,6 @@ import type {
   WriteTransaction,
 } from '@heynixie/log/records';
 import type {
-  AllowingRule,
   CallDestination,
   Effect,
   EffectDeclaration,
@@ -59,9 +58,9 @@ export interface ToolContext extends ToolResolveContext {
   // the sequence of this call's tool_called record
   readonly callSequence: number;
 
-  // What the decision point said about a call to a tool that declares memory_write. A call with no
-  // verdict runs every check of the tool's own gate.
-  readonly verdict?: MemoryWriteVerdict;
+  // Set on a call that runs after the user approved it, which a tool that shows the user what it
+  // will do uses to run what the user saw.
+  readonly isApproved?: true;
 
   // The allow rules that matched the call and list the tool by its exact name, present only when
   // a rule allowed the call and one such rule matched.
@@ -71,14 +70,6 @@ export interface ToolContext extends ToolResolveContext {
   // so the tool passes it to each request it sends.
   readonly signal?: AbortSignal;
 }
-
-export type MemoryWriteVerdict =
-  | { readonly kind: 'rule-allow'; readonly rules: readonly AllowingRule[] }
-  | {
-      readonly kind: 'rule-ask';
-      readonly rule: { readonly id: string; readonly revision: number };
-    }
-  | { readonly kind: 'gate' };
 
 export type ToolOutcome =
   | ({ readonly status: 'ok' } & DirectResult)
@@ -361,12 +352,14 @@ export interface ToolVariants {
   readonly declarations: Readonly<Record<string, EffectDeclaration>>;
 }
 
-// The sources and arguments that the decision point reads for a call, when the frame's sources and
-// the model's raw input would misstate them.
+// The arguments, and the sources when the step's would misstate them, that the decision point reads
+// for a call.
 export type PolicyFactsResolution =
   | {
       readonly status: 'ok';
-      readonly sources: readonly RuleSource[];
+
+      // absent, the step's sources stand
+      readonly sources?: readonly RuleSource[];
       readonly args: JSONObject;
     }
   | { readonly status: 'error'; readonly message: string };

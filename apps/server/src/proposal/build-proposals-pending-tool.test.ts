@@ -1,39 +1,42 @@
 import { expect, test } from 'bun:test';
-import { waitForCondition } from '@heynixie/testing';
 import { parseFencedResult } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createTestClient } from '../test-utils/create-test-client';
-import { runHostCommand } from '../test-utils/run-host-command';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 async function setupTest() {
-  const pendingSchema = z.array(z.object({ proposalID: z.string() }));
   const textBlock = z.object({ type: z.literal('text'), text: z.string() });
   const answerSchema = z.object({ content: z.array(textBlock) });
 
-  const nixie = await startInProcessNixie();
+  const nixie = await startInProcessNixie({
+    extraRulesText: 'ask-memory-writes:\n  outcome: ask\n  effects: [memory_write]\n',
+  });
+
   const api = await createTestClient(nixie);
 
+  // An ask rule holds each memory write, so the call waits as an action proposal
   const propose = async (text: string) => {
     nixie.guest.addReplies(
-      { toolUse: { name: 'memory.remember', input: { gist: 'a gist', topic: 'a topic', text } } },
+      {
+        toolUse: {
+          name: 'memory.remember',
+          input: { gist: 'a gist', topic: 'a topic', text, eventIDs: ['1'] },
+        },
+      },
       { text: 'Noted.' },
     );
 
     await sendClientMessage(api.client, { text: `Note down: ${text}` }, 'Noted.');
 
-    const listed = await runHostCommand(nixie.configPath, ['memory-pending']);
+    const listed = await api.client.approvals.listItems();
 
-    const proposals = pendingSchema.parse(JSON.parse(listed.stdout));
-    const newest = proposals.at(-1);
+    const newest = listed.items.at(-1);
 
     invariant(newest);
 
-    const read = await api.client.approvals.readProposals({ proposalIDs: [newest.proposalID] });
-
-    return { proposalID: newest.proposalID, shortID: read.proposals[0]?.proposal.shortID ?? '' };
+    return { proposalID: newest.proposal.proposalID, shortID: newest.proposal.shortID };
   };
 
   const readLastResult = () => {
@@ -56,12 +59,12 @@ async function setupTest() {
   return { nixie, api, propose, readLastResult };
 }
 
-test('it lists a memory proposal of the conversation with its change, gist, topic and text', async () => {
+test('it lists a held memory write of the conversation as an action proposal with the line of its card', async () => {
   const ctx = await setupTest();
   const proposed = await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposal.list_pending', input: { by: 'me', text: true } } },
+    { toolUse: { name: 'proposal.list_pending', input: { by: 'me' } } },
     { text: 'One waits.' },
   );
 
@@ -73,13 +76,10 @@ test('it lists a memory proposal of the conversation with its change, gist, topi
       proposals: [
         {
           shortID: proposed.shortID,
-          family: 'memory',
+          family: 'action',
           task: null,
           state: 'pending',
-          change: 'add',
-          gist: 'a gist',
-          topic: 'a topic',
-          text: 'Keeps two cats',
+          sentence: expect.toInclude('memory.remember'),
         },
       ],
     },
@@ -99,56 +99,6 @@ test("it lists none of the conversation's proposals under tasks when it started 
   await sendClientMessage(ctx.api.client, { text: 'What do my tasks hold?' }, 'None.');
 
   expect(ctx.readLastResult().result).toStrictEqual({ proposals: [] });
-});
-
-test('it lists a proposal of the conversation under tasks once a task it started merged into it', async () => {
-  const ctx = await setupTest();
-  const proposed = await ctx.propose('Keeps two cats');
-
-  ctx.nixie.guest.addKindReplies(
-    'conversation',
-    {
-      toolUse: {
-        name: 'task.start',
-        input: {
-          name: 'Cat note',
-          brief: 'Save that the owner keeps two cats.',
-          memory: 'read',
-          tools: ['memory.remember'],
-        },
-      },
-    },
-    { text: 'Started.' },
-  );
-
-  ctx.nixie.guest.addKindReplies(
-    'worker',
-    {
-      toolUse: {
-        name: 'memory.remember',
-        input: { gist: 'a gist', topic: 'a topic', text: 'Keeps two cats' },
-      },
-    },
-    { text: 'Saved.' },
-  );
-
-  await sendClientMessage(ctx.api.client, { text: 'Start the cat note.' }, 'Started.');
-
-  await waitForCondition(
-    () => ctx.nixie.toolResults.filter((result) => result.name === 'memory.remember').length >= 2,
-  );
-
-  ctx.nixie.guest.addKindReplies(
-    'conversation',
-    { toolUse: { name: 'proposal.list_pending', input: { by: 'tasks' } } },
-    { text: 'One waits.' },
-  );
-
-  await sendClientMessage(ctx.api.client, { text: 'What do my tasks hold?' }, 'One waits.');
-
-  expect(ctx.readLastResult().result).toMatchObject({
-    proposals: [{ shortID: proposed.shortID, family: 'memory', task: null }],
-  });
 });
 
 test('it lists a card as not seen yet until the user had it on screen, then as seen with the time', async () => {

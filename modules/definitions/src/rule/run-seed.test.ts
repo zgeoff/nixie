@@ -127,12 +127,12 @@ test('it seeds the persona and records the source ID, the revision and the conte
   });
 });
 
-test('it builds the policy from the prompt overrides it seeds, keeps them in force, and writes no override text to the event log', async () => {
+test('it keeps the prompt overrides it seeds in force, and writes no override text to the event log', async () => {
   const ctx = await setupTest();
 
   await writeFile(
     join(ctx.root, 'nixie.yaml'),
-    'format: 3\nprompts:\n  retirement-checker:\n    safety: prompts/retire.md\n',
+    'format: 3\nprompts:\n  compaction:\n    safety: prompts/retire.md\n',
   );
 
   await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
@@ -153,10 +153,9 @@ test('it builds the policy from the prompt overrides it seeds, keeps them in for
   invariant(result.status === 'seeded');
 
   const prompts = {
-    'retirement-checker': { parts: { safety: 'Give one plain reason.' }, template: null },
+    compaction: { parts: { safety: 'Give one plain reason.' }, template: null },
   };
 
-  expect(buildPolicy).toHaveBeenCalledExactlyOnceWith(prompts);
   expect(inForce?.prompts).toStrictEqual(prompts);
   expect(JSON.stringify(result.record.payload)).not.toInclude('Give one plain reason');
 });

@@ -5,6 +5,7 @@ import { readItemKeys } from '../item-key/read-item-keys';
 import type { ItemValueKey } from '../item-key/types';
 import { itemLabelsCodec } from '../label/item-labels-codec';
 import { readMomentExport } from '../moment/read-moment-export';
+import { showSources } from '../source/show-sources';
 import type {
   MemoryContext,
   MemoryLabelRow,
@@ -12,8 +13,8 @@ import type {
   MemorySubject,
   MemoryTables,
   MemoryVersionRow,
+  ShownMemorySource,
 } from '../types';
-import { findCheckerModel } from '../utils/checker/find-checker-model';
 import { getRowSubject } from '../utils/get-row-subject';
 import { getItemShortID } from '../utils/item/get-item-short-id';
 import { parseChecks } from '../utils/parse-checks';
@@ -121,8 +122,12 @@ async function loadExportItems(
     readBridgeMarks(log.writer.db, readableIDs),
   ]);
 
-  const [values, labelKeys] = await Promise.all([
+  const [values, shown, labelKeys] = await Promise.all([
     readVersionValues(log, log.writer.db, versions),
+    showSources(
+      log.writer.db,
+      versions.map((version) => version.sources),
+    ),
     readItemKeys(
       log,
       labels.map((label) => ({
@@ -135,6 +140,10 @@ async function loadExportItems(
 
   const valuesByVersion = new Map(
     versions.map((version, index) => [buildVersionKey(version), values[index]]),
+  );
+
+  const sourcesByVersion = new Map(
+    versions.map((version, index) => [buildVersionKey(version), shown[index] ?? []]),
   );
 
   const keysByLabel = new Map(labels.map((label, index) => [label.sequence, labelKeys[index]]));
@@ -151,6 +160,7 @@ async function loadExportItems(
               log,
               marks,
               valuesByVersion,
+              sourcesByVersion,
               keysByLabel,
               versions: versionsByItem.get(row.item_id) ?? [],
               labels: labelsByItem.get(row.item_id) ?? [],
@@ -211,6 +221,7 @@ interface ItemParts {
   readonly log: ExportLog;
   readonly marks: BridgeMarks;
   readonly valuesByVersion: ReadonlyMap<string, VersionValue | undefined>;
+  readonly sourcesByVersion: ReadonlyMap<string, readonly ShownMemorySource[]>;
   readonly keysByLabel: ReadonlyMap<number, ItemValueKey | undefined>;
   readonly versions: readonly MemoryVersionRow[];
   readonly labels: readonly MemoryLabelRow[];
@@ -300,10 +311,16 @@ function loadExportVersion(row: MemoryVersionRow, parts: ItemParts): ExportVersi
       proposalID: row.proposal_id,
       checks,
       writerModel: row.model,
-      checkerModel: findCheckerModel(checks),
       snapshotHash: row.snapshot_hash,
       recordedAt: new Date(row.recorded_at).toISOString(),
     },
+    sources: (parts.sourcesByVersion.get(buildVersionKey(row)) ?? []).map((source) => ({
+      eventID: source.eventID,
+      kind: source.kind,
+      tool: source.tool,
+      task: source.task,
+      isForgotten: source.isForgotten,
+    })),
   };
 }
 

@@ -4,7 +4,6 @@ import { choiceSchema } from './choice-schema';
 import { entryKeySchema } from './entry-key-schema';
 import { imageNotFoundError } from './image-not-found-error';
 import { lockedTapErrors } from './locked-tap-errors';
-import { memoryProposalSchema } from './memory-view-contract';
 import { noPasskeyError } from './no-passkey-error';
 import { passkeyFailedError } from './passkey-failed-error';
 import { prfUnlockSchema } from './prf-unlock-schema';
@@ -123,13 +122,12 @@ const bodySchema = z.object({
 
   // what the user may edit on a mail card before approving it
   mailEdit: z.object({ subject: z.boolean() }).optional(),
-  memory: memoryProposalSchema.optional(),
   package: proposalPackageSchema.optional(),
   code: proposalCodeSchema.optional(),
 });
 
 const itemSchema = z.object({
-  group: z.enum(['always_ask', 'routine', 'memory', 'deferred']),
+  group: z.enum(['always_ask', 'routine', 'deferred']),
   proposal: proposalSchema,
   body: bodySchema,
   task: taskSchema.nullable(),
@@ -223,12 +221,6 @@ const deferSettingsSchema = z.object({
   zone: z.string(),
 });
 
-const memoryAnswerSchema = z.object({
-  editedText: z.string().optional(),
-  revisionOf: z.object({ itemID: z.string(), version: versionSchema }).optional(),
-  ignoreCloseMatch: z.boolean().optional(),
-});
-
 // An edit of a mail card, on an approve. Each part that is absent stays as the card showed it.
 const mailAnswerSchema = z.object({
   subject: z.string().optional(),
@@ -251,7 +243,6 @@ const answerSchema = z.object({
   deferUntil: z.date().optional(),
   note: z.string().min(1).max(500).optional(),
   clientActionID: z.uuid(),
-  memory: memoryAnswerSchema.optional(),
   mail: mailAnswerSchema.optional(),
 });
 
@@ -267,7 +258,6 @@ const passkeyAnswerSchema = answerSchema.extend({
 });
 
 const ruleRefSchema = z.object({ id: z.string(), revision: versionSchema });
-const closeMatchSchema = z.object({ itemID: z.string(), text: z.string(), version: versionSchema });
 
 const approvedSchema = z.object({
   proposalID: z.string(),
@@ -276,18 +266,7 @@ const approvedSchema = z.object({
 });
 
 const closedSchema = z.object({ proposalID: z.string(), state: z.enum(['declined', 'deferred']) });
-
-const closeMatchResultSchema = z.object({
-  proposalID: z.string(),
-  state: z.literal('pending'),
-  closeMatch: closeMatchSchema,
-});
-
-const resultSchema = z.discriminatedUnion('state', [
-  approvedSchema,
-  closedSchema,
-  closeMatchResultSchema,
-]);
+const resultSchema = z.discriminatedUnion('state', [approvedSchema, closedSchema]);
 
 const refusedSchema = z.object({
   proposalID: z.string(),

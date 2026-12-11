@@ -57,7 +57,6 @@ export { replayDecision } from '../../rule/replay-decision';
 export { toStoredDecision } from '../../rule/to-stored-decision';
 
 export type {
-  AllowingRule,
   AskCause,
   CallDestination,
   ConditionError,
@@ -66,7 +65,6 @@ export type {
   Effect,
   EffectDeclaration,
   EffectOverride,
-  MemoryWriteFacts,
   NamingRule,
   ConnectionScope,
   PolicyCall,
@@ -101,9 +99,6 @@ export {
 } from '../../rule/rule-body-schema';
 
 export { isRuleMatch } from '../../rule/is-rule-match';
-export type { RuleNeed } from '../../memory/is-need-met';
-export { isNeedMet } from '../../memory/is-need-met';
-export { listUncoveredMemoryWrites } from '../../memory/list-uncovered-memory-writes';
 export { policyRecordTopics } from '../../policy/policy-record-topics';
 export { checkCondition } from '../../condition/check-condition';
 export { describeCondition } from '../../condition/describe-condition';

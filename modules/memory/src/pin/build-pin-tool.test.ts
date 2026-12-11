@@ -35,7 +35,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
   };
 }
 
-test("it proposes a pin of the item a short ID names, for the owner's review", async () => {
+test('it pins the item a short ID names at once, and shows the pinned core the item', async () => {
   const ctx = await setupTest();
 
   const item = await ctx.memory.store.remember({
@@ -56,16 +56,15 @@ test("it proposes a pin of the item a short ID names, for the owner's review", a
     ctx.toolCallOptions,
   );
 
-  const pending = await ctx.memory.store.proposals.listPending();
+  const core = await ctx.memory.store.readPinnedCore();
 
   expect(result.structuredContent).toStrictEqual({
-    status: 'proposed',
-    proposalID: expect.toBeString(),
-    reason: expect.toBeString(),
-    merged: false,
+    status: 'applied',
+    itemID: shortID,
+    version: 1,
   });
 
-  expect(pending).toMatchObject([{ operation: 'pin', itemID: item.itemID, targetVersion: 1 }]);
+  expect(core.map((pinned) => pinned.itemID)).toStrictEqual([item.itemID]);
 });
 
 test('it answers a pin of a retired item with an error that names its short ID', async () => {
@@ -133,7 +132,6 @@ test('it answers a pin of a version the item moved past with an error, and write
     ctx.toolCallOptions,
   );
 
-  const pending = await ctx.memory.store.proposals.listPending();
   const records = await readRecords(ctx.memory.log, { afterSequence: 0, kinds: ['memory.pinned'] });
 
   expect(result).toMatchObject({
@@ -146,6 +144,5 @@ test('it answers a pin of a version the item moved past with an error, and write
     ],
   });
 
-  expect(pending).toStrictEqual([]);
   expect(records).toStrictEqual([]);
 });

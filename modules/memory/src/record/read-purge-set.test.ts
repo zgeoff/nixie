@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { createMemoryItem } from '../test-utils/create-memory-item';
-import { createQuotedProposal } from '../test-utils/create-quoted-proposal';
+import { declineMemoryProposal, seedQuotedProposal } from '../test-utils/seed-memory-proposal';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { readPurgeSet } from './read-purge-set';
 
@@ -12,7 +12,7 @@ async function setupTest() {
 test('it returns each live item that quotes the record, and each pending new-item proposal that quotes it', async () => {
   const ctx = await setupTest();
 
-  const quoted = await createQuotedProposal(ctx.memory, {
+  const quoted = await seedQuotedProposal(ctx.memory, {
     message: 'I keep bees on the allotment.',
     text: 'The owner keeps bees.',
     quote: 'I keep bees',
@@ -58,17 +58,13 @@ test('it returns each live item that quotes the record, and each pending new-ite
 test('it leaves out an item that a forget began on, and a rejected proposal for a new item', async () => {
   const ctx = await setupTest();
 
-  const quoted = await createQuotedProposal(ctx.memory, {
+  const quoted = await seedQuotedProposal(ctx.memory, {
     message: 'I keep bees on the allotment.',
     text: 'The owner keeps bees.',
     quote: 'I keep bees',
   });
 
-  await ctx.memory.store.proposals.reject({
-    proposalID: quoted.proposal.proposalID,
-    actionHash: quoted.proposal.actionHash,
-    identityID: 'identity-1',
-  });
+  await declineMemoryProposal(ctx.memory, quoted.proposal);
 
   const forgotten = await ctx.memory.store.remember({
     text: 'Keeps bees on the roof',
@@ -91,17 +87,13 @@ test('it leaves out an item that a forget began on, and a rejected proposal for 
 test('it returns an item that quotes the record in a state the caller names, and leaves it out otherwise', async () => {
   const ctx = await setupTest();
 
-  const quoted = await createQuotedProposal(ctx.memory, {
+  const quoted = await seedQuotedProposal(ctx.memory, {
     message: 'I keep bees on the allotment.',
     text: 'The owner keeps bees.',
     quote: 'I keep bees',
   });
 
-  await ctx.memory.store.proposals.reject({
-    proposalID: quoted.proposal.proposalID,
-    actionHash: quoted.proposal.actionHash,
-    identityID: 'identity-1',
-  });
+  await declineMemoryProposal(ctx.memory, quoted.proposal);
 
   const retired = await ctx.memory.store.remember({
     text: 'Keeps bees on the roof',
@@ -124,18 +116,14 @@ test('it returns an item whose rejected proposal quotes the record', async () =>
   const ctx = await setupTest();
   const item = await createMemoryItem(ctx.memory.store, { text: 'Keeps bees on the roof' });
 
-  const quoted = await createQuotedProposal(ctx.memory, {
+  const quoted = await seedQuotedProposal(ctx.memory, {
     message: 'I keep two hives now.',
     text: 'Keeps two hives of bees.',
     quote: 'two hives',
     target: item,
   });
 
-  await ctx.memory.store.proposals.reject({
-    proposalID: quoted.proposal.proposalID,
-    actionHash: quoted.proposal.actionHash,
-    identityID: 'identity-1',
-  });
+  await declineMemoryProposal(ctx.memory, quoted.proposal);
 
   const set = await readPurgeSet(ctx.memory.log.writer.db, quoted.recordSequence, [
     'active',

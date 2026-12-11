@@ -47,7 +47,7 @@ async function setupTest() {
         clientActionID: crypto.randomUUID(),
       });
     },
-    readCount: () => readNoticeApprovalCount(api.context, deps, () => null),
+    readCount: () => readNoticeApprovalCount(api.context, deps),
   };
 }
 

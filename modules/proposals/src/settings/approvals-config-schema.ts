@@ -23,7 +23,6 @@ const deferSchema = z.strictObject({
 
 export const lapseDaysSchema = z.strictObject({
   action: z.int().positive().default(3).describe('Days a held action waits before it lapses.'),
-  memory: z.int().positive().default(14).describe('Days a memory proposal waits before it lapses.'),
   skill: z.int().positive().default(14).describe('Days a skill write waits before it lapses.'),
   rule_change: z
     .int()

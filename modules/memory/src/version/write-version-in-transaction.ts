@@ -5,6 +5,7 @@ import { writeLabelsInTransaction } from '../label/write-labels-in-transaction';
 import type {
   Labels,
   MemoryChange,
+  MemorySource,
   MemorySubject,
   MemoryTables,
   Provenance,
@@ -36,6 +37,9 @@ export interface NewVersion {
   readonly evidence: QuoteEvidence | null;
   readonly intentEvidence: QuoteEvidence | null;
   readonly until: number | null;
+
+  // the events the version cites
+  readonly sources: readonly MemorySource[];
 
   readonly subject?: MemorySubject;
 }
@@ -275,6 +279,16 @@ function buildRecords(parts: StoreParts, written: SealedVersion): readonly Recor
     noticeKey: written.plan.noticeKey ?? null,
     ...(written.next.change === 'created' ? { shortID: written.shortID } : {}),
     ...(written.next.until === null ? {} : { until: written.next.until }),
+    ...(written.next.sources.length === 0
+      ? {}
+      : {
+          sources: written.next.sources.map((source) => ({
+            eventID: source.eventID,
+            kind: source.kind,
+            tool: source.tool,
+            task: source.task,
+          })),
+        }),
   };
 
   const approval = written.plan.approval;

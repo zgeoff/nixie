@@ -346,7 +346,7 @@ test('it undoes the creation of an item by retiring it', async () => {
 test('it clears the end time when it undoes a lapse, so the next sweep leaves the item active', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -373,7 +373,7 @@ test('it clears the end time when it undoes a lapse, so the next sweep leaves th
 test('it keeps the end time of the version it returns to when it undoes an edit', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',

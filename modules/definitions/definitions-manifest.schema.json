@@ -44,39 +44,8 @@
           "properties": {
             "writer": {},
             "consolidator": {},
-            "content-checker": {
-              "type": "object",
-              "properties": {
-                "_template": {
-                  "type": "string"
-                },
-                "nameRule": {
-                  "type": "string"
-                },
-                "instruction": {
-                  "type": "string"
-                },
-                "safety": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false
-            },
-            "retirement-checker": {
-              "type": "object",
-              "properties": {
-                "_template": {
-                  "type": "string"
-                },
-                "instruction": {
-                  "type": "string"
-                },
-                "safety": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false
-            },
+            "content-checker": {},
+            "retirement-checker": {},
             "session": {
               "type": "object",
               "properties": {

@@ -285,7 +285,6 @@ function startDoubles(stack: AsyncDisposableStack): TestDoubles {
   return { model, checkerModel, provider };
 }
 
-const checkerTimeoutMs = 60 * 60 * 1000;
 const defaultVoicePricePerMinute = 0.05;
 
 // A test that scripts the checker's answers gives it its own model.
@@ -297,14 +296,14 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
 
   return {
     config: [
-      // The checker's timeout runs on the harness clock, which a suite advances in steps while the
-      // check starts the real SDK on the wall clock. On a busy host 2 steps outran the default
-      // timeout mid-check, and the write became a proposal instead of the active item.
-      'memory:',
-      `  checker_timeout_ms: ${String(checkerTimeoutMs)}`,
-      ...Object.entries(options.memoryConfig ?? {}).map(
-        ([name, value]) => `  ${name}: ${String(value)}`,
-      ),
+      ...(Object.keys(options.memoryConfig ?? {}).length === 0
+        ? []
+        : [
+            'memory:',
+            ...Object.entries(options.memoryConfig ?? {}).map(
+              ([name, value]) => `  ${name}: ${String(value)}`,
+            ),
+          ]),
       ...(voicePricePerMinute === undefined
         ? []
         : ['voice:', '  provider: gpt-live', '  credential: deployment:speech']),

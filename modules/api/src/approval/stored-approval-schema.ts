@@ -3,7 +3,6 @@ import { z } from 'zod';
 const stateSchema = z.enum(['pending', 'deferred', 'approved', 'declined', 'lapsed', 'withdrawn']);
 const hashesSchema = z.object({ actionHash: z.string(), ruleHash: z.string().nullable() });
 const ruleRefSchema = z.object({ id: z.string(), revision: z.number() });
-const closeMatchSchema = z.object({ itemID: z.string(), text: z.string(), version: z.number() });
 
 const approvedSchema = z.object({
   proposalID: z.string(),
@@ -13,15 +12,9 @@ const approvedSchema = z.object({
 
 const closedSchema = z.object({ proposalID: z.string(), state: z.enum(['declined', 'deferred']) });
 
-const pendingSchema = z.object({
-  proposalID: z.string(),
-  state: z.literal('pending'),
-  closeMatch: closeMatchSchema,
-});
-
 const answeredSchema = z.object({
   status: z.literal('answered'),
-  result: z.discriminatedUnion('state', [approvedSchema, closedSchema, pendingSchema]),
+  result: z.discriminatedUnion('state', [approvedSchema, closedSchema]),
 });
 
 const refusalSchema = z.discriminatedUnion('error', [

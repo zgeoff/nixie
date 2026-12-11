@@ -6,8 +6,8 @@ import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { startTestMemory } from '../test-utils';
 import { createMemoryItem } from '../test-utils/create-memory-item';
-import { createProposal } from '../test-utils/create-proposal';
 import { readFencedToolResult } from '../test-utils/read-fenced-tool-result';
+import { seedMemoryProposal } from '../test-utils/seed-memory-proposal';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
 import type { LogPageQuery } from './read-log-page';
 import { readLogEntry, readLogPage } from './read-log-page';
@@ -1148,7 +1148,7 @@ test('it prints the short ID of a moment and an item that sit in an object under
 
 test('it prints the derived short ID of a proposal for a stored UUID, while its row exists and after it is gone', async () => {
   const ctx = await setupTest();
-  const proposal = await createProposal(ctx.memory.store, { text: 'Keeps a brass compass' });
+  const proposal = await seedMemoryProposal(ctx.memory, { text: 'Keeps a brass compass' });
 
   const goneUUID = '0b4e7a3c-52d1-4f08-9a6e-3c1d8f27b5a9';
 
@@ -1171,7 +1171,7 @@ test('it prints the derived short ID of a proposal for a stored UUID, while its 
 
 test('it prints the short ID of an uppercase stored proposal UUID that memory.pending shows', async () => {
   const ctx = await setupTest();
-  const proposal = await createProposal(ctx.memory.store, { text: 'Keeps a brass compass' });
+  const proposal = await seedMemoryProposal(ctx.memory, { text: 'Keeps a brass compass' });
 
   const texts = await ctx.readToolEntries([
     { result: { proposalID: proposal.proposalID.toUpperCase() } },

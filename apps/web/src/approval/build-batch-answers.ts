@@ -6,8 +6,8 @@ type BatchAnswer = ContractInputs['approvals']['answerProposals']['answers'][num
 // The host takes this many answers in one call.
 const answersPerCall = 100;
 
-// A routine row that waits for an answer, which a batch approve may take. An always-ask, lifting,
-// memory or deferred row never joins a batch.
+// A routine row that waits for an answer, which a batch approve may take. An always-ask, lifting
+// or deferred row never joins a batch.
 export function isBatchable(entry: SeenApproval): boolean {
   const proposal = entry.item.proposal;
 

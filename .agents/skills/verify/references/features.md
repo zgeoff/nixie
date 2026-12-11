@@ -10,7 +10,7 @@
 
 - [chat](feature-chat.md): Send a message, drop in audio, and read the reply
 - [conversation-reset](feature-conversation-reset.md): Reset the conversation from the host
-- [memory](feature-memory.md): Approve a proposed memory, and browse memory
+- [memory](feature-memory.md): Read what memory cites, and browse memory
 - [notebook](feature-notebook.md): Browse, retire and forget notes
 - [images](feature-images.md): Draw and edit a picture, and browse images
 

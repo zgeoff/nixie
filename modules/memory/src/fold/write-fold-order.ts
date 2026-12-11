@@ -1,9 +1,9 @@
 import { writeRecords } from '@heynixie/log/records';
-import type { WriteCaller } from '../gate/gate-context';
 import type { FoldOrder } from '../index-block/collect-topic-rows';
 import { readIndexRows } from '../index-block/read-index-rows';
 import type { MemorySubject, StoreParts } from '../types';
 import { TopicMoveError } from '../utils/error/topic-move-error';
+import type { WriteCaller } from '../write/types';
 
 export interface FoldOrderRequest {
   readonly subject: MemorySubject;

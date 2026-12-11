@@ -1,28 +1,28 @@
 import type { ToolOutcome } from '@heynixie/tools/definition';
-import type { ModelWriteStore, WriteOutcome } from '../gate/gate-context';
 import type { ItemIDStore } from '../types';
-import { buildHiddenUUIDs } from '../utils/build-hidden-uuids';
 import { isWriteRefusal } from '../utils/error/is-write-refusal';
+import type { RememberOutcome, WrittenItem } from './types';
 
+// Runs a write and shapes its result for the model. A write that cites an event log.read cannot open
+// changed nothing, and its result names each such event.
 export async function runWriteCall(
-  memory: Pick<ItemIDStore, 'readShortIDs'> & Pick<ModelWriteStore, 'renderReviewReason'>,
-  call: () => Promise<WriteOutcome>,
+  memory: Pick<ItemIDStore, 'readShortIDs'>,
+  call: () => Promise<WrittenItem | RememberOutcome>,
   itemID: string | null = null,
 ): Promise<ToolOutcome> {
   try {
     const outcome = await call();
 
-    if (outcome.status === 'proposed') {
-      const { shortID, ...shown } = outcome;
-
+    if ('status' in outcome && outcome.status === 'unknown_event') {
       return {
         status: 'ok',
         result: {
-          ...shown,
-          proposalID: shortID,
-          reason: memory.renderReviewReason(outcome.reason),
+          status: 'error',
+          code: 'UNKNOWN_EVENT',
+          eventIDs: outcome.eventIDs.map(String),
         },
-        ...buildHiddenUUIDs([[shortID, outcome.proposalID]]),
+        isError: true,
+        refusalCode: 'UNKNOWN_EVENT',
       };
     }
 
@@ -30,7 +30,11 @@ export async function runWriteCall(
 
     return {
       status: 'ok',
-      result: { ...outcome, itemID: shortIDs.get(outcome.itemID) ?? outcome.itemID },
+      result: {
+        status: 'applied',
+        itemID: shortIDs.get(outcome.itemID) ?? outcome.itemID,
+        version: outcome.version,
+      },
     };
   } catch (error) {
     if (isWriteRefusal(error)) {

@@ -16,8 +16,7 @@ const memoryChange = memoryView.errors(reusedIDErrors).errors({
 });
 
 const itemIDSchema = z.string().min(1).max(200);
-const proposalOriginSchema = z.enum(['owner', 'conversation', 'task']);
-const originSchema = z.enum([...proposalOriginSchema.options, 'lapse']);
+const originSchema = z.enum(['owner', 'conversation', 'task', 'lapse']);
 const sourceSchema = z.enum(['owner', 'owner_data', 'untrusted']);
 const subjectSchema = z.enum(['owner', 'self', 'shared']);
 const kindSchema = z.enum(['fact', 'self']);
@@ -64,9 +63,20 @@ const ownerImageSchema = z.object({
   thread: z.string(),
 });
 
+// An event that a version cites, set by code from the event's record when the version was written.
+// A forget of the event leaves the source and marks it forgotten.
+const memorySourceSchema = z.object({
+  eventID: z.int().positive(),
+  isCut: z.boolean(),
+  isForgotten: z.boolean(),
+  kind: z.enum(['owner_message', 'assistant_message', 'tool_result', 'task_message']),
+  task: z.string().nullable(),
+  text: z.string().nullable(),
+  tool: z.string().nullable(),
+});
+
 const memoryVersionSchema = z.object({
   change: z.enum(['created', 'edited', 'retired', 'restored', 'undone']),
-  checkerModel: z.string().nullable(),
   checks: z.record(z.string(), z.unknown()).nullable(),
   evidence: evidenceSchema.nullable(),
   evidenceQuote: z.string().nullable(),
@@ -77,71 +87,13 @@ const memoryVersionSchema = z.object({
   proposalID: z.string().nullable(),
   recordedAt: z.date(),
   source: sourceSchema,
+  sources: z.array(memorySourceSchema),
   state: z.enum(['active', 'retired']),
   status: z.enum(['readable', 'shredded', 'unreadable']),
   taskID: z.string().nullable(),
   text: z.string().optional(),
   version: z.int().positive(),
   writerModel: z.string().nullable(),
-});
-
-const reviewReasonSchema = z.enum([
-  'no_quote',
-  'quote_not_typed',
-  'quote_in_quoted_block',
-  'invisible_character',
-  'token_missing',
-  'checker_not_asserted',
-  'checker_unsure',
-  'checker_unreachable',
-  'forgotten_evidence',
-  'ambiguous_target',
-  'pinned',
-
-  'other',
-  'self_note',
-  'from_photo',
-  'subject_change',
-  'labels',
-  'ask_rule',
-]);
-
-const proposalSourceSchema = z.object({
-  origin: proposalOriginSchema,
-  proposedAt: z.date(),
-  thread: z.string().nullable(),
-});
-
-const proposalLabelsSchema = z.object({
-  gist: z.string(),
-  isLabelOnly: z.boolean(),
-  topic: z.string(),
-  triggers: z.array(z.string()),
-});
-
-export const memoryProposalSchema = z.object({
-  actionHash: z.string(),
-  createdAt: z.date(),
-  evidence: evidenceSchema.nullable(),
-
-  image: ownerImageSchema.nullable(),
-  isPinned: z.boolean(),
-  itemID: z.string(),
-  kind: kindSchema,
-  labels: proposalLabelsSchema.nullable(),
-  lapseAt: z.date(),
-  newSubject: subjectSchema.nullable(),
-  operation: z.enum(['remember', 'retire', 'pin']),
-  origin: proposalOriginSchema,
-  proposalID: z.string(),
-  quote: z.string().nullable(),
-  reason: reviewReasonSchema,
-  source: sourceSchema,
-  sources: z.array(proposalSourceSchema),
-  subject: subjectSchema,
-  targetVersion: z.int().positive().nullable(),
-  text: z.string(),
-  until: z.date().nullable(),
 });
 
 const revisionTargetSchema = z.object({ itemID: itemIDSchema, version: z.int().positive() });

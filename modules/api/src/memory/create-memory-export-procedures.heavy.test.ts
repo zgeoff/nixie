@@ -1,10 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import {
-  defaultGateLimits,
-  defaultOwnerPronouns,
-  memoryExportSchema,
-  startMemoryStore,
-} from '@heynixie/memory';
+import { memoryExportSchema, startMemoryStore } from '@heynixie/memory';
 import { seedSharedKeyVersion } from '@heynixie/memory/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { buildTestClient } from '../test-utils/build-test-client';
@@ -20,21 +15,8 @@ async function setupTest() {
     log: api.context.log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),
     erasure: buildTestErasureRunner(api.context.log),
-    gate: {
-      check: () =>
-        Promise.resolve({
-          verdict: 'unsure',
-          reason: 'no checker is wired',
-          model: 'no-checker',
-          failure: 'error',
-        }),
-      clock: api.clock,
-      defaultZone: 'UTC',
-      limits: defaultGateLimits,
-      ownerName: 'the owner',
-      ownerPronouns: defaultOwnerPronouns,
-      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
-    },
+    clock: api.clock,
+    ownerName: 'the owner',
   });
 
   onTestFinished(() => memory.stop());

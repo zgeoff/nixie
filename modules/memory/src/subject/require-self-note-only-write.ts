@@ -1,6 +1,6 @@
-import type { WriteCaller } from '../gate/gate-context';
 import type { MemorySubject } from '../types';
 import { SelfNoteError } from '../utils/error/self-note-error';
+import type { WriteCaller } from '../write/types';
 
 // A tool that only the self-note grant gives a task writes self-notes and nothing else: a task
 // writes an owner or shared item only through a tool its definition lists.

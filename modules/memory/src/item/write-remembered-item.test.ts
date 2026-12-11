@@ -53,6 +53,7 @@ test('it creates an item at version 1 with its provenance', async () => {
       recorded_at: expect.toBeNumber(),
       until: null,
       previous_subject: null,
+      sources: null,
     },
   ]);
 });
@@ -291,7 +292,7 @@ test('it keeps no item text in plain form in nixie.db or any file beside it', as
 test('it refuses a new item whose end time has passed, and writes nothing', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const settled = await Promise.allSettled([
     memory.store.remember({
@@ -315,7 +316,7 @@ test('it refuses a new item whose end time has passed, and writes nothing', asyn
 test('it refuses an edit to an end time that is now', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -337,7 +338,7 @@ test('it refuses an edit to an end time that is now', async () => {
 test('it stores the end time of a new item on its version and its row', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const db = memory.writer.db.$extendTables<MemoryTables>();
 
@@ -366,7 +367,7 @@ test('it stores the end time of a new item on its version and its row', async ()
 test('it keeps the end time through an edit that leaves it out', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',
@@ -390,7 +391,7 @@ test('it keeps the end time through an edit that leaves it out', async () => {
 test('it clears the end time through an edit that sets it to null', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const memory = await startTestMemory({ gate: { clock } });
+  const memory = await startTestMemory({ clock });
 
   const item = await memory.store.remember({
     text: 'Is in Lisbon this week',

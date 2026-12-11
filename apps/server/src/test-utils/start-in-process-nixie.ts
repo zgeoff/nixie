@@ -56,6 +56,9 @@ export interface InProcessNixieOptions {
   // own.
   readonly hasStarterRules?: boolean;
 
+  // Rules written beside the starter rules, in a file of their own
+  readonly extraRulesText?: string;
+
   // Leave the section of the computer or the code tool out of the config, and its image out of the
   // manifest.
   readonly isComputerOff?: boolean;
@@ -201,6 +204,7 @@ async function startFirstRun(
     secrets: options.extraSecrets ?? [],
     definitions: options.extraDefinitions ?? [],
     hasStarterRules: options.hasStarterRules ?? true,
+    ...(options.extraRulesText === undefined ? {} : { extraRulesText: options.extraRulesText }),
     ...(options.taskDefinitions === undefined ? {} : { taskDefinitions: options.taskDefinitions }),
     ...(options.skills === undefined ? {} : { skills: options.skills }),
     ...(options.isComputerOff === true ? { isComputerOff: true } : {}),

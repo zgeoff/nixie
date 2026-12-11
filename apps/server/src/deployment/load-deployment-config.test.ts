@@ -48,7 +48,7 @@ test('it reads every section, with the default of each setting the file leaves o
       logLevel: 'info',
       outageNoticeMinutes: 10,
     },
-    owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
+    owner: { name: 'your human' },
     api: { readOnlyTokenHashes: [] },
     agent: { names: [] },
     compaction: { threshold: 0.8, headsUp: 0.7, summaryTokens: 2000 },
@@ -98,13 +98,12 @@ test('it reads every section, with the default of each setting the file leaves o
     forget_notices: { note: true, memory: true, moment: true, message: true },
     erasure: { stuckAfterMs: 300_000, expireAfterMs: 31_536_000_000 },
     policy: {
-      consent: { linkMaxAgeMs: 86_400_000 },
       proposedRules: { approvals: 3, windowDays: 30, quietDays: 30 },
       mandates: { maxHours: 24 },
     },
     approvals: {
       defer: { default_minutes: 60, evening_at: '18:00', morning_at: '08:00' },
-      lapse_days: { action: 3, memory: 14, skill: 14, rule_change: 14, prompt: 14 },
+      lapse_days: { action: 3, skill: 14, rule_change: 14, prompt: 14 },
       passkey_window_minutes: 10,
     },
     skills: { catalogShare: 0.02 },

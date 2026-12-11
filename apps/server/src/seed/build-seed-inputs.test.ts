@@ -12,7 +12,7 @@ test("it puts the queue check's tool declaration in the policy, beside the conve
   const config = {
     definitions: { source: { kind: 'path', path: '/srv/definitions' }, probeIntervalMs: 300_000 },
     models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
-    owner: { name: 'Marisol', pronouns: { they: 'she', their: 'her' } },
+    owner: { name: 'Marisol' },
   } as const;
 
   const tool = buildLogConnector(() => {}).tool;
@@ -23,7 +23,7 @@ test("it puts the queue check's tool declaration in the policy, beside the conve
     taskBounds: buildMockTaskStartBounds(),
   });
 
-  expect(inputs.buildPolicy({}).tools).toStrictEqual([
+  expect(inputs.buildPolicy().tools).toStrictEqual([
     {
       name: 'actions.log',
       effects: ['write'],
@@ -39,7 +39,7 @@ test("it puts the coding runner's queued actions in the policy and the task tool
   const config = {
     definitions: { source: { kind: 'path', path: '/srv/definitions' }, probeIntervalMs: 300_000 },
     models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
-    owner: { name: 'Marisol', pronouns: { they: 'she', their: 'her' } },
+    owner: { name: 'Marisol' },
   } as const;
 
   const tool = buildLogConnector(() => {}).tool;
@@ -51,7 +51,7 @@ test("it puts the coding runner's queued actions in the policy and the task tool
   });
 
   expect({
-    policy: inputs.buildPolicy({}).tools.map((declared) => declared.name),
+    policy: inputs.buildPolicy().tools.map((declared) => declared.name),
     taskTools: inputs.tasks.toolNames,
   }).toStrictEqual({
     policy: ['actions.log', 'coding.spawn', 'coding.stop'],
@@ -59,42 +59,11 @@ test("it puts the coding runner's queued actions in the policy and the task tool
   });
 });
 
-test.each([
-  ['Marisol', '064bebdbec40c8e49197351c720e2eb7ba3058e735722812830af2000fb1c303'],
-  ['your human', 'b582f6c5520cd5066d438bf554c1be4883e187308db8be2f94e448e3ff060a1a'],
-])(
-  'it builds the pinned policy hash from the built-in checker prompts for the owner name %s when no prompt has an override',
-  (name, policyHash) => {
-    const config = {
-      definitions: { source: { kind: 'path', path: '/srv/d' }, probeIntervalMs: 300_000 },
-      models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
-      owner: { name, pronouns: { they: 'she', their: 'her' } },
-    } as const;
-
-    const tool = buildLogConnector(() => {}).tool;
-
-    const snapshot = buildDefinitionsSnapshot({
-      skills: [],
-      conversationSkills: [],
-      tasks: [],
-      persona: '# P\n',
-      policy: buildSeedInputs(config, {
-        definitions: [],
-        actions: { logConnector: { tool }, queuedTools: [] },
-        taskBounds: buildMockTaskStartBounds(),
-      }).buildPolicy({}),
-      prompts: {},
-    });
-
-    expect(snapshot.policyHash).toBe(policyHash);
-  },
-);
-
 test("it changes the snapshot hash when the queue check's tool declaration changes", () => {
   const config = {
     definitions: { source: { kind: 'path', path: '/srv/definitions' }, probeIntervalMs: 300_000 },
     models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
-    owner: { name: 'Marisol', pronouns: { they: 'she', their: 'her' } },
+    owner: { name: 'Marisol' },
   } as const;
 
   const tool = buildLogConnector(() => {}).tool;
@@ -115,7 +84,7 @@ test("it changes the snapshot hash when the queue check's tool declaration chang
           definitions: [],
           actions: { logConnector: { tool: logTool }, queuedTools: [] },
           taskBounds: buildMockTaskStartBounds(),
-        }).buildPolicy({}),
+        }).buildPolicy(),
         prompts: {},
       }).snapshotHash,
   );
@@ -123,80 +92,11 @@ test("it changes the snapshot hash when the queue check's tool declaration chang
   expect(hashes[0]).not.toBe(hashes[1]);
 });
 
-test.each([
-  [
-    'content-checker',
-    { 'content-checker': { parts: { safety: 'Give one reason.' }, template: null } },
-  ],
-  [
-    'retirement-checker',
-    { 'retirement-checker': { parts: {}, template: '{{ parts.instruction }}' } },
-  ],
-] as const)('it changes the policy hash when the %s prompt has an override', (_label, prompts) => {
-  const config = {
-    definitions: { source: { kind: 'path', path: '/srv/d' }, probeIntervalMs: 300_000 },
-    models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
-    owner: { name: 'Marisol', pronouns: { they: 'she', their: 'her' } },
-  } as const;
-
-  const tool = buildLogConnector(() => {}).tool;
-
-  const inputs = buildSeedInputs(config, {
-    definitions: [],
-    actions: { logConnector: { tool }, queuedTools: [] },
-    taskBounds: buildMockTaskStartBounds(),
-  });
-
-  const snapshot = buildDefinitionsSnapshot({
-    skills: [],
-    conversationSkills: [],
-    tasks: [],
-    persona: '# P\n',
-    policy: inputs.buildPolicy(prompts),
-    prompts,
-  });
-
-  expect(snapshot.policyHash).not.toBe(
-    '064bebdbec40c8e49197351c720e2eb7ba3058e735722812830af2000fb1c303',
-  );
-});
-
-test('it keeps the policy hash when only a prompt other than the checkers has an override', () => {
-  const config = {
-    definitions: { source: { kind: 'path', path: '/srv/d' }, probeIntervalMs: 300_000 },
-    models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
-    owner: { name: 'Marisol', pronouns: { they: 'she', their: 'her' } },
-  } as const;
-
-  const tool = buildLogConnector(() => {}).tool;
-
-  const inputs = buildSeedInputs(config, {
-    definitions: [],
-    actions: { logConnector: { tool }, queuedTools: [] },
-    taskBounds: buildMockTaskStartBounds(),
-  });
-
-  const prompts = { compaction: { parts: { safety: 'Quote the owner.' }, template: null } };
-
-  const snapshot = buildDefinitionsSnapshot({
-    skills: [],
-    conversationSkills: [],
-    tasks: [],
-    persona: '# P\n',
-    policy: inputs.buildPolicy(prompts),
-    prompts,
-  });
-
-  expect(snapshot.policyHash).toBe(
-    '064bebdbec40c8e49197351c720e2eb7ba3058e735722812830af2000fb1c303',
-  );
-});
-
 test('it lets a file definition list a registered tool that a definition from chat cannot', () => {
   const config = {
     definitions: { source: { kind: 'path', path: '/srv/definitions' }, probeIntervalMs: 300_000 },
     models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
-    owner: { name: 'Marisol', pronouns: { they: 'she', their: 'her' } },
+    owner: { name: 'Marisol' },
   } as const;
 
   const tool = buildLogConnector(() => {}).tool;
@@ -218,7 +118,7 @@ test('it lists a configured MCP server as one task tool entry, and no conversati
   const config = {
     definitions: { source: { kind: 'path', path: '/srv/definitions' }, probeIntervalMs: 300_000 },
     models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
-    owner: { name: 'Marisol', pronouns: { they: 'she', their: 'her' } },
+    owner: { name: 'Marisol' },
     mcp: mcpConfigSchema.parse({
       servers: {
         tracker: { url: 'https://tracker.example.org/mcp', clientID: 'a', scope: 'read' },
@@ -246,7 +146,7 @@ test.each([
     const config = {
       definitions: { source: { kind: 'path', path: '/srv/definitions' }, probeIntervalMs: 300_000 },
       models: buildTestModelsConfig({ modelURL: 'https://models.example.test' }),
-      owner: { name: 'Marisol', pronouns: { they: 'she', their: 'her' } },
+      owner: { name: 'Marisol' },
       mcp: mcpConfigSchema.parse({
         servers: {
           tracker: { url: 'https://tracker.example.org/mcp', clientID: 'a', scope: 'read' },

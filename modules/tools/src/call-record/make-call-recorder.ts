@@ -19,7 +19,6 @@ import type { ToolCallOptions } from '../call-record/tool-call-options';
 import { countCapCalls } from '../cap/count-cap-calls';
 import { chargePaidPlanInTransaction } from '../paid/charge-paid-plan-in-transaction';
 import type { PaidGate, PaidPlan } from '../paid/types';
-import { isMemoryRuleAsk } from '../policy-call/build-memory-verdict';
 import { toStepKey } from '../policy-call/to-step-key';
 import { buildMessage } from '../settle/build-message';
 import { removeGuardedValues } from '../settle/remove-guarded-values';
@@ -288,7 +287,6 @@ export function makeCallRecorder(
           decided === null ||
           decided.policy.decision.outcome !== 'ask' ||
           cause === undefined ||
-          isMemoryRuleAsk(decided.policy) ||
           decided.repeatOf !== null
         ) {
           return {

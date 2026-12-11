@@ -1,5 +1,3 @@
-export type { CheckerRule } from './checker/build-checker-rules';
-export { buildCheckerRules } from './checker/build-checker-rules';
 export type { ConversationMemoryStore, MemoryToolStore } from './tool/memory-tool-store';
 export { buildLogReadTool } from './log/build-log-read-tool';
 export type { LogBuildReport, LogIndex, LogIndexErasure } from './log/start-log-index';
@@ -12,16 +10,9 @@ export { buildMomentKeptKind } from './moment/kept/build-moment-kept-kind';
 export type { ForgottenNotices } from './forgotten/build-forgotten-kind';
 export { buildForgottenKind } from './forgotten/build-forgotten-kind';
 export { buildMomentStatus } from './moment/build-moment-status';
-export { defaultGateLimits } from './gate/default-gate-limits';
-export { defaultOwnerPronouns } from './owner/default-owner-pronouns';
-export type { MemoryConfig } from './gate/memory-config-schema';
+export type { MemoryConfig } from './config/memory-config-schema';
 export type { TurnMemorySettings } from './turn/types';
-export { memoryConfigSchema } from './gate/memory-config-schema';
-export { MemoryProposalNotFoundError } from './utils/error/memory-proposal-not-found-error';
-export { ProposalCapError } from './utils/error/proposal-cap-error';
-export { ProposalClosedError } from './utils/error/proposal-closed-error';
-export { ProposalHashError } from './utils/error/proposal-hash-error';
-export { RetirementEditError } from './retirement/retirement-edit-error';
+export { memoryConfigSchema } from './config/memory-config-schema';
 export { memoryProjections } from './moment/projection/memory-projections';
 export { InvalidCursorError } from './item/invalid-cursor-error';
 export type { MemoryExport, MemoryExportItem } from './utils/schema/memory-export-schema';
@@ -38,9 +29,6 @@ export { buildHostMemory } from './memory/build-host-memory';
 export type { LapseSweep } from './lapse/start-lapse-sweep';
 export { startLapseSweep } from './lapse/start-lapse-sweep';
 export { buildProposalMergeKind } from './proposal/build-proposal-merge-kind';
-export { withdrawTaskProposalsInTransaction } from './proposal/withdraw-task-proposals-in-transaction';
-export { readMergedStakes } from './proposal/read-merged-stakes';
-export { readMergedProposalIDs } from './proposal/read-merged-proposal-ids';
 export type { VersionTextResult } from './version/read-version-texts';
 export { readVersionTexts } from './version/read-version-texts';
 export { PinnedCoreFullError } from './utils/error/pinned-core-full-error';
@@ -49,28 +37,22 @@ export { StaleVersionError } from './utils/error/stale-version-error';
 export type { MomentStore } from './moment/store/build-moment-store';
 export type { MomentDestroyPreview } from './moment/destroy/read-moment-destroy-preview';
 export type { MomentRow } from './moment/read-moment-row';
+export type { LapsedMemoryProposal } from './upgrade/lapse-open-proposals';
 export type { StartedMemoryStore } from './memory/start-memory-store';
 export { startMemoryStore } from './memory/start-memory-store';
 
 export type {
-  GateContext,
-  GateLimits,
-  GatedRememberRequest,
-  GatedRetireRequest,
-  MemoryNotice,
-  MemoryProposal,
-  MemoryProposals,
+  LabelEditWrite,
   MemoryWrites,
-  MessageSpan,
-  NoticeEntry,
-  OwnerMessage,
-  OwnerPronouns,
-  ProposalAnswer,
-  ProposalImage,
-  ReviewReason,
+  ModelWriteStore,
+  PinWrite,
+  RememberOutcome,
+  RememberWrite,
+  RetireWrite,
+  UnpinWrite,
   WriteCaller,
-  WriteOutcome,
-} from './gate/gate-context';
+  WrittenItem,
+} from './write/types';
 
 export type {
   EvidenceMessage,
@@ -81,6 +63,7 @@ export type {
   PinnedCoreView,
   RetiredForgetPreview,
   ViewEvidence,
+  ViewImage,
   ViewItem,
   ViewItemDetail,
   ViewListState,
@@ -90,7 +73,7 @@ export type {
   ViewNoticeEntry,
   ViewPage,
   ViewPageRequest,
-  ViewProposal,
+  ViewSource,
   ViewText,
   ViewVersion,
 } from './view/memory-view';
@@ -104,9 +87,13 @@ export type {
   MemoryChange,
   MemorySubject,
   MemoryContext,
+  MemoryNotice,
   MemoryOrigin,
+  MemorySource,
+  MemorySourceKind,
   MemoryState,
   MemoryStore,
+  NoticeEntry,
   PinRequest,
   Provenance,
   QuoteEvidence,
@@ -120,6 +107,7 @@ export type {
   RetireRequest,
   SearchMode,
   SemanticSearch,
+  ShownMemorySource,
   UndoRequest,
   VersionRef,
   VersionState,
@@ -128,11 +116,7 @@ export type {
 
 export type { IsOwnerTyped } from './typed/make-owner-typed-check';
 export { makeOwnerTypedCheck } from './typed/make-owner-typed-check';
-export { getTypedQuote } from './typed/get-typed-quote';
-export { collectTypedWordSegments } from './typed/collect-typed-word-segments';
-export { readOwnerMessagesBySequence } from './owner/read-owner-messages-by-sequence';
 export { readImageOfferKeyIDs } from './image/read-image-offer-key-ids';
-export { renderCheckerInput } from './checker/render-checker-input';
 export type { MemoryRecordKind } from './record/memory-record-kind';
 export { memoryItemErasableDescriptor } from './record/memory-item-erasable-descriptor';
 export { momentErasableDescriptor } from './record/moment-erasable-descriptor';
@@ -147,13 +131,6 @@ export type { ThreadPurge } from './purge/write-thread-purge-sets';
 export { writeThreadPurgeSets } from './purge/write-thread-purge-sets';
 export type { RecordForgetPreview, RecordForgetTarget } from './record/read-record-forget-preview';
 export { readRecordForgetPreview } from './record/read-record-forget-preview';
-
-export type {
-  MemoryAnswerPort,
-  MemoryProposalHandlerOptions,
-} from './memory/make-memory-proposal-handler';
-
-export { makeMemoryProposalHandler } from './memory/make-memory-proposal-handler';
 export { mapMemoryProposalRecord } from './proposal/map-memory-proposal-record';
 export type { IndexEntry, MemoryIndex } from './memory/start-memory-index';
 export { startMemoryIndex } from './memory/start-memory-index';

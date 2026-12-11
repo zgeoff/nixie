@@ -108,10 +108,10 @@ test('it exports an active item with its text, its quote and its provenance, and
             proposalID: null,
             checks: { checker: { verdict: 'asserted', model: 'checker-model-1', failure: null } },
             writerModel: 'writer-model-1',
-            checkerModel: 'checker-model-1',
             snapshotHash: 'sha256:test',
             recordedAt: '2026-10-12T09:00:00.000Z',
           },
+          sources: [],
         },
       ],
     },
@@ -191,7 +191,7 @@ test("it heads the file with the export time, the schema version and the definit
 
   expect(JSON.parse(text)).toStrictEqual({
     header: {
-      schemaVersion: 11,
+      schemaVersion: 12,
       exportedAt: '2026-10-14T08:00:00.000Z',
       snapshotHash: 'sha256:4be1c0',
     },
@@ -226,7 +226,7 @@ test('it exports every item in the order it was created across more than one pag
 test('it exports the end time of each version and the lapse that retired it', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-19T09:00:00Z') });
 
-  const ctx = await setupTest({ gate: { clock } });
+  const ctx = await setupTest({ clock });
 
   await ctx.memory.store.remember({
     text: 'Is in Lisbon this week',

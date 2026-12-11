@@ -238,68 +238,6 @@ test('it states the longest mandate that the setting allows in its description',
   );
 });
 
-test('it lists in memoryGaps the memory writes that a rule will not cover', async () => {
-  const ctx = await setupTest();
-
-  const outcome = await ctx.call({
-    title: 'Tidy my memory',
-    rules: [
-      { outcome: 'allow', tools: ['memory.edit', 'memory.retire'] },
-      { outcome: 'allow', tools: ['calendar.respond'] },
-    ],
-  });
-
-  expect(outcome).toMatchObject({
-    status: 'ok',
-    result: {
-      memoryGaps: [
-        {
-          rule: 1,
-          uncovered: expect.arrayContaining([
-            'a new fact',
-            'a new self-note',
-            'a self-note text edit',
-            'a pin',
-          ]),
-        },
-      ],
-    },
-  });
-});
-
-test('it leaves memoryGaps empty for a rule that reaches no memory tool', async () => {
-  const ctx = await setupTest();
-
-  const outcome = await ctx.call({
-    title: 'Calendar only',
-    rules: [{ outcome: 'allow', tools: ['calendar.respond'] }],
-  });
-
-  expect(outcome).toMatchObject({ status: 'ok', result: { memoryGaps: [] } });
-});
-
-test('it leaves a photo write out of memoryGaps for a rule that checks an image argument', async () => {
-  const ctx = await setupTest();
-
-  const outcome = await ctx.call({
-    title: 'Memory from photos',
-    rules: [
-      {
-        outcome: 'allow',
-        effects: ['memory_write'],
-        checks: [{ arg: 'image.eventID', op: 'matches', value: '*' }],
-      },
-    ],
-  });
-
-  const gap = z.object({ rule: z.number(), uncovered: z.array(z.string()) });
-  const result = z.object({ memoryGaps: z.array(gap) });
-  const gaps = z.object({ status: z.literal('ok'), result }).parse(outcome).result.memoryGaps;
-
-  expect(gaps).toHaveLength(1);
-  expect(gaps[0]?.uncovered).not.toContain('a write from a photo');
-});
-
 test('it names in its description each argument of a memory tool that a rule can check', async () => {
   const memory = await startTestMemory();
 
@@ -332,6 +270,5 @@ test('it names in its description each argument of a memory tool that a rule can
 
 test('it describes the memory example and says that a rule by tool name and one by effect agree', () => {
   expect(buildMandateDescription(24)).toInclude('memory_write');
-  expect(buildMandateDescription(24)).toInclude('subject eq self');
   expect(buildMandateDescription(24)).toInclude('memory tidy-up');
 });

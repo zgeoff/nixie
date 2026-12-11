@@ -5,6 +5,9 @@ import { toImageNames } from '../sandbox/to-image-names';
 import type { CrashHarness } from '../server/join-crash-harness';
 import type { ServerParts } from '../types';
 
+// A live check took about 9 s, so 20 s keeps a slow check inside the timeout.
+const checkerTimeoutMs = 20_000;
+
 export async function startChecker(
   parts: ServerParts,
   harness: CrashHarness | undefined,
@@ -14,7 +17,7 @@ export async function startChecker(
     credentials: parts.credentials,
     sandboxes: parts.tools.adapter,
     images: toImageNames(parts.images),
-    timeoutMs: parts.config.memory.checkerTimeoutMs,
+    timeoutMs: checkerTimeoutMs,
     ...(parts.spend === null
       ? {}
       : { gateway: parts.spend.gateway, planLogins: parts.spend.planLogins }),

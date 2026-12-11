@@ -193,7 +193,7 @@ test("it moves a part file that another prompt reads, and the seed after the mer
 
   await writeFile(
     join(ctx.root, 'nixie.yaml'),
-    'format: 3\nprompts:\n  retirement-checker:\n    instruction: prompts/shared.md\n',
+    'format: 3\nprompts:\n  task:\n    instructions: prompts/shared.md\n',
   );
 
   await writeFile(join(ctx.root, 'prompts', 'shared.md'), 'Write each memory in one sentence.\n');
@@ -251,8 +251,8 @@ test("it moves a part file that another prompt reads, and the seed after the mer
   const inForce = await readDefinitionsInForce(ctx.writer.db);
 
   expect(inForce?.prompts).toStrictEqual({
-    'retirement-checker': {
-      parts: { instruction: 'Write each memory in one sentence.' },
+    task: {
+      parts: { instructions: 'Write each memory in one sentence.' },
       template: null,
     },
     compaction: {

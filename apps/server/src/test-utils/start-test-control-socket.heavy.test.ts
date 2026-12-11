@@ -21,9 +21,9 @@ test('it serves the host procedures over the memory given', async () => {
 
   await startTestControlSocket({ path: ctx.path, readMemory: () => memory.store });
 
-  const pending = await buildHostClient(ctx.path).memory.proposals.list();
+  const counts = await buildHostClient(ctx.path).memory.subjects();
 
-  expect(pending).toStrictEqual([]);
+  expect(counts).toBeObject();
 });
 
 test('it refuses a reset, since no server runs behind the socket', async () => {

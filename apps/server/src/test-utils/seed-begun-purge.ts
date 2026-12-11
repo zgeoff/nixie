@@ -2,8 +2,8 @@ import { systemClock } from '@heynixie/clock';
 import { writeRecords } from '@heynixie/log/records';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import {
-  createProposal,
   seedBegunPurge as seedMemoryBegunPurge,
+  seedMemoryProposal,
   seedSharedKeyVersion,
   writeOwnerMessageRecord,
 } from '@heynixie/memory/test-utils';
@@ -65,7 +65,7 @@ export async function seedBegunPurge(
           ? await seedSharedKeyItem(testLog.context.log, recordSequence)
           : await rememberItem(memory, recordSequence);
 
-      const proposal = await createProposal(memory, {
+      const proposal = await seedMemoryProposal(testLog.context, {
         text: 'Keeps three hives on the allotment',
         target: second,
       });

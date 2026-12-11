@@ -100,7 +100,7 @@ async function requireItemJoinsCore(
   db: Kysely<unknown>,
   item: PinnedItem,
 ): Promise<void> {
-  const state = isItemLapsed(item, parts.context.gate.clock.now()) ? 'retired' : item.state;
+  const state = isItemLapsed(item, parts.context.clock.now()) ? 'retired' : item.state;
 
   if (state !== 'active') {
     throw new MemoryStateError(item.itemID, 'pin', state);

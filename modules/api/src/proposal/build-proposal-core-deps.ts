@@ -12,7 +12,6 @@ import {
 } from '@heynixie/definitions';
 import type { DefinitionsContext } from '@heynixie/definitions';
 import type { RecordInput } from '@heynixie/log/records';
-import { makeMemoryProposalHandler } from '@heynixie/memory';
 import { makeActionProposalHandler } from '@heynixie/policy/action';
 import type { PlaceContext } from '@heynixie/policy/place';
 import type { PromptAnswerContext } from '@heynixie/prompts';
@@ -103,24 +102,6 @@ export function buildProposalCoreDeps(
           suggestedRuleSettings,
           groupHash,
         ),
-    }),
-    makeMemoryProposalHandler({
-      log: context.log,
-      definitions: context.definitions,
-      readStore: () => {
-        const store = parts.readMemory();
-
-        return store === null
-          ? null
-          : {
-              proposals: store.proposals,
-              readTexts: async () => {
-                const listed = await store.view.readProposals();
-
-                return new Map(listed.map((proposal) => [proposal.proposalID, proposal.text]));
-              },
-            };
-      },
     }),
     ...(context.collectProposalHandlers?.(context) ?? []),
     ...buildPromptHandlers(context, parts),

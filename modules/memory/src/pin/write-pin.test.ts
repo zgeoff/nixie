@@ -204,7 +204,7 @@ test('it rejects a new pinned item that takes the pinned core past 2,000 tokens'
 });
 
 test('it counts the owner name each pinned line shows against the pinned core budget', async () => {
-  const memory = await startTestMemory({ gate: { ownerName: 'Bartholomew '.repeat(100).trim() } });
+  const memory = await startTestMemory({ ownerName: 'Bartholomew '.repeat(100).trim() });
 
   const remember = memory.store.remember({
     text: 'Keeps a long reading list for winter. '.repeat(190),
@@ -218,7 +218,7 @@ test('it counts the owner name each pinned line shows against the pinned core bu
 });
 
 test('it pins an item that fits the pinned core budget beside a short owner name', async () => {
-  const memory = await startTestMemory({ gate: { ownerName: 'Robin' } });
+  const memory = await startTestMemory({ ownerName: 'Robin' });
 
   const ref = await memory.store.remember({
     text: 'Keeps a long reading list for winter. '.repeat(190),

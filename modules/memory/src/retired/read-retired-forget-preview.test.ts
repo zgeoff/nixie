@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createMemoryItem } from '../test-utils/create-memory-item';
-import { createProposal } from '../test-utils/create-proposal';
+import { seedMemoryProposal } from '../test-utils/seed-memory-proposal';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import type { VersionRef } from '../types';
 
@@ -13,7 +13,7 @@ test('it lists each retired item at its version with what its forget destroys, a
   const kept = await createMemoryItem(ctx.memory.store, { text: 'Owns a red canoe' });
   const item = await createMemoryItem(ctx.memory.store, { text: 'Plays the oboe badly' });
 
-  await createProposal(ctx.memory.store, { text: 'Plays the oboe well', target: item });
+  await seedMemoryProposal(ctx.memory, { text: 'Plays the oboe well', target: item });
 
   const retired = await ctx.memory.store.retire({
     target: item,
