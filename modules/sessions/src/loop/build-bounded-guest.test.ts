@@ -79,7 +79,7 @@ test('it gives up on a guest whose stop never ends after 5 seconds, logs it and 
   });
 });
 
-test('it ends the stop of an abandoned guest whose removal never ends', async () => {
+test('it ends the stop of an abandoned guest whose removal never ends 5 seconds later, and logs it', async () => {
   const ctx = setupTest();
 
   const guest = ctx.bound(
@@ -93,7 +93,51 @@ test('it ends the stop of an abandoned guest whose removal never ends', async ()
 
   ctx.clock.advance(5000);
 
-  await expect(stopped).toResolve();
+  await waitForCondition(() => ctx.events.length === 1 && ctx.clock.countPending() === 1);
+
+  ctx.clock.advance(5000);
+
+  await stopped;
+
+  expect(ctx.events).toStrictEqual([
+    ['loop_guest.stop_abandoned', { waitedMs: 5000 }],
+    ['loop_guest.removal_abandoned', { waitedMs: 5000 }],
+  ]);
+});
+
+test('it waits for the removal of an abandoned guest before its stop ends', async () => {
+  const ctx = setupTest();
+  const removal = Promise.withResolvers<void>();
+
+  const guest = ctx.bound(
+    () => new Promise<void>(() => {}),
+    () => removal.promise,
+  );
+
+  const state = { isStopped: false };
+
+  const stopped = (async () => {
+    await guest.stop();
+
+    state.isStopped = true;
+  })();
+
+  await waitForCondition(() => ctx.clock.countPending() === 1);
+
+  ctx.clock.advance(5000);
+
+  await waitForCondition(() => ctx.removals.count === 1);
+
+  const isStoppedBeforeRemoval = state.isStopped;
+
+  removal.resolve();
+
+  await stopped;
+
+  expect({ isStoppedBeforeRemoval, events: ctx.events }).toStrictEqual({
+    isStoppedBeforeRemoval: false,
+    events: [['loop_guest.stop_abandoned', { waitedMs: 5000 }]],
+  });
 });
 
 test('it logs and drops a removal of an abandoned guest that fails', async () => {

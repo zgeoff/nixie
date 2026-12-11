@@ -11,8 +11,8 @@ export interface BoundedGuestOptions {
 }
 
 // The guest with a stop that calls the guest's own stop once and waits for it at most abortWaitMs,
-// however many callers wait. A guest that never stops holds no session guard and no forget, and the
-// abandon hook removes what holds it while the stop goes on; a failure of the removal is logged.
+// however many callers wait. A guest that never stops holds no session guard and no forget: the
+// abandon hook removes what holds it, and the stop waits for that removal at most abortWaitMs too.
 export function buildBoundedGuest(guest: LoopGuest, options: BoundedGuestOptions): LoopGuest {
   const state: { stopped: Promise<void> | null } = { stopped: null };
 
@@ -28,24 +28,43 @@ export function buildBoundedGuest(guest: LoopGuest, options: BoundedGuestOptions
 }
 
 async function waitForStop(guest: LoopGuest, options: BoundedGuestOptions): Promise<void> {
-  const limit = new AbortController();
+  const stopped = await waitAtMostLimit(runGuestStop(guest, options), options.clock);
 
-  const first = await Promise.race([
-    runGuestStop(guest, options),
-    waitForLimit(options.clock, limit.signal),
-  ]);
-
-  limit.abort();
-
-  if (first === 'waited') {
+  if (stopped === 'waited') {
     options.log('loop_guest.stop_abandoned', { waitedMs: abortWaitMs });
 
-    // the removal can stall as the guest's stop did, so the stop waits for neither
-    void runAbandonHook(options);
+    const removed = await waitAtMostLimit(runAbandonHook(options), options.clock);
+
+    if (removed === 'waited') {
+      options.log('loop_guest.removal_abandoned', { waitedMs: abortWaitMs });
+    }
   }
 }
 
-async function runGuestStop(guest: LoopGuest, options: BoundedGuestOptions): Promise<'stopped'> {
+async function waitAtMostLimit(
+  work: Promise<'done'>,
+  clock: Pick<Clock, 'sleep'>,
+): Promise<'done' | 'waited'> {
+  const limit = new AbortController();
+
+  const first = await Promise.race([work, waitForLimit(clock, limit.signal)]);
+
+  limit.abort();
+
+  return first;
+}
+
+async function waitForLimit(clock: Pick<Clock, 'sleep'>, signal: AbortSignal): Promise<'waited'> {
+  try {
+    await clock.sleep(abortWaitMs, signal);
+  } catch {
+    // the work ended first and aborted the wait
+  }
+
+  return 'waited';
+}
+
+async function runGuestStop(guest: LoopGuest, options: BoundedGuestOptions): Promise<'done'> {
   try {
     await guest.stop();
   } catch (error) {
@@ -54,20 +73,10 @@ async function runGuestStop(guest: LoopGuest, options: BoundedGuestOptions): Pro
     });
   }
 
-  return 'stopped';
+  return 'done';
 }
 
-async function waitForLimit(clock: Pick<Clock, 'sleep'>, signal: AbortSignal): Promise<'waited'> {
-  try {
-    await clock.sleep(abortWaitMs, signal);
-  } catch {
-    // the guest stopped first and aborted the wait
-  }
-
-  return 'waited';
-}
-
-async function runAbandonHook(options: BoundedGuestOptions): Promise<void> {
+async function runAbandonHook(options: BoundedGuestOptions): Promise<'done'> {
   try {
     await options.onAbandoned();
   } catch (error) {
@@ -75,4 +84,6 @@ async function runAbandonHook(options: BoundedGuestOptions): Promise<void> {
       error: error instanceof Error ? error.message : String(error),
     });
   }
+
+  return 'done';
 }
