@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.156.0](https://github.com/zgeoff/nixie/compare/v0.155.0...v0.156.0) (2026-12-11)
+
+
+### Features
+
+* **sessions:** compact the loop step's transcript and handle overflow ([#1932](https://github.com/zgeoff/nixie/issues/1932)) ([a083937](https://github.com/zgeoff/nixie/commit/a0839376a1a346ece003b569d6e4d4773a4db2dc))
+
 ## [0.155.0](https://github.com/zgeoff/nixie/compare/v0.154.0...v0.155.0) (2026-12-11)
 
 
