@@ -74,7 +74,9 @@ export async function runModelRequest(
   const guest = buildBoundedGuest(started.guest, {
     clock: run.context.clock,
     log,
-    onAbandoned: () => loop.loop.removeSandbox(run.sandbox),
+    onAbandoned: () => {
+      loop.loop.removeSandbox(run.sandbox);
+    },
   });
 
   const frame = {

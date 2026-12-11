@@ -47,7 +47,7 @@ const decoder = new TextDecoder();
 
 // Ends when the process closes its output. A frame that fails its schema rejects the read, and the
 // step reads that as a failure of the guest.
-async function* readGuestFrames(messages: AsyncIterable<Uint8Array>): AsyncGenerator<unknown> {
+async function* readGuestFrames(messages: AsyncIterable<Uint8Array>): AsyncGenerator {
   for await (const message of messages) {
     const parsed = loopGuestFrameSchema.safeParse(parseJSON(decoder.decode(message)));
 
