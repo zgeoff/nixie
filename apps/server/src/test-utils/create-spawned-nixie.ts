@@ -221,6 +221,9 @@ export interface SpawnedNixieOptions {
 
   // runs the conversation on the loop step, with a guest that `addLoopReplies` scripts
   readonly isLoopHarness?: boolean;
+
+  // the context window of the conversation's profile, which sets where a compaction starts
+  readonly conversationContextTokens?: number;
 }
 
 // A turn runs the real SDK in a guest process, which takes a few seconds on a slow host, and each
@@ -397,6 +400,9 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
     ...(options.isGoogleOff === true ? { isGoogleOff: true } : {}),
     ...(options.isDevicesOff === true ? { isDevicesOff: true } : {}),
     ...(options.isMcpOff === true ? { isMcpOff: true } : {}),
+    ...(options.conversationContextTokens === undefined
+      ? {}
+      : { conversationContextTokens: options.conversationContextTokens }),
   };
 }
 

@@ -342,6 +342,20 @@ test('it writes each task definition into its folder and puts the definitions at
   ]);
 });
 
+test("it gives the conversation's profile the context window a test names", async () => {
+  const ctx = await setupTest();
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    conversationContextTokens: 120_000,
+  });
+
+  const config = await loadDeploymentConfig(files.configPath);
+
+  expect(config.models.profiles['scripted']).toMatchObject({ contextTokens: 120_000 });
+});
+
 test('it leaves the prices of each profile out when a gateway prices the replies', async () => {
   const ctx = await setupTest();
 
