@@ -54,7 +54,11 @@ export async function writeRunOpenInTransaction(
     isStarted: setup !== null,
     hasOpenRun: runs.some((run) => run.ended === null),
     isLimitHeld: limitRecords.heldAt !== null,
-    control: await readCarryingControl(tx, request.taskID, newest),
+    control: await readCarryingControl(tx, {
+      taskID: request.taskID,
+      newest,
+      isReportCarried: true,
+    }),
     newest,
     waking: pickWaking(request),
   });

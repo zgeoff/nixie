@@ -12,6 +12,8 @@ const routeSchema = z.string().regex(/^[a-z0-9][a-z0-9-]*$/u);
 const profileSchema = z.looseObject({
   base_url: z.string(),
   chatgpt_login: z.boolean().optional(),
+  plan_login: z.boolean().optional(),
+  api: z.string().optional(),
 });
 
 const modelsSchema = z.looseObject({ profiles: z.record(z.string(), profileSchema) });
@@ -36,12 +38,13 @@ export function buildPreviewRouteConfig(route: string, text: string): PreviewRou
   }
 
   // a host's model gateway serves the route at the model API's own host, so the route only
-  // extends each profile's base URL; a plan profile keeps https://chatgpt.com, which its schema
-  // requires, and reaches the gateway through the sandbox route that spendStop gives it
+  // extends each profile's base URL; a ChatGPT plan profile keeps https://chatgpt.com, which its
+  // schema requires, and reaches the gateway through the sandbox route that spendStop gives it
   const profiles = Object.fromEntries(
     Object.entries(parsed.data.models.profiles).map(([name, profile]) => [
       name,
-      profile.chatgpt_login === true
+      profile.chatgpt_login === true ||
+      (profile.plan_login === true && profile.api === 'openai-responses')
         ? profile
         : { ...profile, base_url: `${profile.base_url.replace(/\/+$/u, '')}/${route}` },
     ]),

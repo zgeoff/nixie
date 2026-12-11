@@ -400,6 +400,40 @@ test('it loads a loop profile on the conversation and task roles in a test build
   });
 });
 
+test('it accepts a selectable model on a loop profile in a test build', () => {
+  const ctx = setupTest();
+
+  const result = ctx.buildLoopSchema().safeParse({
+    profiles: {
+      'chat-direct': {
+        harness: 'agent-sdk',
+        base_url: 'https://api.anthropic.com',
+        credential: 'deployment:anthropic',
+        auth_header: 'x-api-key',
+        model: 'claude-test-2',
+        effort: 'low',
+        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+      },
+      'task-loop': {
+        harness: 'loop',
+        api: 'openai-responses',
+        base_url: 'https://api.openai.example.test',
+        credential: 'deployment:openai',
+        model: 'gpt-test-1',
+        effort: 'medium',
+        context_window: 400_000,
+        prices: { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 },
+      },
+    },
+    roles: { conversation: 'chat-direct' },
+    selectable: { second: { profile: 'task-loop', description: 'Another family' } },
+  });
+
+  expect(result.data?.selectable).toStrictEqual([
+    { name: 'second', profile: 'task-loop', description: 'Another family', isAsked: false },
+  ]);
+});
+
 test('it refuses the checker and call roles on a loop profile, naming each role', () => {
   const ctx = setupTest();
 
