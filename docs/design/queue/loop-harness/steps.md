@@ -271,10 +271,10 @@ Request limits and spend:
   commits with `model.turn_ended` and the outcome `limit`, and its result names no limit, as on the
   older harnesses. The task run's `turns` meter counts the turn once, and that turn does not end the
   task run on a meter.
-- A `model.request_ended` whose guest reported no usage holds an estimate, marked `isEstimated`: the
-  input tokens of the transcript's last answered request, or 2 tokens for each 5 of `inputBytes`
-  when it has none, and no output tokens. A request whose frame never left holds the estimate too,
-  because the host cannot tell it from one that a kill cut.
+- A `model.message` or a `model.request_ended` whose guest reported no usage holds an estimate,
+  marked `isEstimated`: the input tokens of the transcript's last answered request, or 2 tokens for
+  each 5 of `inputBytes` when it has none, and no output tokens. A request whose frame never left
+  holds the estimate too, because the host cannot tell it from one that a kill cut.
 - nixie counts spend in 4 places, and the harness changes none of them:
 
   | Count                                | What it reads                                                            | On this harness                                                  |

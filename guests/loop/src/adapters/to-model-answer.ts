@@ -16,7 +16,7 @@ export interface AnswerFacts {
 
 // The source holds the package's own names, because the package sends reasoning back only when they
 // match. A call that the output cap or a refusal cut can hold part of its input, so those answers
-// hold none. A failure holds usage only as the API reported it: the package counts the rest as 0.
+// hold none. Usage goes out only as the API reported it, since the package counts the rest as 0.
 export function toModelAnswer(message: AssistantMessage, facts: AnswerFacts): ModelAnswer {
   const usage = toUsage(message.usage);
   const detail = message.errorMessage ?? '';
@@ -47,7 +47,7 @@ export function toModelAnswer(message: AssistantMessage, facts: AnswerFacts): Mo
       source: { provider: message.provider, api: message.api, model: facts.model },
     },
     stop,
-    usage,
+    ...(hasEvent(facts.events, 'usage') ? { usage } : {}),
   };
 }
 

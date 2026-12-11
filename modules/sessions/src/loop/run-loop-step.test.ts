@@ -9,7 +9,11 @@ import {
   withWriteTransaction,
   writeRecords,
 } from '@heynixie/log/records';
-import { modelSessionInvalidatedCodec, writeTranscriptInvalidations } from '@heynixie/models';
+import {
+  modelRequestStartedCodec,
+  modelSessionInvalidatedCodec,
+  writeTranscriptInvalidations,
+} from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
@@ -297,6 +301,35 @@ test('it answers a message and stores the transcript, a kept reply and a finishe
       'model.turn_ended',
       { outcome: 'finished', stopReason: 'end', turns: 1, inputTokens: 300, outputTokens: 20 },
     ],
+  ]);
+});
+
+test('it stores an answer that holds no usage with the estimate, marked as estimated, and spends it', async () => {
+  const ctx = await setupTest();
+
+  const { usage: _usage, ...answer } = buildMockLoopAnswer('Bed 3 holds kale.');
+
+  const started = await ctx.startRunner([{ kind: 'answer', answer }]);
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const [requestStarted] = await ctx.readKinds(['model.request_started']);
+  const records = await ctx.readKinds(['model.message', 'model.turn_ended']);
+
+  invariant(requestStarted !== undefined, 'the step started its request');
+
+  const inputBytes = modelRequestStartedCodec.decode(requestStarted.payload).inputBytes;
+  const estimate = Math.round((inputBytes * 2) / 5);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    [
+      'model.message',
+      {
+        isEstimated: true,
+        usage: { uncachedInputTokens: estimate, outputTokens: 0 },
+      },
+    ],
+    ['model.turn_ended', { inputTokens: estimate, outputTokens: 0 }],
   ]);
 });
 

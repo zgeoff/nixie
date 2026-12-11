@@ -36,6 +36,26 @@ test('it decodes the payload a writer encodes', () => {
   });
 });
 
+test('it decodes a payload whose usage the host estimated', () => {
+  const fields = {
+    model: 'gpt-test-1',
+    profile: 'chat-direct',
+    request: 62,
+    stop: 'end' as const,
+    calls: 0,
+    usage: {
+      uncachedInputTokens: 480,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 0,
+    },
+    isEstimated: true as const,
+  };
+
+  expect(modelMessageCodec.decode(modelMessageCodec.encode(fields))).toStrictEqual(fields);
+});
+
 test('it refuses a call name in the payload', () => {
   expect(() =>
     modelMessageCodec.parse({

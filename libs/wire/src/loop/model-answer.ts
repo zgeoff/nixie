@@ -7,11 +7,13 @@ export const stopSchema = z.enum(['end', 'calls', 'output_cap', 'refusal']);
 
 export type Stop = z.output<typeof stopSchema>;
 
+// An answer whose stream reported no usage holds none, and the host estimates it, as it does for a
+// failure.
 export const answerShape = {
   type: z.literal('answer'),
   message: answerMessageSchema,
   stop: stopSchema,
-  usage: modelCallUsageSchema,
+  usage: modelCallUsageSchema.exactOptional(),
 };
 
 // invalid_request is a request the model API refuses as the caller's fault, such as too many
