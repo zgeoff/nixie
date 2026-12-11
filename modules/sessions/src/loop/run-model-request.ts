@@ -1,10 +1,13 @@
+import { withWriteTransaction } from '@heynixie/log/records';
 import { countInputBytes, modelRequestStartedCodec } from '@heynixie/models';
 import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
+import { probeStepCut } from './probe-step-cut';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { RequestEnd, RequestWatch } from './run-loop-request';
 import { runLoopRequest } from './run-loop-request';
+import { StepCutError } from './step-cut-error';
 import type { LoopGuest, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
 import { writeStepRecords } from './write-step-records';
@@ -59,6 +62,10 @@ export async function runModelRequest(
   }
 
   const guest = buildBoundedGuest(started.guest, { clock: loop.step.run.context.clock, log });
+
+  // A forget can finish while the guest starts, and it aborts no signal of the step, so the step
+  // checks its cut once more, in a write transaction, before the input leaves.
+  await requireReadyUncut(loop, guest);
 
   const frame = {
     type: 'request' as const,
@@ -151,6 +158,18 @@ function buildNoGuestEnd(error: unknown): RequestEnd {
     detail: `no guest started: ${error instanceof Error ? error.message : String(error)}`,
     usage: null,
   };
+}
+
+async function requireReadyUncut(loop: LoopStep, guest: LoopGuest): Promise<void> {
+  const isCut = await withWriteTransaction(loop.step.run.context.log.writer, (tx) =>
+    probeStepCut(tx, loop),
+  );
+
+  if (isCut) {
+    await guest.stop();
+
+    throw new StepCutError();
+  }
 }
 
 // The loop step stores no image yet, so each block it sends is text.

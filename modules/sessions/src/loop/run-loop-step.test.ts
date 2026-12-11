@@ -1040,6 +1040,42 @@ test('it stores none of the compaction records and ends the step held when a for
   ]);
 });
 
+test("it sends no request frame and ends the step held when a forget finishes while the request's guest starts", async () => {
+  const ctx = await setupTest();
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  const started = await ctx.startRunner([], {
+    startGuest: async () => {
+      await ctx.writeForgetFinished();
+
+      return scripted.startGuest();
+    },
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds([
+    'model.request_started',
+    'model.message',
+    'task.step_errored',
+    'task.step_interrupted',
+  ]);
+
+  expect({
+    frames: scripted.sent.map((frame) => frame.type),
+    records: records.map((record) => [record.kind, record.payload['isHeld'] ?? null]),
+  }).toStrictEqual({
+    frames: [],
+    records: [
+      ['model.request_started', null],
+      ['task.step_interrupted', true],
+    ],
+  });
+});
+
 test("it opens with the reason forget after a forget's finish removes a compaction opening's key, and that opening holds the summary", async () => {
   const ctx = await setupTest();
 
