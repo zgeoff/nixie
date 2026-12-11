@@ -43,3 +43,54 @@ test('it ends a turn at the model call limit with a limit turn record and names 
     sessionBoundary: null,
   });
 });
+
+test('it marks the turn as open when the turn goes on past the step, and writes no turn record', () => {
+  const ctx = setupTest();
+
+  const result = buildLoopResult(
+    {
+      run: ctx.run,
+      inbox: [],
+      records: [buildMockRequestStartedRecord({ sequence: 10 })],
+    },
+    { kind: 'open_round', message: 11, calls: [] },
+    { modelCallLimit: 2, isInterrupted: false },
+  );
+
+  expect(result).toStrictEqual({
+    next: 'continue',
+    isTurnOpen: true,
+    records: [],
+    acknowledged: [],
+    sessionBoundary: null,
+  });
+});
+
+test('it leaves the turn unmarked when an interrupt cuts a task turn, which ends it', () => {
+  const ctx = setupTest();
+
+  const result = buildLoopResult(
+    {
+      run: {
+        ...ctx.run,
+        frame: { kind: 'task' as const, startedBy: 'conversation', report: 'wake' as const },
+      },
+      inbox: [],
+      records: [buildMockRequestStartedRecord({ sequence: 10 })],
+    },
+    { kind: 'needs_request', openRequest: null },
+    { modelCallLimit: null, isInterrupted: true },
+  );
+
+  expect(result).toStrictEqual({
+    next: 'continue',
+    records: [
+      expect.objectContaining({
+        kind: 'model.turn_ended',
+        payload: expect.objectContaining({ outcome: 'interrupted', isInterrupted: true }),
+      }),
+    ],
+    acknowledged: [],
+    sessionBoundary: null,
+  });
+});

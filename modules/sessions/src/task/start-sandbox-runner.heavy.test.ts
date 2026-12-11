@@ -5177,7 +5177,7 @@ test("it stores nothing more of a task step on the loop harness once a forget fi
   });
 });
 
-test("it holds the rerun of a task step on the loop harness that asked for its report when a forget finishes before the rerun's commit", async () => {
+test("it holds the step of a loop task run that holds a report request when a forget finishes before the step's commit", async () => {
   const ctx = await setupTest({ taskHarness: 'loop' });
   const starter = await ctx.seed.conversationStep();
 
@@ -5189,6 +5189,7 @@ test("it holds the rerun of a task step on the loop harness that asked for its r
 
   const scripted = buildScriptedLoopGuest([
     { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The morning tide is at 06:10.') },
   ]);
 
   const runner = await ctx.startRunner({

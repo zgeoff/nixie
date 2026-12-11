@@ -99,6 +99,11 @@ async function commitStep(
 
     const hasReport = run !== null && (run.reportID !== null || result.run?.report !== undefined);
 
+    // A turn that goes on keeps its task run open past its report, until the turn ends or a limit
+    // stops it.
+    const isReportEnd =
+      hasReport && (result.isTurnOpen !== true || result.run?.limit !== undefined);
+
     // A started task that reported waits for its starter's next message, and is never done, unless
     // its runner says that the task is over.
     const reportedNext =
@@ -184,7 +189,7 @@ async function commitStep(
       taskID,
       trigger: {
         kind: 'step',
-        hasReport,
+        hasReport: isReportEnd,
         limit: result.run?.limit ?? null,
         isDone: result.next === 'done',
         activity: result.run?.activity ?? 'worked',
@@ -204,6 +209,7 @@ async function commitStep(
     if (
       ending !== null &&
       isDisposableEnd(ending.cause) &&
+      result.run?.limit === undefined &&
       nextState === 'waiting' &&
       !cursor.hasUnreadInput &&
       resumeState === null &&
@@ -375,7 +381,8 @@ async function probeRunWakeable(
   return policy?.wakeable ?? false;
 }
 
-// A limit end pauses the task so the owner can raise the limit, so only these causes close it.
+// A limit pauses the task so the owner can raise the limit, so only these causes close it, and
+// only when the step reached no limit.
 function isDisposableEnd(cause: RunEndCause): boolean {
   return cause === 'reported' || cause === 'no_report' || cause === 'no_work';
 }

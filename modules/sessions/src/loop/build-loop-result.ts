@@ -52,6 +52,7 @@ export function buildLoopResult(
 
   return {
     next: end === null || isCut ? 'continue' : 'wait',
+    ...(end === null ? { isTurnOpen: true as const } : {}),
     records: turnEnded,
     acknowledged: source.inbox
       .map((record) => record.sequence)

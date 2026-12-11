@@ -352,6 +352,10 @@ export interface StepResult {
   // true with `next: 'done'`: the task is over, so a report of this step leaves it done. Without
   // it, a started task that reported waits for its starter's next message.
   readonly isFinal?: true;
+
+  // true with `next: 'continue'` when the model's turn goes on in the next step: the task run stays
+  // open past a report the turn asked for, and ends at the step that ends the turn or reaches a limit
+  readonly isTurnOpen?: true;
   readonly acknowledged: readonly number[];
   readonly timers?: readonly { readonly dueAt: number }[];
 
