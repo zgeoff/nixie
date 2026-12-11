@@ -205,3 +205,73 @@ test('it stores the result of a call in process as the input of the next request
     },
   });
 });
+
+test('it compacts for an overflow after a tool round, with the result in the summary input, and sends the turn on the new transcript with the preamble alone', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: {
+        type: 'answer',
+        stop: 'calls',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'call', id: 'toolu_1', name: 'notes_read', input: { query: 'bed 3' } }],
+          source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
+        },
+        usage: {
+          uncachedInputTokens: 300,
+          cacheReadTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
+          outputTokens: 20,
+        },
+      },
+    },
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('You read the note on bed 3.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds([
+    'model.transcript_opened',
+    'model.request_started',
+    'model.request_ended',
+    'model.message',
+    'model.input_added',
+    'model.session_summarized',
+    'model.turn_ended',
+  ]);
+
+  expect({
+    records: records.map((record) => [record.kind, record.payload]),
+    compaction: JSON.stringify(started.scripted.sent.at(2)),
+  }).toMatchObject({
+    records: [
+      ['model.transcript_opened', { reason: 'first' }],
+      ['model.input_added', { source: 'inbox' }],
+      ['model.request_started', { purpose: 'turn' }],
+      ['model.message', { stop: 'calls', calls: 1 }],
+      ['model.input_added', { source: 'tool' }],
+      ['model.request_started', { purpose: 'turn' }],
+      ['model.request_ended', { outcome: 'failed', error: 'overflow' }],
+      ['model.request_started', { purpose: 'compaction' }],
+      ['model.message', { stop: 'end' }],
+      ['model.session_summarized', { trigger: 'overflow' }],
+      ['model.transcript_opened', { reason: 'compaction' }],
+      ['model.input_added', { source: 'inbox', read: [] }],
+      ['model.request_started', { purpose: 'turn' }],
+      ['model.message', { stop: 'end' }],
+      ['model.turn_ended', { outcome: 'finished', turns: 4 }],
+    ],
+    compaction: expect.stringContaining('Bed 3 holds kale.'),
+  });
+});

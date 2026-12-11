@@ -121,6 +121,16 @@ test.each<{
     expected: { outcome: 'limit' },
   },
   {
+    title: 'the limit for a step whose turn sent a compaction, which counts as a request',
+    state: { kind: 'needs_request', openRequest: null },
+    records: [
+      buildMockRequestStartedRecord({ sequence: 10 }),
+      buildMockRequestStartedRecord({ sequence: 12, purpose: 'compaction' }),
+    ],
+    facts: { modelCallLimit: 2, isInterrupted: false },
+    expected: { outcome: 'limit' },
+  },
+  {
     title: 'interrupted for an interrupt after a round that the turn goes on from',
     state: { kind: 'needs_commit', message: 11 },
     records: [

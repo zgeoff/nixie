@@ -1,10 +1,8 @@
-import { subscribeToRecordCommits, writeRecords } from '@heynixie/log/records';
+import { subscribeToRecordCommits } from '@heynixie/log/records';
 import { toErrorFields } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
 import {
   SandboxCountsUnreachableError,
-  modelSessionCleanupCompletedCodec,
-  modelSessionInvalidatedCodec,
   probeStoredKeyMissing,
   resolveModelCredentials,
 } from '@heynixie/models';
@@ -31,13 +29,13 @@ import type { SessionCleanupCause } from '../types';
 import { createWorkerSandbox } from '../utils/create-worker-sandbox';
 import type { SessionGuard } from '../utils/make-session-guard';
 import { makeSessionGuard } from '../utils/make-session-guard';
-import { removeSessionCopies } from '../utils/remove-session-copies';
 import { resolveModelGrant } from '../utils/resolve-model-grant';
 import type { ModelGrantHolder } from '../utils/resolve-model-grant';
 import { runGuestPurge } from '../utils/run-guest-purge';
 import { buildLimitResult } from './build-limit-result';
 import { buildReachedLimit } from './build-reached-limit';
 import { buildTaskRun } from './build-task-run';
+import { cleanTaskSession } from './clean-task-session';
 import { collectEndpointTools } from './collect-endpoint-tools';
 import { getHarnessImage } from './get-harness-image';
 import { holdTaskStep } from './hold-task-step';
@@ -45,9 +43,9 @@ import type { SystemTaskSession } from './make-system-task-runner';
 import { makeSystemTaskRunner } from './make-system-task-runner';
 import { collectCompactionDollars } from './meter/collect-compaction-dollars';
 import { createStepMeter } from './meter/create-step-meter';
-import { isGuestPurged } from './pick-cleaned-task-ids';
 import { planTaskStep } from './plan-task-step';
 import { planTaskTurnEnd } from './plan-task-turn-end';
+import { probeOpenLoopRound } from './probe-open-loop-round';
 import { readCleanedTaskIDs } from './read-cleaned-task-ids';
 import { readRunUsage } from './read-run-usage';
 import type { StartedRun } from './read-started-run';
@@ -55,6 +53,7 @@ import { readStartedRun } from './read-started-run';
 import { releaseTaskImp } from './release-task-imp';
 import { removeEndedTaskKeys } from './remove-ended-task-keys';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
+import { runOpenRound } from './run-open-round';
 import { runReportRerun } from './run-report-rerun';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
 
@@ -371,15 +370,25 @@ async function runGuardedStep(
     isImpAwake: held?.getSnapshot().matches('awake') === true,
   });
 
+  const parts = { run, taskRun, invalidated, ...usage };
+
   if (plan.kind === 'pause') {
+    const reached = buildReachedLimit(plan.meter, usage.used, limits);
+    const limit = buildLimitResult(input, reached, 'none');
+    const isRoundOpen = isLoop ? await probeOpenLoopRound(context.log, input.taskID) : false;
+
+    if (isRoundOpen) {
+      return runTaskTurn(runner, input, parts, limit);
+    }
+
     if (plan.isImpReleased && held !== undefined) {
       await releaseTaskImp(held);
     }
 
-    return buildLimitResult(input, buildReachedLimit(plan.meter, usage.used, limits), 'none');
+    return limit;
   }
 
-  return runTaskTurn(runner, input, { run, taskRun, invalidated, ...usage });
+  return runTaskTurn(runner, input, parts, null);
 }
 
 interface TaskTurnParts {
@@ -393,6 +402,7 @@ async function runTaskTurn(
   runner: TaskRunner,
   input: StepInput,
   parts: TaskTurnParts,
+  paused: StepResult | null,
 ): Promise<StepResult> {
   await renewStaleImp(runner, input.taskID, parts.run.definitionHash);
 
@@ -411,6 +421,14 @@ async function runTaskTurn(
     }
 
     throw error;
+  }
+
+  if (paused !== null) {
+    const settled = await runOpenRound(runner.options, input, { ...parts, ...held }, paused);
+
+    await releaseTaskImp(imp);
+
+    return settled;
   }
 
   const context = runner.options.context;
@@ -433,9 +451,20 @@ async function runTaskTurn(
   }
 
   if (begun.kind === 'limit') {
+    const limit = buildLimitResult(input, buildReachedLimit('dollars', begun.used, limits), 'none');
+
+    const isRoundOpen =
+      runner.options.loop === undefined
+        ? false
+        : await probeOpenLoopRound(context.log, input.taskID);
+
+    const settled = isRoundOpen
+      ? await runOpenRound(runner.options, input, { ...parts, ...held }, limit)
+      : limit;
+
     await releaseTaskImp(imp);
 
-    return buildLimitResult(input, buildReachedLimit('dollars', begun.used, limits), 'none');
+    return settled;
   }
 
   const budget = begun.budget;
@@ -546,49 +575,17 @@ async function runTaskSessionCleanup(
           });
         }
 
-        await cleanTaskSession(runner, taskID, cause);
+        await cleanTaskSession(runner.options, {
+          taskID,
+          cause,
+          runGuestPurge: () => runTaskGuestPurge(runner, taskID),
+        });
       });
     }
   } finally {
     // A turn that was in flight can set a pause until it drains, so the clear comes last.
     runner.options.clearFetchPauses();
   }
-}
-
-// The invalidation goes in even before the task's first session opens, because the step whose turn
-// ended before the forget commits that session only now.
-async function cleanTaskSession(
-  runner: TaskRunner,
-  taskID: string,
-  cause: SessionCleanupCause,
-): Promise<void> {
-  const context = runner.options.context;
-
-  await writeRecords(context.log, [
-    {
-      kind: modelSessionInvalidatedCodec.kind,
-      definitions: context.definitions(),
-      thread: taskID,
-      payload: modelSessionInvalidatedCodec.encode(cause),
-    },
-  ]);
-
-  await removeSessionCopies(context.log, taskID);
-
-  const sandboxes = await runner.options.sandboxes.list(taskID);
-
-  if (isGuestPurged(sandboxes.length)) {
-    await runTaskGuestPurge(runner, taskID);
-  }
-
-  await writeRecords(context.log, [
-    {
-      kind: modelSessionCleanupCompletedCodec.kind,
-      definitions: context.definitions(),
-      thread: taskID,
-      payload: modelSessionCleanupCompletedCodec.encode(cause),
-    },
-  ]);
 }
 
 async function runTaskGuestPurge(runner: TaskRunner, taskID: string): Promise<void> {
