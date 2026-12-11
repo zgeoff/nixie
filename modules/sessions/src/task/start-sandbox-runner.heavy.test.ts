@@ -1789,6 +1789,44 @@ test('it leaves a closed task with no sandbox and no invalidation when a forgott
   expect(invalidated).toStrictEqual([]);
 });
 
+test("it removes the summary keys of a closed task's thread when a forgotten record is on that thread", async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+    options: { memory: 'none' },
+  });
+
+  const runner = await ctx.startRunner();
+
+  await ctx.runNextStep(runner);
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.session_summarized',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: taskID,
+      payload: { throughSequence: 0 },
+      erasable: { text: 'You found that the high tide on Saturday is at noon.' },
+    },
+  ]);
+
+  const replies = await ctx.readKinds('model.reply');
+
+  const recordSequence = replies.find((record) => record.thread === taskID)?.sequence ?? 0;
+
+  await writeTaskControl(ctx.context, { taskID, control: 'close' });
+
+  await runner.cleanupSessions({ recordSequence });
+
+  const summaries = await ctx.readKinds('model.session_summarized');
+
+  expect(summaries.map((record) => record.erasable.status)).toStrictEqual(['shredded']);
+});
+
 test('it pauses a task at its turn limit with no turn, and tells its starter in a limit notice', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();

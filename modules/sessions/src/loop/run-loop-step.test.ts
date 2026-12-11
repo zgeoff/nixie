@@ -1373,7 +1373,7 @@ test("it keeps a compaction failure's detail, which can quote the transcript, ou
 
   const errored = await ctx.sendMessage(started.runner, 'What grows in bed 3?');
   const [, compaction] = await ctx.readKinds(['model.request_started']);
-  const [stepError] = await ctx.readKinds(['task.step_errored']);
+  const notices = await ctx.readKinds(['model.compaction_failed', 'task.step_errored']);
 
   invariant(errored?.error instanceof ModelAPIError, 'the step threw a model API error');
 
@@ -1382,13 +1382,15 @@ test("it keeps a compaction failure's detail, which can quote the transcript, ou
   expect({
     detail: errored.error.detail,
     message: errored.error.message,
-    isQuotedInStepError: JSON.stringify([stepError?.payload, stepError?.erasable]).includes(
+    kinds: notices.map((record) => record.kind),
+    isQuoted: JSON.stringify(notices.map((record) => [record.payload, record.erasable])).includes(
       'could not read',
     ),
   }).toStrictEqual({
     detail,
     message: `the conversation turn failed: the model API refused the call with server_error: ${detail}`,
-    isQuotedInStepError: false,
+    kinds: ['model.compaction_failed', 'task.step_errored'],
+    isQuoted: false,
   });
 });
 
@@ -1836,6 +1838,58 @@ test('it removes the keys before the newest opening when a kill cut the step tha
   const [first] = await ctx.readKinds(['model.message']);
 
   expect(first?.erasable.status).toBe('shredded');
+});
+
+test('it removes the keys before an opening a kill left unsent in a step that sends no request', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([], {
+    startGuest: () => Promise.reject(new Error('the sandbox has no room for a guest')),
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  ctx.clock.advance(300_000);
+
+  await ctx.runNextStep(started.runner);
+
+  ctx.clock.advance(300_000);
+
+  await ctx.runNextStep(started.runner);
+
+  const [opening] = await ctx.readKinds(['model.transcript_opened']);
+
+  invariant(opening?.erasable.status === 'readable', 'the first opening is readable');
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.transcript_opened',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: opening.payload,
+      erasable: opening.erasable.fields,
+    },
+  ]);
+
+  ctx.clock.advance(300_000);
+
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds(['model.input_added', 'task.step_errored']);
+
+  expect(
+    records.map((record) => [
+      record.kind,
+      record.payload['reason'] ?? null,
+      record.erasable.status,
+    ]),
+  ).toStrictEqual([
+    ['model.input_added', null, 'shredded'],
+    ['task.step_errored', 'guest', 'readable'],
+    ['task.step_errored', 'guest', 'readable'],
+    ['task.step_errored', 'guest', 'readable'],
+    ['task.step_errored', 'requests_unanswered', 'readable'],
+  ]);
 });
 
 test('it sends the text of every unread message, however many images they hold', async () => {
