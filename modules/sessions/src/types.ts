@@ -257,9 +257,12 @@ export interface LoopSettings {
 }
 
 export interface LoopHarness extends LoopSettings {
-  // removes the sandbox of a guest whose stop the step abandoned, so the next step starts its guest
-  // in a new one
-  readonly removeSandbox: (sandbox: Sandbox) => Promise<unknown>;
+  // Marks the sandbox of a guest whose stop the step abandoned at once, so no step starts a guest
+  // in it or keeps it again, and removes it in the background with no wait.
+  readonly removeSandbox: (sandbox: Sandbox) => void;
+
+  // true for a sandbox that removeSandbox marked, which may still list until its removal ends
+  readonly isSandboxAbandoned: (sandboxID: string) => boolean;
 }
 
 export interface ConversationRun {

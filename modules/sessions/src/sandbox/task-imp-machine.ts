@@ -18,6 +18,10 @@ export interface TaskImpParts {
 
   readonly removeSandboxes: () => Promise<number>;
 
+  // true for a sandbox whose guest's stop a step abandoned, which is being removed: the imp never
+  // sleeps or uses it again
+  readonly isAbandoned: (sandboxID: string) => boolean;
+
   readonly onSleepFailed: (error: unknown) => void;
 }
 
@@ -53,6 +57,11 @@ interface PrepareInput {
   readonly isAsleep: boolean;
 }
 
+interface SleepInput {
+  readonly parts: TaskImpParts;
+  readonly sandbox: Sandbox | null;
+}
+
 export const taskImpMachine = setup({
   types: machineTypes<{ input: TaskImpParts; context: TaskImpContext; events: TaskImpEvent }>(),
   actors: {
@@ -60,9 +69,15 @@ export const taskImpMachine = setup({
       started.input.startEndpoint(),
     ),
     prepare: fromPromise<Sandbox, PrepareInput>((prepared) => prepareSandbox(prepared.input)),
-    sleep: fromPromise<void, Sandbox | null>(async (slept) => {
-      if (slept.input?.suspension.kind === 'memory') {
-        await slept.input.suspension.sleep();
+    sleep: fromPromise<void, SleepInput>(async (slept) => {
+      const sandbox = slept.input.sandbox;
+
+      if (sandbox === null || slept.input.parts.isAbandoned(sandbox.id)) {
+        return;
+      }
+
+      if (sandbox.suspension.kind === 'memory') {
+        await sandbox.suspension.sleep();
       }
     }),
     remove: fromPromise<number, TaskImpContext>(async (removed) => {
@@ -193,7 +208,7 @@ export const taskImpMachine = setup({
     sleeping: {
       invoke: {
         src: 'sleep',
-        input: (entered) => entered.context.sandbox,
+        input: (entered) => ({ parts: entered.context.parts, sandbox: entered.context.sandbox }),
         onDone: {
           target: 'asleep',
           actions: [
@@ -255,8 +270,16 @@ export const taskImpMachine = setup({
   },
 });
 
+// An abandoned sandbox can still read until its removal ends, so the imp makes a new one in its
+// place without reading it.
 async function prepareSandbox(input: PrepareInput): Promise<Sandbox> {
-  const current = input.sandbox === null ? null : await input.parts.readSandbox(input.sandbox.id);
+  const held = input.sandbox;
+
+  const current =
+    held === null || input.parts.isAbandoned(held.id)
+      ? null
+      : await input.parts.readSandbox(held.id);
+
   const plan = pickSandboxPlan({ current, mayBeAsleep: input.isAsleep });
 
   const ready = await match(plan)

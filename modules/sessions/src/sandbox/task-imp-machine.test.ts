@@ -70,6 +70,7 @@ test('it acquires a new imp on a started endpoint', async () => {
     readSandbox: () => Promise.resolve(null),
     createSandbox: () => Promise.resolve({ sandbox, isKept: false }),
     removeSandboxes: () => Promise.resolve(0),
+    isAbandoned: () => false,
     onSleepFailed: () => {},
   });
 
@@ -88,6 +89,7 @@ test('it starts the endpoint again on the acquire after a start that failed', as
     readSandbox: () => Promise.resolve(null),
     createSandbox: () => Promise.resolve({ sandbox: buildMockSandbox(), isKept: false }),
     removeSandboxes: () => Promise.resolve(0),
+    isAbandoned: () => false,
     onSleepFailed: () => {},
   });
 
@@ -118,6 +120,7 @@ test('it keeps the imp awake and settles the release when the sleep fails', asyn
     readSandbox: () => Promise.resolve(null),
     createSandbox: () => Promise.resolve({ sandbox, isKept: false }),
     removeSandboxes: () => Promise.resolve(0),
+    isAbandoned: () => false,
     onSleepFailed,
   });
 
@@ -139,6 +142,7 @@ test('it creates a new imp on the acquire after the held one is gone', async () 
     createSandbox: () =>
       Promise.resolve({ sandbox: created.shift() ?? buildMockSandbox(), isKept: false }),
     removeSandboxes: () => Promise.resolve(0),
+    isAbandoned: () => false,
     onSleepFailed: () => {},
   });
 
@@ -147,6 +151,54 @@ test('it creates a new imp on the acquire after the held one is gone', async () 
   const held = await task.acquire();
 
   expect(held.sandbox.id).toBe('imp-b');
+});
+
+test('it never sleeps or reads an abandoned sandbox, and creates a new one on the next acquire', async () => {
+  const ctx = setupTest();
+  const tools = buildStubToolEndpoint();
+
+  const abandoned = new Set<string>();
+
+  const events: string[] = [];
+
+  const doomed = buildMockSandbox({
+    id: 'imp-a',
+    suspension: {
+      kind: 'memory',
+      sleep: () => {
+        events.push('slept imp-a');
+
+        return Promise.resolve();
+      },
+      wake: () => Promise.resolve(),
+    },
+  });
+
+  const created = [doomed, buildMockSandbox({ id: 'imp-b' })];
+
+  const task = ctx.start({
+    startEndpoint: () => tools.endpoint.startRun(ctx.run),
+    readSandbox: (id) => {
+      events.push(`read ${id}`);
+
+      return Promise.resolve(doomed);
+    },
+    createSandbox: () =>
+      Promise.resolve({ sandbox: created.shift() ?? buildMockSandbox(), isKept: false }),
+    removeSandboxes: () => Promise.resolve(0),
+    isAbandoned: (id) => abandoned.has(id),
+    onSleepFailed: () => {},
+  });
+
+  await task.acquire();
+
+  abandoned.add('imp-a');
+
+  await task.release();
+
+  const held = await task.acquire();
+
+  expect({ sandbox: held.sandbox.id, events }).toStrictEqual({ sandbox: 'imp-b', events: [] });
 });
 
 test('it refuses a remove while an acquire is in flight', () => {
@@ -159,6 +211,7 @@ test('it refuses a remove while an acquire is in flight', () => {
     readSandbox: () => Promise.resolve(null),
     createSandbox: () => creating.promise,
     removeSandboxes: () => Promise.resolve(0),
+    isAbandoned: () => false,
     onSleepFailed: () => {},
   });
 
@@ -185,6 +238,7 @@ test('it tries a removal again after one that failed', async () => {
     readSandbox: () => Promise.resolve(null),
     createSandbox: () => Promise.resolve({ sandbox: buildMockSandbox(), isKept: false }),
     removeSandboxes: () => answers.shift()?.() ?? Promise.resolve(0),
+    isAbandoned: () => false,
     onSleepFailed: () => {},
   });
 

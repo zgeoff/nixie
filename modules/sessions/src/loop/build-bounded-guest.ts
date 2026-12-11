@@ -6,13 +6,13 @@ export interface BoundedGuestOptions {
   readonly clock: Pick<Clock, 'sleep'>;
   readonly log: (event: string, fields: Readonly<Record<string, string | number>>) => void;
 
-  // runs once when the wait gives up on the guest's stop
-  readonly onAbandoned: () => Promise<unknown>;
+  // runs once when the wait gives up on the guest's stop, and returns at once
+  readonly onAbandoned: () => void;
 }
 
 // The guest with a stop that calls the guest's own stop once and waits for it at most abortWaitMs,
 // however many callers wait. A guest that never stops holds no session guard and no forget: the
-// abandon hook removes what holds it, and the stop waits for that removal at most abortWaitMs too.
+// abandon hook marks what holds it as never used again and removes it with no wait.
 export function buildBoundedGuest(guest: LoopGuest, options: BoundedGuestOptions): LoopGuest {
   const state: { stopped: Promise<void> | null } = { stopped: null };
 
@@ -32,12 +32,7 @@ async function waitForStop(guest: LoopGuest, options: BoundedGuestOptions): Prom
 
   if (stopped === 'waited') {
     options.log('loop_guest.stop_abandoned', { waitedMs: abortWaitMs });
-
-    const removed = await waitAtMostLimit(runAbandonHook(options), options.clock);
-
-    if (removed === 'waited') {
-      options.log('loop_guest.removal_abandoned', { waitedMs: abortWaitMs });
-    }
+    options.onAbandoned();
   }
 }
 
@@ -69,18 +64,6 @@ async function runGuestStop(guest: LoopGuest, options: BoundedGuestOptions): Pro
     await guest.stop();
   } catch (error) {
     options.log('loop_guest.stop_failed', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-
-  return 'done';
-}
-
-async function runAbandonHook(options: BoundedGuestOptions): Promise<'done'> {
-  try {
-    await options.onAbandoned();
-  } catch (error) {
-    options.log('loop_guest.removal_failed', {
       error: error instanceof Error ? error.message : String(error),
     });
   }

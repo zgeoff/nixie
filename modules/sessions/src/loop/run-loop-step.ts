@@ -23,6 +23,7 @@ import { removeKeysBeforeUnsentOpening } from './remove-keys-before-unsent-openi
 import { requireStepUncut } from './require-step-uncut';
 import { runLoopTurn } from './run-loop-turn';
 import { runOpenRound } from './run-open-round';
+import { SandboxAbandonedError } from './sandbox-abandoned-error';
 import { StepCutError } from './step-cut-error';
 import type { LoopStep } from './types';
 import { writeInterruptedEnd } from './write-interrupted-end';
@@ -78,7 +79,7 @@ export async function runLoopStep(
   try {
     return await runTokenStep(loopStep);
   } catch (error) {
-    if (isStepCut(error, loopStep)) {
+    if (isStepCut(error, loopStep) || error instanceof SandboxAbandonedError) {
       return buildHeldResult(loopStep);
     }
 
@@ -211,7 +212,8 @@ function isStepCut(error: unknown, loop: LoopStep): boolean {
 }
 
 // The step ends with no commit, and the next step reads every record again and recovers what this
-// one left, as after a kill.
+// one left, as after a kill. A step whose sandbox is being removed ends so too, and the next step
+// gets a new sandbox.
 function buildHeldResult(loop: LoopStep): StepResult {
   return {
     next: 'continue',

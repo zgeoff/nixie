@@ -7,7 +7,6 @@ import {
   readStoredFingerprint,
 } from '@heynixie/models';
 import type { Harness, ModelMeter, ResolvedProfile } from '@heynixie/models';
-import { removeSandboxes } from '@heynixie/sandbox';
 import type { RunStep, TaskMessaging, TasksContext } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ToolEndpoint, ToolRunModel } from '@heynixie/tools/definition';
@@ -24,6 +23,8 @@ import type {
   SessionCleanupCause,
 } from '../types';
 import { buildRoutedModel } from '../utils/build-routed-model';
+import type { AbandonedSandboxes } from '../utils/create-abandoned-sandboxes';
+import { createAbandonedSandboxes } from '../utils/create-abandoned-sandboxes';
 import type { KeyedHold } from '../utils/create-keyed-hold';
 import { createKeyedHold } from '../utils/create-keyed-hold';
 import { makeSessionGuard } from '../utils/make-session-guard';
@@ -130,16 +131,21 @@ export async function startConversationRunner(
   // The run holds the sandbox that the model key's grant made, so a replaced stored key makes a new
   // run on a new sandbox. A stored key that no one has added yet leaves the runner with no run, so
   // nixie starts and the admin page can add the key.
+  const abandoned = createAbandonedSandboxes(options.log);
+
   const hold: KeyedHold<ConversationRun> = createKeyedHold(
     () => readStoredFingerprint(options.store, options.profile),
-    () => createRun({ options, harness, endpoint, model, session, loop }),
+    () => createRun({ options, harness, endpoint, model, session, loop, abandoned }),
   );
 
-  // A guest whose stop never ended takes its sandbox with it, and the next step makes a new run.
-  const loop = buildLoopHarness(harness, options, async (sandbox) => {
-    hold.drop();
-
-    await removeSandboxes([sandbox], options.log);
+  // A guest whose stop never ended takes its sandbox with it, and the next step makes a new run in
+  // a new sandbox, whether or not the removal has ended.
+  const loop = buildLoopHarness(harness, options, {
+    remove: (sandbox) => {
+      hold.drop();
+      abandoned.remove(sandbox);
+    },
+    isAbandoned: abandoned.isAbandoned,
   });
 
   try {
@@ -199,6 +205,7 @@ interface RunInput {
   readonly model: ToolRunModel;
   readonly session: ConversationRun['session'];
   readonly loop: LoopHarness | undefined;
+  readonly abandoned: AbandonedSandboxes;
 }
 
 const defaultMemorySettings: Omit<ConversationMemorySettings, 'ownerName'> = {
@@ -216,7 +223,11 @@ async function createRun(input: RunInput): Promise<ConversationRun> {
   const { loop: _, ...options } = input.options;
 
   const secret = await grantModelSecret(options.profile, input.harness, options);
-  const sandbox = await setupConversationSandbox({ ...options, harness: input.harness }, secret);
+
+  const sandbox = await setupConversationSandbox(
+    { ...options, harness: input.harness, isAbandoned: input.abandoned.isAbandoned },
+    secret,
+  );
 
   const routed = buildRoutedModel({
     isRouted: options.gateway !== undefined,

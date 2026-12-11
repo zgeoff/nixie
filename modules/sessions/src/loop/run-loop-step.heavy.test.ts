@@ -4,20 +4,34 @@ import type { RecordKind } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { bindHarness } from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
+import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask } from '@heynixie/tasks/task';
+import { waitForCondition } from '@heynixie/testing';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
-import type { ScriptedReply } from '../test-utils/build-scripted-loop-guest';
+import type { ScriptedLoopGuest, ScriptedReply } from '../test-utils/build-scripted-loop-guest';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { runNextStep } from '../test-utils/run-next-step';
 import { startTestSessionHost } from '../test-utils/start-test-session-host';
+import type { StartLoopGuest } from './types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
+interface RunnerOverrides {
+  readonly sandboxes?: SandboxAdapter;
+
+  // the guest start the runner uses, around the scripted guest's
+  readonly startGuest?: (scripted: ScriptedLoopGuest) => StartLoopGuest;
+}
+
 async function setupTest() {
+  const clock = createFakeClock({ startMs: 1_000_000 });
+
   const host = await startTestSessionHost({
+    clock,
     tools: [
       buildMockToolDefinition({
         name: 'notes_read',
@@ -34,7 +48,8 @@ async function setupTest() {
 
   return {
     ...host,
-    startRunner: async (replies: readonly ScriptedReply[]) => {
+    clock,
+    startRunner: async (replies: readonly ScriptedReply[], overrides: RunnerOverrides = {}) => {
       const scripted = buildScriptedLoopGuest(replies);
 
       const profile = buildMockLoopProfile({
@@ -50,7 +65,7 @@ async function setupTest() {
         harness: { ...bindHarness(profile), contextWindow: null },
         profile: { profile, credential: buildMockCredentialRef() },
         store: credentials.store,
-        sandboxes: host.sandboxes,
+        sandboxes: overrides.sandboxes ?? host.sandboxes,
         tools: host.endpoint,
         toolNames: ['notes_read'],
         image: 'conversation',
@@ -81,7 +96,7 @@ async function setupTest() {
         log: () => {},
         clearFetchPauses: () => {},
         loop: {
-          startGuest: scripted.startGuest,
+          startGuest: overrides.startGuest?.(scripted) ?? scripted.startGuest,
           unansweredLimit: 3,
           expireAfterMs: 365 * 86_400_000,
         },
@@ -275,4 +290,97 @@ test('it compacts for an overflow after a tool round, with the result in the sum
     ],
     compaction: expect.stringContaining('Bed 3 holds kale.'),
   });
+});
+
+test("it starts the conversation's next step in a new sandbox once a step abandoned its guest's stop, while the old sandbox's removal still waits", async () => {
+  const ctx = await setupTest();
+
+  // every destroy waits on a removal that the test never ends
+  const removal = Promise.withResolvers<void>();
+  const destroys: string[] = [];
+
+  const holdDestroy = (sandbox: Sandbox): Sandbox => ({
+    ...sandbox,
+    destroy: async () => {
+      destroys.push(sandbox.id);
+
+      await removal.promise;
+
+      await sandbox.destroy();
+    },
+  });
+
+  const sandboxes: SandboxAdapter = {
+    ...ctx.sandboxes,
+    create: async (spec) => {
+      const created = await ctx.sandboxes.create(spec);
+
+      return holdDestroy(created);
+    },
+    read: async (id) => {
+      const read = await ctx.sandboxes.read(id);
+
+      return read === null ? null : holdDestroy(read);
+    },
+    list: async (owner) => {
+      const listed = await ctx.sandboxes.list(owner);
+
+      return listed.map((sandbox) => holdDestroy(sandbox));
+    },
+  };
+
+  // the first guest's stop never ends
+  const startedIn: string[] = [];
+  const stops = { count: 0 };
+
+  const hangingStops = [
+    () => {
+      stops.count += 1;
+
+      return new Promise<void>(() => {});
+    },
+  ];
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds beans.') },
+    ],
+    {
+      sandboxes,
+      startGuest: (scripted) => async (sandbox) => {
+        startedIn.push(sandbox.id);
+
+        const guest = await scripted.startGuest();
+
+        return { ...guest, stop: hangingStops.shift() ?? guest.stop };
+      },
+    },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+
+  const abandoning = ctx.runNextStep(started.runner);
+
+  await waitForCondition(() => stops.count === 1);
+
+  ctx.clock.advance(5000);
+
+  // past any bounded wait on the removal as well
+  await waitForCondition(() => destroys.length === 1);
+
+  ctx.clock.advance(5000);
+
+  await abandoning;
+
+  await ctx.writeMessage('And bed 4?');
+  await ctx.runNextStep(started.runner);
+
+  const [abandoned, next] = startedIn;
+
+  expect({
+    starts: startedIn.length,
+    isNewSandbox: next !== abandoned,
+    destroys,
+  }).toStrictEqual({ starts: 2, isNewSandbox: true, destroys: startedIn.slice(0, 1) });
 });

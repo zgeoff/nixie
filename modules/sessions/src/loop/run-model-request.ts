@@ -8,6 +8,7 @@ import { probeStepCut } from './probe-step-cut';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { RequestEnd, RequestWatch } from './run-loop-request';
 import { runLoopRequest } from './run-loop-request';
+import { SandboxAbandonedError } from './sandbox-abandoned-error';
 import { StepCutError } from './step-cut-error';
 import type { LoopGuest, LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
@@ -38,6 +39,12 @@ export async function runModelRequest(
   loop: LoopStep,
   model: ModelRequest,
 ): Promise<ModelRequestEnd> {
+  const sandboxID = loop.step.run.sandbox.id;
+
+  if (loop.loop.isSandboxAbandoned(sandboxID)) {
+    throw new SandboxAbandonedError(sandboxID);
+  }
+
   const inputBytes = countInputBytes(model.serialized);
 
   const request = await writeRequestStart(loop, {

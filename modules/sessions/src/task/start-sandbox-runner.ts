@@ -26,6 +26,8 @@ import type { TaskImp, TaskImpParts } from '../sandbox/task-imp-machine';
 import { taskImpMachine } from '../sandbox/task-imp-machine';
 import { runConversationStep } from '../step/run-conversation-step';
 import type { SessionCleanupCause } from '../types';
+import type { AbandonedSandboxes } from '../utils/create-abandoned-sandboxes';
+import { createAbandonedSandboxes } from '../utils/create-abandoned-sandboxes';
 import { createWorkerSandbox } from '../utils/create-worker-sandbox';
 import type { SessionGuard } from '../utils/make-session-guard';
 import { makeSessionGuard } from '../utils/make-session-guard';
@@ -57,6 +59,7 @@ import { removeTaskSandboxes } from './remove-task-sandboxes';
 import { runOpenRound } from './run-open-round';
 import { runReportRerun } from './run-report-rerun';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
+import { stopTaskImps } from './stop-task-imps';
 
 export interface SandboxRunner {
   readonly runStep: RunStep;
@@ -82,6 +85,9 @@ interface TaskRunner extends ModelGrantHolder {
   readonly endpointHashes: Map<string, string | null>;
   readonly guards: Map<string, SessionGuard>;
 
+  // the sandboxes whose guest's stop a loop step abandoned, which no task's imp uses again
+  readonly abandoned: AbandonedSandboxes;
+
   readonly shutdown: AbortController;
 }
 
@@ -97,6 +103,7 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
       imps: new Map(),
       endpointHashes: new Map(),
       guards: new Map(),
+      abandoned: createAbandonedSandboxes(options.log),
       shutdown: new AbortController(),
     };
 
@@ -109,7 +116,7 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
     session.defer(() => {
       runner.shutdown.abort(new Error('nixie is stopping'));
 
-      return stopTaskImps(runner);
+      return stopTaskImps(runner.imps);
     });
 
     const watch = startEndedTaskWatch(runner);
@@ -126,20 +133,6 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
     };
   },
 });
-
-async function stopTaskImps(runner: TaskRunner): Promise<void> {
-  const imps = [...runner.imps.values()];
-
-  runner.imps.clear();
-
-  await Promise.all(
-    imps.map(async (imp) => {
-      imp.stop();
-
-      await imp.getSnapshot().context.endpoint?.stop();
-    }),
-  );
-}
 
 interface EndedTaskWatch {
   readonly stop: () => Promise<void>;
@@ -280,6 +273,7 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
           limits: runner.session.limits,
           modelGrant,
           log: options.log,
+          isAbandoned: runner.abandoned.isAbandoned,
         });
       } catch (error) {
         // A failed create lets the broker drop the grant's secret, so the next step grants again.
@@ -288,6 +282,7 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
       }
     },
     removeSandboxes: () => removeTaskSandboxes(options, taskID),
+    isAbandoned: runner.abandoned.isAbandoned,
     onSleepFailed: (error) => {
       options.log('sandbox_runner.sleep_failed', { taskID, ...toErrorFields(error) }, 'error');
     },
@@ -374,7 +369,7 @@ async function runGuardedStep(
     isImpAwake: held?.getSnapshot().matches('awake') === true,
   });
 
-  const parts = { run, taskRun, invalidated, ...usage };
+  const parts = { run, taskRun, invalidated, abandoned: runner.abandoned, ...usage };
 
   if (plan.kind === 'pause') {
     const reached = buildReachedLimit(plan.meter, usage.used, limits);
@@ -399,6 +394,7 @@ interface TaskTurnParts {
   readonly run: StartedRun;
   readonly taskRun: TaskRun;
   readonly invalidated: AbortSignal;
+  readonly abandoned: AbandonedSandboxes;
   readonly used: TaskUsage;
 }
 

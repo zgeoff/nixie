@@ -20,7 +20,7 @@ import {
   writeTranscriptInvalidations,
 } from '@heynixie/models';
 import { buildStubModelMeter, seedTranscriptRecords } from '@heynixie/models/test-utils';
-import type { SecretSpec } from '@heynixie/sandbox';
+import type { Sandbox, SandboxAdapter, SecretSpec } from '@heynixie/sandbox';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
   buildStepRunID,
@@ -4504,6 +4504,221 @@ test('it runs the next step of a task on a new imp that holds the replaced key, 
     before: [secretNames.get('not-a-real-stored-key-1')],
     after: [secretNames.get('not-a-real-stored-key-2')],
     turnSandboxes: [...before, ...after].map((sandbox) => sandbox.id),
+  });
+});
+
+test("it starts the next step of a task on the loop harness in a new sandbox once a step abandoned its guest's stop, while the old sandbox's removal still waits", async () => {
+  const ctx = await setupTest({ taskHarness: 'loop' });
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('High tide is at noon.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The morning tide is at 06:10.') },
+  ]);
+
+  // every destroy waits on a removal that the test never ends
+  const removal = Promise.withResolvers<void>();
+  const destroys: string[] = [];
+
+  const holdDestroy = (sandbox: Sandbox): Sandbox => ({
+    ...sandbox,
+    destroy: async () => {
+      destroys.push(sandbox.id);
+
+      await removal.promise;
+
+      await sandbox.destroy();
+    },
+  });
+
+  const sandboxes: SandboxAdapter = {
+    ...ctx.sandboxes,
+    create: async (spec) => {
+      const created = await ctx.sandboxes.create(spec);
+
+      return holdDestroy(created);
+    },
+    read: async (id) => {
+      const read = await ctx.sandboxes.read(id);
+
+      return read === null ? null : holdDestroy(read);
+    },
+    list: async (owner) => {
+      const listed = await ctx.sandboxes.list(owner);
+
+      return listed.map((sandbox) => holdDestroy(sandbox));
+    },
+  };
+
+  // the first guest's stop never ends
+  const startedIn: string[] = [];
+  const stops = { count: 0 };
+
+  const hangingStops = [
+    () => {
+      stops.count += 1;
+
+      return new Promise<void>(() => {});
+    },
+  ];
+
+  const startGuest: StartLoopGuest = async (sandbox) => {
+    startedIn.push(sandbox.id);
+
+    const guest = await scripted.startGuest();
+
+    return { ...guest, stop: hangingStops.shift() ?? guest.stop };
+  };
+
+  const runner = await ctx.startRunner({
+    sandboxes,
+    loop: { startGuest, unansweredLimit: 3, expireAfterMs: 365 * 86_400_000 },
+  });
+
+  const abandoning = ctx.runNextStep(runner);
+
+  await waitForCondition(() => stops.count === 1);
+
+  ctx.clock.advance(5000);
+
+  // past any bounded wait on the removal as well
+  await waitForCondition(() => destroys.length === 1);
+
+  ctx.clock.advance(5000);
+
+  await abandoning;
+
+  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
+  await ctx.runNextStep(runner);
+
+  const [abandoned, next] = startedIn;
+
+  expect({
+    starts: startedIn.length,
+    isNewSandbox: next !== abandoned,
+    destroys,
+  }).toStrictEqual({ starts: 2, isNewSandbox: true, destroys: startedIn.slice(0, 1) });
+});
+
+test('it ends a task step on the loop harness held, with no further request in the sandbox of a guest whose stop it abandoned, and the next step sends that request from a new sandbox', async () => {
+  const ctx = await setupTest({ taskHarness: 'loop' });
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  // the overflow asks for a compaction request after the turn's request, in the same step
+  const scripted = buildScriptedLoopGuest([
+    {
+      kind: 'answer',
+      answer: { type: 'failed', error: 'overflow', detail: 'the input passed the window' },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('You asked for the high tides on Saturday.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('The high tides are at 06:10 and 18:40.') },
+  ]);
+
+  // every destroy waits on a removal that the test never ends
+  const removal = Promise.withResolvers<void>();
+  const destroys: string[] = [];
+
+  const holdDestroy = (sandbox: Sandbox): Sandbox => ({
+    ...sandbox,
+    destroy: async () => {
+      destroys.push(sandbox.id);
+
+      await removal.promise;
+
+      await sandbox.destroy();
+    },
+  });
+
+  const sandboxes: SandboxAdapter = {
+    ...ctx.sandboxes,
+    create: async (spec) => {
+      const created = await ctx.sandboxes.create(spec);
+
+      return holdDestroy(created);
+    },
+    read: async (id) => {
+      const read = await ctx.sandboxes.read(id);
+
+      return read === null ? null : holdDestroy(read);
+    },
+    list: async (owner) => {
+      const listed = await ctx.sandboxes.list(owner);
+
+      return listed.map((sandbox) => holdDestroy(sandbox));
+    },
+  };
+
+  // the first guest's stop never ends
+  const startedIn: string[] = [];
+  const stops = { count: 0 };
+
+  const hangingStops = [
+    () => {
+      stops.count += 1;
+
+      return new Promise<void>(() => {});
+    },
+  ];
+
+  const startGuest: StartLoopGuest = async (sandbox) => {
+    startedIn.push(sandbox.id);
+
+    const guest = await scripted.startGuest();
+
+    return { ...guest, stop: hangingStops.shift() ?? guest.stop };
+  };
+
+  const runner = await ctx.startRunner({
+    sandboxes,
+    loop: { startGuest, unansweredLimit: 3, expireAfterMs: 365 * 86_400_000 },
+  });
+
+  const abandoning = ctx.runNextStep(runner);
+
+  await waitForCondition(() => stops.count === 1);
+
+  ctx.clock.advance(5000);
+
+  // past any bounded wait on the removal as well
+  await waitForCondition(() => destroys.length === 1);
+
+  ctx.clock.advance(5000);
+
+  await abandoning;
+
+  const startsInAbandoningStep = startedIn.length;
+
+  await ctx.runNextStep(runner);
+
+  const interrupted = await ctx.readKinds('task.step_interrupted');
+  const summaries = await ctx.readKinds('model.session_summarized');
+
+  const [abandoned, ...later] = startedIn;
+
+  expect({
+    startsInAbandoningStep,
+    held: interrupted
+      .filter((record) => record.thread === taskID)
+      .map((record) => record.payload['isHeld'] ?? null),
+    later: later.map((id) => id === abandoned),
+    summaries: summaries.map((record) => record.payload['trigger']),
+  }).toStrictEqual({
+    startsInAbandoningStep: 1,
+    held: [true],
+    later: [false, false],
+    summaries: ['overflow'],
   });
 });
 

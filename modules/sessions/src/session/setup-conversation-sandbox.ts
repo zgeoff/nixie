@@ -15,6 +15,10 @@ export interface ConversationSandboxSpec {
   readonly harness: Harness;
 
   readonly log: Logger;
+
+  // a sandbox whose removal already runs in the background, which the conversation neither keeps
+  // nor waits to remove
+  readonly isAbandoned?: (sandboxID: string) => boolean;
 }
 
 export async function setupConversationSandbox(
@@ -29,8 +33,11 @@ export async function setupConversationSandbox(
     modelGrant: options.harness.buildGrant(secret),
   });
 
-  const existing = await options.sandboxes.list(conversationTaskID);
+  const isAbandoned = options.isAbandoned ?? (() => false);
 
+  const listed = await options.sandboxes.list(conversationTaskID);
+
+  const existing = listed.filter((sandbox) => !isAbandoned(sandbox.id));
   const kept = findKeptSandbox(existing, spec);
   const replaced = existing.filter((sandbox) => sandbox !== kept);
 

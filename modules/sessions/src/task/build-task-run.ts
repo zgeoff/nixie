@@ -1,11 +1,11 @@
 import type { Sandbox } from '@heynixie/sandbox';
-import { removeSandboxes } from '@heynixie/sandbox';
 import type { RunEndpoint } from '@heynixie/tools/definition';
 import { buildHeldSessionGuard } from '../held/build-held-session-guard';
 import { buildLoopHarness } from '../loop/build-loop-harness';
 import { buildDefaultStatus } from '../session/build-default-status';
 import type { ConversationRun } from '../types';
 import { buildRoutedModel } from '../utils/build-routed-model';
+import type { AbandonedSandboxes } from '../utils/create-abandoned-sandboxes';
 import { sessionImageBudget } from '../utils/session-image-budget';
 import type { CallBudget } from './create-call-budget';
 import type { StartedRun } from './read-started-run';
@@ -17,6 +17,7 @@ export interface TaskRunParts {
   readonly endpoint: RunEndpoint;
   readonly sandbox: Sandbox;
   readonly invalidated: AbortSignal;
+  readonly abandoned: AbandonedSandboxes;
 }
 
 // No one watches a task turn, so a model that loops on tool calls stops at this many calls.
@@ -82,19 +83,17 @@ export function buildTaskRun(options: SandboxRunnerOptions, parts: TaskRunParts)
     clearFetchPauses: options.clearFetchPauses,
     ...(options.inStepActions === undefined ? {} : { inStepActions: options.inStepActions }),
     ...(options.spend === undefined ? {} : { spend: options.spend }),
-    ...buildTaskLoop(options, parts.run),
+    ...buildTaskLoop(options, parts),
     log: options.log,
   };
 }
 
-// A removed sandbox leaves the task's imp with none, so its next step makes a new one.
+// An abandoned sandbox is one the task's imp never uses again, so its next step makes a new one.
 function buildTaskLoop(
   options: SandboxRunnerOptions,
-  run: StartedRun,
+  parts: TaskRunParts,
 ): Pick<ConversationRun, 'loop'> {
-  const loop = buildLoopHarness(run.harness, options, (sandbox) =>
-    removeSandboxes([sandbox], options.log),
-  );
+  const loop = buildLoopHarness(parts.run.harness, options, parts.abandoned);
 
   return loop === undefined ? {} : { loop };
 }

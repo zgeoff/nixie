@@ -24,8 +24,9 @@ export interface LoopGuest {
   readonly send: (frame: LoopHostFrame) => Promise<void>;
   readonly frames: AsyncIterable<unknown>;
 
-  // Safe to call again, and safe to abandon: the step waits a bounded time and goes on, and then
-  // removes the guest's sandbox through its harness, because the stop never ended.
+  // Safe to call again, and safe to abandon: the step waits a bounded time and goes on. A stop that
+  // never ended leaves the guest's sandbox marked through the harness, so no guest starts in it
+  // again, and the sandbox is removed in the background.
   readonly stop: () => Promise<void>;
 }
 
