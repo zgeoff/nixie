@@ -791,6 +791,70 @@ test('it continues a task held at its limit after its report, with the raised li
   });
 });
 
+test.each([
+  { name: 'after its report', report: { report: { summary: 'Low tide is at 12:55.' } } },
+  { name: 'with no report', report: {} },
+])(
+  'it keeps the raise of a task held at its limit $name when the task is stopped, raised and restarted',
+  async (row) => {
+    const ctx = await setupTest();
+    const task = await ctx.startTask(false);
+
+    await writeStepCommit(ctx.context, task.claim, {
+      next: 'continue',
+      records: [],
+      acknowledged: task.brief,
+      run: { activity: 'worked', limit: { meter: 'dollars', used: 5, limit: 5 }, ...row.report },
+    });
+
+    await writeTaskControl(ctx.context, { taskID: task.taskID, control: 'stop' });
+    await writeTaskLimitRaise(ctx.context, { taskID: task.taskID, limits: { dollars: 10 } });
+    await writeTaskControl(ctx.context, { taskID: task.taskID, control: 'restart' });
+
+    const claimed = await claimTask(ctx.context, {
+      holder: 'runner-a',
+      leaseMs: 60_000,
+      taskID: task.taskID,
+    });
+
+    const opened = await ctx.readKinds('task.run_opened');
+
+    const newest = opened.at(-1);
+
+    expect({
+      claimed: claimed?.lease.workID,
+      origin: newest?.payload['origin'],
+      isCarried: newest?.payload['carriesRunID'] !== null,
+      limits: newest?.payload['limits'],
+    }).toStrictEqual({
+      claimed: task.taskID,
+      origin: expect.objectContaining({ kind: 'restart' }),
+      isCarried: true,
+      limits: expect.objectContaining({ dollars: 10 }),
+    });
+  },
+);
+
+test('it opens a fresh task run for a task that reported below its limit when the task is stopped and restarted', async () => {
+  const ctx = await setupTest();
+  const task = await ctx.startTask(false);
+
+  await writeStepCommit(ctx.context, task.claim, {
+    next: 'continue',
+    records: [],
+    acknowledged: task.brief,
+    run: { activity: 'worked', report: { summary: 'Low tide is at 12:55.' } },
+  });
+
+  await writeTaskControl(ctx.context, { taskID: task.taskID, control: 'stop' });
+  await writeTaskControl(ctx.context, { taskID: task.taskID, control: 'restart' });
+  await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000, taskID: task.taskID });
+
+  const opened = await ctx.readKinds('task.run_opened');
+
+  expect(opened.map((record) => record.payload['carriesRunID'])).toStrictEqual([null, null]);
+});
+
 test('it leaves a message that lands during a limit step after a report unread, with the task held for a raise', async () => {
   const ctx = await setupTest();
   const task = await ctx.startTask(false);

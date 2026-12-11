@@ -34,7 +34,7 @@ export async function readCarryingControl(
     return null;
   }
 
-  const control = await db
+  const controls = await db
     .$extendTables<TasksTables>()
     .selectFrom('records')
     .select(['sequence', 'kind'])
@@ -42,14 +42,20 @@ export async function readCarryingControl(
     .where('kind', 'in', ['task.limits_raised', 'task.restarted'])
     .where('sequence', '>', ended.sequence)
     .orderBy('sequence', 'desc')
-    .limit(1)
-    .executeTakeFirst();
+    .execute();
 
-  if (control === undefined) {
+  const [control] = controls;
+
+  // a reported task run continues only past the raise of its limit hold, and a restart after that
+  // raise keeps it
+  const isRaised = controls.some((row) => row.kind === 'task.limits_raised');
+
+  if (control === undefined || (isReported && !isRaised)) {
     return null;
   }
 
-  const kind = control.kind === 'task.limits_raised' ? 'raise' : 'restart';
-
-  return isReported && kind === 'restart' ? null : { kind, sequence: control.sequence };
+  return {
+    kind: control.kind === 'task.limits_raised' ? 'raise' : 'restart',
+    sequence: control.sequence,
+  };
 }
