@@ -5,7 +5,6 @@ import { featureIDs } from './feature-ids';
 export const featureOffErrors = {
   FEATURE_OFF: {
     message: 'This feature is off in this nixie',
-    status: 409,
     data: z.object({ feature: z.enum(featureIDs) }),
   },
 } as const;

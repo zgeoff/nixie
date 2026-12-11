@@ -1,16 +1,19 @@
 import { expect, test } from 'bun:test';
-import { clientHeaderName, sessionCookieName } from '@heynixie/contract';
+import type { ContractClient } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName, sessionCookieName } from '@heynixie/contract';
 import { readRecords, writeRecords } from '@heynixie/log/records';
 import { writeStepCommit } from '@heynixie/tasks/runner';
 import { claimTask, createConversationTask } from '@heynixie/tasks/task';
-import { safe } from '@orpc/client';
+import { createORPCClient, safe } from '@orpc/client';
 import invariant from 'tiny-invariant';
 import { createEnrolmentCode } from '../enrolment/create-enrolment-code';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildTestClient } from '../test-utils/build-test-client';
+import { collectRepeatedMiddleware } from '../test-utils/collect-repeated-middleware';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { startTestAPI } from '../test-utils/start-test-api';
 import type { APITables } from '../types';
+import { createAPIRouter } from './create-api-router';
 
 async function setupTest() {
   const api = await startTestAPI();
@@ -51,6 +54,44 @@ test('#sessions.enrol sets a host-only HttpOnly Secure SameSite=Lax cookie on Pa
   expect(cookie).not.toInclude('Domain');
 });
 
+test("#sessions.enrol sets the session cookie on the answer that a client's link reads", async () => {
+  const ctx = await setupTest();
+  const issued = await createEnrolmentCode(ctx.context);
+
+  const cookies: (string | null)[] = [];
+
+  const sendRecorded = async (url: string, init: RequestInit): Promise<Response> => {
+    const response = await fetch(url, init);
+
+    cookies.push(response.headers.get('set-cookie'));
+
+    return response;
+  };
+
+  const client = createORPCClient<ContractClient>(
+    buildRPCLink({
+      baseURL: ctx.url,
+      headers: { [clientHeaderName]: 'web' },
+      fetch: sendRecorded,
+    }),
+  );
+
+  const enrolled = await client.sessions.enrol({
+    clientActionID: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+    code: issued.code,
+    deviceName: 'browser',
+    tokenDelivery: 'cookie',
+  });
+
+  expect(enrolled.token).toBeUndefined();
+
+  expect(cookies).toStrictEqual([
+    expect.stringMatching(
+      new RegExp(`^${sessionCookieName}=[\\w-]{43}; Path=/; HttpOnly; Secure; SameSite=Lax;`, 'u'),
+    ),
+  ]);
+});
+
 test('#sessions.enrol sends no cookie to a client that takes a bearer token', async () => {
   const ctx = await setupTest();
   const issued = await createEnrolmentCode(ctx.context);
@@ -89,7 +130,7 @@ test('#sessions.enrol refuses a used code with a typed error', async () => {
     }),
   );
 
-  expect(second.isDefined).toBeTrue();
+  expect(second.definedError).toBeDefined();
   expect(second.error).toMatchObject({ code: 'ENROLMENT_CODE_INVALID' });
 });
 
@@ -203,8 +244,12 @@ test('#sessions.revoke refuses every later call from the revoked session', async
 
   const refused = await safe(phone.sessions.list());
 
-  expect(refused.isDefined).toBeTrue();
-  expect(refused.error).toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+  expect(refused.definedError).toBeDefined();
+
+  expect(refused.error).toMatchObject({
+    code: 'UNAUTHORIZED',
+    cause: { response: { status: 401 } },
+  });
 });
 
 test('#sessions.revoke answers a second revoke with the first time', async () => {
@@ -318,7 +363,10 @@ test('#conversation.send refuses a client message ID that came with another text
     }),
   );
 
-  expect(result.error).toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED', status: 409 });
+  expect(result.error).toMatchObject({
+    code: 'CLIENT_ACTION_ID_REUSED',
+    cause: { response: { status: 409 } },
+  });
 });
 
 test('#conversation.send refuses a thread no task has', async () => {
@@ -413,7 +461,7 @@ test('#conversation.send refuses an image larger than 5 MB with a typed error', 
 
   expect(result.error).toMatchObject({
     code: 'IMAGE_REFUSED',
-    status: 422,
+    cause: { response: { status: 422 } },
     data: { reason: 'too_large', position: 1 },
   });
 
@@ -597,7 +645,10 @@ test('#conversation.readImage refuses an image of a forgotten message', async ()
     }),
   );
 
-  expect(result.error).toMatchObject({ code: 'IMAGE_NOT_FOUND', status: 404 });
+  expect(result.error).toMatchObject({
+    code: 'IMAGE_NOT_FOUND',
+    cause: { response: { status: 404 } },
+  });
 });
 
 test('#conversation.readImage refuses a position past the images of the message', async () => {
@@ -713,7 +764,10 @@ test('#conversation.forget refuses a sequence that names no message on the threa
     }),
   );
 
-  expect(result.error).toMatchObject({ code: 'RECORD_NOT_FOUND', status: 404 });
+  expect(result.error).toMatchObject({
+    code: 'RECORD_NOT_FOUND',
+    cause: { response: { status: 404 } },
+  });
 });
 
 test('#conversation.forget refuses a client action ID that came before for another record', async () => {
@@ -753,7 +807,10 @@ test('#conversation.forget refuses a client action ID that came before for anoth
     }),
   );
 
-  expect(result.error).toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED', status: 409 });
+  expect(result.error).toMatchObject({
+    code: 'CLIENT_ACTION_ID_REUSED',
+    cause: { response: { status: 409 } },
+  });
 });
 
 test('#conversation.forget refuses a caller with no session', async () => {
@@ -767,7 +824,10 @@ test('#conversation.forget refuses a caller with no session', async () => {
     }),
   );
 
-  expect(result.error).toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+  expect(result.error).toMatchObject({
+    code: 'UNAUTHORIZED',
+    cause: { response: { status: 401 } },
+  });
 });
 
 test('#conversation.read returns a page of the thread and the sequence it read at', async () => {
@@ -933,4 +993,16 @@ test("#sessions.issueCode refuses another session's retry of the action", async 
   );
 
   expect(retry.error).toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+});
+
+test('#createAPIRouter gives no procedure the same middleware twice', async () => {
+  const ctx = await setupTest();
+
+  const router = createAPIRouter(
+    ctx.context,
+    { readMemory: () => null, runInForceSeed: () => Promise.resolve() },
+    () => null,
+  );
+
+  expect(collectRepeatedMiddleware(router)).toStrictEqual([]);
 });

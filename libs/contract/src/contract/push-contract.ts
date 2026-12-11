@@ -4,7 +4,6 @@ import { signedIn } from './signed-in';
 const notConfiguredErrors = {
   NOT_CONFIGURED: {
     message: 'This nixie has no web push settings, so it sends no notices',
-    status: 409,
   },
 } as const;
 

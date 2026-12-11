@@ -20,19 +20,17 @@ const placeWrite = signedIn
   .errors(noPasskeyError)
   .errors(passkeyFailedError)
   .errors({
-    PASSKEY_REQUIRED: { message: 'This change needs a passkey check', status: 403 },
+    PASSKEY_REQUIRED: { message: 'This change needs a passkey check' },
     BROWSER_ACT: {
       message: 'The assistant is acting in a browser, so the page refuses the change',
-      status: 403,
     },
-    NOT_STARTED: { message: 'The places directory is not ready yet', status: 503 },
+    NOT_STARTED: { message: 'The places directory is not ready yet' },
   });
 
 const changeErrors = {
-  NOT_FOUND: { message: 'No place has this ID', status: 404 },
+  NOT_FOUND: { message: 'No place has this ID' },
   NOT_ALLOWED: {
     message: 'The place takes no such change',
-    status: 403,
     data: z.object({
       reason: z.enum(['self_entry', 'key_refused']),
       fault: placeKeyFaultSchema.optional(),
@@ -45,10 +43,9 @@ export const placesContract = {
 
   add: placeWrite
     .errors({
-      INVALID_PLACE: { message: 'The text names no place nixie can hold', status: 400 },
+      INVALID_PLACE: { message: 'The text names no place nixie can hold' },
       KEY_REFUSED: {
         message: 'The place key is refused',
-        status: 409,
         data: z.object({ fault: placeKeyFaultSchema }),
       },
     })

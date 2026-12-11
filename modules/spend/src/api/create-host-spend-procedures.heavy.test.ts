@@ -33,10 +33,8 @@ test('#readSpendResumeRefusal gives the error of the stop while the gateway does
 
   const refusal = await readSpendResumeRefusal(ctx.spend);
 
-  expect(refusal).toMatchObject({
+  expect(refusal).toStrictEqual({
     code: 'SPEND_STOP_STANDS',
-    status: 409,
-    defined: true,
     message: expect.stringContaining('does not answer'),
   });
 });

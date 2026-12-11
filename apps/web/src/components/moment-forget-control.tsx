@@ -70,13 +70,15 @@ function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
 
   // The preview binds to the version it first read, so its key sits outside the memory queries that
   // every edit invalidates, and an edit leaves the preview it made stale in place.
-  const preview = useQuery({
-    ...nixie.queryUtils.memory.previewMomentDestroy.queryOptions({ input: target }),
-    queryKey: ['moment-destroy-preview', props.pending.actionID],
-    gcTime: 0,
-    retry: false,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
+  const preview = useQuery(
+    nixie.queryUtils.memory.previewMomentDestroy.queryOptions({
+      input: target,
+      queryKey: ['moment-destroy-preview', props.pending.actionID],
+      gcTime: 0,
+      retry: false,
+      staleTime: Number.POSITIVE_INFINITY,
+    }),
+  );
 
   const forget = useMutation({
     mutationFn: () =>

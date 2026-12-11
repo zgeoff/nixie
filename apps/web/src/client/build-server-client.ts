@@ -1,7 +1,6 @@
 import type { ContractClient } from '@heynixie/contract';
-import { sessionCookieName } from '@heynixie/contract';
+import { buildRPCLink, sessionCookieName } from '@heynixie/contract';
 import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 import { getCookie } from '@tanstack/react-start/server';
 import { buildForwardHeaders } from './build-forward-headers';
 
@@ -9,9 +8,9 @@ import { buildForwardHeaders } from './build-forward-headers';
 // call forwards the cookie of its own request.
 export function buildServerClient(apiURL: string): ContractClient {
   return createORPCClient<ContractClient>(
-    new RPCLink({
+    buildRPCLink({
+      baseURL: apiURL,
       headers: () => buildForwardHeaders(getCookie(sessionCookieName)),
-      url: `${apiURL}/rpc`,
     }),
   );
 }

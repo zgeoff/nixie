@@ -29,17 +29,17 @@ async function setupTest(options: TestImpdOptions = {}) {
   };
 }
 
-test.each(['0.39.0', '1.6.0', '9.0.0'])(
-  'it refuses to read the features of an impd of version %s, which imp client 8 does not speak',
+test.each(['0.39.0', '1.6.0', '2.0.3', '7.0.0', '8.0.0', '10.0.0'])(
+  'it refuses to read the features of an impd of version %s, which imp client 9 does not speak',
   async (version) => {
     const ctx = await setupTest({ version });
 
-    expect(ctx.port.readFeatures()).rejects.toThrow(`impd ${version} does not speak imp client 8.`);
+    expect(ctx.port.readFeatures()).rejects.toThrow(`impd ${version} does not speak imp client 9.`);
   },
 );
 
-test.each(['2.0.3', '3.0.0', '4.0.0', '5.0.0', '6.0.0', '7.0.0', '8.0.0'])(
-  'it reads the features of an impd of version %s with imp client 8',
+test.each(['9.0.0', '9.0.0-rc', '9.3.1'])(
+  'it reads the features of an impd of version %s with imp client 9',
   async (version) => {
     const ctx = await setupTest({ version, features: { publicEgress: true, backupOptOut: true } });
 
@@ -52,15 +52,23 @@ test.each(['2.0.3', '3.0.0', '4.0.0', '5.0.0', '6.0.0', '7.0.0', '8.0.0'])(
 );
 
 test('it reads the backup opt-out among the features of an impd that has it', async () => {
-  const ctx = await setupTest({ version: '2.0.0', features: { backupOptOut: true } });
+  const ctx = await setupTest({ version: '9.0.0', features: { backupOptOut: true } });
 
-  expect(ctx.port.readFeatures()).resolves.toMatchObject({ hasBackupOptOut: true });
+  expect(ctx.port.readFeatures()).resolves.toStrictEqual({
+    publicEgress: expect.any(Boolean),
+    isEgressEnforced: expect.any(Boolean),
+    hasBackupOptOut: true,
+  });
 });
 
 test('it reads no backup opt-out from an impd that lacks it', async () => {
-  const ctx = await setupTest({ version: '2.0.0', features: { backupOptOut: false } });
+  const ctx = await setupTest({ version: '9.0.0', features: { backupOptOut: false } });
 
-  expect(ctx.port.readFeatures()).resolves.toMatchObject({ hasBackupOptOut: false });
+  expect(ctx.port.readFeatures()).resolves.toStrictEqual({
+    publicEgress: expect.any(Boolean),
+    isEgressEnforced: expect.any(Boolean),
+    hasBackupOptOut: false,
+  });
 });
 
 test('it reads the features of a real impd that runs in the test process', async () => {
@@ -460,7 +468,11 @@ test('it grants a model secret to a sandbox with the path filter of its own name
   const grants = await ctx.impd.client.grants.details({ name: sandbox.id });
 
   expect(grants).toStrictEqual([
-    { secret: 'nixie-test-counted', filter: { paths: [`/${sandbox.id}/claude-main/**`] } },
+    {
+      secret: 'nixie-test-counted',
+      filter: { paths: [`/${sandbox.id}/claude-main/**`] },
+      scope: null,
+    },
   ]);
 });
 
@@ -489,7 +501,7 @@ test('it grants a model secret with no filter when no gateway counts', async () 
 
   const grants = await ctx.impd.client.grants.details({ name: sandbox.id });
 
-  expect(grants).toStrictEqual([{ secret: 'nixie-test-plain', filter: null }]);
+  expect(grants).toStrictEqual([{ secret: 'nixie-test-plain', filter: null, scope: null }]);
 });
 
 test.each([

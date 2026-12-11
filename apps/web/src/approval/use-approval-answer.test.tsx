@@ -37,7 +37,6 @@ function setupTest() {
           json: {
             defined: true,
             code: 'CLIENT_ACTION_ID_REUSED',
-            status: 409,
             message: 'The client action ID belongs to a different action',
           },
           meta: [],

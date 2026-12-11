@@ -4,9 +4,9 @@ import { reusedIDErrors } from './reused-id-errors';
 import { signedIn } from './signed-in';
 
 const momentView = signedIn.errors({
-  MEMORY_NOT_STARTED: { message: 'The memory store has not started yet', status: 503 },
-  MOMENT_NOT_FOUND: { message: 'No moment has this ID', status: 404 },
-  STALE_VERSION: { message: 'The moment has moved past that version', status: 409 },
+  MEMORY_NOT_STARTED: { message: 'The memory store has not started yet' },
+  MOMENT_NOT_FOUND: { message: 'No moment has this ID' },
+  STALE_VERSION: { message: 'The moment has moved past that version' },
 });
 
 const momentIDSchema = z.string().min(1).max(200);
@@ -34,10 +34,9 @@ const destroyPreviewSchema = z.object({
 });
 
 const momentKeep = signedIn.errors(reusedIDErrors).errors({
-  MEMORY_NOT_STARTED: { message: 'The memory store has not started yet', status: 503 },
+  MEMORY_NOT_STARTED: { message: 'The memory store has not started yet' },
   BAD_SPAN: {
     message: 'The span needs a first and a last record on the thread, in order',
-    status: 422,
   },
 });
 
@@ -117,7 +116,7 @@ export const momentContract = {
 
   listMoments: signedIn
     .errors({
-      MEMORY_NOT_STARTED: { message: 'The memory store has not started yet', status: 503 },
+      MEMORY_NOT_STARTED: { message: 'The memory store has not started yet' },
     })
     .input(momentListSchema)
     .output(
@@ -136,18 +135,17 @@ export const momentContract = {
     .errors({
       BAD_SPAN: {
         message: 'The span needs a first and a last record on the thread, in order',
-        status: 422,
       },
-      REFLECTION_NOT_FOUND: { message: 'The moment has no reflection with this ID', status: 404 },
+      REFLECTION_NOT_FOUND: { message: 'The moment has no reflection with this ID' },
     })
     .input(momentTargetSchema.extend({ clientActionID: z.uuid(), change: momentChangeSchema }))
     .output(z.object({ momentID: z.string(), version: z.int().positive() })),
 
   linkMoment: momentChange
     .errors({
-      MEMORY_ITEM_NOT_FOUND: { message: 'No memory item has this ID', status: 404 },
-      ALREADY_LINKED: { message: 'The item is already linked to the moment', status: 409 },
-      NOT_LINKED: { message: 'The item is not linked to the moment', status: 409 },
+      MEMORY_ITEM_NOT_FOUND: { message: 'No memory item has this ID' },
+      ALREADY_LINKED: { message: 'The item is already linked to the moment' },
+      NOT_LINKED: { message: 'The item is not linked to the moment' },
     })
     .input(
       momentTargetSchema.extend({

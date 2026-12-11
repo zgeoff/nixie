@@ -1,4 +1,5 @@
 import type { ContractClient } from '@heynixie/contract';
+import { readErrorStatus } from '@heynixie/contract';
 import { planBackoffDelay } from '@heynixie/retry';
 import { ORPCError } from '@orpc/client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -372,11 +373,10 @@ async function trySendMessage(
       return { audioRefusal, status: 'refused' };
     }
 
+    const status = readErrorStatus(error);
+
     return {
-      status:
-        error instanceof ORPCError && error.status >= 400 && error.status < 500
-          ? 'refused'
-          : 'unanswered',
+      status: status !== undefined && status >= 400 && status < 500 ? 'refused' : 'unanswered',
     };
   }
 }

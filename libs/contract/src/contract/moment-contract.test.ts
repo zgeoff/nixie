@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
+import { readInputSchema } from '../test-utils/read-input-schema';
 import { momentContract } from './moment-contract';
 
 test('it refuses a destroy without its client action ID', () => {
   expect(
-    momentContract.destroyMoment['~orpc'].inputSchema?.safeParse({
+    readInputSchema(momentContract.destroyMoment, 'destroyMoment').safeParse({
       momentID: 'f1d2c3b4a5',
       version: 2,
     }).error?.issues,
@@ -12,7 +13,7 @@ test('it refuses a destroy without its client action ID', () => {
 
 test('it refuses a keep whose title holds only spaces', () => {
   expect(
-    momentContract.keepMoment['~orpc'].inputSchema?.safeParse({
+    readInputSchema(momentContract.keepMoment, 'keepMoment').safeParse({
       clientActionID: '3b9e2f61-4c7a-4d8e-9f10-5a6b7c8d9e0f',
       thread: 'conversation',
       firstSequence: 4,
@@ -31,15 +32,16 @@ test('it accepts a keep of a span with a title', () => {
     title: 'The day the boiler gave out',
   };
 
-  expect(momentContract.keepMoment['~orpc'].inputSchema?.safeParse(payload).data).toStrictEqual(
-    payload,
-  );
+  expect(
+    readInputSchema(momentContract.keepMoment, 'keepMoment').safeParse(payload).data,
+  ).toStrictEqual(payload);
 });
 
 test('it refuses a destroy preview without the version it binds to', () => {
   expect(
-    momentContract.previewMomentDestroy['~orpc'].inputSchema?.safeParse({ momentID: 'f1d2c3b4a5' })
-      .error?.issues,
+    readInputSchema(momentContract.previewMomentDestroy, 'previewMomentDestroy').safeParse({
+      momentID: 'f1d2c3b4a5',
+    }).error?.issues,
   ).toPartiallyContain({ path: ['version'] });
 });
 

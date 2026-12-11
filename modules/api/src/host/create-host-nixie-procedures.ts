@@ -29,11 +29,11 @@ export function createHostNixieProcedures(context: APIContext) {
       }),
     ),
 
-    resume: nixie.resume.handler(async () => {
+    resume: nixie.resume.handler(async (options) => {
       const refusal = await readResumeRefusal(context);
 
       if (refusal !== null) {
-        throw refusal;
+        throw options.errors[refusal.code]({ message: refusal.message });
       }
 
       return withWriteTransaction(context.log.writer, async (tx) => {

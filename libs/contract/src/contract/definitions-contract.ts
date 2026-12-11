@@ -13,28 +13,24 @@ const headSchema = z.object({
 const replacedSchema = z.object({ head: headSchema });
 
 const undo = signedIn.errors(reusedIDErrors).errors({
-  NOT_STARTED: { message: 'Task definitions are not ready yet', status: 503 },
-  NOT_FOUND: { message: 'No change has this ID', status: 404 },
+  NOT_STARTED: { message: 'Task definitions are not ready yet' },
+  NOT_FOUND: { message: 'No change has this ID' },
   REPLACED: {
     message: 'A later change replaced this one',
-    status: 409,
     data: replacedSchema,
   },
   REPO_MOVED: {
     message: 'The definitions repo changed this definition since',
-    status: 409,
     data: z.object({ seedSequence: z.int().nonnegative() }),
   },
   NOT_IN_FORCE: {
     message: 'The change is no longer in force',
-    status: 409,
     data: z.object({ cause: z.enum(['one_shot_fired', 'one_shot_skipped', 'kept_repo']) }),
   },
   ONE_SHOT_OVER_REPO: {
     message: 'A one-time trigger cannot go back over a definition in the repo',
-    status: 409,
   },
-  ONE_SHOT_PAST: { message: 'The time of that one-time trigger has passed', status: 409 },
+  ONE_SHOT_PAST: { message: 'The time of that one-time trigger has passed' },
 });
 
 export const definitionsContract = {

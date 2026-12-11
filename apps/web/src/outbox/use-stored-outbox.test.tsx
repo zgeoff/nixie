@@ -268,7 +268,6 @@ test('it keeps a refused audio message refused across a reload, and sends nothin
             code: 'AUDIO_REFUSED',
             defined: true,
             message: 'An audio file is too long',
-            status: 422,
             data: { position: 0, reason: 'too_long' },
           },
         },

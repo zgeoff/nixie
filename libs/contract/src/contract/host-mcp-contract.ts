@@ -8,11 +8,9 @@ import { mcpNoticeSchema } from './mcp-notice-schema';
 const mcp = oc.errors({
   FEATURE_OFF: {
     message: featureOffErrors.FEATURE_OFF.message,
-    status: featureOffErrors.FEATURE_OFF.status,
   },
   MCP_NOT_STARTED: {
     message: 'nixie has not started its MCP proxy yet; try again in a moment',
-    status: 503,
   },
 });
 
@@ -37,7 +35,7 @@ export const hostMcpContract = {
 
   allow: mcp
     .errors({
-      TOOL_NOT_FOUND: { message: 'No MCP tool has this name', status: 404 },
+      TOOL_NOT_FOUND: { message: 'No MCP tool has this name' },
     })
     .input(z.strictObject({ tool: z.string().min(1).max(200) }))
     .output(allowResultSchema),

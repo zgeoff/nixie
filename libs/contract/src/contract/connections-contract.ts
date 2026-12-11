@@ -11,14 +11,13 @@ import { signedIn } from './signed-in';
 const connectionsProcedure = signedIn.errors(featureOffErrors).errors({
   CONNECTIONS_NOT_STARTED: {
     message: 'nixie has not started its connections yet; try again in a moment',
-    status: 503,
   },
 });
 
 const checkedAction = connectionsProcedure.errors(reusedIDErrors);
 const connectorSchema = z.string();
-const clientNotFound = { message: 'No registered client has this ID', status: 404 } as const;
-const connectionNotFound = { message: 'No connection has this ID', status: 404 } as const;
+const clientNotFound = { message: 'No registered client has this ID' } as const;
+const connectionNotFound = { message: 'No connection has this ID' } as const;
 const erasureSchema = z.enum(['pending', 'done']);
 const revocationSchema = z.enum(['pending', 'confirmed', 'refused', 'unknown', 'not_attempted']);
 
@@ -86,9 +85,8 @@ export const connectionsContract = {
       INVALID_ORIGIN: {
         message:
           'The origin must be https, with no path, query or user name, and the same as the page that sent it',
-        status: 400,
       },
-      CLIENT_EXISTS: { message: 'This connector has a registered client already', status: 409 },
+      CLIENT_EXISTS: { message: 'This connector has a registered client already' },
     })
     .input(
       z.object({
@@ -106,7 +104,6 @@ export const connectionsContract = {
       CLIENT_NOT_FOUND: clientNotFound,
       CLIENT_IN_USE: {
         message: 'A connection or a consent that has not lapsed uses this client',
-        status: 409,
       },
     })
     .input(z.object({ clientActionID: z.uuid(), client: shortIDSchema }))
@@ -116,7 +113,6 @@ export const connectionsContract = {
     .errors({
       CLIENT_MISSING: {
         message: 'Register an OAuth client before you connect an account',
-        status: 409,
       },
       CONNECTION_NOT_FOUND: connectionNotFound,
     })
@@ -141,22 +137,18 @@ export const connectionsContract = {
     .errors({
       CONSENT_NOT_FOUND: {
         message: 'This consent is unknown, used, lapsed, or was started by another session',
-        status: 404,
       },
-      CONSENT_REFUSED: { message: 'The provider did not grant the consent', status: 400 },
+      CONSENT_REFUSED: { message: 'The provider did not grant the consent' },
       TOKEN_EXCHANGE_FAILED: {
         message: 'The provider refused the code',
-        status: 502,
         data: z.object({ providerError: z.string().nullable() }),
       },
-      NO_REFRESH_TOKEN: { message: 'The provider returned no refresh token', status: 502 },
+      NO_REFRESH_TOKEN: { message: 'The provider returned no refresh token' },
       ACCOUNT_MISMATCH: {
         message: 'The account is not the one this connection reaches',
-        status: 409,
       },
       FORGET_IN_PROGRESS: {
         message: 'This account is being forgotten. Consent again later',
-        status: 409,
       },
     })
     .input(

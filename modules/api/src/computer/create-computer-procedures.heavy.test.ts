@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { makeHandoverRecords, makeTakeoverRecords } from '@heynixie/connectors/computer';
-import { clientHeaderName } from '@heynixie/contract';
+import { clientHeaderName, readErrorStatus } from '@heynixie/contract';
 import { waitForCondition } from '@heynixie/testing';
+import { ORPCError } from '@orpc/client';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -525,7 +526,7 @@ test('#computer.handBack answers a retry of a refused action with the same refus
 
 test('#computer.readHandover gives no ask while none stands', async () => {
   const ctx = await setupTest();
-  const read = await ctx.client.computer.readHandover({});
+  const read = await ctx.client.computer.readHandover();
 
   expect(read).toStrictEqual({ ask: null, readAtSequence: expect.any(Number) });
 });
@@ -535,7 +536,7 @@ test('#computer.readHandover gives the standing ask with its reason and the sequ
 
   await ctx.handoverRecords.writeAsked({ reason: 'itch.io asks for a CAPTCHA' });
 
-  const read = await ctx.client.computer.readHandover({});
+  const read = await ctx.client.computer.readHandover();
 
   expect(read).toStrictEqual({
     ask: { sequence: expect.any(Number), reason: 'itch.io asks for a CAPTCHA' },
@@ -549,7 +550,7 @@ test('#computer.readHandover gives no ask once the assistant closed it', async (
   await ctx.handoverRecords.writeAsked({ reason: 'a bank check' });
   await ctx.handoverRecords.writeClosed({ by: 'assistant', waitedSeconds: 4 });
 
-  const read = await ctx.client.computer.readHandover({});
+  const read = await ctx.client.computer.readHandover();
 
   expect(read.ask).toBeNull();
 });
@@ -560,7 +561,7 @@ test('#computer.readHandover gives no ask once a take-over started', async () =>
   await ctx.handoverRecords.writeAsked({ reason: 'a bank check' });
   await ctx.takeoverRecords.writeStarted({ device: 'laptop' });
 
-  const read = await ctx.client.computer.readHandover({});
+  const read = await ctx.client.computer.readHandover();
 
   expect(read.ask).toBeNull();
 });
@@ -568,7 +569,7 @@ test('#computer.readHandover gives no ask once a take-over started', async () =>
 test('#computer.readHandover refuses a caller with no session', async () => {
   const ctx = await setupTest();
 
-  const refused = buildTestClient(ctx.url).computer.readHandover({});
+  const refused = buildTestClient(ctx.url).computer.readHandover();
 
   await Promise.allSettled([refused]);
 
@@ -616,4 +617,17 @@ test('it answers FEATURE_OFF to computer.readHandover when the computer is off',
     code: 'FEATURE_OFF',
     data: { feature: 'computer' },
   });
+});
+
+test('#sessions.list refuses the session of a wall panel as an undefined FORBIDDEN with 403 on a client', async () => {
+  const ctx = await setupTest();
+  const token = await ctx.enrolScreen();
+
+  const screen = buildTestClient(ctx.url, token);
+
+  const outcome = await screen.sessions.list().catch((error: unknown) => error);
+
+  expect(outcome).toBeInstanceOf(ORPCError);
+  expect(outcome).toMatchObject({ code: 'FORBIDDEN', defined: false });
+  expect(readErrorStatus(outcome)).toBe(403);
 });

@@ -1,5 +1,6 @@
-import { GATEWAY_MAJOR_HEADER } from '@atcx/contract';
+import { FLEET_ERROR_MAP, GATEWAY_MAJOR_HEADER } from '@atcx/contract';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
+import { COMMON_ERROR_STATUS_MAP } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { buildError, createFakeATCRouter } from './create-fake-atc-router';
 import type { FakeATCContext } from './create-fake-atc-router';
@@ -39,6 +40,12 @@ export interface FakeATCGateway {
   readonly stop: () => Promise<void>;
 }
 
+// atc's gateway answers every fleet code with 500, where oRPC would answer a code with no status 400.
+const fleetErrorStatusMap: Readonly<Record<string, number>> = {
+  ...COMMON_ERROR_STATUS_MAP,
+  ...Object.fromEntries(Object.keys(FLEET_ERROR_MAP).map((code) => [code, 500])),
+};
+
 // A fake atc-gateway: a real HTTP server on a loopback port that serves atc's fleet contract over
 // in-memory sessions and an event trail. It checks the bearer and the contract's major version as
 // the real gateway does.
@@ -60,6 +67,7 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
   };
 
   const handler = new RPCHandler<FakeATCContext>(createFakeATCRouter(state), {
+    errorStatusMap: fleetErrorStatusMap,
     clientInterceptors: [
       async (call) => {
         const procedure = call.path.join('.');

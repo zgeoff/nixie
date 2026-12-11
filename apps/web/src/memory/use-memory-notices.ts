@@ -13,13 +13,15 @@ export interface MemoryNotices {
 export function useMemoryNotices(thread: string, records: readonly LiveRecord[]): MemoryNotices {
   const nixie = useNixieClient();
   const newest = records.findLast((record) => record.kind.startsWith('memory.'))?.sequence ?? 0;
-  const options = nixie.queryUtils.memory.listNotices.queryOptions({ input: { thread } });
+  const listNotices = nixie.queryUtils.memory.listNotices;
 
-  const notices = useQuery({
-    ...options,
-    queryKey: [...options.queryKey, newest],
-    placeholderData: keepPreviousData,
-  });
+  const notices = useQuery(
+    listNotices.queryOptions({
+      input: { thread },
+      queryKey: [...listNotices.queryKey({ input: { thread } }), newest],
+      placeholderData: keepPreviousData,
+    }),
+  );
 
   return {
     notices: notices.data?.notices ?? [],

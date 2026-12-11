@@ -8,7 +8,7 @@ test('it answers FEATURE_OFF to mcp.listServers when no mcp feature is mounted',
   const owner = await createDeviceSession(api.context, 'laptop');
 
   const client = buildTestClient(api.url, owner.token, 'https://nixie.example.org');
-  const answer = client.mcp.listServers({});
+  const answer = client.mcp.listServers();
 
   await Promise.allSettled([answer]);
 
@@ -19,7 +19,7 @@ test('it answers UNAUTHORIZED to mcp.listServers for a caller with no session wh
   const api = await startTestAPI();
 
   const client = buildTestClient(api.url, 'no-such-token', 'https://nixie.example.org');
-  const answer = client.mcp.listServers({});
+  const answer = client.mcp.listServers();
 
   await Promise.allSettled([answer]);
 

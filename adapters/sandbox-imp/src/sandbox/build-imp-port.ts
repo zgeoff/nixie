@@ -131,7 +131,7 @@ async function readFeatures(
 
   const check = await client.checkServer(options);
 
-  if (!check.compatible && !isExtraImpdMajor(check.serverVersion)) {
+  if (!check.compatible) {
     throw new Error(`impd ${check.serverVersion} does not speak imp client ${check.clientVersion}`);
   }
 
@@ -140,17 +140,6 @@ async function readFeatures(
     isEgressEnforced: check.info.egress?.isEnforced === true,
     hasBackupOptOut: check.info.features?.backupOptOut === true,
   };
-}
-
-// impd 3 drops only IMP_BUILD_ISOLATION, 4 image builds, 5 the loose secrets.add body, and 6 changes
-// how a host runs impd. nixie uses none of these. imp client 8's one break renames buildImage, which
-// nixie never calls, so imp client 8 speaks impd 2 to 7.
-const EXTRA_IMPD_MAJORS: ReadonlySet<number> = new Set([2, 3, 4, 5, 6, 7]);
-
-function isExtraImpdMajor(version: string): boolean {
-  const major = /^(?<major>\d+)\.\d+\.\d+/u.exec(version)?.groups?.['major'];
-
-  return major !== undefined && EXTRA_IMPD_MAJORS.has(Number(major));
 }
 
 // impd's refusal, such as RAM_BUDGET_EXCEEDED, arrives as an ORPCError whose name is plain Error,

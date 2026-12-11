@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { readInputSchema } from '../test-utils/read-input-schema';
 import { contract } from './contract';
 import { screenContentSchema, screenMarkdownLimit } from './screen-content-schema';
 
@@ -23,7 +24,7 @@ test('it refuses a page, which no screen shows yet', () => {
 
 test('it takes a code issue with no scope, as every earlier client sends it', () => {
   expect(
-    contract.sessions.issueCode['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.sessions.issueCode, 'sessions.issueCode').safeParse({
       clientActionID: '5f2c7a14-8e3b-4c9d-a1f0-6b2e9d3c7a85',
     }).success,
   ).toBeTrue();
@@ -31,7 +32,7 @@ test('it takes a code issue with no scope, as every earlier client sends it', ()
 
 test('it takes only the screen as a capability a device switches', () => {
   expect(
-    contract.devices.setCapability['~orpc'].inputSchema?.safeParse({
+    readInputSchema(contract.devices.setCapability, 'devices.setCapability').safeParse({
       capability: 'camera',
       isOn: true,
     }).success,

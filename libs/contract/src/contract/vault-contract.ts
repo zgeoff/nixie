@@ -33,25 +33,24 @@ const passkeySchema = authenticationResponseSchema.optional();
 // secret. That is `entryKey` for an entry sealed to the lock public key, and `prf`, the PRF output
 // of the tap, for an entry locked for its own passkeys. A refusal changes nothing.
 const lockedErrors = {
-  ACCOUNT_NOT_FOUND: { message: 'No entry has this ID', status: 404 },
-  ACCOUNT_FORGOTTEN: { message: 'This entry was forgotten', status: 409 },
+  ACCOUNT_NOT_FOUND: { message: 'No entry has this ID' },
+  ACCOUNT_FORGOTTEN: { message: 'This entry was forgotten' },
   NO_PRF: {
     message: 'The passkey returned no PRF output, so it cannot lock or open an entry',
-    status: 409,
   },
-  PRF_MISMATCH: { message: 'The PRF output is not from the passkey that answered', status: 400 },
-  NO_COPY: { message: 'This passkey holds no copy', status: 403 },
+  PRF_MISMATCH: { message: 'The PRF output is not from the passkey that answered' },
+  NO_COPY: { message: 'This passkey holds no copy' },
 } as const;
 
 // A call that opens a locked entry refuses with it when the key fails to open the entry's secret, or
 // when the call brings the wrong one of `entryKey` and `prf` for the entry
-const keyMismatch = { message: 'This key does not open the entry', status: 403 } as const;
+const keyMismatch = { message: 'This key does not open the entry' } as const;
 
 // What a call on the vault's lock key pair refuses with. A refusal changes nothing.
 const lockKeyErrors = {
-  NO_LOCK_KEY: { message: 'The vault has no lock key pair yet', status: 409 },
-  LOCK_KEY_EXISTS: { message: 'The vault has a lock key pair already', status: 409 },
-  LAST_COPY: { message: 'This copy is the only one that opens the vault', status: 409 },
+  NO_LOCK_KEY: { message: 'The vault has no lock key pair yet' },
+  LOCK_KEY_EXISTS: { message: 'The vault has a lock key pair already' },
+  LAST_COPY: { message: 'This copy is the only one that opens the vault' },
 } as const;
 
 // A call on the lock key pair always takes a tap, which no passkey window covers
@@ -73,9 +72,9 @@ const lockedProcedure = vaultProcedure
   .errors(passkeyRequiredError)
   .errors(lockedErrors);
 
-const accountNotFound = { message: 'No entry has this ID', status: 404 } as const;
-const accountForgotten = { message: 'This entry was forgotten', status: 409 } as const;
-const unknownGroup = { message: 'No group has this name', status: 404 } as const;
+const accountNotFound = { message: 'No entry has this ID' } as const;
+const accountForgotten = { message: 'This entry was forgotten' } as const;
+const unknownGroup = { message: 'No group has this name' } as const;
 
 // a password entry reveals its password, and a card entry its number, expiry and code
 const revealedSchema = z.union([
@@ -85,7 +84,6 @@ const revealedSchema = z.union([
 
 const wrongKind = {
   message: 'An entry of this kind has no such field',
-  status: 409,
 } as const;
 
 const listedEntrySchema = z.object({
@@ -124,7 +122,6 @@ export const vaultContract = {
       UNKNOWN_GROUP: unknownGroup,
       WALLET_OFF: {
         message: 'A card entry needs the wallet, which is off in this nixie',
-        status: 409,
       },
     })
     .input(vaultAddFieldsSchema)
@@ -196,7 +193,7 @@ export const vaultContract = {
     .errors({
       ACCOUNT_NOT_FOUND: accountNotFound,
       ACCOUNT_FORGOTTEN: accountForgotten,
-      ALREADY_LOCKED: { message: 'This entry is locked already', status: 409 },
+      ALREADY_LOCKED: { message: 'This entry is locked already' },
       NO_LOCK_KEY: lockKeyErrors.NO_LOCK_KEY,
     })
     .input(z.object({ account: vaultAccountSchema }))
@@ -235,7 +232,7 @@ export const vaultContract = {
   // Takes the lock off, so the key store holds the secret unwrapped again
   unlock: lockedProcedure
     .errors({
-      NOT_LOCKED: { message: 'This entry is not locked', status: 409 },
+      NOT_LOCKED: { message: 'This entry is not locked' },
       KEY_MISMATCH: keyMismatch,
     })
     .input(
@@ -252,15 +249,15 @@ export const vaultContract = {
     list: vaultProcedure.output(z.object({ groups: z.array(listedGroupSchema) })),
 
     add: vaultProcedure
-      .errors({ GROUP_EXISTS: { message: 'A group has this name already', status: 409 } })
+      .errors({ GROUP_EXISTS: { message: 'A group has this name already' } })
       .input(z.object({ name: vaultGroupNameSchema }))
       .output(z.object({ shortID: z.string() })),
 
     remove: vaultProcedure
       .errors({
         UNKNOWN_GROUP: unknownGroup,
-        GROUP_NOT_EMPTY: { message: 'An entry sits in this group', status: 409 },
-        GROUP_IS_DEFAULT: { message: 'The default group cannot be removed', status: 409 },
+        GROUP_NOT_EMPTY: { message: 'An entry sits in this group' },
+        GROUP_IS_DEFAULT: { message: 'The default group cannot be removed' },
       })
       .input(z.object({ name: vaultGroupNameSchema }))
       .output(z.object({})),

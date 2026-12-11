@@ -1,7 +1,5 @@
-import { clientHeaderName, liveStreamTiming } from '@heynixie/contract';
+import { clientHeaderName } from '@heynixie/contract';
 import type { DefinitionsContext } from '@heynixie/definitions';
-import { RPCHandler } from '@orpc/server/fetch';
-import { ResponseHeadersPlugin } from '@orpc/server/plugins';
 import { Elysia } from 'elysia';
 import type { ProposalParts } from '../proposal/build-proposal-core-deps';
 import { findSessionToken } from '../session/find-session-token';
@@ -10,6 +8,7 @@ import { isReadOnlyProcedure } from '../session/is-read-only-procedure';
 import { isReadOnlyToken } from '../session/is-read-only-token';
 import { readSessionScope } from '../session/read-session-scope';
 import type { APIContext } from '../types';
+import { createAPIHandler } from './create-api-handler';
 import { createAPIRouter } from './create-api-router';
 
 interface RouteContext {
@@ -21,10 +20,7 @@ export function createAPIApp(
   parts: ProposalParts,
   readDefinitions: () => DefinitionsContext | null,
 ) {
-  const handler = new RPCHandler(createAPIRouter(context, parts, readDefinitions), {
-    eventIteratorKeepAliveInterval: liveStreamTiming.keepAliveMs,
-    plugins: [new ResponseHeadersPlugin()],
-  });
+  const handler = createAPIHandler(createAPIRouter(context, parts, readDefinitions));
 
   return new Elysia().all(
     '/rpc*',

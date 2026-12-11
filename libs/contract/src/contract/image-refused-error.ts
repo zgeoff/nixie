@@ -7,6 +7,5 @@ const imageRefusedDataSchema = z.object({
 
 export const imageRefusedError = {
   message: 'An image is too large, of a type nixie does not take, or one too many',
-  status: 422,
   data: imageRefusedDataSchema,
 };

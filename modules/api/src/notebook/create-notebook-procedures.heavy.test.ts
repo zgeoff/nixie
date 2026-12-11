@@ -252,7 +252,10 @@ test('#notebook.readNote refuses an unknown note', async () => {
 
   await read.catch(() => {});
 
-  expect(read).rejects.toMatchObject({ code: 'UNKNOWN_NOTE', status: 404 });
+  expect(read).rejects.toMatchObject({
+    code: 'UNKNOWN_NOTE',
+    cause: { response: { status: 404 } },
+  });
 });
 
 test('#notebook.readNote leaves the note unread by the assistant', async () => {

@@ -23,7 +23,7 @@ async function setupTest() {
 
 test('#recovery.read gives null before any restore', async () => {
   const ctx = await setupTest();
-  const read = await ctx.client.recovery.read({});
+  const read = await ctx.client.recovery.read();
 
   expect(read).toStrictEqual({ recovery: null });
 });
@@ -31,7 +31,7 @@ test('#recovery.read gives null before any restore', async () => {
 test('#recovery.read refuses a caller with no session', async () => {
   const ctx = await setupTest();
 
-  const read = buildTestClient(ctx.url).recovery.read({});
+  const read = buildTestClient(ctx.url).recovery.read();
 
   await Promise.allSettled([read]);
 
@@ -44,7 +44,7 @@ test('#recovery.read lists each task to check with its name', async () => {
   await ctx.seed.conversationStep();
   await ctx.installRestore();
 
-  const read = await ctx.client.recovery.read({});
+  const read = await ctx.client.recovery.read();
 
   expect(read).toStrictEqual({
     recovery: {
@@ -70,7 +70,7 @@ test('#recovery.read still gives the list after the resume', async () => {
   await ctx.installRestore();
   await ctx.client.nixie.resume({ clientActionID: '7c1e3a5b-9d2f-4b6a-8e0c-2f4a6b8d1c3e' });
 
-  const read = await ctx.client.recovery.read({});
+  const read = await ctx.client.recovery.read();
 
   expect(read.recovery?.toCheck).toHaveLength(1);
 });

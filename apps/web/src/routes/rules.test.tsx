@@ -159,7 +159,6 @@ test('it says the choice is settled, not that the rule is gone, when the read of
           json: {
             defined: false,
             code: 'INTERNAL_SERVER_ERROR',
-            status: 500,
             message: 'The host failed',
           },
           meta: [],
@@ -212,7 +211,6 @@ test('it keeps the result of a choice when the list does not refresh after it', 
           json: {
             defined: false,
             code: 'INTERNAL_SERVER_ERROR',
-            status: 500,
             message: 'The host failed',
           },
           meta: [],

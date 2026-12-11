@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { ContractClient } from '@heynixie/contract';
-import { clientHeaderName } from '@heynixie/contract';
+import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
 import { createTestClient, sendClientMessage, startE2ENixie } from '@heynixie/server/test-utils';
 import { createORPCClient } from '@orpc/client';
-import { RPCLink } from '@orpc/client/fetch';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {
@@ -60,8 +59,8 @@ test('it reads a message removed through the API as removed after nixie restarts
   await restarted.waitForLogEvent('ready');
 
   const client = createORPCClient<ContractClient>(
-    new RPCLink({
-      url: `http://127.0.0.1:${String(listening['port'])}/rpc`,
+    buildRPCLink({
+      baseURL: `http://127.0.0.1:${String(listening['port'])}`,
       headers: { [clientHeaderName]: 'test', authorization: `Bearer ${api.token}` },
     }),
   );

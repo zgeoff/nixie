@@ -294,8 +294,8 @@ async function setupTest() {
       'groups.setDefault': () => client.vault.groups.setDefault({ name: 'nix' }),
     },
     readVaultState: async () => {
-      const listed = await client.vault.list({});
-      const groups = await client.vault.groups.list({});
+      const listed = await client.vault.list();
+      const groups = await client.vault.groups.list();
 
       return { entries: listed.entries, groups: groups.groups };
     },
@@ -319,7 +319,7 @@ async function setupTest() {
       return added;
     },
     readGroupOf: async (account: string) => {
-      const listed = await client.vault.list({});
+      const listed = await client.vault.list();
 
       return listed.entries.find((entry) => entry.account === account)?.group;
     },
@@ -429,7 +429,7 @@ test('it keeps the label and the password of an entry in the key store and in no
 test('it lists an added entry with its label and no password', async () => {
   const ctx = await setupTest();
   const added = await ctx.addEntry();
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect(listed).toStrictEqual({
     entries: [
@@ -453,7 +453,7 @@ test('it lists an added entry with its label and no password', async () => {
 test('it saves a 1-character password, says nixie cannot redact it, and lists the warning', async () => {
   const ctx = await setupTest();
   const added = await ctx.addShortEntry();
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   const warning = "its password is shorter than 8 characters, so nixie can't redact it";
 
@@ -483,7 +483,7 @@ test('it adds a password entry with no passkey answer', async () => {
 
   await ctx.client.vault.add(ctx.addFields);
 
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect(listed.entries).toMatchObject([{ label: ctx.label, state: 'ready' }]);
 });
@@ -521,7 +521,7 @@ test('it refuses a card entry in its documented shape while the wallet is off', 
 test('it lists a card entry by its kind and label while the wallet is off', async () => {
   const ctx = await setupTest();
   const account = await seedCardEntry(ctx.api.vault.context);
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect(listed.entries).toStrictEqual([
     {
@@ -568,7 +568,7 @@ test('it reveals [secret removed] after a forget, and keeps the entry forgotten 
 
   await runProjectionRebuild(ctx.api.context.log);
 
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect({ revealed, entries: listed.entries }).toMatchObject({
     revealed: { password: '[secret removed]' },
@@ -618,7 +618,7 @@ test('it sets another group as the default, and then removes the old default', a
   await ctx.client.vault.groups.setDefault({ name: 'nix' });
   await ctx.client.vault.groups.remove({ name: 'household' });
 
-  const listed = await ctx.client.vault.groups.list({});
+  const listed = await ctx.client.vault.groups.list();
 
   expect(listed.groups).toMatchObject([{ name: 'nix', isDefault: true, entries: 0 }]);
 });
@@ -628,7 +628,7 @@ test('it keeps the default group across a rebuild of the projection', async () =
 
   await runProjectionRebuild(ctx.api.context.log);
 
-  const listed = await ctx.client.vault.groups.list({});
+  const listed = await ctx.client.vault.groups.list();
 
   expect(listed.groups).toMatchObject([{ name: 'household', isDefault: true }]);
 });
@@ -646,7 +646,7 @@ test('it changes an entry group and its secret, and reveals the new secret', asy
     secret: { password: 'fresh-password-31' },
   });
 
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
   const revealed = await ctx.reveal(added.account);
 
   expect({ entries: listed.entries, revealed }).toMatchObject({
@@ -692,7 +692,7 @@ test('it refuses a forget of an unlocked entry with no assertion, and forgets no
   const ctx = await setupTest();
   const added = await ctx.addWithoutTap();
   const outcome = await ctx.refusalOf(ctx.client.vault.forget({ account: added.account }));
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect({ outcome, states: listed.entries.map((entry) => entry.state) }).toMatchObject({
     outcome: { code: 'PASSKEY_REQUIRED' },
@@ -713,7 +713,7 @@ test('it refuses a forget of an unlocked entry with an assertion bound to anothe
     ctx.client.vault.forget({ account: added.account, passkey: assertion }),
   );
 
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect({ outcome, states: listed.entries.map((entry) => entry.state) }).toMatchObject({
     outcome: { code: 'PASSKEY_FAILED', data: { reason: 'binding' } },
@@ -728,9 +728,11 @@ test('it forgets an unlocked entry with no assertion inside the passkey window',
   await ctx.openWindow();
   await ctx.client.vault.forget({ account: added.account });
 
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
-  expect(listed.entries.map((entry) => entry.state)).toContain('forgotten');
+  expect(
+    listed.entries.filter((entry) => entry.account === added.account).map((entry) => entry.state),
+  ).toStrictEqual(['forgotten']);
 });
 
 test.each(['unlock', 'update', 'forget'] as const)(
@@ -847,7 +849,7 @@ test('it moves an entry out of a group that an allow rule covers with no asserti
 test('it names each group by a short ID that the list returns and a rule can name', async () => {
   const ctx = await setupTest();
   const added = await ctx.groupAdd('nix');
-  const listed = await ctx.client.vault.groups.list({});
+  const listed = await ctx.client.vault.groups.list();
 
   expect({
     added: added.shortID,
@@ -1121,7 +1123,7 @@ test('#list shows the label, group, username and origins of a locked entry', asy
 
   await ctx.locked.act.lock(account);
 
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect(listed.entries).toStrictEqual([
     {
@@ -1298,7 +1300,7 @@ test.each([
       writeTap: await ctx.refusalOf(ctx.forget(account)),
     };
 
-    const listed = await ctx.client.vault.list({});
+    const listed = await ctx.client.vault.list();
 
     const states = listed.entries.filter((entry) => entry.account === account);
 
@@ -1319,7 +1321,7 @@ test('#forget erases a locked entry with a fresh tap bound to the forget of that
   await ctx.locked.lockAs.sealed(account);
   await ctx.locked.act.forget(account);
 
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect(listed.entries).toMatchObject([{ account, state: 'forgotten' }]);
 });
@@ -1328,7 +1330,7 @@ test('#removeUnusedEntry removes an entry that is not locked', async () => {
   const ctx = await setupTest();
   const account = await ctx.locked.addEntry();
   const isGone = await ctx.api.vault.removeUnusedEntry(account);
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect({ isGone, entries: listed.entries }).toMatchObject({
     isGone: true,
@@ -1343,7 +1345,7 @@ test('#removeUnusedEntry leaves a locked entry in place, because only a tap forg
   await ctx.locked.lockAs.sealed(account);
 
   const isGone = await ctx.api.vault.removeUnusedEntry(account);
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect({ isGone, entries: listed.entries }).toMatchObject({
     isGone: false,
@@ -1403,7 +1405,7 @@ test('#forgetEntry refuses a forget that was allowed while the entry was unlocke
 
   // the caller checked a vault write tap while the entry was unlocked, so it names no entry tap
   const result = await ctx.api.vault.forgetEntry(account, () => Promise.resolve(true), false);
-  const listed = await ctx.client.vault.list({});
+  const listed = await ctx.client.vault.list();
 
   expect({
     result,
@@ -1495,11 +1497,11 @@ test('it reveals [secret removed] for a forgotten card, as for a forgotten passw
 test('#list shows no backup state before a key is destroyed and the pending state after a lock', async () => {
   const ctx = await setupTest();
   const account = await ctx.locked.addEntry();
-  const before = await ctx.client.vault.list({});
+  const before = await ctx.client.vault.list();
 
   await ctx.locked.act.lock(account);
 
-  const after = await ctx.client.vault.list({});
+  const after = await ctx.client.vault.list();
 
   expect([before.backup, after.backup]).toStrictEqual([null, { state: 'pending' }]);
 });

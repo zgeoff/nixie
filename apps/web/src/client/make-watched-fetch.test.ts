@@ -21,7 +21,7 @@ test('it fails an event stream that sends nothing for the idle period', async ()
     startTimer: ctx.timer.startTimer,
   });
 
-  const response = await watchedFetch(new Request('http://127.0.0.1/events'));
+  const response = await watchedFetch('http://127.0.0.1/events', {});
 
   ctx.timer.advance(100);
 
@@ -43,7 +43,7 @@ test('it keeps an event stream open while its keepalives arrive within the idle 
     startTimer: ctx.timer.startTimer,
   });
 
-  const response = await watchedFetch(new Request('http://127.0.0.1/events'));
+  const response = await watchedFetch('http://127.0.0.1/events', {});
 
   invariant(response.body);
 
@@ -75,7 +75,7 @@ test('it passes a response that is not an event stream through unwatched', async
     startTimer: ctx.timer.startTimer,
   });
 
-  const response = await watchedFetch(new Request('http://127.0.0.1/state'));
+  const response = await watchedFetch('http://127.0.0.1/state', {});
   const body: unknown = await response.json();
 
   expect(body).toStrictEqual({ ok: true });
@@ -92,7 +92,7 @@ test('it fails an event stream request that gets no response headers within the 
     startTimer: ctx.timer.startTimer,
   });
 
-  const sending = watchedFetch(new Request('http://127.0.0.1/events'));
+  const sending = watchedFetch('http://127.0.0.1/events', {});
 
   ctx.timer.advance(100);
 
@@ -112,7 +112,7 @@ test('it stops the header timer once the response of an event stream request arr
     startTimer: ctx.timer.startTimer,
   });
 
-  await watchedFetch(new Request('http://127.0.0.1/events'));
+  await watchedFetch('http://127.0.0.1/events', {});
 
   // only the body's own idle timer is left
   expect(ctx.timer.countPending()).toBe(1);
@@ -126,7 +126,7 @@ test('it passes the abort of the request on to the send of an event stream reque
   const sent: AbortSignal[] = [];
 
   const watchedFetch = makeWatchedFetch({
-    send: (_request, init) => {
+    send: (_url, init) => {
       if (init?.signal) {
         sent.push(init.signal);
       }
@@ -140,7 +140,7 @@ test('it passes the abort of the request on to the send of an event stream reque
     startTimer: ctx.timer.startTimer,
   });
 
-  await watchedFetch(new Request('http://127.0.0.1/events', { signal: caller.signal }));
+  await watchedFetch('http://127.0.0.1/events', { signal: caller.signal });
 
   caller.abort();
 

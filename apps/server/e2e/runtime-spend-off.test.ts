@@ -44,7 +44,7 @@ test.each(['read', 'counts'] as const)(
   async (procedure) => {
     const ctx = await setupTest();
 
-    const answer = ctx.api.client.spend[procedure]({});
+    const answer = ctx.api.client.spend[procedure]();
 
     await Promise.allSettled([answer]);
 
