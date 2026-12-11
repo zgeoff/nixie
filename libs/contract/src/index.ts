@@ -3,7 +3,6 @@ export { buildPendingInput } from './span/build-pending-input';
 export { buildQueryUtils } from './contract/build-query-utils';
 export { buildSpanState } from './span/build-span-state';
 export { clientHeaderName } from './contract/client-header-name';
-export { invalidationFieldName } from './contract/invalidation-field-name';
 export { forgettableKinds } from './contract/forgettable-kinds';
 export { forgetBackupSchema } from './contract/forget-backup-schema';
 export type { PRFUnlock } from './contract/prf-unlock-schema';

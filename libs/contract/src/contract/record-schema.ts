@@ -4,7 +4,6 @@ import { audioLimits } from './audio-limits';
 import { clippedPayloadSchema } from './clipped-payload-schema';
 import { definitionNoticeSchema } from './definition-notice-schema';
 import { imageLimits } from './image-limits';
-import { invalidationFieldName } from './invalidation-field-name';
 import { sequenceSchema } from './sequence-schema';
 import { taskSchema } from './task-schema';
 import { threadSchema } from './thread-schema';
@@ -106,10 +105,9 @@ export const recordSchema = z.object({
   // set on an assistant's ask for a take-over, with the reason while it is readable
   handover: z.object({ reason: z.string().optional() }).optional(),
 
-  // set on an invalidation of a thread's loop transcript: task_end when nixie removes an ended
-  // task's keys, and transcript when a forget's finish invalidates every live transcript. A session
-  // cleanup and a conversation reset write an invalidation with none.
-  [invalidationFieldName]: invalidationSchema.optional(),
+  // set on an invalidation with the reason for it: task_end when nixie removes the keys of an ended
+  // task, and transcript when a forget's finish invalidates every live transcript
+  invalidation: invalidationSchema.optional(),
 
   // set on a record whose payload left because it grew old, which is no forget
   isExpired: z.literal(true).optional(),
