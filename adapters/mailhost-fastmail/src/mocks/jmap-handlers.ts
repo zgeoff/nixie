@@ -18,7 +18,7 @@ export const jmapHandlers = [
     return HttpResponse.json({
       state: jmapStore.hooks.sessionState,
       apiUrl: jmapStore.hooks.sessionAPIURL ?? jmapAPIURL,
-      downloadUrl: jmapDownloadURL,
+      downloadUrl: jmapStore.hooks.sessionDownloadURL ?? jmapDownloadURL,
       uploadUrl: jmapUploadURL,
       primaryAccounts: { 'urn:ietf:params:jmap:mail': accountID },
     });
@@ -58,7 +58,7 @@ export const jmapHandlers = [
       sessionState: jmapStore.hooks.sessionState,
     });
   }),
-  http.get('https://www.fastmailusercontent.com/jmap/download/:account/:blob/:name', (info) => {
+  http.get('https://ams-www.fastmailusercontent.com/jmap/download/:account/:blob/:name', (info) => {
     const refusal = readRefusal(info.request);
 
     if (refusal !== null) {

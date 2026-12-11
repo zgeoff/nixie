@@ -190,6 +190,51 @@ test('it answers failed, naming the origin, when the session names an API host o
   expect(jmapStore.hooks.requests.map((request) => request.path)).toStrictEqual(['/jmap/session']);
 });
 
+test('it logs a failed read that names the host, when the session names a download host it may not reach', async () => {
+  const ctx = await setupTest();
+
+  jmapStore.hooks.sessionDownloadURL =
+    'https://lon-www.fastmailusercontent.com/jmap/download/{accountId}/{blobId}/{name}?type={type}';
+
+  const server = createServerMail({ ...ctx.options, config: ctx.fastmailConfig });
+
+  const mail = await startTestMail();
+
+  await startTestMailSource({
+    ...mail,
+    source: buildMailSource(mail.context, server?.host ?? mail.host),
+  });
+
+  await waitFor(() => {
+    expect(jmapStore.hooks.requests.length).toBeGreaterThanOrEqual(2);
+  });
+
+  jmapStore.deliver(
+    [
+      'Message-ID: <m1@site.example.org>',
+      'From: Site <no-reply@site.example.org>',
+      `To: ${testMailAddress}`,
+      'Subject: Term dates',
+      '',
+      'Term starts on Monday.',
+      '',
+    ].join('\r\n'),
+    '2027-03-09T00:00:01Z',
+  );
+
+  await waitFor(() => {
+    mail.clock.advance(mail.context.settings.hostPollIntervalMs);
+
+    expect(mail.logged).toContainEqual({
+      event: 'mail.host_read_failed',
+      fields: expect.objectContaining({
+        reason:
+          'Fastmail could not be reached: CredentialRefusalError: https://lon-www.fastmailusercontent.com is not an origin this credential may reach',
+      }),
+    });
+  });
+});
+
 test('it refuses a session URL outside Fastmail before any request', async () => {
   const ctx = await setupTest();
 
