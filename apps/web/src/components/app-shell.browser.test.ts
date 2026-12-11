@@ -91,6 +91,15 @@ async function setupTest() {
         undefined,
         marksSchema,
       ),
+
+    // the path of the route the router last rendered, or null while it is loading one
+    readSettledPath: async () => {
+      const settled: unknown = await view.evaluate(
+        "__TSR_ROUTER__.state.status === 'idle' ? __TSR_ROUTER__.state.resolvedLocation.pathname : null",
+      );
+
+      return z.string().nullable().parse(settled);
+    },
     setViewport: (width: number, height: number) =>
       view.cdp('Emulation.setDeviceMetricsOverride', {
         deviceScaleFactor: 1,
@@ -143,11 +152,18 @@ test('it marks the current page in the bar, and its parent on a detail page', as
 
     await ctx.view.click(`header > nav a[href="${stop.path}"]`);
 
+    // The router's scroll restoration sets the bar's scroll once the route renders, which can come
+    // after the mark moves, so the next stop scrolls only after the router has settled.
     await waitFor(
       async () => {
         const marks = await ctx.readMarks();
+        const settledPath = await ctx.readSettledPath();
 
-        expect(marks).toStrictEqual({ marked: [stop.label], path: stop.path });
+        expect({ ...marks, settledPath }).toStrictEqual({
+          marked: [stop.label],
+          path: stop.path,
+          settledPath: stop.path,
+        });
       },
       { timeout: 10_000 },
     );
