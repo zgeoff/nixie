@@ -146,7 +146,7 @@ export async function startConversationRunner(
     abandoned.remove(sandbox);
   };
 
-  const loop = buildLoopHarness(harness, options, {
+  const loop = buildLoopHarness(harness, options.profile.profile, options, {
     remove: retireSandbox,
     isAbandoned: abandoned.isAbandoned,
   });

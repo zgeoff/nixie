@@ -257,6 +257,9 @@ export interface LoopSettings {
 }
 
 export interface LoopHarness extends LoopSettings {
+  // the most images, and the most base64 bytes of images, that one request carries: the profile's
+  readonly images: ImageTally;
+
   // Marks the sandbox of a guest whose stop the step abandoned at once, so no step starts a guest
   // in it or keeps it again, and removes it in the background with no wait.
   readonly removeSandbox: (sandbox: Sandbox) => void;
