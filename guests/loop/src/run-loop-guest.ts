@@ -11,12 +11,19 @@ export interface LoopGuestIO {
 
 type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
 
-// Serves several requests at once. A frame that fails its schema rejects, and the caller exits,
-// because the host turns a closed channel into a failed request.
+interface WriteFailure {
+  readonly kind: 'write_failed';
+  readonly error: unknown;
+}
+
+// Serves several requests at once. A frame that fails its schema, or a frame that fails to write,
+// rejects at once and aborts every open request, and the caller exits, because the host turns a
+// closed channel into a failed request, and a guest that can't write can answer nothing.
 export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
   const open = new Map<number, AbortController>();
   const answering = new Set<Promise<void>>();
 
+  const writeFailure = Promise.withResolvers<WriteFailure>();
   const writeFrame = makeFrameWriter(io.write);
 
   const answerAndWrite = async (frame: RequestFrame, signal: AbortSignal): Promise<void> => {
@@ -24,11 +31,29 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
 
     open.delete(frame.request);
 
-    await writeFrame({ request: frame.request, ...answer });
+    try {
+      await writeFrame({ request: frame.request, ...answer });
+    } catch (error) {
+      writeFailure.resolve({ kind: 'write_failed', error });
+    }
   };
 
+  const frames = readHostFrames(io.input);
+
   try {
-    for await (const frame of readHostFrames(io.input)) {
+    while (true) {
+      const next = await Promise.race([frames.next(), writeFailure.promise]);
+
+      if ('kind' in next) {
+        throw next.error;
+      }
+
+      if (next.done === true) {
+        break;
+      }
+
+      const frame = next.value;
+
       if (frame.type === 'abort') {
         open.get(frame.request)?.abort();
         continue;
@@ -45,26 +70,34 @@ export async function runLoopGuest(io: LoopGuestIO): Promise<void> {
       const answered = answerAndWrite(frame, abort.signal);
 
       answering.add(answered);
-      void removeWhenWritten(answering, answered);
+      void removeWhenAnswered(answering, answered);
+    }
+
+    const settled = await Promise.race([Promise.all(answering), writeFailure.promise]);
+
+    if (!Array.isArray(settled)) {
+      throw settled.error;
     }
   } catch (error) {
     for (const abort of open.values()) {
       abort.abort();
     }
 
+    // The read may wait on stdin for ever, so the run stops reading without waiting for it.
+    void closeFrames(frames);
     throw error;
   }
-
-  await Promise.all(answering);
 }
 
 const encoder = new TextEncoder();
 
 // 2 answers can end at once, so each frame waits for the one before it, and no 2 frames interleave.
+// After one write rejects, every later frame rejects with the same error and writes nothing.
 function makeFrameWriter(
   write: (bytes: Uint8Array) => Promise<void>,
 ): (frame: LoopGuestFrame) => Promise<void> {
   let previous: Promise<void> = Promise.resolve();
+  let failure: { readonly error: unknown } | null = null;
 
   return async (frame) => {
     const before = previous;
@@ -75,9 +108,16 @@ function makeFrameWriter(
     await before;
 
     try {
+      if (failure !== null) {
+        throw failure.error;
+      }
+
       const bytes = encodeFrame(encoder.encode(JSON.stringify(frame)));
 
       await write(bytes);
+    } catch (error) {
+      failure ??= { error };
+      throw error;
     } finally {
       done.resolve();
     }
@@ -117,7 +157,9 @@ function toAbortedAnswer(answer: ModelAnswer): ModelAnswer {
 
 const decoder = new TextDecoder();
 
-async function* readHostFrames(input: AsyncIterable<Uint8Array>): AsyncGenerator<LoopHostFrame> {
+async function* readHostFrames(
+  input: AsyncIterable<Uint8Array>,
+): AsyncGenerator<LoopHostFrame, void> {
   const decode = makeFrameDecoder(hostFrameLimitBytes);
 
   for await (const chunk of input) {
@@ -127,16 +169,20 @@ async function* readHostFrames(input: AsyncIterable<Uint8Array>): AsyncGenerator
   }
 }
 
-// An answer that failed to write stays in the set, so the wait at the end rejects with it.
-async function removeWhenWritten(
+// An answer never rejects: a failed write resolves the run's write failure instead.
+async function removeWhenAnswered(
   answering: Set<Promise<void>>,
   answered: Promise<void>,
 ): Promise<void> {
-  try {
-    await answered;
-  } catch {
-    return;
-  }
+  await answered;
 
   answering.delete(answered);
+}
+
+async function closeFrames(frames: AsyncGenerator<LoopHostFrame, void>): Promise<void> {
+  try {
+    await frames.return();
+  } catch {
+    // the input failed as it closed, and the run has already rejected
+  }
 }

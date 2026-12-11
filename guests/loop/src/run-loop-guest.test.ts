@@ -237,6 +237,71 @@ test('it rejects when an answer fails to write', async () => {
   expect(running).rejects.toThrowWithMessage(Error, /stdout closed/u);
 });
 
+test('it stops reading, aborts the open request and writes nothing more on the first failed write', async () => {
+  const input = new TransformStream<Uint8Array, Uint8Array>();
+
+  const inputWriter = input.writable.getWriter();
+
+  const encoder = new TextEncoder();
+
+  const requested: string[] = [];
+  const aborted: string[] = [];
+  let writes = 0;
+
+  const running = runLoopGuest({
+    input: input.readable,
+    write: () => {
+      writes += 1;
+
+      return Promise.reject(new Error('stdout closed'));
+    },
+    pickAdapter: () => ({
+      request: (frameInput, _profile, signal) => {
+        requested.push(frameInput.cacheKey);
+
+        if (frameInput.cacheKey !== 'held') {
+          return Promise.resolve(buildMockModelAnswer('Kale.'));
+        }
+
+        return new Promise((resolve) => {
+          signal.addEventListener('abort', () => {
+            aborted.push(frameInput.cacheKey);
+
+            resolve(buildMockModelAnswer('Late.'));
+          });
+        });
+      },
+    }),
+  });
+
+  const sendFrame = (frame: unknown) => {
+    const bytes = encoder.encode(JSON.stringify(frame));
+
+    return inputWriter.write(encodeFrame(bytes));
+  };
+
+  await sendFrame(buildMockRequestFrame({ request: 1, input: { cacheKey: 'held' } }));
+  await sendFrame(buildMockRequestFrame({ request: 2, input: { cacheKey: 'answered' } }));
+
+  await Promise.allSettled([running]);
+
+  await sendFrame(buildMockRequestFrame({ request: 3, input: { cacheKey: 'after' } }));
+
+  await Promise.allSettled([inputWriter.closed]);
+
+  expect({
+    result: await Promise.allSettled([running]),
+    requested,
+    aborted,
+    writes,
+  }).toStrictEqual({
+    result: [{ status: 'rejected', reason: new Error('stdout closed') }],
+    requested: ['held', 'answered'],
+    aborted: ['held'],
+    writes: 1,
+  });
+});
+
 test('it rejects a request that reuses the number of an open request', async () => {
   const ctx = setupTest();
   const running = ctx.runGuest({ request: () => new Promise<ModelAnswer>(() => {}) });
