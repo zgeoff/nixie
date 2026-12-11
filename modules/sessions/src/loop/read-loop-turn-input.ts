@@ -12,9 +12,7 @@ import { readSessionTurn } from '../session/read-session-turn';
 import { pickWaitTelling } from '../turn/pick-wait-telling';
 import { readTurnBatch } from '../turn/read-turn-batch';
 import { readOpening, renderStateBlock } from '../turn/run-planned-turn';
-import type { ImageTally, MemoryRef, SessionStart, SessionStep } from '../types';
-import { countImages } from '../utils/count-images';
-import { isPastImageBudget } from '../utils/is-past-image-budget';
+import type { MemoryRef, SessionStart, SessionStep } from '../types';
 
 interface LoopTurnMarks {
   readonly pinnedCore: readonly MemoryRef[];
@@ -107,8 +105,10 @@ export async function readLoopTurnInput(
 
   const at = formatMessageTime(times.now, null, times);
 
-  const [first, ...rest] = batch.messages.map((message) =>
-    leaveOutPastLimit(message, loop.images, at),
+  const leftOut = new Set(batch.leftOut);
+
+  const [first, ...rest] = batch.messages.map((message, place) =>
+    leftOut.has(place) ? renderLeftOut(message, at) : message,
   );
 
   const joined: readonly RenderedMessage[] =
@@ -146,20 +146,16 @@ function pickTurnMarks(step: SessionStep, start: SessionStart | null): SessionSt
     : { ...step.marks, sessionKey: crypto.randomUUID() };
 }
 
-// A model that reads only markers can believe it still sees the images, so a notice says otherwise.
-function leaveOutPastLimit(message: InboxMessage, limit: ImageTally, at: string): InboxMessage {
-  const tally = countImages(message);
-
-  if (!isPastImageBudget({ count: 0, bytes: 0 }, tally, limit)) {
-    return message;
-  }
-
-  const { images: _images, ...rest } = message;
+// The read left out the images of a message whose images alone pass the limit. A model that reads
+// only markers can believe it still sees the images, so a notice says otherwise.
+function renderLeftOut(message: InboxMessage, at: string): InboxMessage {
+  const { images, ...rest } = message;
+  const count = images?.length ?? 0;
 
   const notice = renderSystemMessage({
     type: 'images',
     at,
-    body: `This message held ${String(tally.count)} images, more than one request to this model carries, so nixie left them out. You cannot see them: a marker stands where each one was.`,
+    body: `This message held ${String(count)} images, more than one request to this model carries, so nixie left them out. You cannot see them: a marker stands where each one was.`,
   });
 
   return { ...rest, text: [message.text, ...collectMarkers(message), notice].join('\n') };

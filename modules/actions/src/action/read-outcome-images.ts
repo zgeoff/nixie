@@ -1,5 +1,5 @@
 import type { Log, LogRecord } from '@heynixie/log/records';
-import { readRecordAttachments } from '@heynixie/log/records';
+import { readRecordAttachmentSizes, readRecordAttachments } from '@heynixie/log/records';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ApprovedReply } from '@heynixie/tools/run';
 import { isJSONObject } from './is-json-object';
@@ -28,6 +28,35 @@ export async function readOutcomeImages(
     return typeof mediaType === 'string' && image !== undefined
       ? [{ mediaType, bytes: image }]
       : [];
+  });
+}
+
+export interface OutcomeImageSize {
+  readonly mediaType: string;
+  readonly bytes: number;
+}
+
+// The type and the count of bytes of each picture that a connector's result shows the model, from
+// the sizes of the outcome's attachments, so a caller sizes the pictures without reading them.
+export async function readOutcomeImageSizes(
+  log: Pick<Log, 'writer'>,
+  outcome: LogRecord,
+): Promise<readonly OutcomeImageSize[]> {
+  const fields = outcome.erasable.status === 'readable' ? outcome.erasable.fields : null;
+  const types = fields?.['imageTypes'];
+
+  if (!isJSONObject(fields?.['result']) || !Array.isArray(types)) {
+    return [];
+  }
+
+  const found = await readRecordAttachmentSizes(log, [outcome.sequence]);
+
+  const sizes = found.get(outcome.sequence) ?? [];
+
+  return types.flatMap((mediaType, index): OutcomeImageSize[] => {
+    const bytes = sizes[index];
+
+    return typeof mediaType === 'string' && bytes !== undefined ? [{ mediaType, bytes }] : [];
   });
 }
 

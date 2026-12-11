@@ -1,9 +1,9 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { readRecordAttachments, readRecords } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { modelMessageCodec } from '@heynixie/models';
-import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import { taskStepStartedCodec } from '@heynixie/tasks/runner';
 import { taskStepErroredCodec } from '@heynixie/tasks/task';
+import { readImageTally } from '../inbox/read-image-tally';
 import type { ImageTally } from '../types';
 import { isPastImageBudget } from '../utils/is-past-image-budget';
 import { buildLoopStepError } from './build-loop-step-error';
@@ -17,9 +17,12 @@ import type { LoopStep } from './types';
 // record sends nothing. The step after it leaves that record's images out, so the thread goes on.
 export async function requireImagesWithinLimit(loop: LoopStep): Promise<void> {
   const limit = loop.loop.images;
-  const messages = collectMessageHolders(loop.step.input.inbox);
+
+  const messages = await readOversizedMessages(loop);
+
   const transcript = collectUnreadTranscript(loop.records, limit);
-  const oldest = Math.min(...[...messages, ...transcript].map((holder) => holder.record));
+  const oversized = [...messages, ...transcript];
+  const oldest = Math.min(...oversized);
 
   if (!Number.isFinite(oldest)) {
     return;
@@ -28,11 +31,8 @@ export async function requireImagesWithinLimit(loop: LoopStep): Promise<void> {
   const stepRecords = await readStepRecords(loop, oldest);
 
   const refused = pickRefusedThrough(stepRecords);
-  const unrefused = messages.filter((holder) => holder.record > refused);
 
-  const oversized = await readOversizedMessages(loop, unrefused);
-
-  if (oversized || transcript.some((holder) => holder.record > refused)) {
+  if (oversized.some((record) => record > refused)) {
     throw buildLoopStepError(loop, 'images_over_limit', {
       isWaitingForOwner: true,
       isFinal: true,
@@ -41,21 +41,22 @@ export async function requireImagesWithinLimit(loop: LoopStep): Promise<void> {
   }
 }
 
-interface ImageHolder {
-  readonly record: number;
-  readonly count: number;
-}
+// The unread inbox records whose images alone pass the limit: your messages and the results of
+// approved calls, sized before any image is read.
+async function readOversizedMessages(loop: LoopStep): Promise<readonly number[]> {
+  const run = loop.step.run;
+  const replies = run.inStepActions?.replies;
+  const oversized: number[] = [];
 
-// every unread message from you that holds images
-function collectMessageHolders(inbox: readonly LogRecord[]): readonly ImageHolder[] {
-  return inbox.flatMap((record) => {
-    const count =
-      record.kind === ownerMessageCodec.kind
-        ? (ownerMessageCodec.tryDecodePartial(record.payload)?.images?.length ?? 0)
-        : 0;
+  for (const record of loop.step.input.inbox) {
+    const tally = await readImageTally(run.context, record, replies?.get(record.sequence) ?? null);
 
-    return count === 0 ? [] : [{ record: record.sequence, count }];
-  });
+    if (isPastImageBudget({ count: 0, bytes: 0 }, tally, loop.loop.images)) {
+      oversized.push(record.sequence);
+    }
+  }
+
+  return oversized;
 }
 
 // the transcript's records after its newest answer whose images alone pass the limit, from the sizes
@@ -63,7 +64,7 @@ function collectMessageHolders(inbox: readonly LogRecord[]): readonly ImageHolde
 function collectUnreadTranscript(
   records: readonly LogRecord[],
   limit: ImageTally,
-): readonly ImageHolder[] {
+): readonly number[] {
   const transcript = collectTranscript(records);
   const answered = transcript.findLast((record) => record.kind === modelMessageCodec.kind);
 
@@ -77,9 +78,7 @@ function collectUnreadTranscript(
         bytes: blocks.reduce((total, block) => total + toBase64Length(block.bytes), 0),
       };
 
-      return isPastImageBudget({ count: 0, bytes: 0 }, tally, limit)
-        ? [{ record: record.sequence, count: blocks.length }]
-        : [];
+      return isPastImageBudget({ count: 0, bytes: 0 }, tally, limit) ? [record.sequence] : [];
     });
 }
 
@@ -130,33 +129,6 @@ function pickRefusedThrough(records: readonly LogRecord[]): number {
       return payload.reason === 'images_over_limit' && start !== undefined ? [start] : [];
     }),
   );
-}
-
-// A message from you names its images' media types, and its attachments hold their sizes.
-async function readOversizedMessages(
-  loop: LoopStep,
-  holders: readonly ImageHolder[],
-): Promise<boolean> {
-  if (holders.length === 0) {
-    return false;
-  }
-
-  const attachments = await readRecordAttachments(
-    loop.step.run.context.log,
-    holders.map((holder) => holder.record),
-  );
-
-  return holders.some((holder) => {
-    const found = attachments.get(holder.record);
-    const bytes = found?.status === 'readable' ? found.attachments.slice(0, holder.count) : [];
-
-    const tally = {
-      count: bytes.length,
-      bytes: bytes.reduce((total, image) => total + toBase64Length(image.length), 0),
-    };
-
-    return isPastImageBudget({ count: 0, bytes: 0 }, tally, loop.loop.images);
-  });
 }
 
 function renderOverLimitCause(limit: ImageTally): string {

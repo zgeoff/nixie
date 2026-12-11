@@ -10,6 +10,7 @@ export { MissingDefinitionsError } from '../../record/missing-definitions-error'
 export type { ReadRecordsOptions } from '../../record/read-records';
 export { readRecords } from '../../record/read-records';
 export { readThreadNewestFirst } from '../../thread/read-thread-newest-first';
+export { readRecordAttachmentSizes } from '../../record/read-record-attachment-sizes';
 export { readRecordAttachments } from '../../record/read-record-attachments';
 export { removeKeyIDs } from '../../key/remove-key-ids';
 export { removeRecordKey } from '../../record/remove-record-key';

@@ -11,6 +11,9 @@ export interface TurnBatch {
 
   // the records among them that render no message, which the host marks read itself
   readonly silent: readonly LogRecord[];
+
+  // the place among the messages of each one whose images the read left out
+  readonly leftOut: readonly number[];
 }
 
 export function readTurnBatch(

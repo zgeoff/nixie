@@ -1,18 +1,18 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { readRecordAttachments } from '@heynixie/log/records';
+import { readRecordAttachmentSizes, readRecordAttachments } from '@heynixie/log/records';
 import { inboxKinds, isInboxRecord, ownerMessageCodec } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { ApprovedReply } from '@heynixie/tools/run';
 import type { InboxMessage } from '@heynixie/wire/guest';
 import type { TaskMessageView } from '../task/render-task-message';
 import type { GapReader, ImageTally, MessageTimeOptions, TurnGaps } from '../types';
-import { countImages } from '../utils/count-images';
 import { isPastImageBudget } from '../utils/is-past-image-budget';
 import { mergeImageTallies } from '../utils/merge-image-tallies';
 import { isSilentRecord } from './is-silent-record';
 import { isToldWaitNotice } from './is-told-wait-notice';
 import { readActionResult } from './read-action-result';
 import { readApprovalTime } from './read-approval-time';
+import { readImageTally } from './read-image-tally';
 import { readReminder } from './read-reminder';
 import { toInboxMessage } from './to-inbox-message';
 
@@ -50,7 +50,13 @@ export interface InboxMessages {
   // the records among them that render no message of their own, which the host acknowledges itself:
   // the silent ones, and every settlement after the first that its note carries
   readonly silent: readonly LogRecord[];
+
+  // the place among the messages of each one whose images the read left out, which holds each
+  // image's marker and type and none of its bytes
+  readonly leftOut: readonly number[];
 }
+
+const noImages: ImageTally = { bytes: 0, count: 0 };
 
 export async function readInboxMessages(
   context: InboxContext,
@@ -60,6 +66,7 @@ export async function readInboxMessages(
   const taken: LogRecord[] = [];
   const messages: InboxMessage[] = [];
   const silent: LogRecord[] = [];
+  const leftOut: number[] = [];
   let spent: ImageTally = { bytes: 0, count: 0 };
   const groups = groupSettlements(records.filter((record) => isInboxRecord(record)));
 
@@ -72,26 +79,40 @@ export async function readInboxMessages(
       continue;
     }
 
-    const gaps = messages.length === 0 ? await read.gaps?.(record) : undefined;
+    // the images are sized before any is read, so a message the batch stops before reads none
+    const reply = read.replies?.get(record.sequence) ?? null;
 
-    const message = await readInboxMessage(context, record, read, { gaps, settled: group });
+    const tally = await readImageTally(context, record, reply);
 
-    const images = pickBudgetTally(countImages(message), read);
+    const isLeftOut = isImageLeftOut(tally, read);
+    const images = isLeftOut ? noImages : tally;
 
     if (messages.length > 0 && isPastImageBudget(spent, images, read.imageBudget)) {
-      return { records: sortBySequence(taken), messages, silent };
+      return { records: sortBySequence(taken), messages, silent, leftOut };
     }
+
+    const gaps = messages.length === 0 ? await read.gaps?.(record) : undefined;
+
+    const message = await readInboxMessage(context, record, read, {
+      gaps,
+      settled: group,
+      isLeftOut,
+    });
 
     spent = mergeImageTallies(spent, images);
 
     const [, ...followers] = group;
+
+    if (isLeftOut) {
+      leftOut.push(messages.length);
+    }
 
     taken.push(...group);
     silent.push(...followers);
     messages.push(message);
   }
 
-  return { records: sortBySequence(taken), messages, silent };
+  return { records: sortBySequence(taken), messages, silent, leftOut };
 }
 
 // The settlements that land before a wake read as one note, so all of them are one group, even when
@@ -118,11 +139,24 @@ function groupSettlements(
   return groups;
 }
 
+// A reader that leaves out the images of a message whose images alone pass the budget takes none
+// of their bytes, and the message takes none of the budget.
+function isImageLeftOut(tally: ImageTally, read: InboxRead): boolean {
+  return read.isOversizedLeftOut === true && isPastImageBudget(noImages, tally, read.imageBudget);
+}
+
+function sortBySequence(records: readonly LogRecord[]): readonly LogRecord[] {
+  return records.toSorted((first, second) => first.sequence - second.sequence);
+}
+
 interface MessageExtra {
   readonly gaps: TurnGaps | undefined;
 
   // the records the message stands for, the first being the one it reads
   readonly settled: readonly [LogRecord, ...LogRecord[]];
+
+  // the read leaves the message's images out, so it reads none of their bytes
+  readonly isLeftOut: boolean;
 }
 
 async function readInboxMessage(
@@ -139,6 +173,7 @@ async function readInboxMessage(
     context,
     record,
     read.replies?.get(record.sequence) ?? null,
+    extra.isLeftOut,
   );
 
   const approvedAt = await readApprovalTime(context, record);
@@ -156,10 +191,9 @@ async function readInboxMessage(
     });
   }
 
-  const attachments = await readRecordAttachments(context.log, [record.sequence]);
-
-  const attached = attachments.get(record.sequence);
-  const bytes = attached?.status === 'readable' ? attached.attachments : [];
+  const bytes = extra.isLeftOut
+    ? await readUnreadAttachments(context, record)
+    : await readMessageAttachments(context, record);
 
   return toInboxMessage(record, read.times, read.view, {
     attachments: bytes,
@@ -170,14 +204,23 @@ async function readInboxMessage(
   });
 }
 
-function pickBudgetTally(tally: ImageTally, read: InboxRead): ImageTally {
-  const isLeftOut =
-    read.isOversizedLeftOut === true &&
-    isPastImageBudget({ bytes: 0, count: 0 }, tally, read.imageBudget);
+// an empty stand-in for each attachment, so the message keeps each image's marker and type
+async function readUnreadAttachments(
+  context: InboxContext,
+  record: LogRecord,
+): Promise<readonly Uint8Array[]> {
+  const sizes = await readRecordAttachmentSizes(context.log, [record.sequence]);
 
-  return isLeftOut ? { bytes: 0, count: 0 } : tally;
+  return (sizes.get(record.sequence) ?? []).map(() => new Uint8Array(0));
 }
 
-function sortBySequence(records: readonly LogRecord[]): readonly LogRecord[] {
-  return records.toSorted((first, second) => first.sequence - second.sequence);
+async function readMessageAttachments(
+  context: InboxContext,
+  record: LogRecord,
+): Promise<readonly Uint8Array[]> {
+  const attachments = await readRecordAttachments(context.log, [record.sequence]);
+
+  const attached = attachments.get(record.sequence);
+
+  return attached?.status === 'readable' ? attached.attachments : [];
 }

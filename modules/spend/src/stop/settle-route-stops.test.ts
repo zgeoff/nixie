@@ -507,7 +507,7 @@ test("it takes a notice that a turn's opening told with no text, so the read cur
 
   const batch = await ctx.readInbox(inbox, new Set(inbox.map((record) => record.sequence)));
 
-  expect(batch).toStrictEqual({ records: inbox, messages: [], silent: inbox });
+  expect(batch).toStrictEqual({ records: inbox, messages: [], silent: inbox, leftOut: [] });
 });
 
 test("it tells a notice in a turn's opening with the notice's short ID and the same text as the batch, each time", async () => {

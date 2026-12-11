@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { startTestActions } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
@@ -2698,6 +2698,83 @@ test.each([
     });
   },
 );
+
+test('it opens no image of a backlog of messages whose images pass the limit before it refuses them', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+    { images: { count: 1, bytes: 1_000_000 } },
+  );
+
+  await writeInboxRecords(
+    ctx.context,
+    ['Plans for bed 2.', 'Plans for bed 3.', 'Plans for bed 4.'].map((text) => ({
+      kind: 'owner_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { images: [{ mediaType: 'image/png' }, { mediaType: 'image/png' }] },
+      erasable: { text },
+      attachments: [new Uint8Array(6).fill(1), new Uint8Array(6).fill(2)],
+    })),
+  );
+
+  const decrypt = spyOn(crypto.subtle, 'decrypt');
+
+  onTestFinished(() => {
+    decrypt.mockRestore();
+  });
+
+  await ctx.runNextStep(started.runner);
+
+  // an attachment's sealed bytes name its position after the key's ID, and an erasable's do not
+  const opened = decrypt.mock.calls.filter(([algorithm]) => {
+    const parsed = z.object({ additionalData: z.instanceof(Uint8Array) }).safeParse(algorithm);
+
+    return parsed.success && /#\d+$/u.test(new TextDecoder().decode(parsed.data.additionalData));
+  });
+
+  const errors = await ctx.readKinds(['task.step_errored']);
+
+  expect({
+    errors: errors.map((record) => record.payload['reason']),
+    opened: opened.length,
+  }).toStrictEqual({ errors: ['images_over_limit'], opened: 0 });
+});
+
+test("it refuses an approved call's result whose images alone pass the limit once, and sends it next with its markers and none of its images", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('The photos did not come through.') }],
+    { images: { count: 1, bytes: 1_000_000 } },
+  );
+
+  ctx.approval.isPending = true;
+  ctx.approval.images = [new Uint8Array(6).fill(7), new Uint8Array(6).fill(8)];
+
+  await ctx.sendMessage(started.runner, 'Did the photos arrive?');
+  await ctx.sendMessage(started.runner, 'And now?');
+
+  const errors = await ctx.readKinds(['task.step_errored']);
+
+  const sent = started.scripted.sent.filter((frame) => frame.type === 'request');
+  const text = JSON.stringify(sent);
+
+  expect({
+    errors: errors.map((record) => record.payload['reason']),
+    requests: sent.length,
+    markers: text.match(/<tool-image id=/gu)?.length ?? 0,
+    hasNotice: text.includes('This message held 2 images'),
+    images: text.match(/"type":"image"/gu)?.length ?? 0,
+  }).toStrictEqual({
+    errors: ['images_over_limit'],
+    requests: 1,
+    markers: 2,
+    hasNotice: true,
+    images: 0,
+  });
+});
 
 test('it leaves the oldest images out with an images record and its notice once the input passes the count, and sends the one marker each image had', async () => {
   const ctx = await setupTest();
