@@ -614,14 +614,13 @@ test('it keeps the switch for what the model was sent on across a reload of the 
 
   const transcriptSwitch = `[...document.querySelectorAll('label')].find((label) => label.textContent.includes('Show what the model was sent'))?.querySelector('input')`;
 
-  // the box answers only once React has hydrated it, which attaches the props to its node
   await waitForPage(
     ctx.view,
-    `Object.keys(${transcriptSwitch} ?? {}).some((key) => key.startsWith('__reactProps'))`,
+    `${transcriptSwitch}?.disabled === false && document.querySelectorAll('input[type=checkbox]').length === 1`,
     10_000,
   );
 
-  await ctx.view.evaluate(`${transcriptSwitch}.click()`);
+  await ctx.view.click('input[type=checkbox]');
 
   await waitForPage(ctx.view, `${transcriptSwitch}?.checked === true`);
 
