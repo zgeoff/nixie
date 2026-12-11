@@ -112,12 +112,14 @@ Everything else runs with no tap.
 | A fresh tap         | Revealing a secret; unlocking an entry; a new secret on a locked entry; forgetting a locked entry; setting up the vault lock key or replacing its recovery code; registering or revoking a passkey                                                                                       |
 | No tap              | Adding a password or a card; a new secret on an unlocked entry; adding or removing a vault group; setting the default group; moving an entry to any other group; turning a connection off; blocking a place                                                                              |
 
-A group is widened for an entry when an in-force allow rule covers the new group and not the entry's
-current group. A rule that names no group covers every group, and an except block that names a group
-and nothing else takes that group out of the rule. A rule past its expiry covers none. The vault
-checks this again inside the write, so a move that needed no tap when the call arrived still refuses
-when the rules or the entry's group changed before the write. The tap for a move binds to the
-update, with a keyed digest in place of the secret.
+A move widens an entry's group when an in-force allow rule covers some call on the entry in the new
+group that it misses in the current group. That holds when the rule names the new group and not the
+current one, or when one of its except blocks names the current group and not the new one. A rule
+that names no group covers every group, an except block that names a group and nothing else takes
+that group out of the rule, and a rule past its expiry covers none. The vault checks this again
+inside the write, so a move that needed no tap when the call arrived still refuses when the rules or
+the entry's group changed before the write. The tap for a move binds to the update, with a keyed
+digest in place of the secret.
 
 The user can revoke a passkey from the browser using that same passkey, or from the host without an
 assertion. Refuse revocation from either caller when the vault still needs the passkey to open a
