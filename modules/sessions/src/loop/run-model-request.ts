@@ -63,10 +63,6 @@ export async function runModelRequest(
 
   const guest = buildBoundedGuest(started.guest, { clock: loop.step.run.context.clock, log });
 
-  // A forget can finish while the guest starts, and it aborts no signal of the step, so the step
-  // checks its cut once more, in a write transaction, before the input leaves.
-  await requireReadyUncut(loop, guest);
-
   const frame = {
     type: 'request' as const,
     request,
@@ -74,7 +70,7 @@ export async function runModelRequest(
     input: toFrameInput(model.input),
   };
 
-  const end = await runGuestRequest(guest, frame, {
+  const end = await runGuestRequest(loop, guest, frame, {
     interrupt: input.interrupt,
     stop: loop.step.signal,
     afterSend: async () => {
@@ -160,18 +156,6 @@ function buildNoGuestEnd(error: unknown): RequestEnd {
   };
 }
 
-async function requireReadyUncut(loop: LoopStep, guest: LoopGuest): Promise<void> {
-  const isCut = await withWriteTransaction(loop.step.run.context.log.writer, (tx) =>
-    probeStepCut(tx, loop),
-  );
-
-  if (isCut) {
-    await guest.stop();
-
-    throw new StepCutError();
-  }
-}
-
 // The loop step stores no image yet, so each block it sends is text.
 function toFrameInput(input: ModelInput): FrameInput {
   const messages = input.messages.map((message) => {
@@ -197,13 +181,28 @@ type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
 // request ends, before its answer is stored or a call runs, and a stalled tool spends nothing. The
 // stop waits at most abortWaitMs, once for the guest whichever caller stopped it first.
 async function runGuestRequest(
+  loop: LoopStep,
   guest: LoopGuest,
   frame: RequestFrame,
   watch: RequestWatch,
 ): Promise<RequestEnd> {
   try {
+    await requireReadyUncut(loop);
+
     return await runLoopRequest(guest, frame, watch);
   } finally {
     await guest.stop();
+  }
+}
+
+// A forget can finish while the guest starts, and it aborts no signal of the step, so the step
+// checks its cut once more, in a write transaction, before the input leaves.
+async function requireReadyUncut(loop: LoopStep): Promise<void> {
+  const isCut = await withWriteTransaction(loop.step.run.context.log.writer, (tx) =>
+    probeStepCut(tx, loop),
+  );
+
+  if (isCut) {
+    throw new StepCutError();
   }
 }

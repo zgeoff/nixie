@@ -1166,6 +1166,51 @@ test("it sends no request frame and ends the step held when a forget finishes wh
   });
 });
 
+test("it stops the request's guest and sends no frame when the cut check before the send fails", async () => {
+  const ctx = await setupTest();
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  const keys = ctx.context.log.writer.keys;
+  const stops = { count: 0 };
+
+  // the key store's table goes away while the guest starts, so the check's key read fails, and the
+  // guest's stop puts it back for the step error's record
+  const started = await ctx.startRunner([], {
+    startGuest: async () => {
+      await keys.schema.alterTable('record_keys').renameTo('record_keys_moved').execute();
+
+      const guest = await scripted.startGuest();
+
+      return {
+        ...guest,
+        stop: async () => {
+          stops.count += 1;
+
+          await keys.schema.alterTable('record_keys_moved').renameTo('record_keys').execute();
+          await guest.stop();
+        },
+      };
+    },
+  });
+
+  await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  const records = await ctx.readKinds(['model.request_started', 'task.step_errored']);
+
+  expect({
+    stops: stops.count,
+    frames: scripted.sent.map((frame) => frame.type),
+    kinds: records.map((record) => record.kind),
+  }).toStrictEqual({
+    stops: 1,
+    frames: [],
+    kinds: ['model.request_started', 'task.step_errored'],
+  });
+});
+
 test("it opens with the reason forget after a forget's finish removes a compaction opening's key, and that opening holds the summary", async () => {
   const ctx = await setupTest();
 
