@@ -8,32 +8,33 @@ question in [GEO-2979](https://linear.app/zgeoff/issue/GEO-2979).
 
 ## Question
 
-Does each route accept the design's shapes, and does the request after a load read the whole earlier
-request from the cache, the load included? Does the model call the search from the block of deferred
-names?
+Does each route accept the design's shapes, and how much of the earlier requests does the request
+after a load read from the cache? Does the model call the search from the block of deferred names?
 
 ## Answer
 
-- Yes, every route that ran accepted the shapes and kept the cache. On each route, the request after
-  the search's result read from the cache all that the first request cached. The request after that
-  read all that the second one read or wrote, the loaded tool's definition included.
-- OpenAI API, `gpt-6-luna`: the requests of the load read 0, 2,918 and 3,181 tokens from the cache.
-  3,181 is the 2,918 the second request read plus the 263 it wrote.
-- Claude plan login, `claude-haiku-5-5`: they read 0, 4,952 and 5,146 tokens. 5,146 is the 4,952 the
-  second request read plus the 194 it wrote.
-- On both routes, each request also left 2 to 4 input tokens uncached, the first request too.
-- ChatGPT plan login, `gpt-6-luna`, through a local model gateway: they read 0, 2,816 and 3,072
-  tokens. This route counts the cache in blocks of 128 tokens, and 3,072 is the most blocks the
-  second request's 3,184 tokens hold.
-- A request with no load reads the same as the one with the load: the control's second request read
-  2,918, 4,952 and 2,816 tokens on the 3 routes.
-- The model called the search from the name block on both plan logins, in 4 of 4 first requests. On
-  the OpenAI API, `gpt-6-luna` called the loaded note tool instead in 4 of 5 first requests, 2 of
-  them with the first wording of the block.
-- Each later request repeated the earlier request's bytes, built again from the stored records in a
-  new guest process. Only the package's cache markers and its trailing effort item moved.
-- The Anthropic API key row did not run. Both Claude routes send one adapter's payload to one API,
-  and the plan row stands for it.
+The spike sent one completed load on each of 3 routes, with one model on each route and effort `low`
+requested. Each count comes from one request, and the [results](results.md) hold every table.
+
+- The OpenAI API and both plan logins accepted the shapes. After the load, the model called the
+  loaded tool on each route.
+- The request after the search's result read as much from the cache as the control's, which loads
+  nothing. The opening's prefix was reused with and without a load.
+- The request after the load read 3,181 tokens on the OpenAI API and 5,146 on the Claude plan: every
+  token that the requests before it read or wrote. Each request on those 2 routes left 2 to 4 input
+  tokens outside the cache. On the Claude plan, the loaded tool's definition was already in the
+  opening's tool list, and the load added a reference to it.
+- On the ChatGPT plan, which counts the cache in blocks of 128 tokens, that request read 3,072 of
+  3,184 input tokens, and the spike did not account for the other 112.
+- With the final wording of the block of deferred names, the model called the search first in 4 of 4
+  first requests on the plan logins, and in 1 of 3 on the OpenAI API. Every request held the block,
+  and the note tool's description changed with the wording.
+- One Claude plan response called a deferred tool that no result had loaded, and the API accepted
+  it.
+- Each later request matched the request before it in every field and earlier message, once the
+  package's cache markers and its trailing effort item were left out.
+- The Anthropic API key route did not run. Its adapter sends `x-api-key`, and the plan adapter sends
+  the package's plan request shape, so the Claude plan's result does not stand for it.
 
 ## Run it
 
@@ -45,9 +46,15 @@ with an error, and the spike makes up the model's answers, so you can read every
 bun --no-env-file run.ts claude-plan --dry
 ```
 
-A live run sends 5 requests on one route, and refuses to send past 28 requests in all, as
-`runs/requests-sent.jsonl` counts them. Pass each credential in the environment of the command and
-nowhere else:
+The runner requests effort `low` and the provider's default short cache retention. On the OpenAI
+API, the package sends a top-level effort of `medium` and a trailing item that requests `low`. On
+both Responses routes, the rewritten body sends an empty top-level `tools` array.
+
+Without `--dry`, the command attempts up to 5 requests on one route. A sequence stops early when the
+model calls a tool the sequence does not expect, and the command still exits with status 0. The
+runner refuses to send past 28 requests in all, as `runs/requests-sent.jsonl` counts them, so
+sequences that keep stopping early cannot spend past the spike's budget. Pass each credential only
+in the command's environment, so no file in the repo or in `runs/` holds it:
 
 | Route          | Environment                                                                                                                                           |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -62,8 +69,3 @@ NIXIE_SPIKE_CLAUDE_PLAN_TOKEN=<claude_plan_token> bun --no-env-file run.ts claud
 The ChatGPT plan route expects the model gateway of `apps/model-gateway` at
 `http://127.0.0.1:18081`, or at `NIXIE_SPIKE_GATEWAY_URL`, with a `gpt-6-luna` route and an active
 login. Add `--only=control` or `--only=load` to send one sequence again.
-
-## Results and what is untested
-
-Find every table, what each result changes for the later parts, and what the spike did not test in
-the [results](results.md).

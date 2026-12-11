@@ -259,8 +259,8 @@ function findCall(answer: ModelAnswer, name: string): number {
 }
 
 // The control: the opening, then the result of the first call as plain text that loads nothing.
-// Whichever tool the model called, the result is the same text, so the control's second request
-// is the size of the load's, less the load.
+// Whichever tool the model called, the result is the same text. The control's second request
+// replays a different first answer from the load's, so its size differs by more than the load.
 async function runControl(nonce: string): Promise<void> {
   const first = await sendStep('control', 1, nonce, []);
 
@@ -301,8 +301,8 @@ async function runLoad(nonce: string): Promise<void> {
   ]);
 }
 
-// Both nonces have one length, so both sequences send the same number of tokens. --only names one
-// sequence, to run again only the sequence that misfired.
+// Both nonces have one length, so both openings are the same size. --only names one sequence, to
+// run again only the sequence that misfired.
 const only = args.find((arg) => arg.startsWith('--only='))?.slice('--only='.length);
 
 if (only === undefined || only === 'control') {

@@ -4,24 +4,36 @@ The spike ran on 2026-12-12 against `@earendil-works/pi-ai` 1.8.0, through the l
 adapters at `a022f60f4`. Each request came from a new guest process. The host stored the records of
 each sequence on disk and built each input again from what the disk held. A local stand-in for the
 credential broker put the real credential on each request, and wrote the design's tool shapes into
-the body the package built. The payload hook of the 5c pull request does that in the guest.
+the body the package built. In the design, each adapter writes these shapes itself, in the package's
+payload hook inside the guest, as the
+[guest's constraints](../../docs/design/queue/loop-harness/guest.md#constraints) say.
+
+Each route ran one completed load, with one model, and each count below comes from one request.
 
 ## The sequences
 
 Each route ran 2 sequences, each with its own nonce in the system prompt and in one tool's
-description, so neither read the other's cache. Both nonces have one length, so both sequences send
-the same number of tokens.
+description, so neither read the other's cache. Both nonces have one length.
 
 - **Control:** the opening, then the result of the model's first call as plain text that loads
-  nothing.
+  nothing. The text is the same whichever tool the model called, so the control's second request
+  replays a different first answer from the load's.
 - **Load:** the opening, then the search's result with `loads` for `mcp__nixie__tide_read`, then
   that tool's result.
 
 The opening holds a system prompt of about 2,600 tokens and 5 tools: 3 deferred
 (`mcp__nixie__mail_send`, `mcp__nixie__calendar_add`, `mcp__nixie__tide_read`) and 2 loaded
 (`mcp__nixie__note_read` and the search, `mcp__nixie__tool_search`). The user message asks for the
-next high tide at a pier, and ends with the block of deferred names. Every request used effort `low`
-and the 5-minute cache.
+next high tide at a pier, and ends with the block of deferred names.
+
+The runner requested effort `low` on every request, and left the cache at each provider's default
+short retention. The package wrote that effort differently on each route:
+
+- On the OpenAI API, a top-level `reasoning.effort` of `medium` and a trailing
+  `configuration_update` item that requests `low`.
+- On the ChatGPT plan, a top-level `reasoning.effort` of `low` and no trailing item.
+- On the Claude plan, `output_config` with effort `low`, at the top level and again in a trailing
+  empty system message.
 
 ## Cached tokens
 
@@ -50,45 +62,53 @@ What the table shows on each route:
 
 - **The load is accepted.** No route refused a shape, and in each load 2 the model called the tool
   the search loaded.
-- **Request 2 reads request 1.** Load 2 read as much as control 2, which loads nothing: all that
-  request 1 wrote on the OpenAI API and the Claude plan, and the 22 whole 128-token blocks of its
-  2,921 tokens on the ChatGPT plan. On the first 2 routes, every request leaves 2 to 4 input tokens
-  uncached, the first request too.
-- **Request 3 reads request 2, the load included.** On the OpenAI API, 3,181 is the 2,918 that load
-  2 read plus the 263 it wrote. On the Claude plan, 5,146 is 4,952 plus 194. On the ChatGPT plan,
-  load 2 held 3,184 input tokens, and 3,072 is all 24 of its whole blocks.
-- **The load costs only its own tokens.** On the Claude plan, load 2 wrote 113 tokens more than
-  control 2, about the size of the loaded definition. On the OpenAI API it wrote 208 more.
+- **Request 2 reads the opening with and without a load.** Load 2 read as much as control 2, which
+  loads nothing. That is all that request 1 wrote on the OpenAI API and the Claude plan, and 2,816
+  of request 1's 2,921 tokens, 22 whole blocks of 128, on the ChatGPT plan. On the first 2 routes,
+  every request leaves 2 to 4 input tokens uncached, the first request too.
+- **Request 3 reads what request 2 read and wrote.** On the OpenAI API, 3,181 is the 2,918 that load
+  2 read plus the 263 it wrote. On the Claude plan, 5,146 is 4,952 plus 194. On this route the
+  loaded tool's definition was already in the opening's tool list with `defer_loading: true`, and
+  the load added a `tool_reference` block. On the ChatGPT plan, load 2 held 3,184 input tokens, and
+  load 3 read 3,072 of them, 24 whole blocks of 128. The other 112 fill no whole block, and the
+  spike did not check that the block size is why they were not read.
+- **The write differences do not measure the load alone.** Load 2 wrote 113 tokens more than control
+  2 on the Claude plan, and 208 more on the OpenAI API. The 2 sequences replayed different first
+  answers and different results, so each difference includes the replayed turn as well as the load.
 
-The model gateway's own count for the ChatGPT plan sandbox matched the usage of each of its 5
-answers.
+A by-hand check of the model gateway's log found that its count for the ChatGPT plan sandbox matched
+the usage of each of its 5 answers.
 
 ## Equal bytes
 
-The spike compared each later request with the one before it: every field except the message list,
-then each earlier message.
+The spike compared each later request with the request before it. It compared every field except the
+message list, then each earlier message twice: as sent, and with the package's cache markers
+(`cache_control`) removed. It left out the earlier request's trailing effort item, which the package
+moves to the end of each request.
 
-| Route        | Requests  | Fields equal | Earlier messages equal as sent | Equal without cache markers |
-| ------------ | --------- | ------------ | ------------------------------ | --------------------------- |
-| OpenAI API   | load 1, 2 | yes          | 3 of 3                         | 3 of 3                      |
-| OpenAI API   | load 2, 3 | yes          | 7 of 7                         | 7 of 7                      |
-| Claude plan  | load 1, 2 | yes          | 0 of 1                         | 1 of 1                      |
-| Claude plan  | load 2, 3 | yes          | 2 of 3                         | 3 of 3                      |
-| ChatGPT plan | load 1, 2 | yes          | 3 of 3                         | 3 of 3                      |
-| ChatGPT plan | load 2, 3 | yes          | 7 of 7                         | 7 of 7                      |
+| Route        | Requests     | Fields equal | Earlier messages equal as sent | Equal without cache markers |
+| ------------ | ------------ | ------------ | ------------------------------ | --------------------------- |
+| OpenAI API   | control 1, 2 | yes          | 3 of 3                         | 3 of 3                      |
+| OpenAI API   | load 1, 2    | yes          | 3 of 3                         | 3 of 3                      |
+| OpenAI API   | load 2, 3    | yes          | 7 of 7                         | 7 of 7                      |
+| Claude plan  | control 1, 2 | yes          | 0 of 1                         | 1 of 1                      |
+| Claude plan  | load 1, 2    | yes          | 0 of 1                         | 1 of 1                      |
+| Claude plan  | load 2, 3    | yes          | 2 of 3                         | 3 of 3                      |
+| ChatGPT plan | control 1, 2 | yes          | 3 of 3                         | 3 of 3                      |
+| ChatGPT plan | load 1, 2    | yes          | 3 of 3                         | 3 of 3                      |
+| ChatGPT plan | load 2, 3    | yes          | 7 of 7                         | 7 of 7                      |
 
-The package moves 2 things on each request, and neither touches the cached prefix:
+The comparison allows for 2 things the package moves on each request:
 
 - On the Messages API, it puts its cache marker on the last user message, so the marker leaves the
   earlier request's last message in the next one.
-- On the OpenAI API and the Messages API, it ends each request with the effort: a
-  `configuration_update` item, or an empty system message with `output_config`. That item moves to
-  the end of each later request. The ChatGPT plan route sends none, because the plan refuses it. The
-  comparison leaves the earlier request's copy out.
+- On the OpenAI API and the Messages API, it ends each request with the effort item that
+  [the sequences](#the-sequences) list. That item moves to the end of each later request. The
+  ChatGPT plan route sends none.
 
 ## What the payloads hold
 
-These answer the plan's checks of each adapter's payload.
+These are what each adapter of part 5 must expect from the package.
 
 - **Messages API, Claude plan:** the tool list is at the top level, in the input's order. The
   package renamed no tool on the plan login, so each `tool_reference` holds the tool's name from the
@@ -96,20 +116,20 @@ These answer the plan's checks of each adapter's payload.
   loaded. It then adds a deferred tool of its own, `__pi_deferred_placeholder__`, after it. It also
   sends the `inline-tools-2026-09-15` beta in `anthropic-beta`. The API took
   `{ "type": "tool_reference", "tool_name": … }` in place of the search result's content.
-- **Responses API, both routes:** for `gpt-6-luna`, the package sends no top-level `tools`. It
-  declares every tool in an `additional_tools` item at the head of `input`. That item is the tool
-  list at the front, so the hook takes each deferred tool out of it. The pair after the search's
-  `function_call_output` used the call ID of the search with the suffix `_tool_search`, such as
-  `call_0c88…f26c_tool_search`, and both APIs took it. The `tool_search_output` held the definition
-  the package had built for the loaded tool, with `defer_loading: true`. No request declared a tool
-  search tool.
+- **Responses API, both routes:** for `gpt-6-luna`, the package sends an empty top-level `tools`
+  array. It declares every tool in an `additional_tools` item at the head of `input`. That item is
+  the tool list at the front, so the spike takes each deferred tool out of it. The pair after the
+  search's `function_call_output` used the call ID of the search with the suffix `_tool_search`,
+  such as `call_0c88…f26c_tool_search`, and both APIs took it. The `tool_search_output` held the
+  definition the package had built for the loaded tool, with `defer_loading: true`. No request
+  declared a tool search tool.
 - **The ChatGPT plan login** behaved as the OpenAI API did with the same model, through the
   gateway's plan route. The gateway checks only the top-level `tools`, so the pair passed it.
 
 ## The block of deferred names
 
-The model read the block and called the search in each first request on both plan logins. On the
-OpenAI API, `gpt-6-luna` called `mcp__nixie__note_read`, a loaded tool, in 4 of 5 first requests.
+The model called the search in each of the 4 first requests on the 2 plan logins. On the OpenAI API,
+`gpt-6-luna` called `mcp__nixie__note_read`, a loaded tool, in 4 of 5 first requests.
 
 | Wording                                                                                | OpenAI API: search first | Plan logins: search first |
 | -------------------------------------------------------------------------------------- | ------------------------ | ------------------------- |
@@ -118,11 +138,12 @@ OpenAI API, `gpt-6-luna` called `mcp__nixie__note_read`, a loaded tool, in 4 of 
 
 The first wording also had a looser description of the note tool. With the second wording, the note
 tool's description says it opens a note you saved earlier. Each first call of the note tool came
-with no text.
+with no text. Every request held the block, so the spike does not show what the block alone changes.
 
 The model also called a deferred tool that no result had loaded. In the Claude plan's control 2,
 after a result that loaded nothing, `claude-haiku-5-5` called `mcp__nixie__tide_read`, and the API
-accepted the call. The API does not stop a call of an unloaded tool, so nixie must refuse it.
+accepted the call. That one response is enough to require the host's refusal of such a call on that
+route.
 
 ## Requests
 
@@ -137,26 +158,30 @@ sent both requests.
 | Claude plan  | 5        | 1 control, 1 load                                 |
 | ChatGPT plan | 5        | 1 control, 1 load                                 |
 
-## What follows for part 5
+## What tool search must do
 
-Every route that ran accepted the shapes and kept the cache, so the plan's row "build 5b to 5d as
-written" applies, with these changes:
+Tool search is part 5 of the [loop harness](../../docs/design/queue/loop-harness/README.md), and its
+rules are in the [guest's constraints](../../docs/design/queue/loop-harness/guest.md#constraints).
+These results add to those rules on the 3 routes that ran. The Anthropic API key route stays open in
+[GEO-2979](https://linear.app/zgeoff/issue/GEO-2979).
 
-- **5c, the Responses adapters:** take each deferred tool out of the package's `additional_tools`
-  item as well as the top-level `tools`. For `gpt-6-luna` the item holds the whole list.
-- **5c, the Messages adapters:** expect the package's own deferred placeholder after the last tool,
-  and keep a loaded tool last among the input's tools, where the breakpoint sits.
-- **5d, the block of deferred names:** on the OpenAI API, `gpt-6-luna` often skipped the search for
-  a loaded tool. Measure the block's wording and the loaded tools' descriptions on that route before
-  5d merges. The plan's row for a model that never calls the search applies to that route alone.
-- **5d, the refusal of an unloaded call:** the Claude plan model called a tool no result had loaded,
-  and the API accepted it. The refusal in `runCall` is the only guard.
+- On the Responses API, take each deferred tool out of the package's `additional_tools` item as well
+  as the top-level `tools`. For `gpt-6-luna`, the item holds every tool, and the top-level `tools`
+  is empty.
+- On the Messages API, expect the package's own deferred placeholder after the last tool, and keep a
+  loaded tool last among the input's tools, where the package puts its cache breakpoint.
+- Measure the wording of the block of deferred names, and the loaded tools' descriptions, on the
+  OpenAI API before tool search ships there. With the final wording, `gpt-6-luna` called the search
+  in 1 of 3 first requests.
+- Refuse a call of a deferred tool that no result has loaded. One Claude plan response called such a
+  tool, and the API accepted it.
 
 ## Untested
 
-- The Anthropic API key route, for want of an Anthropic API key. Both Claude routes send the
-  Messages adapter's payload to one API, and the plan row stands for it.
+- The Anthropic API key route. Its adapter sends `x-api-key`, and the plan adapter sends the
+  package's plan request shape, so the Claude plan's result does not stand for it.
 - nixie's credential broker and a real sandbox. A local stand-in put each credential on the request.
-- A load on any model but `gpt-6-luna` and `claude-haiku-5-5`, the 1-hour cache, a search that loads
-  2 or more tools, a search that finds nothing, and a compaction after a load.
-- More than one run of each sequence. Each cached-token count is from one request.
+- A load on any model but `gpt-6-luna` and `claude-haiku-5-5`, any effort but `low`, the 1-hour
+  cache, a search that loads 2 or more tools, a search that finds nothing, and a compaction after a
+  load.
+- More than one completed load on each route. Each cached-token count is from one request.
