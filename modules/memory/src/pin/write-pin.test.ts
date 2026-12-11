@@ -220,7 +220,7 @@ test('it counts the events a new pinned item cites against the pinned core budge
     provenance,
   });
 
-  const text = 'Keeps a long packing list for trips. '.repeat(85);
+  const text = 'Keeps a long packing list for trips. '.repeat(92);
 
   const sources = Array.from({ length: 20 }, (_, index) => ({
     eventID: 4000 + index,

@@ -181,7 +181,7 @@ test('it rejects an edit of a pinned item whose kept citations, once forgotten, 
   );
 
   const item = await ctx.memory.store.remember({
-    text: `Packs light. ${'tent '.repeat(1515)}`,
+    text: `Packs light. ${'tent '.repeat(1568)}`,
     isPinned: true,
     sources: replies.map((eventID) => ({
       eventID,
@@ -203,7 +203,7 @@ test('it rejects an edit of a pinned item whose kept citations, once forgotten, 
   );
 
   const edit = ctx.memory.store.remember({
-    text: `Packs light! ${'tent '.repeat(1515)}`,
+    text: `Packs light! ${'tent '.repeat(1568)}`,
     target: item,
     provenance: buildMockProvenance(),
   });
