@@ -10,7 +10,9 @@ import { readSessionTurn } from '../session/read-session-turn';
 import { pickWaitTelling } from '../turn/pick-wait-telling';
 import { readTurnBatch } from '../turn/read-turn-batch';
 import { readOpening, renderStateBlock } from '../turn/run-planned-turn';
-import type { MemoryRef, SessionStart, SessionStep } from '../types';
+import type { ImageTally, MemoryRef, SessionStart, SessionStep } from '../types';
+import { countImages } from '../utils/count-images';
+import { isPastImageBudget } from '../utils/is-past-image-budget';
 
 interface LoopTurnMarks {
   readonly pinnedCore: readonly MemoryRef[];
@@ -48,9 +50,9 @@ export interface LoopTurnInput {
 // an inbox message as the input renders it, or the preamble alone
 type RenderedMessage = Pick<InboxMessage, 'text' | 'images'>;
 
-// The state block, the preamble, the turn note, the told wait notices and the held messages join
-// the first message, as in the older step. The read takes messages up to the profile's image limit,
-// and leaves the rest for the next step, but always takes the first.
+// The preamble blocks join the first message, as in the older step. The read takes messages up to
+// the image limit and always the first. A message whose images alone pass the limit keeps its
+// markers and sends none of its images.
 export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
@@ -97,7 +99,7 @@ export async function readLoopTurnInput(
     renderHeldMessages(batch.records, times, view),
   ].filter((block) => block !== null);
 
-  const [first, ...rest] = batch.messages;
+  const [first, ...rest] = batch.messages.map((message) => leaveOutPastLimit(message, loop.images));
 
   const joined: readonly RenderedMessage[] =
     first === undefined
@@ -131,6 +133,23 @@ function pickTurnMarks(step: SessionStep, start: SessionStart | null): SessionSt
   return start !== null || step.marks.sessionKey !== null
     ? step.marks
     : { ...step.marks, sessionKey: crypto.randomUUID() };
+}
+
+function leaveOutPastLimit(message: InboxMessage, limit: ImageTally): InboxMessage {
+  if (!isPastImageBudget({ count: 0, bytes: 0 }, countImages(message), limit)) {
+    return message;
+  }
+
+  const { images: _images, ...rest } = message;
+
+  return { ...rest, text: [message.text, ...collectMarkers(message)].join('\n') };
+}
+
+// the markers that the message's text does not hold already, as a tool's result holds its own
+function collectMarkers(message: InboxMessage): readonly string[] {
+  return (message.images ?? [])
+    .map((image) => image.marker)
+    .filter((marker) => !message.text.includes(marker));
 }
 
 // Each image follows its marker, as the inbox renders it for the older guest. The block names the

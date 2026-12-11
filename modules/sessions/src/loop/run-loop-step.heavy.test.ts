@@ -69,6 +69,15 @@ async function setupTest() {
         run: () => Promise.resolve({ status: 'ok', result: { text: 'Bed 3 holds kale.' } }),
       }),
       photoTool,
+      buildMockToolDefinition({
+        name: 'bed_photo',
+        run: () =>
+          Promise.resolve({
+            status: 'ok',
+            result: { text: 'One photo of bed 4.' },
+            images: [{ mediaType: 'image/png', bytes: new Uint8Array(6).fill(9) }],
+          }),
+      }),
     ],
   });
 
@@ -100,7 +109,7 @@ async function setupTest() {
         store: credentials.store,
         sandboxes: overrides.sandboxes ?? host.sandboxes,
         tools: host.endpoint,
-        toolNames: ['notes_read', 'beds_photo'],
+        toolNames: ['notes_read', 'beds_photo', 'bed_photo'],
         image: 'conversation',
         limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
         command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
@@ -563,6 +572,62 @@ test('it sends nothing after a result whose images alone pass the limit, and thr
   ).toStrictEqual([
     ['model.input_added', 'inbox'],
     ['model.request_started', null],
+    ['model.input_added', 'tool'],
+    ['task.step_errored', 'images_over_limit'],
+  ]);
+});
+
+test("it sends nothing after a round whose first result's images alone pass the limit, though a later result fits", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: {
+          type: 'answer',
+          stop: 'calls',
+          message: {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'toolu_1', name: 'beds_photo', input: { query: 'bed 3' } },
+              { type: 'call', id: 'toolu_2', name: 'bed_photo', input: { query: 'bed 4' } },
+            ],
+            source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
+          },
+          usage: {
+            uncachedInputTokens: 300,
+            cacheReadTokens: 0,
+            cacheWrite5mTokens: 0,
+            cacheWrite1hTokens: 0,
+            outputTokens: 20,
+          },
+        },
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Beds 3 and 4 hold kale.') },
+    ],
+    { images: { count: 1, bytes: 1_000_000 } },
+  );
+
+  await ctx.writeMessage('Show me beds 3 and 4.');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds([
+    'model.input_added',
+    'model.request_started',
+    'task.step_errored',
+  ]);
+
+  expect(
+    records.map((record) => [
+      record.kind,
+      record.payload['source'] ?? record.payload['reason'] ?? null,
+    ]),
+  ).toStrictEqual([
+    ['model.input_added', 'inbox'],
+    ['model.request_started', null],
+    ['model.input_added', 'tool'],
     ['model.input_added', 'tool'],
     ['task.step_errored', 'images_over_limit'],
   ]);

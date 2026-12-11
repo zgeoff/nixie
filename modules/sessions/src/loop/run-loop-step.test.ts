@@ -2454,7 +2454,7 @@ test('it refuses a message whose images alone pass the limit with a final step e
   ]);
 });
 
-test('it refuses the next message too while a message whose images alone pass the limit stays unread', async () => {
+test('it answers the next message, with the markers and none of the images of an earlier message whose images alone pass the limit', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner(
@@ -2475,10 +2475,23 @@ test('it refuses the next message too while a message whose images alone pass th
     'task.step_errored',
   ]);
 
-  expect(records.map((record) => [record.kind, record.payload['reason']])).toStrictEqual([
-    ['task.step_errored', 'images_over_limit'],
-    ['task.step_errored', 'images_over_limit'],
-  ]);
+  const sent = JSON.stringify(started.scripted.sent.at(0));
+
+  expect({
+    records: records.map((record) => [record.kind, record.payload['reason'] ?? null]),
+    hasBoth: sent.includes('Two plans for bed 3.') && sent.includes('What grows in bed 3?'),
+    markers: sent.match(/<dropped-image id=\\"[^\\]+\\" n=\\"\d\\"\/>/gu)?.length,
+    images: sent.match(/"type":"image"/gu)?.length ?? 0,
+  }).toStrictEqual({
+    records: [
+      ['task.step_errored', 'images_over_limit'],
+      ['model.input_added', null],
+      ['model.request_started', null],
+    ],
+    hasBoth: true,
+    markers: 2,
+    images: 0,
+  });
 });
 
 test('it leaves the oldest images out with an images record and its notice once the input passes the count, and sends their markers', async () => {
