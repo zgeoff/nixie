@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.158.0](https://github.com/zgeoff/nixie/compare/v0.157.0...v0.158.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **contract:** nixie refuses to start its sandboxes against an impd older than 9.
+* **tasks:** let any log read name its thread, and drop the log grant ([#1946](https://github.com/zgeoff/nixie/issues/1946))
+* **passkeys:** vault.add, vault.groups.add, vault.groups.remove, vault.groups.setDefault and connections.turnOff take no passkey input, and the vault write and admin bindings for those changes are gone. connections.finishConsent takes an optional passkey.
+* **policy:** a rule with no destinations that covered a send or a write reads as @known, @self and @task until the repo names its destinations, so write them into each such rule. A reply to a sender that no rule covers asks. The place records no longer carry a level, and the contract drops placeActed and the raises_destination refusal.
+
+### Features
+
+* **contract:** carry kept replies and an invalidation's scope ([#1951](https://github.com/zgeoff/nixie/issues/1951)) ([7c371fd](https://github.com/zgeoff/nixie/commit/7c371fd5ea8f88c0f0fe400d6742dd1b391308b7))
+* **contract:** move nixie to orpc 2.0 ([#1879](https://github.com/zgeoff/nixie/issues/1879)) ([183a610](https://github.com/zgeoff/nixie/commit/183a610e50b77f82d83fb0c456fa626ae4d33a11))
+* **passkeys:** tap only for what a stolen session could use ([#1941](https://github.com/zgeoff/nixie/issues/1941)) ([2a588c8](https://github.com/zgeoff/nixie/commit/2a588c807b92f5a463670c9fc3bd912ff285a25c))
+* **policy:** let rules decide every destination ([#1927](https://github.com/zgeoff/nixie/issues/1927)) ([9e92182](https://github.com/zgeoff/nixie/commit/9e9218239056e8da4b8b8e229146a14c0f8b6a1d))
+* **sessions:** keep images in the loop step's transcript ([#1943](https://github.com/zgeoff/nixie/issues/1943)) ([7622e3e](https://github.com/zgeoff/nixie/commit/7622e3eba83b6cf4fb6ba0085fd7b14b26891258))
+* **tasks:** let any log read name its thread, and drop the log grant ([#1946](https://github.com/zgeoff/nixie/issues/1946)) ([e228142](https://github.com/zgeoff/nixie/commit/e228142057aa44b462478334ad8b4f0d92a12451))
+* **web:** show kept replies and hide transcript records by default ([#1954](https://github.com/zgeoff/nixie/issues/1954)) ([5091fec](https://github.com/zgeoff/nixie/commit/5091fec649781a467a565ac310b944eb1d53f44e))
+
+
+### Bug Fixes
+
+* **definitions:** keep the last group check out of its projection ([#1944](https://github.com/zgeoff/nixie/issues/1944)) ([27105f6](https://github.com/zgeoff/nixie/commit/27105f6d83287b8f190f018accd34dffc6026359))
+* **sandbox:** require the loop image and fix the manifest print test ([#1940](https://github.com/zgeoff/nixie/issues/1940)) ([216552a](https://github.com/zgeoff/nixie/commit/216552ad498b337d8fabda76876dffd9f8cabf75))
+* **sessions:** start the loop guest with no env file ([#1947](https://github.com/zgeoff/nixie/issues/1947)) ([6c63b98](https://github.com/zgeoff/nixie/commit/6c63b9826420664b2e49eba83e47da81a09c15c8))
+* **web:** read every topic again when a live stream replaces another ([#1945](https://github.com/zgeoff/nixie/issues/1945)) ([d4a0cdb](https://github.com/zgeoff/nixie/commit/d4a0cdb6f05cfed3c584544a3c6c470399f0c2bf))
+
 ## [0.157.0](https://github.com/zgeoff/nixie/compare/v0.156.0...v0.157.0) (2026-12-11)
 
 
