@@ -18,6 +18,7 @@ import { pickStepState } from './pick-step-state';
 import { pickTurnFacts } from './pick-turn-facts';
 import { probeStepCut } from './probe-step-cut';
 import { readLoopRecords } from './read-loop-records';
+import { removeKeysBeforeUnsentOpening } from './remove-keys-before-unsent-opening';
 import { requireStepUncut } from './require-step-uncut';
 import { runLoopTurn } from './run-loop-turn';
 import { runOpenRound } from './run-open-round';
@@ -108,6 +109,9 @@ async function runTokenStep(loop: LoopStep): Promise<StepResult> {
   const log = loop.step.run.context.log;
   const taskID = loop.step.input.taskID;
 
+  // a step at its request limit, or one the restart rule stops, sends no request, so it removes the
+  // keys an earlier step's kill left before it decides whether to send one
+  await removeKeysBeforeUnsentOpening(loop);
   await runRestartRule(loop);
 
   const state = pickStepState(collectSinceCommit(loop.records));
