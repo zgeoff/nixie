@@ -494,13 +494,10 @@ function trackSpawnedNixieProcess(
     return line;
   };
 
-  const signalled = waitForReady(waitForLogEvent);
+  const ready = rejectOnStartRetry(waitForReady(waitForLogEvent), nixie, state);
 
-  const ready = (async () => {
-    await Promise.race([signalled, rejectOnStartRetry(signalled, nixie, state)]);
-  })();
-
-  // A test that never waits for ready leaves a rejection for a retry unobserved.
+  // A test that never waits for ready, such as one that stops nixie before it gets there, leaves
+  // the rejection unobserved.
   void Promise.allSettled([ready]);
 
   return {
