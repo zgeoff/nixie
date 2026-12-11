@@ -2,7 +2,6 @@ import type { TasksContext } from '@heynixie/tasks/task';
 import { readStartedTaskIDs, readTaskSetup } from '@heynixie/tasks/task';
 import type { SessionCleanupCause } from '../types';
 import { pickCleanedTaskIDs } from './pick-cleaned-task-ids';
-import { readForgottenRecordThread } from './read-forgotten-record-thread';
 
 export async function readCleanedTaskIDs(
   context: TasksContext,
@@ -18,7 +17,5 @@ export async function readCleanedTaskIDs(
     open.map(async (taskID) => ({ taskID, setup: await readTaskSetup(context, taskID) })),
   );
 
-  const recordThread = await readForgottenRecordThread(context, cause);
-
-  return pickCleanedTaskIDs(candidates, recordThread, 'noteID' in cause);
+  return pickCleanedTaskIDs(candidates, 'recordSequence' in cause, 'noteID' in cause);
 }

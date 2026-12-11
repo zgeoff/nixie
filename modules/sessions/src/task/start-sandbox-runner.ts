@@ -11,7 +11,6 @@ import { readSandboxOwners } from '@heynixie/sandbox';
 import type { TaskRun } from '@heynixie/tasks/runs';
 import type { RunStep, StepInput, StepResult, TaskUsage } from '@heynixie/tasks/task';
 import {
-  conversationTaskID,
   probePauseRequested,
   readRunningStep,
   readStartedTaskIDs,
@@ -249,7 +248,7 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
       return options.tools.startRun({
         runID: taskID,
         thread: taskID,
-        logThread: run.options.log === 'conversation' ? conversationTaskID : taskID,
+        logThread: taskID,
         tools: collectEndpointTools(run),
         model: run.model,
         skills: run.skills,

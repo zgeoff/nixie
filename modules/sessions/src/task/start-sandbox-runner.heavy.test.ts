@@ -633,7 +633,7 @@ test("it runs a started task's tool run on its own ID with the tools it is given
   ]);
 });
 
-test("it runs a started task with the conversation's log on the conversation's log thread, and its own thread", async () => {
+test('it runs a started task with its own thread as its log thread', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
 
@@ -641,7 +641,6 @@ test("it runs a started task with the conversation's log on the conversation's l
     starter: starter.claim,
     name: 'Note taker',
     brief: 'Save what is worth keeping.',
-    options: { log: 'conversation' },
   });
 
   const runner = await ctx.startRunner();
@@ -649,7 +648,7 @@ test("it runs a started task with the conversation's log on the conversation's l
   await ctx.runNextStep(runner);
 
   expect(ctx.runs).toStrictEqual([
-    expect.objectContaining({ runID: taskID, thread: taskID, logThread: 'conversation' }),
+    expect.objectContaining({ runID: taskID, thread: taskID, logThread: taskID }),
   ]);
 });
 
