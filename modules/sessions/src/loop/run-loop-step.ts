@@ -4,6 +4,7 @@ import { buildStepRunID, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { StepResult } from '@heynixie/tasks/task';
 import { buildTaskRun, runApprovedOnToken } from '../turn/run-approved-calls';
 import type { LoopHarness, SessionStep } from '../types';
+import { SessionInvalidatedError } from '../utils/session-invalidated-error';
 import { buildLoopResult } from './build-loop-result';
 import { buildLoopStepError } from './build-loop-step-error';
 import { collectSinceCommit } from './collect-since-commit';
@@ -14,9 +15,12 @@ import { pickRestartFailure } from './pick-restart-failure';
 import { pickStepState } from './pick-step-state';
 import type { TurnFacts } from './pick-turn-end';
 import { pickTurnEnd } from './pick-turn-end';
+import { probeStepCut } from './probe-step-cut';
 import { readLoopRecords } from './read-loop-records';
+import { requireStepUncut } from './require-step-uncut';
 import { runOpenRound } from './run-open-round';
 import { runTurnRequest } from './run-turn-request';
+import { StepCutError } from './step-cut-error';
 import type { LoopStep } from './types';
 import { writeInterruptedEnd } from './write-interrupted-end';
 import { writeTurnInput } from './write-turn-input';
@@ -35,6 +39,13 @@ export async function runLoopStep(
 
   const records = await readLoopRecords(step.run.context.log, step.input.taskID);
 
+  // the runner checks the cut before each ending it writes, a step with no work included, so a
+  // step that fails after a forget finished stores no failure text and hides no open request
+  // behind a commit; the step's writes add to the same records
+  step.input.holdEndingsWhen((tx) =>
+    isCleanupAbort(step.signal) ? Promise.resolve(true) : probeStepCut(tx, { step, records }),
+  );
+
   if (!hasStepWork(records, { ...work, isTask: step.run.frame.kind === 'task' })) {
     return {
       next: 'wait',
@@ -50,9 +61,15 @@ export async function runLoopStep(
     buildTaskRun(step.input),
   );
 
+  const loopStep: LoopStep = { step, loop, token: token.token, records };
+
   try {
-    return await runTokenStep({ step, loop, token: token.token, records });
+    return await runTokenStep(loopStep);
   } catch (error) {
+    if (isStepCut(error, loopStep)) {
+      return buildHeldResult(loopStep);
+    }
+
     if (NIXIE_TEST_BUILD) {
       await waitAtFaultPoint('loop.step.threw', { kind: 'task', id: step.input.taskID });
     }
@@ -82,6 +99,11 @@ async function readCurrentInbox(step: SessionStep): Promise<readonly LogRecord[]
   return entries.map((entry) => entry.record);
 }
 
+// A cleanup can abort the step after its own check of the signal, so each ending checks it again.
+function isCleanupAbort(signal: AbortSignal): boolean {
+  return signal.aborted && signal.reason instanceof SessionInvalidatedError;
+}
+
 async function runTokenStep(loop: LoopStep): Promise<StepResult> {
   const log = loop.step.run.context.log;
   const taskID = loop.step.input.taskID;
@@ -108,13 +130,14 @@ async function runTokenStep(loop: LoopStep): Promise<StepResult> {
     await runTurnRequest(loop);
   }
 
-  // the tools module writes each call's records, so the step reads the thread again
-  loop.records = await readLoopRecords(log, taskID);
+  // the tools module writes each call's records, so the step reads the thread again; the step keeps
+  // the records it read before, because the ending check needs the opening it read as readable
+  const records = await readLoopRecords(log, taskID);
 
-  const settled = pickStepState(collectSinceCommit(loop.records));
+  const settled = pickStepState(collectSinceCommit(records));
 
   return buildLoopResult(
-    { run: loop.step.run, inbox: loop.step.input.inbox, records: loop.records },
+    { run: loop.step.run, inbox: loop.step.input.inbox, records },
     settled,
     pickTurnFacts(loop),
   );
@@ -150,8 +173,8 @@ function pickTurnFacts(loop: LoopStep): TurnFacts {
   };
 }
 
-// An approved call that no step ran goes before the request, and its outcome joins the inbox the
-// request reads.
+// An approved call that no step ran goes before the request, and its outcome joins the inbox. Each
+// attempt's start checks the step's cut, so a cut step starts none and the next step runs each.
 async function runApprovedBeforeRequest(loop: LoopStep): Promise<void> {
   const run = loop.step.run;
   const actions = run.inStepActions;
@@ -164,7 +187,29 @@ async function runApprovedBeforeRequest(loop: LoopStep): Promise<void> {
     actions,
     input: loop.step.input,
     token: loop.token,
+    requireUncut: (tx) => requireStepUncut(tx, loop),
   });
 
   loop.step = { ...loop.step, input };
+}
+
+// A forget's finish refused one of the step's writes, or a session cleanup aborted the step.
+function isStepCut(error: unknown, loop: LoopStep): boolean {
+  return (
+    error instanceof StepCutError ||
+    error instanceof SessionInvalidatedError ||
+    isCleanupAbort(loop.step.signal)
+  );
+}
+
+// The step ends with no commit, and the next step reads every record again and recovers what this
+// one left, as after a kill.
+function buildHeldResult(loop: LoopStep): StepResult {
+  return {
+    next: 'continue',
+    records: [],
+    acknowledged: [],
+    sessionBoundary: loop.step.input.sessionBoundary,
+    isHeld: true,
+  };
 }

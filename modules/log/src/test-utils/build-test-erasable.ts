@@ -1,4 +1,5 @@
 import type { ErasableKind } from '../erasure/erasable-kind';
+import type { ErasureSessionCause } from '../erasure/erasure-effects';
 import { ErasureRefusedError } from '../erasure/erasure-refused-error';
 import type { RegisteredErasable } from '../erasure/types';
 
@@ -9,6 +10,9 @@ export interface TestErasureTarget {
   // the targets of the child kind that must finish before this one
   readonly childIDs: readonly string[];
   readonly version?: number;
+
+  // the sessions the target's text can reach; a note's own when absent
+  readonly sessionCause?: ErasureSessionCause;
 }
 
 export interface TestErasureRequest {
@@ -62,7 +66,7 @@ export function buildTestErasable(
           cleanupKeys: [],
           sandboxCallIDs: [],
           purges: [],
-          sessionCause: { noteID: target.id },
+          sessionCause: target.sessionCause ?? { noteID: target.id },
           turnInputs: { threads: [], cleaned: false, floor: null },
         },
       });

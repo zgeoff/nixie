@@ -14,6 +14,7 @@ import { makeErasureRunner } from '@heynixie/log/erasure';
 import { localDataStorage } from '@heynixie/log/storage';
 import { buildExpiryErasable, expiryErasableDescriptor } from '@heynixie/memory';
 import type { ExpiryRequest, LogIndexErasure } from '@heynixie/memory';
+import { writeTranscriptInvalidations } from '@heynixie/models';
 import { buildTextErasable, phoneTextErasableDescriptor } from '@heynixie/phone';
 import { readCleanedTaskIDs } from '@heynixie/sessions/runner';
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
@@ -111,6 +112,9 @@ export function startErasureRunner(
         await memory.finishEvidencePurges({ recordSequence });
       },
       removeTurnInputs: (scope) => parts.turnInputs.removeForgotten(scope),
+      invalidateTranscripts: async (tx) => {
+        await writeTranscriptInvalidations(parts.context, tx);
+      },
       writeBackupFloor: (tx) =>
         parts.config.backup.isEnabled
           ? writeBackupFloor({ storage: localDataStorage, writer: parts.context.log.writer }, tx)

@@ -3,25 +3,40 @@ import { requireLease } from '../lease/require-lease';
 import { withRunEndSettled } from '../run/with-run-end-settled';
 import { writeRunEndInTransaction } from '../run/write-run-end-in-transaction';
 import { runEndedHook } from '../runner/run-ended-hook';
-import type { StartedClaim, StepErrored, TasksContext, TasksTables } from '../types';
+import type {
+  StartedClaim,
+  StepEndingHold,
+  StepErrored,
+  TasksContext,
+  TasksTables,
+} from '../types';
 import { resetLease } from '../utils/reset-lease';
 import type { StepErrorOptions } from './build-step-failure-plan';
 import { buildStepFailurePlan } from './build-step-failure-plan';
 import { probeWakingInputSince } from './probe-waking-input-since';
+import { writeHeldInTransaction } from './write-held-in-transaction';
 
+export interface StepErrorFailure extends StepErrorOptions {
+  readonly error: unknown;
+
+  // when it gives true, the step ends held and no step error is written
+  readonly hold?: StepEndingHold;
+}
+
+// Gives null when the step's hold ended it held.
 export async function writeStepError(
   context: TasksContext,
   claim: StartedClaim,
-  failure: StepErrorOptions & { readonly error: unknown },
+  failure: StepErrorFailure,
   signal?: AbortSignal,
-): Promise<StepErrored> {
+): Promise<StepErrored | null> {
   const errored = await withRunEndSettled(
     context,
     () => writeStepErrorTransaction(context, claim, failure),
     { lease: claim.lease, ...(signal === undefined ? {} : { signal }) },
   );
 
-  if (errored.nextState === 'failed') {
+  if (errored?.nextState === 'failed') {
     await runEndedHook(context, errored.taskID, 'failed');
   }
 
@@ -31,14 +46,20 @@ export async function writeStepError(
 function writeStepErrorTransaction(
   context: TasksContext,
   claim: StartedClaim,
-  failure: StepErrorOptions & { readonly error: unknown },
-): Promise<StepErrored> {
+  failure: StepErrorFailure,
+): Promise<StepErrored | null> {
   const taskID = claim.lease.workID;
 
   return withWriteTransaction(context.log.writer, async (tx) => {
     const now = context.clock.now();
 
     await requireLease(tx, claim.lease, now);
+
+    if ((await failure.hold?.(tx)) === true) {
+      await writeHeldInTransaction(tx, context, claim);
+
+      return null;
+    }
 
     const task = await tx
       .$extendTables<TasksTables>()

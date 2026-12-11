@@ -5,6 +5,7 @@ import type { RunStep, StepErrored, TasksContext } from '../types';
 import type { ClaimTaskOptions } from './projection/claim-task';
 import { claimTask } from './projection/claim-task';
 import { runDueTimers } from './run-due-timers';
+import type { TaskStepOptions } from './run-task-step';
 import { runTaskStep } from './run-task-step';
 import type { ClaimPool } from './start-claim-pool';
 import { startClaimPool } from './start-claim-pool';
@@ -24,6 +25,9 @@ export interface TaskClaimPoolsOptions {
 
   // Tasks that name one of these runners stay as they are, as nothing here runs them.
   readonly unclaimedRunners?: readonly string[];
+
+  // the check for each ending of a step before its runner starts, such as a failed read of the inbox
+  readonly holdSetupEndingsWhen?: TaskStepOptions['holdSetupEndingsWhen'];
 
   readonly onStepErrored: (errored: StepErrored) => void;
   readonly onError: (error: unknown) => void;
@@ -71,6 +75,9 @@ export function startTaskClaimPools(
       run: async (claim) => {
         const errored = await runTaskStep(context, claim, {
           runStep: pool.runStep,
+          ...(options.holdSetupEndingsWhen === undefined
+            ? {}
+            : { holdSetupEndingsWhen: options.holdSetupEndingsWhen }),
           leaseMs,
           logger: options.logger,
           maxStepErrors: options.maxStepErrors ?? DEFAULT_MAX_STEP_ERRORS,

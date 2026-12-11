@@ -92,6 +92,8 @@ test('it queues a call that a step makes under that step and returns its action 
     run: null,
     taskID: claim.lease.workID,
     stepKey: claim.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: claim.lease,
     inbox: [],
     wake: claim.wake,
@@ -140,6 +142,55 @@ test('it queues a call that a step makes under that step and returns its action 
   ]);
 });
 
+test("it queues nothing for a call whose step's own check refuses after the lease check", async () => {
+  const ctx = await setupTest();
+  const claim = await createTestStep(ctx.context);
+
+  const stepInput: StepInput = {
+    run: null,
+    taskID: claim.lease.workID,
+    stepKey: claim.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
+    lease: claim.lease,
+    inbox: [],
+    wake: claim.wake,
+    sessionBoundary: null,
+    signal: new AbortController().signal,
+    interrupt: new AbortController().signal,
+  };
+
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
+
+  const step = queue.trackSteps(async () => {
+    await queue.queue.enqueue({
+      call: { callID: 'call-1', tool: 'test.send', input: { to: 'team' }, toolUseID: null },
+      run: {
+        runID: stepInput.taskID,
+        thread: stepInput.taskID,
+        logThread: stepInput.taskID,
+        tools: ['test.send'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+        stepRunID: buildStepRunID(stepInput),
+        requireUncut: () =>
+          Promise.reject(new Error('a forget finished after the step claimed the task')),
+      },
+      decision: { outcome: 'allow', stage: 3, rule: { id: 'test.allow-send', revision: 1 } },
+      callSequence: 1,
+      actionHash: 'hash-1',
+      deadlineAt: null,
+      effects: ['send'],
+    });
+
+    return { next: 'wait', records: [], acknowledged: [], sessionBoundary: null };
+  });
+
+  const refused = await step(stepInput).catch((error: unknown) => error);
+  const actions = await ctx.db.selectFrom('actions').select('action_id').execute();
+
+  expect({ refused, actions }).toStrictEqual({ refused: expect.any(Error), actions: [] });
+});
+
 test('it returns the action a step queued when its rerun makes the same call', async () => {
   const ctx = await setupTest();
   const claim = await createTestStep(ctx.context);
@@ -148,6 +199,8 @@ test('it returns the action a step queued when its rerun makes the same call', a
     run: null,
     taskID: claim.lease.workID,
     stepKey: claim.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: claim.lease,
     inbox: [],
     wake: claim.wake,
@@ -205,6 +258,8 @@ test('it refuses a call on a thread where no step runs', async () => {
     run: null,
     taskID: claim.lease.workID,
     stepKey: claim.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: claim.lease,
     inbox: [],
     wake: claim.wake,
@@ -243,6 +298,8 @@ test('it forgets the step once it ends, so a later call queues nothing', async (
     run: null,
     taskID: claim.lease.workID,
     stepKey: claim.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: claim.lease,
     inbox: [],
     wake: claim.wake,
@@ -287,6 +344,8 @@ test('it refuses a call from a step whose claim a takeover replaced, and queues 
     run: null,
     taskID: claim.lease.workID,
     stepKey: claim.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: claim.lease,
     inbox: [],
     wake: claim.wake,
@@ -340,6 +399,8 @@ test('it refuses a call that carries no step run ID, and queues nothing', async 
     run: null,
     taskID: claim.lease.workID,
     stepKey: claim.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: claim.lease,
     inbox: [],
     wake: claim.wake,
@@ -387,6 +448,8 @@ test('it gives no outcome for an action still pending when the wait ends', async
     run: null,
     taskID: claim.lease.workID,
     stepKey: claim.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: claim.lease,
     inbox: [],
     wake: claim.wake,
@@ -465,6 +528,8 @@ test.each([
       run: null,
       taskID: claim.lease.workID,
       stepKey: claim.stepKey,
+      startSequence: 1,
+      holdEndingsWhen: () => {},
       lease: claim.lease,
       inbox: [],
       wake: claim.wake,
@@ -524,6 +589,8 @@ test('it gives a cancelled outcome for an action that a stop of its task cancell
     run: null,
     taskID: claim.lease.workID,
     stepKey: claim.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: claim.lease,
     inbox: [],
     wake: claim.wake,
@@ -752,6 +819,8 @@ test('it keeps one action for a call that a turn makes again 2 steps after the s
     run: null,
     taskID: first.lease.workID,
     stepKey: first.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: first.lease,
     inbox: [],
     wake: first.wake,
@@ -812,6 +881,8 @@ test('it keeps one action for a call that a turn makes again 2 steps after the s
     run: null,
     taskID: third.lease.workID,
     stepKey: third.stepKey,
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: third.lease,
     inbox: [],
     wake: third.wake,

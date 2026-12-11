@@ -114,6 +114,8 @@ async function requireProposalWritable(
 ): Promise<void> {
   await requireStepHeld(tx, plan.caller, parts.context.gate.clock.now());
 
+  await plan.caller.requireUncut?.(tx);
+
   if (plan.evidence !== null) {
     await requireUnforgottenQuote(tx, plan.evidence.recordSequence);
   }

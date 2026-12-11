@@ -6,6 +6,7 @@ import {
 } from '@heynixie/models';
 import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
+import { buildBoundedGuest } from './build-bounded-guest';
 import { buildFailedRequestError } from './build-failed-request-error';
 import { buildLoopStepError } from './build-loop-step-error';
 import { buildRefusedError } from './build-refused-error';
@@ -38,15 +39,25 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
     throw buildRefusedError(loop, refused.detail);
   }
 
+  if (NIXIE_TEST_BUILD) {
+    await waitAtLoopPoint(loop, 'loop.request.before');
+  }
+
   const request = await writeRequestStart(loop, inputHash, inputBytes);
 
   if (NIXIE_TEST_BUILD) {
     await waitAtLoopPoint(loop, 'loop.request.stored');
   }
 
-  const guest = await startRequestGuest(loop, { request, inputBytes });
-
   const input = loop.step.input;
+
+  const log = (event: string, fields: Readonly<Record<string, string | number>>) => {
+    loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
+  };
+
+  const started = await startRequestGuest(loop, { request, inputBytes });
+
+  const guest = buildBoundedGuest(started, { clock: loop.step.run.context.clock, log });
 
   const frame = {
     type: 'request' as const,
@@ -63,9 +74,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<void> {
         await waitAtLoopPoint(loop, 'loop.request.sent');
       }
     },
-    log: (event, fields) => {
-      loop.step.run.log(event, { taskID: input.taskID, ...fields }, 'warn');
-    },
+    log,
   });
 
   await runRequestEnd(loop, { request, inputBytes }, end);
@@ -172,7 +181,8 @@ function toFrameInput(input: ModelInput): FrameInput {
 type RequestFrame = Extract<LoopHostFrame, { type: 'request' }>;
 
 // The guest answers one request and the host runs every tool, so the guest stops as soon as the
-// request ends, before its answer is stored or a call runs, and a stalled tool spends nothing.
+// request ends, before its answer is stored or a call runs, and a stalled tool spends nothing. The
+// stop waits at most abortWaitMs, once for the guest whichever caller stopped it first.
 async function runGuestRequest(
   guest: LoopGuest,
   frame: RequestFrame,

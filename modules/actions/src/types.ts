@@ -1,5 +1,5 @@
 import type { CheckedTables } from '@heynixie/db/migration';
-import type { Decision, JSONObject } from '@heynixie/log/records';
+import type { Decision, JSONObject, WriteTransaction } from '@heynixie/log/records';
 import type { CallDestination, Effect } from '@heynixie/policy/rules';
 import type { TaskClaim, TasksTables } from '@heynixie/tasks/task';
 import type { ToolImage } from '@heynixie/tools/definition';
@@ -74,6 +74,9 @@ export interface AllowedCall {
 
   // the other steps of the turn, whose equal call's action the call gets back whatever its status
   readonly turnStepKeys?: readonly string[];
+
+  // the step's own check, after the lease check: a step that a forget cut queues nothing
+  readonly requireUncut?: (tx: WriteTransaction) => Promise<void>;
 }
 
 export type ModelView =

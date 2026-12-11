@@ -1,4 +1,4 @@
-import type { JSONObject, RecordInput } from '@heynixie/log/records';
+import type { JSONObject, RecordInput, WriteTransaction } from '@heynixie/log/records';
 import {
   readRecords,
   withWriteTransaction,
@@ -67,6 +67,9 @@ export interface LeasedRecords {
   readonly records: readonly RecordInput[];
 
   readonly reset: boolean;
+
+  // the calling step's own check, after the lease check
+  readonly requireUncut?: ((tx: WriteTransaction) => Promise<void>) | undefined;
 }
 
 // The sequences of the records it wrote, in order.
@@ -77,6 +80,8 @@ export function writeLeasedRecords(
 ): Promise<readonly number[]> {
   return withWriteTransaction(context.log.writer, async (tx) => {
     await requireLease(tx, lease, context.clock.now());
+
+    await leased.requireUncut?.(tx);
 
     const written = await writeRecordsInTransaction(tx, context.log, leased.records);
 

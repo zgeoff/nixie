@@ -50,6 +50,11 @@ export function buildTestErasureEffects(): TestErasureEffects {
 
       return Promise.resolve();
     },
+    invalidateTranscripts: () => {
+      calls.push('invalidateTranscripts');
+
+      return Promise.resolve();
+    },
     writeBackupFloor: () => {
       calls.push('writeBackupFloor');
 

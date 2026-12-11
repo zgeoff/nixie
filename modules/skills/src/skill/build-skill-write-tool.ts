@@ -173,6 +173,8 @@ async function runSkillWrite(
   });
 
   const proposed = await withWriteTransaction(context.log.writer, async (tx) => {
+    await run.requireUncut?.(tx);
+
     const created = await proposeInTransaction(deps, tx, {
       family: 'skill',
       kind: 'internal_change',

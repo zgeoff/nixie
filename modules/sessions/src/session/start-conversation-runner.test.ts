@@ -3678,6 +3678,8 @@ test('it keeps the session boundary and runs no turn for a step with nothing unr
     run: null,
     taskID: 'conversation',
     stepKey: 'conversation:4',
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     lease: {
       kind: 'task',
       workID: 'conversation',

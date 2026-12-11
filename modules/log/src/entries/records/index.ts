@@ -11,6 +11,7 @@ export type { ReadRecordsOptions } from '../../record/read-records';
 export { readRecords } from '../../record/read-records';
 export { readThreadNewestFirst } from '../../thread/read-thread-newest-first';
 export { readRecordAttachments } from '../../record/read-record-attachments';
+export { removeKeyIDs } from '../../key/remove-key-ids';
 export { removeRecordKey } from '../../record/remove-record-key';
 export { removeRecordKeyFamily } from '../../record/remove-record-key-family';
 export type { ThreadKindKeys } from '../../record/remove-thread-kind-keys';

@@ -88,8 +88,10 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
     run: async (call, toolContext) => {
       const input = call.input;
 
-      const proposed = await withWriteTransaction(context.log.writer, (tx) =>
-        writeMandateProposal(
+      const proposed = await withWriteTransaction(context.log.writer, async (tx) => {
+        await toolContext.run.requireUncut?.(tx);
+
+        return writeMandateProposal(
           tx,
           { ...context, proposalConfig: options.proposalConfig },
           {
@@ -104,8 +106,8 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
             readVaultGroupShortIDs: options.readVaultGroupShortIDs,
           },
           { input, proposedBy: 'nixie', thread: toolContext.run.thread },
-        ),
-      );
+        );
+      });
 
       if (proposed.status === 'refused') {
         return { status: 'error', message: formatRefusal(proposed) };

@@ -42,6 +42,76 @@ async function setupTest() {
   };
 }
 
+test("it proposes no skill when the calling step's own check refuses", async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+
+  const seeded = await runSeed({
+    tasks: buildTestTaskSeed(),
+    log: ctx.log,
+    source: ctx.source,
+    buildPolicy: () => ({ rules: [], tools: [] }),
+  });
+
+  const registry = buildToolRegistry(
+    [
+      buildSkillWriteTool({
+        log: ctx.log,
+        clock: createFakeClock({ startMs: 0 }),
+        readInForce: () => seeded.inForce,
+        runInForceSeed: () => Promise.resolve(),
+        refreshDefinitions: () => Promise.resolve(seeded.inForce),
+        readSkillList: () => [],
+      }),
+    ],
+    testToolTextValues,
+  );
+
+  const tool = registry.findTool('skill.write');
+
+  invariant(tool);
+
+  const outcome = await tool.definition
+    .run(
+      {
+        callID: 'call-1',
+        tool: 'skill.write',
+        input: {
+          name: 'tide-tables',
+          files: [
+            {
+              path: 'SKILL.md',
+              text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
+            },
+          ],
+        },
+        toolUseID: null,
+      },
+      {
+        callSequence: 1,
+        run: {
+          runID: 'run-1',
+          thread: 'conversation',
+          logThread: 'conversation',
+          tools: [],
+          model: { model: 'test-model', profile: 'standard' },
+          requireUncut: () =>
+            Promise.reject(new Error('a forget finished after the step claimed the task')),
+        },
+      },
+    )
+    .catch((error: unknown) => error);
+
+  const proposals = await readRecords(ctx.log, {
+    afterSequence: 0,
+    kinds: ['skills.write_proposed'],
+  });
+
+  expect({ outcome, proposals }).toStrictEqual({ outcome: expect.any(Error), proposals: [] });
+});
+
 test('it proposes a new skill for review with no check of a number the owner never typed, and records its files and the run that wrote it', async () => {
   const ctx = await setupTest();
 

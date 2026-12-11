@@ -51,8 +51,8 @@ flowchart LR
 
 The owner has answered every question of the design, and what stays open is a measurement.
 
-- Part 1 is built: the records, the input builder, the recorder's lease check and hook, and the key
-  removal. Part 2 is in build. The guest of part 3 has no question left to wait for.
+- Parts 1, 2 and 6 are built: the records, the step with its recovery and a crash test for each kill
+  point, and the forgets in flight. The guest of part 3 has no question left to wait for.
 - This shape ran in [a spike](../../../../research/loop-harness-steps/README.md), with a task step
   for each request and a new guest process for each step. A turn resumed after a kill of the guest
   or the host at each of 11 points, and the design holds a fix for each fault the spike found.
@@ -70,11 +70,13 @@ Build the parts in this order. Each ships on its own, and no role uses the harne
 | 3. The guest and its profile | `guests/loop`, the 4 adapters, the import zone, `startLoopGuest`, the profile schema, `harnessRoles`      | a scripted model, then a real sandbox |
 | 4. Compaction and images     | compaction, overflow, the `images` record and its notice                                                  | the step of part 2                    |
 | 5. Tool search               | the search tool, a result that loads tools, and what each adapter sends for it                            | a live request on each API            |
-| 6. Roles and the client      | `conversation` and `task` on a profile, the checker, `isKept`, the notice and the log view's switch       | the crash tests of each kill point    |
+| 6. Forgets in flight         | the invalidation at every forget's finish, the gate on each write of a step, held endings                 | a scripted `LoopGuest`                |
+| 7. Roles and the client      | `conversation` and `task` on a profile, the checker, `isKept`, the notice and the log view's switch       | the crash tests of each kill point    |
 
-Find the parts each page holds in its first lines. Part 6 has no page of its own: the roles and the
-checker are in [the guest](guest.md#constraints), `isKept` is in [steps](steps.md#constraints), and
-the notice and the log view's switch are in [records](records.md#constraints).
+Find the parts each page holds in its first lines. Part 6 is in [records](records.md#constraints)
+and [steps](steps.md#constraints). Part 7 has no page of its own: the roles and the checker are in
+[the guest](guest.md#constraints), `isKept` is in [steps](steps.md#constraints), and the notice and
+the log view's switch are in [records](records.md#constraints).
 
 ## Constraints
 

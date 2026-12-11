@@ -11,7 +11,7 @@ import { runToolCall } from './run-tool-call';
 import { readLiveTools } from './tool-list/read-live-tools';
 import { readToolDeclarations } from './tool-list/read-tool-declarations';
 import { collectHeldToolNames } from './tool-name/collect-held-tool-names';
-import type { GuestToolRun, RunEndpoint, ToolEndpoint, ToolRun } from './types';
+import type { GuestToolRun, RunEndpoint, StepCallHooks, ToolEndpoint, ToolRun } from './types';
 
 export interface ToolEndpointOptions extends Omit<ToolCallOptions, 'queuedWaitMs'> {
   readonly socketDir: string;
@@ -146,8 +146,13 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
 
       return runToolCall(
         { ...request, toolUseID: null },
-        { ...run, tools: live.names, turnStepKeys: step.turnStepKeys },
-        { ...spec.options, writeBesideResult: step.writeBesideResult },
+        {
+          ...run,
+          tools: live.names,
+          turnStepKeys: step.turnStepKeys,
+          requireUncut: step.requireUncut,
+        },
+        buildStepCallOptions(spec.options, step),
       );
     },
     settleCall: async (stepToken, called, step) => {
@@ -155,8 +160,8 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
 
       await settleOpenCall(
         called,
-        { ...run, turnStepKeys: step.turnStepKeys },
-        { ...spec.options, writeBesideResult: step.writeBesideResult },
+        { ...run, turnStepKeys: step.turnStepKeys, requireUncut: step.requireUncut },
+        buildStepCallOptions(spec.options, step),
       );
     },
     stop: async () => {
@@ -272,4 +277,24 @@ function readStepRun(
   const { toolUseMetaKey: _key, ...run } = stepRun;
 
   return run;
+}
+
+// A step's call writes its result's input beside the result, and checks the step's own cut after the
+// lease in each write. With no lease check, a keyed call is refused before it writes anything.
+function buildStepCallOptions(options: ToolCallOptions, step: StepCallHooks): ToolCallOptions {
+  const requireStepHeld = options.requireStepHeld;
+
+  return {
+    ...options,
+    writeBesideResult: step.writeBesideResult,
+    ...(requireStepHeld === undefined
+      ? {}
+      : {
+          requireStepHeld: async (tx, run) => {
+            await requireStepHeld(tx, run);
+
+            await step.requireUncut(tx);
+          },
+        }),
+  };
 }

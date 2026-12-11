@@ -91,6 +91,9 @@ interface WriteCallerFields {
   // its lease; a call that no step made leaves it out
   readonly stepRunID?: string;
 
+  // the step's own check after its lease, which a step that a forget cut fails: ToolRun.requireUncut
+  readonly requireUncut?: (tx: Transaction<unknown>) => Promise<void>;
+
   // the messages the turn typed places in; a call that no turn made leaves it out
   readonly typedEvidence?: TypedEvidenceFrame;
 }

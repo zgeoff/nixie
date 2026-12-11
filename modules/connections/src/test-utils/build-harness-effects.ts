@@ -62,6 +62,7 @@ export function buildHarnessEffects(): HarnessEffects {
 
         return Promise.resolve();
       },
+      invalidateTranscripts: () => Promise.resolve(),
       writeBackupFloor: () => Promise.resolve(),
       reachFaultPoint: (point) =>
         armed.delete(point) ? Promise.reject(new Error(`crash at ${point}`)) : Promise.resolve(),

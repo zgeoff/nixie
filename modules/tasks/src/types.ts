@@ -388,12 +388,22 @@ interface StepWait {
 
 export type StepMessage = Omit<TaskMessageRequest, 'from'> & { readonly senderHop?: number };
 
+// Runs in the transaction of each ending that a runner writes for a step, after its lease check.
+// When it gives true, the step ends as a held step does: no commit and no step error.
+export type StepEndingHold = (tx: Transaction<unknown>) => Promise<boolean>;
+
 export interface StepInput {
   // the open task run, or null for a task with none, such as the conversation
   readonly run: TaskRun | null;
 
   readonly taskID: string;
   readonly stepKey: string;
+
+  // the sequence of the claim's task.step_started: the step read nothing before it
+  readonly startSequence: number;
+
+  // the step's own check before each ending its runner writes; a later call replaces an earlier one
+  readonly holdEndingsWhen: (hold: StepEndingHold) => void;
 
   readonly lease: Lease;
   readonly inbox: readonly LogRecord[];

@@ -32,7 +32,7 @@ export function buildTaskUndefineTool(options: ChatToolOptions): ToolDefinition 
       results: { definitionID: 'owner_data', changeID: 'owner_data', refused: 'owner_data' },
     },
     execution: 'direct',
-    run: async (call) => {
+    run: async (call, toolContext) => {
       const input = call.input;
       const context = options.readDefinitions();
 
@@ -40,10 +40,11 @@ export function buildTaskUndefineTool(options: ChatToolOptions): ToolDefinition 
         return { status: 'error', message: notReadyMessage };
       }
 
-      const result = await requestDefinitionChange(context, {
-        kind: 'undefine',
-        definitionID: input.definitionID,
-      });
+      const result = await requestDefinitionChange(
+        context,
+        { kind: 'undefine', definitionID: input.definitionID },
+        toolContext.run.requireUncut,
+      );
 
       if (result.status === 'refused') {
         return {

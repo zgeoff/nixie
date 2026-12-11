@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log/records';
+import type { JSONObject, WriteTransaction } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Lease } from '@heynixie/tasks/runner';
@@ -33,6 +33,10 @@ export interface InStepActionsOptions {
 
   // the lapse of each family, which a proposal that holds an action takes
   readonly proposalConfig?: ProposalConfig | undefined;
+
+  // The step's own check, in each transaction that starts or refuses an attempt, after the lease
+  // check. A step that a forget cut starts no attempt, and the next step runs the action.
+  readonly requireUncut?: ((tx: WriteTransaction) => Promise<void>) | undefined;
 }
 
 // An action the step settled: the outcome record it wrote, and what its call returned, which no
@@ -108,6 +112,16 @@ function readInStepActions(
 
 type Claimed = Omit<Attempt, 'attempt'>;
 
+interface UnstartedFailure {
+  readonly reason: OutcomeReason;
+  readonly details: JSONObject;
+}
+
+const deadlineFailure: UnstartedFailure = {
+  reason: 'deadline_passed',
+  details: { message: 'the action passed its deadline' },
+};
+
 async function runInStepAction(
   context: TasksContext,
   claimed: Claimed,
@@ -115,8 +129,12 @@ async function runInStepAction(
 ): Promise<InStepSettled | null> {
   const action = claimed.action;
 
+  // each settlement before an attempt starts checks the step's cut, so a cut step writes no action
+  // record and the next step settles the action
+  const requireUncut = options.requireUncut;
+
   if (action.attempt_open === 1) {
-    return writeUnknown(context, claimed);
+    return writeUnknown(context, claimed, requireUncut);
   }
 
   const attempt = { ...claimed, attempt: action.attempt_count + 1 };
@@ -124,13 +142,16 @@ async function runInStepAction(
   const queued = await readQueuedCall(context, action);
 
   if (queued === null || action.call_sequence === null) {
-    return writeFailure(context, attempt, 'arguments_unreadable', {});
+    return writeUnstartedFailure(
+      context,
+      attempt,
+      { reason: 'arguments_unreadable', details: {} },
+      requireUncut,
+    );
   }
 
   if (isPastDeadline(action, context.clock.now())) {
-    return writeFailure(context, attempt, 'deadline_passed', {
-      message: 'the action passed its deadline',
-    });
+    return writeUnstartedFailure(context, attempt, deadlineFailure, requireUncut);
   }
 
   const step = await readAttemptStep(options.checkAttempt, {
@@ -142,6 +163,8 @@ async function runInStepAction(
   if (step.kind !== 'go') {
     const [sequence] = await withWriteTransaction(context.log.writer, async (tx) => {
       await requireLease(tx, attempt.lease, context.clock.now());
+
+      await options.requireUncut?.(tx);
 
       return writeRefusalInTransaction(tx, context, {
         attempt,
@@ -163,12 +186,11 @@ async function runInStepAction(
     resetWhenBarred: false,
     readHeldToolPrefixes: options.readHeldToolPrefixes,
     admitTool: options.admitTool,
+    requireUncut: options.requireUncut,
   });
 
   if (start.kind === 'past_deadline') {
-    return writeFailure(context, attempt, 'deadline_passed', {
-      message: 'the action passed its deadline',
-    });
+    return writeUnstartedFailure(context, attempt, deadlineFailure, requireUncut);
   }
 
   if (start.kind === 'barred') {
@@ -194,11 +216,14 @@ async function runInStepAction(
   return writeRunOutcome(context, attempt, run);
 }
 
+type StepCutCheck = (tx: WriteTransaction) => Promise<void>;
+
 // An attempt with no result may have run the call, so the owner decides: the call never reruns on
 // its own.
 async function writeUnknown(
   context: TasksContext,
   claimed: Claimed,
+  requireUncut: StepCutCheck | undefined,
 ): Promise<InStepSettled | null> {
   const action = claimed.action;
 
@@ -211,7 +236,11 @@ async function writeUnknown(
     now: context.clock.now(),
   });
 
-  const sequences = await writeLeasedRecords(context, claimed.lease, { records, reset: false });
+  const sequences = await writeLeasedRecords(context, claimed.lease, {
+    records,
+    reset: false,
+    requireUncut,
+  });
 
   const sequence = sequences.at(-1);
 
@@ -220,29 +249,21 @@ async function writeUnknown(
     : { actionID: action.action_id, outcomeSequence: sequence, reply: null };
 }
 
-function writeFailure(
+async function writeUnstartedFailure(
   context: TasksContext,
   attempt: Attempt,
-  reason: OutcomeReason,
-  details: JSONObject,
-): Promise<InStepSettled | null> {
-  return writeSettlement(
-    context,
-    attempt,
-    { outcome: { status: 'failed', reason }, details },
-    null,
-  );
-}
-
-async function writeSettlement(
-  context: TasksContext,
-  attempt: Attempt,
-  settlement: Settlement,
-  reply: ApprovedReply | null,
+  failure: UnstartedFailure,
+  requireUncut: StepCutCheck | undefined,
 ): Promise<InStepSettled | null> {
   const [sequence] = await writeLeasedRecords(context, attempt.lease, {
-    records: [buildOutcomeRecord(context, attempt, settlement)],
+    records: [
+      buildOutcomeRecord(context, attempt, {
+        outcome: { status: 'failed', reason: failure.reason },
+        details: failure.details,
+      }),
+    ],
     reset: false,
+    requireUncut,
   });
 
   if (NIXIE_TEST_BUILD) {
@@ -254,7 +275,7 @@ async function writeSettlement(
 
   return sequence === undefined
     ? null
-    : { actionID: attempt.action.action_id, outcomeSequence: sequence, reply };
+    : { actionID: attempt.action.action_id, outcomeSequence: sequence, reply: null };
 }
 
 function writeRunOutcome(
@@ -297,4 +318,42 @@ function writeRunOutcome(
   const reason = run.status === 'unavailable' ? 'unknown_tool' : 'arguments_unreadable';
 
   return writeFailure(context, attempt, reason, {});
+}
+
+// An attempt that ran stores its result with no check of the step's cut.
+async function writeSettlement(
+  context: TasksContext,
+  attempt: Attempt,
+  settlement: Settlement,
+  reply: ApprovedReply | null,
+): Promise<InStepSettled | null> {
+  const [sequence] = await writeLeasedRecords(context, attempt.lease, {
+    records: [buildOutcomeRecord(context, attempt, settlement)],
+    reset: false,
+  });
+
+  if (NIXIE_TEST_BUILD) {
+    await waitAtFaultPoint('attempt.result.after', {
+      kind: 'action',
+      id: attempt.action.action_id,
+    });
+  }
+
+  return sequence === undefined
+    ? null
+    : { actionID: attempt.action.action_id, outcomeSequence: sequence, reply };
+}
+
+function writeFailure(
+  context: TasksContext,
+  attempt: Attempt,
+  reason: OutcomeReason,
+  details: JSONObject,
+): Promise<InStepSettled | null> {
+  return writeSettlement(
+    context,
+    attempt,
+    { outcome: { status: 'failed', reason }, details },
+    null,
+  );
 }

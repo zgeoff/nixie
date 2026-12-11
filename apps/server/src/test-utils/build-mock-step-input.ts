@@ -16,6 +16,8 @@ export function buildMockStepInput(overrides: Partial<StepInput> = {}): StepInpu
     },
     inbox: [],
     wake: { hop: 0, cause: { kind: 'owner' } },
+    startSequence: 1,
+    holdEndingsWhen: () => {},
     sessionBoundary: null,
     signal: new AbortController().signal,
     interrupt: new AbortController().signal,

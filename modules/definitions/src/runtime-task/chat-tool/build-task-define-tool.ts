@@ -69,7 +69,7 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
     definesJob: true,
     resolveInput: (input) => resolveDefineConnections(options, input),
     prepare: (input) => Promise.resolve(prepareDefine(input)),
-    run: async (call) => {
+    run: async (call, toolContext) => {
       const input = call.input;
       const given = input;
       const context = options.readDefinitions();
@@ -113,15 +113,19 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
         return { status: 'ok', result: { refused }, refusalCode: refused.code };
       }
 
-      const result = await requestDefinitionChange(context, {
-        kind: 'define',
-        input: {
-          ...rest,
-          trigger,
-          definitionID,
-          ...(Object.keys(pinned.pins).length === 0 ? {} : { connections: pinned.pins }),
+      const result = await requestDefinitionChange(
+        context,
+        {
+          kind: 'define',
+          input: {
+            ...rest,
+            trigger,
+            definitionID,
+            ...(Object.keys(pinned.pins).length === 0 ? {} : { connections: pinned.pins }),
+          },
         },
-      });
+        toolContext.run.requireUncut,
+      );
 
       if (result.status === 'refused') {
         return {

@@ -143,6 +143,8 @@ test("it doubles the conversation's retry delay with each error until the delay 
       maxRetryDelayMs: 100_000,
     });
 
+    invariant(errored, 'the step error was written');
+
     ctx.clock.advance(errored.retryAt - ctx.clock.now());
 
     const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });

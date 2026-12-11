@@ -13,6 +13,8 @@ test('it runs its act on the step and then waits with the whole inbox read', asy
     run: null,
     taskID: claim.lease.workID,
     stepKey: claim.stepKey,
+    startSequence: claim.startSequence,
+    holdEndingsWhen: () => {},
     lease: claim.lease,
     inbox: [],
     wake: claim.wake,

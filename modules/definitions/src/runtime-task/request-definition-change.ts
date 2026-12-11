@@ -1,3 +1,4 @@
+import type { WriteTransaction } from '@heynixie/log/records';
 import { parseJSONObject, withWriteTransaction } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
@@ -33,11 +34,17 @@ interface WrittenChange {
   readonly ruleProposal: string | null;
 }
 
-// Only the 2 write tools call it, so its caller is always the conversation.
+// Only the 2 write tools call it, so its caller is always the conversation. The calling step's own
+// check runs before the seed and again in the write, so a step that a forget cut changes nothing.
 export async function requestDefinitionChange(
   context: DefinitionsContext,
   request: DefinitionChangeRequest,
+  requireUncut?: (tx: WriteTransaction) => Promise<void>,
 ): Promise<DefinitionChangeResult> {
+  if (requireUncut !== undefined) {
+    await withWriteTransaction(context.log.writer, requireUncut);
+  }
+
   if (request.kind === 'undefine') {
     await runSeedBeforeDecision(context);
   }
@@ -54,6 +61,8 @@ export async function requestDefinitionChange(
   const written = await withWriteTransaction(
     context.log.writer,
     async (tx): Promise<DefinitionChangeResult | WrittenChange> => {
+      await requireUncut?.(tx);
+
       const inForce = await readDefinitionsInForce(tx);
 
       if (inForce === null) {

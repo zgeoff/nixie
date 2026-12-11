@@ -17,7 +17,14 @@ import { startStepControlWatch } from '../step/start-step-control-watch';
 import { writeStepCommit } from '../step/write-step-commit';
 import { writeStepError } from '../step/write-step-error';
 import { writeStepHeld } from '../step/write-step-held';
-import type { RunStep, StartedClaim, StepErrored, StepResult, TasksContext } from '../types';
+import type {
+  RunStep,
+  StartedClaim,
+  StepEndingHold,
+  StepErrored,
+  StepResult,
+  TasksContext,
+} from '../types';
 import { LeaseLostError } from '../utils/lease-lost-error';
 import { readSessionBoundary } from './read-session-boundary';
 
@@ -25,6 +32,15 @@ export interface TaskStepOptions extends StepErrorOptions {
   readonly runStep: RunStep;
   readonly leaseMs: number;
   readonly logger: Logger;
+
+  // The check for each ending before the runner's step starts, such as a failed read of the inbox.
+  // The runner's step drops it, and registers its own.
+  readonly holdSetupEndingsWhen?: (claim: StartedClaim) => StepEndingHold;
+}
+
+// the check the step registered for its endings, if any
+interface StepEndings {
+  hold: StepEndingHold | undefined;
 }
 
 export async function runTaskStep(
@@ -34,6 +50,7 @@ export async function runTaskStep(
 ): Promise<StepErrored | null> {
   const renewal = startLeaseRenewal(context, claim.lease, options.leaseMs);
   const controls = startStepControlWatch(context, claim);
+  const endings: StepEndings = { hold: options.holdSetupEndingsWhen?.(claim) };
 
   try {
     const signal = AbortSignal.any([renewal.signal, controls.ended]);
@@ -42,6 +59,7 @@ export async function runTaskStep(
       ...options,
       signal,
       interrupt: controls.interrupted,
+      endings,
     });
 
     if (failure === null) {
@@ -60,13 +78,22 @@ export async function runTaskStep(
           acknowledged: [],
           sessionBoundary: await readSessionBoundary(context, claim.lease.workID),
         },
-        signal,
+        { signal, ...(endings.hold === undefined ? {} : { hold: endings.hold }) },
       );
 
       return null;
     }
 
-    return await writeStepError(context, claim, { ...options, error: failure.error }, signal);
+    return await writeStepError(
+      context,
+      claim,
+      {
+        ...options,
+        error: failure.error,
+        ...(endings.hold === undefined ? {} : { hold: endings.hold }),
+      },
+      signal,
+    );
   } catch (error) {
     if (!(error instanceof LeaseLostError)) {
       throw error;
@@ -78,10 +105,16 @@ export async function runTaskStep(
   }
 }
 
+interface StepControls {
+  readonly signal: AbortSignal;
+  readonly interrupt: AbortSignal;
+  readonly endings: StepEndings;
+}
+
 async function tryCommitStep(
   context: TasksContext,
   claim: StartedClaim,
-  options: TaskStepOptions & { readonly signal: AbortSignal; readonly interrupt: AbortSignal },
+  options: TaskStepOptions & StepControls,
 ): Promise<{ readonly error: unknown } | null> {
   try {
     const inbox = await readInbox(context, claim.lease.workID);
@@ -100,7 +133,7 @@ async function tryCommitStep(
       return null;
     }
 
-    const raised = await readRaisedProposals(context, claim.lease.workID, claim.startSequence);
+    const raised = await readRaisedProposals(context, claim.lease.workID, claim);
 
     const committed =
       raised.length === 0
@@ -110,7 +143,10 @@ async function tryCommitStep(
             waits: [...(result.waits ?? []), ...raised.map((proposalID) => ({ proposalID }))],
           };
 
-    await writeStepCommit(context, claim, committed, options.signal);
+    await writeStepCommit(context, claim, committed, {
+      signal: options.signal,
+      ...(options.endings.hold === undefined ? {} : { hold: options.endings.hold }),
+    });
 
     return null;
   } catch (error) {
@@ -133,7 +169,7 @@ interface StepRead {
 async function runOrHoldStep(
   context: TasksContext,
   claim: StartedClaim,
-  options: TaskStepOptions & { readonly signal: AbortSignal; readonly interrupt: AbortSignal },
+  options: TaskStepOptions & StepControls,
   read: StepRead,
 ): Promise<StepResult> {
   const taskID = claim.lease.workID;
@@ -159,10 +195,16 @@ async function runOrHoldStep(
     }
   }
 
+  options.endings.hold = undefined;
+
   return options.runStep({
     run: read.run,
     taskID,
     stepKey: claim.stepKey,
+    startSequence: claim.startSequence,
+    holdEndingsWhen: (hold) => {
+      options.endings.hold = hold;
+    },
     lease: claim.lease,
     inbox: read.inbox,
     wake: claim.wake,

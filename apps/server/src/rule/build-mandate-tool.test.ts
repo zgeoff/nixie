@@ -80,6 +80,35 @@ test('it writes a pending proposal and returns what the owner will see on the ca
   });
 });
 
+test("it writes no proposal when the calling step's own check refuses", async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.tool
+    .run(
+      {
+        callID: 'call-1',
+        tool: 'rule.propose_mandate',
+        input: {
+          title: 'Full authority over my calendar invites',
+          rules: [{ outcome: 'allow', tools: ['calendar.respond'] }],
+        },
+        toolUseID: null,
+      },
+      buildMockToolContext({
+        run: {
+          requireUncut: () =>
+            Promise.reject(new Error('a forget finished after the step claimed the task')),
+        },
+      }),
+    )
+    .catch((error: unknown) => error);
+
+  expect({ outcome, threads: await ctx.readProposedThreads() }).toStrictEqual({
+    outcome: expect.any(Error),
+    threads: [],
+  });
+});
+
 test('it keeps the thread of the task that proposes the mandate on its proposal', async () => {
   const ctx = await setupTest();
 

@@ -1,5 +1,6 @@
 import type { LoopGuestFrame, LoopHostFrame, ModelCallUsage } from '@heynixie/wire/loop';
 import { loopGuestFrameSchema } from '@heynixie/wire/loop';
+import { abortWaitMs } from './constants';
 import { resolveBeforeAbort } from './resolve-before-abort';
 import type { LoopGuest } from './types';
 
@@ -35,7 +36,6 @@ export interface RequestWatch {
   readonly log: (event: string, fields: Readonly<Record<string, string | number>>) => void;
 }
 
-const abortWaitMs = 5000;
 const closedDetail = 'the guest closed its channel with no answer';
 
 // A frame for another request is dropped with a log line. Every wait gives way to a stop, a stalled
