@@ -30,6 +30,7 @@ import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest'
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
 import { runNextStep } from '../test-utils/run-next-step';
+import { ModelAPIError } from '../turn/model-api-error';
 import type { ImageTally, InStepActions, TurnStop } from '../types';
 import type { StartLoopGuest } from './types';
 
@@ -1371,20 +1372,23 @@ test("it keeps a compaction failure's detail, which can quote the transcript, ou
   ]);
 
   const errored = await ctx.sendMessage(started.runner, 'What grows in bed 3?');
+  const [, compaction] = await ctx.readKinds(['model.request_started']);
   const [stepError] = await ctx.readKinds(['task.step_errored']);
 
-  const error: unknown = errored?.error;
+  invariant(errored?.error instanceof ModelAPIError, 'the step threw a model API error');
+
+  const detail = `the model API failed request ${compaction?.sequence} with server_error`;
 
   expect({
-    error,
-    stepError: JSON.stringify({ payload: stepError?.payload, erasable: stepError?.erasable }),
-  }).toMatchObject({
-    error: {
-      kind: 'server_error',
-      detail: expect.not.stringContaining('What grows in bed 3?'),
-      message: expect.not.stringContaining('What grows in bed 3?'),
-    },
-    stepError: expect.not.stringContaining('What grows in bed 3?'),
+    detail: errored.error.detail,
+    message: errored.error.message,
+    isQuotedInStepError: JSON.stringify([stepError?.payload, stepError?.erasable]).includes(
+      'could not read',
+    ),
+  }).toStrictEqual({
+    detail,
+    message: `the conversation turn failed: the model API refused the call with server_error: ${detail}`,
+    isQuotedInStepError: false,
   });
 });
 

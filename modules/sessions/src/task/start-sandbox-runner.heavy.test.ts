@@ -4530,6 +4530,7 @@ test("it fails a task on the loop harness at once on a refused input, sends that
 
   const end = ends.find((record) => record.thread === taskID);
   const payloads = JSON.stringify([...errors, ...ends].map((record) => record.payload));
+  const request = end === undefined ? null : modelRequestEndedCodec.decode(end.payload).request;
 
   expect({
     state: progress.state,
@@ -4548,7 +4549,7 @@ test("it fails a task on the loop harness at once on a refused input, sends that
         {
           status: 'readable',
           fields: {
-            message: `the loop step failed: invalid_request: the model API refused request ${end?.payload['request']}`,
+            message: `the loop step failed: invalid_request: the model API refused request ${request}`,
           },
         },
       ],
