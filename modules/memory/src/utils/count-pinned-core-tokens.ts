@@ -17,8 +17,6 @@ export interface CorePin {
   readonly source: ContentSource;
   readonly approval: MemoryApproval | null;
   readonly evidenceQuote: string | null;
-
-  // the events the version cites, which its line in the prompt names
   readonly sources?: readonly ShownMemorySource[];
 }
 

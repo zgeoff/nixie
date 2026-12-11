@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { formatMemoryProvenance } from './format-memory-provenance';
 
 test.each([
-  ['owner', 'owner', 'by you, from your own words'],
+  ['owner', 'owner', 'you wrote it, from your own words'],
+  ['owner', 'untrusted', 'you wrote it, from outside content'],
   ['conversation', 'owner', 'by the conversation, from your own words'],
   ['task', 'owner_data', 'by a task, from your data'],
   ['lapse', 'untrusted', 'by its end time, from outside content'],
