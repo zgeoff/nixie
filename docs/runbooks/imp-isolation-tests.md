@@ -231,71 +231,86 @@ only, and never writes it into nixie's secrets file.
    bun run test:imp apps/server/src/sandbox/build-loop-settings.imp.test.ts
    ```
 
-   Expect `3 pass`, `0 fail` and zero skips. The lane builds nixie's test bundle before the tests
-   start. A skipped test has not passed: when a test skips, check that the shell that runs the suite
-   sets all 5 variables.
+   Expect `3 pass`, `2 skip` and `0 fail`. The 2 skips are the live rows, which run only by hand, as
+   [Run the live rows by hand](#run-the-live-rows-by-hand) says. The lane builds nixie's test bundle
+   before the tests start. A skipped test has not passed: when one of the other 3 skips, check that
+   the shell that runs the suite sets all 5 variables.
 
-| Test                                         | What a pass shows                                                                                                                                       |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A conversation turn with a tool call         | The guest's 2 requests reached the model with the key that impd added, nixie kept the reply, and each `model.message` record holds its request's usage. |
-| A started task that ends                     | The task's report ended its task run when its turn ended, the task closed, and the report woke the conversation.                                        |
-| A guest killed between a send and its answer | nixie ended the request as `failed:guest`, sent the same input again in the next step, and ran the tool call once.                                      |
+| Test                                 | What a pass shows                                                                                                                                                                                                                         |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A conversation turn with a tool call | The guest's 2 requests reached the model with the key that impd added, nixie kept the reply, and each `model.message` record holds its request's usage.                                                                                   |
+| A started task that ends             | The task's report ended its task run when its turn ended, the task closed, and the report woke the conversation.                                                                                                                          |
+| A guest killed after a tool call     | The tool call ran and settled, then the guest died while the next request waited for its answer. nixie ended that request as `failed` with the error `guest`, sent the same input again in the next step, and did not run the call again. |
 
-Each test also checks that no record holds the key.
+Each test also reads every record after nixie stops, with its erasable fields decrypted. It checks
+that no payload and no erasable field holds the key, and that a `model.reply` record holds the
+reply's text, which shows the read decrypted the fields.
 
 ### Run the live rows by hand
 
-Run a live row to check the loop harness against a real model API with a real credential. Each live
-row spends from the credential's account, so CI never runs one. Start the [preview](preview.md),
-which is a test build, with a loop profile for the credential kind you check added to
-`preview/config.yaml`. The preview runs each guest on its test sandbox, not in an imp.
+The 2 live rows of the same suite start the guest of the manifest's `loop` image in an imp, and run
+one turn with a tool call against a real model API. The turn sends a request that offers a tool,
+then a request with the tool's result. Each request leaves the imp through impd's broker, which adds
+the credential. The live rows check the guest, the broker and the provider, and run no nixie role.
+[Check the loop harness](#check-the-loop-harness) checks the roles.
 
-| Credential kind   | `api`                | `base_url`                  | `plan_login` | Header that carries the credential                                                            |
-| ----------------- | -------------------- | --------------------------- | ------------ | --------------------------------------------------------------------------------------------- |
-| Anthropic API key | `anthropic-messages` | `https://api.anthropic.com` | `false`      | `x-api-key`                                                                                   |
-| Claude plan       | `anthropic-messages` | `https://api.anthropic.com` | `true`       | `authorization`, as a bearer token                                                            |
-| OpenAI API key    | `openai-responses`   | `https://api.openai.com/v1` | `false`      | `authorization`, as a bearer token                                                            |
-| ChatGPT plan      | `openai-responses`   | `https://chatgpt.com`       | `true`       | the model gateway's plan route, which the [plan login runbook](chatgpt-plan-login.md) sets up |
+Each row spends 2 requests from the credential's account, so CI never runs one. The suite skips both
+unless `NIXIE_IMP_LIVE_LOOP` is `1`.
 
-Add the loop profile beside the `preview` profile, and keep the `preview` profile. The loop harness
-serves no checker role and no call role, and a role you leave unset runs on the conversation's
-profile, so set those 2 roles to `preview`:
+1. Prepare the test host and write the sandbox manifest, as step 1 of
+   [Check the loop harness](#check-the-loop-harness) says. Export `NIXIE_IMP_LIVE_LOOP=1`, and
+   `NIXIE_IMP_LIVE_LOOP_MODEL` with a model the account serves. Export the other variables from the
+   credential kind's row.
 
-```yaml
-models:
-  profiles:
-    # the preview profile stays here as it is
-    loop:
-      harness: loop
-      api: anthropic-messages
-      base_url: https://api.anthropic.com
-      plan_login: false
-      credential: deployment:broker
-      model: <model>
-      effort: low
-      context_window: <context_window>
-      prices: <prices>
-  roles:
-    conversation: loop
-    task: loop
-    checker: preview
-    call: preview
-```
+   | Credential kind   | `NIXIE_IMP_LIVE_LOOP_API` | `NIXIE_IMP_LIVE_LOOP_BASE_URL` | `NIXIE_IMP_LIVE_LOOP_PLAN_LOGIN` | Header the broker sets                    |
+   | ----------------- | ------------------------- | ------------------------------ | -------------------------------- | ----------------------------------------- |
+   | Anthropic API key | `anthropic-messages`      | `https://api.anthropic.com`    | unset                            | `x-api-key`, raw                          |
+   | Claude plan       | `anthropic-messages`      | `https://api.anthropic.com`    | `1`                              | `authorization`, as a bearer token        |
+   | OpenAI API key    | `openai-responses`        | `https://api.openai.com/v1`    | unset                            | `authorization`, as a bearer token        |
+   | ChatGPT plan      | `openai-responses`        | `https://chatgpt.com`          | `1`                              | the route key of the gateway's plan route |
 
-Take `api`, `base_url` and `plan_login` from the credential kind's row. Set `model` to a model the
-account serves, `context_window` to that model's window, and `prices` to its list prices, in the
-shape of the `preview` profile's. For the ChatGPT plan row, set up the model gateway and a
-`spendStop` section in `preview/config.yaml` first, as the
-[plan login runbook](chatgpt-plan-login.md) says. Then set `credential` to `deployment:<route>`, and
-remove `prices` from both profiles, because the nixie server refuses a profile with prices when
-`spendStop` is set.
+   Expect `impz info` to answer in the same shell.
 
-Send one message that needs a tool, and one that starts a task.
+2. For a key or a Claude plan, export `NIXIE_IMP_LIVE_LOOP_SECRET` with the name of a secret that
+   impd holds for the API's host. To add one, read the credential from 1Password straight into impd.
+   This example adds an Anthropic API key:
 
-Read the result in the conversation's and the task's records. Expect a `model.message` record for
-each request, with nonzero input and output tokens in its usage, and a `model.reply` record with
-`isKept: true` at the end of each turn. For the task, expect a `task.run_ended` record with the
-cause `reported`, then a `task.closed` record.
+   ```bash
+   op read 'op://nixie/<item>/<field>' |
+     impz secret add "$NIXIE_IMP_LIVE_LOOP_SECRET" --kind custom --hosts api.anthropic.com \
+       --header x-api-key --scheme raw
+   ```
+
+   For a Claude plan, use `--header authorization --scheme bearer`. For an OpenAI key, also use
+   `--hosts api.openai.com`.
+
+   Expect `impz secret ls` to list the secret for the API's host, with no upstream.
+
+3. For a ChatGPT plan, set up the model gateway's plan route and its login, and export its 4
+   variables, as steps 1 and 2 of [Check a ChatGPT plan login](#check-a-chatgpt-plan-login) say.
+   Leave `NIXIE_IMP_LIVE_LOOP_SECRET` unset. The test adds a secret of its own that holds the route
+   key, and registers its sandbox with the gateway.
+
+   Expect `GET /chatgpt-logins` to report the route as `active`.
+
+4. Run the live rows.
+
+   ```bash
+   bun run test:imp apps/server/src/sandbox/build-loop-settings.imp.test.ts -t 'live turn'
+   ```
+
+   Expect `1 pass` for the row your variables turn on, and `1 skip` for the other. A pass shows 2
+   answers. The first stops on a call to `read_tide`. The second ends with text that holds the
+   tool's result, `06:42`. Each answer holds usage with output tokens. When the first request fails,
+   the error quotes the guest's `failed` frame, such as `auth` for a credential the API refused.
+
+5. If you added a secret in step 2 for this run only, remove it.
+
+   ```bash
+   impz secret rm "$NIXIE_IMP_LIVE_LOOP_SECRET"
+   ```
+
+   Expect `impz secret ls` to list it no more.
 
 ## Clean up after testing
 
