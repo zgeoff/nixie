@@ -972,6 +972,7 @@ test("it purges a task's session and drops what the task read from the conversat
 
   await waitForCondition(() => ctx.nixie.toolResults.some((result) => result.name === 'log.read'));
 
+  const readBefore = ctx.nixie.toolResults.find((result) => result.name === 'log.read')?.result;
   const taskID = ctx.readStartedTaskID();
 
   const [sandbox] = await ctx.nixie.guest.adapter.list(taskID);
@@ -1004,6 +1005,7 @@ test("it purges a task's session and drops what the task read from the conversat
 
   invariant(next);
 
+  expect(readBefore).toInclude('lantern walk');
   expect(ctx.nixie.guest.purged).toContain(sandbox.id);
   expect(next.frame.resume).toBeNull();
   expect(next.frame.input.map((message) => message.text).join('\n')).not.toInclude('lantern walk');
