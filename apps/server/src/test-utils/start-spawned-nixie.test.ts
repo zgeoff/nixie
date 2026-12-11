@@ -194,7 +194,7 @@ test('it reads the ID of each sandbox the process double holds', async () => {
   ).toIncludeAllMembers([...ids]);
 });
 
-test("it rejects the wait for ready with the retry's message once nixie retries a start step", async () => {
+test("it rejects the wait for ready with the retry's message once nixie retries a start step before ready", async () => {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-retrying-'));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
@@ -218,7 +218,7 @@ test("it rejects the wait for ready with the retry's message once nixie retries 
   );
 });
 
-test("it rejects the wait for a release's ready with the retry's message once it retries a start step", async () => {
+test("it rejects the wait for a release's ready with the retry's message once it retries a start step before ready", async () => {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-retrying-release-'));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));

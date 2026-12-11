@@ -6,9 +6,9 @@ interface ExitState {
   readonly hasExited: boolean;
 }
 
-// nixie retries a start step that fails with no end, such as on a sandbox host whose version the
-// client refuses, so the test would otherwise end at its lane's limit with no cause. Rejects with
-// the first retry's message before ready, and settles once ready or the exit comes first.
+// nixie retries a failing start step with no end, such as on a sandbox host whose version the
+// client refuses, so without this a test ends at its lane's limit with no cause. With no retry
+// read before ready, it settles as ready does, so an exit before ready still fails the wait.
 export async function rejectOnStartRetry(
   ready: Promise<unknown>,
   nixie: Pick<NixieProcess, 'readStdout'>,
@@ -35,6 +35,8 @@ export async function rejectOnStartRetry(
       `nixie retried its start step ${String(retry['step'])}: ${String(retry['message'])}`,
     );
   }
+
+  await ready;
 }
 
 type LogLine = Readonly<Record<string, unknown>>;
