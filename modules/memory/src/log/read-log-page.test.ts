@@ -659,9 +659,7 @@ test('it shows a tool result as its fields', async () => {
     },
   ]);
 
-  expect(readFencedToolResult(page.entries[0]?.text ?? null)).toBe(
-    '{"result":{"text":"Buses run hourly"}}',
-  );
+  expect(readFencedToolResult(page.entries[0]?.text ?? null)).toBe('Buses run hourly');
 });
 
 test('it shows the command output of an action that the runner settled, with its tool, ID and status', async () => {
@@ -782,9 +780,7 @@ test.each([
     words: [],
     texts: [
       JSON.stringify({
-        result: {
-          hits: [{ link: 'L1', title: 'Tide tables', url: 'https://tides.test/a', snippet: null }],
-        },
+        hits: [{ link: 'L1', title: 'Tide tables', url: 'https://tides.test/a', snippet: null }],
       }),
     ],
   },
@@ -800,9 +796,7 @@ test.each([
     words: [],
     texts: [
       JSON.stringify({
-        result: {
-          hits: [{ link: 'L1', title: 'Tide tables', url: 'https://tides.test/a', snippet: null }],
-        },
+        hits: [{ link: 'L1', title: 'Tide tables', url: 'https://tides.test/a', snippet: null }],
       }),
     ],
   },
@@ -830,7 +824,7 @@ test.each([
     erasable: { result: { proposals: [{ proposalID: 'p1' }] } },
     sources: { proposals: 'untrusted' },
     words: [],
-    texts: ['{"result":{"proposals":[{"proposalID":"p1"}]}}'],
+    texts: ['{"proposals":[{"proposalID":"p1"}]}'],
   },
   {
     name: 'a top-level cost that the sources name',
@@ -847,7 +841,7 @@ test.each([
     },
     sources: { message: 'untrusted' },
     words: [],
-    texts: ['{"message":"the session ended while the search ran, so it returns no hits"}'],
+    texts: ['the session ended while the search ran, so it returns no hits'],
   },
   {
     name: 'a message alone, which wins over a result',

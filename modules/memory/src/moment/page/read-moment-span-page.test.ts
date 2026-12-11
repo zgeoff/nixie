@@ -197,9 +197,9 @@ test.each([
   {
     reader: 'model' as const,
     texts: [
-      '{"result":{"hits":[]}}',
-      '{"result":{"hits":[]}}',
-      '{"message":"the session ended while the search ran, so it returns no hits"}',
+      '{"hits":[]}',
+      '{"hits":[]}',
+      'the session ended while the search ran, so it returns no hits',
     ],
   },
   {

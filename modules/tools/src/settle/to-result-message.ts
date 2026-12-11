@@ -3,6 +3,7 @@ import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import type { InputBlock, InputMessage } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import type { ToolImage } from '../types';
+import { isOutsideSources } from './is-outside-sources';
 import { renderResultText } from './render-result-text';
 import type { Settled } from './types';
 
@@ -54,9 +55,8 @@ export function toResultMessage(
 // service, reaches the model inside the fence, as outside text does.
 function withUntrustedTextFenced(settled: Settled): Settled {
   const reply = settled.reply;
-  const sources = Object.values(settled.sources);
 
-  if (reply.kind !== 'text' || !sources.every((source) => source === 'untrusted')) {
+  if (reply.kind !== 'text' || !isOutsideSources(settled.sources)) {
     return settled;
   }
 

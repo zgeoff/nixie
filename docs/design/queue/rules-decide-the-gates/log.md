@@ -28,9 +28,8 @@ log.read_image({ eventID: '96180', number: 1 }); // any thread
 
 ## Constraints
 
-- `log.read`, its search and `log.read_image` read the caller's own thread unless `thread` names
-  another. A task names the conversation as `conversation`, and any caller names a task by its short
-  ID.
+- `log.read` and its search read the caller's own thread unless `thread` names another. A task names
+  the conversation as `conversation`, and any caller names a task by its short ID.
 - Opening one event by its ID, with `record` or with `log.read_image`, works from any thread, and
   the event keeps its source marking.
 - A forget clears the forgotten content from every task session, since any task can read any thread.
