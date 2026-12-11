@@ -79,6 +79,23 @@ test('it gives up on a guest whose stop never ends after 5 seconds, logs it and 
   });
 });
 
+test('it ends the stop of an abandoned guest whose removal never ends', async () => {
+  const ctx = setupTest();
+
+  const guest = ctx.bound(
+    () => new Promise<void>(() => {}),
+    () => new Promise<void>(() => {}),
+  );
+
+  const stopped = guest.stop();
+
+  await waitForCondition(() => ctx.clock.countPending() === 1);
+
+  ctx.clock.advance(5000);
+
+  await expect(stopped).toResolve();
+});
+
 test('it logs and drops a removal of an abandoned guest that fails', async () => {
   const ctx = setupTest();
 
@@ -94,6 +111,7 @@ test('it logs and drops a removal of an abandoned guest that fails', async () =>
   ctx.clock.advance(5000);
 
   await stopped;
+  await waitForCondition(() => ctx.events.length === 2);
 
   expect(ctx.events).toStrictEqual([
     ['loop_guest.stop_abandoned', { waitedMs: 5000 }],

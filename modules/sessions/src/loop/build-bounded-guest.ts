@@ -12,7 +12,7 @@ export interface BoundedGuestOptions {
 
 // The guest with a stop that calls the guest's own stop once and waits for it at most abortWaitMs,
 // however many callers wait. A guest that never stops holds no session guard and no forget, and the
-// abandon hook removes what holds it.
+// abandon hook removes what holds it while the stop goes on; a failure of the removal is logged.
 export function buildBoundedGuest(guest: LoopGuest, options: BoundedGuestOptions): LoopGuest {
   const state: { stopped: Promise<void> | null } = { stopped: null };
 
@@ -40,7 +40,8 @@ async function waitForStop(guest: LoopGuest, options: BoundedGuestOptions): Prom
   if (first === 'waited') {
     options.log('loop_guest.stop_abandoned', { waitedMs: abortWaitMs });
 
-    await runAbandonHook(options);
+    // the removal can stall as the guest's stop did, so the stop waits for neither
+    void runAbandonHook(options);
   }
 }
 
