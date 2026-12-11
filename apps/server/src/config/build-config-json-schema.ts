@@ -107,6 +107,15 @@ const releaseRules: readonly ReleaseRule[] = [
     path: ['properties', 'time', 'properties', 'default_zone'],
     keywords: () => ({ enum: Intl.supportedValuesOf('timeZone') }),
   },
+
+  // A release build refuses each role and selectable model on the loop harness, which the schema
+  // cannot follow from a role to its profile, so the schema refuses every loop profile.
+  {
+    path: ['properties', 'models', 'properties', 'profiles', 'additionalProperties'],
+    keywords: (node) => ({
+      oneOf: toSchemaNodes(node['oneOf']).filter((profile) => isNotLoopProfile(profile)),
+    }),
+  },
 ];
 
 export function buildConfigJSONSchema(): Record<string, unknown> {
@@ -130,6 +139,21 @@ function toStrings(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
 }
 
+function toSchemaNodes(value: unknown): readonly Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter((item) => isSchemaNode(item)) : [];
+}
+
+function isSchemaNode(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNotLoopProfile(profile: Readonly<Record<string, unknown>>): boolean {
+  const properties = profile['properties'];
+  const harness = isSchemaNode(properties) ? properties['harness'] : undefined;
+
+  return !isSchemaNode(harness) || harness['const'] !== 'loop';
+}
+
 function getSchemaNode(schema: unknown, path: readonly string[]): Record<string, unknown> {
   let node = schema;
 
@@ -145,8 +169,4 @@ function getSchemaNode(schema: unknown, path: readonly string[]): Record<string,
   invariant(isSchemaNode(node), `the config schema has no node at ${path.join('.')}`);
 
   return node;
-}
-
-function isSchemaNode(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

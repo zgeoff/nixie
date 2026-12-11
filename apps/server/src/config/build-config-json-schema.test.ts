@@ -135,6 +135,41 @@ test.each([
   expect([isPublished, isRuntime]).toStrictEqual([row.isAccepted, row.isAccepted]);
 });
 
+test('it agrees with the runtime check of a release build that refuses a role on a loop profile', () => {
+  Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
+
+  onTestFinished(() => {
+    Object.assign(globalThis, { NIXIE_TEST_BUILD: true });
+  });
+
+  const ctx = setupTest();
+
+  const config = {
+    models: {
+      profiles: {
+        main: {
+          harness: 'loop',
+          api: 'anthropic-messages',
+          base_url: 'https://models.example.com',
+          credential: 'deployment:models',
+          model: 'model-large',
+          effort: 'medium',
+          context_window: 200_000,
+          prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+        },
+      },
+      roles: { conversation: 'main' },
+    },
+    imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
+    definitions: { source: { kind: 'path', path: '/definitions' } },
+  };
+
+  const isPublished = ctx.validate(config).valid;
+  const isRuntime = deploymentConfigSchema.safeParse(config).success;
+
+  expect([isPublished, isRuntime]).toStrictEqual([false, false]);
+});
+
 test('it refuses an unknown key in a section', () => {
   Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
 
