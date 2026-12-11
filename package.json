@@ -84,7 +84,7 @@
       "@wringer/terminal": "0.1.15",
       "@zgeoff/chex": "0.9.7",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
-      "@zgeoff/rig": "0.3.16",
+      "@zgeoff/rig": "0.3.17",
       "@zgeoff/std": "0.8.2",
       "@zgeoff/testing": "0.5.5",
       "babel-plugin-react-compiler": "1.0.0",
