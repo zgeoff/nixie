@@ -167,23 +167,28 @@ function collectMarkers(message: InboxMessage): readonly string[] {
     .filter((marker) => !message.text.includes(marker));
 }
 
-// Each image follows its marker, as the inbox renders it for the older guest. The block names the
-// image by the digest of its bytes, which the record holds as an attachment.
+// Each image follows its marker, as the inbox renders it for the older guest, unless the message's
+// text holds the marker already, as an approved call's result does. The block names the image by
+// the digest of its bytes, which the record holds as an attachment.
 function toInputBlocks(message: RenderedMessage): InputBlock[] {
   const text: InputBlock[] = message.text === '' ? [] : [{ type: 'text', text: message.text }];
 
-  return [...text, ...(message.images ?? []).flatMap((image) => toImageBlocks(image))];
+  return [
+    ...text,
+    ...(message.images ?? []).flatMap((image) =>
+      toImageBlocks(image, message.text.includes(image.marker)),
+    ),
+  ];
 }
 
-function toImageBlocks(image: InboxImage): readonly InputBlock[] {
+function toImageBlocks(image: InboxImage, isMarkedInText: boolean): readonly InputBlock[] {
   const bytes = Uint8Array.fromBase64(image.data);
 
-  return [
-    { type: 'text', text: image.marker },
-    {
-      type: 'image',
-      mediaType: image.mediaType,
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-    },
-  ];
+  const block: InputBlock = {
+    type: 'image',
+    mediaType: image.mediaType,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  };
+
+  return isMarkedInText ? [block] : [{ type: 'text', text: image.marker }, block];
 }

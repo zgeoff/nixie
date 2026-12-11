@@ -2048,7 +2048,7 @@ test('it runs an approved call before its request, sends its outcome, and leaves
   });
 });
 
-test("it sends the images an approved call returned with the call's outcome", async () => {
+test("it sends the images an approved call returned with the call's outcome, each with one marker", async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
@@ -2071,7 +2071,13 @@ test("it sends the images an approved call returned with the call's outcome", as
         )
       : [];
 
-  expect(images).toStrictEqual([{ type: 'image', mediaType: 'image/png', data: photo.toBase64() }]);
+  expect({
+    images,
+    markers: JSON.stringify(sent).match(/<tool-image id=/gu)?.length,
+  }).toStrictEqual({
+    images: [{ type: 'image', mediaType: 'image/png', data: photo.toBase64() }],
+    markers: 1,
+  });
 });
 
 test('it runs no approved call in a step that a forget cut after its claim, and the next step runs the call once', async () => {
