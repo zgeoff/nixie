@@ -1,7 +1,13 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import { countInputBytes, modelRequestStartedCodec } from '@heynixie/models';
 import type { TurnProfile } from '@heynixie/wire/guest';
-import type { FrameInput, LoopHostFrame, LoopTurnProfile, ModelInput } from '@heynixie/wire/loop';
+import type {
+  FrameBlock,
+  FrameInput,
+  LoopHostFrame,
+  LoopTurnProfile,
+  ModelInput,
+} from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
 import { probeStepCut } from './probe-step-cut';
@@ -21,6 +27,9 @@ export interface ModelRequest {
   // the input as serializeInput gives it, which the request's start counts, and its hash
   readonly serialized: string;
   readonly inputHash: string;
+
+  // the bytes of each image the input names, in base64, by their SHA-256
+  readonly images: ReadonlyMap<string, string>;
 }
 
 export interface SentRequest {
@@ -76,7 +85,7 @@ export async function runModelRequest(
     type: 'request' as const,
     request,
     profile: pickLoopTurnProfile(run.turnProfile),
-    input: toFrameInput(model.input),
+    input: toFrameInput(model.input, model.images),
   };
 
   const end = await runGuestRequest(loop, guest, frame, {
@@ -197,17 +206,23 @@ function pickLoopTurnProfile(turnProfile: TurnProfile): LoopTurnProfile {
   return turnProfile;
 }
 
-// The loop step stores no image yet, so each block it sends is text.
-function toFrameInput(input: ModelInput): FrameInput {
+// The frame carries each image's bytes, in base64, in place of its digest.
+function toFrameInput(input: ModelInput, images: ReadonlyMap<string, string>): FrameInput {
   const messages = input.messages.map((message) => {
     if (message.role === 'assistant') {
       return message;
     }
 
-    const content = message.content.map((block) => {
-      invariant(block.type === 'text', 'the loop step sends no image');
+    const content = message.content.map((block): FrameBlock => {
+      if (block.type === 'text') {
+        return block;
+      }
 
-      return block;
+      const data = images.get(block.sha256);
+
+      invariant(data !== undefined, `the step read no bytes for image ${block.sha256}`);
+
+      return { type: 'image', mediaType: block.mediaType, data };
     });
 
     return { ...message, content };

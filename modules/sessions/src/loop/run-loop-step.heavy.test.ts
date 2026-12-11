@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
-import { readRecords } from '@heynixie/log/records';
+import { readRecordAttachments, readRecords } from '@heynixie/log/records';
 import { bindHarness } from '@heynixie/models';
 import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
@@ -10,12 +11,15 @@ import { createConversationTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { buildMockLoopAnswer } from '../test-utils/build-mock-loop-answer';
 import type { ScriptedLoopGuest, ScriptedReply } from '../test-utils/build-scripted-loop-guest';
 import { buildScriptedLoopGuest } from '../test-utils/build-scripted-loop-guest';
 import { runNextStep } from '../test-utils/run-next-step';
 import { startTestSessionHost } from '../test-utils/start-test-session-host';
+import type { ImageTally } from '../types';
 import type { StartLoopGuest } from './types';
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
@@ -25,10 +29,37 @@ interface RunnerOverrides {
 
   // the guest start the runner uses, around the scripted guest's
   readonly startGuest?: (scripted: ScriptedLoopGuest) => StartLoopGuest;
+
+  // the loop profile's image limit, which keeps its default unless a test gives one
+  readonly images?: ImageTally;
 }
 
 async function setupTest() {
   const clock = createFakeClock({ startMs: 1_000_000 });
+
+  const photos = [
+    { mediaType: 'image/png', bytes: new Uint8Array(6).fill(7) },
+    { mediaType: 'image/png', bytes: new Uint8Array(6).fill(8) },
+  ];
+
+  const roomLeft = z.strictObject({ count: z.int(), bytes: z.int() });
+
+  // returns 2 photos, with the room fields that an image tool reports on the older harnesses
+  const photoTool = buildMockToolDefinition({
+    name: 'beds_photo',
+    output: z.strictObject({ text: z.string(), isShown: z.boolean(), roomLeft }),
+    declaration: { results: { isShown: 'owner_data', roomLeft: 'owner_data' } },
+    run: () =>
+      Promise.resolve({
+        status: 'ok',
+        result: {
+          text: 'Two photos of bed 3.',
+          isShown: true,
+          roomLeft: { count: 98, bytes: 4096 },
+        },
+        images: photos,
+      }),
+  });
 
   const host = await startTestSessionHost({
     clock,
@@ -37,6 +68,7 @@ async function setupTest() {
         name: 'notes_read',
         run: () => Promise.resolve({ status: 'ok', result: { text: 'Bed 3 holds kale.' } }),
       }),
+      photoTool,
     ],
   });
 
@@ -56,6 +88,7 @@ async function setupTest() {
         model: 'claude-test-1',
         baseURL: 'http://broker.test/anthropic',
         effort: 'medium',
+        ...(overrides.images === undefined ? {} : { images: overrides.images }),
       });
 
       const runner = await startConversationRunner({
@@ -67,7 +100,7 @@ async function setupTest() {
         store: credentials.store,
         sandboxes: overrides.sandboxes ?? host.sandboxes,
         tools: host.endpoint,
-        toolNames: ['notes_read'],
+        toolNames: ['notes_read', 'beds_photo'],
         image: 'conversation',
         limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
         command: { argv: ['bun', '/opt/nixie/conversation/src/main.ts'], env: {} },
@@ -114,6 +147,11 @@ async function setupTest() {
         },
       ]),
     runNextStep: (runner: Runner) => runNextStep(host.context, runner.runStep),
+    readAttachments: async (sequence: number) => {
+      const found = await readRecordAttachments(host.context.log, [sequence]);
+
+      return found.get(sequence);
+    },
     readKinds: async (kinds: readonly RecordKind[]) => {
       const entries = await readRecords(host.context.log, {
         afterSequence: 0,
@@ -383,4 +421,149 @@ test("it starts the conversation's next step in a new sandbox once a step abando
     isNewSandbox: next !== abandoned,
     destroys,
   }).toStrictEqual({ starts: 2, isNewSandbox: true, destroys: startedIn.slice(0, 1) });
+});
+
+test("it stores a result's images as blocks with their bytes attached, sends them in base64, and leaves the room fields and the session's image count out", async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    {
+      kind: 'answer',
+      answer: {
+        type: 'answer',
+        stop: 'calls',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'call', id: 'toolu_1', name: 'beds_photo', input: { query: 'bed 3' } }],
+          source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
+        },
+        usage: {
+          uncachedInputTokens: 300,
+          cacheReadTokens: 0,
+          cacheWrite5mTokens: 0,
+          cacheWrite1hTokens: 0,
+          outputTokens: 20,
+        },
+      },
+    },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+  ]);
+
+  await ctx.writeMessage('Show me bed 3.');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const inputs = await ctx.readKinds(['model.input_added']);
+
+  const result = inputs.find((record) => record.payload['source'] === 'tool');
+
+  invariant(result?.erasable.status === 'readable', 'the step stored no readable result');
+
+  const [ended] = await ctx.readKinds(['model.turn_ended']);
+  const attachments = await ctx.readAttachments(result.sequence);
+
+  const sent = started.scripted.sent.at(-1);
+  const text = JSON.stringify(result.erasable.fields);
+
+  const first = new Uint8Array(6).fill(7);
+  const second = new Uint8Array(6).fill(8);
+
+  expect({
+    hasRoomFields: text.includes('isShown') || text.includes('roomLeft'),
+    stored: result.erasable.fields['messages'],
+    attachments,
+    sent: sent?.type === 'request' ? sent.input.messages.at(-1) : null,
+    session: [ended?.payload['sessionImageBytes'], ended?.payload['sessionImageCount']],
+  }).toStrictEqual({
+    hasRoomFields: false,
+    stored: [
+      {
+        role: 'result',
+        call: 0,
+        isError: false,
+        content: [
+          { type: 'text', text: expect.stringContaining('Two photos of bed 3.') },
+          {
+            type: 'image',
+            mediaType: 'image/png',
+            sha256: createHash('sha256').update(first).digest('hex'),
+          },
+          {
+            type: 'image',
+            mediaType: 'image/png',
+            sha256: createHash('sha256').update(second).digest('hex'),
+          },
+        ],
+      },
+    ],
+    attachments: {
+      status: 'readable',
+      attachments: [first, second],
+    },
+    sent: {
+      role: 'result',
+      call: 0,
+      isError: false,
+      content: [
+        { type: 'text', text: expect.stringContaining('Two photos of bed 3.') },
+        { type: 'image', mediaType: 'image/png', data: first.toBase64() },
+        { type: 'image', mediaType: 'image/png', data: second.toBase64() },
+      ],
+    },
+    session: [0, 0],
+  });
+});
+
+test('it sends nothing after a result whose images alone pass the limit, and throws a final step error that waits for you', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      {
+        kind: 'answer',
+        answer: {
+          type: 'answer',
+          stop: 'calls',
+          message: {
+            role: 'assistant',
+            content: [
+              { type: 'call', id: 'toolu_1', name: 'beds_photo', input: { query: 'bed 3' } },
+            ],
+            source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
+          },
+          usage: {
+            uncachedInputTokens: 300,
+            cacheReadTokens: 0,
+            cacheWrite5mTokens: 0,
+            cacheWrite1hTokens: 0,
+            outputTokens: 20,
+          },
+        },
+      },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    ],
+    { images: { count: 1, bytes: 1_000_000 } },
+  );
+
+  await ctx.writeMessage('Show me bed 3.');
+  await ctx.runNextStep(started.runner);
+  await ctx.runNextStep(started.runner);
+
+  const records = await ctx.readKinds([
+    'model.input_added',
+    'model.request_started',
+    'task.step_errored',
+  ]);
+
+  expect(
+    records.map((record) => [
+      record.kind,
+      record.payload['source'] ?? record.payload['reason'] ?? null,
+    ]),
+  ).toStrictEqual([
+    ['model.input_added', 'inbox'],
+    ['model.request_started', null],
+    ['model.input_added', 'tool'],
+    ['task.step_errored', 'images_over_limit'],
+  ]);
 });

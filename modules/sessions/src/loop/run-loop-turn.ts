@@ -10,6 +10,7 @@ import { pickCompactionRefusal } from './pick-compaction-refusal';
 import { pickTurnEnd } from './pick-turn-end';
 import { pickTurnFacts } from './pick-turn-facts';
 import { readLoopSystemPrompt } from './read-loop-system-prompt';
+import { requireImagesWithinLimit } from './require-images-within-limit';
 import type { CompactionEnd } from './run-compaction';
 import { runCompaction } from './run-compaction';
 import { runTurnRequest } from './run-turn-request';
@@ -17,10 +18,12 @@ import type { LoopStep } from './types';
 import { writeTranscriptOpening } from './write-transcript-opening';
 import { writeTurnInput } from './write-turn-input';
 
-// Writes the opening the thread needs, compacts when the threshold or an earlier overflow asks for
-// it, stores the inbox and sends the turn's request. A step compacts at most once, and checks the
+// Refuses images no request can carry, writes the opening the thread needs, compacts when asked,
+// stores the inbox and sends the turn's request. A step compacts at most once, and checks the
 // request limit and the interrupt before every request it sends.
 export async function runLoopTurn(loop: LoopStep): Promise<void> {
+  await requireImagesWithinLimit(loop);
+
   const sent = await readOpeningDefinitions(loop);
   const start = await writeTranscriptOpening(loop, sent);
 

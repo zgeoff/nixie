@@ -1,9 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { startTestActions } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import { erasureFinishedCodec } from '@heynixie/log/erasure';
 import type { RecordKind } from '@heynixie/log/records';
 import {
+  readRecordAttachments,
   readRecords,
   removeThreadKindKeys,
   withWriteTransaction,
@@ -11,6 +13,7 @@ import {
 } from '@heynixie/log/records';
 import {
   bindHarness,
+  modelInputAddedCodec,
   modelRequestStartedCodec,
   modelSessionInvalidatedCodec,
   writeTranscriptInvalidations,
@@ -43,12 +46,14 @@ import type { StartLoopGuest } from './types';
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
 interface RunnerOptions {
-  readonly imageBudget?: ImageTally;
   readonly startGuest?: StartLoopGuest;
   readonly spend?: TurnStop;
 
   // the window of the conversation's profile, which sets none unless a test gives one
   readonly contextTokens?: number;
+
+  // the loop profile's image limit, which keeps its default unless a test gives one
+  readonly images?: ImageTally;
 }
 
 async function setupTest() {
@@ -166,10 +171,10 @@ async function setupTest() {
         model: 'claude-test-1',
         baseURL: 'http://broker.test/anthropic',
         effort: 'medium',
+        ...(options.images === undefined ? {} : { images: options.images }),
       });
 
       const runner = await startConversationRunner({
-        ...(options.imageBudget === undefined ? {} : { imageBudget: options.imageBudget }),
         ...(options.spend === undefined ? {} : { spend: options.spend }),
         context: tasks.context,
 
@@ -238,7 +243,32 @@ async function setupTest() {
 
       return runNextStep(tasks.context, runner.runStep);
     },
+
+    // a message with a PNG image for each of the bytes, then the step that reads it
+    sendImages: async (
+      runner: Runner,
+      text: string,
+      images: readonly Uint8Array<ArrayBuffer>[],
+    ) => {
+      await writeInboxRecords(tasks.context, [
+        {
+          kind: 'owner_message',
+          definitions: { snapshotHash: 'sha256:test' },
+          thread: 'conversation',
+          payload: { images: images.map(() => ({ mediaType: 'image/png' })) },
+          erasable: { text },
+          attachments: images,
+        },
+      ]);
+
+      return runNextStep(tasks.context, runner.runStep);
+    },
     runNextStep: (runner: Runner) => runNextStep(tasks.context, runner.runStep),
+    readAttachments: async (sequence: number) => {
+      const found = await readRecordAttachments(tasks.context.log, [sequence]);
+
+      return found.get(sequence);
+    },
 
     // the record that ends a forget of one record, as the erasure runner writes it
     writeForgetFinished: () =>
@@ -2186,12 +2216,12 @@ test('it removes the keys before an opening a kill left unsent in a step that se
   ]);
 });
 
-test('it sends the text of every unread message, however many images they hold', async () => {
+test("it takes unread messages up to the profile's image limit, and leaves the rest for the next step", async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner(
-    [{ kind: 'answer', answer: buildMockLoopAnswer('Both plans fit the bed.') }],
-    { imageBudget: { bytes: 1_000_000, count: 1 } },
+    [{ kind: 'answer', answer: buildMockLoopAnswer('The first plan fits the bed.') }],
+    { images: { bytes: 1_000_000, count: 1 } },
   );
 
   await writeInboxRecords(ctx.context, [
@@ -2215,9 +2245,246 @@ test('it sends the text of every unread message, however many images they hold',
 
   await ctx.runNextStep(started.runner);
 
+  const [input] = await ctx.readKinds(['model.input_added']);
+
   const sent = JSON.stringify(started.scripted.sent.at(0));
 
-  expect(sent).toIncludeMultiple(['The first plan.', 'The second plan.']);
+  expect({
+    read: input?.payload['read'],
+    hasFirst: sent.includes('The first plan.'),
+    hasSecond: sent.includes('The second plan.'),
+  }).toStrictEqual({ read: [expect.any(Number)], hasFirst: true, hasSecond: false });
+});
+
+test('it stores each image of a message as a block with its digest, keeps its bytes as an attachment, and sends them in base64', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Both plans fit the bed.') },
+  ]);
+
+  const first = new Uint8Array(6).fill(1);
+  const second = new Uint8Array(6).fill(2);
+
+  await ctx.sendImages(started.runner, 'Two plans for bed 3.', [first, second]);
+
+  const [input] = await ctx.readKinds(['model.input_added']);
+
+  invariant(input !== undefined, 'the step stored no input');
+
+  const sent = started.scripted.sent.at(0);
+
+  const attachments = await ctx.readAttachments(input.sequence);
+
+  const firstMarker = expect.stringMatching(/^<dropped-image id="[^"]+" n="1"\/>$/u);
+  const secondMarker = expect.stringMatching(/^<dropped-image id="[^"]+" n="2"\/>$/u);
+
+  expect({
+    stored: input.erasable,
+    attachments,
+    sent: sent?.type === 'request' ? sent.input.messages.at(-1) : null,
+  }).toStrictEqual({
+    stored: {
+      status: 'readable',
+      fields: {
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: expect.stringContaining('Two plans for bed 3.') },
+              { type: 'text', text: firstMarker },
+              {
+                type: 'image',
+                mediaType: 'image/png',
+                sha256: createHash('sha256').update(first).digest('hex'),
+              },
+              { type: 'text', text: secondMarker },
+              {
+                type: 'image',
+                mediaType: 'image/png',
+                sha256: createHash('sha256').update(second).digest('hex'),
+              },
+            ],
+          },
+        ],
+      },
+    },
+    attachments: { status: 'readable', attachments: [first, second] },
+    sent: {
+      role: 'user',
+      content: [
+        { type: 'text', text: expect.stringContaining('Two plans for bed 3.') },
+        { type: 'text', text: firstMarker },
+        { type: 'image', mediaType: 'image/png', data: first.toBase64() },
+        { type: 'text', text: secondMarker },
+        { type: 'image', mediaType: 'image/png', data: second.toBase64() },
+      ],
+    },
+  });
+});
+
+test('it sends a request that carries exactly the image limit and writes no images record', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+    ],
+    { images: { count: 2, bytes: 16 } },
+  );
+
+  await ctx.sendImages(started.runner, 'Bed 3.', [new Uint8Array(6).fill(1)]);
+  await ctx.sendImages(started.runner, 'Bed 4.', [new Uint8Array(6).fill(2)]);
+
+  const inputs = await ctx.readKinds(['model.input_added']);
+
+  const sent = JSON.stringify(started.scripted.sent.at(-1));
+
+  expect({
+    sources: inputs.map((record) => record.payload['source']),
+    images: sent.match(/"type":"image"/gu)?.length,
+  }).toStrictEqual({ sources: ['inbox', 'inbox'], images: 2 });
+});
+
+test('it refuses a message whose images alone pass the limit with a final step error that waits for you, and sends nothing', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+    { images: { count: 1, bytes: 1_000_000 } },
+  );
+
+  await ctx.sendImages(started.runner, 'Two plans for bed 3.', [
+    new Uint8Array(6).fill(1),
+    new Uint8Array(6).fill(2),
+  ]);
+
+  const records = await ctx.readKinds([
+    'model.transcript_opened',
+    'model.input_added',
+    'model.request_started',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload])).toMatchObject([
+    [
+      'task.step_errored',
+      {
+        reason: 'images_over_limit',
+        nextState: 'waiting',
+        cause: expect.stringContaining('Send fewer or smaller images.'),
+      },
+    ],
+  ]);
+});
+
+test('it leaves the oldest images out with an images record and its notice once the input passes the count, and sends their markers', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+    ],
+    { images: { count: 2, bytes: 1_000_000 } },
+  );
+
+  await ctx.sendImages(started.runner, 'Bed 3.', [
+    new Uint8Array(6).fill(1),
+    new Uint8Array(6).fill(2),
+  ]);
+
+  const third = new Uint8Array(6).fill(3);
+
+  await ctx.sendImages(started.runner, 'Bed 4.', [third]);
+
+  const records = await ctx.readKinds(['model.input_added', 'model.request_started']);
+
+  const [firstInput, , secondInput] = records;
+
+  invariant(firstInput !== undefined && secondInput !== undefined, 'the step stored no input');
+
+  const sent = started.scripted.sent.at(-1);
+
+  // the erasable fields as JSON, which the matchers read
+  const markers: unknown = records.at(-3)?.erasable;
+  const notice: unknown = records.at(-2)?.erasable;
+  const firstMarker = expect.stringMatching(/^<dropped-image id="[^"]+" n="1"\/>$/u);
+  const secondMarker = expect.stringMatching(/^<dropped-image id="[^"]+" n="2"\/>$/u);
+
+  expect({
+    records: records.map((record) => [
+      record.kind,
+      record.payload['source'] ?? null,
+      record.payload['from'] ?? null,
+    ]),
+    markers,
+    notice,
+    sent: sent?.type === 'request' ? sent.input.messages.slice(-4) : null,
+  }).toStrictEqual({
+    records: [
+      ['model.input_added', 'inbox', null],
+      ['model.request_started', null, null],
+      ['model.input_added', 'inbox', null],
+      ['model.input_added', 'images', secondInput.sequence],
+      ['model.input_added', 'notice', null],
+      ['model.request_started', null, null],
+    ],
+    markers: {
+      status: 'readable',
+      fields: {
+        messages: [],
+        markers: [
+          { record: firstInput.sequence, place: 0, text: firstMarker },
+          { record: firstInput.sequence, place: 1, text: secondMarker },
+        ],
+      },
+    },
+    notice: {
+      status: 'readable',
+      fields: {
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: expect.stringMatching(
+                  /^<system-message type="images"[^>]*>\n.*left out 2 older images\./u,
+                ),
+              },
+            ],
+          },
+        ],
+      },
+    },
+    sent: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: expect.stringContaining('Bed 3.') },
+          { type: 'text', text: firstMarker },
+          { type: 'text', text: firstMarker },
+          { type: 'text', text: secondMarker },
+          { type: 'text', text: secondMarker },
+        ],
+      },
+      expect.objectContaining({ role: 'assistant' }),
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: expect.stringContaining('Bed 4.') },
+          { type: 'text', text: firstMarker },
+          { type: 'image', mediaType: 'image/png', data: third.toBase64() },
+        ],
+      },
+      {
+        role: 'user',
+        content: [{ type: 'text', text: expect.stringContaining('left out 2 older images') }],
+      },
+    ],
+  });
 });
 
 test('it stores the request as failed with the guest error and fails the step when no guest starts', async () => {
@@ -2357,4 +2624,162 @@ test("it stores no step error of a failed conversation step once a forget finish
     kinds: ['task.step_interrupted', 'task.lease_expired'],
     holdsDetail: false,
   });
+});
+
+test('it keeps every marker of the earlier images record in a later one, word for word, and adds its own', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 5 holds beans.') },
+    ],
+    { images: { count: 2, bytes: 1_000_000 } },
+  );
+
+  await ctx.sendImages(started.runner, 'Bed 3.', [
+    new Uint8Array(6).fill(1),
+    new Uint8Array(6).fill(2),
+  ]);
+
+  await ctx.sendImages(started.runner, 'Bed 4.', [new Uint8Array(6).fill(3)]);
+
+  await ctx.sendImages(started.runner, 'Bed 5.', [
+    new Uint8Array(6).fill(4),
+    new Uint8Array(6).fill(5),
+  ]);
+
+  const records = await ctx.readKinds(['model.input_added']);
+
+  const inboxes = records.filter((record) => record.payload['source'] === 'inbox');
+  const cuts = records.filter((record) => record.payload['source'] === 'images');
+
+  const [earlier, later] = cuts.map((record) =>
+    record.erasable.status === 'readable' ? record.erasable.fields['markers'] : null,
+  );
+
+  expect({ from: cuts.map((record) => record.payload['from']), later }).toStrictEqual({
+    from: [inboxes[1]?.sequence, inboxes[2]?.sequence],
+    later: [
+      ...(Array.isArray(earlier) ? earlier : []),
+      {
+        record: inboxes[1]?.sequence,
+        place: 0,
+        text: expect.stringMatching(/^<dropped-image id="[^"]+" n="1"\/>$/u),
+      },
+    ],
+  });
+});
+
+test('it sends the input before an images record again byte for byte at the start of the next request', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 5 is empty.') },
+    ],
+    { images: { count: 2, bytes: 1_000_000 } },
+  );
+
+  await ctx.sendImages(started.runner, 'Bed 3.', [
+    new Uint8Array(6).fill(1),
+    new Uint8Array(6).fill(2),
+  ]);
+
+  await ctx.sendImages(started.runner, 'Bed 4.', [new Uint8Array(6).fill(3)]);
+  await ctx.sendMessage(started.runner, 'What about bed 5?');
+
+  const [, cut, next] = started.scripted.sent.map((frame) =>
+    frame.type === 'request' ? frame.input.messages : [],
+  );
+
+  expect(JSON.stringify(next?.slice(0, cut?.length ?? 0))).toBe(JSON.stringify(cut));
+});
+
+test('it stores neither the images record nor its notice and ends the step held when a forget finishes before they are written', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [{ kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') }],
+    { images: { count: 2, bytes: 1_000_000 } },
+  );
+
+  await ctx.sendImages(started.runner, 'Bed 3.', [
+    new Uint8Array(6).fill(1),
+    new Uint8Array(6).fill(2),
+  ]);
+
+  setFaultPointHandler(async (id, fault) => {
+    if (id === 'loop.images.before' && fault.id === 'conversation') {
+      await ctx.writeForgetFinished();
+    }
+  });
+
+  onTestFinished(() => {
+    setFaultPointHandler(null);
+  });
+
+  await ctx.sendImages(started.runner, 'Bed 4.', [new Uint8Array(6).fill(3)]);
+
+  const records = await ctx.readKinds([
+    'model.input_added',
+    'model.request_started',
+    'task.step_interrupted',
+  ]);
+
+  expect(
+    records.map((record) => [
+      record.kind,
+      record.payload['source'] ?? null,
+      record.payload['isHeld'] ?? null,
+    ]),
+  ).toStrictEqual([
+    ['model.input_added', 'inbox', null],
+    ['model.request_started', null, null],
+    ['model.input_added', 'inbox', null],
+    ['task.step_interrupted', null, true],
+  ]);
+});
+
+test('it sends nothing and throws a step error that waits for you when an images record cuts an image it holds no marker for', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  await ctx.sendImages(started.runner, 'Bed 3.', [new Uint8Array(6).fill(1)]);
+
+  const [input] = await ctx.readKinds(['model.input_added']);
+  const [message] = await ctx.readKinds(['model.message']);
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.input_added',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: modelInputAddedCodec.encode(
+        modelInputAddedCodec.parse({
+          model: input?.payload['model'],
+          profile: input?.payload['profile'],
+          source: 'images',
+          from: (message?.sequence ?? 0) + 1,
+        }),
+      ),
+      erasable: { messages: [], markers: [] },
+    },
+  ]);
+
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const records = await ctx.readKinds(['model.request_started', 'task.step_errored']);
+
+  expect(records.map((record) => [record.kind, record.payload['reason'] ?? null])).toStrictEqual([
+    ['model.request_started', null],
+    ['task.step_errored', 'no_marker'],
+  ]);
 });

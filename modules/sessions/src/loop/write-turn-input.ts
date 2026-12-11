@@ -41,6 +41,7 @@ export async function writeTurnInput(loop: LoopStep, start: SessionStart | null)
       definitions: run.context.definitions(),
       payload: modelInputAddedCodec.encode(payload),
       erasable: { messages: rendered.messages },
+      attachments: rendered.images,
     },
   ]);
 }

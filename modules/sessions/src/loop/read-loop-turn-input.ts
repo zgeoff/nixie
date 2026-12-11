@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto';
 import type { LogRecord } from '@heynixie/log/records';
-import type { InputMessage } from '@heynixie/wire/loop';
+import type { InboxImage, InboxMessage } from '@heynixie/wire/guest';
+import type { InputBlock, InputMessage } from '@heynixie/wire/loop';
+import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';
 import { renderToldWaitNotices } from '../inbox/render-told-wait-notices';
 import type { OpeningRecord } from '../session/read-session-opening';
@@ -34,16 +37,20 @@ export interface LoopTurnInput {
   // the user messages of the inbox input, with the preamble joined to the first
   readonly messages: readonly InputMessage[];
 
+  // the bytes of each image the messages hold, in the order of their image blocks
+  readonly images: readonly Uint8Array<ArrayBuffer>[];
+
   // the inbox records those messages render, the silent ones included
   readonly read: readonly number[];
   readonly marks: LoopTurnMarks;
 }
 
-// The loop step drops each image, so no image budget may leave a message's text for a later turn.
-const unlimitedImages = { bytes: Number.POSITIVE_INFINITY, count: Number.POSITIVE_INFINITY };
+// an inbox message as the input renders it, or the preamble alone
+type RenderedMessage = Pick<InboxMessage, 'text' | 'images'>;
 
 // The state block, the preamble, the turn note, the told wait notices and the held messages join
-// the first message, as in the older step. Images stay out until the loop step counts them.
+// the first message, as in the older step. The read takes messages up to the profile's image limit,
+// and leaves the rest for the next step, but always takes the first.
 export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
@@ -53,6 +60,9 @@ export async function readLoopTurnInput(
   const times = { defaultZone: run.defaultZone, now: new Date(run.context.clock.now()) };
   const view = { messaging: run.messaging, wake: step.input.wake };
   const start = plan.start;
+  const loop = run.loop;
+
+  invariant(loop !== undefined, 'the loop step reads its input on a run with the loop harness');
 
   const turn = await readSessionTurn(
     { ...step, input: { ...step.input, inbox: unread }, marks: pickTurnMarks(step, start) },
@@ -65,7 +75,7 @@ export async function readLoopTurnInput(
   const batch = await readTurnBatch(run.context, unread, {
     times,
     view,
-    imageBudget: unlimitedImages,
+    imageBudget: loop.images,
     toldWaitNotices: step.toldWaitNotices,
   });
 
@@ -86,17 +96,23 @@ export async function readLoopTurnInput(
     renderHeldMessages(batch.records, times, view),
   ].filter((block) => block !== null);
 
-  const texts = batch.messages.map((message) => message.text);
-  const [first, ...rest] = texts;
+  const [first, ...rest] = batch.messages;
 
-  const joined =
-    first === undefined ? [preamble.join('\n\n')] : [[...preamble, first].join('\n\n'), ...rest];
+  const joined: readonly RenderedMessage[] =
+    first === undefined
+      ? [{ text: preamble.join('\n\n') }]
+      : [{ ...first, text: [...preamble, first.text].join('\n\n') }, ...rest];
+
+  const messages = joined.filter(
+    (message) => message.text !== '' || (message.images ?? []).length > 0,
+  );
+
+  const images = messages.flatMap((message) => message.images ?? []);
 
   return {
     opening: opening === null ? null : { blocks: opening.blocks, record: opening.record },
-    messages: joined
-      .filter((text) => text !== '')
-      .map((text) => ({ role: 'user', content: [{ type: 'text', text }] })),
+    messages: messages.map((message) => ({ role: 'user', content: toInputBlocks(message) })),
+    images: images.map((image) => Uint8Array.fromBase64(image.data)),
     read: batch.records.map((record) => record.sequence),
     marks: {
       pinnedCore: turn.context.pinnedCore,
@@ -114,4 +130,25 @@ function pickTurnMarks(step: SessionStep, start: SessionStart | null): SessionSt
   return start !== null || step.marks.sessionKey !== null
     ? step.marks
     : { ...step.marks, sessionKey: crypto.randomUUID() };
+}
+
+// Each image follows its marker, as the inbox renders it for the older guest. The block names the
+// image by the digest of its bytes, which the record holds as an attachment.
+function toInputBlocks(message: RenderedMessage): InputBlock[] {
+  const text: InputBlock[] = message.text === '' ? [] : [{ type: 'text', text: message.text }];
+
+  return [...text, ...(message.images ?? []).flatMap((image) => toImageBlocks(image))];
+}
+
+function toImageBlocks(image: InboxImage): readonly InputBlock[] {
+  const bytes = Uint8Array.fromBase64(image.data);
+
+  return [
+    { type: 'text', text: image.marker },
+    {
+      type: 'image',
+      mediaType: image.mediaType,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    },
+  ];
 }
