@@ -46,10 +46,10 @@ older release's compatibility with the database, configuration and shared format
    Expect a passkey check when you trust a place from an approval card, at read as well as at act.
 
    If the release notes change the API's wire format, nixie and every client need the same release.
-   Deploy the server and web images together, with no pause between them. Then reload each browser
-   tab that was open before the deploy, because that tab still calls the API in the old format. Move
-   each client outside this repo that is built from `@heynixie/contract` to the same release in the
-   same deploy.
+   Deploy the web client as soon as the server is ready, in the order for your platform below. Until
+   the web client rolls out, the old web client's calls fail. Then reload each browser tab that was
+   open before the deploy, because that tab still calls the API in the old format. Move each client
+   outside this repo that is built from `@heynixie/contract` to the same release in the same deploy.
 
 2. Before you deploy, keep a backup you can restore after the upgrade. If your backup job replaces
    the key snapshot when it next publishes a backup, see
