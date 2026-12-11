@@ -138,7 +138,7 @@ test.each(['task_end' as const, 'transcript' as const])(
   },
 );
 
-test('it carries no invalidation for an invalidation that a forget wrote with no scope', () => {
+test('it carries no invalidation for an invalidation with no scope', () => {
   const ctx = setupTest();
   const record = buildMockSessionInvalidatedRecord({ sequence: 14 });
 
