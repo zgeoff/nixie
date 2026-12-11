@@ -1,4 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
+import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
 import type { LoopGuestFrame, LoopHostFrame } from '@heynixie/wire/loop';
 import type { LoopHarness, SessionStep } from '../types';
 
@@ -17,17 +18,19 @@ export type AnswerFrame = Extract<LoopGuestFrame, { type: 'answer' }>;
 export type FailedFrame = Extract<LoopGuestFrame, { type: 'failed' }>;
 
 // A loop harness step talks to its guest through this. The step parses each frame in `frames`
-// against its schema, because the guest is untrusted, and `frames` ends when the channel closes.
+// against its schema, because the guest is untrusted. `frames` ends when the channel closes, and
+// rejects when the channel breaks, which the step reads as a failure of the guest.
 export interface LoopGuest {
   readonly send: (frame: LoopHostFrame) => Promise<void>;
   readonly frames: AsyncIterable<unknown>;
 
-  // Safe to call again, and safe to abandon: the step waits a bounded time and goes on, so the code
-  // that started the guest removes its sandbox when the stop never ends.
+  // Safe to call again, and safe to abandon: the step waits a bounded time and goes on, and then
+  // removes the guest's sandbox through its harness, because the stop never ended.
   readonly stop: () => Promise<void>;
 }
 
-export type StartLoopGuest = () => Promise<LoopGuest>;
+// Starts the guest that the command runs, in the sandbox.
+export type StartLoopGuest = (sandbox: Sandbox, command: GuestCommand) => Promise<LoopGuest>;
 
 export interface CallState {
   readonly callKey: string;

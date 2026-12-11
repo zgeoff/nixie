@@ -83,6 +83,33 @@ test('it ends the request as a guest failure when the guest refuses the request 
   });
 });
 
+test('it ends the request as a guest failure when the channel breaks on a frame', async () => {
+  const ctx = setupTest();
+
+  const guest: LoopGuest = {
+    send: () => Promise.resolve(),
+    frames: {
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.reject(new Error('the guest sent a frame that fails its schema')),
+      }),
+    },
+    stop: () => Promise.resolve(),
+  };
+
+  const end = await runLoopRequest(guest, ctx.buildRequest(), {
+    interrupt: new AbortController().signal,
+    stop: new AbortController().signal,
+    afterSend: () => Promise.resolve(),
+    log: () => {},
+  });
+
+  expect(end).toStrictEqual({
+    kind: 'guest_failed',
+    detail: 'the guest sent a frame that fails its schema',
+    usage: null,
+  });
+});
+
 test('it ends the request as a guest failure when a frame for it fails the frame schema', async () => {
   const ctx = setupTest();
 

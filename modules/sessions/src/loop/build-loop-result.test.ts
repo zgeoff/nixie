@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildMockCredentialRef } from '@heynixie/credentials/test-utils';
-import { buildMockModelProfile, buildMockRequestStartedRecord } from '@heynixie/models/test-utils';
+import { buildMockLoopProfile, buildMockRequestStartedRecord } from '@heynixie/models/test-utils';
 import { buildLoopResult } from './build-loop-result';
 
 function setupTest() {
@@ -8,8 +8,9 @@ function setupTest() {
     run: {
       frame: { kind: 'conversation' as const },
       model: { model: 'claude-test-1', profile: 'chat-direct' },
-      profile: { profile: buildMockModelProfile(), credential: buildMockCredentialRef() },
+      profile: { profile: buildMockLoopProfile(), credential: buildMockCredentialRef() },
       context: { definitions: () => ({ snapshotHash: 'sha256:test' }) },
+      harness: { contextWindow: 200_000 },
     },
   };
 }

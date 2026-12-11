@@ -10,17 +10,19 @@ import {
   writeRecords,
 } from '@heynixie/log/records';
 import {
+  bindHarness,
   modelRequestStartedCodec,
   modelSessionInvalidatedCodec,
   writeTranscriptInvalidations,
 } from '@heynixie/models';
-import { buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { setFaultPointHandler } from '@heynixie/tasks/runner';
 import type { StepInput } from '@heynixie/tasks/task';
 import { createConversationTask, taskStepErroredCodec } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
+import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { writeSessionInvalidated } from '../session/write-session-invalidated';
@@ -128,6 +130,7 @@ async function setupTest() {
 
   return {
     ...tasks,
+    sandboxes,
     tools,
     approval,
     insideGuard,
@@ -150,12 +153,21 @@ async function setupTest() {
         };
       };
 
+      const profile = buildMockLoopProfile({
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+      });
+
       const runner = await startConversationRunner({
         ...(options.imageBudget === undefined ? {} : { imageBudget: options.imageBudget }),
         ...(options.spend === undefined ? {} : { spend: options.spend }),
         context: tasks.context,
+
+        // the loop harness's record, with the window the test gives or none
+        harness: { ...bindHarness(profile), contextWindow: options.contextTokens ?? null },
         profile: {
-          profile: buildMockModelProfile({ contextTokens: options.contextTokens ?? null }),
+          profile,
           credential: buildMockCredentialRef(),
         },
         store: credentials.store,
@@ -196,15 +208,6 @@ async function setupTest() {
         clearFetchPauses: () => {},
         loop: {
           startGuest: options.startGuest ?? startCountedGuest,
-          profile: {
-            harness: 'loop',
-            api: 'anthropic-messages',
-            model: 'claude-test-1',
-            baseURL: 'http://broker.test/anthropic',
-            effort: 'medium',
-            cacheLifetime: 'short',
-            credential: { kind: 'api_key' },
-          },
           unansweredLimit: 3,
           expireAfterMs: 365 * 86_400_000,
         },
@@ -309,6 +312,54 @@ test('it answers a message and stores the transcript, a kept reply and a finishe
       { outcome: 'finished', stopReason: 'end', turns: 1, inputTokens: 300, outputTokens: 20 },
     ],
   ]);
+});
+
+test('it removes the sandbox of a guest whose stop never ends, and the next turn starts its guest in a new one', async () => {
+  const ctx = await setupTest();
+
+  const scripted = buildScriptedLoopGuest([
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+    { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+  ]);
+
+  const stops = { count: 0 };
+  const guestSandboxes: string[] = [];
+
+  const started = await ctx.startRunner([], {
+    startGuest: async (sandbox) => {
+      guestSandboxes.push(sandbox.id);
+
+      const guest = await scripted.startGuest();
+
+      return {
+        ...guest,
+        stop: () => {
+          stops.count += 1;
+
+          return stops.count === 1 ? new Promise<void>(() => {}) : guest.stop();
+        },
+      };
+    },
+  });
+
+  const sending = ctx.sendMessage(started.runner, 'What grows in bed 3?');
+
+  await waitForCondition(() => stops.count > 0 && ctx.clock.delays.includes(5000));
+
+  ctx.clock.advance(5000);
+
+  await sending;
+
+  await ctx.sendMessage(started.runner, 'And bed 4?');
+
+  const [first, second] = guestSandboxes;
+
+  invariant(first !== undefined && second !== undefined, 'two guests started');
+
+  expect({ destroyed: ctx.sandboxes.destroyed, isNewSandbox: first !== second }).toStrictEqual({
+    destroyed: [first],
+    isNewSandbox: true,
+  });
 });
 
 test('it stores an answer that holds no usage with the estimate, marked as estimated, and spends it', async () => {

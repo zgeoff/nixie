@@ -20,6 +20,7 @@ export type { FrameBlock, FrameInput } from '../../loop/frame-input';
 export { frameBlockSchema, frameInputSchema } from '../../loop/frame-input';
 export type { LoopGuestFrame } from '../../loop/loop-guest-frame';
 export { loopGuestFrameSchema } from '../../loop/loop-guest-frame';
+export { loopGuestEnvironment } from '../../loop/loop-guest-environment';
 export type { LoopHostFrame } from '../../loop/loop-host-frame';
 export { loopHostFrameSchema } from '../../loop/loop-host-frame';
 export type { LoopTurnProfile } from '../../utils/loop-turn-profile';

@@ -346,7 +346,11 @@ async function runGuardedStep(
   invariant(input.run !== null, `the sandbox runner runs a task run, and ${input.taskID} has none`);
 
   const taskRun = input.run;
-  const isLoop = runner.options.loop !== undefined;
+
+  const run = await readStartedRun(runner, input.taskID);
+
+  // the loop step runs every step of a task run on a harness record with roles
+  const isLoop = run.harness.roles !== null;
 
   // a loop step that ends before its turn, the report's rerun included, ends held after a forget
   if (isLoop) {
@@ -359,7 +363,6 @@ async function runGuardedStep(
     return rerun;
   }
 
-  const run = await readStartedRun(runner, input.taskID);
   const usage = await readRunUsage(context, taskRun);
 
   const limits = taskRun.opened.limits;
@@ -456,7 +459,7 @@ async function runTaskTurn(
 
     try {
       const isRoundOpen =
-        runner.options.loop === undefined
+        parts.run.harness.roles === null
           ? false
           : await probeOpenLoopRound(context.log, input.taskID);
 

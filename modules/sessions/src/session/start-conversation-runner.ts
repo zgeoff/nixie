@@ -7,9 +7,11 @@ import {
   readStoredFingerprint,
 } from '@heynixie/models';
 import type { Harness, ModelMeter, ResolvedProfile } from '@heynixie/models';
+import { removeSandboxes } from '@heynixie/sandbox';
 import type { RunStep, TaskMessaging, TasksContext } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ToolEndpoint, ToolRunModel } from '@heynixie/tools/definition';
+import { buildLoopHarness } from '../loop/build-loop-harness';
 import { probeForgetFinished } from '../loop/probe-forget-finished';
 import { runConversationStep } from '../step/run-conversation-step';
 import type {
@@ -17,9 +19,12 @@ import type {
   ConversationMemorySettings,
   ConversationRun,
   ImageTally,
+  LoopHarness,
+  LoopSettings,
   SessionCleanupCause,
 } from '../types';
 import { buildRoutedModel } from '../utils/build-routed-model';
+import type { KeyedHold } from '../utils/create-keyed-hold';
 import { createKeyedHold } from '../utils/create-keyed-hold';
 import { makeSessionGuard } from '../utils/make-session-guard';
 import type { StepCapturePort } from '../utils/open-step-capture';
@@ -76,8 +81,8 @@ export interface ConversationRunnerOptions {
 
   readonly inStepActions?: NonNullable<ConversationRun['inStepActions']>;
 
-  // the loop harness that a test build runs the conversation on; absent, no step runs on it
-  readonly loop?: NonNullable<ConversationRun['loop']>;
+  // what the loop step needs, which a profile whose harness record has roles requires
+  readonly loop?: LoopSettings;
 
   // set with spendStop: each step checks the turn count and the stop before its turn
   readonly spend?: NonNullable<ConversationRun['spend']>;
@@ -125,10 +130,17 @@ export async function startConversationRunner(
   // The run holds the sandbox that the model key's grant made, so a replaced stored key makes a new
   // run on a new sandbox. A stored key that no one has added yet leaves the runner with no run, so
   // nixie starts and the admin page can add the key.
-  const hold = createKeyedHold(
+  const hold: KeyedHold<ConversationRun> = createKeyedHold(
     () => readStoredFingerprint(options.store, options.profile),
-    () => createRun({ options, harness, endpoint, model, session }),
+    () => createRun({ options, harness, endpoint, model, session, loop }),
   );
+
+  // A guest whose stop never ended takes its sandbox with it, and the next step makes a new run.
+  const loop = buildLoopHarness(harness, options, async (sandbox) => {
+    hold.drop();
+
+    await removeSandboxes([sandbox], options.log);
+  });
 
   try {
     if (!(await probeStoredKeyMissing(options.store, options.profile))) {
@@ -148,7 +160,7 @@ export async function startConversationRunner(
 
       // a loop step that ends before its turn, a failed spend check included, ends held after a
       // forget finished; the loop step's own check replaces this one
-      if (options.loop !== undefined) {
+      if (loop !== undefined) {
         input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
       }
 
@@ -186,6 +198,7 @@ interface RunInput {
   readonly endpoint: ConversationRun['endpoint'];
   readonly model: ToolRunModel;
   readonly session: ConversationRun['session'];
+  readonly loop: LoopHarness | undefined;
 }
 
 const defaultMemorySettings: Omit<ConversationMemorySettings, 'ownerName'> = {
@@ -200,7 +213,7 @@ const defaultCompaction: CompactionSettings = {
 };
 
 async function createRun(input: RunInput): Promise<ConversationRun> {
-  const options = input.options;
+  const { loop: _, ...options } = input.options;
 
   const secret = await grantModelSecret(options.profile, input.harness, options);
   const sandbox = await setupConversationSandbox({ ...options, harness: input.harness }, secret);
@@ -229,5 +242,6 @@ async function createRun(input: RunInput): Promise<ConversationRun> {
     messaging: options.messaging,
     imageBudget: options.imageBudget ?? sessionImageBudget,
     session: input.session,
+    ...(input.loop === undefined ? {} : { loop: input.loop }),
   };
 }

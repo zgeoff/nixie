@@ -1,6 +1,8 @@
 import type { Sandbox } from '@heynixie/sandbox';
+import { removeSandboxes } from '@heynixie/sandbox';
 import type { RunEndpoint } from '@heynixie/tools/definition';
 import { buildHeldSessionGuard } from '../held/build-held-session-guard';
+import { buildLoopHarness } from '../loop/build-loop-harness';
 import { buildDefaultStatus } from '../session/build-default-status';
 import type { ConversationRun } from '../types';
 import { buildRoutedModel } from '../utils/build-routed-model';
@@ -80,7 +82,19 @@ export function buildTaskRun(options: SandboxRunnerOptions, parts: TaskRunParts)
     clearFetchPauses: options.clearFetchPauses,
     ...(options.inStepActions === undefined ? {} : { inStepActions: options.inStepActions }),
     ...(options.spend === undefined ? {} : { spend: options.spend }),
-    ...(options.loop === undefined ? {} : { loop: options.loop }),
+    ...buildTaskLoop(options, parts.run),
     log: options.log,
   };
+}
+
+// A removed sandbox leaves the task's imp with none, so its next step makes a new one.
+function buildTaskLoop(
+  options: SandboxRunnerOptions,
+  run: StartedRun,
+): Pick<ConversationRun, 'loop'> {
+  const loop = buildLoopHarness(run.harness, options, (sandbox) =>
+    removeSandboxes([sandbox], options.log),
+  );
+
+  return loop === undefined ? {} : { loop };
 }

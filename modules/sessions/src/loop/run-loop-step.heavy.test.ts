@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
-import { buildMockModelProfile } from '@heynixie/models/test-utils';
+import { bindHarness } from '@heynixie/models';
+import { buildMockLoopProfile } from '@heynixie/models/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
@@ -36,9 +37,18 @@ async function setupTest() {
     startRunner: async (replies: readonly ScriptedReply[]) => {
       const scripted = buildScriptedLoopGuest(replies);
 
+      const profile = buildMockLoopProfile({
+        model: 'claude-test-1',
+        baseURL: 'http://broker.test/anthropic',
+        effort: 'medium',
+      });
+
       const runner = await startConversationRunner({
         context: host.context,
-        profile: { profile: buildMockModelProfile(), credential: buildMockCredentialRef() },
+
+        // the loop harness's record, with no window, so no request compacts
+        harness: { ...bindHarness(profile), contextWindow: null },
+        profile: { profile, credential: buildMockCredentialRef() },
         store: credentials.store,
         sandboxes: host.sandboxes,
         tools: host.endpoint,
@@ -72,15 +82,6 @@ async function setupTest() {
         clearFetchPauses: () => {},
         loop: {
           startGuest: scripted.startGuest,
-          profile: {
-            harness: 'loop',
-            api: 'anthropic-messages',
-            model: 'claude-test-1',
-            baseURL: 'http://broker.test/anthropic',
-            effort: 'medium',
-            cacheLifetime: 'short',
-            credential: { kind: 'api_key' },
-          },
           unansweredLimit: 3,
           expireAfterMs: 365 * 86_400_000,
         },

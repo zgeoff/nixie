@@ -16,7 +16,6 @@ import type { RunEndpoint, ToolRunModel } from '@heynixie/tools/definition';
 import type { ApprovedCallRequest, ApprovedReply, ApprovedRun } from '@heynixie/tools/run';
 import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { InboxMessage, SessionPoint, TurnProfile } from '@heynixie/wire/guest';
-import type { LoopTurnProfile } from '@heynixie/wire/loop';
 import type { StartLoopGuest } from './loop/types';
 import type { StatusRegistry } from './session/build-status-registry';
 import type { SessionGuard } from './utils/make-session-guard';
@@ -245,15 +244,22 @@ export interface InStepRunRequest {
   readonly requireUncut?: (tx: WriteTransaction) => Promise<void>;
 }
 
-export interface LoopHarness {
+// What a role's runner needs to run the loop step, on a profile whose harness record has roles.
+export interface LoopSettings {
+  // starts the guest of one request: startLoopGuest, or a scripted guest in a test build
   readonly startGuest: StartLoopGuest;
-  readonly profile: LoopTurnProfile;
 
   // how many unanswered requests in a row stop the conversation's turn
   readonly unansweredLimit: number;
 
   // the age past which the expiry sweep takes a result, and a transcript opens again
   readonly expireAfterMs: number;
+}
+
+export interface LoopHarness extends LoopSettings {
+  // removes the sandbox of a guest whose stop the step abandoned, so the next step starts its guest
+  // in a new one
+  readonly removeSandbox: (sandbox: Sandbox) => Promise<unknown>;
 }
 
 export interface ConversationRun {
@@ -280,8 +286,7 @@ export interface ConversationRun {
     'startStep' | 'runApproved' | 'readTools' | 'runCall' | 'settleCall'
   >;
 
-  // The loop harness, which a test build sets in place of a harness record until the guest of that
-  // harness exists. Set, the step runs on the transcript records.
+  // Set exactly when the harness record has roles: the step runs on the transcript records.
   readonly loop?: LoopHarness;
 
   // The approved calls of the tools that run inside the turn, which the step runs before its turn.

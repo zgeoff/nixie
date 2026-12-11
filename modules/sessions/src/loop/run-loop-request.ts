@@ -96,7 +96,8 @@ async function stopOnStop(guest: LoopGuest, stop: AbortSignal): Promise<void> {
   }
 }
 
-type FrameResult = IteratorResult<unknown>;
+// A channel that broke, such as on a frame that fails its schema, fails the request as a bad frame.
+type FrameResult = IteratorResult<unknown> | { readonly done: 'broken' };
 
 interface FrameReader {
   readonly read: () => Promise<FrameResult>;
@@ -110,7 +111,7 @@ function makeFrameReader(guest: LoopGuest): FrameReader {
 
   return {
     read: () => {
-      state.pending ??= iterator.next();
+      state.pending ??= readNextFrame(iterator);
 
       return state.pending;
     },
@@ -118,6 +119,15 @@ function makeFrameReader(guest: LoopGuest): FrameReader {
       state.pending = null;
     },
   };
+}
+
+// A channel that breaks on a read, such as on a frame that fails its schema, ends the request.
+async function readNextFrame(iterator: AsyncIterator<unknown>): Promise<FrameResult> {
+  try {
+    return await iterator.next();
+  } catch {
+    return { done: 'broken' };
+  }
 }
 
 // A guest whose channel closed before it took the request answers nothing, as one that closes after.
@@ -169,6 +179,10 @@ async function readRequestEnd(
 
     if (next.done === true) {
       return { kind: 'guest_failed', detail: closedDetail, usage: null };
+    }
+
+    if (next.done === 'broken') {
+      return { kind: 'guest_failed', detail: badFrameDetail, usage: null };
     }
 
     const parsed = loopGuestFrameSchema.safeParse(next.value);

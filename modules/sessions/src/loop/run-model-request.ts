@@ -1,6 +1,7 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import { countInputBytes, modelRequestStartedCodec } from '@heynixie/models';
-import type { FrameInput, LoopHostFrame, ModelInput } from '@heynixie/wire/loop';
+import type { TurnProfile } from '@heynixie/wire/guest';
+import type { FrameInput, LoopHostFrame, LoopTurnProfile, ModelInput } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
 import { buildBoundedGuest } from './build-bounded-guest';
 import { probeStepCut } from './probe-step-cut';
@@ -61,12 +62,18 @@ export async function runModelRequest(
     return { request, inputBytes, end: buildNoGuestEnd(started.error) };
   }
 
-  const guest = buildBoundedGuest(started.guest, { clock: loop.step.run.context.clock, log });
+  const run = loop.step.run;
+
+  const guest = buildBoundedGuest(started.guest, {
+    clock: run.context.clock,
+    log,
+    onAbandoned: () => loop.loop.removeSandbox(run.sandbox),
+  });
 
   const frame = {
     type: 'request' as const,
     request,
-    profile: loop.loop.profile,
+    profile: pickLoopTurnProfile(run.turnProfile),
     input: toFrameInput(model.input),
   };
 
@@ -141,7 +148,9 @@ async function startRequestGuest(loop: LoopStep): Promise<GuestStart> {
 
 async function resolveGuestStart(loop: LoopStep): Promise<GuestStart> {
   try {
-    return { guest: await loop.loop.startGuest(), error: null };
+    const run = loop.step.run;
+
+    return { guest: await loop.loop.startGuest(run.sandbox, run.command), error: null };
   } catch (error) {
     return { guest: null, error };
   }
@@ -154,6 +163,17 @@ function buildNoGuestEnd(error: unknown): RequestEnd {
     detail: `no guest started: ${error instanceof Error ? error.message : String(error)}`,
     usage: null,
   };
+}
+
+// The run's turn profile, after the model gateway's route and a plan's login filled it. Only a
+// harness with roles runs the loop step, and its turn profile is a loop profile.
+function pickLoopTurnProfile(turnProfile: TurnProfile): LoopTurnProfile {
+  invariant(
+    turnProfile.harness === 'loop',
+    `the loop step runs on a ${turnProfile.harness} profile`,
+  );
+
+  return turnProfile;
 }
 
 // The loop step stores no image yet, so each block it sends is text.

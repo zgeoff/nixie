@@ -5,6 +5,9 @@ export interface KeyedHold<Value> {
 
   // The value made last, or null while none was made.
   readonly readHeld: () => Promise<Value | null>;
+
+  // Lets go of the value made last, so the next read makes it again whatever the key.
+  readonly drop: () => void;
 }
 
 interface Held<Value> {
@@ -46,6 +49,9 @@ export function createKeyedHold<Value>(
       const held = state.held;
 
       return held === null ? Promise.resolve(null) : held.value;
+    },
+    drop: () => {
+      state.held = null;
     },
   };
 }
