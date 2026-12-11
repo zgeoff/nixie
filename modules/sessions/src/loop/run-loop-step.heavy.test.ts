@@ -9,6 +9,7 @@ import type { Sandbox, SandboxAdapter } from '@heynixie/sandbox';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
+import type { ToolEndpoint } from '@heynixie/tools/definition';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -32,6 +33,9 @@ interface RunnerOverrides {
 
   // the loop profile's image limit, which keeps its default unless a test gives one
   readonly images?: ImageTally;
+
+  // the tool endpoint the runner uses, in place of the host's
+  readonly tools?: Pick<ToolEndpoint, 'startRun'>;
 }
 
 async function setupTest() {
@@ -120,7 +124,7 @@ async function setupTest() {
         profile: { profile, credential: buildMockCredentialRef() },
         store: credentials.store,
         sandboxes: overrides.sandboxes ?? host.sandboxes,
-        tools: host.endpoint,
+        tools: overrides.tools ?? host.endpoint,
         toolNames: ['notes_read', 'beds_photo', 'bed_photo', 'bed_label'],
         image: 'conversation',
         limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
@@ -279,6 +283,49 @@ test('it stores the result of a call in process as the input of the next request
       ],
     },
   });
+});
+
+test('it keeps the transcript when the next turn lists the same tools with no deferred flags', async () => {
+  const ctx = await setupTest();
+
+  const turns = { count: 0 };
+
+  // the first turn lists every tool as deferred, and each later turn lists none so
+  const tools: Pick<ToolEndpoint, 'startRun'> = {
+    startRun: async (run) => {
+      const started = await ctx.endpoint.startRun(run);
+
+      return {
+        ...started,
+        readTools: async (token) => {
+          turns.count += 1;
+
+          const declared = await started.readTools(token);
+
+          return turns.count === 1
+            ? declared.map((tool) => ({ ...tool, isDeferred: true as const }))
+            : declared;
+        },
+      };
+    },
+  };
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds beans.') },
+    ],
+    { tools },
+  );
+
+  await ctx.writeMessage('What grows in bed 3?');
+  await ctx.runNextStep(started.runner);
+  await ctx.writeMessage('What grows in bed 4?');
+  await ctx.runNextStep(started.runner);
+
+  const openings = await ctx.readKinds(['model.transcript_opened']);
+
+  expect(openings.map((record) => record.payload['reason'])).toStrictEqual(['first']);
 });
 
 test('it compacts for an overflow after a tool round, with the result in the summary input, and sends the turn on the new transcript with the preamble alone', async () => {
