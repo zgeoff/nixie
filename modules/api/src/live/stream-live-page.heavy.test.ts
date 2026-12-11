@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { publishChanged, readRecords, writeRecords } from '@heynixie/log/records';
 import { buildExpiryErasable, expiryErasableDescriptor, runExpiry } from '@heynixie/memory';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
+import { seedKeptReply } from '@heynixie/sessions/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
@@ -22,6 +23,7 @@ async function setupTest() {
   return {
     ...api,
     laptop,
+    seedDeps: { log: api.context.log, definitions: () => ({ snapshotHash: 'sha256:test' }) },
     runExpiredToolCall: async () => {
       const dayMs = 86_400_000;
 
@@ -147,31 +149,39 @@ test('it tells a thread on screen at the start of an expiry which of its records
   expect(notices).toStrictEqual([{ sequences: [result.record.sequence] }]);
 });
 
-test('it sends a kept reply to a thread on screen marked as kept', async () => {
+test('it sends a kept reply that arrives on a thread on screen marked as kept', async () => {
   const ctx = await setupTest();
-
-  await writeRecords(ctx.context.log, [
-    {
-      kind: 'model.reply',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { model: 'test-model', profile: 'loop-test', messageID: 'm-1', isKept: true },
-      erasable: { text: 'The beans go in the east bed.' },
-    },
-  ]);
-
   const head = await readHeadSequence(ctx.context);
 
-  const messages: unknown[] = [];
+  const events = ctx.follow(head, 'conversation', head);
 
-  for await (const event of ctx.follow(head, 'conversation', 0)) {
-    if (event.kind === 'record' && event.record.kind === 'model.reply') {
-      messages.push(event.record.message);
+  const opened = await events.next();
+
+  invariant(!opened.done && opened.value.kind === 'opened', 'the stream opened first');
+
+  const reply = await seedKeptReply(ctx.seedDeps, {
+    thread: 'conversation',
+    text: 'The beans go in the east bed.',
+  });
+
+  const records: unknown[] = [];
+
+  for await (const event of events) {
+    if (event.kind === 'record') {
+      records.push(event.record);
       break;
     }
   }
 
-  expect(messages).toStrictEqual([{ isKept: true, text: 'The beans go in the east bed.' }]);
+  expect(records).toStrictEqual([
+    {
+      kind: 'model.reply',
+      message: { isKept: true, text: 'The beans go in the east bed.' },
+      recordedAt: reply.recordedAt,
+      sequence: reply.sequence,
+      thread: 'conversation',
+    },
+  ]);
 });
 
 test('it tells a thread on screen at the finish of an expiry, for a view that read its records after the start', async () => {

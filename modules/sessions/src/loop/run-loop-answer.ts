@@ -1,8 +1,7 @@
-import type { RecordInput } from '@heynixie/log/records';
-import { modelReplyCodec } from '@heynixie/models';
 import { buildStepRunID } from '@heynixie/tasks/runner';
 import type { ModelCallUsage } from '@heynixie/wire/loop';
 import invariant from 'tiny-invariant';
+import { buildKeptReply } from './build-kept-reply';
 import { buildMessageRecord } from './build-message-record';
 import { runLoopCall } from './run-loop-call';
 import type { AnswerFrame, LoopStep } from './types';
@@ -27,7 +26,19 @@ export async function runLoopAnswer(
   const calls = frame.message.content.filter((block) => block.type === 'call');
   const texts = frame.message.content.map((block) => (block.type === 'text' ? block.text : ''));
   const text = texts.join('');
-  const reply = text === '' ? [] : [buildKeptReply(loop, request, text)];
+
+  const reply =
+    text === ''
+      ? []
+      : [
+          buildKeptReply({
+            model: loop.step.run.model,
+            messageID: `loop-request-${request}`,
+            runID: buildStepRunID(loop.step.input),
+            definitions: loop.step.run.context.definitions(),
+            text,
+          }),
+        ];
 
   const written = await writeStepRecords(
     loop,
@@ -70,22 +81,4 @@ function dropCutCalls(frame: AnswerFrame): AnswerFrame {
   const content = frame.message.content.filter((block) => block.type !== 'call');
 
   return { ...frame, message: { ...frame.message, content } };
-}
-
-function buildKeptReply(loop: LoopStep, request: number, text: string): RecordInput {
-  const run = loop.step.run;
-
-  const payload = modelReplyCodec.parse({
-    ...run.model,
-    messageID: `loop-request-${request}`,
-    runID: buildStepRunID(loop.step.input),
-    isKept: true,
-  });
-
-  return {
-    kind: modelReplyCodec.kind,
-    definitions: run.context.definitions(),
-    payload: modelReplyCodec.encode(payload),
-    erasable: { text },
-  };
 }

@@ -7,6 +7,7 @@ export type { ScriptedLoopGuest, ScriptedReply } from './build-scripted-loop-gue
 export { buildScriptedLoopGuest } from './build-scripted-loop-guest';
 export { buildStubToolEndpoint } from './build-stub-tool-endpoint';
 export { startTestTasks } from './start-test-tasks';
+export { seedKeptReply } from './seed-kept-reply';
 export { runNextStep } from './run-next-step';
 export { buildStubTurnStop } from './build-stub-turn-stop';
 export { buildMockTaskMessageView } from './build-mock-task-message-view';

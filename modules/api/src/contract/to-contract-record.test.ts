@@ -102,6 +102,8 @@ test('it carries the model reply with its text', () => {
 });
 
 test('it marks a model reply that stands whatever becomes of its step as kept', () => {
+  const ctx = setupTest();
+
   const record = buildMockLogRecord({
     sequence: 9,
     recordedAt: new Date('2026-10-10T12:00:01Z'),
@@ -111,7 +113,7 @@ test('it marks a model reply that stands whatever becomes of its step as kept', 
     erasable: { status: 'readable', fields: { text: 'The beans go in the east bed.' } },
   });
 
-  expect(toContractRecord(record)).toStrictEqual({
+  expect(toContractRecord(record, ctx.noLookups)).toStrictEqual({
     kind: 'model.reply',
     message: { isKept: true, text: 'The beans go in the east bed.' },
     recordedAt: new Date('2026-10-10T12:00:01Z'),
@@ -123,9 +125,10 @@ test('it marks a model reply that stands whatever becomes of its step as kept', 
 test.each(['task_end' as const, 'transcript' as const])(
   'it carries the scope %s of an invalidation',
   (scope) => {
+    const ctx = setupTest();
     const record = buildMockSessionInvalidatedRecord({ sequence: 14, scope });
 
-    expect(toContractRecord(record)).toStrictEqual({
+    expect(toContractRecord(record, ctx.noLookups)).toStrictEqual({
       invalidation: { scope },
       kind: 'model.session_invalidated',
       recordedAt: expect.any(Date),
@@ -136,9 +139,10 @@ test.each(['task_end' as const, 'transcript' as const])(
 );
 
 test('it carries no invalidation for an invalidation that a forget wrote with no scope', () => {
+  const ctx = setupTest();
   const record = buildMockSessionInvalidatedRecord({ sequence: 14 });
 
-  expect(toContractRecord(record)).toStrictEqual({
+  expect(toContractRecord(record, ctx.noLookups)).toStrictEqual({
     kind: 'model.session_invalidated',
     recordedAt: expect.any(Date),
     sequence: 14,

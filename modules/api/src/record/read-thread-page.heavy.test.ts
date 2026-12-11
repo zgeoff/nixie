@@ -1,9 +1,13 @@
 import { expect, test } from 'bun:test';
 import {
+  readRecords,
   withWriteTransaction,
   writeRecords,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
+import { writeTranscriptInvalidations } from '@heynixie/models';
+import { seedTranscriptRecords } from '@heynixie/models/test-utils';
+import { seedKeptReply } from '@heynixie/sessions/test-utils';
 import { createConversationTask, writeTaskControl } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { writeOwnerMessage } from '../kept/write-owner-message';
@@ -15,7 +19,17 @@ import { readThreadPage } from './read-thread-page';
 async function setupTest() {
   const api = await startTestAPI();
 
-  return { ...api, seed: buildSeeder(api) };
+  const seedDeps = { log: api.context.log, definitions: () => ({ snapshotHash: 'sha256:test' }) };
+
+  return {
+    ...api,
+    seed: buildSeeder(api),
+    seedDeps,
+    invalidateTranscripts: () =>
+      withWriteTransaction(api.context.log.writer, (tx) =>
+        writeTranscriptInvalidations(seedDeps, tx),
+      ),
+  };
 }
 
 test('it reads the page before a sequence, newest last', async () => {
@@ -441,59 +455,105 @@ test('it answers null for a thread with no records', async () => {
 });
 
 test.each([
-  { read: 'whole', limit: undefined, clipPayloads: undefined },
-  { read: 'paged', limit: 1, clipPayloads: undefined },
-  { read: 'clipped', limit: undefined, clipPayloads: true },
-])('it marks a kept reply as kept in a $read read of the thread', async (row) => {
+  { read: 'whole', clipPayloads: undefined },
+  { read: 'clipped', clipPayloads: true },
+])('it marks each kept reply as kept in a $read read of the thread', async (row) => {
   const ctx = await setupTest();
 
-  await writeRecords(ctx.context.log, [
-    {
-      kind: 'task.step_errored',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: {
-        taskID: 'conversation',
-        stepKey: 'conversation:1',
-        nextState: 'ready',
-        errors: 1,
-        claimableAt: 1_120_000,
-      },
-      erasable: { message: 'the provider is overloaded' },
-    },
-    {
-      kind: 'model.reply',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { model: 'test-model', profile: 'loop-test', messageID: 'm-1', isKept: true },
-      erasable: { text: 'The beans go in the east bed.' },
-    },
-  ]);
+  const first = await seedKeptReply(ctx.seedDeps, {
+    thread: 'conversation',
+    text: 'Water the tomatoes first.',
+  });
+
+  const second = await seedKeptReply(ctx.seedDeps, {
+    thread: 'conversation',
+    text: 'The beans go in the east bed.',
+  });
 
   const page = await readThreadPage(ctx.context, {
     thread: 'conversation',
-    limit: row.limit,
     clipPayloads: row.clipPayloads,
   });
 
-  expect(page?.records.flatMap((record) => record.message ?? [])).toStrictEqual([
-    { isKept: true, text: 'The beans go in the east bed.' },
-  ]);
+  expect(page).toStrictEqual({
+    hasEarlier: false,
+    readAtSequence: second.sequence,
+    records: [
+      {
+        kind: 'model.reply',
+        message: { isKept: true, text: 'Water the tomatoes first.' },
+        recordedAt: first.recordedAt,
+        sequence: first.sequence,
+        thread: 'conversation',
+      },
+      {
+        kind: 'model.reply',
+        message: { isKept: true, text: 'The beans go in the east bed.' },
+        recordedAt: second.recordedAt,
+        sequence: second.sequence,
+        thread: 'conversation',
+      },
+    ],
+    lastStepEnd: null,
+  });
+});
+
+test('it marks a kept reply as kept in a paged read of the thread', async () => {
+  const ctx = await setupTest();
+
+  await seedKeptReply(ctx.seedDeps, { thread: 'conversation', text: 'Water the tomatoes first.' });
+
+  const reply = await seedKeptReply(ctx.seedDeps, {
+    thread: 'conversation',
+    text: 'The beans go in the east bed.',
+  });
+
+  const page = await readThreadPage(ctx.context, { thread: 'conversation', limit: 1 });
+
+  expect(page).toStrictEqual({
+    hasEarlier: true,
+    readAtSequence: reply.sequence,
+    records: [
+      {
+        kind: 'model.reply',
+        message: { isKept: true, text: 'The beans go in the east bed.' },
+        recordedAt: reply.recordedAt,
+        sequence: reply.sequence,
+        thread: 'conversation',
+      },
+    ],
+    lastStepEnd: null,
+  });
 });
 
 test('it carries the scope of an invalidation in a read of the thread', async () => {
   const ctx = await setupTest();
 
-  await writeRecords(ctx.context.log, [
-    {
-      kind: 'model.session_invalidated',
-      definitions: { snapshotHash: 'sha256:test' },
-      thread: 'conversation',
-      payload: { scope: 'task_end' },
-    },
-  ]);
+  await seedTranscriptRecords(ctx.seedDeps, 'conversation');
 
-  const page = await readThreadPage(ctx.context, { thread: 'conversation' });
+  await ctx.invalidateTranscripts();
 
-  expect(page?.records.map((record) => record.invalidation)).toStrictEqual([{ scope: 'task_end' }]);
+  const [invalidation] = await readRecords(ctx.context.log, {
+    afterSequence: 0,
+    kinds: ['model.session_invalidated'],
+  });
+
+  invariant(invalidation, 'the forget invalidated the transcript');
+
+  const page = await readThreadPage(ctx.context, { thread: 'conversation', limit: 1 });
+
+  expect(page).toStrictEqual({
+    hasEarlier: true,
+    readAtSequence: invalidation.record.sequence,
+    records: [
+      {
+        invalidation: { scope: 'transcript' },
+        kind: 'model.session_invalidated',
+        recordedAt: invalidation.record.recordedAt,
+        sequence: invalidation.record.sequence,
+        thread: 'conversation',
+      },
+    ],
+    lastStepEnd: null,
+  });
 });
