@@ -358,7 +358,7 @@ export interface StepResult {
   readonly isFinal?: true;
 
   // true with `next: 'continue'` when the model's turn goes on in the next step: the task run stays
-  // open past a report the turn asked for, and ends at the step that ends the turn
+  // open past a report the turn asked for, and ends at the step that ends the turn or reaches a limit
   readonly isTurnOpen?: true;
   readonly acknowledged: readonly number[];
   readonly timers?: readonly { readonly dueAt: number }[];

@@ -181,7 +181,9 @@ request for the same task run and checks the fields against the pinned report sh
 step crashes after that request, the runner can finish the task run on retry without asking the
 assistant to report again. On the loop harness, the task run stays open past the report until the
 assistant's turn ends: a retry goes on with the turn, and the step that ends the turn ends the task
-run. Record the report and any delivery in the transaction that ends the task run.
+run. A limit that a step reaches first ends the task run reported, and the task waits for its
+starter's next message. Record the report and any delivery in the transaction that ends the task
+run.
 
 At commit, give a report precedence over a limit. Without a report or limit, nixie can end the task
 run on completion, after a first step that did no work, or after a step that leaves neither work nor

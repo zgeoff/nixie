@@ -99,10 +99,14 @@ async function commitStep(
 
     const hasReport = run !== null && (run.reportID !== null || result.run?.report !== undefined);
 
+    // A turn that goes on keeps its task run open past its report, until the turn ends or a limit
+    // stops it.
+    const isReportEnd =
+      hasReport && (result.isTurnOpen !== true || result.run?.limit !== undefined);
+
     // A started task that reported waits for its starter's next message, and is never done, unless
-    // its runner says that the task is over.
-    const reportedNext =
-      hasReport && result.next === 'done' && result.isFinal !== true ? 'wait' : result.next;
+    // its runner says that the task is over. A limit that a report ends at keeps no work for a raise.
+    const reportedNext = pickReportedNext(result, hasReport, isReportEnd);
 
     const isDefinitionTask = await probeDefinitionTask(tx, taskID);
 
@@ -184,7 +188,7 @@ async function commitStep(
       taskID,
       trigger: {
         kind: 'step',
-        hasReport: hasReport && result.isTurnOpen !== true,
+        hasReport: isReportEnd,
         limit: result.run?.limit ?? null,
         isDone: result.next === 'done',
         activity: result.run?.activity ?? 'worked',
@@ -240,6 +244,18 @@ function requireStepResult(result: StepResult): void {
   if (timer !== undefined) {
     throw new Error(`a step's timer is due at ${timer.dueAt}, which is no time`);
   }
+}
+
+function pickReportedNext(
+  result: StepResult,
+  hasReport: boolean,
+  isReportEnd: boolean,
+): StepResult['next'] {
+  if (isReportEnd && result.next === 'continue' && result.run?.limit !== undefined) {
+    return 'wait';
+  }
+
+  return hasReport && result.next === 'done' && result.isFinal !== true ? 'wait' : result.next;
 }
 
 async function probeDefinitionTask(tx: Transaction<unknown>, taskID: string): Promise<boolean> {

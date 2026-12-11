@@ -569,6 +569,49 @@ test('it keeps the task run open past a report while the turn goes on, and ends 
   });
 });
 
+test.each([
+  { name: 'a later step', turn: {} },
+  { name: 'the step whose turn goes on', turn: { isTurnOpen: true as const } },
+])(
+  'it ends a task run reported and leaves the task waiting when $name reaches a limit after a report while the turn goes on',
+  async (row) => {
+    const ctx = await setupTest();
+    const task = await ctx.startTask(false);
+
+    await writeStepCommit(ctx.context, task.claim, {
+      next: 'continue',
+      isTurnOpen: true,
+      records: [],
+      acknowledged: task.brief,
+      run: { activity: 'worked', report: { summary: 'Low tide is at 12:55.' } },
+    });
+
+    const next = await claimTask(ctx.context, {
+      holder: 'runner-a',
+      leaseMs: 60_000,
+      taskID: task.taskID,
+    });
+
+    invariant(next, 'the task is ready for the turn to go on');
+
+    await writeStepCommit(ctx.context, next, {
+      next: 'continue',
+      ...row.turn,
+      records: [],
+      acknowledged: [],
+      run: { activity: 'none', limit: { meter: 'dollars', used: 5, limit: 5 } },
+    });
+
+    const ended = await ctx.readKinds('task.run_ended');
+    const currentState = await ctx.readState(task.taskID);
+
+    expect({
+      ended: ended.map((record) => record.payload['cause']),
+      currentState,
+    }).toStrictEqual({ ended: ['reported'], currentState: 'waiting' });
+  },
+);
+
 test('it marks the report message as outside content when the step reports outside content', async () => {
   const ctx = await setupTest();
   const task = await ctx.startTask(false);
