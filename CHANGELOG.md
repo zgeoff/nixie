@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.154.0](https://github.com/zgeoff/nixie/compare/v0.153.0...v0.154.0) (2026-12-11)
+
+
+### Features
+
+* **log:** invalidate every live transcript when a forget finishes ([#1929](https://github.com/zgeoff/nixie/issues/1929)) ([7fc21b6](https://github.com/zgeoff/nixie/commit/7fc21b6a75bb98e128f3736ae1b44a69d75ef264))
+
 ## [0.153.0](https://github.com/zgeoff/nixie/compare/v0.152.0...v0.153.0) (2026-12-10)
 
 
