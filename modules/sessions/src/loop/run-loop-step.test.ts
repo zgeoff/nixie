@@ -13,6 +13,7 @@ import {
 } from '@heynixie/log/records';
 import {
   bindHarness,
+  inputAddedFieldsSchema,
   modelInputAddedCodec,
   modelRequestStartedCodec,
   modelSessionInvalidatedCodec,
@@ -2359,7 +2360,7 @@ test("it takes unread messages up to the profile's image limit, and leaves the r
   }).toStrictEqual({ read: [expect.any(Number)], hasFirst: true, hasSecond: false });
 });
 
-test('it stores each image of a message as a block with its digest, keeps its bytes as an attachment, and sends them in base64', async () => {
+test('it stores each image of a message as a block with its digest and size, keeps its bytes as an attachment, and sends them in base64', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner([
@@ -2400,12 +2401,14 @@ test('it stores each image of a message as a block with its digest, keeps its by
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: createHash('sha256').update(first).digest('hex'),
+                bytes: 6,
               },
               { type: 'text', text: secondMarker },
               {
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: createHash('sha256').update(second).digest('hex'),
+                bytes: 6,
               },
             ],
           },
@@ -2606,7 +2609,7 @@ test('it sends a message whose images alone pass the limit with a notice and no 
   }).toStrictEqual({ errors: 0, hasNotice: true, hasNewer: true, images: 0 });
 });
 
-test('it leaves the oldest images out with an images record and its notice once the input passes the count, and sends their markers', async () => {
+test('it leaves the oldest images out with an images record and its notice once the input passes the count, and sends the one marker each image had', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.startRunner(
@@ -2631,14 +2634,28 @@ test('it leaves the oldest images out with an images record and its notice once 
   const [firstInput, , secondInput] = records;
 
   invariant(firstInput !== undefined && secondInput !== undefined, 'the step stored no input');
+  invariant(firstInput.erasable.status === 'readable', 'the first input has no key');
 
   const sent = started.scripted.sent.at(-1);
 
   // the erasable fields as JSON, which the matchers read
   const markers: unknown = records.at(-3)?.erasable;
   const notice: unknown = records.at(-2)?.erasable;
-  const firstMarker = expect.stringMatching(/^<dropped-image id="[^"]+" n="1"\/>$/u);
-  const secondMarker = expect.stringMatching(/^<dropped-image id="[^"]+" n="2"\/>$/u);
+
+  // the marker the first message's record shows before each of its images
+  const [firstMarker, secondMarker] = inputAddedFieldsSchema
+    .parse(firstInput.erasable.fields)
+    .messages.flatMap((message) => message.content)
+    .flatMap((block) =>
+      block.type === 'text' && block.text.startsWith('<dropped-image') ? [block.text] : [],
+    );
+
+  invariant(
+    firstMarker !== undefined && secondMarker !== undefined,
+    'the message shows no markers',
+  );
+
+  const freshMarker = expect.stringMatching(/^<dropped-image id="[^"]+" n="1"\/>$/u);
 
   expect({
     records: records.map((record) => [
@@ -2692,8 +2709,6 @@ test('it leaves the oldest images out with an images record and its notice once 
         content: [
           { type: 'text', text: expect.stringContaining('Bed 3.') },
           { type: 'text', text: firstMarker },
-          { type: 'text', text: firstMarker },
-          { type: 'text', text: secondMarker },
           { type: 'text', text: secondMarker },
         ],
       },
@@ -2702,7 +2717,7 @@ test('it leaves the oldest images out with an images record and its notice once 
         role: 'user',
         content: [
           { type: 'text', text: expect.stringContaining('Bed 4.') },
-          { type: 'text', text: firstMarker },
+          { type: 'text', text: freshMarker },
           { type: 'image', mediaType: 'image/png', data: third.toBase64() },
         ],
       },
@@ -3072,6 +3087,56 @@ test('it reads no bytes of an image that an images record left out', async () =>
   expect(records.map((record) => record.kind)).toStrictEqual([
     'model.request_started',
     'model.request_started',
+  ]);
+});
+
+test('it decides a new images record from the sizes its records hold, and reads no bytes of an image it leaves out', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startRunner(
+    [
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 3 holds kale.') },
+      { kind: 'answer', answer: buildMockLoopAnswer('Bed 4 holds leeks.') },
+    ],
+    { images: { count: 2, bytes: 1_000_000 } },
+  );
+
+  await ctx.sendImages(started.runner, 'Bed 3.', [new Uint8Array(6).fill(1)]);
+
+  const [input] = await ctx.readKinds(['model.input_added']);
+
+  invariant(input?.erasable.status === 'readable', 'the step stored no readable input');
+
+  // a copy of the input's image blocks with no bytes, which the new images record leaves out
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'model.input_added',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: input.payload,
+      erasable: input.erasable.fields,
+    },
+  ]);
+
+  await ctx.sendImages(started.runner, 'Bed 4.', [
+    new Uint8Array(6).fill(2),
+    new Uint8Array(6).fill(3),
+  ]);
+
+  const records = await ctx.readKinds([
+    'model.input_added',
+    'model.request_started',
+    'task.step_errored',
+  ]);
+
+  expect(records.map((record) => [record.kind, record.payload['source'] ?? null])).toStrictEqual([
+    ['model.input_added', 'inbox'],
+    ['model.request_started', null],
+    ['model.input_added', 'inbox'],
+    ['model.input_added', 'inbox'],
+    ['model.input_added', 'images'],
+    ['model.input_added', 'notice'],
+    ['model.request_started', null],
   ]);
 });
 

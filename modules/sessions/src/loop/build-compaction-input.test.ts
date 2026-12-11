@@ -176,7 +176,7 @@ test('it writes a line of text in place of each image of a message or a result',
         role: 'user',
         content: [
           { type: 'text', text: 'The plan for bed 3.' },
-          { type: 'image', mediaType: 'image/png', sha256: 'a'.repeat(64) },
+          { type: 'image', mediaType: 'image/png', sha256: 'a'.repeat(64), bytes: 2048 },
         ],
       },
       {
@@ -190,7 +190,7 @@ test('it writes a line of text in place of each image of a message or a result',
         isError: false,
         content: [
           { type: 'text', text: 'One photo.' },
-          { type: 'image', mediaType: 'image/jpeg', sha256: 'b'.repeat(64) },
+          { type: 'image', mediaType: 'image/jpeg', sha256: 'b'.repeat(64), bytes: 4096 },
         ],
       },
     ],

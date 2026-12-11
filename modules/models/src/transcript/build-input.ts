@@ -261,7 +261,9 @@ function renderMessages(
           return { status: 'no_marker', record: sequence, image: place };
         }
 
-        content.push({ type: 'text', text: marker.text });
+        if (!isMarkerShown(message, marker.text)) {
+          content.push({ type: 'text', text: marker.text });
+        }
 
         place += 1;
       } else {
@@ -277,6 +279,12 @@ function renderMessages(
 
 function findMarker(markers: readonly Marker[], record: number, place: number): Marker | undefined {
   return markers.find((candidate) => candidate.record === record && candidate.place === place);
+}
+
+// A message that shows an image's marker beside the image already, as your message and an approved
+// call's result do, keeps that one marker, so each left-out image has one.
+function isMarkerShown(message: InputMessage, marker: string): boolean {
+  return message.content.some((block) => block.type === 'text' && block.text.includes(marker));
 }
 
 // Only the newest images record counts, because each one keeps the markers of the one before it.

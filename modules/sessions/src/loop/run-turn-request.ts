@@ -6,7 +6,6 @@ import { buildTranscriptInput } from './build-transcript-input';
 import { collectImageBytes } from './collect-image-bytes';
 import { collectTranscript } from './collect-transcript';
 import { hashText } from './hash-text';
-import { pickImagesFrom } from './pick-images-from';
 import { pickRefusedRequest } from './pick-refused-request';
 import { pickRequestEstimate } from './pick-request-estimate';
 import { readTranscriptImages } from './read-transcript-images';
@@ -24,11 +23,10 @@ export type TurnRequestEnd = 'ended' | 'overflowed';
 // transcript, stores the request's start, and sends it to a new guest. An input the model API
 // refused is never sent again. An overflow is stored and left to the caller, which compacts.
 export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
+  await writeImageCut(loop);
+
   const images = await readTranscriptImages(loop);
 
-  await writeImageCut(loop, images);
-
-  const from = pickImagesFrom(collectTranscript(loop.records));
   const input = buildTranscriptInput(loop);
   const serialized = serializeInput(input);
   const inputHash = hashText(serialized);
@@ -47,7 +45,7 @@ export async function runTurnRequest(loop: LoopStep): Promise<TurnRequestEnd> {
     input,
     serialized,
     inputHash,
-    images: collectImageBytes(images, from),
+    images: collectImageBytes(images),
   });
 
   const end = sent.end;

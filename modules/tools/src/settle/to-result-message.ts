@@ -101,5 +101,6 @@ function toImageBlock(image: ToolImage): InputBlock {
     type: 'image',
     mediaType: image.mediaType,
     sha256: createHash('sha256').update(image.bytes).digest('hex'),
+    bytes: image.bytes.length,
   };
 }

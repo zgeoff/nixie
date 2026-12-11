@@ -188,6 +188,7 @@ function toImageBlocks(image: InboxImage, isMarkedInText: boolean): readonly Inp
     type: 'image',
     mediaType: image.mediaType,
     sha256: createHash('sha256').update(bytes).digest('hex'),
+    bytes: bytes.length,
   };
 
   return isMarkedInText ? [block] : [{ type: 'text', text: image.marker }, block];

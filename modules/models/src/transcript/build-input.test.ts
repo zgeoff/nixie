@@ -275,6 +275,7 @@ test('it answers no_marker with the record and the image when the images record 
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1',
+                bytes: 6,
               },
             ],
           },
@@ -304,11 +305,13 @@ test('it answers no_marker for the cut image that the images record gives no mar
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: 'c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1',
+                bytes: 6,
               },
               {
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: 'c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2',
+                bytes: 6,
               },
             ],
           },
@@ -503,6 +506,7 @@ test('it gives each cut image its own marker when results were stored out of cal
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: 'b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4',
+                bytes: 6,
               },
             ],
           },
@@ -521,6 +525,7 @@ test('it gives each cut image its own marker when results were stored out of cal
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: 'b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3',
+                bytes: 6,
               },
             ],
           },
@@ -584,6 +589,7 @@ test('it takes the markers of the newer images record and keeps an image at or a
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1',
+                bytes: 6,
               },
             ],
           },
@@ -606,6 +612,7 @@ test('it takes the markers of the newer images record and keeps an image at or a
                 type: 'image',
                 mediaType: 'image/jpeg',
                 sha256: 'a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3',
+                bytes: 6,
               },
             ],
           },
@@ -638,6 +645,7 @@ test('it takes the markers of the newer images record and keeps an image at or a
               type: 'image',
               mediaType: 'image/jpeg',
               sha256: 'a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3',
+              bytes: 6,
             },
           ],
         },
@@ -661,12 +669,14 @@ test('it keeps 2 equal images in one record as 2 images, each with its own marke
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: 'c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7',
+                bytes: 6,
               },
               { type: 'text', text: 'The same photo twice.' },
               {
                 type: 'image',
                 mediaType: 'image/png',
                 sha256: 'c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7',
+                bytes: 6,
               },
             ],
           },
@@ -698,6 +708,62 @@ test('it keeps 2 equal images in one record as 2 images, each with its own marke
             { type: 'text', text: '<dropped-image id="first" n="1"/>' },
             { type: 'text', text: 'The same photo twice.' },
             { type: 'text', text: '<dropped-image id="second" n="1"/>' },
+          ],
+        },
+      ],
+    },
+  });
+});
+
+test('it gives a cut image no second marker when its message shows that marker already', () => {
+  expect(
+    buildInput([
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockInputAddedRecord({
+        sequence: 2,
+        payload: {
+          source: 'inbox',
+          read: [40],
+          marks: { pinnedCore: [], retrieved: [], invalidatedThrough: 39 },
+        },
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'The plan for bed 3.' },
+              { type: 'text', text: '<dropped-image id="plan" n="1"/>' },
+              {
+                type: 'image',
+                mediaType: 'image/png',
+                sha256: 'd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1',
+                bytes: 6,
+              },
+            ],
+          },
+        ],
+      }),
+      buildMockInputAddedRecord({
+        sequence: 3,
+        payload: { source: 'images', from: 3 },
+        messages: [],
+        markers: [{ record: 2, place: 0, text: '<dropped-image id="plan" n="1"/>' }],
+      }),
+    ]),
+  ).toStrictEqual({
+    status: 'ready',
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [
+        { name: 'beds.read', description: 'Reads one bed.', inputSchema: { type: 'object' } },
+      ],
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'The garden log so far.' }] },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'The plan for bed 3.' },
+            { type: 'text', text: '<dropped-image id="plan" n="1"/>' },
           ],
         },
       ],

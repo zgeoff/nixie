@@ -15,25 +15,10 @@ import type { LoopStep } from './types';
 // the newest unread message from you, and each transcript record no model has read yet. An older
 // message was refused already, so the input leaves its images out and a newer message goes on.
 export async function requireImagesWithinLimit(loop: LoopStep): Promise<void> {
-  const holders = [
-    ...collectNewestMessage(loop.step.input.inbox),
+  const tallies = [
+    ...(await readNewestMessageTally(loop)),
     ...collectUnreadTranscript(loop.records),
   ];
-
-  const attachments = await readRecordAttachments(
-    loop.step.run.context.log,
-    holders.map((holder) => holder.record),
-  );
-
-  const tallies = holders.map((holder): ImageTally => {
-    const found = attachments.get(holder.record);
-    const bytes = found?.status === 'readable' ? found.attachments.slice(0, holder.count) : [];
-
-    return {
-      count: bytes.length,
-      bytes: bytes.reduce((total, image) => total + toBase64Length(image.length), 0),
-    };
-  });
 
   const limit = loop.loop.images;
 
@@ -46,33 +31,50 @@ export async function requireImagesWithinLimit(loop: LoopStep): Promise<void> {
   }
 }
 
-interface ImageHolder {
-  readonly record: number;
-  readonly count: number;
-}
+// A message from you names its images' media types, and its attachments hold their sizes.
+async function readNewestMessageTally(loop: LoopStep): Promise<readonly ImageTally[]> {
+  const newest = loop.step.input.inbox.findLast((record) => record.kind === ownerMessageCodec.kind);
 
-function collectNewestMessage(inbox: readonly LogRecord[]): readonly ImageHolder[] {
-  const newest = inbox.findLast((record) => record.kind === ownerMessageCodec.kind);
-  const count = newest === undefined ? 0 : countMessageImages(newest);
+  const count =
+    newest === undefined
+      ? 0
+      : (ownerMessageCodec.tryDecodePartial(newest.payload)?.images?.length ?? 0);
 
-  return newest === undefined || count === 0 ? [] : [{ record: newest.sequence, count }];
-}
+  if (newest === undefined || count === 0) {
+    return [];
+  }
 
-function countMessageImages(record: LogRecord): number {
-  return ownerMessageCodec.tryDecodePartial(record.payload)?.images?.length ?? 0;
+  const attachments = await readRecordAttachments(loop.step.run.context.log, [newest.sequence]);
+
+  const found = attachments.get(newest.sequence);
+  const bytes = found?.status === 'readable' ? found.attachments.slice(0, count) : [];
+
+  return [
+    {
+      count: bytes.length,
+      bytes: bytes.reduce((total, image) => total + toBase64Length(image.length), 0),
+    },
+  ];
 }
 
 // the transcript's records after its newest answer that hold images
-function collectUnreadTranscript(records: readonly LogRecord[]): readonly ImageHolder[] {
+function collectUnreadTranscript(records: readonly LogRecord[]): readonly ImageTally[] {
   const transcript = collectTranscript(records);
   const answered = transcript.findLast((record) => record.kind === modelMessageCodec.kind);
 
   return transcript
     .filter((record) => answered === undefined || record.sequence > answered.sequence)
     .flatMap((record) => {
-      const count = collectImageBlocks(record).length;
+      const blocks = collectImageBlocks(record);
 
-      return count === 0 ? [] : [{ record: record.sequence, count }];
+      return blocks.length === 0
+        ? []
+        : [
+            {
+              count: blocks.length,
+              bytes: blocks.reduce((total, block) => total + toBase64Length(block.bytes), 0),
+            },
+          ];
     });
 }
 

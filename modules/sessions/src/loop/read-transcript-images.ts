@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { collectImageBlocks } from './collect-image-blocks';
 import { collectTranscript } from './collect-transcript';
 import { pickImagesFrom } from './pick-images-from';
+import { StepCutError } from './step-cut-error';
 import type { ImageBlock, LoopStep } from './types';
 
 // One image of a transcript record, with its bytes. `place` is its place among the record's images,
@@ -13,19 +14,15 @@ export interface TranscriptImage {
   readonly bytes: Uint8Array<ArrayBuffer>;
 }
 
-// A record of the newest transcript that holds images. `lost` is one whose bytes a forget took
-// after the step read the record.
-export type ImageRecord =
-  | {
-      readonly kind: 'readable';
-      readonly record: number;
-      readonly images: readonly TranscriptImage[];
-    }
-  | { readonly kind: 'lost'; readonly record: number };
+// A record of the newest transcript whose images the request carries.
+export interface ImageRecord {
+  readonly record: number;
+  readonly images: readonly TranscriptImage[];
+}
 
-// Each image of the newest transcript that an images record has not left out, by the record that
-// holds it, in sequence order. A record holds its bytes as attachments in the order of its image
-// blocks. Bytes that are missing or that no key opens stay so, so the step fails, never holds.
+// Each image of the newest transcript that an images record has not left out, in sequence order.
+// A forget that took a record's bytes after the step read the record cuts the step, as the gate
+// does for a write. Bytes that are missing or that no key opens stay so, so the step fails.
 export async function readTranscriptImages(loop: LoopStep): Promise<readonly ImageRecord[]> {
   const transcript = collectTranscript(loop.records);
   const from = pickImagesFrom(transcript);
@@ -47,7 +44,7 @@ export async function readTranscriptImages(loop: LoopStep): Promise<readonly Ima
     const found = attachments.get(holder.record);
 
     if (found?.status === 'shredded') {
-      return { kind: 'lost', record: holder.record };
+      throw new StepCutError();
     }
 
     if (found?.status !== 'readable') {
@@ -62,7 +59,6 @@ export async function readTranscriptImages(loop: LoopStep): Promise<readonly Ima
     );
 
     return {
-      kind: 'readable',
       record: holder.record,
       images: holder.blocks.flatMap((block, place) => {
         const bytes = found.attachments[place];

@@ -1,30 +1,25 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { imagesFieldsSchema, inputAddedFieldsSchema, modelInputAddedCodec } from '@heynixie/models';
+import type { InputBlock } from '@heynixie/wire/loop';
 import { mintBlockID, renderSystemMessage } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { formatMessageTime } from '../message/format-message-time';
+import { collectImageBlocks } from './collect-image-blocks';
 import { collectTranscript } from './collect-transcript';
 import type { CutImage, RecordImages } from './pick-image-cut';
 import { pickImageCut } from './pick-image-cut';
-import type { ImageRecord } from './read-transcript-images';
-import { StepCutError } from './step-cut-error';
 import { toBase64Length } from './to-base64-length';
 import type { LoopStep } from './types';
 import { waitAtLoopPoint } from './wait-at-loop-point';
 import { writeStepRecords } from './write-step-records';
 
 // When the input's images pass the profile's limit, writes an images record that leaves the oldest
-// out as markers, and its notice, in one transaction. The record keeps every marker of the images
-// record before it, so a marker the model has read never changes.
-export async function writeImageCut(loop: LoopStep, images: readonly ImageRecord[]): Promise<void> {
+// out as markers, and its notice, in one transaction. It keeps every marker of the images record
+// before it, so a marker the model has read never changes.
+export async function writeImageCut(loop: LoopStep): Promise<void> {
   const transcript = collectTranscript(loop.records);
   const earlier = findEarlierCut(transcript);
-
-  const cut = pickImageCut(
-    images.map((entry) => toRecordImages(entry)),
-    earlier,
-    loop.loop.images,
-  );
+  const cut = pickImageCut(collectRecordImages(transcript), earlier, loop.loop.images);
 
   if (cut === null) {
     return;
@@ -107,56 +102,78 @@ function findEarlierCut(transcript: readonly LogRecord[]): KeptCut | null {
   return { from, markers: imagesFieldsSchema.parse(record.erasable.fields).markers };
 }
 
-// A forget that took a record's bytes after the step read the record cuts the step, as the gate
-// does for a write.
-function toRecordImages(entry: ImageRecord): RecordImages {
-  if (entry.kind === 'lost') {
-    throw new StepCutError();
-  }
+function collectRecordImages(transcript: readonly LogRecord[]): readonly RecordImages[] {
+  return transcript.flatMap((record) => {
+    const blocks = collectImageBlocks(record);
 
-  return {
-    record: entry.record,
-    bytes: entry.images.map((image) => toBase64Length(image.bytes.length)),
-  };
+    return blocks.length === 0
+      ? []
+      : [{ record: record.sequence, bytes: blocks.map((block) => toBase64Length(block.bytes)) }];
+  });
 }
 
-// An image of a tool's result reads as the inbox marks a tool's image, and any other image as a
-// rebuilt session marks an image you sent, numbered from 1 within its message.
+// A record of your message holds each image's marker before it, and an approved call's result holds
+// its images' markers in its text, so the left-out image keeps the marker the model read beside it.
+// A tool's result holds none, so its image gets a marker as the inbox marks a tool's image.
 function renderMarker(transcript: readonly LogRecord[], image: CutImage): string {
   const record = transcript.find((entry) => entry.sequence === image.record);
 
   invariant(record?.erasable.status === 'readable', `record ${image.record} has no key`);
 
-  const id = mintBlockID();
+  const messages = inputAddedFieldsSchema.parse(record.erasable.fields).messages;
 
-  if (
-    record.kind === modelInputAddedCodec.kind &&
-    modelInputAddedCodec.decode(record.payload).source === 'tool'
-  ) {
-    return `<tool-image id="${id}"/>`;
-  }
-
-  return `<dropped-image id="${id}" n="${String(pickPlaceInMessage(record, image.place) + 1)}"/>`;
+  return findRecordMarker(messages, image.place) ?? `<tool-image id="${mintBlockID()}"/>`;
 }
 
-// the image's place among the images of its own message, from the image's place in its record
-function pickPlaceInMessage(record: LogRecord, place: number): number {
-  invariant(record.erasable.status === 'readable', `record ${record.sequence} has no key`);
+const markerPattern = /<(?:dropped-image id="[0-9a-f]+" n="\d+"|tool-image id="[0-9a-f]+")\/>/gu;
 
-  const messages = inputAddedFieldsSchema.parse(record.erasable.fields).messages;
+// The marker the record holds for its image at `place`: a text block that is one marker, right
+// before the image, or else the image's marker among the last markers of its message's text, which
+// the host writes after anything a tool or a person wrote.
+function findRecordMarker(
+  messages: readonly { readonly content: readonly InputBlock[] }[],
+  place: number,
+): string | null {
   let before = 0;
 
   for (const message of messages) {
-    const count = message.content.filter((block) => block.type === 'image').length;
+    const content = message.content;
+    const images = content.flatMap((block, index) => (block.type === 'image' ? [index] : []));
+    const index = images[place - before];
 
-    if (place < before + count) {
-      return place - before;
+    if (index === undefined) {
+      before += images.length;
+      continue;
     }
 
-    before += count;
+    const own = pickMarkerBlock(content, index);
+
+    if (own !== null) {
+      return own;
+    }
+
+    const unmarked = images.filter((at) => pickMarkerBlock(content, at) === null);
+
+    const inText = content.flatMap((block) =>
+      block.type === 'text' && !isMarkerBlock(block.text)
+        ? [...block.text.matchAll(markerPattern)].map((found) => found[0])
+        : [],
+    );
+
+    return inText.slice(-unmarked.length)[unmarked.indexOf(index)] ?? null;
   }
 
-  throw new Error(`record ${record.sequence} holds no image at place ${place}`);
+  return null;
+}
+
+function pickMarkerBlock(content: readonly InputBlock[], index: number): string | null {
+  const block = content[index - 1];
+
+  return block?.type === 'text' && isMarkerBlock(block.text) ? block.text : null;
+}
+
+function isMarkerBlock(text: string): boolean {
+  return [...text.matchAll(markerPattern)].some((found) => found[0] === text);
 }
 
 function renderImagesNotice(count: number, at: string): string {
