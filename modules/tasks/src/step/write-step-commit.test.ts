@@ -523,6 +523,52 @@ test('it closes a disposable task whose task run ends reported, and still sends 
   expect(messages.map((record) => record.payload['kind'])).toStrictEqual(['request', 'report']);
 });
 
+test('it keeps the task run open past a report while the turn goes on, and ends it reported and closes a disposable task at the step that ends the turn', async () => {
+  const ctx = await setupTest();
+  const task = await ctx.startTask(true);
+
+  await writeStepCommit(ctx.context, task.claim, {
+    next: 'continue',
+    isTurnOpen: true,
+    records: [],
+    acknowledged: task.brief,
+    run: { activity: 'worked', report: { summary: 'High tide is at 06:42.' } },
+  });
+
+  const endedMidTurn = await ctx.readKinds('task.run_ended');
+
+  const next = await claimTask(ctx.context, {
+    holder: 'runner-a',
+    leaseMs: 60_000,
+    taskID: task.taskID,
+  });
+
+  invariant(next, 'the task is ready for the turn to go on');
+
+  await writeStepCommit(ctx.context, next, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    run: { activity: 'worked' },
+  });
+
+  const ended = await ctx.readKinds('task.run_ended');
+  const messages = await ctx.readKinds('task_message');
+  const currentState = await ctx.readState(task.taskID);
+
+  expect({
+    endedMidTurn,
+    ended: ended.map((record) => [record.payload['cause'], record.payload['endedBy']]),
+    messages: messages.map((record) => record.payload['kind']),
+    currentState,
+  }).toStrictEqual({
+    endedMidTurn: [],
+    ended: [['reported', `step:${next.stepKey}`]],
+    messages: ['request', 'report'],
+    currentState: 'closed',
+  });
+});
+
 test('it marks the report message as outside content when the step reports outside content', async () => {
   const ctx = await setupTest();
   const task = await ctx.startTask(false);

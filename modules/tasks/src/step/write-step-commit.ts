@@ -184,7 +184,7 @@ async function commitStep(
       taskID,
       trigger: {
         kind: 'step',
-        hasReport,
+        hasReport: hasReport && result.isTurnOpen !== true,
         limit: result.run?.limit ?? null,
         isDone: result.next === 'done',
         activity: result.run?.activity ?? 'worked',

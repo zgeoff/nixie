@@ -179,8 +179,9 @@ and usage from the prior one.
 The assistant's report tool records a request while the step holds its lease. It refuses a second
 request for the same task run and checks the fields against the pinned report shape. If a sandbox
 step crashes after that request, the runner can finish the task run on retry without asking the
-assistant to report again. Record the report and any delivery in the transaction that ends the task
-run.
+assistant to report again. On the loop harness, the task run stays open past the report until the
+assistant's turn ends: a retry goes on with the turn, and the step that ends the turn ends the task
+run. Record the report and any delivery in the transaction that ends the task run.
 
 At commit, give a report precedence over a limit. Without a report or limit, nixie can end the task
 run on completion, after a first step that did no work, or after a step that leaves neither work nor
