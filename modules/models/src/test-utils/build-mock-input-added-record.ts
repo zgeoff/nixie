@@ -17,7 +17,9 @@ interface InputAddedOverrides {
   readonly sequence?: number;
   readonly payload?: InputSource;
   readonly messages?: InputMessage[];
-  readonly markers?: { record: number; place: number; text: string }[];
+
+  // an images record's markers name their record, and an inbox record's name only a place
+  readonly markers?: { record?: number; place: number; text: string }[];
 }
 
 export function buildMockInputAddedRecord(overrides: InputAddedOverrides = {}): LogRecord {

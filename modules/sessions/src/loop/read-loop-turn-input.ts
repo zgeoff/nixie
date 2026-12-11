@@ -44,6 +44,9 @@ export interface LoopTurnInput {
   // the bytes of each image the messages hold, in the order of their image blocks
   readonly images: readonly Uint8Array<ArrayBuffer>[];
 
+  // the marker the host wrote beside each of those images, by the image's place among them
+  readonly markers: readonly { readonly place: number; readonly text: string }[];
+
   // the inbox records those messages render, the silent ones included
   readonly read: readonly number[];
   readonly marks: LoopTurnMarks;
@@ -123,6 +126,7 @@ export async function readLoopTurnInput(
     opening: opening === null ? null : { blocks: opening.blocks, record: opening.record },
     messages: messages.map((message) => ({ role: 'user', content: toInputBlocks(message) })),
     images: images.map((image) => Uint8Array.fromBase64(image.data)),
+    markers: images.map((image, place) => ({ place, text: image.marker })),
     read: batch.records.map((record) => record.sequence),
     marks: {
       pinnedCore: turn.context.pinnedCore,

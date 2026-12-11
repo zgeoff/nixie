@@ -1,6 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { imagesFieldsSchema, inputAddedFieldsSchema, modelInputAddedCodec } from '@heynixie/models';
-import type { InputBlock } from '@heynixie/wire/loop';
 import { mintBlockID, renderSystemMessage } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { formatMessageTime } from '../message/format-message-time';
@@ -112,68 +111,28 @@ function collectRecordImages(transcript: readonly LogRecord[]): readonly RecordI
   });
 }
 
-// A record of your message holds each image's marker before it, and an approved call's result holds
-// its images' markers in its text, so the left-out image keeps the marker the model read beside it.
-// A tool's result holds none, so its image gets a marker as the inbox marks a tool's image.
+// An inbox record names the marker the host wrote beside each image, so the left-out image keeps
+// the marker the model read beside it. A tool's result names none, so its image gets a marker as
+// the inbox marks a tool's image.
 function renderMarker(transcript: readonly LogRecord[], image: CutImage): string {
   const record = transcript.find((entry) => entry.sequence === image.record);
 
   invariant(record?.erasable.status === 'readable', `record ${image.record} has no key`);
 
-  const messages = inputAddedFieldsSchema.parse(record.erasable.fields).messages;
+  const shown = isInboxInput(record)
+    ? inputAddedFieldsSchema
+        .parse(record.erasable.fields)
+        .markers.find((marker) => marker.place === image.place)
+    : undefined;
 
-  return findRecordMarker(messages, image.place) ?? `<tool-image id="${mintBlockID()}"/>`;
+  return shown?.text ?? `<tool-image id="${mintBlockID()}"/>`;
 }
 
-const markerPattern = /<(?:dropped-image id="[0-9a-f]+" n="\d+"|tool-image id="[0-9a-f]+")\/>/gu;
-
-// The marker the record holds for its image at `place`: a text block that is one marker, right
-// before the image, or else the image's marker among the last markers of its message's text, which
-// the host writes after anything a tool or a person wrote.
-function findRecordMarker(
-  messages: readonly { readonly content: readonly InputBlock[] }[],
-  place: number,
-): string | null {
-  let before = 0;
-
-  for (const message of messages) {
-    const content = message.content;
-    const images = content.flatMap((block, index) => (block.type === 'image' ? [index] : []));
-    const index = images[place - before];
-
-    if (index === undefined) {
-      before += images.length;
-      continue;
-    }
-
-    const own = pickMarkerBlock(content, index);
-
-    if (own !== null) {
-      return own;
-    }
-
-    const unmarked = images.filter((at) => pickMarkerBlock(content, at) === null);
-
-    const inText = content.flatMap((block) =>
-      block.type === 'text' && !isMarkerBlock(block.text)
-        ? [...block.text.matchAll(markerPattern)].map((found) => found[0])
-        : [],
-    );
-
-    return inText.slice(-unmarked.length)[unmarked.indexOf(index)] ?? null;
-  }
-
-  return null;
-}
-
-function pickMarkerBlock(content: readonly InputBlock[], index: number): string | null {
-  const block = content[index - 1];
-
-  return block?.type === 'text' && isMarkerBlock(block.text) ? block.text : null;
-}
-
-function isMarkerBlock(text: string): boolean {
-  return [...text.matchAll(markerPattern)].some((found) => found[0] === text);
+function isInboxInput(record: LogRecord): boolean {
+  return (
+    record.kind === modelInputAddedCodec.kind &&
+    modelInputAddedCodec.decode(record.payload).source === 'inbox'
+  );
 }
 
 function renderImagesNotice(cut: ImageCut, at: string): string {

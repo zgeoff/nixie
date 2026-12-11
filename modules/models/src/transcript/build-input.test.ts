@@ -715,7 +715,7 @@ test('it keeps 2 equal images in one record as 2 images, each with its own marke
   });
 });
 
-test('it gives a cut image no second marker when its message shows that marker already', () => {
+test('it gives a cut image no second marker when its record names that marker as shown', () => {
   expect(
     buildInput([
       buildMockTranscriptOpenedRecord({ sequence: 1 }),
@@ -741,6 +741,7 @@ test('it gives a cut image no second marker when its message shows that marker a
             ],
           },
         ],
+        markers: [{ place: 0, text: '<dropped-image id="plan" n="1"/>' }],
       }),
       buildMockInputAddedRecord({
         sequence: 3,
@@ -764,6 +765,61 @@ test('it gives a cut image no second marker when its message shows that marker a
           content: [
             { type: 'text', text: 'The plan for bed 3.' },
             { type: 'text', text: '<dropped-image id="plan" n="1"/>' },
+          ],
+        },
+      ],
+    },
+  });
+});
+
+test("it gives a cut image its marker when only a result's text holds that marker", () => {
+  expect(
+    buildInput([
+      buildMockTranscriptOpenedRecord({ sequence: 1 }),
+      buildMockInputAddedRecord({
+        sequence: 2,
+        payload: {
+          source: 'inbox',
+          read: [40],
+          marks: { pinnedCore: [], retrieved: [], invalidatedThrough: 39 },
+        },
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Bed 3 photo <tool-image id="a1b2c3d4e5f6"/>' },
+              {
+                type: 'image',
+                mediaType: 'image/png',
+                sha256: 'd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1',
+                bytes: 6,
+              },
+            ],
+          },
+        ],
+      }),
+      buildMockInputAddedRecord({
+        sequence: 3,
+        payload: { source: 'images', from: 3 },
+        messages: [],
+        markers: [{ record: 2, place: 0, text: '<tool-image id="a1b2c3d4e5f6"/>' }],
+      }),
+    ]),
+  ).toStrictEqual({
+    status: 'ready',
+    input: {
+      cacheKey: '00000000-0000-4000-8000-000000000001',
+      system: 'You keep the garden log.',
+      tools: [
+        { name: 'beds.read', description: 'Reads one bed.', inputSchema: { type: 'object' } },
+      ],
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'The garden log so far.' }] },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Bed 3 photo <tool-image id="a1b2c3d4e5f6"/>' },
+            { type: 'text', text: '<tool-image id="a1b2c3d4e5f6"/>' },
           ],
         },
       ],

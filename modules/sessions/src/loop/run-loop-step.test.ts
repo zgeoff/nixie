@@ -2467,6 +2467,10 @@ test('it stores each image of a message as a block with its digest and size, kee
             ],
           },
         ],
+        markers: [
+          { place: 0, text: firstMarker },
+          { place: 1, text: secondMarker },
+        ],
       },
     },
     attachments: { status: 'readable', attachments: [first, second] },
