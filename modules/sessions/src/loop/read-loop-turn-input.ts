@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto';
 import type { LogRecord } from '@heynixie/log/records';
 import type { InboxImage, InboxMessage } from '@heynixie/wire/guest';
 import type { InputBlock, InputMessage } from '@heynixie/wire/loop';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';
 import { renderToldWaitNotices } from '../inbox/render-told-wait-notices';
+import { formatMessageTime } from '../message/format-message-time';
 import type { OpeningRecord } from '../session/read-session-opening';
 import { readSessionTurn } from '../session/read-session-turn';
 import { pickWaitTelling } from '../turn/pick-wait-telling';
@@ -52,7 +54,7 @@ type RenderedMessage = Pick<InboxMessage, 'text' | 'images'>;
 
 // The preamble blocks join the first message, as in the older step. The read takes messages up to
 // the image limit and always the first. A message whose images alone pass the limit keeps its
-// markers and sends none of its images.
+// markers and a notice, and sends none of its images.
 export async function readLoopTurnInput(
   step: SessionStep,
   unread: readonly LogRecord[],
@@ -99,7 +101,11 @@ export async function readLoopTurnInput(
     renderHeldMessages(batch.records, times, view),
   ].filter((block) => block !== null);
 
-  const [first, ...rest] = batch.messages.map((message) => leaveOutPastLimit(message, loop.images));
+  const at = formatMessageTime(times.now, null, times);
+
+  const [first, ...rest] = batch.messages.map((message) =>
+    leaveOutPastLimit(message, loop.images, at),
+  );
 
   const joined: readonly RenderedMessage[] =
     first === undefined
@@ -135,14 +141,23 @@ function pickTurnMarks(step: SessionStep, start: SessionStart | null): SessionSt
     : { ...step.marks, sessionKey: crypto.randomUUID() };
 }
 
-function leaveOutPastLimit(message: InboxMessage, limit: ImageTally): InboxMessage {
-  if (!isPastImageBudget({ count: 0, bytes: 0 }, countImages(message), limit)) {
+// A model that reads only markers can believe it still sees the images, so a notice says otherwise.
+function leaveOutPastLimit(message: InboxMessage, limit: ImageTally, at: string): InboxMessage {
+  const tally = countImages(message);
+
+  if (!isPastImageBudget({ count: 0, bytes: 0 }, tally, limit)) {
     return message;
   }
 
   const { images: _images, ...rest } = message;
 
-  return { ...rest, text: [message.text, ...collectMarkers(message)].join('\n') };
+  const notice = renderSystemMessage({
+    type: 'images',
+    at,
+    body: `This message held ${String(tally.count)} images, more than one request to this model carries, so nixie left them out. You cannot see them: a marker stands where each one was.`,
+  });
+
+  return { ...rest, text: [message.text, ...collectMarkers(message), notice].join('\n') };
 }
 
 // the markers that the message's text does not hold already, as a tool's result holds its own
