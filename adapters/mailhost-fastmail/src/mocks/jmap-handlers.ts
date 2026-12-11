@@ -17,9 +17,9 @@ export const jmapHandlers = [
 
     return HttpResponse.json({
       state: jmapStore.hooks.sessionState,
-      apiUrl: jmapAPIURL,
-      downloadUrl: jmapDownloadURL,
-      uploadUrl: jmapUploadURL,
+      apiUrl: jmapStore.hooks.sessionAPIURL ?? jmapAPIURL,
+      downloadUrl: jmapStore.hooks.sessionDownloadURL ?? jmapDownloadURL,
+      uploadUrl: jmapStore.hooks.sessionUploadURL ?? jmapUploadURL,
       primaryAccounts: { 'urn:ietf:params:jmap:mail': accountID },
     });
   }),
@@ -58,7 +58,7 @@ export const jmapHandlers = [
       sessionState: jmapStore.hooks.sessionState,
     });
   }),
-  http.get('https://www.fastmailusercontent.com/jmap/download/:account/:blob/:name', (info) => {
+  http.get('https://ams-www.fastmailusercontent.com/jmap/download/:account/:blob/:name', (info) => {
     const refusal = readRefusal(info.request);
 
     if (refusal !== null) {
@@ -72,7 +72,7 @@ export const jmapHandlers = [
       ? new HttpResponse(null, { status: 404 })
       : new HttpResponse(bytes, { headers: { 'content-type': 'message/rfc822' } });
   }),
-  http.post('https://api.fastmail.com/jmap/upload/:account/', async (info) => {
+  http.post('https://ams.api.fastmail.com/jmap/upload/:account/', async (info) => {
     const refusal = readRefusal(info.request);
 
     if (refusal !== null) {

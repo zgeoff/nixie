@@ -5,6 +5,7 @@ import { makeAddressCheck } from '@heynixie/egress/address';
 import type { WriteGuard } from '@heynixie/log/records';
 import type { SecretSpec } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
+import { parse } from 'tldts';
 import { createCredentialFetcher } from './fetch/create-credential-fetcher';
 import { waitForAbort } from './fetch/wait-for-abort';
 import { waitForCallerAbort } from './fetch/wait-for-caller-abort';
@@ -550,9 +551,30 @@ function freezeSpec(spec: CredentialSpec): CredentialSpec {
   return Object.freeze({
     ...spec,
     origins: Object.freeze(normalizeOrigins(spec.origins)),
+    ...(spec.hostSuffixes === undefined
+      ? {}
+      : {
+          hostSuffixes: Object.freeze(spec.hostSuffixes.map((suffix) => requireHostSuffix(suffix))),
+        }),
     ...(spec.placement === undefined ? {} : { placement: Object.freeze({ ...spec.placement }) }),
     ...(spec.provider === undefined ? {} : { provider: Object.freeze({ ...spec.provider }) }),
   });
+}
+
+// A suffix sits strictly below one registrable domain, because a public suffix such as .co.uk, or a
+// registrable domain such as amazonaws.com that holds public suffixes, spans unrelated owners' hosts.
+function requireHostSuffix(suffix: string): string {
+  const isWellFormed = /^(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?){2,}$/u.test(suffix);
+  const host = suffix.slice(1);
+  const registered = parse(host, { allowPrivateDomains: true }).domain;
+
+  if (!isWellFormed || registered === null || registered === host) {
+    throw new Error(
+      `${suffix} is not a host suffix: write a dot and lowercase labels below one registrable domain, such as .api.example.com`,
+    );
+  }
+
+  return suffix;
 }
 
 // A provider's endpoints go through the fetcher, whose origins the credential's spec must name.
