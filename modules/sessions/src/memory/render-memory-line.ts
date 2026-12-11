@@ -45,7 +45,7 @@ export function renderMemoryLine(
   const parts = [
     `${version.shortID} v${version.shownVersion}`,
     formatMemoryDay(version.recordedAt, options),
-    notedWords[version.origin],
+    version.origin === 'owner' && hasSources ? `${owner} wrote it` : notedWords[version.origin],
     hasSources
       ? renderMemorySources(version.sources ?? [], owner)
       : formatBacking(version.source, version.approval, owner),

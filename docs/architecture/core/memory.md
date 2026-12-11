@@ -62,9 +62,10 @@ An edit keeps the sources of the version it edits and adds the new ones. An edit
 citation. Code reads the merged items' sources, and the rules see them as sources of the write. A
 photo's message counts as a cited event whether or not the call lists it. A restore keeps the
 sources of the version it copies. A write with no cited event, such as a label edit, keeps the
-sources it has. The provenance source is `owner` when every cited event is the user's message, and
-`untrusted` otherwise. Code never refuses a weak citation. The tool descriptions ask the assistant
-to cite the events a memory rests on, so the user can check the memory against its origin later.
+sources it has. The provenance source is `owner` only when every cited event is the user's message
+and the step that writes has read only the user's content. Otherwise it is `untrusted`. Code never
+refuses a weak citation. The tool descriptions ask the assistant to cite the events a memory rests
+on, so the user can check the memory against its origin later.
 
 Refuse a write whose text or labels contain an invisible format character, with an error that names
 the character and its position. Refuse a write that cites an event whose forget has begun. A task
@@ -73,8 +74,10 @@ for an item whose purge is unfinished, because a value sealed then would sit und
 is about to delete.
 
 A version stores its sources beside its text. Forgetting a cited event leaves the source in place
-and shows it as forgotten. A version written before sources existed keeps the quote it stored, and
-the views read both forms.
+and shows it as forgotten. An item's line in a session and in the pinned core names its first 3
+sources and counts the rest, and the pinned-core budget counts that same line. The memory view lists
+every source. A version written before sources existed keeps the quote it stored, and the views read
+both forms.
 
 ## Proposals from an older release
 

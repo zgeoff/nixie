@@ -14,6 +14,24 @@ function setupTest() {
   };
 }
 
+test('it names the first 3 cited events and counts the rest', () => {
+  const ctx = setupTest();
+  const sources = [1, 2, 3, 4, 5].map((eventID) => ctx.buildSource({ eventID }));
+
+  expect(renderMemorySources(sources, 'Robin')).toBe(
+    "cites Robin's message #1, Robin's message #2, Robin's message #3 and 2 more",
+  );
+});
+
+test('it names all 3 cited events of a version that cites 3', () => {
+  const ctx = setupTest();
+  const sources = [1, 2, 3].map((eventID) => ctx.buildSource({ eventID }));
+
+  expect(renderMemorySources(sources, 'Robin')).toBe(
+    "cites Robin's message #1, Robin's message #2, Robin's message #3",
+  );
+});
+
 test('it renders no line for a version that cites nothing', () => {
   expect(renderMemorySources([], 'Robin')).toBeNull();
 });
