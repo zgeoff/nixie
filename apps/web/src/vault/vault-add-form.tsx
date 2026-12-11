@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef } from 'react';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
-import { writeAfterPasskey } from '../place/write-after-passkey';
 import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { describeVaultError } from './describe-vault-error';
@@ -24,12 +23,7 @@ export function VaultAddForm(): ReactNode {
     mutationFn: () => {
       const fields = readFields(formElement.current);
 
-      return writeAfterPasskey(
-        nixie.client,
-        { kind: 'vault_write', request: { op: 'add', fields } },
-        (passkey) =>
-          nixie.client.vault.add({ ...fields, ...(passkey === undefined ? {} : { passkey }) }),
-      );
+      return nixie.client.vault.add(fields);
     },
     onSuccess: () => {
       formElement.current?.reset();

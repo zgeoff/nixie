@@ -115,6 +115,15 @@ export const mockConnectionProcedures = {
       throw options.errors.CONSENT_NOT_FOUND();
     }
 
+    // the tap of a new connection's sign-in comes before the consent is used, so a refusal leaves it
+    if (consent.connection === null && input.error === null) {
+      await checkMockAdminPasskey(
+        `finish_connection_sign_in:${input.state}`,
+        input.passkey,
+        options.errors,
+      );
+    }
+
     connectionStore.consents.delete(consent);
 
     if (input.error !== null || input.code === null) {
@@ -200,12 +209,6 @@ export const mockConnectionProcedures = {
     if (connection === undefined) {
       throw options.errors.CONNECTION_NOT_FOUND();
     }
-
-    await checkMockAdminPasskey(
-      `turn_connection_off:${options.input.connection}`,
-      options.input.passkey,
-      options.errors,
-    );
 
     await connectionStore.connections.update(connection, {
       data(draft) {

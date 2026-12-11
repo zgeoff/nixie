@@ -42,6 +42,7 @@ import { Route as TasksTaskIDRouteImport } from './routes/tasks.$taskID'
 import { Route as TasksEndedRouteImport } from './routes/tasks.ended'
 import { Route as SettingsConnectionsIndexRouteImport } from './routes/settings.connections.index'
 import { Route as SettingsConnectionsConnectionRouteImport } from './routes/settings.connections.$connection'
+import { Route as SettingsConnectionsFinishRouteImport } from './routes/settings.connections.finish'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -210,6 +211,12 @@ const SettingsConnectionsConnectionRoute =
     path: '/settings/connections/$connection',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SettingsConnectionsFinishRoute =
+  SettingsConnectionsFinishRouteImport.update({
+    id: '/settings/connections/finish',
+    path: '/settings/connections/finish',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -244,6 +251,7 @@ export interface FileRoutesByFullPath {
   '/notebook/': typeof NotebookIndexRoute
   '/tasks/': typeof TasksIndexRoute
   '/settings/connections/$connection': typeof SettingsConnectionsConnectionRoute
+  '/settings/connections/finish': typeof SettingsConnectionsFinishRoute
   '/settings/connections/': typeof SettingsConnectionsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -278,6 +286,7 @@ export interface FileRoutesByTo {
   '/notebook': typeof NotebookIndexRoute
   '/tasks': typeof TasksIndexRoute
   '/settings/connections/$connection': typeof SettingsConnectionsConnectionRoute
+  '/settings/connections/finish': typeof SettingsConnectionsFinishRoute
   '/settings/connections': typeof SettingsConnectionsIndexRoute
 }
 export interface FileRoutesById {
@@ -314,6 +323,7 @@ export interface FileRoutesById {
   '/notebook/': typeof NotebookIndexRoute
   '/tasks/': typeof TasksIndexRoute
   '/settings/connections/$connection': typeof SettingsConnectionsConnectionRoute
+  '/settings/connections/finish': typeof SettingsConnectionsFinishRoute
   '/settings/connections/': typeof SettingsConnectionsIndexRoute
 }
 export interface FileRouteTypes {
@@ -351,6 +361,7 @@ export interface FileRouteTypes {
     | '/notebook/'
     | '/tasks/'
     | '/settings/connections/$connection'
+    | '/settings/connections/finish'
     | '/settings/connections/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -385,6 +396,7 @@ export interface FileRouteTypes {
     | '/notebook'
     | '/tasks'
     | '/settings/connections/$connection'
+    | '/settings/connections/finish'
     | '/settings/connections'
   id:
     | '__root__'
@@ -420,6 +432,7 @@ export interface FileRouteTypes {
     | '/notebook/'
     | '/tasks/'
     | '/settings/connections/$connection'
+    | '/settings/connections/finish'
     | '/settings/connections/'
   fileRoutesById: FileRoutesById
 }
@@ -453,6 +466,7 @@ export interface RootRouteChildren {
   TasksEndedRoute: typeof TasksEndedRoute
   TasksIndexRoute: typeof TasksIndexRoute
   SettingsConnectionsConnectionRoute: typeof SettingsConnectionsConnectionRoute
+  SettingsConnectionsFinishRoute: typeof SettingsConnectionsFinishRoute
   SettingsConnectionsIndexRoute: typeof SettingsConnectionsIndexRoute
 }
 
@@ -689,6 +703,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsConnectionsConnectionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/connections/finish': {
+      id: '/settings/connections/finish'
+      path: '/settings/connections/finish'
+      fullPath: '/settings/connections/finish'
+      preLoaderRoute: typeof SettingsConnectionsFinishRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -738,6 +759,7 @@ const rootRouteChildren: RootRouteChildren = {
   TasksEndedRoute: TasksEndedRoute,
   TasksIndexRoute: TasksIndexRoute,
   SettingsConnectionsConnectionRoute: SettingsConnectionsConnectionRoute,
+  SettingsConnectionsFinishRoute: SettingsConnectionsFinishRoute,
   SettingsConnectionsIndexRoute: SettingsConnectionsIndexRoute,
 }
 export const routeTree = rootRouteImport

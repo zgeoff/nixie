@@ -60,7 +60,7 @@ test('it issues a challenge for a vault write and for a reveal where the vault s
   await ctx.registerPasskey();
 
   const write = await ctx.client.passkeys.challenge({
-    for: { kind: 'vault_write', request: { op: 'group_add', name: 'club' } },
+    for: { kind: 'vault_write', request: { op: 'forget', account: 'forum' } },
   });
 
   const reveal = await ctx.client.passkeys.challenge({
@@ -82,7 +82,7 @@ test('it empties the fresh tap list when the server with a vault section stops',
 });
 
 test.each([
-  { kind: 'vault_write', request: { op: 'group_add', name: 'club' } },
+  { kind: 'vault_write', request: { op: 'forget', account: 'forum' } },
   { kind: 'locked_answer', account: 'forum', op: 'reveal' },
 ] as const)('it refuses a $kind challenge where there is no vault section', async (asked) => {
   const ctx = await setupTest([]);
@@ -106,8 +106,6 @@ test('it starts a deployment with its default group before any vault call', asyn
 test('it holds an added entry password and label in no data file and no server log line', async () => {
   const ctx = await setupTest(['vault: {}']);
 
-  await ctx.registerPasskey();
-
   const fields = {
     kind: 'password' as const,
     label: 'forum login of the garden club',
@@ -117,10 +115,7 @@ test('it holds an added entry password and label in no data file and no server l
     isAssistantOwned: false,
   };
 
-  await ctx.client.vault.add({
-    ...fields,
-    passkey: await ctx.sign({ kind: 'vault_write', request: { op: 'add', fields } }),
-  });
+  await ctx.client.vault.add(fields);
 
   expect({
     password: await ctx.readClearPlaces('Zk3-plain-password-77'),

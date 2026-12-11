@@ -152,7 +152,7 @@ test('#admin.setModelKey refuses an assertion that another action bound, and sto
       key: 'not-a-real-key-1',
       passkey: await ctx.sign(passkey, {
         kind: 'admin',
-        action: 'turn_connection_off',
+        action: 'turn_connection_on',
         target: 'work-key',
       }),
     }),

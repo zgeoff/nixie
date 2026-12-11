@@ -109,15 +109,10 @@ async function setupTest() {
 
   const sign = (binding: Binding) => signWith(client, binding);
 
-  const fields = {
+  const added = await client.vault.add({
     kind: 'card' as const,
     label: 'garden club card',
     secret: card,
-  };
-
-  const added = await client.vault.add({
-    ...fields,
-    passkey: await sign({ kind: 'vault_write', request: { op: 'add', fields } }),
   });
 
   const account = added.account;

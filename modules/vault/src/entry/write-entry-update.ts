@@ -1,5 +1,6 @@
 import type { WriteGuard } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { readGroupWideningIn } from '../group/read-group-widening';
 import { buildSecretContext } from '../lock/build-secret-context';
 import { encryptText } from '../lock/encrypt-text';
 import type { EntryKeyOpening, KeyAnswer } from '../lock/open-entry-key';
@@ -29,6 +30,10 @@ export interface EntryUpdateRequest {
   // the entry's secret key, held open by the attempt that rotates the secret; it stands in for what
   // a call brings
   readonly key?: CryptoKey;
+
+  // whether the call brought a tap that covers a move to a widened group; without one, the write
+  // refuses a move that widens by the rules and the group it commits against
+  readonly isTapped?: boolean;
   readonly guard: WriteGuard;
 }
 
@@ -48,6 +53,9 @@ export type EntryUpdateResult =
   | { readonly kind: 'bad_prf' }
   | { readonly kind: 'key_mismatch' }
   | { readonly kind: 'changed' }
+
+  // a move to a group that an allow rule covers and the entry's group lacks, with no tap behind it
+  | { readonly kind: 'tap_required' }
   | { readonly kind: 'refused' };
 
 type CommitResult =
@@ -228,6 +236,15 @@ function commitUpdate(
     let version = entry.version;
 
     if (group !== undefined && group.group_id !== entry.group_id) {
+      const isWidened = await readGroupWideningIn(tx, context.clock.now(), {
+        account: request.account,
+        group: group.name,
+      });
+
+      if (isWidened && request.isTapped !== true) {
+        return { kind: 'tap_required' };
+      }
+
       version += 1;
 
       inputs.push({

@@ -18,9 +18,10 @@ account and reaches no one, so nixie makes it without a card.
 
 ## How to drive it
 
-Connect the account first. It holds one Google Doc, "Trip plan". Queue a reply that searches and
-makes a file, send a message as the [chat map](feature-chat.md) says, and read the turn's records
-since `use` and what the fake Drive holds:
+Connect the account first, with `bun verify action connect-google`. It holds one Google Doc, "Trip
+plan". Queue a reply that searches and makes a file, send a message as the
+[chat map](feature-chat.md) says, and read the turn's records since `use` and what the fake Drive
+holds:
 
 ```wringer
 bun verify action script-reply --text 'The file is made.' --drive-create '{"query":"plan","name":"Packing list","text":"Passport and charger."}'

@@ -313,6 +313,12 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ place: z.string().min(1) }),
   },
+  connectGoogle: {
+    method: 'POST',
+    path: '/control/connect-google',
+    input: z.strictObject({}),
+    output: z.strictObject({ connection: z.string().min(1) }),
+  },
   advanceClock: {
     method: 'POST',
     path: '/control/advance-clock',

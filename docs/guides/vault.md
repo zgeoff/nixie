@@ -90,7 +90,8 @@ A forget destroys the entry's secret, and nothing brings it back.
 2. Tap your passkey at the browser's prompt.
 
 A forget of a locked entry asks for this tap even when you tapped a passkey a moment ago for
-something else.
+something else. A forget of an entry that is not locked asks for a tap only when none covers it from
+the last 10 minutes.
 
 ## Make a new recovery code
 

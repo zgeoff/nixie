@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { connectionStore } from '../mocks/connection-store';
 import { featureStore } from '../mocks/feature-store';
 import { store } from '../mocks/store';
 import { startStubAPI } from '../test-utils/start-stub-api';
@@ -13,6 +14,7 @@ async function setupTest() {
     api,
     cookie: `nixie_session=${session.token}`,
     token: session.token,
+    sessionID: session.sessionID,
     handleReturn: (query: string, cookie: string | null) =>
       handleGoogleReturn(
         api.url,
@@ -122,4 +124,97 @@ test('it answers the feature-off page, and never finishes a consent, when google
     page.includes('4/0Ab'),
     ctx.api.requests.map((request) => request.path),
   ]).toStrictEqual([404, true, false, ['/rpc/nixie/read']]);
+});
+
+test('it sends the browser to the page that asks for a tap, with the state and the code in the fragment, when a new connection needs one', async () => {
+  const ctx = await setupTest();
+
+  await store.passkeyRows.create({});
+
+  await connectionStore.consents.create({
+    state: 'abc',
+    sessionID: ctx.sessionID,
+    connection: null,
+  });
+
+  const response = await ctx.handleReturn('?state=abc&code=4%2F0Ab', ctx.cookie);
+
+  expect([
+    response.status,
+    response.headers.get('location'),
+    response.headers.get('cache-control'),
+    response.headers.get('referrer-policy'),
+    connectionStore.consents.all().length,
+  ]).toStrictEqual([
+    303,
+    '/settings/connections/finish#state=abc&code=4%2F0Ab',
+    'no-store',
+    'no-referrer',
+    1,
+  ]);
+});
+
+test('it sends the browser to the page that asks for a tap when no passkey is set up yet', async () => {
+  const ctx = await setupTest();
+
+  await connectionStore.consents.create({
+    state: 'abc',
+    sessionID: ctx.sessionID,
+    connection: null,
+  });
+
+  const response = await ctx.handleReturn('?state=abc&code=4%2F0Ab', ctx.cookie);
+
+  expect([response.status, response.headers.get('location')]).toStrictEqual([
+    303,
+    '/settings/connections/finish#state=abc&code=4%2F0Ab',
+  ]);
+});
+
+test('it finishes the sign-in of a new connection when the passkey window is open', async () => {
+  const ctx = await setupTest();
+
+  await store.passkeyRows.create({});
+
+  await store.passkeyChecks.create({
+    challenge: 'earlier',
+    choice: 'approve',
+    credentialID: 'credential',
+    proposalID: 'earlier',
+  });
+
+  await connectionStore.consents.create({
+    state: 'abc',
+    sessionID: ctx.sessionID,
+    connection: null,
+  });
+
+  const response = await ctx.handleReturn('?state=abc&code=4%2F0Ab', ctx.cookie);
+
+  expect([
+    response.status,
+    response.headers.get('location')?.startsWith('/settings/connections/finish'),
+    connectionStore.connections.all().length,
+  ]).toStrictEqual([303, false, 1]);
+});
+
+test('it finishes the sign-in of a connection that exists with no tap', async () => {
+  const ctx = await setupTest();
+
+  await store.passkeyRows.create({});
+
+  const existing = await connectionStore.connections.create({ connection: 'k3x9m2p7qa' });
+
+  await connectionStore.consents.create({
+    state: 'abc',
+    sessionID: ctx.sessionID,
+    connection: existing.connection,
+  });
+
+  const response = await ctx.handleReturn('?state=abc&code=4%2F0Ab', ctx.cookie);
+
+  expect([response.status, response.headers.get('location')]).toStrictEqual([
+    303,
+    '/settings/connections/k3x9m2p7qa',
+  ]);
 });

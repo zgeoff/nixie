@@ -126,7 +126,7 @@ export function buildNixieOperationSchemas() {
     // the owner's approval of each open mandate proposal, which takes a passkey on the page
     approveMandate: z.null(),
 
-    // an entry that the vault page would add after a passkey tap, and the owner's approval of a sign-in
+    // an entry that the vault page adds, and the owner's approval of a sign-in
     addVaultEntry: z.object({
       label: z.string(),
       origin: z.string(),
@@ -135,7 +135,7 @@ export function buildNixieOperationSchemas() {
     }),
     approveSignIn: z.null(),
 
-    // a card that the vault page would add after a passkey tap, which returns its short ID
+    // a card that the vault page adds, which returns its short ID
     addVaultCard: z.object({
       label: z.string(),
       number: z.string(),

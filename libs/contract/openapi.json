@@ -20112,6 +20112,71 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "passkey": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "rawId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "response": {
+                        "type": "object",
+                        "properties": {
+                          "clientDataJSON": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20000
+                          },
+                          "authenticatorData": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20000
+                          },
+                          "signature": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20000
+                          },
+                          "userHandle": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20000
+                          }
+                        },
+                        "required": [
+                          "clientDataJSON",
+                          "authenticatorData",
+                          "signature"
+                        ]
+                      },
+                      "authenticatorAttachment": {
+                        "enum": [
+                          "cross-platform",
+                          "platform"
+                        ],
+                        "type": "string"
+                      },
+                      "clientExtensionResults": {
+                        "type": "object"
+                      },
+                      "type": {
+                        "const": "public-key"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "rawId",
+                      "response",
+                      "clientExtensionResults",
+                      "type"
+                    ]
                   }
                 },
                 "required": [
@@ -20246,6 +20311,136 @@
                         "message": {
                           "type": "string",
                           "default": "The device session is missing, lapsed or revoked"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "NO_PASSKEY"
+                        },
+                        "status": {
+                          "const": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "No passkey is registered"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "PASSKEY_FAILED"
+                        },
+                        "status": {
+                          "const": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "The passkey check failed"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "enum": [
+                                "unknown_challenge",
+                                "binding",
+                                "unknown_passkey",
+                                "origin",
+                                "no_user_verification",
+                                "signature",
+                                "counter"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "reason"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "PASSKEY_REQUIRED"
+                        },
+                        "status": {
+                          "const": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This change needs a passkey check"
                         },
                         "data": {}
                       },
@@ -21533,71 +21728,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
-                  },
-                  "passkey": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 20000
-                      },
-                      "rawId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 20000
-                      },
-                      "response": {
-                        "type": "object",
-                        "properties": {
-                          "clientDataJSON": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "authenticatorData": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "signature": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "userHandle": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          }
-                        },
-                        "required": [
-                          "clientDataJSON",
-                          "authenticatorData",
-                          "signature"
-                        ]
-                      },
-                      "authenticatorAttachment": {
-                        "enum": [
-                          "cross-platform",
-                          "platform"
-                        ],
-                        "type": "string"
-                      },
-                      "clientExtensionResults": {
-                        "type": "object"
-                      },
-                      "type": {
-                        "const": "public-key"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "rawId",
-                      "response",
-                      "clientExtensionResults",
-                      "type"
-                    ]
                   }
                 },
                 "required": [
@@ -21639,136 +21769,6 @@
                         "message": {
                           "type": "string",
                           "default": "The device session is missing, lapsed or revoked"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": false
-                        },
-                        "code": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "number"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "NO_PASSKEY"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "No passkey is registered"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_FAILED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "The passkey check failed"
-                        },
-                        "data": {
-                          "type": "object",
-                          "properties": {
-                            "reason": {
-                              "enum": [
-                                "unknown_challenge",
-                                "binding",
-                                "unknown_passkey",
-                                "origin",
-                                "no_user_verification",
-                                "signature",
-                                "counter"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "reason"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message",
-                        "data"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_REQUIRED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "This change needs a passkey check"
                         },
                         "data": {}
                       },
@@ -22931,191 +22931,117 @@
           "content": {
             "application/json": {
               "schema": {
-                "allOf": [
+                "anyOf": [
                   {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "const": "password"
-                          },
-                          "label": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "password"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "origins": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        }
+                      },
+                      "username": {
+                        "anyOf": [
+                          {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 320
                           },
-                          "origins": {
-                            "type": "array",
-                            "minItems": 1,
-                            "maxItems": 20,
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 2048
-                            }
-                          },
-                          "username": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 320
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "secret": {
-                            "type": "object",
-                            "properties": {
-                              "password": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 1024
-                              }
-                            },
-                            "required": [
-                              "password"
-                            ]
-                          },
-                          "group": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9-]{1,32}$"
-                          },
-                          "isAssistantOwned": {
-                            "type": "boolean"
+                          {
+                            "type": "null"
                           }
-                        },
-                        "required": [
-                          "kind",
-                          "label",
-                          "origins",
-                          "username",
-                          "secret",
-                          "isAssistantOwned"
                         ]
                       },
-                      {
+                      "secret": {
                         "type": "object",
                         "properties": {
-                          "kind": {
-                            "const": "card"
-                          },
-                          "label": {
+                          "password": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200
-                          },
-                          "secret": {
-                            "type": "object",
-                            "properties": {
-                              "number": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 64
-                              },
-                              "expiry": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 16
-                              },
-                              "code": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 16
-                              }
-                            },
-                            "required": [
-                              "number",
-                              "expiry",
-                              "code"
-                            ]
-                          },
-                          "group": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9-]{1,32}$"
+                            "maxLength": 1024
                           }
                         },
                         "required": [
-                          "kind",
-                          "label",
-                          "secret"
-                        ],
-                        "additionalProperties": {}
+                          "password"
+                        ]
+                      },
+                      "group": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9-]{1,32}$"
+                      },
+                      "isAssistantOwned": {
+                        "type": "boolean"
                       }
+                    },
+                    "required": [
+                      "kind",
+                      "label",
+                      "origins",
+                      "username",
+                      "secret",
+                      "isAssistantOwned"
                     ]
                   },
                   {
                     "type": "object",
                     "properties": {
-                      "passkey": {
+                      "kind": {
+                        "const": "card"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "secret": {
                         "type": "object",
                         "properties": {
-                          "id": {
+                          "number": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 20000
+                            "maxLength": 64
                           },
-                          "rawId": {
+                          "expiry": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 20000
+                            "maxLength": 16
                           },
-                          "response": {
-                            "type": "object",
-                            "properties": {
-                              "clientDataJSON": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 20000
-                              },
-                              "authenticatorData": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 20000
-                              },
-                              "signature": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 20000
-                              },
-                              "userHandle": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 20000
-                              }
-                            },
-                            "required": [
-                              "clientDataJSON",
-                              "authenticatorData",
-                              "signature"
-                            ]
-                          },
-                          "authenticatorAttachment": {
-                            "enum": [
-                              "cross-platform",
-                              "platform"
-                            ],
-                            "type": "string"
-                          },
-                          "clientExtensionResults": {
-                            "type": "object"
-                          },
-                          "type": {
-                            "const": "public-key"
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16
                           }
                         },
                         "required": [
-                          "id",
-                          "rawId",
-                          "response",
-                          "clientExtensionResults",
-                          "type"
+                          "number",
+                          "expiry",
+                          "code"
                         ]
+                      },
+                      "group": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9-]{1,32}$"
                       }
-                    }
+                    },
+                    "required": [
+                      "kind",
+                      "label",
+                      "secret"
+                    ],
+                    "additionalProperties": {}
                   }
                 ]
               }
@@ -23168,136 +23094,6 @@
                         "message": {
                           "type": "string",
                           "default": "The device session is missing, lapsed or revoked"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": false
-                        },
-                        "code": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "number"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "NO_PASSKEY"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "No passkey is registered"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_FAILED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "The passkey check failed"
-                        },
-                        "data": {
-                          "type": "object",
-                          "properties": {
-                            "reason": {
-                              "enum": [
-                                "unknown_challenge",
-                                "binding",
-                                "unknown_passkey",
-                                "origin",
-                                "no_user_verification",
-                                "signature",
-                                "counter"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "reason"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message",
-                        "data"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_REQUIRED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "This change needs a passkey check"
                         },
                         "data": {}
                       },
@@ -27847,71 +27643,6 @@
                   "name": {
                     "type": "string",
                     "pattern": "^[a-z0-9-]{1,32}$"
-                  },
-                  "passkey": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 20000
-                      },
-                      "rawId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 20000
-                      },
-                      "response": {
-                        "type": "object",
-                        "properties": {
-                          "clientDataJSON": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "authenticatorData": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "signature": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "userHandle": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          }
-                        },
-                        "required": [
-                          "clientDataJSON",
-                          "authenticatorData",
-                          "signature"
-                        ]
-                      },
-                      "authenticatorAttachment": {
-                        "enum": [
-                          "cross-platform",
-                          "platform"
-                        ],
-                        "type": "string"
-                      },
-                      "clientExtensionResults": {
-                        "type": "object"
-                      },
-                      "type": {
-                        "const": "public-key"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "rawId",
-                      "response",
-                      "clientExtensionResults",
-                      "type"
-                    ]
                   }
                 },
                 "required": [
@@ -27961,136 +27692,6 @@
                         "message": {
                           "type": "string",
                           "default": "The device session is missing, lapsed or revoked"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": false
-                        },
-                        "code": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "number"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "NO_PASSKEY"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "No passkey is registered"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_FAILED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "The passkey check failed"
-                        },
-                        "data": {
-                          "type": "object",
-                          "properties": {
-                            "reason": {
-                              "enum": [
-                                "unknown_challenge",
-                                "binding",
-                                "unknown_passkey",
-                                "origin",
-                                "no_user_verification",
-                                "signature",
-                                "counter"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "reason"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message",
-                        "data"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_REQUIRED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "This change needs a passkey check"
                         },
                         "data": {}
                       },
@@ -28259,71 +27860,6 @@
                   "name": {
                     "type": "string",
                     "pattern": "^[a-z0-9-]{1,32}$"
-                  },
-                  "passkey": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 20000
-                      },
-                      "rawId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 20000
-                      },
-                      "response": {
-                        "type": "object",
-                        "properties": {
-                          "clientDataJSON": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "authenticatorData": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "signature": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "userHandle": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          }
-                        },
-                        "required": [
-                          "clientDataJSON",
-                          "authenticatorData",
-                          "signature"
-                        ]
-                      },
-                      "authenticatorAttachment": {
-                        "enum": [
-                          "cross-platform",
-                          "platform"
-                        ],
-                        "type": "string"
-                      },
-                      "clientExtensionResults": {
-                        "type": "object"
-                      },
-                      "type": {
-                        "const": "public-key"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "rawId",
-                      "response",
-                      "clientExtensionResults",
-                      "type"
-                    ]
                   }
                 },
                 "required": [
@@ -28365,136 +27901,6 @@
                         "message": {
                           "type": "string",
                           "default": "The device session is missing, lapsed or revoked"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": false
-                        },
-                        "code": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "number"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "NO_PASSKEY"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "No passkey is registered"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_FAILED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "The passkey check failed"
-                        },
-                        "data": {
-                          "type": "object",
-                          "properties": {
-                            "reason": {
-                              "enum": [
-                                "unknown_challenge",
-                                "binding",
-                                "unknown_passkey",
-                                "origin",
-                                "no_user_verification",
-                                "signature",
-                                "counter"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "reason"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message",
-                        "data"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_REQUIRED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "This change needs a passkey check"
                         },
                         "data": {}
                       },
@@ -28748,71 +28154,6 @@
                   "name": {
                     "type": "string",
                     "pattern": "^[a-z0-9-]{1,32}$"
-                  },
-                  "passkey": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 20000
-                      },
-                      "rawId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 20000
-                      },
-                      "response": {
-                        "type": "object",
-                        "properties": {
-                          "clientDataJSON": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "authenticatorData": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "signature": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          },
-                          "userHandle": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 20000
-                          }
-                        },
-                        "required": [
-                          "clientDataJSON",
-                          "authenticatorData",
-                          "signature"
-                        ]
-                      },
-                      "authenticatorAttachment": {
-                        "enum": [
-                          "cross-platform",
-                          "platform"
-                        ],
-                        "type": "string"
-                      },
-                      "clientExtensionResults": {
-                        "type": "object"
-                      },
-                      "type": {
-                        "const": "public-key"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "rawId",
-                      "response",
-                      "clientExtensionResults",
-                      "type"
-                    ]
                   }
                 },
                 "required": [
@@ -28854,136 +28195,6 @@
                         "message": {
                           "type": "string",
                           "default": "The device session is missing, lapsed or revoked"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": false
-                        },
-                        "code": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "number"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "NO_PASSKEY"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "No passkey is registered"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_FAILED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "The passkey check failed"
-                        },
-                        "data": {
-                          "type": "object",
-                          "properties": {
-                            "reason": {
-                              "enum": [
-                                "unknown_challenge",
-                                "binding",
-                                "unknown_passkey",
-                                "origin",
-                                "no_user_verification",
-                                "signature",
-                                "counter"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "reason"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message",
-                        "data"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "PASSKEY_REQUIRED"
-                        },
-                        "status": {
-                          "const": 403
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "This change needs a passkey check"
                         },
                         "data": {}
                       },
@@ -51296,8 +50507,8 @@
                           "action": {
                             "enum": [
                               "set_model_key",
-                              "turn_connection_off",
-                              "turn_connection_on"
+                              "turn_connection_on",
+                              "finish_connection_sign_in"
                             ],
                             "type": "string"
                           },
@@ -51321,133 +50532,6 @@
                           },
                           "request": {
                             "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "op": {
-                                    "const": "add"
-                                  },
-                                  "fields": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "kind": {
-                                            "const": "password"
-                                          },
-                                          "label": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 200
-                                          },
-                                          "origins": {
-                                            "type": "array",
-                                            "minItems": 1,
-                                            "maxItems": 20,
-                                            "items": {
-                                              "type": "string",
-                                              "minLength": 1,
-                                              "maxLength": 2048
-                                            }
-                                          },
-                                          "username": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 320
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
-                                          "secret": {
-                                            "type": "object",
-                                            "properties": {
-                                              "password": {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 1024
-                                              }
-                                            },
-                                            "required": [
-                                              "password"
-                                            ]
-                                          },
-                                          "group": {
-                                            "type": "string",
-                                            "pattern": "^[a-z0-9-]{1,32}$"
-                                          },
-                                          "isAssistantOwned": {
-                                            "type": "boolean"
-                                          }
-                                        },
-                                        "required": [
-                                          "kind",
-                                          "label",
-                                          "origins",
-                                          "username",
-                                          "secret",
-                                          "isAssistantOwned"
-                                        ]
-                                      },
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "kind": {
-                                            "const": "card"
-                                          },
-                                          "label": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 200
-                                          },
-                                          "secret": {
-                                            "type": "object",
-                                            "properties": {
-                                              "number": {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 64
-                                              },
-                                              "expiry": {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 16
-                                              },
-                                              "code": {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 16
-                                              }
-                                            },
-                                            "required": [
-                                              "number",
-                                              "expiry",
-                                              "code"
-                                            ]
-                                          },
-                                          "group": {
-                                            "type": "string",
-                                            "pattern": "^[a-z0-9-]{1,32}$"
-                                          }
-                                        },
-                                        "required": [
-                                          "kind",
-                                          "label",
-                                          "secret"
-                                        ],
-                                        "additionalProperties": {}
-                                      }
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "op",
-                                  "fields"
-                                ]
-                              },
                               {
                                 "type": "object",
                                 "properties": {
@@ -51505,54 +50589,6 @@
                                 "required": [
                                   "op",
                                   "account"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "op": {
-                                    "const": "group_add"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "pattern": "^[a-z0-9-]{1,32}$"
-                                  }
-                                },
-                                "required": [
-                                  "op",
-                                  "name"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "op": {
-                                    "const": "group_remove"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "pattern": "^[a-z0-9-]{1,32}$"
-                                  }
-                                },
-                                "required": [
-                                  "op",
-                                  "name"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "op": {
-                                    "const": "group_set_default"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "pattern": "^[a-z0-9-]{1,32}$"
-                                  }
-                                },
-                                "required": [
-                                  "op",
-                                  "name"
                                 ]
                               }
                             ]
@@ -52152,8 +51188,8 @@
                           "action": {
                             "enum": [
                               "set_model_key",
-                              "turn_connection_off",
-                              "turn_connection_on"
+                              "turn_connection_on",
+                              "finish_connection_sign_in"
                             ],
                             "type": "string"
                           },
@@ -52177,133 +51213,6 @@
                           },
                           "request": {
                             "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "op": {
-                                    "const": "add"
-                                  },
-                                  "fields": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "kind": {
-                                            "const": "password"
-                                          },
-                                          "label": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 200
-                                          },
-                                          "origins": {
-                                            "type": "array",
-                                            "minItems": 1,
-                                            "maxItems": 20,
-                                            "items": {
-                                              "type": "string",
-                                              "minLength": 1,
-                                              "maxLength": 2048
-                                            }
-                                          },
-                                          "username": {
-                                            "anyOf": [
-                                              {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 320
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
-                                          "secret": {
-                                            "type": "object",
-                                            "properties": {
-                                              "password": {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 1024
-                                              }
-                                            },
-                                            "required": [
-                                              "password"
-                                            ]
-                                          },
-                                          "group": {
-                                            "type": "string",
-                                            "pattern": "^[a-z0-9-]{1,32}$"
-                                          },
-                                          "isAssistantOwned": {
-                                            "type": "boolean"
-                                          }
-                                        },
-                                        "required": [
-                                          "kind",
-                                          "label",
-                                          "origins",
-                                          "username",
-                                          "secret",
-                                          "isAssistantOwned"
-                                        ]
-                                      },
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "kind": {
-                                            "const": "card"
-                                          },
-                                          "label": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 200
-                                          },
-                                          "secret": {
-                                            "type": "object",
-                                            "properties": {
-                                              "number": {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 64
-                                              },
-                                              "expiry": {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 16
-                                              },
-                                              "code": {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 16
-                                              }
-                                            },
-                                            "required": [
-                                              "number",
-                                              "expiry",
-                                              "code"
-                                            ]
-                                          },
-                                          "group": {
-                                            "type": "string",
-                                            "pattern": "^[a-z0-9-]{1,32}$"
-                                          }
-                                        },
-                                        "required": [
-                                          "kind",
-                                          "label",
-                                          "secret"
-                                        ],
-                                        "additionalProperties": {}
-                                      }
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "op",
-                                  "fields"
-                                ]
-                              },
                               {
                                 "type": "object",
                                 "properties": {
@@ -52361,54 +51270,6 @@
                                 "required": [
                                   "op",
                                   "account"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "op": {
-                                    "const": "group_add"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "pattern": "^[a-z0-9-]{1,32}$"
-                                  }
-                                },
-                                "required": [
-                                  "op",
-                                  "name"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "op": {
-                                    "const": "group_remove"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "pattern": "^[a-z0-9-]{1,32}$"
-                                  }
-                                },
-                                "required": [
-                                  "op",
-                                  "name"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "op": {
-                                    "const": "group_set_default"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "pattern": "^[a-z0-9-]{1,32}$"
-                                  }
-                                },
-                                "required": [
-                                  "op",
-                                  "name"
                                 ]
                               }
                             ]

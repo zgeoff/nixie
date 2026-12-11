@@ -54,7 +54,7 @@ const vaultCardAddSchema = z
   })
   .refine((fields) => !hasRemovedCardField(fields), { message: removedCardFieldMessage });
 
-// The fields of vault.add, which the passkey check binds to as well
+// The fields of vault.add
 export const vaultAddFieldsSchema = z.discriminatedUnion('kind', [
   vaultPasswordAddSchema,
   vaultCardAddSchema,
@@ -73,12 +73,8 @@ export const vaultUpdateFieldsSchema = z
 // What a passkey tap binds to. The client sends the request it is about to make, and the server
 // binds the tap to a digest of it in which each secret field is replaced by a keyed hash.
 export const vaultWriteRequestSchema = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('add'), fields: vaultAddFieldsSchema }),
   z.object({ op: z.literal('update'), fields: vaultUpdateFieldsSchema }),
   z.object({ op: z.literal('forget'), account: accountSchema }),
-  z.object({ op: z.literal('group_add'), name: vaultGroupNameSchema }),
-  z.object({ op: z.literal('group_remove'), name: vaultGroupNameSchema }),
-  z.object({ op: z.literal('group_set_default'), name: vaultGroupNameSchema }),
 ]);
 
 export type VaultWriteRequest = z.output<typeof vaultWriteRequestSchema>;

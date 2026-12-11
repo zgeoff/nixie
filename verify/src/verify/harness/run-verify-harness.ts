@@ -253,7 +253,7 @@ export async function runVerifyHarness(): Promise<void> {
   let api = await createTestClient(server);
 
   if (isGoogleDropped) {
-    await connectTestGoogle(api);
+    await connectTestGoogle(api, nixie);
 
     await server.sendStopSignal();
     await server.waitForExit();
@@ -361,6 +361,13 @@ export async function runVerifyHarness(): Promise<void> {
     },
     trustSite: (domain, trust) =>
       trustSite((operation, args) => server.request(operation, args), domain, trust),
+
+    // the browser that `bun verify` drives can't tap a passkey, so the harness signs in for it
+    connectGoogle: async () => {
+      const connected = await connectTestGoogle(api, nixie);
+
+      return connected.connection;
+    },
     approveHeldMandate: () =>
       approveHeldMandate((operation, args) => server.request(operation, args)),
     approveHeldMcp: () => approveHeldMcp((operation, args) => server.request(operation, args)),

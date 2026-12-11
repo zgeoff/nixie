@@ -19,8 +19,9 @@ import {
 
 const vaultProcedure = signedIn.errors(featureOffErrors);
 
-// A change in the vault asks for a passkey tap bound to the request, which a tap in the passkey
-// window covers. A refusal changes nothing, so a retry with a fresh assertion runs again.
+// A change in the vault that takes a passkey tap bound to the request, which a tap in the passkey
+// window covers: a forget, and an update that moves an entry to a group that a rule widens. A
+// refusal changes nothing, so a retry with a fresh assertion runs again.
 const vaultWrite = vaultProcedure
   .errors(noPasskeyError)
   .errors(passkeyFailedError)
@@ -117,7 +118,8 @@ const listedGroupSchema = z.object({
 });
 
 export const vaultContract = {
-  add: vaultWrite
+  // Adding an entry takes no tap
+  add: vaultProcedure
     .errors({
       UNKNOWN_GROUP: unknownGroup,
       WALLET_OFF: {
@@ -125,7 +127,7 @@ export const vaultContract = {
         status: 409,
       },
     })
-    .input(vaultAddFieldsSchema.and(z.object({ passkey: passkeySchema })))
+    .input(vaultAddFieldsSchema)
     .output(
       z.object({
         account: z.string(),
@@ -151,7 +153,8 @@ export const vaultContract = {
     .input(updateInputSchema)
     .output(z.object({ isGuarded: z.boolean().optional(), warning: z.string().optional() })),
 
-  // A locked entry takes a fresh tap bound to it, which no passkey window covers
+  // An unlocked entry takes a tap that the passkey window covers, and a locked entry takes a fresh
+  // tap bound to it, which no window covers
   forget: vaultWrite
     .errors({ ACCOUNT_NOT_FOUND: accountNotFound })
     .input(z.object({ account: vaultAccountSchema, passkey: passkeySchema }))
@@ -248,23 +251,23 @@ export const vaultContract = {
   groups: {
     list: vaultProcedure.output(z.object({ groups: z.array(listedGroupSchema) })),
 
-    add: vaultWrite
+    add: vaultProcedure
       .errors({ GROUP_EXISTS: { message: 'A group has this name already', status: 409 } })
-      .input(z.object({ name: vaultGroupNameSchema, passkey: passkeySchema }))
+      .input(z.object({ name: vaultGroupNameSchema }))
       .output(z.object({ shortID: z.string() })),
 
-    remove: vaultWrite
+    remove: vaultProcedure
       .errors({
         UNKNOWN_GROUP: unknownGroup,
         GROUP_NOT_EMPTY: { message: 'An entry sits in this group', status: 409 },
         GROUP_IS_DEFAULT: { message: 'The default group cannot be removed', status: 409 },
       })
-      .input(z.object({ name: vaultGroupNameSchema, passkey: passkeySchema }))
+      .input(z.object({ name: vaultGroupNameSchema }))
       .output(z.object({})),
 
-    setDefault: vaultWrite
+    setDefault: vaultProcedure
       .errors({ UNKNOWN_GROUP: unknownGroup })
-      .input(z.object({ name: vaultGroupNameSchema, passkey: passkeySchema }))
+      .input(z.object({ name: vaultGroupNameSchema }))
       .output(z.object({})),
   },
 };

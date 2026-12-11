@@ -25,6 +25,9 @@ async function setupTest() {
     registered: 'registered' | 'invalid_origin' | 'client_exists';
     started: 'started' | 'client_missing' | 'connection_not_found';
     finished: Awaited<ReturnType<ConnectionsPort['finishConsent']>>;
+
+    // whether a consent that is there would make a new connection, or null for one that is not
+    isNewConsent: boolean | null;
     removed: 'ok' | 'client_not_found' | 'client_in_use';
 
     // the expiry of a consent that a retry began again, when it is not the first one's
@@ -39,6 +42,7 @@ async function setupTest() {
     registered: 'registered',
     started: 'started',
     finished: { kind: 'consent_not_found' },
+    isNewConsent: false,
     removed: 'ok',
     retryExpiresAt: null,
     isCrashAfterRegistration: false,
@@ -126,6 +130,16 @@ async function setupTest() {
       calls.push(['finishConsent', input]);
 
       return Promise.resolve(state.finished);
+    },
+    readConsentSignIn: (input) => {
+      calls.push(['readConsentSignIn', input.state]);
+
+      const signIn =
+        state.isNewConsent === null
+          ? null
+          : { stateHash: `hash-of-${input.state}`, isNew: state.isNewConsent };
+
+      return Promise.resolve(signIn);
     },
     list: () =>
       Promise.resolve([
@@ -730,45 +744,35 @@ test.each(['readSetup', 'registerClient', 'startConsent'] as const)(
   },
 );
 
-test.each(['turnOff', 'turnOn'] as const)(
-  '#connections %s refuses with no passkey registered, and changes nothing',
-  async (procedure) => {
-    const ctx = await setupTest();
+test('#connections.turnOn refuses with no passkey registered, and changes nothing', async () => {
+  const ctx = await setupTest();
 
-    ctx.setConnections(ctx.port);
+  ctx.setConnections(ctx.port);
 
-    const outcome = await ctx.refusalOf(
-      ctx.client.connections[procedure]({ connection: 'k3x9m2p7qa' }),
-    );
+  const outcome = await ctx.refusalOf(ctx.client.connections.turnOn({ connection: 'k3x9m2p7qa' }));
 
-    expect({ outcome, calls: ctx.calls }).toMatchObject({
-      outcome: { code: 'NO_PASSKEY' },
-      calls: [],
-    });
-  },
-);
+  expect({ outcome, calls: ctx.calls }).toMatchObject({
+    outcome: { code: 'NO_PASSKEY' },
+    calls: [],
+  });
+});
 
-test.each(['turnOff', 'turnOn'] as const)(
-  '#connections %s refuses with no passkey assertion, and changes nothing',
-  async (procedure) => {
-    const ctx = await setupTest();
+test('#connections.turnOn refuses with no passkey assertion, and changes nothing', async () => {
+  const ctx = await setupTest();
 
-    ctx.setConnections(ctx.port);
+  ctx.setConnections(ctx.port);
 
-    await ctx.registerPasskey();
+  await ctx.registerPasskey();
 
-    const outcome = await ctx.refusalOf(
-      ctx.client.connections[procedure]({ connection: 'k3x9m2p7qa' }),
-    );
+  const outcome = await ctx.refusalOf(ctx.client.connections.turnOn({ connection: 'k3x9m2p7qa' }));
 
-    expect({ outcome, calls: ctx.calls }).toMatchObject({
-      outcome: { code: 'PASSKEY_REQUIRED' },
-      calls: [],
-    });
-  },
-);
+  expect({ outcome, calls: ctx.calls }).toMatchObject({
+    outcome: { code: 'PASSKEY_REQUIRED' },
+    calls: [],
+  });
+});
 
-test('#connections.turnOff refuses an assertion for turning the connection on', async () => {
+test('#connections.turnOn refuses an assertion for another connection', async () => {
   const ctx = await setupTest();
 
   ctx.setConnections(ctx.port);
@@ -776,12 +780,12 @@ test('#connections.turnOff refuses an assertion for turning the connection on', 
   const passkey = await ctx.registerPasskey();
 
   const outcome = await ctx.refusalOf(
-    ctx.client.connections.turnOff({
+    ctx.client.connections.turnOn({
       connection: 'k3x9m2p7qa',
       passkey: await ctx.sign(passkey, {
         kind: 'admin',
         action: 'turn_connection_on',
-        target: 'k3x9m2p7qa',
+        target: 'zzzzzzzzzz',
       }),
     }),
   );
@@ -790,25 +794,6 @@ test('#connections.turnOff refuses an assertion for turning the connection on', 
     outcome: { code: 'PASSKEY_FAILED', data: { reason: 'binding' } },
     calls: [],
   });
-});
-
-test('#connections.turnOff turns the connection off with a passkey for it', async () => {
-  const ctx = await setupTest();
-
-  ctx.setConnections(ctx.port);
-
-  const passkey = await ctx.registerPasskey();
-
-  await ctx.client.connections.turnOff({
-    connection: 'k3x9m2p7qa',
-    passkey: await ctx.sign(passkey, {
-      kind: 'admin',
-      action: 'turn_connection_off',
-      target: 'k3x9m2p7qa',
-    }),
-  });
-
-  expect(ctx.calls).toStrictEqual([['turnConnectionOff', 'k3x9m2p7qa']]);
 });
 
 test('#connections.turnOn turns the connection on with a passkey for it', async () => {
@@ -830,56 +815,273 @@ test('#connections.turnOn turns the connection on with a passkey for it', async 
   expect(ctx.calls).toStrictEqual([['turnConnectionOn', 'k3x9m2p7qa']]);
 });
 
-test('#connections.turnOff answers a connection that no one holds as not found', async () => {
+test('#connections.turnOn turns the connection on with no assertion inside the passkey window', async () => {
   const ctx = await setupTest();
 
   ctx.setConnections(ctx.port);
 
   const passkey = await ctx.registerPasskey();
 
-  const outcome = await ctx.refusalOf(
-    ctx.client.connections.turnOff({
-      connection: 'zzzzzzzzzz',
-      passkey: await ctx.sign(passkey, {
-        kind: 'admin',
-        action: 'turn_connection_off',
-        target: 'zzzzzzzzzz',
-      }),
+  await ctx.client.connections.turnOn({
+    connection: 'k3x9m2p7qa',
+    passkey: await ctx.sign(passkey, {
+      kind: 'admin',
+      action: 'turn_connection_on',
+      target: 'k3x9m2p7qa',
     }),
-  );
+  });
+
+  await ctx.client.connections.turnOn({ connection: 'k3x9m2p7qa' });
+
+  expect(ctx.calls).toStrictEqual([
+    ['turnConnectionOn', 'k3x9m2p7qa'],
+    ['turnConnectionOn', 'k3x9m2p7qa'],
+  ]);
+});
+
+test('#connections.turnOff turns the connection off with no passkey registered', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  await ctx.client.connections.turnOff({ connection: 'k3x9m2p7qa' });
+
+  expect(ctx.calls).toStrictEqual([['turnConnectionOff', 'k3x9m2p7qa']]);
+});
+
+test('#connections.turnOff answers a connection that no one holds as not found', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  const outcome = await ctx.refusalOf(ctx.client.connections.turnOff({ connection: 'zzzzzzzzzz' }));
 
   expect(outcome).toMatchObject({ code: 'CONNECTION_NOT_FOUND' });
 });
 
-test.each([
-  { title: 'off', action: 'turn_connection_off', call: 'turnOff' },
-  { title: 'on', action: 'turn_connection_on', call: 'turnOn' },
-] as const)(
-  '#connections.turnOff and #connections.turnOn refuse a change to $title that a device revoked after the passkey check, and change nothing',
-  async (row) => {
-    const ctx = await setupTest();
+test('#connections.turnOn refuses a change that a device revoked after the passkey check, and changes nothing', async () => {
+  const ctx = await setupTest();
 
-    ctx.setConnections(ctx.port);
+  ctx.setConnections(ctx.port);
 
-    const passkey = await ctx.registerPasskey();
+  const passkey = await ctx.registerPasskey();
 
-    const passkeyAssertion = await ctx.sign(passkey, {
+  const passkeyAssertion = await ctx.sign(passkey, {
+    kind: 'admin',
+    action: 'turn_connection_on',
+    target: 'k3x9m2p7qa',
+  });
+
+  ctx.state.beforeTurn = async () => {
+    await ctx.revokeDevice();
+  };
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.connections.turnOn({ connection: 'k3x9m2p7qa', passkey: passkeyAssertion }),
+  );
+
+  expect({ outcome, turned: ctx.turned }).toMatchObject({
+    outcome: { code: 'UNAUTHORIZED' },
+    turned: [],
+  });
+});
+
+test('#connections.turnOff refuses a change that a device revoked, and changes nothing', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  ctx.state.beforeTurn = async () => {
+    await ctx.revokeDevice();
+  };
+
+  const outcome = await ctx.refusalOf(ctx.client.connections.turnOff({ connection: 'k3x9m2p7qa' }));
+
+  expect({ outcome, turned: ctx.turned }).toMatchObject({
+    outcome: { code: 'UNAUTHORIZED' },
+    turned: [],
+  });
+});
+
+test('#connections.finishConsent refuses the sign-in of a new connection with no passkey registered, and claims nothing', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  ctx.state.isNewConsent = true;
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.connections.finishConsent({ state: 's1', code: 'c1', error: null }),
+  );
+
+  expect({ outcome, calls: ctx.calls }).toMatchObject({
+    outcome: { code: 'NO_PASSKEY' },
+    calls: [['readConsentSignIn', 's1']],
+  });
+});
+
+test('#connections.finishConsent answers a return with no code and no error as a refused consent with no tap, even with no passkey registered', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  ctx.state.isNewConsent = true;
+  ctx.state.finished = { kind: 'consent_refused' };
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.connections.finishConsent({ state: 's1', code: null, error: null }),
+  );
+
+  expect(outcome).toMatchObject({ code: 'CONSENT_REFUSED' });
+});
+
+test('#connections.finishConsent answers a return that holds an error from Google as a refused consent with no tap, even with no passkey registered', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  ctx.state.isNewConsent = true;
+  ctx.state.finished = { kind: 'consent_refused' };
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.connections.finishConsent({ state: 's1', code: null, error: 'access_denied' }),
+  );
+
+  expect(outcome).toMatchObject({ code: 'CONSENT_REFUSED' });
+});
+
+test('#connections.finishConsent refuses the sign-in of a new connection with no passkey assertion, and claims nothing', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  await ctx.registerPasskey();
+
+  ctx.state.isNewConsent = true;
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.connections.finishConsent({ state: 's1', code: 'c1', error: null }),
+  );
+
+  expect({ outcome, calls: ctx.calls }).toMatchObject({
+    outcome: { code: 'PASSKEY_REQUIRED' },
+    calls: [['readConsentSignIn', 's1']],
+  });
+});
+
+test('#connections.finishConsent finishes the sign-in of a new connection after the tap that the refusal asked for', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  const passkey = await ctx.registerPasskey();
+
+  ctx.state.isNewConsent = true;
+  ctx.state.finished = { kind: 'finished', connection: 'k3x9m2p7qa', missing: [] };
+
+  await ctx.refusalOf(
+    ctx.client.connections.finishConsent({ state: 's1', code: 'c1', error: null }),
+  );
+
+  const finished = await ctx.client.connections.finishConsent({
+    state: 's1',
+    code: 'c1',
+    error: null,
+    passkey: await ctx.sign(passkey, {
       kind: 'admin',
-      action: row.action,
+      action: 'finish_connection_sign_in',
+      target: 'hash-of-s1',
+    }),
+  });
+
+  expect(finished).toStrictEqual({ connection: 'k3x9m2p7qa', missing: [] });
+});
+
+test('#connections.finishConsent finishes the sign-in of a new connection with no assertion inside the passkey window', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  const passkey = await ctx.registerPasskey();
+
+  await ctx.client.connections.turnOn({
+    connection: 'k3x9m2p7qa',
+    passkey: await ctx.sign(passkey, {
+      kind: 'admin',
+      action: 'turn_connection_on',
       target: 'k3x9m2p7qa',
-    });
+    }),
+  });
 
-    ctx.state.beforeTurn = async () => {
-      await ctx.revokeDevice();
-    };
+  ctx.state.isNewConsent = true;
+  ctx.state.finished = { kind: 'finished', connection: 'k3x9m2p7qa', missing: [] };
 
-    const outcome = await ctx.refusalOf(
-      ctx.client.connections[row.call]({ connection: 'k3x9m2p7qa', passkey: passkeyAssertion }),
-    );
+  const finished = await ctx.client.connections.finishConsent({
+    state: 's2',
+    code: 'c2',
+    error: null,
+  });
 
-    expect({ outcome, turned: ctx.turned }).toMatchObject({
-      outcome: { code: 'UNAUTHORIZED' },
-      turned: [],
-    });
-  },
-);
+  expect(finished).toStrictEqual({ connection: 'k3x9m2p7qa', missing: [] });
+});
+
+test('#connections.finishConsent refuses an assertion that was bound to another consent', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  const passkey = await ctx.registerPasskey();
+
+  ctx.state.isNewConsent = true;
+
+  const other = await ctx.sign(passkey, {
+    kind: 'admin',
+    action: 'finish_connection_sign_in',
+    target: 'hash-of-s2',
+  });
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.connections.finishConsent({ state: 's1', code: 'c1', error: null, passkey: other }),
+  );
+
+  expect({ outcome, calls: ctx.calls }).toMatchObject({
+    outcome: { code: 'PASSKEY_FAILED', data: { reason: 'binding' } },
+    calls: [['readConsentSignIn', 's1']],
+  });
+});
+
+test('#connections.finishConsent asks no tap for the sign-in of a connection that exists', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  await ctx.registerPasskey();
+
+  ctx.state.isNewConsent = false;
+  ctx.state.finished = { kind: 'finished', connection: 'k3x9m2p7qa', missing: [] };
+
+  const finished = await ctx.client.connections.finishConsent({
+    state: 's1',
+    code: 'c1',
+    error: null,
+  });
+
+  expect(finished).toStrictEqual({ connection: 'k3x9m2p7qa', missing: [] });
+});
+
+test('#connections.finishConsent asks no tap for a consent that the provider refused', async () => {
+  const ctx = await setupTest();
+
+  ctx.setConnections(ctx.port);
+
+  await ctx.registerPasskey();
+
+  ctx.state.isNewConsent = true;
+  ctx.state.finished = { kind: 'consent_refused' };
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.connections.finishConsent({ state: 's1', code: null, error: 'access_denied' }),
+  );
+
+  expect(outcome).toMatchObject({ code: 'CONSENT_REFUSED' });
+});
