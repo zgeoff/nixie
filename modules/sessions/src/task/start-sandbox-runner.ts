@@ -424,9 +424,11 @@ async function runTaskTurn(
   }
 
   if (paused !== null) {
-    return runOpenRound(runner.options, input, { ...parts, ...held }, paused).finally(() =>
-      releaseTaskImp(imp),
-    );
+    try {
+      return await runOpenRound(runner.options, input, { ...parts, ...held }, paused);
+    } finally {
+      await releaseTaskImp(imp);
+    }
   }
 
   const context = runner.options.context;
@@ -451,16 +453,18 @@ async function runTaskTurn(
   if (begun.kind === 'limit') {
     const limit = buildLimitResult(input, buildReachedLimit('dollars', begun.used, limits), 'none');
 
-    const isRoundOpen =
-      runner.options.loop === undefined
-        ? false
-        : await probeOpenLoopRound(context.log, input.taskID);
+    try {
+      const isRoundOpen =
+        runner.options.loop === undefined
+          ? false
+          : await probeOpenLoopRound(context.log, input.taskID);
 
-    const settling = isRoundOpen
-      ? runOpenRound(runner.options, input, { ...parts, ...held }, limit)
-      : Promise.resolve(limit);
-
-    return settling.finally(() => releaseTaskImp(imp));
+      return isRoundOpen
+        ? await runOpenRound(runner.options, input, { ...parts, ...held }, limit)
+        : limit;
+    } finally {
+      await releaseTaskImp(imp);
+    }
   }
 
   const budget = begun.budget;
