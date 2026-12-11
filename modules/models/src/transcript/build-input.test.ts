@@ -67,7 +67,7 @@ test("it gives the opening's tools with their deferred flags, and each result wi
           isDeferred: true,
         },
         {
-          name: 'mcp__nixie__tool_search',
+          name: 'mcp__nixie__beds_find',
           description: 'Finds a tool.',
           inputSchema: { type: 'object' },
         },
@@ -76,11 +76,11 @@ test("it gives the opening's tools with their deferred flags, and each result wi
     buildMockMessageRecord({
       sequence: 3,
       content: [
-        { type: 'call', id: 'toolu_01', name: 'mcp__nixie__tool_search', input: { query: 'dig' } },
+        { type: 'call', id: 'toolu_01', name: 'mcp__nixie__beds_find', input: { query: 'dig' } },
         {
           type: 'call',
           id: 'toolu_02',
-          name: 'mcp__nixie__tool_search',
+          name: 'mcp__nixie__beds_find',
           input: { query: 'water' },
         },
       ],
@@ -132,7 +132,7 @@ test("it gives the opening's tools with their deferred flags, and each result wi
           isDeferred: true,
         },
         {
-          name: 'mcp__nixie__tool_search',
+          name: 'mcp__nixie__beds_find',
           description: 'Finds a tool.',
           inputSchema: { type: 'object' },
         },
@@ -145,13 +145,13 @@ test("it gives the opening's tools with their deferred flags, and each result wi
             {
               type: 'call',
               id: 'toolu_01',
-              name: 'mcp__nixie__tool_search',
+              name: 'mcp__nixie__beds_find',
               input: { query: 'dig' },
             },
             {
               type: 'call',
               id: 'toolu_02',
-              name: 'mcp__nixie__tool_search',
+              name: 'mcp__nixie__beds_find',
               input: { query: 'water' },
             },
           ],
@@ -181,7 +181,7 @@ test('it gives equal bytes for equal records whose deferred flags and loads were
   const message = buildMockMessageRecord({
     sequence: 3,
     content: [
-      { type: 'call', id: 'toolu_01', name: 'mcp__nixie__tool_search', input: { query: 'water' } },
+      { type: 'call', id: 'toolu_01', name: 'mcp__nixie__beds_find', input: { query: 'water' } },
     ],
   });
 

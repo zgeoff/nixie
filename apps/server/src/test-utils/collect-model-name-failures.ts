@@ -1,6 +1,6 @@
 import { toSDKToolName } from '@heynixie/tools/names';
 
-// The Messages API and the Responses API each refuse a tool name longer than this.
+// The loop harness's design caps each tool name the model reads at this length.
 const modelNameLimit = 64;
 
 // Finds each tool whose model-facing name another tool also gets, and each whose model-facing name

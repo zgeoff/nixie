@@ -10,7 +10,7 @@ test('it gives one hash for 2 tool lists that differ only in which tools are def
       inputSchema: { type: 'object' },
       isDeferred: true,
     },
-    { name: 'mcp__nixie__tool_search', description: 'Finds a tool.', inputSchema: {} },
+    { name: 'mcp__nixie__beds_find', description: 'Finds a tool.', inputSchema: {} },
   ]);
 
   const loaded = hashTools([
@@ -19,7 +19,7 @@ test('it gives one hash for 2 tool lists that differ only in which tools are def
       description: 'Waters one bed.',
       inputSchema: { type: 'object' },
     },
-    { name: 'mcp__nixie__tool_search', description: 'Finds a tool.', inputSchema: {} },
+    { name: 'mcp__nixie__beds_find', description: 'Finds a tool.', inputSchema: {} },
   ]);
 
   expect(deferred).toBe(loaded);

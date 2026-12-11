@@ -23,7 +23,7 @@ test('it builds a request frame with a deferred tool and a result that loads it,
         { role: 'user', content: [{ type: 'text', text: 'Water bed 3.' }] },
         {
           role: 'assistant',
-          content: [{ type: 'call', id: 'toolu_01', name: 'mcp__nixie__tool_search', input: {} }],
+          content: [{ type: 'call', id: 'toolu_01', name: 'mcp__nixie__beds_find', input: {} }],
           source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-test-1' },
         },
         {
