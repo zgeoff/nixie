@@ -461,8 +461,8 @@ Compaction and overflow:
   then fit one request. One record for the whole unread batch was the other option, and it fails a
   batch of images that each fit.
 - **An `images_over_limit` step error names each record it refused.** Dating the refusal by its
-  step's start was the other option, and it missed a call that settled inside the refusing step and
-  a message that arrived before a retry of the same step.
+  step's start was the other option. A retried step keeps its key, so that rule read a message that
+  arrived before the retry as refused, and sent it with no refusal of its own.
 - **A refused request fails a task at once.** A step error with `isFinal` does that, as
   [tasks](../../../architecture/core/tasks.md#step-endings) describes. Without the mark, a task
   would run the same refusal to its step-error limit, because the retry plan honours a wait for you
