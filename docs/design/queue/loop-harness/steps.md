@@ -93,9 +93,9 @@ Records inside a step:
 
 - A step commits each of these in a transaction of its own, which first checks the step's lease with
   `readLeasedStepHop`, as [records](records.md#constraints) describes: the input it adds, the start
-  of a request, the end of a request, each `tool_called`, and each `tool_result` with its input
-  record.
+  of a request, the end of a request, and each `tool_called`.
 - These records share one transaction, and no others do:
+  - a `tool_result` and its input record, which `writeBesideResult` writes;
   - the `tool_called` and the `tool_result` of a call that the recorder refuses, caps or denies, as
     today;
   - a `model.message` with text and its `model.reply`;
