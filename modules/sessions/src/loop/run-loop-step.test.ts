@@ -948,16 +948,20 @@ test("it opens with the reason forget after a forget's finish removes a compacti
   const [summary] = await ctx.readKinds(['model.session_summarized']);
 
   expect({
-    reasons: openings.map((record) => [record.payload['reason'], record.erasable.status]),
+    reasons: openings.map((record) => [
+      record.payload['reason'],
+      record.payload['summary'],
+      record.erasable.status,
+    ]),
     summary: summary?.erasable.status,
     isSent: JSON.stringify(openings.at(2)?.erasable).includes(
       'You asked what grows in bed 3, and it holds kale.',
     ),
   }).toStrictEqual({
     reasons: [
-      ['first', 'shredded'],
-      ['compaction', 'shredded'],
-      ['forget', 'readable'],
+      ['first', null, 'shredded'],
+      ['compaction', summary?.sequence, 'shredded'],
+      ['forget', summary?.sequence, 'readable'],
     ],
     summary: 'readable',
     isSent: true,
@@ -997,8 +1001,9 @@ test("it opens with no summary after a forget's session cleanup of the thread re
 
   expect({
     summary: summary?.erasable.status,
+    opening: openings.at(-1)?.payload['summary'],
     isSent: JSON.stringify(openings.at(-1)?.erasable).includes('You asked what grows in bed 3'),
-  }).toStrictEqual({ summary: 'shredded', isSent: false });
+  }).toStrictEqual({ summary: 'shredded', opening: null, isSent: false });
 });
 
 test('it stores the request as failed with the guest error when the guest reports an abort that nixie never sent', async () => {

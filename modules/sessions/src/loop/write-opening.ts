@@ -45,7 +45,7 @@ export async function writeOpening(
   const written = await writeStepRecords(loop, [
     buildTranscriptOpened(loop, {
       reason: reason.reason,
-      summary: null,
+      summary: opening.record.summarySequence,
       sent,
       messages: opening.messages,
     }),
