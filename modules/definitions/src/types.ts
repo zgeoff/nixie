@@ -556,7 +556,6 @@ interface SuggestedRuleGroupRow {
   readonly group_hash: string;
   readonly quiet_until: number | null;
   readonly proposal_id: string | null;
-  readonly checked_sequence: number | null;
 
   // when the release before lapsed the group's proposed rule, whose record carries no quiet time
   readonly lapsed_at: number | null;
@@ -589,6 +588,7 @@ export type DefinitionsTables = CheckedTables<
     rule_exports: RuleExportRow;
     suggested_rule_answers: SuggestedRuleAnswerRow;
     suggested_rule_groups: SuggestedRuleGroupRow;
+    suggested_rule_checks: { readonly group_hash: string; readonly checked_sequence: number };
     task_definition_versions: TaskVersionRow;
     runtime_task_definitions: RuntimeTaskDefinitionRow;
     task_definition_exports: TaskDefinitionExportRow;
