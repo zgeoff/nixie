@@ -357,7 +357,7 @@ async function runGuardedStep(
     input.holdEndingsWhen((tx) => probeForgetFinished(tx, input.startSequence));
   }
 
-  const rerun = taskRun.reportID === null ? null : await runReportRerun({ context, isLoop }, input);
+  const rerun = taskRun.reportID === null ? null : await runReportRerun({ context, run }, input);
 
   if (rerun !== null) {
     return rerun;
@@ -379,7 +379,7 @@ async function runGuardedStep(
   if (plan.kind === 'pause') {
     const reached = buildReachedLimit(plan.meter, usage.used, limits);
     const limit = buildLimitResult(input, reached, 'none');
-    const isRoundOpen = isLoop ? await probeOpenLoopRound(context.log, input.taskID) : false;
+    const isRoundOpen = isLoop ? await probeOpenLoopRound(context.log, input.taskID, run) : false;
 
     if (isRoundOpen) {
       return runTaskTurn(runner, input, parts, limit);
@@ -461,7 +461,7 @@ async function runTaskTurn(
       const isRoundOpen =
         parts.run.harness.roles === null
           ? false
-          : await probeOpenLoopRound(context.log, input.taskID);
+          : await probeOpenLoopRound(context.log, input.taskID, parts.run);
 
       return isRoundOpen
         ? await runOpenRound(runner.options, input, { ...parts, ...held }, limit)
