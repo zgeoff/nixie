@@ -320,7 +320,6 @@ test('#memory.readItem reads each event a version cites, with its text', async (
           eventID: sent.sequence,
           kind: 'owner_message',
           isForgotten: false,
-          isCut: false,
           task: null,
           tool: null,
           text: 'Quick one: my sister Ana lives in Porto now.',
@@ -359,6 +358,7 @@ test('#memory.readItem reads an approved photo version with the thread, sequence
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',
+      stepSources: ['owner'],
     },
   });
 

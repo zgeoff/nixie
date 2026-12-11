@@ -132,6 +132,7 @@ test('#memory.retire takes and returns the revision of an item after a label edi
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',
+      stepSources: ['owner'],
     },
   });
 
@@ -169,6 +170,7 @@ test('#memory.retire refuses the version an item had before a label edit', async
       taskID: 'conversation',
       runID: 'conversation',
       model: 'test-model',
+      stepSources: ['owner'],
     },
   });
 
